@@ -198,7 +198,6 @@ jobs:
             -configuration "$CONFIGURATION" \
             -derivedDataPath "$DERIVED_DATA_PATH" \
             -jobs 1 \
-            -resultBundlePath "$RUNNER_TEMP/MyWallpaperX.xcresult" \
             MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
             CODE_SIGNING_ALLOWED=NO \
@@ -215,7 +214,6 @@ jobs:
           name: build-diagnostics-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/xcodebuild.log
-            ${{ runner.temp }}/MyWallpaperX.xcresult
           if-no-files-found: ignore
 
       - name: Validate Apple Silicon release contract
