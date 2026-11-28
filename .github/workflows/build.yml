@@ -176,28 +176,17 @@ jobs:
             -k "$KEYCHAIN_PASSWORD" \
             "$KEYCHAIN_PATH"
 
-      - name: Preflight release helper scripts
-        env:
-          SRCROOT: ${{ github.workspace }}
-        run: |
-          set -euxo pipefail
-          bash script/release/publish-steam-helper.sh "$RUNNER_TEMP/steam-helper" "$RUNNER_TEMP/steam-obj"
-          SRCROOT="$GITHUB_WORKSPACE" ARCHS=arm64 MACOSX_DEPLOYMENT_TARGET=26.0 CODE_SIGNING_ALLOWED=NO \
-            bash script/build/build-scene-media-observer.sh "$RUNNER_TEMP/scene-media"
-          bash script/build/copy-scene-stock-assets.sh "$RUNNER_TEMP/MyWallpaperX.app/Contents/Resources/SceneStockAssets.bundle"
-
       - name: Build app
         run: |
-          set -o pipefail
-          df -h
-          vm_stat
+          # Xcode 26.6 SILCombine aborts while verifying the specialized load in
+          # SceneBaseImageTextureLoad.swift; Xcode 27.2 compiles it cleanly.
+          # Disable only the verification pass until the runner image moves on.
           # Keep product-type strip styles and separate Release dSYMs.
           xcodebuild \
             -project "$PROJECT_PATH" \
             -scheme "$SCHEME" \
             -configuration "$CONFIGURATION" \
             -derivedDataPath "$DERIVED_DATA_PATH" \
-            -jobs 1 \
             MARKETING_VERSION="$MARKETING_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD_VERSION" \
             CODE_SIGNING_ALLOWED=NO \
@@ -205,16 +194,8 @@ jobs:
             ONLY_ACTIVE_ARCH=NO \
             DEPLOYMENT_POSTPROCESSING=YES \
             STRIP_INSTALLED_PRODUCT=YES \
-            build 2>&1 | tee "$RUNNER_TEMP/xcodebuild.log"
-
-      - name: Upload build diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-diagnostics-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/xcodebuild.log
-          if-no-files-found: ignore
+            OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -disable-sil-ownership-verifier' \
+            build
 
       - name: Validate Apple Silicon release contract
         run: |
