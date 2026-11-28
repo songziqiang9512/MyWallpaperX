@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="MyWallpaperX/AppIcon.icon/Assets/Icon-iOS-Default-1024x1024@1x.png" width="112" height="112" alt="MyWallpaperX 应用图标">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconDark.png">
+    <source media="(prefers-color-scheme: light)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png">
+    <img src="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png" width="112" height="112" alt="MyWallpaperX 应用图标">
+  </picture>
 </p>
 
 <h1 align="center">MyWallpaperX</h1>
