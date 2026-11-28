@@ -595,6 +595,11 @@ class AppleSiliconReleaseContractTests(unittest.TestCase):
             for name in ('LICENSE', 'NOTICE.md'):
                 shutil.copy2(ROOT / name, saver_resources / name)
             validator.validate_screen_saver(app)
+            localization = saver_resources / "en.lproj"
+            localization.mkdir()
+            (localization / "Localizable.strings").write_text("")
+            validator.validate_screen_saver(app)
+            shutil.rmtree(localization)
             for name in ('LICENSE', 'NOTICE.md'):
                 path = saver_resources / name
                 expected = path.read_bytes()

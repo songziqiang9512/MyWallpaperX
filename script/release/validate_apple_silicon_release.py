@@ -256,8 +256,13 @@ def validate_screen_saver(app: Path) -> None:
     resources = saver / "Contents/Resources"
     if resources.is_dir():
         for path in resources.iterdir():
-            if path.name not in {"LICENSE", "NOTICE.md"}:
-                raise RuntimeError(f"Unexpected Video-only ScreenSaver resource: {path.name}")
+            # Localized strings are part of the Video-only module; engine assets
+            # and nested tools remain forbidden.
+            if path.name in {"LICENSE", "NOTICE.md"}:
+                continue
+            if path.is_dir() and path.suffix == ".lproj":
+                continue
+            raise RuntimeError(f"Unexpected Video-only ScreenSaver resource: {path.name}")
     validate_resource_hygiene(saver, include_quickjs=False)
 
 
