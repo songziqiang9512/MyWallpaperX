@@ -276,7 +276,7 @@ static int retained_texture_retirement(void) {
     failures += mwx_fixture_configure_layers(domain);
     failures += mwx_fixture_configure_texture_animation(domain);
     failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
-        domain, 1, 1, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+        domain, 1, 1, 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "texture retirement capability", diagnostic);
     const char *source =
         "let a;export function update(v){if(v===0){if(!a)a=thisLayer.getTextureAnimation();a.play();return v;}"

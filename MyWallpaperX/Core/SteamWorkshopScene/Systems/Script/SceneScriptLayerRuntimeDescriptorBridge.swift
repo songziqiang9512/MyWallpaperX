@@ -120,6 +120,16 @@ nonisolated extension SceneScriptQuickJSDomain {
                 }
                 continue
             }
+            let alignmentTarget = SceneDynamicTarget.layer(layerID: layer.id, field: .imageAlignment)
+            if let resolved = snapshot[alignmentTarget], resolved.source == .sceneScript,
+               case let .string(alignment) = resolved.value {
+                let result = mwx_scene_quickjs_domain_stage_layer_image_alignment(
+                    handle, UInt32(index), SceneScriptLayerMutation.imageAlignmentCode(for: alignment)
+                )
+                guard result == MWX_SCENE_QUICKJS_OK else {
+                    throw layerSnapshotFailure(result, diagnostic: diagnostic)
+                }
+            }
             let particle = particlePlaybackObservations[layer.id]
             let particleState = MWXSceneQuickJSParticlePlaybackState(
                 available: particle == nil ? 0 : 1, live: particle?.liveAny == true ? 1 : 0,

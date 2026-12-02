@@ -163,7 +163,21 @@ typedef enum MWXSceneQuickJSLayerMutationField {
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE = 1u << 15,
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_COUNT = 1u << 16,
     MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE = 1u << 17,
+    MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT = 1u << 18,
 } MWXSceneQuickJSLayerMutationField;
+
+typedef enum MWXSceneQuickJSImageAlignment {
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_UNAVAILABLE,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_CENTER,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOP,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPRIGHT,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_RIGHT,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_BOTTOMRIGHT,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_BOTTOM,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_BOTTOMLEFT,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_LEFT,
+    MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT,
+} MWXSceneQuickJSImageAlignment;
 
 typedef struct MWXSceneQuickJSLayerMutation {
     uint32_t effect_count;
@@ -176,6 +190,7 @@ typedef struct MWXSceneQuickJSLayerMutation {
     uint32_t visible;
     uint32_t solid;
     uint32_t perspective; /* dynamic: 2 retains the inherited camera policy */
+    uint32_t image_alignment;
     uint32_t size_available; /* dynamic image creation geometry, read-only */
     double size[2];
     double alpha;

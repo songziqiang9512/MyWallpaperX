@@ -159,6 +159,7 @@ bool mwx_scene_quickjs_layer_journal_dynamic_layer_value(
         .point_size = record->point_size,
         .visible = record->visible, .solid = record->solid,
         .perspective = record->perspective,
+        .image_alignment = record->image_alignment,
         .text = duplicate_optional_layer_string(record->text),
         .font = duplicate_optional_layer_string(record->font),
     };
@@ -565,6 +566,7 @@ static void restore_dynamic_layer_journal(
         record->visible = baseline->visible;
         record->solid = baseline->solid;
         record->perspective = baseline->perspective;
+        record->image_alignment = baseline->image_alignment;
         record->dirty_fields = baseline->dirty_fields;
     }
 }

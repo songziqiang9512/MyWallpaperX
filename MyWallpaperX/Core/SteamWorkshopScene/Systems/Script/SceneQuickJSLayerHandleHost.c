@@ -26,27 +26,14 @@ static void finalize_layer_handle(JSRuntime *runtime, JSValue value) {
 
 JSValue mwx_scene_quickjs_create_owner_layer_handle(MWXSceneQuickJSOwner *owner) {
     JSContext *context = owner->domain->context;
-    // Preserve the former plain receiver's intrinsic Object prototype. The
-    // registered native class otherwise starts with a null prototype.
-    JSValue prototype_source = JS_NewObject(context);
-    if (JS_IsException(prototype_source)) return prototype_source;
-    JSValue prototype = JS_GetPrototype(context, prototype_source);
-    JS_FreeValue(context, prototype_source);
-    if (JS_IsException(prototype)) return prototype;
     MWXSceneQuickJSLayerAccessHandle *identity = calloc(1, sizeof(*identity));
-    if (identity == NULL) {
-        JS_FreeValue(context, prototype);
-        return JS_ThrowOutOfMemory(context);
-    }
+    if (identity == NULL) return JS_ThrowOutOfMemory(context);
     *identity = (MWXSceneQuickJSLayerAccessHandle){
         .domain = owner->domain, .owner_identity = owner->identity,
         .callback_epoch = owner->domain->callback_epoch,
         .owner_target = true, .persistent = true,
     };
-    JSValue layer = JS_NewObjectProtoClass(
-        context, prototype, owner->domain->layer_handle_class_id
-    );
-    JS_FreeValue(context, prototype);
+    JSValue layer = JS_NewObjectClass(context, owner->domain->layer_handle_class_id);
     if (JS_IsException(layer) || JS_SetOpaque(layer, identity) < 0) {
         free(identity);
         JS_FreeValue(context, layer);
@@ -63,10 +50,16 @@ bool mwx_scene_quickjs_install_layer_handle_class(MWXSceneQuickJSDomain *domain)
         .finalizer = finalize_layer_handle,
     };
     JS_NewClassID(domain->runtime, &domain->layer_handle_class_id);
-    return domain->layer_handle_class_id != JS_INVALID_CLASS_ID &&
-        JS_NewClass(
-            domain->runtime, domain->layer_handle_class_id, &layer_definition
-        ) >= 0;
+    if (domain->layer_handle_class_id == JS_INVALID_CLASS_ID ||
+        JS_NewClass(domain->runtime, domain->layer_handle_class_id, &layer_definition) < 0) return false;
+    JSValue prototype = JS_NewObject(domain->context);
+    if (JS_IsException(prototype)) return false;
+    if (!mwx_scene_quickjs_install_layer_alignment_accessor(domain->context, prototype)) {
+        JS_FreeValue(domain->context, prototype);
+        return false;
+    }
+    JS_SetClassProto(domain->context, domain->layer_handle_class_id, prototype);
+    return true;
 }
 
 bool mwx_scene_quickjs_layer_callback_owns(MWXSceneQuickJSOwner *owner) {
@@ -356,9 +349,9 @@ JSValue mwx_scene_quickjs_layer_make_layer_handle(
         .owner_target = owner_target,
         .persistent = persistent,
     };
-    JSValue layer = JS_NewObjectClass(
-        context, owner->domain->layer_handle_class_id
-    );
+    JSValue layer = owner->domain->layers[index].image_alignment != 0
+        ? JS_NewObjectClass(context, owner->domain->layer_handle_class_id)
+        : JS_NewObjectProtoClass(context, JS_NULL, owner->domain->layer_handle_class_id);
     if (JS_IsException(layer) || JS_SetOpaque(layer, identity) < 0) {
         free(identity);
         JS_FreeValue(context, layer);

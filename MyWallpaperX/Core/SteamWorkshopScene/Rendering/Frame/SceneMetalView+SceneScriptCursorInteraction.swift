@@ -248,7 +248,7 @@ extension SceneMetalView {
                 parallaxMouseNormalized: parallaxPosition,
                 configuration: parallax,
                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                usesPerspective: cameraFrame.resolvesPerspective(for: layer)
+                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: dynamicValues
             )
             let modelViewProjection = cameraFrame.viewProjection(for: layer)
                 * model

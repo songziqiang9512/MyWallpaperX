@@ -13,10 +13,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
-SWIFT_SOURCES = [ROOT / "script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift"] + [SCENE / path for path in (
+SWIFT_SOURCES = [SCENE / path for path in (
     "Rendering/Geometry/SceneMatrix.swift",
     "Systems/Input/SceneLayerParallax.swift",
     "Systems/Input/SceneCameraProjection.swift",
+    "Systems/Properties/SceneDynamicSnapshot.swift",
+    "Systems/Properties/SceneDynamicLayerValues.swift",
     "Rendering/Geometry/SceneLayerScreenAnchor.swift",
     "Rendering/Geometry/SceneImageLayerPivot.swift",
     "Rendering/Geometry/SceneTextLayerPivot.swift",
@@ -60,6 +62,10 @@ struct SceneRenderDescriptor {
     }
     var camera = CameraDescriptor()
 }
+struct SceneBaseImageTextureSnapshot {
+    func layerSourceRenderSize(for id: Int) -> [Float]? { nil }
+    func layerSourceTextPlacement(for id: Int) -> (centerOffsetY: Float, rasterOffsetY: Float)? { nil }
+}
 struct SceneMetalRenderer {
     var renderDescriptor = SceneRenderDescriptor()
     let parallaxByLayerID: [Int: SceneLayerParallax.Resolution]
@@ -93,17 +99,18 @@ struct SceneMetalRenderer {
             3: frame(720, 230, 0.6), 4: frame(590, 220, -0.4),
             5: frame(620, 135, 0.5), 6: frame(100, 80), 7: frame(130, 120)
         ]
+        let authored = SceneDynamicSnapshot.empty(frameIndex: 0)
         func models(_ layer: SceneRenderDescriptor.Layer, _ world: [Int: simd_float4x4],
-                    _ enabled: Bool) -> [simd_float4x4] {
+                    _ enabled: Bool, values: SceneDynamicSnapshot? = nil) -> [simd_float4x4] {
             let configuration = config(enabled)
             return [
                 renderer.imageModelMatrix(for: layer, worldFramesByLayerID: world,
                     parallaxMouseNormalized: mouse, configuration: configuration,
-                    visibleHalfExtents: SIMD2(500, 250), usesPerspective: false),
+                    visibleHalfExtents: SIMD2(500, 250), usesPerspective: false, dynamicValues: values ?? authored),
                 renderer.geometryModelMatrix(for: layer, worldFramesByLayerID: world,
                     authoredSize: SIMD2(80, 60), parallaxMouseNormalized: mouse,
                     configuration: configuration, visibleHalfExtents: SIMD2(500, 250),
-                    usesPerspective: false),
+                    usesPerspective: false, dynamicValues: values ?? authored),
                 renderer.particleModelMatrix(for: layer, worldFramesByLayerID: world,
                     parallaxMouseNormalized: mouse, configuration: configuration),
                 renderer.directDrawOutputModelMatrix(for: layer, worldFramesByLayerID: world,
@@ -140,12 +147,32 @@ struct SceneMetalRenderer {
         }
         let puppetWorld = renderer.authoredGeometryModelMatrix(
             for: puppet, worldFrame: frames[puppet.id]!, authoredSize: SIMD2(80, 60),
-            usesPerspective: false)
+            usesPerspective: false, dynamicValues: authored)
         let neutralPointerDraw = renderer.geometryModelMatrix(
             for: puppet, worldFramesByLayerID: frames, authoredSize: SIMD2(80, 60),
             parallaxMouseNormalized: .zero, configuration: config(true),
-            visibleHalfExtents: SIMD2(500, 250), usesPerspective: false)
+            visibleHalfExtents: SIMD2(500, 250), usesPerspective: false, dynamicValues: authored)
+        let liveStrip = SceneRenderDescriptor.Layer(id: 8, imageAlignment: "top")
+        let text = SceneRenderDescriptor.Layer(id: 9, contentKind: "text",
+            textStyle: .init(horizontalAlignment: "right", verticalAlignment: "bottom"))
+        let alignment: SceneDynamicTarget = .layer(layerID: 8, field: .imageAlignment)
+        let textAlignment: SceneDynamicTarget = .layer(layerID: 9, field: .imageAlignment)
+        let values = SceneDynamicSnapshotResolver().resolve(frameIndex: 1, generation: 1, definitions: [
+            .init(target: alignment, valueType: .string, authoredValue: .string("top")),
+            .init(target: textAlignment, valueType: .string, authoredValue: .string("top")),
+        ], sceneScriptValues: [alignment: .string("bottom"), textAlignment: .string("bottom")]).snapshot
+        let scaled = [8: SceneMatrix.scale(SIMD3<Float>(1, 3, 1))]
+        let stripAuthored = models(liveStrip, scaled, false)[0]
+        let stripLive = models(liveStrip, scaled, false, values: values)[0]
+        let textAuthored = models(text, [:], false)[0]
+        let textLive = models(text, [:], false, values: values)[0]
+        func quadEdgeY(_ model: simd_float4x4) -> [Float] {
+            [-0.5, 0.5].map { (model * SIMD4(0, $0, 0, 1)).y }.sorted()
+        }
         let result: [String: Any] = [
+            "topAuthoredY": quadEdgeY(stripAuthored),
+            "bottomLiveY": quadEdgeY(stripLive),
+            "textIgnoresImageAlignment": points.allSatisfy { textLive * $0 == textAuthored * $0 },
             "inheritedSources": [image, puppet, particle, direct].map { resolutions[$0.id]!.sourceLayerID },
             "assemblyOffsets": [image, puppet, particle, direct].map { offsets($0, frames) },
             "rootOffsets": offsets(root, frames),
@@ -196,6 +223,11 @@ class SceneInheritedParallaxGeometryTests(unittest.TestCase):
             self.assertEqual(len(row), 4)
             for actual, expected in zip(row, [*xy, 0, 0]):
                 self.assertAlmostEqual(actual, expected, delta=0.001, msg=f"probe {index}")
+
+    def test_image_edges_follow_same_frame_alignment_and_scale(self) -> None:
+        self.assertEqual(self.result["topAuthoredY"], [0, 180])
+        self.assertEqual(self.result["bottomLiveY"], [-180, 0])
+        self.assertTrue(self.result["textIgnoresImageAlignment"])
 
     def test_four_consumers_share_inherited_source_displacement(self) -> None:
         self.assertEqual(self.result["inheritedSources"], [1, 1, 1, 1])

@@ -182,6 +182,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
     MWXSceneQuickJSDomain *domain,
     uint32_t layer_index,
     uint32_t capabilities,
+    uint32_t image_alignment,
     char *diagnostic,
     size_t diagnostic_capacity
 );
@@ -215,6 +216,11 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_reuse_layer_runtime_fields(
     uint32_t layer_index,
     char *diagnostic,
     size_t diagnostic_capacity
+);
+
+/// Updates only a script-published image alignment in the staged snapshot.
+MWXSceneQuickJSResult mwx_scene_quickjs_domain_stage_layer_image_alignment(
+    MWXSceneQuickJSDomain *domain, uint32_t layer_index, uint32_t image_alignment
 );
 
 /// Copies a renderer-resolved column-major world matrix into the snapshot;
@@ -547,6 +553,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     uint32_t visible,
     uint32_t solid,
     uint32_t perspective,
+    uint32_t image_alignment,
     const char *text,
     size_t text_length,
     const char *font,

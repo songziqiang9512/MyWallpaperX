@@ -1,6 +1,13 @@
 import Foundation
 
 nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
+    static let imageAlignmentNames = ["", "center", "top", "topright", "right",
+                                      "bottomright", "bottom", "bottomleft", "left", "topleft"]
+
+    static func imageAlignmentCode(for name: String) -> UInt32 {
+        UInt32(imageAlignmentNames.dropFirst().firstIndex(of: name) ?? 1)
+    }
+
     static let maximumTextUTF8Bytes = 4_096
 
     /// Dynamic layer text crosses a length-delimited, NUL-terminated C ABI.
@@ -46,10 +53,14 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         static let particleSize = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_SIZE.rawValue))
         static let particleInstance: Self = [.particleAlpha, .particleRate, .particleCount, .particleSize]
 
+        static let imageAlignment = Self(rawValue: UInt32(
+            MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT.rawValue
+        ))
+
         static let volume = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VOLUME.rawValue))
 
         static let authoredFields: Self = [
-            .origin, .scale, .angles, .visibility, .solid, .text, .font, .pointSize, .alpha, .color, .effectVisibility, .particleInstance, .perspective, .volume,
+            .origin, .scale, .angles, .visibility, .solid, .text, .font, .pointSize, .alpha, .color, .effectVisibility, .particleInstance, .perspective, .volume, .imageAlignment,
         ]
         static let alpha = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_ALPHA.rawValue))
         static let color = Self(rawValue: UInt32(MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_COLOR.rawValue))
@@ -64,6 +75,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     let visible: Bool
     let solid: Bool
     let perspective: Bool?
+    let imageAlignment: String?
     let size: SIMD2<Double>?
     let alpha: Double
     let particleAlpha: Double
@@ -110,6 +122,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         particleSize: Double = 1,
         volume: Double = 0,
         perspective: Bool? = nil,
+        imageAlignment: String? = nil,
         size: SIMD2<Double>? = nil,
         textTemplateIdentity: UInt64 = 0
     ) {
@@ -120,6 +133,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         self.orderIndex = orderIndex
         self.solid = solid
         self.perspective = perspective
+        self.imageAlignment = imageAlignment
         self.size = size
         self.visible = visible
         self.alpha = alpha
@@ -150,7 +164,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             assetPath: assetPath, ownerTarget: target, effectVisibilities: effectVisibilities, solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
         )
     }
 
@@ -163,7 +177,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             assetPath: resolved, ownerTarget: ownerTarget, effectVisibilities: effectVisibilities, solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
         )
     }
 
@@ -177,7 +191,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             effectVisibilities: selected.contains(.effectVisibility) ? effectVisibilities : [:], solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
         )
     }
 
@@ -233,6 +247,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             particleSize: newer.fields.contains(.particleSize) ? newer.particleSize : particleSize,
             volume: newer.fields.contains(.volume) ? newer.volume : volume,
             perspective: newer.fields.contains(.perspective) ? newer.perspective : perspective,
+            imageAlignment: newer.fields.contains(.imageAlignment) ? newer.imageAlignment : imageAlignment,
             textTemplateIdentity: newer.textTemplateIdentity != 0 ? newer.textTemplateIdentity : textTemplateIdentity
         )
     }

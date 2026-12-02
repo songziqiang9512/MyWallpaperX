@@ -413,6 +413,8 @@ struct SceneRenderDescriptor {
         var brightness: Double? = nil
         let effects: [EffectDescriptor]
         var contentKind: String = "image"
+        var imageAlignment: String? = nil
+        var isImageRenderable: Bool { contentKind == "image" || contentKind == "solid" }
         var particleInstanceOverride: SceneParticleInstanceOverride? = nil
 
         var text: String? = nil

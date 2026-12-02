@@ -35,7 +35,7 @@ extension SceneMetalRenderer {
             parallaxMouseNormalized: frameContext.cameraParallaxPosition,
             configuration: parallaxConfiguration,
             visibleHalfExtents: cameraFrame.coverHalfExtents,
-            usesPerspective: cameraFrame.resolvesPerspective(for: provider)
+            usesPerspective: cameraFrame.resolvesPerspective(for: provider), dynamicValues: frameContext.dynamicValues
         )
         let result = dependencyRuntime.captureGraphSourceFallbackIfRequired(
             layer: provider,

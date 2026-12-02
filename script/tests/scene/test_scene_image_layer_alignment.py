@@ -153,8 +153,8 @@ class SceneImageLayerAlignmentTests(unittest.TestCase):
             re.compile(
                 r'layer\.contentKind == "text"'
                 r"[\s\S]{0,400}SceneTextLayerPivot\.unitOffset"
-                r"[\s\S]{0,300}SceneImageLayerPivot\.unitOffset"
-                r"\(alignment:\s*layer\.imageAlignment\)"
+                r"[\s\S]{0,500}SceneImageLayerPivot\.unitOffset"
+                r"\(alignment:\s*SceneDynamicLayerValues\.imageAlignment\("
             ),
         )
         self.assertRegex(

@@ -20,9 +20,9 @@ nonisolated enum SceneDynamicValue: Equatable, Sendable {
     case vector3(Double, Double, Double)
 }
 nonisolated enum SceneDynamicLayerField: Hashable, Sendable {
-    case visibility, solid, perspective, origin, scale, angles, color, alpha, volume
+    case visibility, solid, perspective, imageAlignment, origin, scale, angles, color, alpha, volume
 }
-nonisolated enum SceneDynamicParticleField: Hashable, Sendable { case alpha, rate, count }
+nonisolated enum SceneDynamicParticleField: Hashable, Sendable { case alpha, rate, count, size }
 nonisolated enum SceneDynamicTextField: Hashable, Sendable { case content, font, color, pointSize }
 nonisolated enum SceneDynamicCameraField: Hashable, Sendable {
     case origin, eye, center, up, zoom
@@ -105,6 +105,7 @@ nonisolated struct SceneParticleInstanceOverride: Sendable {
     let alpha: BoundValue?
     var rate: BoundValue? = nil
     var count: BoundValue? = nil
+    var size: BoundValue? = nil
 }
 
 // Observe which preparation leaves the real Runtime calls. These DTO factories
@@ -119,6 +120,8 @@ nonisolated struct SceneRenderDescriptor: Sendable {
     struct Layer: Sendable {
         var parentID: Int? = nil
         var solid: Bool? = nil
+        var imageAlignment: String? = nil
+        var isImageRenderable: Bool { contentKind == "image" || contentKind == "solid" }
         var usesPerspective: Bool? = nil
         var utilityLayer: Bool? = nil
         var hasPerspectiveGeometryConsumer: Bool {
@@ -269,7 +272,8 @@ func mutation(
     textTemplateIdentity: UInt64 = 0,
     solid: Bool = true,
     pointSize: Double = 32,
-    volume: Double = 0
+    volume: Double = 0,
+    imageAlignment: String? = nil
 ) -> SceneScriptLayerMutation {
     .init(
         kind: kind, isDynamic: dynamic, fields: fields,
@@ -278,7 +282,7 @@ func mutation(
         scale: scale, angles: angles,
         color: color, pointSize: pointSize, text: text, font: font,
         assetPath: assetPath, ownerTarget: ownerTarget, solid: solid, volume: volume,
-        perspective: perspective, textTemplateIdentity: textTemplateIdentity
+        perspective: perspective, imageAlignment: imageAlignment, textTemplateIdentity: textTemplateIdentity
     )
 }
 

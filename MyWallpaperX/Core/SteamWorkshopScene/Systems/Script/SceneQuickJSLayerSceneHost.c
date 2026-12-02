@@ -388,6 +388,7 @@ static JSValue create_layer(
     double size[2] = {0, 0};
     bool size_available = false;
     uint32_t perspective = 2;
+    uint32_t image_alignment = MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_UNAVAILABLE;
     bool visible = true;
     bool solid = true;
     if (JS_IsString(argv[0])) {
@@ -483,6 +484,8 @@ static JSValue create_layer(
             }
             video_source_index = resource->video_source_index;
         }
+        if (resource != NULL && resource->resource_kind != MWX_SCENE_QUICKJS_PREPARED_LAYER_COMPOSITION)
+            image_alignment = MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_CENTER;
         if (resource != NULL && resource->resource_kind != MWX_SCENE_QUICKJS_PREPARED_LAYER_IMAGE && JS_IsObject(argv[0])) {
             // Special templates supply only prepared empty/default geometry.
             // Presence covers prototypes without invoking unknown values.
@@ -589,6 +592,7 @@ static JSValue create_layer(
         .alpha = alpha, .point_size = point_size,
         .order_index = insertion_order, .owner_identity = owner->identity,
         .visible = visible, .solid = solid, .perspective = perspective, .dynamic = true, .configured = true,
+        .image_alignment = image_alignment,
     };
     if (!mwx_scene_quickjs_layer_mark_dirty(owner, record)) {
         cancel_created_layer(owner, record, creation_operation);

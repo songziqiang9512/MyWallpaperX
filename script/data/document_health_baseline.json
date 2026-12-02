@@ -181,8 +181,8 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 239,
-      "bytes": 44919
+      "lines": 247,
+      "bytes": 46553
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 121,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 67,
-      "bytes": 9208
+      "bytes": 9340
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -562,11 +562,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "e5889cb011af4a6be2162d7d8f9d2d72751156c37b88d0182da34c551f3f9c8b",
-      "after": "6d2a740a4df47e5d979b682fbc1970f15102bcecd8bd067cbbff8a2773445bb9",
-      "owner": "Scene 与三引擎画质",
-      "reason": "从主分支正文核对已合入的 Scene 合同和画质证据，保留双方工作及合并正文的实际预算。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#execution"
+      "before": "6d2a740a4df47e5d979b682fbc1970f15102bcecd8bd067cbbff8a2773445bb9",
+      "after": "de66f0f0ecbfd6e08bae5dfc9d79ea5eb29c6a30fb51961b051f35bbd5c219c9",
+      "owner": "SceneScript API",
+      "reason": "记录图片对齐点脚本值和渲染消费职责。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md"
     },
     {
       "section": "bodies",
@@ -634,10 +634,10 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "d853b20ba41c1c412c6215da0d41e8e822754fe4aeea2beb5d9f12f964264161",
-      "after": "3403db9235157ef747ef8e3891ef54195fdaa14d060b9ff3dc8121ce3bc40050",
+      "before": "59194ff190897f63f3392d21ab3c4053235240020426b8e54c14b2b304e8ff33",
+      "after": "0f5f2d82df6084e62f11f592bd6bc8bb4c0b8ec9ec500f168adba001566f2e9e",
       "owner": "Scene open breakpoints",
-      "reason": "记录新报告的画面、输入和属性问题，供复验排查。",
+      "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
     },
     {

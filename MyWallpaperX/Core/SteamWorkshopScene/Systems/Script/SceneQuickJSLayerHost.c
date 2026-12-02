@@ -64,6 +64,7 @@ MWXSceneQuickJSAuthoredLayerMutationRecord *mwx_scene_quickjs_stage_authored_mut
         .layer_index = layer_index,
         .visible = record->visible, .solid = record->solid,
         .perspective = record->perspective,
+        .image_alignment = record->image_alignment,
         .alpha = record->alpha,
         .particle_alpha = record->particle_alpha,
         .particle_rate = record->particle_rate,
@@ -95,6 +96,8 @@ MWXSceneQuickJSAuthoredLayerMutationRecord *mwx_scene_quickjs_stage_authored_mut
             mutation->solid = baseline->solid;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PERSPECTIVE) != 0)
             mutation->perspective = baseline->perspective;
+        if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT) != 0)
+            mutation->image_alignment = baseline->image_alignment;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_ALPHA) != 0)
             mutation->particle_alpha = baseline->particle_alpha;
         if ((baseline->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PARTICLE_RATE) != 0)
@@ -157,6 +160,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_layer_mutation_at(
             .order_index = record->order_index,
             .visible = staged->visible, .solid = staged->solid,
             .perspective = staged->perspective,
+            .image_alignment = staged->image_alignment,
             .alpha = staged->alpha,
             .particle_alpha = staged->particle_alpha,
             .particle_rate = staged->particle_rate,
@@ -197,6 +201,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_layer_mutation_at(
             .layer_id = record->layer_id,
             .order_index = record->order_index, .visible = record->visible, .solid = record->solid,
             .perspective = record->perspective,
+            .image_alignment = record->image_alignment,
             .alpha = record->alpha, .point_size = record->point_size,
             .size_available = record->size_available,
             .text = record->text == NULL ? "" : record->text,
@@ -348,12 +353,14 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
     MWXSceneQuickJSDomain *domain,
     uint32_t layer_index,
     uint32_t capabilities,
+    uint32_t image_alignment,
     char *diagnostic,
     size_t diagnostic_capacity
 ) {
     mwx_scene_quickjs_write_diagnostic(diagnostic, diagnostic_capacity, "");
     if (domain == NULL || domain->callback_active ||
         capabilities > MWX_SCENE_QUICKJS_LAYER_CAPABILITY_IMAGE_FONT ||
+        image_alignment > MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT ||
         layer_index >= domain->authored_layer_count ||
         !domain->layers[layer_index].configured) {
         mwx_scene_quickjs_write_diagnostic(
@@ -366,6 +373,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
         capabilities == MWX_SCENE_QUICKJS_LAYER_CAPABILITY_TEXT;
     domain->layers[layer_index].image_font_script_state =
         capabilities == MWX_SCENE_QUICKJS_LAYER_CAPABILITY_IMAGE_FONT;
+    domain->layers[layer_index].image_alignment = image_alignment;
     return MWX_SCENE_QUICKJS_OK;
 }
 
@@ -502,6 +510,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     uint32_t visible,
     uint32_t solid,
     uint32_t perspective,
+    uint32_t image_alignment,
     const char *text,
     size_t text_length,
     const char *font,
@@ -525,6 +534,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_VISIBILITY |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_SOLID |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PERSPECTIVE |
+        MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_TEXT |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_FONT |
         MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_POINT_SIZE |
@@ -540,6 +550,8 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
     if (owner == NULL || owner->domain == NULL || owner->disabled ||
         owner->domain->callback_active || owner->generation != expected_generation ||
         fields == 0 || (fields & ~supported_fields) != 0 || visible > 1 || solid > 1 || perspective > 1 ||
+        ((fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT) &&
+             (image_alignment == 0 || image_alignment > MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT)) ||
         origin == NULL || scale == NULL || angles == NULL || text == NULL ||
         font == NULL || color == NULL || !isfinite(alpha) ||
         !isfinite(particle_alpha) || !isfinite(particle_rate) || !isfinite(particle_count) || !isfinite(particle_size) || !isfinite(volume) ||
@@ -653,6 +665,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_add_authored_layer_mutation_baseli
         .layer_index = layer_index,
         .fields = fields,
         .visible = visible != 0, .solid = solid != 0, .perspective = perspective,
+        .image_alignment = image_alignment,
         .alpha = alpha,
         .particle_alpha = particle_alpha,
         .particle_rate = particle_rate,

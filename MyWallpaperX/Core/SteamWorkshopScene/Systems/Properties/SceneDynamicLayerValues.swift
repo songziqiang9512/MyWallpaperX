@@ -1,6 +1,15 @@
 import Foundation
 
 nonisolated enum SceneDynamicLayerValues {
+    static func imageAlignment(
+        layerID: Int, authoredValue: String?, snapshot: SceneDynamicSnapshot
+    ) -> String? {
+        if case let .string(value)? = snapshot[.layer(layerID: layerID, field: .imageAlignment)]?.value {
+            return value
+        }
+        return authoredValue
+    }
+
     static func alpha(
         layerID: Int,
         authoredValue: Double?,

@@ -116,7 +116,7 @@ extension SceneMetalRenderer {
                     parallaxMouseNormalized: parallaxMouseNormalized,
                     configuration: parallaxConfiguration,
                     visibleHalfExtents: cameraFrame.coverHalfExtents,
-                    usesPerspective: false
+                    usesPerspective: false, dynamicValues: frameContext.dynamicValues
                 )
                 return SceneCompositionSourceGeometry(
                     authoredRenderSizeWH: layer.renderSizeWH,
@@ -560,7 +560,7 @@ extension SceneMetalRenderer {
                         let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
                             worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
                             configuration: parallaxConfiguration, camera: cameraFrame,
-                            usesPerspective: cameraFrame.resolvesPerspective(for: layer))
+                            usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
                         let mvp = cameraFrame.viewProjection(for: layer) * model
                         if SceneLayerSourcePassthroughPlan.projectedGeometry(for: mvp)?
                             .cutsPixelCoverage(width: mainTarget.width, height: mainTarget.height) == true {
@@ -748,7 +748,7 @@ extension SceneMetalRenderer {
                     let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
                     let unitModel = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
                         worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
-                        configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: usesPerspective)
+                        configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: usesPerspective, dynamicValues: frameContext.dynamicValues)
                     let authoredFromRenderWorld = frameLightSnapshot.authoredShaderLighting.worldFromRenderWorld
                         ?? matrix_identity_float4x4
                     let eye: SIMD3<Float>

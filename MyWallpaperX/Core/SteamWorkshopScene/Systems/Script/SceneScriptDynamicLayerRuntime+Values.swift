@@ -42,6 +42,9 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
         if let perspective = mutation.perspective {
             values.append((.layer(layerID: id, field: .perspective), .bool(perspective)))
         }
+        if let imageAlignment = mutation.imageAlignment {
+            values.append((.layer(layerID: id, field: .imageAlignment), .string(imageAlignment)))
+        }
         if isText {
             values.append((.text(layerID: id, field: .font), .string(SceneTextDescriptor.normalizedPath(mutation.font) ?? "")))
             values.append((.text(layerID: id, field: .pointSize), .scalar(mutation.pointSize)))
@@ -192,6 +195,8 @@ nonisolated extension SceneScriptDynamicLayerRuntime {
                 target: target, valueType: .vector3,
                 authoredValue: vector3(layer.anglesXYZ, fallback: [0, 0, 0])
             )
+        case let .layer(layerID, .imageAlignment) where layerID == layer.id && layer.isImageRenderable:
+            .init(target: target, valueType: .string, authoredValue: .string(layer.imageAlignment ?? "center"))
         case let .layer(layerID, .perspective) where layerID == layer.id:
             .init(target: target, valueType: .bool, authoredValue: .bool(layer.usesPerspective ?? false))
         case let .layer(layerID, .solid) where layerID == layer.id:

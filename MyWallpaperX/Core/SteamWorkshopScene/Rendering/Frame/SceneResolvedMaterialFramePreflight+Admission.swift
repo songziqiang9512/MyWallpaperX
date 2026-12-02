@@ -242,7 +242,7 @@ extension SceneMetalRenderer {
                 textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
                 parallaxMouseNormalized: frameContext.cameraParallaxPosition, configuration: parallax,
                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                usesPerspective: cameraFrame.resolvesPerspective(for: layer))
+                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
             extent = SceneCaptureGeometryResolver.projectedPixelSize(
                 layerMVP: cameraFrame.viewProjection(for: layer) * model,
                 viewportSize: frameContext.screenSize).flatMap(SceneLayerEffectSourceExtent.init(pixelSize:))

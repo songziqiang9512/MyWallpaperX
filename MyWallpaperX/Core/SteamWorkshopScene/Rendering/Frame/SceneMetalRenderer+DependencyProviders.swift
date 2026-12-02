@@ -236,7 +236,7 @@ extension SceneMetalRenderer {
             textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
             parallaxMouseNormalized: frameContext.cameraParallaxPosition, configuration: parallax,
             visibleHalfExtents: cameraFrame.coverHalfExtents,
-            usesPerspective: cameraFrame.resolvesPerspective(for: layer))
+            usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
         let worldMVP = cameraFrame.captureViewProjection(for: layer) * model
         // Utility providers read the enclosing attachment. Independent image
         // and geometry publications retain their world-space placement.

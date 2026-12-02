@@ -7,13 +7,13 @@ extension SceneMetalRenderer {
         for layer: SceneRenderDescriptor.Layer, imageTextures: SceneBaseImageTextureSnapshot,
         worldFrames: [Int: simd_float4x4], parallax: SIMD2<Float>,
         configuration: SceneLayerParallax.Configuration, camera: SceneParticleCameraFrame,
-        usesPerspective: Bool
+        usesPerspective: Bool, dynamicValues: SceneDynamicSnapshot
     ) -> simd_float4x4 {
         imageModelMatrix(for: layer, worldFramesByLayerID: worldFrames,
             renderSizeOverride: imageTextures.layerSourceRenderSize(for: layer.id),
             textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
             parallaxMouseNormalized: parallax, configuration: configuration,
-            visibleHalfExtents: camera.coverHalfExtents, usesPerspective: usesPerspective)
+            visibleHalfExtents: camera.coverHalfExtents, usesPerspective: usesPerspective, dynamicValues: dynamicValues)
     }
 
     func imageModelMatrix(
@@ -24,7 +24,7 @@ extension SceneMetalRenderer {
         parallaxMouseNormalized: SIMD2<Float>,
         configuration: SceneLayerParallax.Configuration,
         visibleHalfExtents: SIMD2<Float>,
-        usesPerspective: Bool
+        usesPerspective: Bool, dynamicValues: SceneDynamicSnapshot
     ) -> simd_float4x4 {
         let size = SIMD2(renderSizeOverride ?? layer.renderSizeWH ?? [], fill: 0)
         // Orthographic scene coordinates are Y-down, while native perspective
@@ -65,7 +65,9 @@ extension SceneMetalRenderer {
                 centerOffsetY: textPlacement?.centerOffsetY ?? 0,
                 rasterOffsetY: renderSizeOverride == nil ? 0 : textPlacement?.rasterOffsetY ?? 0
             )
-            : SceneImageLayerPivot.unitOffset(alignment: layer.imageAlignment)
+            : SceneImageLayerPivot.unitOffset(alignment: SceneDynamicLayerValues.imageAlignment(
+                layerID: layer.id, authoredValue: layer.imageAlignment, snapshot: dynamicValues
+            ))
         let shift = parallax + screenAnchor
         return SceneMatrix.translation(SIMD3(shift.x, shift.y, 0))
             * world
@@ -101,7 +103,7 @@ extension SceneMetalRenderer {
         parallaxMouseNormalized: SIMD2<Float>,
         configuration: SceneLayerParallax.Configuration,
         visibleHalfExtents: SIMD2<Float>,
-        usesPerspective: Bool
+        usesPerspective: Bool, dynamicValues: SceneDynamicSnapshot
     ) -> simd_float4x4 {
         let world = worldFramesByLayerID[layer.id] ?? SceneMatrix.identity()
         let parallax = parallaxOffset(
@@ -120,7 +122,7 @@ extension SceneMetalRenderer {
             for: layer,
             worldFrame: SceneMatrix.translation(SIMD3(shift.x, shift.y, 0)) * world,
             authoredSize: authoredSize,
-            usesPerspective: usesPerspective
+            usesPerspective: usesPerspective, dynamicValues: dynamicValues
         )
     }
 
@@ -129,9 +131,11 @@ extension SceneMetalRenderer {
         for layer: SceneRenderDescriptor.Layer,
         worldFrame: simd_float4x4,
         authoredSize: SIMD2<Float>,
-        usesPerspective: Bool
+        usesPerspective: Bool, dynamicValues: SceneDynamicSnapshot
     ) -> simd_float4x4 {
-        let unitPivot = SceneImageLayerPivot.unitOffset(alignment: layer.imageAlignment)
+        let unitPivot = SceneImageLayerPivot.unitOffset(alignment: SceneDynamicLayerValues.imageAlignment(
+                layerID: layer.id, authoredValue: layer.imageAlignment, snapshot: dynamicValues
+            ))
         let localPivot = SIMD3(
             authoredSize.x * unitPivot.x,
             authoredSize.y * unitPivot.y,

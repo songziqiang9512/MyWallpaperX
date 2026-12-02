@@ -82,6 +82,7 @@ enum LayerProperty {
     LAYER_VISIBLE,
     LAYER_SOLID,
     LAYER_PERSPECTIVE,
+    LAYER_IMAGE_ALIGNMENT,
     LAYER_ALPHA,
     LAYER_VOLUME,
     LAYER_COLOR,
@@ -164,6 +165,7 @@ typedef struct MWXSceneQuickJSLayerRecord {
     bool visible;
     bool solid;
     uint32_t perspective;
+    uint32_t image_alignment;
     bool has_parent;
     bool dynamic;
     bool destroyed;
@@ -227,6 +229,7 @@ typedef struct MWXSceneQuickJSStagedLayerSnapshot {
     bool visible;
     bool solid;
     uint32_t perspective;
+    uint32_t image_alignment;
     bool destroyed;
     bool world_transform_available;
     bool runtime_fields_staged;
@@ -265,6 +268,7 @@ typedef struct MWXSceneQuickJSAuthoredLayerMutationRecord {
     bool visible;
     bool solid;
     uint32_t perspective;
+    uint32_t image_alignment;
     char *text;
     char *font;
 } MWXSceneQuickJSAuthoredLayerMutationRecord;
@@ -376,6 +380,7 @@ typedef struct MWXSceneQuickJSDynamicLayerValueBaseline {
     bool visible;
     bool solid;
     uint32_t perspective;
+    uint32_t image_alignment;
 } MWXSceneQuickJSDynamicLayerValueBaseline;
 
 typedef struct MWXSceneQuickJSDynamicLayerTopologyOperation {
@@ -718,6 +723,7 @@ JSValue mwx_scene_quickjs_layer_access_closure(
     int length, int magic, MWXSceneQuickJSLayerAccessHandle *handle
 );
 bool mwx_scene_quickjs_install_layer_handle_class(MWXSceneQuickJSDomain *domain);
+bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSValue prototype);
 bool mwx_scene_quickjs_install_asset_engine(
     MWXSceneQuickJSOwner *owner,
     JSValue engine

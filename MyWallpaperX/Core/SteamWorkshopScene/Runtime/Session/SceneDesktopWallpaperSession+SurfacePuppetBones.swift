@@ -75,7 +75,7 @@ extension SceneDesktopWallpaperSession.Surface {
                 : self.metalView.renderer.authoredGeometryModelMatrix(for: layer,
                     worldFrame: worlds[layerID] ?? matrix_identity_float4x4,
                     authoredSize: SIMD2<Float>(layer.renderSizeWH ?? [], fill: 0),
-                    usesPerspective: camera.resolvesPerspective(for: layer))
+                    usesPerspective: camera.resolvesPerspective(for: layer), dynamicValues: dynamicValues)
             let meshToWorld = SceneLayerCursorGeometry.authoredWorldTransform(
                 model, sceneOrthoHeight: descriptor.camera.orthoHeight)
             playback.advanceBonePhysics(
