@@ -82,8 +82,8 @@ nonisolated extension SceneScriptValueOwner {
         let acceptsImageRequests: Bool = {
             if isSceneOwner || puppetAnimationIdentity != nil { return false }
             if valueType != .bool { return true }
-            guard puppetAnimationIdentity == nil, case .layer(_, .visibility) = target else { return false }
-            return allowsStatefulLayerSideEffects || !imagePaths.isEmpty
+            return target.supportsBooleanOwnerImageConstruction
+                && (allowsStatefulLayerSideEffects || !imagePaths.isEmpty)
         }()
         if acceptsImageRequests {
             for reference in SceneScriptDynamicImageReferenceAnalysis.references(
@@ -247,4 +247,13 @@ nonisolated extension SceneScriptValueOwner {
         if !readOnly { domain.retainsModelDefaultAliases = true }
     }
 
+}
+
+nonisolated extension SceneDynamicTarget {
+    var supportsBooleanOwnerImageConstruction: Bool {
+        switch self {
+        case .layer(_, .visibility), .effectVisibility: true
+        default: false
+        }
+    }
 }

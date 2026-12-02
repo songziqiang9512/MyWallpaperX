@@ -28,9 +28,10 @@ import Foundation
             valueType: field == "visible" ? .boolean : field == "alpha" ? .number : .string,
             wrapperKeys: ["script", "value"])
     }
-    static func descriptor(_ sources: [String], _ models: [String]) -> SceneRenderDescriptor {
+    static func descriptor(_ sources: [String], _ models: [String],
+                           effects: [SceneRenderDescriptor.EffectDescriptor] = []) -> SceneRenderDescriptor {
         var result = SceneRenderDescriptor(layers: [.init(id: 17, layerIndex: 0, name: "anchor",
-            visible: true, originXYZ: [0,0,0], scaleXYZ: [1,1,1], alpha: 1, effects: [],
+            visible: true, originXYZ: [0,0,0], scaleXYZ: [1,1,1], alpha: 1, effects: effects,
             contentKind: "text", text: "authored",
             textStyle: .init(fontPath: nil, colorRGB: [1,1,1], pointSize: 24))])
         result.modelMaterialLinks = models.map { .init(modelPath: $0, materialPath: "material") }
@@ -131,10 +132,25 @@ import Foundation
         _ = try SceneScriptValueOwner(domain: domain, source: healthy, target: .layer(layerID:17,field:.visibility),
             valueType: .bool, effectNames: [], generation: 1, budget: .default)
         out["valueOnlyBool"] = domain.dynamicImageRequestedModelPaths.sorted()
-        _ = try SceneScriptValueOwner(domain: domain, source: healthy,
-            target: .effectVisibility(layerID:17,effectIndex:0), valueType: .bool, effectNames: ["effect"],
-            allowsStatefulLayerSideEffects: true, generation: 1, budget: .default)
-        out["effectBool"] = domain.dynamicImageRequestedModelPaths.sorted()
+        let effectDescriptor = descriptor(sources, available,
+            effects: [.init(name: "effect", effectID: 81, visible: true)])
+        let effectBinding = SceneScriptBindingIR(source: healthy, owner: .init(
+            kind: .effect, objectIndex: 0, objectID: 17, effectIndex: 0, effectID: 81,
+            passIndex: nil, passID: nil),
+            targetPath: [.key("objects"), .index(0), .key("effects"), .index(0), .key("visible")],
+            properties: [:], authoredValue: .bool(true), valueType: .boolean,
+            wrapperKeys: ["script", "value"])
+        let effectProjection = SceneScriptVectorProgram.project(descriptor: effectDescriptor, scriptBindings: [effectBinding])
+        let effectSources = SceneScriptQuickJSProgramCandidate.plannedOwnerSources(
+            authoredDescriptor: effectDescriptor, runtimeDescriptor: effectDescriptor,
+            scriptBindings: [effectBinding], vectorProjection: effectProjection, plannedVectorTargets: effectProjection.nonPassTargets,
+            timelineTargets: [], scalarExcludedTargets: [], stringExcludedTargets: [],
+            excludedStandaloneCursorLayerIDs: [], dynamicImageRequestsOnly: true)
+        let effectProgram = try compile(effectDescriptor, [effectBinding])
+        out["effectBool"] = effectProgram.domain?.dynamicImageRequestedModelPaths.sorted() ?? []
+        out["effectBoolPlanned"] = effectSources.flatMap {
+            SceneScriptDynamicImageReferenceAnalysis.references(in: $0, descriptor: effectDescriptor) ?? []
+        }.map(\.modelPath)
 
         var cursorD = d; cursorD.layers[0].sizeWH = [100,50]
         let cursorSource = """
@@ -220,9 +236,10 @@ class SceneScriptProgramResourceTests(unittest.TestCase):
         self.assertEqual(self.facts["finalRoute"]["requested"], ["models/real.json"])
         self.assertEqual(self.facts["finalRoute"]["mediaOwnersObserved"], 1)
 
-    def test_automatic_discovery_does_not_upgrade_value_only_or_effect_boolean(self):
+    def test_effect_visibility_discovers_models_without_upgrading_value_only_boolean(self):
         self.assertEqual(self.facts["valueOnlyBool"], [])
-        self.assertEqual(self.facts["effectBool"], [])
+        self.assertEqual(self.facts["effectBoolPlanned"], ["models/real.json"])
+        self.assertEqual(self.facts["effectBool"], ["models/real.json"])
 
     def test_standalone_cursor_uses_shared_discovery_before_real_event(self):
         case = self.facts["standaloneCursor"]

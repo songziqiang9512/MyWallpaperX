@@ -32,8 +32,8 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
         var plannedOwnerSources: [String] = vectorProjection.uniqueCandidates.compactMap {
             guard plannedVectorTargets.contains($0.definition.target) else { return nil }
             if dynamicImageRequestsOnly && $0.definition.valueType == .bool {
-                guard $0.requiresStatefulOwner,
-                      case .layer(_, .visibility) = $0.definition.target else { return nil }
+                guard $0.requiresStatefulOwner, $0.definition.target.supportsBooleanOwnerImageConstruction
+                else { return nil }
             }
             return $0.source
         }

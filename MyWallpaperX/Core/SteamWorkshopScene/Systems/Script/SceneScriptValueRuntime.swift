@@ -548,15 +548,9 @@ nonisolated final class SceneScriptValueOwner: @unchecked Sendable {
             return .success((publishedValue, []))
         }
         if case .effectVisibility = target {
-            // The staged effect-visibility write publishes straight into the
-            // typed effect-activation channel; layer mutations have no cohort
-            // here and would signal a routing bug.
-            guard mutations.isEmpty else {
-                return .failure(.invalidArgument(
-                    "Effect visibility owner produced out-of-cohort mutations"
-                ))
-            }
-            return .success((publishedValue, []))
+            // The effect value and the owner's layer journal have separate
+            // consumers, unlike a layer visibility setter that can replace its return.
+            return .success((publishedValue, mutations))
         }
         return SceneScriptBooleanVisibilityValidation.validate(
             valueType: valueType,

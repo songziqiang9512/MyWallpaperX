@@ -181,8 +181,8 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 251,
-      "bytes": 47824
+      "lines": 255,
+      "bytes": 48709
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 121,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 64,
-      "bytes": 11232
+      "lines": 63,
+      "bytes": 10814
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -562,11 +562,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "de66f0f0ecbfd6e08bae5dfc9d79ea5eb29c6a30fb51961b051f35bbd5c219c9",
-      "after": "50b7a7719fb4d7ca5b0550e43d721be97ba2e7ee71b662dd31f7d8597357f71a",
+      "before": "50b7a7719fb4d7ca5b0550e43d721be97ba2e7ee71b662dd31f7d8597357f71a",
+      "after": "07f8b1ca9a055a9e309d2b9ac253d17a712e9bf470c33e0fd7066f9178becf1b",
       "owner": "SceneScript API",
-      "reason": "记录无纹理固体构造、白纹理发布与实际 GPU 画面对照。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#dynamic-procedural-solid"
+      "reason": "记录效果显隐脚本的图层写入事务和实机行为对照。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#effect-visibility-layer-effects"
     },
     {
       "section": "bodies",
@@ -630,15 +630,6 @@
       "owner": "Scene input and properties",
       "reason": "记录等效准备回执、原生编辑器保留与替换的验证。",
       "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "0b0cba8fd841c5254b959e04ad2a9b77b3c506728c79d396521ba7dc39ce7b50",
-      "after": "b983cecdf6c3b9c7e50350c90444772325746efd8caf22580d6141b5ff10e824",
-      "owner": "Scene open breakpoints",
-      "reason": "移出已验证的固体绘制断点，记录原包效果显隐事务限制。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#effect-visibility-layer-writes"
     },
     {
       "section": "bodies",
