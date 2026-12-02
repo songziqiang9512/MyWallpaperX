@@ -157,8 +157,8 @@
       "bytes": 172229
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 448,
-      "bytes": 89001
+      "lines": 449,
+      "bytes": 89784
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 513,
@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 431204
+      "bytes": 432725
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 10276
+      "bytes": 10172
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,11 +634,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "498786d31279016268a39c85d1997bbfc5ff74989425821ed66d5ac313b157b1",
-      "after": "e4f454bd31adecae223dc4215c5d0fd458a7c267a699eab72bf2c95a28cc8298",
+      "before": "e4f454bd31adecae223dc4215c5d0fd458a7c267a699eab72bf2c95a28cc8298",
+      "after": "3be85a6cfcbdcbc7f2fca656627b3c56714f0fc001fbe30b82ef6f9bd3b8969c",
       "owner": "Scene Particles",
-      "reason": "记录出生阶段只消费已选实例值及适用的禁用位。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#birth-override-single-value"
+      "reason": "记录实例色曲线的参考选取、有效算子与已有热值更新边界。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#particle-color-change-tint"
     },
     {
       "section": "bodies",
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "a9cbe8565aebcde55e436fdb55044c030056640c45a94aa335d174de4212629f",
-      "after": "8ccd3d1074a7daea30ce79a5e926f5a53152f87fbd4e01e78db2b42ab87d4170",
+      "before": "8ccd3d1074a7daea30ce79a5e926f5a53152f87fbd4e01e78db2b42ab87d4170",
+      "after": "225ffc4159eb68b127da052b8b6e393e848146f19316c870965341c29845dd59",
       "owner": "Scene runtime evidence",
-      "reason": "记录粒子出生重复整值复制、同输入计时和作者原包验证。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-birth-override-cost"
+      "reason": "记录 ColorChange 双版本、实机热切与作者飞剑的执行证据。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-color-change-instance-oracle"
     },
     {
       "section": "bodies",

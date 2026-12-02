@@ -89,6 +89,22 @@ class SceneParticlePrewarmWorkTests(unittest.TestCase):
         self.assertFalse(row["limited"], row)
         self.assertGreater(row["deaths"], 0)
 
+    def test_color_change_reprojects_for_live_particles_and_rollback(self) -> None:
+        current, legacy = self.result["colorChangeInstance"]
+        for row, colors in (
+            (current, ([0, .4, .8], [.8, .2, .1], [1, 191 / 255, 0])),
+            (legacy, ([0, .16, .64], [0, .08, .08], [0, .4 * 191 / 255, 0])),
+        ):
+            initial, updated, restored = colors
+            for field, expected in (("initial", initial), ("updated", updated),
+                                    ("restoredCurve", restored), ("replayed", initial),
+                                    ("unavailableCurve", [0, .4, .8])):
+                with self.subTest(field=field, expected=expected):
+                    for actual, reference in zip(row[field], expected, strict=True):
+                        self.assertAlmostEqual(actual, reference, places=12)
+            self.assertTrue(row["retainedID"])
+            self.assertFalse(row["prewarmHasEvents"])
+
     def test_failed_birth_and_short_lived_work_complete_and_drain(self) -> None:
         for name, row in self.result["workload"].items():
             with self.subTest(name=name):
