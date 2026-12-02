@@ -488,6 +488,7 @@ nonisolated enum SceneScriptLayerMutationBridge {
             guard result == MWX_SCENE_QUICKJS_OK,
                   raw.dynamic <= 1,
                   raw.visible <= 1, raw.solid <= 1, raw.perspective <= 2,
+                  raw.image_alignment < SceneScriptLayerMutation.imageAlignmentNames.count,
                   raw.size_available <= 1,
                   raw.size_available == 0 || (raw.dynamic == 1 &&
                     raw.size.0.isFinite && raw.size.1.isFinite &&
@@ -523,6 +524,9 @@ nonisolated enum SceneScriptLayerMutationBridge {
                 return .failure(.invalidArgument("unknown layer mutation kind"))
             }
             let fields = SceneScriptLayerMutation.Fields(rawValue: raw.fields)
+            guard !fields.contains(.imageAlignment) || raw.image_alignment > 0 else {
+                return .failure(.invalidArgument("invalid image alignment mutation ABI"))
+            }
             guard !fields.contains(.perspective) || raw.perspective <= 1 else {
                 return .failure(.invalidArgument("invalid perspective mutation ABI"))
             }
@@ -591,6 +595,8 @@ nonisolated enum SceneScriptLayerMutationBridge {
                 particleSize: raw.particle_size,
                 volume: raw.volume,
                 perspective: raw.perspective == 2 ? nil : raw.perspective != 0,
+                imageAlignment: raw.image_alignment == 0 ? nil
+                    : SceneScriptLayerMutation.imageAlignmentNames[Int(raw.image_alignment)],
                 size: raw.size_available == 0 ? nil : .init(raw.size.0, raw.size.1),
                 textTemplateIdentity: raw.text_template_identity
             ))
@@ -626,7 +632,7 @@ nonisolated extension SceneScriptQuickJSDomain {
             let attachment = layer.parentAttachmentBindFrame ?? []
             let effectIdentity = layer.effects.map { [$0.id, $0.name ?? ""] }
             let capabilities = layerCapabilities(layer)
-            return "\(index):\(layer.id):\(layer.parentID.map(String.init) ?? "root"):\(layer.name ?? ""):\(origin):\(scale):\(angles):size=\(size):perspective=\(layer.usesPerspective.map(String.init) ?? "inherit"):attachment=\(attachment):capabilities=\(capabilities):effects=\(effectIdentity):initial=\(try initialConfigurationJSON(layer) ?? "unavailable")"
+            return "\(index):\(layer.id):\(layer.parentID.map(String.init) ?? "root"):\(layer.name ?? ""):\(origin):\(scale):\(angles):size=\(size):perspective=\(layer.usesPerspective.map(String.init) ?? "inherit"):alignment=\(layer.imageAlignment ?? "center"):attachment=\(attachment):capabilities=\(capabilities):effects=\(effectIdentity):initial=\(try initialConfigurationJSON(layer) ?? "unavailable")"
         }.joined(separator: "|")
         return "camera=\(camera)|\(layers)"
     }
@@ -838,6 +844,9 @@ nonisolated extension SceneScriptQuickJSDomain {
                     handle,
                     UInt32(index),
                     Self.layerCapabilities(layer),
+                    layer.isImageRenderable ? SceneScriptLayerMutation.imageAlignmentCode(
+                        for: layer.imageAlignment?.lowercased() ?? "center"
+                    ) : 0,
                     &diagnostic,
                     diagnostic.count
                 )

@@ -169,12 +169,12 @@ static void test_rollback(MWXSceneQuickJSDomain *domain) {
     for (size_t field = 0; field < 4; ++field) {
         double values[4] = {1, 1, 1, 1}; values[field] = NAN;
         check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(owner, 7, 42,
-            fields, zero, one, zero, 1, 1, 0, "", 0, "", 0, .6,
+            fields, zero, one, zero, 1, 1, 0, 0, "", 0, "", 0, .6,
             values[0], values[1], values[2], values[3], 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic))
             == MWX_SCENE_QUICKJS_INVALID_ARGUMENT, "baseline rejects nonfinite instance input");
     }
     check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(owner, 7, 42,
-        fields, zero, one, zero, 1, 1, 0,
+        fields, zero, one, zero, 1, 1, 0, 0,
         "", 0, "", 0, .6, .33, .5, 2, .25, 0, 32, one, 0, NULL, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "cursor baseline accepted");
     check(update(owner, 7, 1, &output) == MWX_SCENE_QUICKJS_OK && output == .33, "baseline projection");

@@ -8,6 +8,11 @@
 #include <string.h>
 #include <strings.h>
 
+static const char *const image_alignment_names[] = {
+    NULL, "center", "top", "topright", "right", "bottomright",
+    "bottom", "bottomleft", "left", "topleft",
+};
+
 static double *transform_mutation_value(
     MWXSceneQuickJSAuthoredLayerMutationRecord *mutation, uint32_t field
 ) {
@@ -205,17 +210,15 @@ static const char *authored_font_value(
 }
 
 static MWXSceneQuickJSLayerAccessHandle *layer_handle_for_receiver(
-    JSValueConst receiver, MWXSceneQuickJSLayerAccessHandle *captured,
+    JSContext *context, JSValueConst receiver, MWXSceneQuickJSLayerAccessHandle *captured,
     enum MWXSceneQuickJSLayerAccessScope *scope
 ) {
     *scope = MWX_SCENE_QUICKJS_LAYER_OWNER_BOUND;
-    if (captured == NULL || captured->domain == NULL) return captured;
-    MWXSceneQuickJSLayerAccessHandle *reference = JS_GetOpaque(
-        receiver, captured->domain->layer_handle_class_id
-    );
+    MWXSceneQuickJSDomain *domain = captured == NULL ? JS_GetContextOpaque(context) : captured->domain;
+    MWXSceneQuickJSLayerAccessHandle *reference = JS_GetOpaque(receiver, domain->layer_handle_class_id);
     if (reference != NULL) {
         *scope = MWX_SCENE_QUICKJS_LAYER_AUTHORED_REFERENCE;
-        return reference->domain == captured->domain ? reference : NULL;
+        return reference->domain == domain ? reference : NULL;
     }
     return captured;
 }
@@ -226,7 +229,7 @@ static JSValue layer_get(
 ) {
     (void)argc; (void)argv;
     enum MWXSceneQuickJSLayerAccessScope scope;
-    MWXSceneQuickJSLayerAccessHandle *handle = layer_handle_for_receiver(this_value, opaque, &scope);
+    MWXSceneQuickJSLayerAccessHandle *handle = layer_handle_for_receiver(context, this_value, opaque, &scope);
     MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_record_for_handle(handle, scope);
     if (record == NULL) return JS_ThrowTypeError(context, "layer handle is stale");
     MWXSceneQuickJSOwner *owner = handle->domain->active_owner;
@@ -274,6 +277,15 @@ static JSValue layer_get(
                 record->angles
             ) : record->angles
         );
+    case LAYER_IMAGE_ALIGNMENT: {
+        uint32_t value = record->image_alignment;
+        const uint32_t field = MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT;
+        if (authored_mutation != NULL && (authored_mutation->fields & field))
+            value = authored_mutation->image_alignment;
+        else if (authored_baseline != NULL && (authored_baseline->fields & field))
+            value = authored_baseline->image_alignment;
+        return value == 0 ? JS_UNDEFINED : JS_NewUint32(context, value);
+    }
     case LAYER_PERSPECTIVE: {
         uint32_t value = record->perspective;
         if (authored_mutation != NULL && (authored_mutation->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_PERSPECTIVE) != 0)
@@ -352,7 +364,7 @@ static JSValue layer_set(
     JSValueConst *argv, int magic, void *opaque
 ) {
     enum MWXSceneQuickJSLayerAccessScope scope;
-    MWXSceneQuickJSLayerAccessHandle *handle = layer_handle_for_receiver(this_value, opaque, &scope);
+    MWXSceneQuickJSLayerAccessHandle *handle = layer_handle_for_receiver(context, this_value, opaque, &scope);
     MWXSceneQuickJSLayerRecord *record = mwx_scene_quickjs_layer_record_for_handle(handle, scope);
     if (record == NULL || argc != 1) {
         return JS_ThrowTypeError(context, "layer mutation target is not an owned dynamic layer");
@@ -446,6 +458,26 @@ static JSValue layer_set(
         if (!mwx_scene_quickjs_layer_mark_dirty(owner, record))
             return JS_ThrowInternalError(context, "layer mutation buffer exceeded");
         memcpy(record->angles, value, sizeof(value));
+        break;
+    }
+    case LAYER_IMAGE_ALIGNMENT: {
+        if (record->image_alignment == 0) return JS_UNDEFINED;
+        const uint32_t value = (uint32_t)JS_VALUE_GET_INT(argv[0]);
+        if (authored_target) {
+            MWXSceneQuickJSAuthoredLayerMutationRecord *mutation =
+                mwx_scene_quickjs_stage_authored_mutation(owner, record_index);
+            if (mutation == NULL)
+                return JS_ThrowInternalError(context, "layer mutation buffer exceeded");
+            mutation->image_alignment = value;
+            mutation->fields |= MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT;
+            break;
+        }
+        if (record->image_alignment == value) break;
+        if (!mwx_scene_quickjs_layer_journal_dynamic_layer_value(owner, record_index))
+            return JS_ThrowInternalError(context, "dynamic layer rollback journal exceeded");
+        if (!mwx_scene_quickjs_layer_mark_dirty(owner, record))
+            return JS_ThrowInternalError(context, "layer mutation buffer exceeded");
+        record->image_alignment = value;
         break;
     }
     case LAYER_PERSPECTIVE: {
@@ -682,6 +714,58 @@ static JSValue layer_set(
         return JS_ThrowTypeError(context, "layer property is read-only");
     }
     return JS_UNDEFINED;
+}
+
+static JSValue get_image_alignment(JSContext *context, JSValueConst receiver, int argc,
+    JSValueConst *argv, int magic, JSValueConst *names) {
+    JSValue code = layer_get(context, receiver, argc, argv, magic, NULL);
+    return JS_IsNumber(code) ? JS_DupValue(context, names[JS_VALUE_GET_INT(code)]) : code;
+}
+
+static JSValue set_image_alignment(JSContext *context, JSValueConst receiver, int argc,
+    JSValueConst *argv, int magic, JSValueConst *names) {
+    if (argc == 0 || !JS_IsString(argv[0])) return JS_UNDEFINED;
+    uint32_t code = MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_CENTER;
+    for (uint32_t index = MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOP;
+         index <= MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT; ++index) {
+        if (JS_IsStrictEqual(context, argv[0], names[index])) {
+            code = index;
+            break;
+        }
+    }
+    const JSValue value = JS_NewUint32(context, code);
+    return layer_set(context, receiver, 1, &value, magic, NULL);
+}
+
+bool mwx_scene_quickjs_install_layer_alignment_accessor(JSContext *context, JSValue prototype) {
+    enum { name_count = sizeof(image_alignment_names) / sizeof(image_alignment_names[0]) };
+    JSValue names[name_count];
+    names[0] = JS_UNDEFINED;
+    int index = 1;
+    for (; index < name_count; ++index) {
+        names[index] = JS_NewString(context, image_alignment_names[index]);
+        if (JS_IsException(names[index])) break;
+    }
+    JSValue getter = JS_EXCEPTION, setter = JS_EXCEPTION;
+    if (index == name_count) {
+        getter = JS_NewCFunctionData(context, get_image_alignment, 0, LAYER_IMAGE_ALIGNMENT, name_count, names);
+        if (!JS_IsException(getter))
+            setter = JS_NewCFunctionData(context, set_image_alignment, 1, LAYER_IMAGE_ALIGNMENT, name_count, names);
+    }
+    for (int name = 1; name < index; ++name) JS_FreeValue(context, names[name]);
+    if (JS_IsException(setter)) {
+        JS_FreeValue(context, getter);
+        return false;
+    }
+    JSAtom atom = JS_NewAtom(context, "alignment");
+    if (atom == JS_ATOM_NULL) {
+        JS_FreeValue(context, getter);
+        JS_FreeValue(context, setter);
+        return false;
+    }
+    const int result = JS_DefinePropertyGetSet(context, prototype, atom, getter, setter, 0);
+    JS_FreeAtom(context, atom);
+    return result >= 0;
 }
 
 bool mwx_scene_quickjs_layer_define_property(

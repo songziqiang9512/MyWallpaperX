@@ -9,15 +9,11 @@ internal static class WorkshopManifestValidation
     internal sealed class Rejected(string message) : IOException(message);
     internal sealed record Summary(long Bytes, int Chunks);
     private sealed record Entry(string Spelling, bool Directory, bool Explicit);
-    internal const int MaxChunks = 262_144;
-
     internal static Summary Validate(IReadOnlyList<DepotManifest.FileData> files,
-        long byteBudget, int fileBudget, long chunkBudget, CancellationToken ct)
+        long chunkBudget, CancellationToken ct)
     {
-        if (files.Count == 0 || files.Count > fileBudget) throw new Rejected("manifest file count exceeds budget");
+        if (files.Count == 0) throw new Rejected("manifest has no entries");
         var paths = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
-        int pathCharacters = 0;
-        const int pathCharacterBudget = 8 * 1024 * 1024;
         long bytes = 0;
         int chunks = 0;
         foreach (var file in files)
@@ -48,22 +44,16 @@ internal static class WorkshopManifestValidation
                         (previous.Explicit && explicitEntry)) throw new Rejected("manifest path collision");
                     if (explicitEntry) paths[key] = previous with { Explicit = true };
                 }
-                else
-                {
-                    if (key.Length > pathCharacterBudget - pathCharacters)
-                        throw new Rejected("manifest path index exceeds budget");
-                    pathCharacters += key.Length;
-                    paths.Add(key, new(prefix, isDirectory, explicitEntry));
-                }
+                else paths.Add(key, new(prefix, isDirectory, explicitEntry));
             }
             if (directory)
             {
                 if (file.TotalSize != 0 || file.Chunks.Count != 0) throw new Rejected("directory contains data");
                 continue;
             }
-            if (file.TotalSize > (ulong)(byteBudget - bytes)) throw new Rejected("manifest byte budget exceeded");
+            if (file.TotalSize > (ulong)(long.MaxValue - bytes)) throw new Rejected("manifest byte count is not representable");
             bytes += checked((long)file.TotalSize);
-            if (file.Chunks.Count > MaxChunks - chunks) throw new Rejected("manifest chunk count exceeds budget");
+            if (file.Chunks.Count > int.MaxValue - chunks) throw new Rejected("manifest chunk count is not representable");
             chunks += file.Chunks.Count;
             ulong end = 0;
             foreach (var chunk in file.Chunks.OrderBy(c => c.Offset))

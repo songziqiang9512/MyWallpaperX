@@ -441,11 +441,11 @@ extension SceneMetalRenderer {
                         parallaxMouseNormalized: parallaxMouseNormalized,
                         configuration: parallaxConfiguration,
                         visibleHalfExtents: cameraFrame.coverHalfExtents,
-                        usesPerspective: usesPerspective
+                        usesPerspective: usesPerspective, dynamicValues: frameContext.dynamicValues
                     )
                 } ?? ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
                     worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
-                    configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: usesPerspective)
+                    configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: usesPerspective, dynamicValues: frameContext.dynamicValues)
                 let mvp = preparedProjection?.mvp ?? (cameraFrame.viewProjection(for: layer) * model)
                 let isVisibleOrdinaryVideo = observesOrdinaryVideo && layerAlpha > 0
                     && sourceMaterialAlpha > 0

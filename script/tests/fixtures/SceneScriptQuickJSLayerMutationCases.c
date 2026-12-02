@@ -5,10 +5,10 @@
 #include <stdio.h>
 #include <string.h>
 
-static MWXSceneQuickJSDomain *font_contract_domain(MWXSceneScriptQuickJSFixture *fixture) {
+static MWXSceneQuickJSDomain *mutation_contract_domain(MWXSceneScriptQuickJSFixture *fixture) {
     MWXSceneQuickJSDomain *domain = mwx_scene_quickjs_domain_create(
         2 * 1024 * 1024, 512 * 1024, 100000, fixture->diagnostic, sizeof(fixture->diagnostic));
-    fixture->failures += mwx_fixture_check(domain != NULL, "font path domain", fixture->diagnostic);
+    fixture->failures += mwx_fixture_check(domain != NULL, "layer mutation domain", fixture->diagnostic);
     if (domain == NULL) return NULL;
     fixture->failures += mwx_fixture_configure_layers(domain);
     mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
@@ -27,7 +27,7 @@ static MWXSceneQuickJSDomain *font_contract_domain(MWXSceneScriptQuickJSFixture 
         result = mwx_scene_quickjs_domain_commit_layer_snapshot(
             domain, fixture->diagnostic, sizeof(fixture->diagnostic));
     fixture->failures += mwx_fixture_check(result == MWX_SCENE_QUICKJS_OK,
-        "font path committed baseline", fixture->diagnostic);
+        "layer mutation committed baseline", fixture->diagnostic);
     mwx_scene_quickjs_domain_finalize_layer_snapshot(domain);
     return domain;
 }
@@ -36,7 +36,7 @@ static void font_path_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
     int positive[2] = {0, 0}, same_intent[2] = {0, 0}, invalid = 0, rollback = 0;
     size_t unicode_bytes = 0;
     for (size_t variant = 0; variant < 2; ++variant) {
-        MWXSceneQuickJSDomain *domain = font_contract_domain(fixture);
+        MWXSceneQuickJSDomain *domain = mutation_contract_domain(fixture);
         if (domain == NULL) continue;
         const char *registered = variant ? "fonts/Renamed-Registered.ttf" : "fonts/Registered.ttf";
         const char *variable = variant ? "selectedFace" : "registeredFace";
@@ -119,7 +119,7 @@ static void font_path_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
         mwx_scene_quickjs_domain_destroy(domain);
     }
 
-    MWXSceneQuickJSDomain *domain = font_contract_domain(fixture);
+    MWXSceneQuickJSDomain *domain = mutation_contract_domain(fixture);
     if (domain != NULL) {
         const int before = fixture->failures;
         const char *source =
@@ -170,7 +170,7 @@ static void font_path_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
         mwx_scene_quickjs_domain_destroy(domain);
     }
 
-    domain = font_contract_domain(fixture);
+    domain = mutation_contract_domain(fixture);
     if (domain != NULL) {
         const int before = fixture->failures;
         const char *source =
@@ -202,6 +202,62 @@ static void font_path_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
     printf("MWX_FONT_PATH_CONTRACT {\"positive\":%d,\"renamed\":%d,\"sameValueIntentRetained\":%d,"
         "\"invalidInputs\":%d,\"unicodeBytes\":%zu,\"rollback\":%d}\n",
         positive[0], positive[1], same_intent[0] && same_intent[1], invalid, unicode_bytes, rollback);
+}
+
+static void image_alignment_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    MWXSceneQuickJSDomain *domain = mutation_contract_domain(fixture);
+    if (domain == NULL) return;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
+        domain, 1, 0, MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOP, fixture->diagnostic, sizeof(fixture->diagnostic))
+        == MWX_SCENE_QUICKJS_OK, "authored image alignment is a catalog seed", fixture->diagnostic);
+    const char *path = "models/alignment-probe.json";
+    const MWXSceneQuickJSDynamicImageDescriptor image = {
+        .model_path = path, .model_path_length = strlen(path), .natural_size = {4, 4},
+    };
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_set_asset_path_normalizer(
+        domain, strndup) == MWX_SCENE_QUICKJS_OK && mwx_scene_quickjs_domain_configure_dynamic_image_catalog(
+            domain, 1, &image, fixture->diagnostic, sizeof(fixture->diagnostic)) == MWX_SCENE_QUICKJS_OK,
+        "alignment prepared image catalog", fixture->diagnostic);
+    const char *source =
+        "let strip;export function update(v){const unrelated=thisScene.getLayerByID(17);"
+        "if(v===1){if(thisLayer.alignment!=='top')throw Error('authored top');"
+        "strip=thisScene.createLayer({image:'models/'+'alignment-probe.json'});"
+        "if(strip.alignment!=='center')throw Error('created default');"
+        "for(const variant of ['center','centre','unexpectedWord','Bottom']){"
+        "strip.alignment='bottom';strip.alignment=variant;"
+        "if(strip.alignment!=='center')throw Error('official center fallback');}"
+        "const pivot='bot'+'tom';let target=thisScene.getLayerByID(40+2);"
+        "target.alignment=pivot;strip.alignment=pivot;strip.scale=new Vec3(1,3,1);"
+        "if(thisLayer.alignment!==pivot||strip.alignment!==pivot)throw Error('immediate alignment');"
+        "if(unrelated.alignment!==undefined||'alignment' in unrelated)throw Error('text alignment');}"
+        "if(v===2)strip.alignment='top';"
+        "if(v===3&&strip.alignment!=='bottom')throw Error('alignment escaped rollback');return 1;}";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+        domain, source, strlen(source), 941, fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_configure_owner_layer(owner, 42, "authored image alignment target");
+    fixture->failures += mwx_fixture_update(owner, 941, 1, MWX_SCENE_QUICKJS_OK, 1,
+        "authored and dynamically created image alignment read back in callback");
+    int authored = 0, created = 0;
+    const size_t count = mwx_scene_quickjs_owner_layer_mutation_count(owner);
+    for (size_t index = 0; index < count; ++index) {
+        MWXSceneQuickJSLayerMutation mutation = {0};
+        if (mwx_scene_quickjs_owner_layer_mutation_at(owner, index, &mutation,
+                fixture->diagnostic, sizeof(fixture->diagnostic)) != MWX_SCENE_QUICKJS_OK ||
+            mutation.image_alignment != MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_BOTTOM) continue;
+        authored += !mutation.dynamic && mutation.layer_id == 42 &&
+            (mutation.fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_IMAGE_ALIGNMENT) != 0;
+        created += mutation.dynamic && mutation.scale[1] == 3;
+    }
+    fixture->failures += mwx_fixture_check(count == 2 && authored == 1 && created == 1,
+        "image alignment and scale reach the existing mutation journal", fixture->diagnostic);
+    mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+    fixture->failures += mwx_fixture_update(owner, 941, 2, MWX_SCENE_QUICKJS_OK, 1,
+        "dynamic image alignment stages a second write");
+    mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+    fixture->failures += mwx_fixture_update(owner, 941, 3, MWX_SCENE_QUICKJS_OK, 1,
+        "last committed dynamic alignment survives rollback");
+    mwx_scene_quickjs_owner_destroy(owner);
+    mwx_scene_quickjs_domain_destroy(domain);
 }
 
 static void layer_color_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
@@ -250,7 +306,7 @@ static void layer_color_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
     const double baseline[3] = {-4, 255, DBL_MAX}, final[3] = {255, -2, DBL_MAX};
     fixture->failures += mwx_fixture_check(mwx_scene_quickjs_owner_add_authored_layer_mutation_baseline(
         owner, 940, 17, MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_COLOR,
-        zero, one, zero, 1, 1, 0, "", 0, "", 0, 1, 1, 1, 1, 1, 0, 32, baseline, 0, NULL,
+        zero, one, zero, 1, 1, 0, 0, "", 0, "", 0, 1, 1, 1, 1, 1, 0, 32, baseline, 0, NULL,
         fixture->diagnostic, sizeof(fixture->diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "finite raw authored read baseline accepted", fixture->diagnostic);
     fixture->failures += mwx_fixture_update_string(owner, 940, "write", MWX_SCENE_QUICKJS_OK,
@@ -310,6 +366,7 @@ static void layer_color_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
 void mwx_fixture_authored_layer_mutation_cases(MWXSceneScriptQuickJSFixture *fixture) {
     font_path_contract_cases(fixture);
     layer_color_contract_cases(fixture);
+    image_alignment_cases(fixture);
     fixture->static_setter = mwx_scene_quickjs_owner_create(
         fixture->domain,
         "export function update(value){thisLayer.origin=new Vec3(1,2,3);return value;}",

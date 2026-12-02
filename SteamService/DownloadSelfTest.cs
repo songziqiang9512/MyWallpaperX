@@ -47,6 +47,9 @@ internal static class DownloadSelfTest
         long gib = 1024L * 1024 * 1024;
         Check(SteamSession.CanReserveDiskBytes(gib, 6 * gib,
             SteamSession.RemainingReservation(8 * gib, 7 * gib)));
+        Check(SteamSession.CanReserveDiskBytes(9 * gib, 10 * gib, gib)
+            && !SteamSession.CanReserveDiskBytes(9 * gib, 10 * gib - 1, gib)
+            && SteamSession.CanReserveDiskBytes(0, 128L * 1024 * 1024, 0));
         Check(SteamSession.ClassifyDownloadError(WorkshopStagingLease.ClassifyIO(new IOException("opaque", 28))) == "diskFull");
         Check(SteamSession.ClassifyDownloadError(WorkshopStagingLease.ClassifyIO(new IOException("opaque", 112))) == "diskFull");
         Check(SteamSession.ClassifyDownloadError(WorkshopStagingLease.ClassifyIO(new IOException("opaque", 13))) == "accessDenied");
@@ -73,11 +76,11 @@ internal static class DownloadSelfTest
             && TestSharedChunkBudget().GetAwaiter().GetResult()
             && SteamSession.CanReserveDiskBytes(
                 8L * 1024 * 1024 * 1024,
-                16L * 1024 * 1024 * 1024 + 256L * 1024 * 1024,
+                16L * 1024 * 1024 * 1024,
                 8L * 1024 * 1024 * 1024)
             && !SteamSession.CanReserveDiskBytes(
                 8L * 1024 * 1024 * 1024,
-                16L * 1024 * 1024 * 1024 + 256L * 1024 * 1024 - 1,
+                16L * 1024 * 1024 * 1024 - 1,
                 8L * 1024 * 1024 * 1024)
             && !SteamSession.CanReserveDiskBytes(-1, long.MaxValue, 0)
             && SteamSession.AvailableDiskBytesForTest(Path.GetTempPath()) > 256L * 1024 * 1024);

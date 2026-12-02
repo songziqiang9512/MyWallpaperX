@@ -246,6 +246,7 @@ nonisolated extension SceneTexContainerReader {
         metadataEntryCount: Int,
         volumeHeader: Bool,
         permitsLargeVideoPayload: Bool,
+        permitsExactRGBA8: Bool = false,
         remainingDecodedBytes: inout Int
     ) throws -> SceneTexContainer.Mip {
         if containerVersion == .texb0004 {
@@ -312,6 +313,11 @@ nonisolated extension SceneTexContainerReader {
               storedByteCount <= data.count - offset else {
             throw ReadError.invalidMipTable
         }
+        let decodedPayloadSize = compressionCode == 0 ? storedByteCount : decodedByteCount
+        let isLargeRawMip = decodedPayloadSize > Self.maximumMipByteCount
+            && permitsExactRGBA8 && compressionCode <= 1
+            && SceneTexContainer.byteCount2D(width: width, height: height, bytesPerElement: 4)
+                == decodedPayloadSize
         // Uncompressed video in a single 2D payload is media storage, not a
         // static decoded mip. Sniff only its validated prefix; retain the full
         // payload's aggregate budget check before any large copy below.
@@ -320,7 +326,7 @@ nonisolated extension SceneTexContainerReader {
             && SceneTexContainer.isVideoPayload(data.subdata(
                 in: offset..<(offset + min(storedByteCount, 12))
             ))
-        guard storedByteCount <= Self.maximumMipByteCount || isLargeVideoPayload else {
+        guard storedByteCount <= Self.maximumMipByteCount || isLargeRawMip || isLargeVideoPayload else {
             throw ReadError.invalidMipTable
         }
 
@@ -329,7 +335,8 @@ nonisolated extension SceneTexContainerReader {
         case 0:
             outputByteCount = storedByteCount
         case 1:
-            guard decodedByteCount > 0, decodedByteCount <= Self.maximumMipByteCount else {
+            guard decodedByteCount > 0,
+                  decodedByteCount <= Self.maximumMipByteCount || isLargeRawMip else {
                 throw ReadError.invalidMipTable
             }
             outputByteCount = decodedByteCount

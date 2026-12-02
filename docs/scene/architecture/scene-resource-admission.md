@@ -47,6 +47,8 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 逻辑 path/purpose identity 在[SceneTextureLookupIdentity](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureLookupIdentity.swift)；物理解码、上传、Candidate 和 publication 留在各资源 owner。路径归一与资源访问在实际入口检查，内部不重复解析 identity。TEX 的 LZ4 同步消费快照已校验的输入区间，按原总账和精确输出长度接纳其新 Data。未压缩 mip 继续自己持有 Data，后随条件记录按压缩输入的存储长度定位。
 
+格式明确的 2D RGBA8 mip 按宽高乘四的精确字节、原容器总额与设备上传资格接纳，覆盖超过通用单项上限的大图集。RGBA8 PNG 按像素与过滤行的实际解码容量接纳，zlib 从经校验的 IDAT 区间增量读取，省去输入副本和拼接缓冲。保留区间、CRC、完整流、精确解码长度和原通道语义。用大尺寸原包、移除图集依赖的同域变体及额度、错误长度和坏流反例验证，画面结论以原样本 GPU 捕获为准。
+
 隐藏不代表无消费。现有 named/potential 引用和 static-model 需求参与 base source 准备；capture、可见绘制和 graph-final publication 仍需自己的实际资格。不以 visibility 代替资源消费者，也不因预备 source 就宣布 graph 可执行。
 
 图片自然/显示尺寸与物理纹理尺寸分别保留；EXIF 方向由 ImageTextureUploader 解释，像素、mapped/physical extent 保持一致。source size 回填不重算已准备 graph 计划。purpose、alpha、数据通道和编码格式不是可互换的事实，领域规则归[采样与颜色](../capabilities/render-graph-shader-coverage.md#sampling)。

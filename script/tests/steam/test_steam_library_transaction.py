@@ -75,20 +75,15 @@ import Darwin
         }
         if mode == "capacity" {
             let gib = Int64(1024 * 1024 * 1024)
-            let reserve = Int64(SteamWorkshopLibraryTransaction.diskSafetyReserveBytes)
-            precondition(SteamWorkshopLibraryTransaction.canReserveDiskBytes(
-                required: 8 * gib, available: 16 * gib + reserve, alreadyReserved: 8 * gib))
-            precondition(!SteamWorkshopLibraryTransaction.canReserveDiskBytes(
-                required: 8 * gib, available: 16 * gib + reserve - 1, alreadyReserved: 8 * gib))
-            precondition(!SteamWorkshopLibraryTransaction.canReserveDiskBytes(
-                required: -1, available: Int64.max, alreadyReserved: 0))
+            precondition(SteamWorkshopLibraryTransaction.hasDiskSpaceForCopy(
+                required: 9 * gib, available: 9 * gib))
+            precondition(!SteamWorkshopLibraryTransaction.hasDiskSpaceForCopy(
+                required: 9 * gib, available: 9 * gib - 1))
+            precondition(!SteamWorkshopLibraryTransaction.hasDiskSpaceForCopy(
+                required: -1, available: Int64.max))
             let available = try SteamWorkshopLibraryTransaction.availableDiskBytes(
                 at: base.appendingPathComponent("capacity-root", isDirectory: true))
             precondition(available > 0)
-            let sameFileSystem = try SteamWorkshopLibraryTransaction.areOnSameFileSystem(
-                base.appendingPathComponent("capacity-root", isDirectory: true),
-                base.appendingPathComponent("capacity-peer", isDirectory: true))
-            precondition(sameFileSystem)
             print("CAPACITY")
             return
         }

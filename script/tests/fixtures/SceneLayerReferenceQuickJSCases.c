@@ -42,7 +42,7 @@ static MWXSceneQuickJSDomain *domain(void) {
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
             "text descriptor publishes");
         check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
-            d, i, 1, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+            d, i, 1, 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
             "text mutation capability publishes");
     }
     return d;

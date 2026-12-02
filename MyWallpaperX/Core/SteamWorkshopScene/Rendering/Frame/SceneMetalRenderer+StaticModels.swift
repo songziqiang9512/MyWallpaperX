@@ -788,7 +788,7 @@ extension SceneMetalRenderer {
                                 textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
                                 parallaxMouseNormalized: frameContext.cameraParallaxPosition, configuration: parallax,
                                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                                usesPerspective: cameraFrame.resolvesPerspective(for: layer))
+                                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
                             // This only constructs the original typed payload. Its
                             // environment closure still runs at the original draw.
                             resolution = makeLitCapturePayload(profile: profile, snapshot: lighting,

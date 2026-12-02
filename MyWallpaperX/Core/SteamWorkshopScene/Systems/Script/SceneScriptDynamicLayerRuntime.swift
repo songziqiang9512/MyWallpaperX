@@ -312,6 +312,16 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                     .allSatisfy({ $0.isFinite }) {
                     return .failure(.invalidArgument("invalid authored layer color"))
                 }
+                if mutation.fields.contains(.imageAlignment) {
+                    let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: .imageAlignment)
+                    guard authoredLayer.isImageRenderable, let alignment = mutation.imageAlignment,
+                          authoredTargets.insert(target).inserted else {
+                        return .failure(.invalidArgument("invalid authored image alignment target"))
+                    }
+                    candidateAuthoredValues[target] = .string(alignment)
+                    Self.ensureDefinition(for: target, layer: authoredLayer,
+                        order: &candidateDefinitionOrder, definitions: &candidateDefinitions)
+                }
                 let consumesPerspective = perspectiveReplayRootIDs.contains(authoredLayer.id)
                     || (authoredLayer.hasPerspectiveGeometryConsumer
                         && (authoredLayer.utilityLayer == nil || supportsCompositionPerspective))
@@ -525,7 +535,8 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 from: mutation, isText: layer.contentKind == "text", includesContent: includesContent
             ) {
                 candidateAuthoredValues[target] = value
-                if existingLayer == nil || target == .layer(layerID: layer.id, field: .perspective) {
+                if existingLayer == nil || target == .layer(layerID: layer.id, field: .perspective)
+                    || target == .layer(layerID: layer.id, field: .imageAlignment) {
                     Self.ensureDefinition(for: target, layer: layer,
                         order: &candidateDefinitionOrder, definitions: &candidateDefinitions)
                 }

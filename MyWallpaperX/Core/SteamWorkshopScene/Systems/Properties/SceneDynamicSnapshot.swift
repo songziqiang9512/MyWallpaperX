@@ -122,6 +122,7 @@ nonisolated enum SceneDynamicSceneField: String, Codable, Equatable, Hashable, S
 nonisolated enum SceneDynamicLayerField: String, Codable, Equatable, Hashable, Sendable {
     case solid
     case perspective
+    case imageAlignment
     case visibility
     case alpha
     case brightness
@@ -155,8 +156,8 @@ private extension SceneDynamicLayerField {
         switch self {
         case .intensity, .radius:
             0 ... Double(Float.greatestFiniteMagnitude)
-        case .solid, .perspective, .visibility, .alpha, .brightness, .fov, .origin, .size, .scale, .angles, .color,
-             .volume:
+        case .solid, .perspective, .imageAlignment, .visibility, .alpha, .brightness, .fov, .origin,
+             .size, .scale, .angles, .color, .volume:
             nil
         }
     }

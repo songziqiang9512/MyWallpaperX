@@ -6,8 +6,6 @@ import Darwin
 /// publication. Playback never scans or hashes an author tree here.
 nonisolated enum SteamWorkshopStorageTree {
     static let ownershipMarkerName = ".mywallpaperx-steam-version.json"
-    static let maximumEntries = 200_000
-    static let maximumPathBytes = 8 * 1_024 * 1_024
 
     struct Failure: LocalizedError {
         let message: String
@@ -79,7 +77,6 @@ nonisolated enum SteamWorkshopStorageTree {
     }
     static func files(_ root: FD, checkCancellation: (() throws -> Void)? = nil) throws -> [FileEntry] {
         var result: [FileEntry] = []
-        var count = 0, pathBytes = 0
         func walk(_ fd: FD, prefix: String, depth: Int) throws {
             try checkCancellation?()
             try require(depth <= 64)
@@ -103,8 +100,6 @@ nonisolated enum SteamWorkshopStorageTree {
                 try require(fstatat(fd.value, name, &value, AT_SYMLINK_NOFOLLOW) == 0)
                 let path = prefix + name
                 _ = try parts(path)
-                count += 1; pathBytes += path.utf8.count
-                try require(count <= maximumEntries && pathBytes <= maximumPathBytes)
                 switch value.st_mode & S_IFMT {
                 case S_IFDIR:
                     result.append(FileEntry(path: path, size: 0, isDirectory: true))

@@ -138,7 +138,7 @@ int mwx_fixture_configure_layers(MWXSceneQuickJSDomain *domain) {
     }
     if (result == MWX_SCENE_QUICKJS_OK) {
         result = mwx_scene_quickjs_domain_set_layer_mutation_capabilities(
-            domain, 0, 1, diagnostic, sizeof(diagnostic)
+            domain, 0, 1, 0, diagnostic, sizeof(diagnostic)
         );
     }
     if (result == MWX_SCENE_QUICKJS_OK) {

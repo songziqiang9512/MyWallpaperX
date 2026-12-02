@@ -74,7 +74,7 @@ nonisolated extension SceneRenderDescriptor.Layer {
             parentAttachmentBindFrame: nil, puppetAnimationLayers: [],
             solid: mutation.solid, visible: mutation.visible, alpha: mutation.alpha,
             displayScriptOwnership: nil, colorRGB: color,
-            colorBlendMode: nil, brightness: 1, imageAlignment: nil,
+            colorBlendMode: nil, brightness: 1, imageAlignment: mutation.imageAlignment,
             origin: nil, size: nil, scale: nil, scaleHasScript: false,
             angles: nil, originXYZ: origin, sizeWH: size,
             scaleXYZ: scale, anglesXYZ: angles, parallaxDepthXY: [0, 0],

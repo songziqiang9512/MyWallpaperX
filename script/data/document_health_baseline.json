@@ -18,7 +18,7 @@
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
-      "bytes": 18923
+      "bytes": 19029
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -129,8 +129,8 @@
       "bytes": 9092
     },
     "docs/scene/architecture/scene-resource-admission.md": {
-      "lines": 101,
-      "bytes": 15579
+      "lines": 103,
+      "bytes": 16095
     },
     "docs/scene/architecture/scene-runtime-daemon-contract.md": {
       "lines": 74,
@@ -177,12 +177,12 @@
       "bytes": 6355
     },
     "docs/scene/capabilities/scene-format-and-render-graph.md": {
-      "lines": 67,
-      "bytes": 5973
+      "lines": 69,
+      "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 239,
-      "bytes": 44919
+      "lines": 247,
+      "bytes": 46553
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 121,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 68,
-      "bytes": 9323
+      "lines": 67,
+      "bytes": 9340
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -390,15 +390,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "0dd1289dc1cc82dd811bf392df9360b12ff095217bdab25742c7df9b83a4437f",
-      "after": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
-      "owner": "Steam Workshop acquisition",
-      "reason": "区分下载发布和播放识别，沿现有事务保留不能解析的作品。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/system-audio-spectrum-design.md",
       "before": "813d81425506a46e9a87619cb6d80fb420999b8a17da83ad09aff0ed1f1f28ba",
       "after": "b11b599db8bb18ae11fef06a649fa794979b399e180ef65849689030c1ae4bf9",
@@ -535,11 +526,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/scene-resource-admission.md",
-      "before": "0c4bfeee431dc47d0a5ac1a48fe6b8c50ba83bbd45d3812180b6d1b01300020b",
-      "after": "57bcb10271115e94630022a7ac74f49298c98234a36b96c3603fbbaea68befc9",
-      "owner": "Scene 与三引擎画质",
-      "reason": "从主分支正文核对已合入的 Scene 合同和画质证据，保留双方工作及合并正文的实际预算。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#execution"
+      "before": "57bcb10271115e94630022a7ac74f49298c98234a36b96c3603fbbaea68befc9",
+      "after": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
+      "owner": "Scene resource admission",
+      "reason": "统一压缩输入与解码内存边界，接纳两个合法的作者纹理。",
+      "decision": "docs/scene/architecture/scene-resource-admission.md"
     },
     {
       "section": "bodies",
@@ -571,11 +562,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "e5889cb011af4a6be2162d7d8f9d2d72751156c37b88d0182da34c551f3f9c8b",
-      "after": "6d2a740a4df47e5d979b682fbc1970f15102bcecd8bd067cbbff8a2773445bb9",
-      "owner": "Scene 与三引擎画质",
-      "reason": "从主分支正文核对已合入的 Scene 合同和画质证据，保留双方工作及合并正文的实际预算。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#execution"
+      "before": "6d2a740a4df47e5d979b682fbc1970f15102bcecd8bd067cbbff8a2773445bb9",
+      "after": "de66f0f0ecbfd6e08bae5dfc9d79ea5eb29c6a30fb51961b051f35bbd5c219c9",
+      "owner": "SceneScript API",
+      "reason": "记录图片对齐点脚本值和渲染消费职责。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md"
     },
     {
       "section": "bodies",
@@ -643,10 +634,10 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "d853b20ba41c1c412c6215da0d41e8e822754fe4aeea2beb5d9f12f964264161",
-      "after": "3403db9235157ef747ef8e3891ef54195fdaa14d060b9ff3dc8121ce3bc40050",
+      "before": "59194ff190897f63f3392d21ab3c4053235240020426b8e54c14b2b304e8ff33",
+      "after": "0f5f2d82df6084e62f11f592bd6bc8bb4c0b8ec9ec500f168adba001566f2e9e",
       "owner": "Scene open breakpoints",
-      "reason": "记录新报告的画面、输入和属性问题，供复验排查。",
+      "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
     },
     {
@@ -756,6 +747,24 @@
       "owner": "repository governance",
       "reason": "登记 label-only 槽 0 albedo 的有界兼容例外。",
       "decision": "docs/scene/development/development-workflow.md#compatibility-exceptions"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
+      "after": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
+      "owner": "Steam Workshop acquisition",
+      "reason": "移除静态作品容量门槛，保留实测磁盘余量和现有两个阶段的职责。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/scene-format-and-render-graph.md",
+      "before": "2de004aa70687ae5bd05760e4419d87082ac7ec691fcc3fcae4f73b461f75cfe",
+      "after": "d8f483017f3410a786e76dbba98fe9ef3a4ecb20fbe9c82bac9c9de1e3c8c661",
+      "owner": "Scene format",
+      "reason": "补大纹理作者原包的出画验证。",
+      "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
     }
   ]
 }

@@ -112,7 +112,7 @@ extension SceneMetalRenderer {
                 parallaxMouseNormalized: frameContext.cameraParallaxPosition,
                 configuration: parallaxConfiguration,
                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                usesPerspective: cameraFrame.resolvesPerspective(for: layer)
+                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
         }
         let dependencyProviderPlacement: (SceneRenderDescriptor.Layer)
@@ -134,7 +134,7 @@ extension SceneMetalRenderer {
                 parallaxMouseNormalized: frameContext.cameraParallaxPosition,
                 configuration: parallaxConfiguration,
                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                usesPerspective: cameraFrame.resolvesPerspective(for: layer)
+                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
         }
         for layer in orderedLayers {

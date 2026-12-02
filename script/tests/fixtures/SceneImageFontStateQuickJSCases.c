@@ -42,7 +42,7 @@ static MWXSceneQuickJSDomain *make_domain(const char *image_name) {
             "seed", 4, font, strlen(font), 12, one, diagnostic, sizeof(diagnostic))
             == MWX_SCENE_QUICKJS_OK, "authored descriptor publishes");
         check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, i,
-            caps[i], diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
+            caps[i], 0, diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
             i == 0 ? "image capability2 accepted" : "existing capability accepted");
     }
     return d;
@@ -370,12 +370,12 @@ static void capabilities(void) {
     write_font(d, "Canvas", "fonts/retained.ttf");
     const uint32_t invalid[] = {3, 4, 7, UINT32_MAX};
     for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); ++i) {
-        check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, invalid[i],
+        check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, invalid[i], 0,
             diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
             "combined or unknown capability bits reject");
         write_font(d, "Canvas", "fonts/retained.ttf");
     }
-    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 3, CAP_IMAGE_FONT,
+    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 3, CAP_IMAGE_FONT, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_INVALID_ARGUMENT,
         "out-of-catalog capability rejects");
     const char *operations[] = {
@@ -399,7 +399,7 @@ static void capabilities(void) {
     mwx_scene_quickjs_owner_discard_layer_mutations(text);
     read_font(d, "Caption", "fonts/Native.ttf");
     mwx_scene_quickjs_owner_destroy(text);
-    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, CAP_NONE,
+    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, CAP_NONE, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK, "no capability publishes");
     MWXSceneQuickJSOwner *none = owner(d,
         "export function update(v){thisScene.getLayer('Canvas').font=v;return v;}");
@@ -424,7 +424,7 @@ static void capabilities(void) {
     commit_snapshot(d);
     read_font(d, "Canvas", "fonts/NowNative.ttf");
     mwx_scene_quickjs_domain_finalize_layer_snapshot(d);
-    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, CAP_IMAGE_FONT,
+    check(mwx_scene_quickjs_domain_set_layer_mutation_capabilities(d, 0, CAP_IMAGE_FONT, 0,
         diagnostic, sizeof(diagnostic)) == MWX_SCENE_QUICKJS_OK,
         "image capability restores between finalized frames");
     stage_snapshot(d, 2, 0, "fonts/Caption.ttf");

@@ -89,7 +89,6 @@ final class SteamWorkshopDownloadProgressStore {
         let handler: Handler
     }
 
-    private let maximumBytes: Int64 = 8 * 1024 * 1024 * 1024
     private var snapshotsByItemID: [String: Snapshot] = [:]
     private var observers: [UUID: Observer] = [:]
 
@@ -160,7 +159,7 @@ final class SteamWorkshopDownloadProgressStore {
         guard current.totalBytes == nil || totalBytes == nil || current.totalBytes == totalBytes,
               resolvedVerified >= current.verifiedBytes,
               resolvedVerified >= 0,
-              resolvedTotal.map({ $0 > 0 && $0 <= maximumBytes && resolvedVerified <= $0 }) ?? true else {
+              resolvedTotal.map({ resolvedVerified <= $0 }) ?? true else {
             return false
         }
         publish(Snapshot(

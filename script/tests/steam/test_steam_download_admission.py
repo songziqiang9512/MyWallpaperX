@@ -78,7 +78,7 @@ struct SteamWorkshopPendingDownloadRequest {
     var activeDownloadItemIDs: Set<String> = []
     var activeDownloadJobKeysByItemID: [String: String] = [:]
     var activeDownloadTasks: [String: Task<Void, Never>] = [:]
-    var reservedLibraryCopyBytesByJobKey: [String: Int64] = [:]
+    var libraryCopyJobKey: String?
     var isLoginSheetPresented = false
     enum Phase { case credentials, awaitingGuardCode }
     var authPhase = Phase.credentials

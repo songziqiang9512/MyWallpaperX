@@ -156,6 +156,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_begin_layer_snapshot(
         pending[index].visible = record->visible;
         pending[index].solid = record->solid;
         pending[index].perspective = record->perspective;
+        pending[index].image_alignment = record->image_alignment;
         pending[index].destroyed = record->destroyed;
         pending[index].alpha = record->alpha;
         pending[index].particle_instance_available = record->particle_instance_available;
@@ -216,6 +217,17 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_reuse_layer_runtime_fields(
            domain->layers[layer_index].current_origin,
            sizeof(domain->layers[layer_index].current_origin));
     domain->pending_layer_snapshot[layer_index].runtime_fields_staged = true;
+    return MWX_SCENE_QUICKJS_OK;
+}
+
+MWXSceneQuickJSResult mwx_scene_quickjs_domain_stage_layer_image_alignment(
+    MWXSceneQuickJSDomain *domain, uint32_t layer_index, uint32_t image_alignment
+) {
+    if (domain == NULL || domain->pending_layer_snapshot == NULL ||
+        layer_index >= domain->authored_layer_count ||
+        image_alignment > MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT)
+        return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
+    domain->pending_layer_snapshot[layer_index].image_alignment = image_alignment;
     return MWX_SCENE_QUICKJS_OK;
 }
 
@@ -615,6 +627,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_commit_layer_snapshot(
         const bool previous_visible = record->visible;
         const bool previous_solid = record->solid;
         const uint32_t previous_perspective = record->perspective;
+        const uint32_t previous_image_alignment = record->image_alignment;
         const bool previous_destroyed = record->destroyed;
         const double previous_alpha = record->alpha;
         const bool previous_particle_instance_available = record->particle_instance_available;
@@ -672,6 +685,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_commit_layer_snapshot(
         record->visible = staged->visible;
         record->solid = staged->solid;
         record->perspective = staged->perspective;
+        record->image_alignment = staged->image_alignment;
         record->destroyed = staged->destroyed;
         record->alpha = staged->alpha;
         record->particle_instance_available = staged->particle_instance_available;
@@ -715,6 +729,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_commit_layer_snapshot(
         staged->visible = previous_visible;
         staged->solid = previous_solid;
         staged->perspective = previous_perspective;
+        staged->image_alignment = previous_image_alignment;
         staged->destroyed = previous_destroyed;
         staged->alpha = previous_alpha;
         staged->particle_instance_available = previous_particle_instance_available;
@@ -818,6 +833,7 @@ bool mwx_scene_quickjs_domain_rollback_layer_snapshot(
         record->visible = saved->visible;
         record->solid = saved->solid;
         record->perspective = saved->perspective;
+        record->image_alignment = saved->image_alignment;
         record->destroyed = saved->destroyed;
         record->alpha = saved->alpha;
         record->particle_instance_available = saved->particle_instance_available;

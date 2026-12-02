@@ -158,9 +158,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "25d19303130a4329dbbf83b1bd1ed083d3166832e1431f027c77cf7b75f81ba8",
+        "sourceSHA256": "5d615b6a6dcd616f9756f610cb8126ce76d3cb430394409c2a5bd799ee30c65f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核下载与播放的准入边界、原事务、已保存目录分类及消费。",
+        "scope": "核作品容量、实际磁盘和事务失败。",
         "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
       }
     },
@@ -935,12 +935,12 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "99874609d3645cbf9a9ca0e51f3c3da213eb358bf9ab095f9e4a8247db4b3cbb",
+        "sourceSHA256": "330ff246508b253bd87b0b7cd47c5ddf0120f87addacbfbf049f0edcb7f2392a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
+        "scope": "核对物理纹理及 PNG 输入输出预算。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },
@@ -1063,12 +1063,12 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bd122071ccbdc5b019bf0fb1df55c4b3b511562e8b2817fb4a18368090a6f6ec",
+        "sourceSHA256": "d88de3fe96f3f1aed6c6bfb62d0b67620325e41dac989e6d6c5a67d85a5ab4a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
+        "scope": "核对图片对齐脚本、图层快照及绘制入口。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },

@@ -28,9 +28,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
     static let metadataName = ".mywallpaperx-steam-metadata"
     static let ownershipMarkerName = SteamWorkshopStorageTree.ownershipMarkerName
     static let retiredPrefix = ".retired-"
-    static let maxBytes = 8 * 1024 * 1024 * 1024
     static let maximumCatalogProjectBytes = 1024 * 1024
-    static let diskSafetyReserveBytes = 256 * 1024 * 1024
 
     struct ReclamationResult: Equatable, Sendable {
         let removedStorageIdentities: [String]
@@ -242,7 +240,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
             }
         }
 
-        for child in try childNames(opened) {
+        for child in try childNames(opened, limit: .max) {
             if honorTaskCancellation { try Task.checkCancellation() }
             var value = stat()
             try require(fstatat(opened.value, child, &value, AT_SYMLINK_NOFOLLOW) == 0)
@@ -306,20 +304,8 @@ nonisolated enum SteamWorkshopLibraryTransaction {
         return value.int64Value
     }
 
-    static func areOnSameFileSystem(_ lhs: URL, _ rhs: URL) throws -> Bool {
-        _ = try absoluteDirectory(lhs, create: true)
-        _ = try absoluteDirectory(rhs, create: true)
-        let left = try FileManager.default.attributesOfFileSystem(forPath: lhs.path)[.systemNumber] as? NSNumber
-        let right = try FileManager.default.attributesOfFileSystem(forPath: rhs.path)[.systemNumber] as? NSNumber
-        guard let left, let right else { throw Failure(message: String(localized: "Couldn’t identify the disk that contains the Downloads folder.")) }
-        return left == right
-    }
-
-    static func canReserveDiskBytes(required: Int64, available: Int64, alreadyReserved: Int64) -> Bool {
-        guard required >= 0, available >= 0, alreadyReserved >= 0,
-              required <= Int64(maxBytes), alreadyReserved <= available else { return false }
-        return required <= available - alreadyReserved
-            && Int64(diskSafetyReserveBytes) <= available - alreadyReserved - required
+    static func hasDiskSpaceForCopy(required: Int64, available: Int64) -> Bool {
+        required >= 0 && required <= available
     }
     static func isAvailable(_ commit: SteamWorkshopLibraryCommit, libraryRoot: URL) -> Bool {
         guard !commit.removed, let url = try? contentURL(for: commit, libraryRoot: libraryRoot),
@@ -426,7 +412,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
                                       libraryRoot: URL) throws -> SteamWorkshopLibraryCommit {
         try Task.checkCancellation()
         try require(validID(workshopId) && !jobId.isEmpty && attempt > 0
-            && verifiedBytes >= 0 && verifiedBytes <= Int64(maxBytes))
+            && verifiedBytes >= 0)
         let source = try absoluteDirectory(sourceURL)
         let sourceInfo = try info(source, regular: false)
         try require(sameDirectory(sourceInfo, as: expectedSourceIdentity),
@@ -470,7 +456,8 @@ nonisolated enum SteamWorkshopLibraryTransaction {
                 for part in try parts(entry.path) { parent = try directory(parent, part, create: true) }
                 continue
             }
-            try require(entry.size <= Int64(maxBytes) - total)
+            try require(entry.size <= verifiedBytes - total,
+                        String(localized: "The download changed before it was added to the library."))
             let input = try openFile(source, entry.path)
             let output = try openFile(destination, entry.path, create: true, readableOutput: true)
             let fact = try SteamWorkshopStorageTree.streamFile(input, entry: entry, output: output,

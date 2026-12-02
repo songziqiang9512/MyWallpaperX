@@ -136,7 +136,7 @@ nonisolated struct SteamWorkshopStagedReceipt: Equatable, Codable, Sendable {
               let stagingBirthNanosecondsText = data["stagingBirthNanoseconds"]?.stringValue,
               let stagingBirthNanoseconds = Int64(stagingBirthNanosecondsText),
               (0..<1_000_000_000).contains(stagingBirthNanoseconds),
-              let total = data["totalBytes"]?.intValue, total >= 0, total <= 8 * 1024 * 1024 * 1024,
+              let total = data["totalBytes"]?.intValue, total >= 0,
               data["verifiedBytes"]?.intValue == total,
               let path = data["stagingPath"]?.stringValue,
               let url = Self.validatedStagingURL(path: path, stagingRoot: stagingRoot) else { throw invalid }

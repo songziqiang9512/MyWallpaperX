@@ -45,7 +45,7 @@ enum SceneUtilityPlanFrameRenderer {
                 parallaxMouseNormalized: frameContext.cameraParallaxPosition,
                 configuration: parallaxConfiguration,
                 visibleHalfExtents: cameraFrame.coverHalfExtents,
-                usesPerspective: cameraFrame.resolvesPerspective(for: layer)
+                usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues
             )
             let mvp = cameraFrame.viewProjection(for: layer) * model
             let cursorUV = SceneLayerCursorGeometry.layerUV(

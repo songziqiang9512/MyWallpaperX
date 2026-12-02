@@ -654,6 +654,10 @@ extension SceneDesktopWallpaperSession {
                     let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: .visibility)
                     values[target] = layerPlan.authoredLayerValues[target]
                 }
+                if mutation.fields.contains(.imageAlignment) {
+                    let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: .imageAlignment)
+                    values[target] = layerPlan.authoredLayerValues[target]
+                }
                 if !mutation.fields.intersection(.particleInstance).isEmpty {
                     let fields: [(SceneScriptLayerMutation.Fields, SceneDynamicParticleField)] = [
                         (.particleAlpha, .alpha), (.particleRate, .rate),

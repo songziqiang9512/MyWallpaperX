@@ -59,9 +59,11 @@ Material pass 保留 shader、texture slots、instance 覆盖、user texture、c
 
 | 输入 | 当前入口与边界 |
 |---|---|
-| TEX | `SceneTexContainer` 保 mip、压缩格式、sprite/atlas 与物理尺寸；解码/上传由实际格式 consumer 决定，颜色和数据用途分别保留 |
+| TEX | `SceneTexContainer` 保 mip、压缩格式、sprite/atlas 与物理尺寸；解码/上传由实际格式 consumer 决定，颜色和数据用途分别保留。原包出画验收见[大纹理](#author-large-texture-admission) |
 | TEX lookup volume | 有严格 3D volume 资源上传路径；不据此宣称完整 LUT effect/材质采样已接入 |
 | MDL/MDAT | Reader 保 mesh、rig、stream、part、weights、attachment、clip 与未知边界；越界或不支持 framing 不伪造 quad |
 | MDLA | Reader 保 TRS、alpha、事件与 auxiliary presence；Selector/Evaluator 决定哪些通道真正进入 pose |
 
 模型和裁剪的限制见[高级对象](advanced-object-coverage.md)。Shader 语法、颜色与采样规则见[Shader/Graph](render-graph-shader-coverage.md)，不在格式层选择视觉算法。
+
+<a id="author-large-texture-admission"></a>**大纹理恢复出画。** 2837714038 的 LZ4 RGBA8 图集是 8192²、268435456 字节、43 个精灵。2013396457 的 PNG 基层有 91635857 编码字节，3950×5790，另带 10 级 mip。旧读取器分别拒绝两种有效输入。新读取器通过原包精确解码与 Metal 回读，签名 Debug `223fa836…a3d` 在两份未改原包的 960×623 终端合成捕获中均呈现主图，加载率 1/1。终帧 SHA 首段分别 `6142c02925f45c53`、`fc1ca625c0b60e3f`。该次为隔离离屏合成，未比较官版同帧或驻留峰值。

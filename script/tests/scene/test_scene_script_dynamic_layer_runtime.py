@@ -43,9 +43,50 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        payload["dynamicPreparedValues"] = dynamicPreparedValues()\n'
     '        payload["rawLayerColors"] = rawLayerColors()\n'
     '        payload["soundHandleVolume"] = soundHandleVolume()\n'
+    '        payload["imageAlignment"] = imageAlignment()\n'
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])')
 HARNESS += r'''
 extension Harness {
+    static func imageAlignment() -> [String: Bool] {
+        let path = "models/alignment-probe.json"
+        var image = SceneRenderDescriptor.Layer(id: 10, visible: true, originXYZ: nil, scaleXYZ: nil,
+            anglesXYZ: nil, contentKind: "image")
+        image.imageAlignment = "top"
+        let text = SceneRenderDescriptor.Layer(id: 20, visible: true, originXYZ: nil, scaleXYZ: nil,
+            anglesXYZ: nil, contentKind: "text", text: "unchanged", textStyle: .init(fontPath: nil))
+        let descriptor = SceneRenderDescriptor(layers: [image, text], renderOrderLayerIDs: [10, 20])
+        let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [10, 20],
+            preparedResourceLayerTemplates: [path: .init(modelPath: path, renderSizeWH: [4, 4])])
+        let target = SceneDynamicTarget.layer(layerID: 10, field: .imageAlignment)
+        let created = SceneDynamicTarget.layer(layerID: -1, field: .imageAlignment)
+        let rejected = SceneDynamicTarget.layer(layerID: 20, field: .imageAlignment)
+        let birth = runtime.apply([mutation(-1, fields: [.created], assetPath: path, imageAlignment: "bottom")])
+        let topology = runtime.topologyRevision
+        let owner = SceneDynamicTarget.layer(layerID: 10, field: .origin)
+        let peer = SceneDynamicTarget.layer(layerID: 20, field: .origin)
+        let admission = runtime.preflightOwnerEffects([
+            .init(ownerTarget: owner, layerMutations: [
+                mutation(10, dynamic: false, fields: [.imageAlignment, .scale], scale: .init(1, 3, 1),
+                         ownerTarget: owner, imageAlignment: "bottom"),
+                mutation(-1, assetPath: path, ownerTarget: owner, imageAlignment: "left")]),
+            .init(ownerTarget: peer, layerMutations: [
+                mutation(20, dynamic: false, fields: [.imageAlignment], ownerTarget: peer, imageAlignment: "bottom")])
+        ])
+        let before = runtime.snapshot().authoredLayerValues
+        runtime.commit(admission.layerPlan)
+        let after = runtime.snapshot().authoredLayerValues
+        let seed = runtime.authoredLayerDefinitions.first { $0.target == target }?.authoredValue
+        let schema = runtime.authoredDefinitionRevision
+        let update = runtime.apply([mutation(10, dynamic: false, fields: [.imageAlignment], imageAlignment: "right")])
+        return ["authoredSeed": seed == .string("top"), "createdSeed": succeeded(birth) && before[created] == .string("bottom"),
+                "alignmentAndScaleShareCommit": before[target] == nil && after[target] == .string("bottom")
+                    && after[.layer(layerID: 10, field: .scale)] == .vector3(1, 3, 1),
+                "createdLiveAlignment": after[created] == .string("left"),
+                "textTargetRejected": after[rejected] == nil && admission.rejectedOwners.map(\.ownerTarget) == [peer],
+                "valueChangeKeepsSchemaAndTopology": succeeded(update) && schema == runtime.authoredDefinitionRevision
+                    && topology == runtime.topologyRevision]
+    }
+
     static func soundHandleVolume() -> [String: Bool] {
         let descriptor = SceneRenderDescriptor(layers: [
             .init(id: 10, visible: true, originXYZ: nil, scaleXYZ: nil, anglesXYZ: nil, contentKind: "sound"),
@@ -570,6 +611,10 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_image_alignment_is_published_as_a_live_value(self) -> None:
+        for behavior, passed in self.result["imageAlignment"].items():
+            self.assertTrue(passed, behavior)
 
     def test_ordered_owner_callbacks_coalesce_before_conflict_admission(self) -> None:
         for behavior, passed in self.result["ownerCallbacks"].items():

@@ -19,7 +19,7 @@ internal static class WorkshopManifestSelfTest
         {
             bool rejected = false;
             WorkshopManifestValidation.Summary? summary = null;
-            try { summary = WorkshopManifestValidation.Validate(files, 1024, 100, 64, CancellationToken.None); }
+            try { summary = WorkshopManifestValidation.Validate(files, 64, CancellationToken.None); }
             catch (WorkshopManifestValidation.Rejected) { rejected = true; }
             if (reject != rejected) throw new Exception($"manifest check failed: {name}");
             count++;
@@ -30,7 +30,14 @@ internal static class WorkshopManifestSelfTest
         Check("missing project", false, File("file", 2, Chunk(0, 2)));
         Check("empty project", false, File("project.json", 0));
         Check("unsigned overflow", true, Project(), File("huge", ulong.MaxValue));
-        Check("aggregate budget", true, Project(), File("huge", 1024));
+        const uint chunkSize = 64 * 1024 * 1024;
+        const long largeTotal = 129L * chunkSize;
+        var largeFile = File("large", largeTotal,
+            Enumerable.Range(0, 129).Select(i => Chunk((ulong)i * chunkSize, chunkSize)).ToArray());
+        if (WorkshopManifestValidation.Validate([largeFile], chunkSize, CancellationToken.None)
+                is not { Bytes: largeTotal, Chunks: 129 })
+            throw new Exception("large valid manifest count changed");
+        count++;
         Check("missing chunks", true, Project(), File("file", 4));
         Check("gap", true, Project(), File("file", 4, Chunk(1, 3)));
         Check("overlap", true, Project(), File("file", 4, Chunk(0, 3), Chunk(2, 2)));
@@ -48,8 +55,11 @@ internal static class WorkshopManifestSelfTest
         Check("absolute", true, Project(), File("/escape", 0));
         Check("windows absolute", true, Project(), File("C:\\escape", 0));
         Check("empty component", true, Project(), File("dir//a", 0));
-        Check("chunk count budget", true, Project(), File("many", 1,
-            Enumerable.Repeat(Chunk(0, 1), WorkshopManifestValidation.MaxChunks + 1).ToArray()));
+        const int manyChunks = 262_145;
+        var many = Check("many contiguous chunks", false, File("many", manyChunks,
+            Enumerable.Range(0, manyChunks).Select(i => Chunk((ulong)i, 1)).ToArray()));
+        if (many is not { Bytes: manyChunks, Chunks: manyChunks }) throw new Exception("many-chunk count changed");
+        Check("large file table", false, Enumerable.Range(0, 200_001).Select(i => File("data/" + i, 0)).ToArray());
         Check("symlink", true, Project(), new DepotManifest.FileData("link", new byte[20],
             EDepotFileFlag.Symlink, 0, new byte[20], "target", false, 0));
         Check("explicit parent", false, Project(), File("dir/a", 0), new DepotManifest.FileData("dir",
@@ -81,7 +91,7 @@ internal static class WorkshopManifestSelfTest
         cancelled.Cancel();
         try
         {
-            WorkshopManifestValidation.Validate([Project()], 1024, 100, 64, cancelled.Token);
+            WorkshopManifestValidation.Validate([Project()], 64, cancelled.Token);
             throw new Exception("cancellation ignored");
         }
         catch (OperationCanceledException) { count++; }

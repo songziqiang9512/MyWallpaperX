@@ -191,6 +191,10 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def test_success_preserves_a_download_without_a_project_or_playable_entry(self):
         self.run_case('success', files={'payload.txt': b'preserved'}, expected_type='unknown')
 
+    def test_success_cleans_a_wide_owned_staging_directory(self):
+        files = {f'item-{index}.bin': b'' for index in range(1025)}
+        self.run_case('success', files=files, expected_type='unknown')
+
     def test_existing_staging_siblings_do_not_block_download(self):
         self.run_case('success', staging_siblings=True)
 
