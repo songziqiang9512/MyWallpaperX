@@ -111,11 +111,11 @@ extension SceneParticleSimulator {
         to particle: inout SceneParticleState, sceneTime: Double, rate: Double, strict: Bool,
         emitterControlPointOrigin: SIMD3<Double> = .zero
     ) -> Bool {
-        for (initializerIndex, executionPlan) in initializerExecutionPlans.enumerated() {
+        for initializerIndex in initializerExecutionPlans.indices {
 #if DEBUG
             componentObservation?.record("initializer", initializerIndex, "attempted", reason: "birth-initializer-dispatch", time: simulationTime, particleID: particle.id)
 #endif
-            switch executionPlan {
+            switch initializerExecutionPlans[initializerIndex] {
             case let .lifetime(plan):
                 particle.lifetime = randomScalar(plan)
 #if DEBUG
