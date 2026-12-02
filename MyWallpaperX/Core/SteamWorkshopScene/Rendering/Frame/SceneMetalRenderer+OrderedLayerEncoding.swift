@@ -251,9 +251,20 @@ extension SceneMetalRenderer {
                 return { imagePipeline.seedMultisampleColor(from: snapshot.texture, encoder: $0) }
             }
         }
+        let resolvesBeforeLayer: Int?
+        if !stopsAfterClaimedFailure, case let .leadingOrdinary(boundary, targets) = rootMultisample,
+           mainPass.beginMultisamplingFromClear(attachmentsForTarget: targets.forTarget) {
+            resolvesBeforeLayer = boundary
+        } else {
+            resolvesBeforeLayer = nil
+        }
         frameLayers: for layer in orderedLayers {
             if stopsAfterClaimedFailure || modelFrame.depthDeferralReason != nil
                 || modelFrame.sceneDepthFailureReason != nil { break frameLayers }
+            if layer.id == resolvesBeforeLayer, !mainPass.resolveForSingleSampleTail() {
+                stopsAfterClaimedFailure = true
+                break frameLayers
+            }
             defer {
                 if !stopsAfterClaimedFailure,
                    case let .clear(_, trigger?) = rootMultisample, trigger == layer.id,

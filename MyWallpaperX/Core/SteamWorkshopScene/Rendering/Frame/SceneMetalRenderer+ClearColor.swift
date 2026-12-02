@@ -44,6 +44,7 @@ extension SceneMetalRenderer {
     enum RootMultisamplePlan {
         case clear(localOutput: Int?, resolvesBeforeUtility: Int?)
         case afterColor(layerID: Int, targets: MainMultisampleTargets)
+        case leadingOrdinary(resolvesBefore: Int, targets: MainMultisampleTargets)
     }
 
     func clearRootMultisamplePlan(

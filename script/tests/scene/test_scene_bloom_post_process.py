@@ -719,6 +719,45 @@ enum SceneGPUCensus {
     let recoveryReadback = readFloat16(noopCase.texture, 1, 1)
     results["dmPipelineRecovery1"] = recoveredMapping != nil && recoveryEncoded
       && recoveryReadback[0] == 1
+    if device.supportsTextureSampleCount(4), device.supportsFamily(.apple7) {
+      let color = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba16Float, width: 4, height: 4, mipmapped: false)
+      color.textureType = .type2DMultisample
+      color.sampleCount = 4
+      color.storageMode = .memoryless
+      color.usage = .renderTarget
+      let sampleColor = device.makeTexture(descriptor: color)!
+      color.pixelFormat = .depth32Float
+      let depth = device.makeTexture(descriptor: color)!
+      let attachments = SceneMainPassEncoder.MultisampleAttachments(color: sampleColor, depth: depth)!
+      let clearTexel: [Float16] = [0.25, 0.5, 0.75, 1]
+      let originalClear = Array(repeating: clearTexel, count: 16).flatMap { $0 }
+      var successful: [Bool] = []
+      for entersThroughSuffix in [false, true] {
+        let source = float16Texture(4, 4, Array(repeating: [0, 0, 0, 1], count: 16))
+        let buffer = queue.makeCommandBuffer()!
+        MWXArmEncoderFault(buffer, 1)
+        let pass = SceneMainPassEncoder(commandBuffer: buffer, target: source.texture,
+          clearColor: MTLClearColorMake(0.25, 0.5, 0.75, 1), clearEnabled: true)
+        let nativeOpened: Bool
+        var preparedSeed = false
+        if entersThroughSuffix {
+          nativeOpened = pass.beginMultisamplingAfterColorPrefix(attachmentsForTarget: { _ in attachments }) { _, _ in
+            preparedSeed = true
+            return nil
+          }
+        } else {
+          nativeOpened = pass.beginMultisamplingFromClear { _ in attachments }
+        }
+        let readable = pass.withReadableTarget { target, _ in target === source.texture } == true
+        let finished = pass.finishEnsuringClear()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        successful.append(!nativeOpened && !preparedSeed && pass.didFailMultisamplePreparation
+          && pass.submittedRasterSampleCount == 1 && readable && finished && buffer.status == .completed
+          && MWXEncoderAttempts() == 2 && readFloat16(source.texture, 4, 4) == originalClear)
+      }
+      results["clearNativeOpenFallback"] = successful
+    }
     results["standardResize"] = SceneStandardBloomResizeChecks.run(device: device, queue: queue)
     print(String(data: try JSONSerialization.data(withJSONObject: results), encoding: .utf8)!)
   }
@@ -804,6 +843,11 @@ class SceneBloomPostProcessTests(unittest.TestCase):
             self.assertEqual(self.result["dynamic" + suffix]["changedRGB"], 0)
         for suffix in ("On", "Off", "Zero", "Threshold", "Tint", "OnAgain"):
             self.assertEqual(self.result["dynamic" + suffix]["changedAlpha"], 0)
+
+    def test_optional_native_clear_failure_keeps_original_single_sample_clear_and_reader(self):
+        if "clearNativeOpenFallback" not in self.result:
+            self.skipTest("requires Metal memoryless color and depth with 4× MSAA")
+        self.assertEqual(self.result["clearNativeOpenFallback"], [True, True])
 
     def test_hdr_authored_fields_compile_to_typed_scene_targets(self):
         self.assertTrue(self.result["hdrFieldsAdmitted"])

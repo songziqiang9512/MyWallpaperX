@@ -582,23 +582,31 @@ extension SceneMetalRenderer {
                     if witness == nil { witness = coverage(layer) }
                     return true
                 }
+                func canContinueOrdinaryRaster(_ layer: SceneRenderDescriptor.Layer) -> Bool {
+                    hasNoSuffixDependencies(layer) && mainLayerAllowsMultisampling(layer,
+                        visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
+                }
                 if startsAtClear, !requiresLiveImageReflection(),
                    mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
                        allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
                     ordinaryRasterProjection = witness
-                } else if ordinaryDepthLayerIDs.isEmpty, !requiresLiveImageReflection(),
-                          !mainTarget.isFramebufferOnly, imagePipeline?.supportsMultisampleColorSeed == true,
-                          offscreenTexturePool != nil,
-                          let cut = orderedLayers.lastIndex(where: {
-                              !hasNoSuffixDependencies($0) || !mainLayerAllowsMultisampling($0,
-                                  visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
-                          }),
-                          let witness = orderedLayers.dropFirst(cut + 1).lazy
-                            .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
-                    rootMultisample = .afterColor(layerID: witness.layerID, targets: multisampleTargets)
-                    ordinaryRasterProjection = witness
+                } else if ordinaryDepthLayerIDs.isEmpty, !requiresLiveImageReflection() {
+                    if !mainTarget.isFramebufferOnly, imagePipeline?.supportsMultisampleColorSeed == true,
+                       offscreenTexturePool != nil,
+                       let cut = orderedLayers.lastIndex(where: { !canContinueOrdinaryRaster($0) }),
+                       let witness = orderedLayers.dropFirst(cut + 1).lazy
+                         .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
+                        rootMultisample = .afterColor(layerID: witness.layerID, targets: multisampleTargets)
+                        ordinaryRasterProjection = witness
+                    } else if let cut = orderedLayers.firstIndex(where: { !canContinueOrdinaryRaster($0) }),
+                              let witness = orderedLayers.prefix(cut).lazy
+                                .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
+                        rootMultisample = .leadingOrdinary(resolvesBefore: orderedLayers[cut].id,
+                            targets: multisampleTargets)
+                        ordinaryRasterProjection = witness
+                    }
                 }
             } else if startsAtClear
                 && mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,

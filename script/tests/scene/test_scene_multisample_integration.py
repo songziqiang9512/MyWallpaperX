@@ -47,13 +47,14 @@ BACKGROUND_LAYER, ALPHA_LAYER, TEXT_LAYER, UNPREPARED_SPOT_LAYER = 29, 30, 31, 3
 
 
 def model_input(variant):
-    if variant in ("ordinary-color-tail", "ordinary-late-reader"):
+    if variant in ("ordinary-color-tail", "ordinary-late-reader", "ordinary-clear-prefix"):
         entries, _ = model_input("color-prefix")
         scene = json.loads(entries["scene.json"])
         background, consumer, *_ = scene["objects"]
         edge = {"id": 89, "image": "models/util/solidlayer.json", "origin": "80 48 0",
                 "size": "34 12", "angles": "0 0 .22", "color": "1 0.8 0", "perspective": False}
-        scene["objects"] = [background, consumer, edge]
+        scene["objects"] = [background, edge, consumer] if variant == "ordinary-clear-prefix" else [
+            background, consumer, edge]
         if variant == "ordinary-late-reader":
             scene["objects"].append(dict(consumer, id=90))
         entries["scene.json"] = json.dumps(scene).encode()
@@ -527,6 +528,38 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                     self.assertGreaterEqual(difference[1], top)
                     self.assertLessEqual(difference[2], right)
                     self.assertLessEqual(difference[3], bottom)
+
+    def test_ordinary_clear_prefix_resolves_before_root_reader_without_copy(self):
+        arms, _ = self.comparison("ordinary-clear-prefix")
+        baseline = arms[0][1][0]
+        for samples, (image, rows) in arms:
+            with self.subTest(samples=samples):
+                openings = [r for r in rows if r["kind"] == "main-raster-open"]
+                first, tail = openings
+                root = first["target"]["textureToken"]
+                self.assertEqual([r["target"]["textureToken"] for r in openings], [root, root])
+                self.assertEqual([r["details"]["sampleCount"] for r in openings], [str(samples), "1"])
+                self.assertEqual([r["details"]["colorLoad"] for r in openings], ["2", "1"])
+                self.assertEqual(first["details"]["colorStore"], "2" if samples > 1 else "1")
+                self.assertFalse(any(r["kind"] == "msaa-prefix-snapshot" for r in rows))
+                edge = next(r for r in rows if r.get("layerID") == 89 and r["kind"] == "ordinary")
+                capture = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "sourceCapture")
+                writer = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "group"
+                              and r["outcome"] == "draw-encoded")
+                self.assertEqual(capture["source"]["textureToken"], root)
+                self.assertEqual(writer["target"]["textureToken"], root)
+                self.assertLess(rows.index(first), rows.index(edge))
+                self.assertLess(rows.index(edge), rows.index(capture))
+                self.assertLess(rows.index(capture), rows.index(tail))
+                self.assertLess(rows.index(tail), rows.index(writer))
+                diff = ImageChops.difference(image, baseline).getbbox()
+                if samples == 1:
+                    self.assertIsNone(diff)
+                else:
+                    self.assertIsNotNone(diff)
+                    left, top, right, bottom = canvas_box(image, 59, 36, 101, 60)
+                    self.assertTrue(left <= diff[0] <= diff[2] <= right, diff)
+                    self.assertTrue(top <= diff[1] <= diff[3] <= bottom, diff)
 
     def test_local_graph_reuses_native_depth_before_the_single_sample_root_reader(self):
         arms, model_ids = self.comparison("local-then-root-tail", requires_presentation=False)

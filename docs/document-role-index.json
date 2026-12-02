@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c9f22e526f386b00d38ca4de2101fed2064ea60b132bcfa2114a9b2273d0b916",
+        "sourceSHA256": "af7a5e1bea298bd7d94de50da9cd3a464e7b7adb9bb659633618a2502be42388",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
+        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1d2d61a66103f7397723415012120f0bab940eb813e1e63f7fded28786441658",
+        "sourceSHA256": "926d2fff65d90ae24d3522e074c1069df00b9b1453eab7e549a608f44ed98040",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
+        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6057f4c73ab68442967f4b8916e1776a6b3d5349ba81173cf48da9b6bc5113c7",
+        "sourceSHA256": "6c6e8e443871ab64e8732bb88c834889227d3fb17c8e735da2e47cb6245a418f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通 MSAA 中段实绘、晚读回、种色开销与退出条件。",
+        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9a2fc09601728260c957b92fdb750d87297be8419a01652a6c777b0c67083ab8",
+        "sourceSHA256": "ee67977d03e6248d5451f5cff1ac4aedf45db4b5cbd57464d7ecc5d262916698",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通 MSAA 中段实绘、晚读回、种色开销与退出条件。",
+        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4f72635d0da8e815acbd8d932ed9f7d09f04a1b2a7b8c86ca249c8c12503d0f2",
+        "sourceSHA256": "5f941aa2144c2986bfaba5c77771b199825ea57ad21475ab8c6cc6bb278c1370",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
+        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 29416
+      "bytes": 29506
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 39268
+      "bytes": 39452
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 212360
+      "bytes": 213664
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 201938
+      "bytes": 203132
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 76986
+      "bytes": 77354
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -705,33 +705,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "c47797b8c782568d74d6755af0b7e56579f1f38c4720c7a47555b40895d3e312",
-      "after": "e7acf09904ed11c9e5986e19964bc8444e260557479bde60f56e7dd0baaa3fad",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "745c3a287aa53cd17c5a42d936ff3f977e8f4014bca4ba506ce9f4ceba17cc26",
-      "after": "3e166773b67500db6522289738dfbf07c491e9dc250623bf10f994d615ce61ef",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "eb98dbd1dc8fa73c09fb09017e61b9fc6fe6fc2630854c03a3fb004a5c88c500",
-      "after": "412ff250f4a180a75ef845a9fb5e9f7f60218536e46fc77fca12d82ae15dda4c",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/advanced-object-coverage.md",
       "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
       "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
@@ -741,21 +714,48 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ffd59c375f32fb9847189ac6d494742aad1ccb7d4f4bc1bd58f1158ca366920d",
-      "after": "8b32c578b982a3238e7ffe5aaf8c386b6f24b80e0111ba39919d61758992fc40",
+      "path": "docs/architecture/repository-map.md",
+      "before": "e7acf09904ed11c9e5986e19964bc8444e260557479bde60f56e7dd0baaa3fad",
+      "after": "672b0e5b4ba02b587f0831a4e1e0c2f635a5d933ecf9b2b1ebfb51346c33b021",
       "owner": "Scene 根域采样",
-      "reason": "记录普通中段与作者晚读回的实绘、成本及候选撤回。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-middle-segment"
+      "reason": "登记无复制清屏首段、原编码边界及两原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-clear-prefix"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "3e166773b67500db6522289738dfbf07c491e9dc250623bf10f994d615ce61ef",
+      "after": "d5f92c63b93d6e618598c7094fe605a9b2acad8af853c0d1404d0429306c5608",
+      "owner": "Scene 根域采样",
+      "reason": "登记无复制清屏首段、原编码边界及两原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-clear-prefix"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "8b32c578b982a3238e7ffe5aaf8c386b6f24b80e0111ba39919d61758992fc40",
+      "after": "b2329578246e45194418b5d5e16a2b7c72f197f35758db491fa38a8567fbec84",
+      "owner": "Scene 根域采样",
+      "reason": "登记无复制清屏首段、原编码边界及两原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-clear-prefix"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1866e9c5e2cf012855f044433ead8987153eb0634a800834fbaa075fb4c1bb9e",
-      "after": "21f5ed6d5f8309d836200e25bf57ac3793947f42f6c9deddee5745b305483e50",
+      "before": "21f5ed6d5f8309d836200e25bf57ac3793947f42f6c9deddee5745b305483e50",
+      "after": "0dc24cc0fd9cb599c7947ac8da2801b5a0570e6e5b58c8a9c67d5585beabdbf3",
       "owner": "Scene 根域采样",
-      "reason": "记录普通中段与作者晚读回的实绘、成本及候选撤回。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-middle-segment"
+      "reason": "登记无复制清屏首段、原编码边界及两原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-clear-prefix"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "412ff250f4a180a75ef845a9fb5e9f7f60218536e46fc77fca12d82ae15dda4c",
+      "after": "ee463d1f7c323b975db9e19e13d563eebad7a61bee80692464ec54f5d7ae9674",
+      "owner": "Scene 根域采样",
+      "reason": "登记无复制清屏首段、原编码边界及两原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-clear-prefix"
     }
   ]
 }

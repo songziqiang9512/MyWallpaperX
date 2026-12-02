@@ -137,15 +137,25 @@ final class SceneMainPassEncoder {
     }
 
     @discardableResult
-    func prepareMultisampling(_ attachments: MultisampleAttachments?) -> Bool {
+    func prepareMultisampling(_ attachments: @autoclosure () -> MultisampleAttachments?) -> Bool {
         guard isSceneRoot, worldClipToTargetClip == nil, initialLoadAction == .clear,
               !isFinished, !encodingFailed, multisampleAttachments == nil else { return false }
-        guard let attachments, attachments.resolves(to: target) else {
+        guard let attachments = attachments(), attachments.resolves(to: target) else {
             didFailMultisamplePreparation = true
             return false
         }
         multisampleAttachments = attachments
         return true
+    }
+
+    func beginMultisamplingFromClear(
+        attachmentsForTarget: (MTLTexture) -> MultisampleAttachments?
+    ) -> Bool {
+        guard prepareMultisampling(attachmentsForTarget(target)) else { return false }
+        if encoder(required: false) != nil { return true }
+        multisampleAttachments = nil
+        didFailMultisamplePreparation = true
+        return false
     }
 
     func beginMultisamplingAfterColorPrefix(
@@ -155,7 +165,7 @@ final class SceneMainPassEncoder {
         guard isSceneRoot, worldClipToTargetClip == nil, !isFinished, !encodingFailed,
               multisampleAttachments == nil else { return false }
         if initialLoadAction == .clear {
-            return prepareMultisampling(attachmentsForTarget(target))
+            return beginMultisamplingFromClear(attachmentsForTarget: attachmentsForTarget)
         }
         // The original root color stays readable until the native encoder opens.
         guard initialLoadAction == nil, !openedSingleSampleDepth, !target.isFramebufferOnly else { return false }
