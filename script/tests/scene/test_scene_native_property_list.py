@@ -26,7 +26,11 @@ import Combine
     alert.beginSheetModal(for: window!, completionHandler: completion)
     return alert.window
 }
-struct SteamWorkshopDownloadRecord { let id: String; let title: String }
+struct SteamWorkshopDownloadRecord {
+    let id: String; let title: String
+    var folderURL = URL(fileURLWithPath: "/fixture")
+    var updatedAt = Date(timeIntervalSince1970: 0)
+}
 struct ResolvedWebStaticContentSummary {
     let referencesSchemeColorUserProperty = false
     let hasUncertainUserPropertyUsage = true
@@ -900,6 +904,87 @@ enum InspectorHostActions {
         }
         print("native sparse top-aligned text/control panels PASS", sparseCases)
 
+        let refreshRecord = SteamWorkshopDownloadRecord(id: "refresh", title: "Refresh")
+        let refreshDefinitions = [definition("Options", .group)]
+            + (0..<28).map { definition("refresh_\($0)", .bool) }
+            + [definition("refreshText", .textInput), definition("callbackText", .textInput)]
+        let refreshCatalog = SceneUserPropertyCatalog(definitions: refreshDefinitions)
+        let refreshKeys = Set(refreshDefinitions.dropLast().map(\.key))
+        let source = ScenePreparedCallbackPropertyReachability.Source(rootPath: "/fixture",
+            projectWitness: "project", sceneWitness: "scene")
+        let service = SteamWorkshopService.shared
+        let savedOverrides = service.overrides
+        func refreshContext(source: ScenePreparedCallbackPropertyReachability.Source,
+                            callbacks: Set<String> = []) -> SteamWorkshopScenePropertyContext {
+            SteamWorkshopScenePropertyContext(catalog: refreshCatalog, actionableKeys: refreshKeys,
+                effectiveValues: refreshCatalog.effectiveValues(overrides: service.overrides),
+                callbackPropertyKeys: callbacks, sourceIdentity: source, supportsAudioProcessing: true)
+        }
+        let sceneWindow = ScenePropertyWindowController.shared
+        sceneWindow.show(record: refreshRecord, context: refreshContext(source: source))
+        let refreshToken = owner.presentationID
+        let refreshEditor = descendants(window.contentView!, SteamWorkshopScenePropertyEditorView.self).first!
+        let refreshList = descendants(refreshEditor, NSCollectionView.self).first!
+        let refreshScroll = descendants(refreshEditor, NSScrollView.self).first!
+        func refreshCell(_ row: Int) -> NSView {
+            let path = IndexPath(item: row, section: 0)
+            refreshList.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
+            window.contentView!.layoutSubtreeIfNeeded()
+            refreshList.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+            return refreshList.item(at: path)!.view
+        }
+        window.contentView!.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        let refreshLayout = refreshList.collectionViewLayout as! NSCollectionViewFlowLayout
+        let closedHeaderHeight = refreshLayout.headerReferenceSize.height
+        descendants(refreshEditor, NSButton.self).first {
+            $0.accessibilityLabel() == String(localized: "Show Common Adjustments")
+        }!.performClick(nil)
+        descendants(refreshCell(0), NSButton.self).first!.performClick(nil)
+        let refreshToggle = descendants(refreshCell(28), NSButton.self).first!
+        refreshToggle.performClick(nil)
+        precondition(service.overrides["refresh_27"] == .bool(true))
+        let refreshField = descendants(refreshCell(29), NSTextField.self).first { $0.isEditable }!
+        precondition(window.makeFirstResponder(refreshField))
+        let refreshY = refreshScroll.contentView.bounds.origin.y
+        let openHeaderHeight = refreshLayout.headerReferenceSize.height
+        let refreshed = refreshContext(source: source, callbacks: ["refresh_27"])
+        precondition(refreshY > 0 && openHeaderHeight > closedHeaderHeight && refreshList.numberOfItems(inSection: 0) == 30)
+        sceneWindow.show(record: refreshRecord, context: refreshed)
+        precondition(owner.presentationID == refreshToken && refreshEditor.window === window
+            && refreshScroll.contentView.bounds.origin.y == refreshY
+            && refreshLayout.headerReferenceSize.height == openHeaderHeight
+            && refreshList.numberOfItems(inSection: 0) == 30
+            && (window.firstResponder as? NSTextView)?.delegate === refreshField && refreshToggle.state == .on,
+            "equivalent same-source refresh must keep the token, scroll, disclosures, focus and edited value")
+        service.overrides["refresh_27"] = .bool(false)
+        service.objectWillChange.send()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        precondition(owner.presentationID == refreshToken
+            && descendants(refreshCell(28), NSButton.self).first!.state == .off,
+            "accepted values from outside the retained editor must still refresh its controls")
+        sceneWindow.show(record: refreshRecord, context: refreshContext(source: source, callbacks: ["callbackText"]))
+        precondition(owner.presentationID != refreshToken && refreshEditor.window == nil,
+            "an actually new callback control replaces the editor")
+        let projectionToken = owner.presentationID
+        let changedSource = ScenePreparedCallbackPropertyReachability.Source(rootPath: source.rootPath,
+            projectWitness: source.projectWitness, sceneWitness: "changed scene")
+        sceneWindow.show(record: refreshRecord, context: refreshContext(source: changedSource, callbacks: ["callbackText"]))
+        precondition(owner.presentationID != projectionToken, "a different source replaces the editor")
+        let sourceToken = owner.presentationID
+        sceneWindow.show(record: .init(id: "another", title: "Refresh"),
+            context: refreshContext(source: changedSource, callbacks: ["callbackText"]))
+        precondition(owner.presentationID != sourceToken, "a different work replaces the editor")
+        let reopenedRecord = SteamWorkshopDownloadRecord(id: "another", title: "Refresh")
+        let beforeClose = owner.presentationID
+        window.close()
+        precondition(owner.presentationID == nil)
+        sceneWindow.show(record: reopenedRecord,
+            context: refreshContext(source: changedSource, callbacks: ["callbackText"]))
+        precondition(owner.presentationID != nil && owner.presentationID != beforeClose && window.isVisible,
+            "reopening the same projection after close must present a fresh editor")
+        service.overrides = savedOverrides
+        print("native same-source Scene property refresh preserves editor state PASS")
+
         let transitionDefinitions = [definition("author text", .textInput)] + definitions
         let transitionCatalog = SceneUserPropertyCatalog(definitions: transitionDefinitions)
         let transitionContext = SteamWorkshopScenePropertyContext(catalog: transitionCatalog,
@@ -1068,7 +1153,7 @@ class NativeScenePropertyListTests(unittest.TestCase):
         self.run_probe("@main enum Probe { @MainActor static func main() { SceneCommonPropertyPresentationChecks.run() } }")
     def test_full_access_projection_in_property_window(self):
         panel = (ROOT / 'MyWallpaperX/App/ScenePropertyWindowController.swift').read_text()
-        panel = panel[panel.index('@MainActor\nfinal class SteamWorkshopPropertyPanelController'):]
+        panel = panel[panel.index('@MainActor\nfinal class ScenePropertyWindowController'):]
         card = (ROOT / 'MyWallpaperX/Shared/UI/InspectorHostViewController.swift').read_text()
         card = card[card.index('final class InspectorHostCardView:'):]
         self.run_probe(KEYBOARD_HARNESS + panel + card)
