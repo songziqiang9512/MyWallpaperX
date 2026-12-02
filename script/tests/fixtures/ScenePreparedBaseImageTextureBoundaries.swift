@@ -50,6 +50,7 @@ struct TestContainer {
     var isWebM = false
     var imageWidth = 20
     var imageHeight = 10
+    var mips: [Int] = []
 }
 // Observe calls and lease identity at the external file boundary. This stub
 // writes no media and does not duplicate file preparation or lifetime logic.
@@ -82,6 +83,7 @@ struct SceneBaseImageTextureLoad {
     static func loadOrdinaryCandidate(from url: SceneResourceView.FileInput, loader: SceneTextureLoader,
         device: MTLDevice, preparedTexSource: SceneTextureLoader.PreparedTexSource,
         conditionalVariantIDs: Set<UInt32>? = nil, mipSelection: SceneOrdinaryImageMipSelection? = nil,
+        originalMipReason: SceneTextureUse.Reason? = nil,
         checkCancellation: (() throws -> Void)? = nil) throws -> Outcome {
         try checkCancellation?()
         return loader.controlledLoad(url: url, device: device, mipSelection: mipSelection)
@@ -119,9 +121,15 @@ struct SceneBaseImageTextureLoad {
 final class SceneTextureLoader {
     typealias SourceKey = SceneResourceView.ContentIdentity
     struct PreparedTexSource {
+        struct Resource {
+            struct IndexedColor { let index: TestContainer }
+            var indexedColor: IndexedColor? = nil
+        }
+
         let input: SceneResourceView.FileInput
         let source: SourceKey
         let container: TestContainer?
+        let resource = Resource()
         var indexedColorSize: CGSize? { nil }
     }
     struct VideoSourceDeclaration {

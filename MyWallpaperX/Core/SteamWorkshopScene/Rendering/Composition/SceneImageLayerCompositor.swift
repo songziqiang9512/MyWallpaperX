@@ -387,6 +387,7 @@ struct SceneImageLayerCompositor {
                     terminalMVP: request.terminalMVP, mainPass: mainPass
                 )
                 guard encoded else { return .failed }
+                mainPass.recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse)
                 return request.geometryProduct == nil
                     ? .normal(consumedDependency: hasDependencyInput)
                     : .geometryEncoded(consumedDependency: hasDependencyInput)
@@ -755,7 +756,11 @@ struct SceneImageLayerCompositor {
             ) else { return .failed }
         }
         guard composited else { return .failed }
-        mainPass.recordOrdinaryTextureUse(ticket?.sourceTextureUse)
+        if let ticket {
+            mainPass.recordOrdinaryTextureUse(ticket.sourceTextureUse)
+        } else {
+            mainPass.recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse)
+        }
         return request.geometryProduct == nil
             ? .normal(consumedDependency: hasDependencyInput)
             : .geometryEncoded(consumedDependency: hasDependencyInput)

@@ -18,7 +18,17 @@ enum SceneResolvedMaterialShaderSchema {
         sampler.purposes[reference]
     }
 }
-enum SceneDynamicTarget: String, Hashable { case declaredLive, declaredInactive }
+enum SceneDynamicTarget: Hashable {
+    enum CameraField { case zoom, generalZoom }
+    enum LayerField { case scale, angles, perspective, size }
+
+    case declaredLive
+    case declaredInactive
+    case camera(CameraField)
+    case layer(Int, LayerField)
+
+    var rawValue: String { String(describing: self) }
+}
 struct TestTemplate {
     struct Slot { struct Candidate { let reference: TestReference }; let candidates: [Candidate] }
     struct UniformDeclaration {

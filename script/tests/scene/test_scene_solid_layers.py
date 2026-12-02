@@ -105,6 +105,12 @@ SCENE_FIXTURE = {
             {"file": "effects/example/effect.json"},
         ]},
         {"id": 965, "image": "models/user/photo.json", "parent": 964},
+        {"id": 970, "image": "models/user/surface.json"},
+        {"id": 971, "image": "models/user/surface.json", "parent": 950},
+        {"id": 972, "image": "models/user/surface.json", "effects": [
+            {"file": "effects/example/effect.json"}
+        ]},
+        {"id": 973, "image": "models/user/surface-with-environment.json"},
         {"id": 958, "name": "Missing parent pivot", "parent": 100000},
         {"id": 959, "image": "models/user/photo.json", "parent": 958},
         {"id": 960, "name": "Effect pivot", "effects": [{"file": "effects/example/effect.json"}]},
@@ -441,15 +447,43 @@ enum Harness {
                     puppetPath: nil,
                     puppetAttachments: []
                 ),
+                .init(
+                    relativePath: "models/user/surface.json",
+                    materialPath: "materials/user/surface.json",
+                    autosize: nil, isSolidLayer: false, declaredSizeWH: [4000, 3000],
+                    cropOffsetXY: nil, puppetPath: nil, puppetAttachments: []
+                ),
+                .init(
+                    relativePath: "models/user/surface-with-environment.json",
+                    materialPath: "materials/user/surface-with-environment.json",
+                    autosize: nil, isSolidLayer: false, declaredSizeWH: nil,
+                    cropOffsetXY: nil, puppetPath: nil, puppetAttachments: []
+                ),
             ],
             materials: [.init(relativePath: "materials/user/photo.json", shaderPathIndependentSHA256: "",
                 passes: [.init(shader: "genericimage2", textures: ["user/photo"], textureSlots: ["user/photo"],
                     userTextureInputs: [], combos: ["VERSION": 2], constantShaderValues: [:],
                     userShaderValues: [:], blending: "translucent", depthTest: "disabled",
-                    depthWrite: "disabled", cullMode: "nocull", alphaWriting: nil)])],
+                    depthWrite: "disabled", cullMode: "nocull", alphaWriting: nil)]),
+                .init(relativePath: "materials/user/surface.json", shaderPathIndependentSHA256: "",
+                    passes: [.init(shader: "genericimage4",
+                        textures: ["renamed/base", "renamed/normal"],
+                        textureSlots: ["renamed/base", "renamed/normal"], userTextureInputs: [],
+                        combos: ["REFLECTION": 1], constantShaderValues: [:], userShaderValues: [:],
+                        blending: "translucent", depthTest: "disabled", depthWrite: "disabled",
+                        cullMode: "nocull", alphaWriting: "default")]),
+                .init(relativePath: "materials/user/surface-with-environment.json", shaderPathIndependentSHA256: "",
+                    passes: [.init(shader: "genericimage4",
+                        textures: ["renamed/base", "renamed/environment"],
+                        textureSlots: ["renamed/base", nil, nil, "renamed/environment"], userTextureInputs: [],
+                        combos: ["REFLECTION": 1], constantShaderValues: [:], userShaderValues: [:],
+                        blending: "translucent", depthTest: "disabled", depthWrite: "disabled",
+                        cullMode: "nocull", alphaWriting: "default")])],
             effectDefinitions: [],
             shaderContracts: [.init(identity: "genericimage2", sourceKind: .hostBuiltin,
-                stages: [], diagnostics: [], canonicalSHA256: "")]
+                stages: [], diagnostics: [], canonicalSHA256: ""),
+                .init(identity: "genericimage4", sourceKind: .hostBuiltin,
+                    stages: [], diagnostics: [], canonicalSHA256: "")]
         )
         let resourceReferences = SceneResourceReferenceIndex(
             missingReferences: [], builtInReferenceCount: 3,
@@ -592,11 +626,12 @@ enum Harness {
             "soundRenderable": layers[901]?.isImageRenderable ?? true,
             "bloomProfiles": bloomProfiles,
             "mipColorChildIDs": descriptor.layers.filter {
-                $0.id >= 950 && $0.parentID != nil && $0.scalableStaticColorSource == true
+                $0.id >= 950 && $0.parentID != nil && $0.colorMipSource == .ordinary
             }.map(\.id),
             "mipColorRootIDs": descriptor.layers.filter {
-                $0.id >= 950 && $0.parentID == nil && $0.scalableStaticColorSource == true
+                $0.id >= 950 && $0.parentID == nil && $0.colorMipSource == .ordinary
             }.map(\.id),
+            "litMipColorIDs": descriptor.layers.filter { $0.colorMipSource == .litCapture }.map(\.id),
             "solidSourceInputs": solidSourceInputs,
             "staticWorldSpaceTRS": staticWorldSpaceTRS,
             "cameraParallaxEnabled": descriptor.camera.parallaxEnabled,
@@ -766,6 +801,9 @@ class SceneSolidLayerTests(unittest.TestCase):
 
     def test_mip_color_uses_only_effect_free_children_of_transform_containers(self):
         self.assertEqual(self.result["mipColorChildIDs"], [952])
+
+    def test_lit_mip_color_targets_independent_root_color(self):
+        self.assertEqual(self.result["litMipColorIDs"], [970])
 
     def test_world_space_gate_admits_value_scripts_and_rejects_transform_writers(self) -> None:
         eligible = self.result["worldSpaceFrameLayerIDs"]

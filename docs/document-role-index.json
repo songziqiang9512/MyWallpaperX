@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "62a9958bfb215ee80c8b7f9aee3a3de6c68cd531c1f2562c33c0ed872ec26b5e",
+        "sourceSHA256": "72c77886df136352d20e2dca0cf7072944c68b1d30e44f934ed63e965f2b977e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "scope": "核对受光和默认反射底色的冷选、同帧捕获回执及独立原作。",
+        "limitations": "M4 两部真实原包及一部实际原生切档。图像和内存仅按所测范围。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "afc5a53e30b4d7991dcc3fbae666276aa76dd0aab49a914079853680a3162879",
+        "sourceSHA256": "d9c8143f2621e151f8c616b557d3ee9c15a685c30dc109e2ef07ec8f0fa26146",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "scope": "核对受光和默认反射底色的冷选、同帧捕获回执及独立原作。",
+        "limitations": "M4 两部真实原包及一部实际原生切档。图像和内存仅按所测范围。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ef82df7e72d721dd11c14a727b31d7a576f549ceb6c565637bd9d74869e6f8bb",
+        "sourceSHA256": "a5f037f397dcfa11e3745d41042afe44717c7ac990a758f647c51bd450790e77",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "scope": "核对受光和默认反射底色的冷选、同帧捕获回执及独立原作。",
+        "limitations": "M4 两部真实原包及一部实际原生切档。图像和内存仅按所测范围。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a1dc2dd8d590e70836abbb8d4366bc8f9451b25c428156cce8d1e42379b1f17e",
+        "sourceSHA256": "7441a55ae632ca6c9cb36174e0ad012eb612d111685941240edf9e8664edeed5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "scope": "核对受光和默认反射底色的冷选、同帧捕获回执及独立原作。",
+        "limitations": "M4 两部真实原包及一部实际原生切档。图像和内存仅按所测范围。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5b09dda6d97ba12f62cf0d2436a145b5ede1bca1d62c68d1d87c2d7be46b6c52",
+        "sourceSHA256": "de6e06b8d91f6ba7f2661219a1319f80cd260a9d9d627de24932cf2f422f0f07",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
-        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
+        "scope": "核对受光和默认反射底色的冷选、同帧捕获回执及独立原作。",
+        "limitations": "M4 两部真实原包及一部实际原生切档。图像和内存仅按所测范围。"
       }
     },
     {

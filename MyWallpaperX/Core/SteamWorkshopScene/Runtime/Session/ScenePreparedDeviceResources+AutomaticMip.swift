@@ -56,7 +56,7 @@ extension ScenePreparedBaseImageResources {
             guard let frame = frames[layer.id] else { return }
             var ancestors: [Int] = []
             var parentID = layer.parentID
-            // scalableStaticColorSource already proved a complete, acyclic transform chain.
+            // The ordinary mip source already proved a complete, acyclic transform chain.
             while let id = parentID {
                 ancestors.append(id)
                 parentID = byID[id]?.parentID
@@ -87,9 +87,14 @@ extension ScenePreparedBaseImageResources {
     static func permitsMipSelection(
         _ layer: SceneRenderDescriptor.Layer, exactLayers: Set<Int>, highPerformance: Bool
     ) -> Bool {
+        guard let source = layer.colorMipSource, !exactLayers.contains(layer.id) else { return false }
         let blend = layer.colorBlendMode ?? 0
-        return layer.scalableStaticColorSource == true && !exactLayers.contains(layer.id)
-            && (blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty))
+        switch source {
+        case .ordinary:
+            return blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty)
+        case .litCapture:
+            return highPerformance && (blend == 0 || blend == 31)
+        }
     }
 
     static func automaticMipUse(

@@ -296,14 +296,22 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 let facts = object.imagePath.flatMap { imageMaterialFacts[SceneModelResourceIdentity($0).value] }
                 layer.proceduralSolidSource = facts?.procedural
                 let plainImage = layer.contentKind == "image" && object.materialInstance == nil
-                if plainImage, facts?.scalableStaticColor == true, utilityLayer == nil,
+                if plainImage, let source = facts?.colorMipSource, utilityLayer == nil,
                    puppetMeshPath == nil, object.staticModelPath == nil,
                    layer.childLayerIDs.isEmpty || (layer.parentID == nil && layer.effects.isEmpty),
                    layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
-                   object.shape == nil || object.shape == "quad",
-                   layer.parentID == nil || (layer.effects.isEmpty
-                       && hasOnlyTransformAncestors(object, objectsByID: objectsByID, solidModelPaths: solidModelPaths)) {
-                    layer.scalableStaticColorSource = true
+                   object.shape == nil || object.shape == "quad" {
+                    switch source {
+                    case .ordinary:
+                        if layer.parentID == nil || (layer.effects.isEmpty
+                            && hasOnlyTransformAncestors(object, objectsByID: objectsByID, solidModelPaths: solidModelPaths)) {
+                            layer.colorMipSource = source
+                        }
+                    case .litCapture:
+                        if layer.parentID == nil && layer.effects.isEmpty {
+                            layer.colorMipSource = source
+                        }
+                    }
                 }
                 let acceptsMaterialState: Bool
                 if facts?.state?.supportsImageNormalDepth == true {
@@ -371,13 +379,14 @@ nonisolated struct SceneRenderDescriptorBuilder {
         materials: [String: [SceneAssetCatalog.MaterialAsset]],
         shaderContracts: [SceneShaderContract]
     ) -> [String: (state: SceneMaterialRenderState?, procedural: SceneMaterialRenderState.ProceduralSolidSource?,
-                   scalableStaticColor: Bool)] {
+                   colorMipSource: SceneRenderDescriptor.ColorMipSource?)] {
         let contracts = Dictionary(grouping: shaderContracts) { $0.identity.lowercased() }
-        var facts: [String: (SceneMaterialRenderState?, SceneMaterialRenderState.ProceduralSolidSource?, Bool)] = [:]
+        var facts: [String: (SceneMaterialRenderState?, SceneMaterialRenderState.ProceduralSolidSource?,
+                             SceneRenderDescriptor.ColorMipSource?)] = [:]
         for (identity, matches) in models {
             guard matches.count == 1, let model = matches.first, model.puppetPath == nil else { continue }
             guard let materialPath = model.materialPath else {
-                if model.isSolidLayer { facts[identity] = (nil, .neutral, false) }
+                if model.isSolidLayer { facts[identity] = (nil, .neutral, nil) }
                 continue
             }
             guard let matchingMaterials = materials[SceneModelResourceIdentity(materialPath).value],
@@ -407,10 +416,10 @@ nonisolated struct SceneRenderDescriptorBuilder {
             let input = pass.textureSlots.first.flatMap { $0 }.map {
                 SceneModelResourceIdentity($0).value
             }
-            let plainImageInput = !model.isSolidLayer && model.passthrough != true
-                && pass.textureSlots.count == 1
+            let staticImageInput = !model.isSolidLayer && model.passthrough != true
                 && input.map { !$0.isEmpty && !$0.hasPrefix("_rt_") && !$0.hasPrefix("$") } == true
                 && pass.userTextureInputs.allSatisfy { $0 == nil }
+            let plainImageInput = staticImageInput && pass.textureSlots.count == 1
                 && pass.constantShaderValues.isEmpty && pass.userShaderValues.isEmpty
             let normalDepth = shader == "genericimage3" && stockSource && plainImageInput
                 && pass.combos["FOG"] == 0 && pass.combos["LIGHTING"] == 0
@@ -424,10 +433,21 @@ nonisolated struct SceneRenderDescriptorBuilder {
                     ($0.key == "VERSION" && $0.value == 2)
                         || ($0.key == "LIGHTING" && $0.value == 0)
                 }
-            let scalableStaticColor = builtinImage && plainImageInput
-                && state?.blending == .translucent && state?.requiresDepthAttachment == false
-                && state?.alphaWriting == .unspecified
-                && pass.combos.allSatisfy { $0.key == "VERSION" || $0.value == 0 }
+            var colorMipSource: SceneRenderDescriptor.ColorMipSource?
+            if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment {
+                if state.alphaWriting == .unspecified, plainImageInput,
+                   pass.combos.allSatisfy({ $0.key == "VERSION" || $0.value == 0 }) {
+                    colorMipSource = .ordinary
+                } else if state.alphaWriting == .default || state.alphaWriting == .unspecified,
+                          pass.combos["LIGHTING"] == 1 || pass.combos["REFLECTION"] == 1,
+                          pass.textureSlots.dropFirst().enumerated().allSatisfy({ index, path in
+                              guard let path, !path.isEmpty else { return true }
+                              let identity = SceneModelResourceIdentity(path).value
+                              return index < 2 && !identity.hasPrefix("_rt_") && !identity.hasPrefix("$")
+                          }) {
+                    colorMipSource = .litCapture
+                }
+            }
             facts[identity] = (
                 state.flatMap {
                     if normalDepth { return $0 }
@@ -436,7 +456,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
                     }
                     return additiveImage && $0.supportsImageAdditiveRGB ? $0 : nil
                 },
-                neutral ? .neutral : nil, scalableStaticColor)
+                neutral ? .neutral : nil, colorMipSource)
         }
         return facts
     }

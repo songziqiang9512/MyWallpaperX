@@ -56,6 +56,10 @@ struct SceneRenderDescriptor {
         let visible: Bool?
         let passes: [PassDescriptor]
     }
+    enum ColorMipSource {
+        case ordinary, litCapture
+    }
+
     struct Layer {
         let id: Int
         var contentKind = "image"
@@ -68,10 +72,14 @@ struct SceneRenderDescriptor {
         var size: String? = "3 4"
         var sizeWH: [Float]? = [3, 4]
         var renderSizeWH: [Float]? { sizeWH }
+        var originXYZ: [Float]?
         var scaleXYZ: [Float]?
         var anglesXYZ: [Float]?
+        var parentID: Int?
+        var attachmentName: String?
+        var parentAttachmentBindFrame: [Float]?
         var usesPerspective: Bool?
-        var scalableStaticColorSource: Bool?
+        var colorMipSource: ColorMipSource?
         var effects: [EffectDescriptor] = []
         var dependencyLayerIDs: [Int] = []
         var authoredDependencies: [Dependency] = []
@@ -586,8 +594,8 @@ enum Checks {
         let texturePath = "materials/quality-mip.tex"
         try Data("authored mip input".utf8).write(to: root.appendingPathComponent(texturePath))
         let view = SceneResourceView(projectRootURL: root, packageRootURL: nil)
-        let eager = SceneRenderDescriptor.Layer(id: 10, sizeWH: [1024, 512], scalableStaticColorSource: true)
-        let hidden = SceneRenderDescriptor.Layer(id: 20, sizeWH: [4096, 2048], scalableStaticColorSource: true)
+        let eager = SceneRenderDescriptor.Layer(id: 10, sizeWH: [1024, 512], colorMipSource: .ordinary)
+        let hidden = SceneRenderDescriptor.Layer(id: 20, sizeWH: [4096, 2048], colorMipSource: .ordinary)
         let exact = SceneRenderDescriptor.Layer(id: 30)
         var descriptor = SceneRenderDescriptor(layers: [eager, hidden], materialPasses: [
             .init(materialPath: "materials/shared.json", texturePaths: [texturePath], textureSlots: [texturePath])
@@ -634,14 +642,14 @@ enum Checks {
         let autoRevealsSameMip = reveal(automatic, hidden.id) && width(automatic, hidden.id) == 1024
         let autoRevealReusesTexture = autoRevealsSameMip && texture(automatic, eager.id) === texture(automatic, hidden.id)
         var promoted: [Int: Int] = [:]
-        automatic.promoteAutomaticMips(to: 0.5) {
-            promoted = $0.mapValues { $0.texture.width }
+        automatic.promoteAutomaticMips(to: 0.5) { updates, _ in
+            promoted = updates.mapValues { $0.texture.width }
         }
         let promotedPeers = wait { promoted == [eager.id: 2048, hidden.id: 2048] }
             && width(automatic, eager.id) == 2048 && width(automatic, hidden.id) == 2048
 
         let dormant = try prepare([hidden], deferred: [hidden.id], auto: true)
-        dormant.promoteAutomaticMips(to: 0.5) { _ in }
+        dormant.promoteAutomaticMips(to: 0.5) { _, _ in }
         let noResizeUpload = noColdUpload && dormant.deferredStatus(for: hidden.id) == .pending
             && width(dormant, hidden.id) == nil
         let resizedBeforeReveal = noResizeUpload && reveal(dormant, hidden.id) && width(dormant, hidden.id) == 2048
@@ -664,7 +672,7 @@ enum Checks {
             .init(modelPath: "models/plain.json", materialPath: "materials/plain.json")]
         descriptor.materialPasses.append(.init(materialPath: "materials/plain.json", texturePaths: [texturePath],
             textureSlots: [texturePath], combos: ["VERSION": 2, "VARIANT": 0]))
-        let plain = SceneRenderDescriptor.Layer(id: 40, imagePath: "models/plain.json", scalableStaticColorSource: true)
+        let plain = SceneRenderDescriptor.Layer(id: 40, imagePath: "models/plain.json", colorMipSource: .ordinary)
         let requested = try prepare([eager, plain], deferred: [], auto: false, models: [modelKey, "models/literal.json"])
         let requestedDefaultSharesMip = width(requested, plain.id) == 2048 && width(requested, eager.id) == 2048
             && requested.dynamicImageResources[modelKey]?.renderSizeWH == [2048, 1024]
@@ -680,11 +688,11 @@ enum Checks {
             resume.wait()
         }
         var firstPublication: [Int: Int]?
-        concurrent.promoteAutomaticMips(to: 0.5) { updates in
+        concurrent.promoteAutomaticMips(to: 0.5) { updates, _ in
             if firstPublication == nil { firstPublication = updates.mapValues { $0.texture.width } }
         }
         let midPromotion = started.wait(timeout: .now() + 3) == .success
-        concurrent.promoteAutomaticMips(to: 1) { _ in }
+        concurrent.promoteAutomaticMips(to: 1) { _, _ in }
         _ = concurrent.requestDeferredBaseImage(layerID: hidden.id, requestGeneration: 1)
         resume.signal()
         let revealDeadline = Date().addingTimeInterval(3)
@@ -712,7 +720,7 @@ enum Checks {
         }
         _ = resizingReveal.requestDeferredBaseImage(layerID: hidden.id, requestGeneration: 1)
         let resizeDuringReveal = revealStarted.wait(timeout: .now() + 3) == .success
-        resizingReveal.promoteAutomaticMips(to: 0.5) { _ in }
+        resizingReveal.promoteAutomaticMips(to: 0.5) { _, _ in }
         resumeReveal.signal()
         let firstReadyAtLatestSize = resizeDuringReveal
             && wait { resizingReveal.deferredStatus(for: hidden.id) == .ready }

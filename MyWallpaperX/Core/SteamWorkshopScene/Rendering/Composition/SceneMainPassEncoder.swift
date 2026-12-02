@@ -39,8 +39,8 @@ final class SceneMainPassEncoder {
     private(set) var didFailMultisamplePreparation = false
     var textureUse: SceneTextureUseSample?
 
-    func recordOrdinaryTextureUse(_ binding: SceneTextureUse.Binding?) {
-        guard let binding, textureUse != nil else { return }
+    func recordOrdinaryTextureUse(_ resolve: @autoclosure () -> SceneTextureUse.Binding?) {
+        guard textureUse != nil, let binding = resolve() else { return }
         let keyPath = binding.baseMip > 0 ? \SceneTextureUse.reduced : \SceneTextureUse.retained
         if let previous = textureUse?.bindings[keyPath: keyPath],
            previous.width * previous.height >= binding.width * binding.height { return }
