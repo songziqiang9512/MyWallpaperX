@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
-      "bytes": 9730
+      "bytes": 10079
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 30791
+      "bytes": 30888
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 40668
+      "bytes": 40799
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 224017
+      "bytes": 225080
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 211059
+      "bytes": 212059
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -382,11 +382,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "95c2ef87784c656877f9fcce6c2d521fce754b23a0216a3832188677094cee6e",
-      "after": "e56b8e4ce789db2bda9ecaa41fcbd46ee093bd19dad70317e488289216b74d8c",
-      "owner": "video-runtime",
-      "reason": "明记空窗海报与实际视频共用适配及真实出图对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-candidate-poster"
+      "before": "e56b8e4ce789db2bda9ecaa41fcbd46ee093bd19dad70317e488289216b74d8c",
+      "after": "d8d3658510b6aa32cee87fb431fb9968f43df8fa5f1f199f1c1060677d344aae",
+      "owner": "video-playback",
+      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
     },
     {
       "section": "bodies",
@@ -670,38 +670,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "432576ef04d9e397a5ea8d3b83815c9cdab08331265d282bf0301aed15d111d3",
-      "after": "6162c846ccaf67b15268bd57a2af894d9b2b177fce85f4e12fb8a66b11ee8cba",
-      "owner": "scene-rendering",
-      "reason": "同步普通根图自身色源选级、纯变换适用范围和实拍依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-drawable-root-children"
+      "before": "6162c846ccaf67b15268bd57a2af894d9b2b177fce85f4e12fb8a66b11ee8cba",
+      "after": "7eff894a4e28db3b23c6f94231db1605e8aeabce89fbdbbe657002d0756aedc8",
+      "owner": "video-playback",
+      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "6a6e9c788baf886c81c51823666becc807de4bcb2be28a7d27937ca215832925",
-      "after": "27f370ff8fba65caf50e6a881c1399b4718fa6b2c8351e194e6f1d9994e0efe0",
-      "owner": "scene-rendering",
-      "reason": "同步普通根图自身色源选级、纯变换适用范围和实拍依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-drawable-root-children"
+      "before": "27f370ff8fba65caf50e6a881c1399b4718fa6b2c8351e194e6f1d9994e0efe0",
+      "after": "050ec2adeac17eaca06d608e56e997a18afef38894c99e217c1ee7d4feb82851",
+      "owner": "video-playback",
+      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "748b6152f0f908700932c8edde8014647e08392019b96a00c1aeb7a5d0e05458",
-      "after": "dc3d9777b46b5da9ea1beb896beee111c437e0062133cae2aa53c410c5154e32",
-      "owner": "scene-rendering",
-      "reason": "同步普通根图自身色源选级、纯变换适用范围和实拍依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-drawable-root-children"
+      "before": "dc3d9777b46b5da9ea1beb896beee111c437e0062133cae2aa53c410c5154e32",
+      "after": "27aa4031ae5623ace730c22a47da3c490283d5b96b58eb0f752688fe3fc664e1",
+      "owner": "video-playback",
+      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d41f62ab06e82a884b9965b6d157d7a2b2408befc37d18867492940f411d27eb",
-      "after": "8556cc21f9d2bec73e5fd6a4bb1799cb4d36695094d74fc078f4ae4031efefa1",
-      "owner": "scene-rendering",
-      "reason": "同步普通根图自身色源选级、纯变换适用范围和实拍依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-drawable-root-children"
+      "before": "8556cc21f9d2bec73e5fd6a4bb1799cb4d36695094d74fc078f4ae4031efefa1",
+      "after": "50e5fbe56607df17b3bb3f2a4b725ed0ccd84042100276c6e18be2ef2d89255b",
+      "owner": "video-playback",
+      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
     },
     {
       "section": "bodies",

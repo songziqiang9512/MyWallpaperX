@@ -27,14 +27,34 @@ extension WallpaperEngine {
     }
 
     @objc func handleScreenParametersChanged() {
-        // Dock visibility also emits this notification. Only actual display
-        // identity/geometry changes require rebuilding the playback surfaces.
+        let previousIDs = displayIDs
+        let previousFrames = displayFrames
         guard scanDisplays() else { return }
-        if let videoCandidate {
-            switchFailed?(videoCandidate.ticket, "Video display topology changed during preparation")
-            cancelVideoExecution(videoCandidate, completion: {})
+        let activeTargetsChanged = activeVideoExecution.map { active in
+            let owned = Set(active.sessions.keys)
+            return owned != Set(videoTargetDisplayIDs(multiDisplayEnabled: active.multiDisplayEnabled))
+                || !owned.isSubset(of: previousIDs)
+        } ?? false
+        if let candidate = videoCandidate {
+            let targets = videoTargetDisplayIDs(multiDisplayEnabled: candidate.multiDisplayEnabled)
+            let sameGeometry = targets.allSatisfy { display in
+                guard let old = previousIDs.firstIndex(of: display),
+                      let current = displayIDs.firstIndex(of: display) else { return false }
+                return previousFrames[old] == displayFrames[current]
+            }
+            // An in-flight visibility confirmation belongs to its original screen geometry.
+            let targetsChanged = Set(candidate.sessions.keys) != Set(targets)
+            guard activeTargetsChanged || targetsChanged || !sameGeometry else { return }
+            switchFailed?(candidate.ticket, "Video display topology changed during preparation")
+            cancelVideoExecution(candidate, completion: {})
         }
         guard let currentWallpaper else { return }
+        if let active = activeVideoExecution, !activeTargetsChanged,
+           active.sessions.allSatisfy({ display, session in
+               displaySessions[display] === session && session.process.isRunning
+           }) {
+            return
+        }
         applyWallpaper(currentWallpaper, multiDisplayEnabled: currentMultiDisplayEnabled,
             videoFillMode: currentVideoFillMode, shouldLoopCurrentItem: currentShouldLoopCurrentItem)
     }

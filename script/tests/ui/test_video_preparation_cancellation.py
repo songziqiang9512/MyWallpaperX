@@ -161,6 +161,13 @@ import QuartzCore
             && daemon.window.level == PlaybackSurfaceVisibility.activationLevel(normal: WallpaperDaemon.desktopWindowLevel))
         precondition(daemon.videoPreparation?.transitionComplete == false,
             "an animated switch must retain its animation completion")
+        daemon.window.setFrame(daemon.window.frame.insetBy(dx: 80, dy: 60), display: true)
+        daemon.handleScreenParametersChanged()
+        renderingFact("screenReflowRetainsBothSlotsDuringFade", daemon.switchToken == tokenB
+            && daemon.currentRequestID == 2 && daemon.primaryPlayer.currentItem === original
+            && outgoingLayer.opacity == 1 && candidateLayer.opacity == 1
+            && candidateLayer.animation(forKey: "opacity") != nil
+            && daemon.videoPreparation?.transitionComplete == false)
         daemon.completeVideoTransition(token: tokenB)
         precondition(outgoingLayer.opacity == 0 && candidateLayer.opacity == 1,
             "transition completion must hide only the retained picture")
@@ -283,6 +290,9 @@ import QuartzCore
                     && abs(fittedPoster.height - contentBounds.width / 2) < 0.01
                     && abs(fittedPoster.midY - (visible.midY - daemon.window.frame.minY)) < 0.01
                     && (daemon.fallbackLayer.contents as AnyObject?) === contents
+                // AppKit may have delivered the new window frame before the app sees the display change.
+                daemon.videoScreenLayout = (daemon.window.frame, screen.visibleFrame)
+                daemon.window.setFrame(screen.frame, display: true)
                 daemon.handleScreenParametersChanged()
                 let restoredBounds = daemon.window.contentView!.bounds
                 let restoredPoster = daemon.fallbackLayer.frame
@@ -376,6 +386,29 @@ import QuartzCore
         let committedFrame = daemon.activeLayer.frame
         precondition(committedFrame.size != daemon.window.contentView?.bounds.size,
             "aspect-fit fixture did not leave a visible border")
+        let testFrame = CGRect(origin: screen.frame.origin,
+            size: CGSize(width: screen.frame.width * 0.37, height: screen.frame.height * 0.74))
+        var sought = false
+        daemon.activePlayer.seek(to: CMTime(seconds: 0.16, preferredTimescale: 600),
+            toleranceBefore: .zero, toleranceAfter: .zero) { finished in
+            DispatchQueue.main.async { sought = finished }
+        }
+        let seekDeadline = Date().addingTimeInterval(3)
+        while !sought && Date() < seekDeadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+        }
+        let committedTime = daemon.activePlayer.currentTime()
+        precondition(sought && committedTime.seconds > 0.1)
+        daemon.window.setFrame(testFrame, display: true)
+        setFillMode("aspectFill")
+        setFillMode("aspectFit")
+        precondition(!framesMatch(daemon.activeLayer.frame, committedFrame))
+        daemon.handleScreenParametersChanged()
+        renderingFact("screenReflowKeepsCommittedItemAndFit",
+            daemon.window.frame == screen.frame && framesMatch(daemon.activeLayer.frame, committedFrame)
+                && daemon.activePlayer.currentItem === committedItem && daemon.currentRequestID == 9
+                && CMTimeCompare(daemon.activePlayer.currentTime(), committedTime) == 0
+                && daemon.activePlayer.rate == 0 && daemon.activeLayer.opacity == 1)
         let corrupt = fixtureRoot
             .appendingPathComponent("mwx-corrupt-video-\(UUID().uuidString).mov")
         defer { try? FileManager.default.removeItem(at: corrupt) }
@@ -390,6 +423,12 @@ import QuartzCore
         renderingFact("warmCandidateKeepsOriginalBorder", daemon.videoPreparation?.isPrepared == false
             && daemon.activePlayer.currentItem === committedItem && daemon.activeLayer.frame == committedFrame
             && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil)
+        daemon.window.setFrame(testFrame, display: true)
+        daemon.handleScreenParametersChanged()
+        renderingFact("screenReflowKeepsRetainedFitDuringCandidatePreparation",
+            daemon.videoPreparation?.requestID == 10 && daemon.activePlayer.currentItem === committedItem
+                && framesMatch(daemon.activeLayer.frame, committedFrame)
+                && daemon.activeLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
         renderingFact("readyReleasesColdPoster", coldPosterReleased)
         let failureDeadline = Date().addingTimeInterval(9)
         while daemon.videoPreparation != nil && Date() < failureDeadline {
@@ -528,6 +567,8 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "firstCommitPublishesCurrentOutput", "pausedFirstPlayKeepsFixedProperties",
                     "playingFirstPlayKeepsFixedProperties", "pausedResizePreservesFillGeometry",
                     "playingResizePreservesFillGeometry", "pausedColdPosterLoads", "playingColdPosterLoads",
+                    "screenReflowKeepsCommittedItemAndFit", "screenReflowKeepsRetainedFitDuringCandidatePreparation",
+                    "screenReflowRetainsBothSlotsDuringFade",
                     "warmCandidateKeepsOriginalBorder", "readyReleasesColdPoster", "coldCancellationReleasesPoster",
                     "pendingWidePosterFollowsFit", "pendingPosterFitsAfterScreenResize", "pendingPosterFillsAgain",
                     "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo"}.issubset(rendering))

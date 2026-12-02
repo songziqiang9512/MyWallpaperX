@@ -38,6 +38,7 @@ final class WallpaperDaemon: NSObject {
     }
 
     let displayID: CGDirectDisplayID
+    var videoScreenLayout: (frame: CGRect, visibleFrame: CGRect)
     let window: NSWindow
     let fallbackLayer: CALayer
     let primaryPlayer: AVQueuePlayer
@@ -95,6 +96,7 @@ final class WallpaperDaemon: NSObject {
         }
 
         self.displayID = displayID
+        self.videoScreenLayout = (screen.frame, screen.visibleFrame)
         self.primaryPlayer = WallpaperDaemon.makeQueuePlayer()
         self.secondaryPlayer = WallpaperDaemon.makeQueuePlayer()
 

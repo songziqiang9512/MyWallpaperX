@@ -178,7 +178,13 @@ final class WKWebView {
     func stopLoading() {}
 }
 final class DedicatedWebWallpaperHostPlaceholderAdapter {
-    struct HostSurface { let id = UUID(); let screenID: UInt32; let webView: WKWebView }
+    struct HostSurface {
+        struct MediaGate { func resetForNavigation() {} }
+        let id = UUID()
+        let screenID: UInt32
+        let webView: WKWebView
+        let mediaPlaybackGate = MediaGate()
+    }
     struct NavigationOwnership { let requestID: UUID; let navigation: WKNavigation; let generation: UInt64 }
     enum Phase { case ready, launching }
     var phase = Phase.ready

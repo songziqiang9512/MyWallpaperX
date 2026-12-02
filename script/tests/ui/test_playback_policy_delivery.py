@@ -194,21 +194,36 @@ struct ScreenData {
     var visibleFrame: CGRect
 }
 enum ScreenLeaf { static var screens: [ScreenData] = [] }
+final class Session {
+    struct RunningProcess { var isRunning = true }
+    var process = RunningProcess()
+}
 final class WallpaperEngine: NSObject {
-    struct Candidate { let ticket = UUID() }
+    struct Execution {
+        let multiDisplayEnabled: Bool
+        let sessions: [CGDirectDisplayID: Session]
+        let ticket = UUID()
+    }
     var displayIDs: [CGDirectDisplayID] = [], displayFrames: [CGRect] = []
+    var displaySessions: [CGDirectDisplayID: Session] = [:]
+    var activeVideoExecution: Execution?, videoCandidate: Execution?
     var currentWallpaper: String? = "unchanged-video"
-    var currentMultiDisplayEnabled = true, currentShouldLoopCurrentItem = true
+    var currentMultiDisplayEnabled = false, currentShouldLoopCurrentItem = true
     var currentVideoFillMode = "aspectFit"
-    var videoCandidate: Candidate?
     var cancellations = 0, reloads = 0, failures = 0
     lazy var switchFailed: ((UUID, String) -> Void)? = { [weak self] _, _ in self?.failures += 1 }
-    func cancelVideoExecution(_ candidate: Candidate, completion: () -> Void) { cancellations += 1; completion() }
+    func cancelVideoExecution(_ candidate: Execution, completion: () -> Void) {
+        precondition(videoCandidate?.ticket == candidate.ticket)
+        videoCandidate = nil
+        cancellations += 1
+        completion()
+    }
     func applyWallpaper(_ wallpaper: String, multiDisplayEnabled: Bool, videoFillMode: String, shouldLoopCurrentItem: Bool) {
-        precondition(wallpaper == "unchanged-video" && multiDisplayEnabled && videoFillMode == "aspectFit" && shouldLoopCurrentItem)
+        precondition(wallpaper == "unchanged-video" && videoFillMode == "aspectFit" && shouldLoopCurrentItem)
         reloads += 1
     }
     // SCAN
+    // TARGETS
     // NOTIFICATION
 }
 @main enum Checks {
@@ -218,34 +233,77 @@ final class WallpaperEngine: NSObject {
             frame: frame, visibleFrame: frame.insetBy(dx: 0, dy: 30))]
         let engine = WallpaperEngine()
         engine.scanDisplays()
-        engine.videoCandidate = .init()
+        let first = Session(), second = Session()
+        engine.displaySessions = [1: first]
+        engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [1: first])
+        engine.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
         for _ in 0..<8 {
             ScreenLeaf.screens[0].visibleFrame.size.height -= 1
             engine.handleScreenParametersChanged()
         }
-        precondition(engine.reloads == 0 && engine.cancellations == 0 && engine.failures == 0,
-                     "Dock/work-area notifications must not reload video or cancel a pending switch")
-        ScreenLeaf.screens[0].frame.size.width = 1920
-        engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 1 && engine.cancellations == 1 && engine.failures == 1)
-        engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 1 && engine.cancellations == 1)
+        precondition(engine.reloads == 0 && engine.cancellations == 0)
         ScreenLeaf.screens.append(.init(deviceDescription: [NSDeviceDescriptionKey("NSScreenNumber"): NSNumber(value: 2)],
             frame: CGRect(x: 1920, y: 0, width: 1920, height: 1080), visibleFrame: .zero))
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 2 && engine.displayIDs == [1, 2])
         ScreenLeaf.screens[1].frame.origin.y = 200
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 3, "real display rearrangement must still rebuild video surfaces")
+        precondition(engine.reloads == 0 && engine.cancellations == 0 && engine.displayIDs == [1, 2],
+                     "An untargeted display did not replace the preparation cohort")
+        ScreenLeaf.screens[0].frame.size.width = 1920
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 0 && engine.cancellations == 1 && engine.failures == 1,
+                     "An invalid candidate geometry keeps the original finalized playback")
+        ScreenLeaf.screens[0].frame.size.width = 1280
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 0 && engine.cancellations == 1,
+                     "A same-screen resize does not send a new video request")
+        engine.displaySessions[2] = second
+        engine.currentMultiDisplayEnabled = true
+        engine.activeVideoExecution = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
+        engine.videoCandidate = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
+        ScreenLeaf.screens.swapAt(0, 1)
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 0 && engine.cancellations == 1,
+                     "A multi-display candidate survives unchanged target geometry and reordering")
+        engine.videoCandidate = nil
+        engine.currentMultiDisplayEnabled = false
+        engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [2: second])
+        ScreenLeaf.screens.swapAt(0, 1)
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 1 && engine.displayIDs == [1, 2],
+                     "A change of first target replaces the single-display execution")
+        engine.currentMultiDisplayEnabled = true
+        engine.activeVideoExecution = .init(multiDisplayEnabled: true, sessions: [1: first, 2: second])
+        second.process.isRunning = false
+        ScreenLeaf.screens[1].frame.size.height = 1000
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 2, "An exited exact helper still uses the existing rebuild")
+        second.process.isRunning = true
+        engine.displaySessions[2] = Session()
+        ScreenLeaf.screens[1].frame.size.height = 900
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 3, "A stale execution does not keep a replacement helper")
+        engine.displaySessions[2] = second
+        engine.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
         ScreenLeaf.screens.removeLast()
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 4 && engine.displayIDs == [1])
-        ScreenLeaf.screens[0].deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] = NSNumber(value: 3)
+        precondition(engine.reloads == 4 && engine.cancellations == 2 && engine.displayIDs == [1],
+                     "Removing an active target also reconciles when the pending single-display target survives")
+        engine.activeVideoExecution = .init(multiDisplayEnabled: false, sessions: [1: first])
+        engine.currentMultiDisplayEnabled = false
+        let loneDisplay = ScreenLeaf.screens[0]
+        ScreenLeaf.screens = []
+        engine.handleScreenParametersChanged()
+        ScreenLeaf.screens = [loneDisplay]
+        engine.handleScreenParametersChanged()
+        precondition(engine.reloads == 6, "A disconnected target can recover under its old ID")
         engine.currentWallpaper = nil
+        engine.activeVideoExecution = nil
+        engine.videoCandidate = .init(multiDisplayEnabled: false, sessions: [1: first])
+        ScreenLeaf.screens[0].frame.size.height -= 80
         engine.handleScreenParametersChanged()
-        precondition(engine.reloads == 4 && engine.cancellations == 5 && engine.displayIDs == [3])
-        engine.handleScreenParametersChanged()
-        precondition(engine.cancellations == 5)
+        precondition(engine.reloads == 6 && engine.cancellations == 3,
+                     "A cold invalidated candidate does not reopen a nonexistent active playback")
         print("display-notification-checks-passed")
     }
 }
@@ -253,11 +311,13 @@ final class WallpaperEngine: NSObject {
 
 
 class PlaybackPolicyDeliveryTests(unittest.TestCase):
-    def test_screen_parameter_notifications_only_reload_changed_video_geometry(self):
+    def test_screen_parameter_notifications_keep_healthy_video_until_targets_change(self):
         events = (CORE / "Playback/WallpaperEngine+DaemonEvents.swift").read_text()
         controls = (CORE / "Playback/WallpaperEngine+PlaybackControl.swift").read_text()
+        execution = (CORE / "Playback/WallpaperEngine+SwitchExecution.swift").read_text()
         harness = SCREEN_NOTIFICATION_HARNESS.replace("    // SCAN", method(events, "func scanDisplays(").replace(
             "NSScreen.screens", "ScreenLeaf.screens")).replace(
+            "    // TARGETS", method(execution, "func videoTargetDisplayIDs(")).replace(
             "    // NOTIFICATION", method(controls, "@objc func handleScreenParametersChanged("))
         with tempfile.TemporaryDirectory(prefix="mwx-video-displays-") as directory:
             root = Path(directory)
@@ -276,7 +336,7 @@ class PlaybackPolicyDeliveryTests(unittest.TestCase):
         harness = r'''
 import Foundation
 import QuartzCore
-enum SceneFrameDriverAttempt { case rendered, busy, dropped, inactive }
+enum SceneFrameDriverAttempt { case rendered, busy, waitingForTexture, dropped, inactive }
 enum Counter { case framesRendered, framesBusy, framesDropped, framesInactive }
 enum Phase { case firstVisibleFrame }
 enum ScenePerformanceCounterHub {

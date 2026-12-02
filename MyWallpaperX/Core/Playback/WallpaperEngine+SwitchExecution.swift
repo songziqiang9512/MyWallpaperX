@@ -67,6 +67,10 @@ extension WallpaperEngine {
         }
     }
 
+    func videoTargetDisplayIDs(multiDisplayEnabled: Bool) -> [CGDirectDisplayID] {
+        multiDisplayEnabled ? displayIDs : Array(displayIDs.prefix(1))
+    }
+
     func prepareVideoSwitch(_ wallpaper: VideoWallpaper, ticket: PlaybackSwitchTicket,
                             multiDisplayEnabled: Bool, videoFillMode: String,
                             shouldLoopCurrentItem: Bool) {
@@ -85,7 +89,7 @@ extension WallpaperEngine {
         if let previous = videoCandidate { cancelVideoExecution(previous, completion: {}) }
         adoptIntentEpoch(ticket.epoch)
         scanDisplays()
-        let displays = multiDisplayEnabled ? displayIDs : Array(displayIDs.prefix(1))
+        let displays = videoTargetDisplayIDs(multiDisplayEnabled: multiDisplayEnabled)
         let execution = VideoSwitchExecution(ticket: ticket, wallpaper: wallpaper,
             path: normalizedPath(wallpaper.path), multiDisplayEnabled: multiDisplayEnabled,
             fillMode: videoFillMode, shouldLoop: shouldLoopCurrentItem)

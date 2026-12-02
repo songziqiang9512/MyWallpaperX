@@ -127,13 +127,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "三引擎退出、可见交接与唯一产品事务实施且有界验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e6f0670350cb23f749eaf51abd101d22b262c683d60ec42aac9489930b59a525",
+        "sourceSHA256": "5d31c0849c08cf05e23a7d95dfcbe3b7956dd319bbc3db844ec9eb1955933867",
         "method": "document_registry --audit + document_health --check",
-        "scope": "Video 冷海报与实际解码画面共享适配，热改及屏幕尺寸更新",
-        "limitations": "单内屏实际 WindowServer 出图，原生双配置。物理呈现时间及混合显示拓扑未验。"
+        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
+        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
       }
     },
     {
@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "edb5a37702cdfd5d35705660807be2093eb2c2740b2dd9664d5f38ef85a4b000",
+        "sourceSHA256": "62a9958bfb215ee80c8b7f9aee3a3de6c68cd531c1f2562c33c0ed872ec26b5e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
-        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
+        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
+        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bad8baebb6a3a16b029c56e5274a74ac63b0b5a93ac39f2656c8dcfaff9ec560",
+        "sourceSHA256": "afc5a53e30b4d7991dcc3fbae666276aa76dd0aab49a914079853680a3162879",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
-        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
+        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
+        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eb2b0839bec64d5b87d1d577667d5ca6c127ddad0f6880040ff347418368fd77",
+        "sourceSHA256": "ef82df7e72d721dd11c14a727b31d7a576f549ceb6c565637bd9d74869e6f8bb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
-        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
+        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
+        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "34857e4adcda38070875e07fb08d842c8e0848084c4d986cf4b291296ff699ac",
+        "sourceSHA256": "a1dc2dd8d590e70836abbb8d4366bc8f9451b25c428156cce8d1e42379b1f17e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
-        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
+        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
+        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
       }
     },
     {

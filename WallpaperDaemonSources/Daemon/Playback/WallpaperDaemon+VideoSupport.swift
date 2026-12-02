@@ -115,9 +115,35 @@ extension WallpaperDaemon {
     }
 
     @objc func handleScreenParametersChanged() {
-        guard let screen = WallpaperDaemon.screen(for: displayID), window.frame != screen.frame else { return }
-        window.setFrame(screen.frame, display: true)
-        updateLayerFrames()
+        guard let screen = Self.screen(for: displayID) else { return }
+        let windowChanged = window.frame != screen.frame
+        let layout = (frame: screen.frame, visibleFrame: screen.visibleFrame)
+        guard windowChanged || videoScreenLayout != layout else { return }
+        // AppKit can resize the window before it delivers the screen notification.
+        videoScreenLayout = layout
+        if windowChanged { window.setFrame(layout.frame, display: true) }
+        guard let bounds = window.contentView?.bounds else { return }
+
+        let preparation = videoPreparation
+        let activeFillMode = preparation.flatMap { $0.isCommitted ? nil : $0.previousFillMode } ?? currentFillMode
+        let frame = layerFrameForFillMode(activeFillMode, in: bounds)
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        activeLayer.removeAnimation(forKey: "position")
+        activeLayer.removeAnimation(forKey: "bounds")
+        activeLayer.frame = frame
+        if let preparation, preparation.isCommitted, !preparation.transitionComplete {
+            let retained = inactiveLayer
+            let retainedFrame = layerFrameForFillMode(preparation.previousFillMode, in: bounds, sourceLayer: retained)
+            retained.removeAnimation(forKey: "position")
+            retained.removeAnimation(forKey: "bounds")
+            retained.frame = frame.isEmpty || retainedFrame.isEmpty
+                ? retainedFrame : AVMakeRect(aspectRatio: retainedFrame.size, insideRect: frame)
+        }
+        layoutFallbackLayer(fillMode: currentFillMode, in: bounds)
+        CATransaction.commit()
+        updateSpectrumLayout()
     }
 
     static func makeQueuePlayer() -> AVQueuePlayer {
