@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 38410
+      "bytes": 38521
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 206603
+      "bytes": 207730
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 192434
+      "bytes": 193522
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -688,11 +688,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "c150dd790a9b339da97c805d0124aad53325bdc0bfab7d24a3936d5a787b7664",
-      "after": "50fa9bc0fa603bb157d9e3424cc3bc1575cbb85c983451fb85ebef22a6d1d64f",
+      "before": "50fa9bc0fa603bb157d9e3424cc3bc1575cbb85c983451fb85ebef22a6d1d64f",
+      "after": "e00386d1666eb6f519a0ebc8ba22671c3df11c5a9295193c26359c941bfb41fb",
       "owner": "scene-quality",
-      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
+      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
     },
     {
       "section": "bodies",
@@ -742,20 +742,20 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "1fa63cf8cad32b8c32c971bc4de663beead11abb3409469b3d259bfdd9d4abd5",
-      "after": "da1b3556c6831ba4d5891852db0932ac9d79a28960bb507603f472aac3e5a04f",
+      "before": "da1b3556c6831ba4d5891852db0932ac9d79a28960bb507603f472aac3e5a04f",
+      "after": "6cb2cffca3c9ebaeaaa769aa78181febeea6779c16914a39d3828f5d630121af",
       "owner": "scene-quality",
-      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
+      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "27c6ff3c43af615bf2a3e29df3189c2b32d29530f68d5569a0e964ade337a268",
-      "after": "46a35241f4e4184913aac9fc63d20901e1594ff8faedfb338fe28242a6f93685",
+      "before": "46a35241f4e4184913aac9fc63d20901e1594ff8faedfb338fe28242a6f93685",
+      "after": "c083a7900e744ecab11457150ac663efab56a718a95ad8a796775654de9972ff",
       "owner": "scene-quality",
-      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
+      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
     },
     {
       "section": "bodies",

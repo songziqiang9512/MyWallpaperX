@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "42310e940a737a1c4ec1514e65c330798d13e83ae2129e88f16c88646089e1b3",
+        "sourceSHA256": "89d05883b7bc5de517c3926e41b5ddb5eee4b76eb30ac77ae929db1d24046e39",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核模型色图选级、原精确用途和实际回显。",
+        "scope": "核自动选级的同步模型供货和提交帧投影约束。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "17c5f11aa828d4298247bd51e0bc498ab263dc76ace95d8f99ef38773658696a",
+        "sourceSHA256": "a6d22069098862221c93c8ff754e12988178c5c44bec5f43d3153c4561a62d30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核模型色图的冷准备、同源及执行范围。",
+        "scope": "核时钟脚本阻断、同步模型供货和投影换入的重开条件。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f90a751b8421232345f7aeca5c6a06c981b321599adcde2e88fa689282e0cfad",
+        "sourceSHA256": "3dc1451eafbc1db0ca0511868e02df8a378b3cbb1e13f4fc15eae80c189a876c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核两部原作的物理模型色图、终图和档位往返。",
+        "scope": "核两部时钟原作的三档实绑与隔离副本的实物分配及终图。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
