@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9066219a4d912f4f922de0c614d859200c54f3379387f5f69621b36d6241a56d",
+        "sourceSHA256": "9dc81266538a7985ac29ba642f0176d55782d493283bbf999c99752a7080bf03",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通卷积交付与 HDR 整比降采样设计。",
+        "scope": "核 HDR 四采样回退及两原作证据导航。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f5ff8f355b396e9352fe6a499f3a05c9a842c1af6d39ebc7648899bdde653cca",
+        "sourceSHA256": "a99b373a387f4bf26b0031c48071e702c81714a97c93552bf7299930cb8816d8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通卷积原作结果及 HDR 降采样路线。",
+        "scope": "核 HDR 原生读回、同帧终端、GPU 阶段和 MSAA 复用边界。",
         "limitations": "仅签名 M4 预览，未证稳态实呈和功耗。"
       }
     },

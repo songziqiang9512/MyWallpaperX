@@ -164,7 +164,7 @@ M4 同内屏 3024×1964 在同一签名诊断 Debug 的原库入口分别播放�
 
 <a id="scene-post-processing-feedback"></a>**实际回执。** 原终端在同一提交中确认 SDR／浮点工作域、最终输出是否实际含普通或 HDR Bloom、显示侧采用 SDR／扩展范围及其限制。禁用、作者关或零强度、有效输入但不支持的 HDR 级数、准备或编码未完成独立回显。Bloom 使用原编码结果，图像是否确有高光或光晕用配对画面验证。持久 raw 只留原生产证明，暂停复用 raw 时按新提交的显示副本和实际映射确认；映射失败而实际回拷 raw 时不报告副本的 Bloom。丢帧保最近成功回执。沿既有逐屏完成和变更去重，不增加资源、检测 pass 或状态来源。设置按现行活跃请求、Surface 及实际显示意图标注旧结果。验收用普通作者、真实 HDR 作者、暂停热切及 SDR 反例，另以原 Metal 夹具核作者禁用／零强度、附件路径和原色回退。
 
-**实测验收。** 量亮点、细线、奇偶、超白、零强度的光晕、RGB 积分和 alpha，叠体积、反射及持久 raw，记录在途与 SDR／EDR。 <a id="scene-hdr-bloom-level-reuse"></a> **HDR 变级。** 首级同尺寸保角色前段，长链只补缺级。失败保旧链，在途保 GPU 引用。用阻塞提交和两原作 6→2→6 验附件与终图。 <a id="scene-hdr-bloom-downsample-pairs"></a> **HDR 降采样试验。** 双轴精确缩半时，3×3 tent 展为每轴 [1,3,3,1]/8。试 ±0.75 源像素的四次等权双线性，保 clamp、alpha 与尺寸。先证上一自有附件有限非负，奇边、单轴、提取和上采样沿原链。RGBA16F 比细线、超白、两侧和 alpha，峰差≤2 局部 ULP（近零 1e−5）。土星／紫的六级分别配对同帧和阶段，复核奇边及两终端，另量整帧。 [路线](wallpaper-quality-work-card.md#scene-hdr-bloom-downsample-check)
+**实测验收。** 量亮点、细线、奇偶、超白、零强度的光晕、RGB 积分和 alpha，叠体积、反射及持久 raw，记录在途与 SDR／EDR。 <a id="scene-hdr-bloom-level-reuse"></a> **HDR 变级。** 首级同尺寸保角色前段，长链只补缺级。失败保旧链，在途保 GPU 引用。用阻塞提交和两原作 6→2→6 验附件与终图。 <a id="scene-hdr-bloom-downsample-pairs"></a> **HDR 四采样试验退出。** 双轴缩半将 tent 展为每轴 [1,3,3,1]/8，可用 ±0.75 源像素的四次双线性重建。实际终端的浮点峰差与同提交耗时未过门，沿原九采样。 [读回与计时](wallpaper-quality-work-card.md#scene-hdr-bloom-downsample-check)
 
 <a id="scene-texture-quality"></a>
 ### 纹理分辨率
