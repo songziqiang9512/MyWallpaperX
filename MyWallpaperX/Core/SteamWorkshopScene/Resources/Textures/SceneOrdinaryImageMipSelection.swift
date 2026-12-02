@@ -3,6 +3,7 @@ import Foundation
 nonisolated enum SceneOrdinaryImageMipSelection {
     case maximumLongEdge(Int)
     case minimumExtent(SIMD2<Int>)
+    case modelAlbedo(minimumBaseLongEdge: Int)
 
     func baseIndex(in sizes: [(width: Int, height: Int)], maximumSingleLevelDimension: Int) -> Int {
         let index: Int
@@ -11,6 +12,9 @@ nonisolated enum SceneOrdinaryImageMipSelection {
             index = sizes.firstIndex { max($0.width, $0.height) <= limit } ?? 0
         case let .minimumExtent(extent):
             index = sizes.lastIndex { $0.width >= extent.x && $0.height >= extent.y } ?? 0
+        case let .modelAlbedo(minimum):
+            guard sizes.count > 1, max(sizes[0].width, sizes[0].height) >= minimum else { return 0 }
+            index = 1
         }
         // A compiled chain can exceed the loose-image limit that applies to one level.
         if index > 0, index == sizes.count - 1,

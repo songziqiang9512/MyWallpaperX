@@ -24,8 +24,11 @@ struct ScenePreparedStaticModelResources {
 
         let materialsByPath: [SceneVFSAssetPath: Item]
         let assetDemands: Set<SceneAssetTextureIdentity>
+        let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
+        let hasPotentialShadowLights: Bool
 
-        static let empty = MaterialPlan(materialsByPath: [:], assetDemands: [])
+        static let empty = MaterialPlan(materialsByPath: [:], assetDemands: [],
+            colorOnlyAlbedoAssets: [], hasPotentialShadowLights: false)
     }
 
     enum FutureVisibilityFailure: Equatable {
@@ -158,6 +161,8 @@ struct ScenePreparedStaticModelResources {
     static func compileMaterialPlan(
         descriptor: SceneRenderDescriptor,
         resourceView: SceneResourceView,
+        preparesAlbedoMips: Bool = false,
+        shadowsEnabled: Bool = true,
         cancellationCheck: () throws -> Void
     ) throws -> MaterialPlan {
         var seen: Set<SceneVFSAssetPath> = []
@@ -195,7 +200,37 @@ struct ScenePreparedStaticModelResources {
                 writesDepth: blending != .translucent && depthEnabled(pass.depthWrite),
                 testsDepth: depthEnabled(pass.depthTest), materialBlending: blending)
         }
-        return .init(materialsByPath: materials, assetDemands: demands)
+        guard !materials.isEmpty else { return .empty }
+        let hasPotentialShadowLights = descriptor.layers.contains { layer in
+            layer.directionalLight?.shadowCastIntent == .enabled || layer.spotLight?.castsShadow == true
+                || layer.pointLight.map { $0.illuminatesStaticModels && $0.castsShadow == true } == true
+        }
+        let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
+        if preparesAlbedoMips {
+            var casterMaterials: Set<SceneVFSAssetPath> = []
+            if shadowsEnabled && hasPotentialShadowLights {
+                let castingModels = Set(descriptor.layers.lazy.compactMap { layer in
+                    layer.modelShadowCastIntent?.modelCastsShadow != false
+                        ? layer.staticModelPath.flatMap(SceneVFSAssetPath.init) : nil
+                })
+                casterMaterials = Set(descriptor.modelMaterialLinks.lazy.compactMap { link in
+                    guard let path = SceneVFSAssetPath(link.modelPath), castingModels.contains(path)
+                    else { return nil }
+                    return link.materialPath.flatMap(SceneVFSAssetPath.init)
+                })
+            }
+            colorOnlyAlbedoAssets = demands.subtracting(materials.compactMap { path, item in
+                guard case let .asset(asset) = item.albedoSource,
+                      item.materialBlending != .normal || item.material.textureAlphaIsTintMask
+                        || (item.material.textureAlphaIsOpacity && casterMaterials.contains(path))
+                else { return nil }
+                return asset
+            })
+        } else {
+            colorOnlyAlbedoAssets = []
+        }
+        return .init(materialsByPath: materials, assetDemands: demands,
+            colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, hasPotentialShadowLights: hasPotentialShadowLights)
     }
 
     static func prepare(
@@ -369,12 +404,7 @@ struct ScenePreparedStaticModelResources {
                 }
                 return reflects ? id : nil
             }) : []
-            let shadowDimensionLimit: Int? = directionalShadowDimensionLimit.flatMap { limit in
-                descriptor.layers.contains { layer in
-                    layer.directionalLight?.shadowCastIntent == .enabled || layer.spotLight?.castsShadow == true
-                        || layer.pointLight.map { $0.illuminatesStaticModels && $0.castsShadow == true } == true
-                } ? limit : nil
-            }
+            let shadowDimensionLimit = materialPlan.hasPotentialShadowLights ? directionalShadowDimensionLimit : nil
             guard let pipeline = SceneStaticModelPipeline(
                 device: device, colorPixelFormat: descriptor.colorTargetFormat.metalPixelFormat,
                 preparesReflection: preparesReflection,

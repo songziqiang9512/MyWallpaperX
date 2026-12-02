@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "664f46e4199366abf3f0a6cd23809fde950b864bbb2e687dfdf969bfe7a8d47d",
+        "sourceSHA256": "9c45d0833c6f3c0ec7da4b62a2bbfe7c892cc75b456b0d8401599c10dfd4b214",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核后处理同帧配置、实际终端与 raw 的源码入口。",
-        "limitations": "核职责与导航。实测边界见画质工作卡。"
+        "scope": "核模型 albedo 准备和原 TEX 选级入口。",
+        "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f10d128f2a1c2fc4cfe029190e3f497749c3645a47127f86ce46641ea7d214e9",
+        "sourceSHA256": "42310e940a737a1c4ec1514e65c330798d13e83ae2129e88f16c88646089e1b3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核低迭代的 SDR 画面与空间泛光回执。",
-        "limitations": "核职责与导航。实测边界见画质工作卡。"
+        "scope": "核模型色图选级、原精确用途和实际回显。",
+        "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a174ee06578b7144bf9207aa877f30df09683c4194fdca1cff69c0287e5312b4",
+        "sourceSHA256": "17c5f11aa828d4298247bd51e0bc498ab263dc76ace95d8f99ef38773658696a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核官版低迭代输出、单一终端设计、反例和退役边界。",
-        "limitations": "核职责与导航。实测边界见画质工作卡。"
+        "scope": "核模型色图的冷准备、同源及执行范围。",
+        "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "47e5a1f17232c4c2147cf8c18ad07d804fbf91763e52e43c40e0905cb3f9e4d0",
+        "sourceSHA256": "f90a751b8421232345f7aeca5c6a06c981b321599adcde2e88fa689282e0cfad",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核同包灰阶、两原作热切、资源分配、GPU 门及证据导航。",
-        "limitations": "核职责与导航。实测边界见画质工作卡。"
+        "scope": "核两部原作的物理模型色图、终图和档位往返。",
+        "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6550e93a5d83012d94c5b12cca02958c7ff651f497cca54060d99e6966c2ec40",
+        "sourceSHA256": "9e9fe4b23e90b3b23dffa570c3e20e2efbd006605a3c060d9d52f16efa3d21f7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核低迭代终端输入、显示 HDR 和历史分离。",
-        "limitations": "核职责与导航。实测边界见画质工作卡。"
+        "scope": "核模型色图需求、同源身份和原回执链。",
+        "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
     {

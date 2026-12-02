@@ -39,6 +39,14 @@ final class SceneMainPassEncoder {
     private(set) var didFailMultisamplePreparation = false
     var textureUse: SceneTextureUseSample?
 
+    func recordOrdinaryTextureUse(_ binding: SceneTextureUse.Binding?) {
+        guard let binding, textureUse != nil else { return }
+        let keyPath = binding.baseMip > 0 ? \SceneTextureUse.reduced : \SceneTextureUse.retained
+        if let previous = textureUse?.bindings[keyPath: keyPath],
+           previous.width * previous.height >= binding.width * binding.height { return }
+        textureUse?.bindings[keyPath: keyPath] = binding
+    }
+
     private let submissionOwner: SceneMainPassEncoder?
     private let worldClipToTargetClip: simd_float4x4?
     private(set) var multisampleAttachments: MultisampleAttachments?

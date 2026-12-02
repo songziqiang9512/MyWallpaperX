@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 28249
+      "bytes": 28541
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -29,8 +29,8 @@
       "bytes": 22304
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
-      "lines": 175,
-      "bytes": 37849
+      "lines": 176,
+      "bytes": 38410
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 205378
+      "bytes": 206603
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 191528
+      "bytes": 192434
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 76076
+      "bytes": 76427
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -688,11 +688,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "740e2b0fed35c43be2f5883dd9288aaf65ccbea9276afb6adbfabaa4d3271723",
-      "after": "b46548064e2b892a6b23fe7595b71bd33dc98f3fe3d11a56057549b62ca88a37",
+      "before": "c150dd790a9b339da97c805d0124aad53325bdc0bfab7d24a3936d5a787b7664",
+      "after": "50fa9bc0fa603bb157d9e3424cc3bc1575cbb85c983451fb85ebef22a6d1d64f",
       "owner": "scene-quality",
-      "reason": "补作者点／聚光设计的 label-only 槽 0 直色准入、CASTU 与灯类范围。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-source-reflection-direct-lights"
+      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
     },
     {
       "section": "bodies",
@@ -733,38 +733,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "56a9c8c27960d68a02ab4cc6f7bb72f6fbe6e5b4e5de28e851c59cac002cc4c3",
-      "after": "771d1b0533356e19b7aa1cf7c8076371102431d762b46463fa539ac4bdd7aa2f",
+      "before": "771d1b0533356e19b7aa1cf7c8076371102431d762b46463fa539ac4bdd7aa2f",
+      "after": "e1f5630991ebd6c4c5e527a8386e264242f988e07324477b4ade25f30748ee3b",
       "owner": "scene-quality",
-      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "28f29374f0fb161495fcf8c2fe6f340527e7899e3fa98f4aa844a4785fe01304",
-      "after": "1fa63cf8cad32b8c32c971bc4de663beead11abb3409469b3d259bfdd9d4abd5",
+      "before": "1fa63cf8cad32b8c32c971bc4de663beead11abb3409469b3d259bfdd9d4abd5",
+      "after": "da1b3556c6831ba4d5891852db0932ac9d79a28960bb507603f472aac3e5a04f",
       "owner": "scene-quality",
-      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "966fc4c5896ff799214eb612cc3d0885ec821762a503ccc88f1549f792e27561",
-      "after": "27c6ff3c43af615bf2a3e29df3189c2b32d29530f68d5569a0e964ade337a268",
+      "before": "27c6ff3c43af615bf2a3e29df3189c2b32d29530f68d5569a0e964ade337a268",
+      "after": "46a35241f4e4184913aac9fc63d20901e1594ff8faedfb338fe28242a6f93685",
       "owner": "scene-quality",
-      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "427689b8220a061c265057253368f27a6e72aeae6338a198e9d1fba2529782c5",
-      "after": "aeeb179b5a4b426e559041709f789e3b216a3c3a85a6a6484c6bc770fcbe1010",
+      "before": "aeeb179b5a4b426e559041709f789e3b216a3c3a85a6a6484c6bc770fcbe1010",
+      "after": "2b7adde66773fedeb2a4b37e40df60d0f37bf4834b386b82ac15546040d05d1c",
       "owner": "scene-quality",
-      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
     }
   ]
 }

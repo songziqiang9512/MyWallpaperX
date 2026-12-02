@@ -223,7 +223,7 @@ struct SceneImageLayerCompositor {
             }
             if encoded, mainPass.textureUse != nil, request.layer.colorBlendMode ?? 0 == 0,
                request.baseTextureCandidate?.texture === passthroughPlan.source.texture {
-                recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse, in: mainPass)
+                mainPass.recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse)
             }
             return encoded ? .layerSourcePassthrough : .failed
         }
@@ -439,7 +439,7 @@ struct SceneImageLayerCompositor {
                     executionTrace: executionTrace,
                     executionOrigin: executionOrigin
                 ) else { return .failed }
-                recordOrdinaryTextureUse(ticket.sourceTextureUse, in: mainPass)
+                mainPass.recordOrdinaryTextureUse(ticket.sourceTextureUse)
                 return .normal(consumedDependency: ticket.consumesExternalPrimaryDependency)
             }
             if let resolvedMaterialGraphOutputPublisher {
@@ -565,19 +565,11 @@ struct SceneImageLayerCompositor {
         )
         guard rendered else { return .failed }
         if mainPass.textureUse != nil {
-            recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse, in: mainPass)
+            mainPass.recordOrdinaryTextureUse(request.baseTextureCandidate?.ordinaryTextureUse)
         }
         return request.geometryProduct == nil
             ? .normal(consumedDependency: hasDependencyInput)
             : .geometryEncoded(consumedDependency: hasDependencyInput)
-    }
-
-    private func recordOrdinaryTextureUse(_ binding: SceneTextureUse.Binding?, in pass: SceneMainPassEncoder) {
-        guard let binding, pass.textureUse != nil else { return }
-        let keyPath = binding.baseMip > 0 ? \SceneTextureUse.reduced : \SceneTextureUse.retained
-        if let previous = pass.textureUse?.bindings[keyPath: keyPath],
-           previous.width * previous.height >= binding.width * binding.height { return }
-        pass.textureUse?.bindings[keyPath: keyPath] = binding
     }
 
     private func drawLayerSourcePassthrough(
@@ -756,7 +748,7 @@ struct SceneImageLayerCompositor {
             ) else { return .failed }
         }
         guard composited else { return .failed }
-        recordOrdinaryTextureUse(ticket?.sourceTextureUse, in: mainPass)
+        mainPass.recordOrdinaryTextureUse(ticket?.sourceTextureUse)
         return request.geometryProduct == nil
             ? .normal(consumedDependency: hasDependencyInput)
             : .geometryEncoded(consumedDependency: hasDependencyInput)

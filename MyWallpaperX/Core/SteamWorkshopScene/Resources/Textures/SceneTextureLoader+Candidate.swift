@@ -492,6 +492,7 @@ nonisolated extension SceneTextureLoader {
         else { return (0, .preservedPixels, nil) }
         var mappedMipSize: CGSize?
         if base.width != container.imageWidth || base.height != container.imageHeight {
+            if case .modelAlbedo = selection { return (0, .preservedPixels, nil) }
             let mappedWidth = container.imageWidth
             let mappedHeight = container.imageHeight
             let firstTail = container.mips[1]
@@ -520,6 +521,8 @@ nonisolated extension SceneTextureLoader {
             return (0, meetsProjection ? .noEligibleMip : .projection, nil)
         case let .maximumLongEdge(limit):
             return (0, max(base.width, base.height) <= limit ? .alreadyFits : .noEligibleMip, nil)
+        case let .modelAlbedo(minimum):
+            return (0, max(base.width, base.height) < minimum ? .alreadyFits : .noEligibleMip, nil)
         }
     }
 

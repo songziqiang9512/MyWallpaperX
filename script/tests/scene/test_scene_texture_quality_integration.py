@@ -10,6 +10,7 @@ import unittest
 
 from PIL import Image
 
+from script.tests.scene.test_scene_directional_shadow_integration import fixture_entries as shadow_fixture, quad
 from script.tests.scene.test_scene_embedded_data_mip_resource import _png, _tex
 from script.tests.scene.test_scene_image_terminal_placement_integration import VERTEX, material
 from script.tests.scene.test_scene_mixed_provider_abi_integration import named_vector_entries
@@ -76,6 +77,54 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         self.assertEqual(sum(frame["truncatedRows"] for frame in frames), 0)
         rows = [row for frame in frames if frame["gpuStatus"] == "completed" for row in frame["rows"]]
         return rows, evidence / "scene-after-window.png", log
+
+    def test_model_mip_keeps_shared_shadow_and_tint_inputs_at_l0(self):
+        scene, entries = shadow_fixture()
+        project = {"type": "scene", "file": "scene.json", "title": "Owned model texture quality"}
+        sizes = ((2048, 128), (1024, 64))
+        colors = ((220, 40, 8, 0), (15, 180, 40, 255))
+        mips = [(w, h, _png(w, h, bytes(rgba) * (w * h)))
+                for (w, h), rgba in zip(sizes, colors)]
+
+        def texture(name):
+            entries[f"materials/{name}.tex"] = _tex(mips, mapped=sizes[0], physical=sizes[0])
+
+        texture("shared")
+        texture("color")
+        texture("tint")
+        caster = json.loads(entries["materials/caster.json"])
+        caster["passes"][0]["textures"] = ["materials/shared.tex"]
+        entries["materials/caster.json"] = json.dumps(caster).encode()
+        for layer_id, x, name, asset, tint in (
+            (17, 30, "alias", "shared", 0),
+            (18, 55, "renamed", "color", 0),
+            (19, 118, "tint", "tint", 1),
+        ):
+            model = f"models/{name}.mdl"
+            material = f"materials/{name}.json"
+            entries[model] = quad(x, x + 12, 56, 70, 40, material)
+            entries[material] = json.dumps({"passes": [{
+                "shader": "genericimage", "textures": [asset],
+                "combos": {"LIGHTING": 0, "TINTMASKALPHA": tint}, "blending": "normal",
+                "cullmode": "nocull", "depthtest": "enabled", "depthwrite": "enabled",
+            }]}).encode()
+            scene["objects"].append({"id": layer_id, "model": model, "origin": "0 96 0",
+                                     "perspective": False, "castshadow": False, "scale": "1 -1 1"})
+        entries["scene.json"] = json.dumps(scene).encode()
+
+        for mode, width in (("quality", 2048), ("performance", 1024)):
+            rows, rendered, log = self.run_sample(project, entries, mode=mode)
+            models = {row["layerID"]: row["source"] for row in rows
+                      if row["kind"] == "model" and row["outcome"] == "draw-encoded"}
+            self.assertRegex(log, r"shadow phase=completed epoch=\d+ light=3 generation=\d+ status=4")
+            with Image.open(rendered) as image:
+                colors = {color: count for count, color in image.convert("RGB").getcolors(maxcolors=256)}
+            expected = (15, 180, 40) if mode == "performance" else (220, 40, 8)
+            self.assertGreater(colors.get(expected, 0), 1_000)
+            self.assertEqual(models[18]["width"], width)
+            for identity in (2, 17, 19):
+                self.assertEqual(models[identity]["width"], 2048)
+            self.assertEqual(models[2]["textureToken"], models[17]["textureToken"])
 
     def test_automatic_mip_uses_each_sufficient_level_and_releases_retired_textures(self):
         project = {"title": "Owned automatic texture resize", "type": "scene", "file": "scene.json"}

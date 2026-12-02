@@ -192,6 +192,7 @@ final class SceneMaterialAssetTextureCatalog {
         resourceView: SceneResourceView,
         descriptor: SceneRenderDescriptor,
         conditionalDemands: Set<SceneAssetTextureIdentity> = [],
+        modelAlbedoMips: (assets: Set<SceneAssetTextureIdentity>, selection: SceneOrdinaryImageMipSelection)? = nil,
         capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] = [:],
         matchesCondition: (SceneTexContainer.Condition) -> Bool = { _ in false },
         textureUploadCommandQueue: SceneTextureUploadCommandQueue = .init(),
@@ -221,20 +222,41 @@ final class SceneMaterialAssetTextureCatalog {
         ] = [:]
         var sourceCohort: (input: SceneResourceView.FileInput, source: SceneTextureLoader.SourceKey?,
             tex: SceneTextureLoader.PreparedTexSource?, direct: SceneTextureLoader.PreparedDirectImageSource?)?
-        for identity in demands.sorted(by: Self.less) {
+        let orderedDemands = demands.sorted(by: Self.less)
+        var albedoSources: [SceneAssetTextureIdentity: (input: SceneResourceView.FileInput,
+                                                        source: SceneTextureLoader.SourceKey)] = [:]
+        var originalAlbedoSources: Set<SceneTextureLoader.SourceKey> = []
+        if let modelAlbedoMips, orderedDemands.contains(where: {
+            $0.purpose == .straightAlbedo && !modelAlbedoMips.assets.contains($0)
+        }) {
+            for identity in orderedDemands where identity.purpose == .straightAlbedo {
+                try checkCancellation?()
+                let captured = capturedSourceFormats[identity.path]
+                guard let input = captured?.input ?? resolver.resolveTextureFile(named: identity.path.value),
+                      input.pathExtension.lowercased() == "tex",
+                      let source = try captured?.identity ?? loader.sourceKey(for: input, checkCancellation: checkCancellation)
+                else { continue }
+                albedoSources[identity] = (input, source)
+                if !modelAlbedoMips.assets.contains(identity) { originalAlbedoSources.insert(source) }
+            }
+        }
+        for identity in orderedDemands {
             try checkCancellation?()
             let captured = capturedSourceFormats[identity.path]
-            guard let url = captured?.input ?? resolver.resolveTextureFile(named: identity.path.value) else {
+            let preparedAlbedo = albedoSources[identity]
+            guard let url = preparedAlbedo?.input ?? captured?.input
+                ?? resolver.resolveTextureFile(named: identity.path.value) else {
                 loaded[identity] = .absent
                 launchStates[identity] = .absent
                 continue
             }
-            if sourceCohort?.input != url || (captured != nil && sourceCohort?.source != captured?.identity) {
-                if let captured {
+            let knownSource = preparedAlbedo?.source ?? captured?.identity
+            if sourceCohort?.input != url || (knownSource != nil && sourceCohort?.source != knownSource) {
+                if let knownSource {
                     do {
-                        sourceCohort = (url, captured.identity, try loader.prepareTexSource(
-                            from: url, capturedSource: captured.identity, checkCancellation: checkCancellation), nil)
-                    } catch SceneResourceView.ReadError.sourceChanged {
+                        sourceCohort = (url, knownSource, try loader.prepareTexSource(
+                            from: url, capturedSource: knownSource, checkCancellation: checkCancellation), nil)
+                    } catch SceneResourceView.ReadError.sourceChanged where captured != nil {
                         loaded[identity] = .unavailable
                         launchStates[identity] = .unavailable
                         continue
@@ -318,9 +340,12 @@ final class SceneMaterialAssetTextureCatalog {
                conditional != nil {
                 outcome = .loaded(reused)
             } else if let prepared {
+                let selection = modelAlbedoMips.flatMap {
+                    $0.assets.contains(identity) && !originalAlbedoSources.contains(prepared.source) ? $0.selection : nil
+                }
                 outcome = try loader.loadCandidate(from: prepared, purpose: identity.purpose,
                     device: device, conditionalVariantIDs: conditional?.selection,
-                    checkCancellation: checkCancellation)
+                    mipSelection: selection, checkCancellation: checkCancellation)
             } else if let direct = sourceCohort?.direct {
                 outcome = try loader.loadCandidate(from: direct, purpose: identity.purpose,
                     device: device, checkCancellation: checkCancellation)

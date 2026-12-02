@@ -117,6 +117,29 @@ extension Harness {
         contracts["zeroAxisIsMetadataLocal"]=catalog.launchStates[zero] == .effectLocalUnavailable(.animatedFrameMetadataInvalid)
         contracts["readerBadDurationRemainsHard"]=catalog.launchStates[negative] == .unavailable
         contracts["crossImageRemainsUnsupported"]=catalog.launchStates[cross] == .unavailable
+        let stock = directory.appendingPathComponent("nested-stock")
+        let stockMaterials = stock.appendingPathComponent("materials")
+        try FileManager.default.createDirectory(at: stockMaterials, withIntermediateDirectories: true)
+        let color = embeddedImageTex(textureWidth: 8, textureHeight: 4, imageWidth: 8, imageHeight: 4,
+            payload: Data(repeating: 255, count: 8 * 4 * 4),
+            additionalMips: [(4, 2, Data(repeating: 127, count: 4 * 2 * 4))])
+        try color.write(to: stockMaterials.appendingPathComponent("shared-color.tex"))
+        let view = SceneResourceView(projectRootURL: directory, packageRootURL: nil, stockAssetsRootURL: stock)
+        let asset = SceneAssetTextureIdentity(virtualPath: "shared-color", purpose: .straightAlbedo)!
+        let alias = SceneAssetTextureIdentity(virtualPath: "nested-stock/materials/shared-color.tex", purpose: .straightAlbedo)!
+        let aliases: Set<SceneAssetTextureIdentity> = [asset, alias]
+        for (width, smaller): (Int, Set<SceneAssetTextureIdentity>) in [(8, [asset]), (4, aliases)] {
+            let aliasedCatalog = try SceneMaterialAssetTextureCatalog(demands: aliases, resourceView: view,
+                descriptor: .init(), modelAlbedoMips: (smaller, .modelAlbedo(minimumBaseLongEdge: 8)),
+                device: device)
+            let states = aliasedCatalog.makeFrameProvider().states(sceneTime: 0)
+            if case let .ready(first) = states[asset], case let .ready(second) = states[alias] {
+                contracts["albedoSameFileSelection-\(width)"] = first.texture === second.texture
+                    && first.texture.width == width && first.candidate.identity == second.candidate.identity
+            } else {
+                contracts["albedoSameFileSelection-\(width)"] = false
+            }
+        }
         return ["contracts":contracts,"rows":rows,"longDuration":longRows]
     }
 

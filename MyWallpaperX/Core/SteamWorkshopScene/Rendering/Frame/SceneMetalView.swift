@@ -67,6 +67,7 @@ class SceneMetalView: NSView {
     ) {
         userPropertyTextureLoad = snapshot
         userPropertyVideoSources = videoSources
+        ordinaryTextureRevision &+= 1
     }
 
     func applyPresentation(adjustment: SceneCameraProjection.Adjustment,

@@ -420,6 +420,12 @@ extension SceneMetalRenderer {
                     String(describing: ObjectIdentifier(commandBuffer)), String(encoded), world)
             }
 #endif
+            if encoded, pass.textureUse != nil,
+               case let .asset(identity) = draw.entry.albedoSource,
+               let source = textureRegistry.resource(for: .asset(identity))?.publication.candidate,
+               source.texture === draw.texture {
+                pass.recordOrdinaryTextureUse(source.ordinaryTextureUse)
+            }
             encodedLit = encodedLit || (encoded && draw.material.receivesLighting)
             encodedDepthWriter = encodedDepthWriter || (encoded && draw.entry.writesDepth)
             dependencyRuntime.recordStaticModelBindingIfRequired(
