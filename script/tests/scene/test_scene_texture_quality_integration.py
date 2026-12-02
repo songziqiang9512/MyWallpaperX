@@ -315,49 +315,60 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 and row["source"].get("purpose") == "straightAlbedo"}
             self.assertIn(expected, dimensions, (layer, dimensions))
 
-    def test_computed_model_alias_remains_available_to_an_admitted_creator(self):
+    def test_prepared_model_default_keeps_script_size_and_shares_selected_texture(self):
         project = {"title": "Owned texture quality alias", "type": "scene", "file": "scene.json"}
         entries = {}
         sizes = tuple((4096 >> level, 512 >> level) for level in range(3))
         shared = image_model(entries, "shared", (230, 25, 15), sizes=sizes)
+        model = json.loads(entries[shared])
+        entries[shared] = json.dumps(dict(model, autosize=True)).encode()
         seed = image_model(entries, "seed", (20, 200, 60), sizes=((128, 128),))
         script = """
-            let once = false;
+            let updates = 0;
             export function update(value) {
-                if (!once) {
-                    once = true;
+                if (++updates === 12) {
                     const computed = 'models/' + ['sha', 'red'].join('') + '.json';
-                    thisScene.createLayer({image:computed, origin:'128 128 0', size:'40 40'});
+                    const child = thisScene.createLayer({image: MODEL, origin:'128 128 0'});
+                    if (child && child.size.x === 4096 && child.size.y === 512) {
+                        child.scale = new Vec3(40 / 4096, 40 / 512, 1);
+                    } else if (child) {
+                        child.visible = false;
+                    }
                 }
                 return value;
             }
         """
-        scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
-            "objects": [{"id": 11, "image": shared, "origin": "25 195 0", "size": "18 18"},
-                {"id": 12, "image": seed, "origin": "220 200 0", "size": "18 18",
-                    "visible": {"value": True, "script": script}}]}
-        for owner in ("visible", "origin"):
-            if owner == "origin":
-                script_layer = scene["objects"][1]
-                script_layer.pop("visible")
-                script_layer["origin"] = {"value": "220 200 0", "script": script}
+        for owner, model_expression, mode in (
+            ("visible", "computed", "auto"), ("visible", "computed", "performance"),
+            ("origin", "computed", "auto"), ("origin", "computed", "performance"),
+            ("origin", json.dumps(shared), "performance"),
+        ):
+            creator = {"id": 12, "image": seed, "origin": "220 200 0", "size": "18 18"}
+            authored = True if owner == "visible" else creator["origin"]
+            creator[owner] = {"value": authored, "script": script.replace("MODEL", model_expression)}
+            scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+                     "objects": [{"id": 11, "image": shared, "origin": "25 195 0",
+                                  "scale": f"{18 / 4096} {18 / 512} 1"}, creator]}
             entries["scene.json"] = json.dumps(scene).encode()
-            for mode in ("auto", "performance"):
-                with self.subTest(owner=owner, mode=mode):
-                    rows, picture, _ = self.run_sample(project, entries, mode=mode)
-                    draws = {(row["layerID"], row["source"]["textureToken"]) for row in rows
-                        if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                        and row["access"] == "texture-bind" and row.get("source")
-                        and (row["source"]["width"], row["source"]["height"]) == sizes[0]}
-                    bindings = {(row["layerID"], row["source"]["textureToken"]) for row in rows
-                        if row["kind"] == "source-selection" and row.get("source")
-                        and row["source"].get("logical") == shared
-                        and (row["layerID"], row["source"]["textureToken"]) in draws}
-                    donors = {token for layer, token in bindings if layer == 11}
-                    self.assertTrue(donors)
-                    self.assertEqual({token for layer, token in bindings if layer < 0}, donors)
-                    with Image.open(picture) as opened:
-                        image = opened.convert("RGB")
-                        red, green, blue = image.getpixel((image.width // 2, image.height // 2))
-                    self.assertGreater(red, 170, (red, green, blue))
-                    self.assertLess(max(green, blue), 70, (red, green, blue))
+            with self.subTest(owner=owner, expression=model_expression, mode=mode):
+                rows, picture, log = self.run_sample(project, entries, mode=mode)
+                self.assertNotIn("failure=exception", log)
+                expected = sizes[1 if mode == "performance" else 0]
+                draws = {(row["layerID"], row["source"]["textureToken"]) for row in rows
+                         if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                         and row["access"] == "texture-bind" and row.get("source")
+                         and (row["source"]["width"], row["source"]["height"]) == expected}
+                bindings = {(row["layerID"], row["source"]["textureToken"]) for row in rows
+                            if row["kind"] == "source-selection" and row.get("source")
+                            and row["source"].get("logical") == shared
+                            and (row["layerID"], row["source"]["textureToken"]) in draws}
+                donors = {token for layer, token in bindings if layer == 11}
+                self.assertEqual(len(donors), 1)
+                self.assertEqual({token for layer, token in bindings if layer < 0}, donors)
+                with Image.open(picture) as opened:
+                    image = opened.convert("RGB")
+                    red, green, blue = image.getpixel((image.width // 2, image.height // 2))
+                    outer = image.getpixel((image.width * 2 // 3, image.height // 2))
+                self.assertGreater(red, 170, (red, green, blue))
+                self.assertLess(max(green, blue), 70, (red, green, blue))
+                self.assertLess(max(outer) - min(outer), 4, outer)

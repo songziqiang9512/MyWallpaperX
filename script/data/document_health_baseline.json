@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 29201
+      "bytes": 29358
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 39289
+      "bytes": 39165
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 209272
+      "bytes": 209506
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 196837
+      "bytes": 198168
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 76583
+      "bytes": 76625
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -679,11 +679,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ecefb8746e8ba464c46300a7edec9bc8ff539a9a9337d47ac7d352cb75bdbe7c",
-      "after": "7937ab7f521f9c306b5903eb2dd44ef7c3b4e4bc89bc888a0b0e4d87fd4f30b6",
-      "owner": "Scene 画质与资源准备",
-      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
+      "before": "143e0ccd58095e81ccf6356ca23b758cce980d8f0cfbce2b349a912c86f67c7b",
+      "after": "c2257c6c685bc5442a0f925266fda25cae63775a41f324d3e647f7410ab5c28a",
+      "owner": "Scene 画质与模型资源",
+      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
     },
     {
       "section": "bodies",
@@ -724,11 +724,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "af03a850cfa4c700377faba62a946034adc86f7966bf7309973169b6f5338ea2",
-      "after": "1cb429faf3d6e4210edf299ad8022c7bbc0dc02a30063a05d2b666424746b4ac",
-      "owner": "Scene 画质与资源准备",
-      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
+      "before": "1cb429faf3d6e4210edf299ad8022c7bbc0dc02a30063a05d2b666424746b4ac",
+      "after": "59ea86174aca9b2d20362fd56c829be0c7b407874acf8701a7e8861c2469b16c",
+      "owner": "Scene 画质与模型资源",
+      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
     },
     {
       "section": "bodies",
@@ -742,20 +742,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "e43ca25dfa7c09134072eab7c96350fa1e1154f6d448aab82664e396eb425f01",
-      "after": "c9a31c332b73bf6236a00f9e2b19dc612d214ff6a19c4ee6efb76b1ced8af109",
-      "owner": "Scene 画质与资源准备",
-      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
+      "before": "c9a31c332b73bf6236a00f9e2b19dc612d214ff6a19c4ee6efb76b1ced8af109",
+      "after": "fdf4c0bcc894c4f2c33e7119d3d1381d7b442315331658e1daef250887adc6f1",
+      "owner": "Scene 画质与模型资源",
+      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "6361c5e52368ad89c71915e9f8ff059c8d796dd775b0bea16577472ba3dc8173",
-      "after": "5b9ae4a5037c8ecde12410396657c4e8024c4aa0d7758896d0e4df59da002ac1",
-      "owner": "scene-quality",
-      "reason": "落普通二维根 MSAA 末段、同帧交接及真实画面和全尺寸成本证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-color-tail"
+      "before": "5b9ae4a5037c8ecde12410396657c4e8024c4aa0d7758896d0e4df59da002ac1",
+      "after": "ef47c7681bebe2f8a3567594d69b870ad12cd6d929016630ed17e7242dcb9411",
+      "owner": "Scene 画质与模型资源",
+      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
     }
   ]
 }

@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2f2a1436fdea2ba5777eee1f8c6cbbaad5b4f79764e37faa45bb56b194966f01",
+        "sourceSHA256": "6e520dd119d290c12bf83b39992fd26c8145bbf5cea059ad56f127f3bb69fc96",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9308c27aa96e16b6cba8ca6f1ee1c74ae4ebb9ed6710d626bdf6ff67096ba5a8",
+        "sourceSHA256": "9b330fa25662cc4622be23f7edece1a09584832db46a7810b87313bef34254a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b3f89027647411ba9a9dd598eb1e6e91d94fa32bcc06777ca005aa2c43291b6c",
+        "sourceSHA256": "b8a8b2270b14bc60c98ec3dd6d9b9ba80a8471896ccdb03ac787225167bb74e6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fd1ef73f67f6a8f1506a4d13da506f91c8d8cbf921ef995ef4fed8765ac185fc",
+        "sourceSHA256": "1e19421ada3197469b063b00bb0d6c1e17a703a2f87d310563b7166c551ededb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2c517a45c5041a5c1f1eba17ac3251dca096215bcad11fa2ee8a093c27b959ea",
+        "sourceSHA256": "07c2c41fed3fb23ef8c1a95317aae0c8477f758c6837bf0a40235bcc4275d56a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通 MSAA 种色准备、原作者 1× 交接及 resolve。",
-        "limitations": "核职责与导航。运行范围见画质工作卡。"
+        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
     {

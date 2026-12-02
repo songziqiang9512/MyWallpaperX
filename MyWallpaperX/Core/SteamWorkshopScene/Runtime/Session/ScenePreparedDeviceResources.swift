@@ -341,13 +341,12 @@ final class ScenePreparedBaseImageResources {
             let planning = try dynamicImageRequestsProvider?() ?? .init(models: dynamicImageModelPaths)
             let requestedModels = planning.models
             let imageMaterials = ScenePreparedImageMaterialCatalog(descriptor: descriptor)
-            let hasDynamicModelLookup = planning.retainsModelDefaultAliases || !requestedModels.isEmpty
             let performanceSelection = ordinaryColorMipLongEdge.map(SceneOrdinaryImageMipSelection.maximumLongEdge)
-            let aliases = performanceSelection != nil && hasDynamicModelLookup
-                ? try Self.mipAliasDonors(mipTailLayers, deferred: deferredLayerIDs, entries: entries,
-                    materials: imageMaterials, resolver: resolver, loader: textureLoader) : [:]
+            let requestedAliasKeys = performanceSelection == nil ? [] : Set(requestedModels.map { $0.lowercased() })
+            var dynamicImageResources: [String: ScenePreparedDynamicImageResource] = [:]
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
-                exactSources: exactSources, constraints: hasDynamicModelLookup ? nil : planning.automaticMipConstraints)
+                exactSources: exactSources, constraints: planning.retainsModelDefaultAliases || !requestedModels.isEmpty
+                    ? nil : planning.automaticMipConstraints)
             for layer in mipTailLayers {
                 let performance = layer.effects.isEmpty || planning.scalableEffectColorLayerIDs.contains(layer.id)
                     ? performanceSelection : nil
@@ -355,17 +354,21 @@ final class ScenePreparedBaseImageResources {
                     entries[layer.id]?.deferredMip = (performance, .preservedPixels)
                 } else {
                     let selection = imageRequests[layer.id].flatMap { automaticPlans[$0.source]?.selection } ?? performance
-                    try loadInitialImage(layer, mipSelection: aliases[layer.id] == nil ? selection : nil,
-                                         originalMipReason: .preservedPixels)
+                    try loadInitialImage(layer, mipSelection: selection, originalMipReason: .preservedPixels)
+                    Self.shareRequestedModelAlias(layer, entry: entries[layer.id], keys: requestedAliasKeys,
+                        materials: imageMaterials, into: &dynamicImageResources)
                 }
             }
 
-            var dynamicImageResources: [String: ScenePreparedDynamicImageResource] = [:]
             var videoFiles: [SceneTextureLoader.SourceKey: Result<SceneVideoOwnedFile, Error>] = [:]
             for modelPath in requestedModels.union(videoModelPaths).sorted() {
                 try cancellationCheck()
                 // Puppet resources enter below through mesh + straight atlas, never a quad.
                 if models[modelPath]?.puppetPath != nil { continue }
+                if dynamicImageResources[modelPath.lowercased()] != nil {
+                    loadedCount += 1
+                    continue
+                }
                 let modelIdentity = SceneModelResourceIdentity(modelPath).value
                 if imageMaterials.proceduralSolidModelPaths.contains(modelIdentity) { continue }
                 let materialState = imageMaterials.renderStates[modelIdentity]
@@ -495,7 +498,6 @@ final class ScenePreparedBaseImageResources {
             }
             let automaticMipTails = Self.keepPublishedAutomaticTails(automaticPlans,
                 entries: entries, deferredLayerIDs: deferredLayerIDs, loader: textureLoader)
-            // Model-default aliases reuse published entries, never layer overrides.
             for layer in descriptor.layers where layer.contentKind == "image" {
                 try cancellationCheck()
                 guard let modelPath = layer.imagePath,
@@ -503,8 +505,8 @@ final class ScenePreparedBaseImageResources {
                       let entry = entries[layer.id], automaticMipTails[entry.source] == nil,
                       case let .loaded(loaded)? = entry.outcome, loaded.animation == nil,
                       let candidate = loaded.candidate, candidate.texture === loaded.texture,
-                      let profile = try (aliases[layer.id] ?? Self.modelDefaultProfile(layer, model: modelPath,
-                        entry: entry, materials: imageMaterials, resolver: resolver, loader: textureLoader)) else { continue }
+                      let profile = try Self.modelDefaultProfile(layer, model: modelPath,
+                        entry: entry, materials: imageMaterials, resolver: resolver, loader: textureLoader) else { continue }
                 let pose = puppets.defaultPose(for: layer)
                 guard layer.puppetMeshPath == nil || pose != nil else { continue }
                 dynamicImageResources[modelPath.lowercased()] = .init(

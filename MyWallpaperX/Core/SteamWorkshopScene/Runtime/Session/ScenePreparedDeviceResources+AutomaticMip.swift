@@ -89,18 +89,24 @@ extension ScenePreparedBaseImageResources {
         }
     }
 
-    static func mipAliasDonors(
-        _ layers: [SceneRenderDescriptor.Layer], deferred: Set<Int>, entries: [Int: Entry],
+    static func shareRequestedModelAlias(
+        _ layer: SceneRenderDescriptor.Layer, entry: Entry?, keys: Set<String>,
         materials: ScenePreparedImageMaterialCatalog,
-        resolver: SceneTexturePathResolver, loader: SceneTextureLoader
-    ) throws -> [Int: SceneBaseMaterialLightingProfile] {
-        var donors: [Int: SceneBaseMaterialLightingProfile] = [:]
-        for layer in layers where layer.contentKind == "image" && !deferred.contains(layer.id) {
-            guard let model = layer.imagePath, let entry = entries[layer.id] else { continue }
-            donors[layer.id] = try modelDefaultProfile(layer, model: model, entry: entry,
-                materials: materials, resolver: resolver, loader: loader)
-        }
-        return donors
+        into resources: inout [String: ScenePreparedDynamicImageResource]
+    ) {
+        // Mip-tail candidates already use the ordinary model default, without an instance override.
+        guard !keys.isEmpty, let model = layer.imagePath else { return }
+        let key = model.lowercased()
+        guard keys.contains(key), resources[key] == nil else { return }
+        let identity = SceneModelResourceIdentity(model).value
+        let state = materials.renderStates[identity]
+        guard state?.requiresDepthAttachment != true,
+              let profile = materials.profiles[identity],
+              case let .loaded(loaded)? = entry?.outcome, loaded.animation == nil,
+              let candidate = loaded.candidate, candidate.authoredBaseMip > 0,
+              candidate.texture === loaded.texture else { return }
+        resources[key] = .init(modelPath: model, product: .image(candidate),
+            naturalSizeWH: entry?.naturalSizeWH, lightingProfile: profile, imageMaterialRenderState: state)
     }
 
     static func modelDefaultProfile(
