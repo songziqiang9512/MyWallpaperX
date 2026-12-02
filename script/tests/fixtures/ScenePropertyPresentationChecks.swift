@@ -27,7 +27,16 @@
             actionableKeys: [], effectiveValues: catalog.defaultValues)
         precondition(readOnlyContext.definitions.contains { $0.key == "authorNote" },
             "an implicit authored note stays visible even without a runtime consumer")
-        precondition(readOnlyContext.actionableDefinitions.isEmpty, "author notes cannot manufacture editable runtime controls")
+        precondition(readOnlyContext.definitions.contains { $0.key == "toggle" && $0.kind == .bool },
+            "a well-typed authored checkbox does not require an explicit binding or a prepared callback")
+        precondition(readOnlyContext.actionableDefinitions.isEmpty,
+            "value-only controls do not manufacture binding reachability")
+        let malformedBool = SceneUserPropertyDefinitionParser().parse(properties: [
+            "numericDefault": ["type": "bool", "value": 7]
+        ])
+        precondition(SteamWorkshopScenePropertyContext(catalog: malformedBool,
+            actionableKeys: [], effectiveValues: malformedBool.defaultValues).definitions.isEmpty,
+            "a numeric default alone cannot create a value-only checkbox")
         func descendants<T: NSView>(_ view: NSView, _ type: T.Type) -> [T] {
             (view as? T).map { [$0] } ?? view.subviews.flatMap { descendants($0, type) }
         }

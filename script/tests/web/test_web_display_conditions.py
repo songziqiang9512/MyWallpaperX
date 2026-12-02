@@ -259,17 +259,20 @@ import Foundation
                 catalog: catalog, actionableKeys: roots, effectiveValues: catalog.defaultValues
             )
             facts[controller + "-closureOrderAndCycles"] = context.definitions.map(\.key) == [
-                "root_group", "root_help", "root", "dependency_group", controller, "cycle",
-                "group_gate", "help_gate", "option_root", "option_gate", "literal", "unsupported"
+                "unused_group", "unused", "root_group", "root_help", "root", "dependency_group", controller, "cycle",
+                "group_gate", "help_gate", "option_root", "option_gate", "literal", "invalid_only", "unsupported", "unrelated"
             ] && context.actionableKeys == roots
             let inputs = context.conditionInputs(values: catalog.defaultValues)
             let definition = catalog.definitions.first { $0.key == "option_root" }!
             facts[controller + "-optionAndFailureParity"] = service.visibleScenePropertyOptions(
                 for: definition, inputs: inputs, programs: context.conditionPrograms
             ).map(\.value) == [.string("a"), .string("b"), .string("c")]
-            facts[controller + "-emptyRootsKeepOnlyUnsupportedRows"] = SteamWorkshopScenePropertyContext(
+            facts[controller + "-emptyRootsKeepAuthorCheckboxesAndReadOnlyRows"] = SteamWorkshopScenePropertyContext(
                 catalog: catalog, actionableKeys: [], effectiveValues: catalog.defaultValues
-            ).definitions.map(\.key) == ["dependency_group", "unsupported"]
+            ).definitions.map(\.key) == [
+                "unused_group", "unused", "dependency_group", controller, "cycle", "group_gate",
+                "help_gate", "option_gate", "invalid_only", "unsupported", "unrelated"
+            ]
         }
         print(String(data: try JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]), encoding: .utf8)!)
     }
