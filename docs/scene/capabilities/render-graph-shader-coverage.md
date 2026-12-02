@@ -241,6 +241,13 @@ Utility graph provider 在原 utility 触发点取 source、执行与发布，�
 
 回归沿[依赖计划](../../../script/tests/scene/test_scene_dependency_render_plan.py)、[真实 Metal 执行](../../../script/tests/scene/test_scene_resolved_material_graph_executor.py)、[提交生命周期](../../../script/tests/scene/test_scene_resolved_material_runtime_bridge.py)和[签名 App 输入贡献](../../../script/tests/scene/test_scene_mixed_provider_abi_integration.py)分别核对准备、供货、执行与像素。绑定或非黑不足以证明每个输入贡献；实际覆盖与未取得的资格归[运行证据](runtime-evidence-current.md#coverage)。
 
+<a id="named-optional-media-sampler"></a>
+### 普通采样槽的具名图与可选媒体封面
+
+普通色图采样槽若先声明 primary named 输出，再以 `usertextures` 声明可选系统媒体封面，沿既有 mixed-provider 合同在准备期保留两个候选及其输入表示。原具名图供货为关联 alpha 的色图，由 Program 的颜色边界解关联；就绪的封面用其保留通道的 RGBA 资源。封面缺失或尚未就绪继续取具名图，实际选中槽沿原依赖计划供货并校验帧资源。本次只扩充已知媒体封面及无其他明确纹理用途的普通槽，原显式数据模式、真实缺源和循环保各自边界。原候选排序、两种已准备输入、唯一依赖 owner 和帧内选择逻辑继续使用，不增每帧状态、下载或副本。
+
+3773733034、3773806275 在官版 Wallpaper Engine 2.8.0.42 无媒体会话时均显示作者图。旧版在准备期拒绝候选 `texture-purpose-unproven`，直接出白。签名 Debug `cd209e78…a58f` 的两个未改原包均有具名绑定、原着色器 Metal 终图和正常排空。两个局部区域的蓝色纹理由 0 像素分别增到 149 和 627，动态相位未对齐。本机 Metal 回绘的两种等效表达式和改槽变体中，半透明蓝图、红封面、清除后蓝图均只关联一次 alpha；法线与登记噪声用途反例仍局部回退。独立原包 3603711180 同构建出图及排空通过。3662390671 默认属性下 Shimmer 隐藏，出图及排空有效，通用检测仍报计划具名数量不足。官版活动媒体会话未获得，封面切换由本机受控输入证实。收据与局部裁片归 `.artifacts/tmp/scene-cube-ordinary-media-20261202/verification.json`。
+
 <a id="named-parent-base"></a>
 ### 普通父层的自身 named 输出
 
