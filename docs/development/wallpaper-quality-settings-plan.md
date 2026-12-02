@@ -351,7 +351,7 @@ M4 的每种隔离候选各与原版配对 70 组直接目标。35 组 BGRA8 逐
 <a id="scene-aa-model-reflection"></a>
 **模型实时环境与根采样。** 反射所需的上一成功场景色及 mip 在根编码前沿原环境事务供货。模型为已准备的反射混合类型生成请求样本数的 PSO，沿原同域深度、色域、透明混合和槽位读取该环境。两种根入口共用已有模型资格检查。支持反射的 1× PSO 缺少请求样本数版本且实际可绘部件需要时保整个原根域，避免让反射模型落画或悄悄改基础材质。环境首帧缺失或当帧不可用，使用同样本数的原基础 PSO。清屏原生根直接用片上深度，颜色前缀仍保原反射的私有 1× 深度预约，覆盖前缀种色未打开原生段的回退。该预约成功后原生段可能不消费它，私有池忙时仍可延后，本片保原必需深度优先顺序。退役模型反射需求本身造成的整根否决。保普通图像与作者 Program 的环境、具名资源及已打开单采深度前缀的独立契约。真实画面须同时见前一完成帧供货、原生根及实际反射绑定；对照关闭、没有历史及独立真作品，保反射和几何各自的像素结果。
 
-组合见[执行合同](../architecture/wallpaper-quality-execution-contract.md#quality-combination-checks)。四部多段原作均仍为 1×，保跨段深度与局部图语义。 [根段实测](wallpaper-quality-work-card.md#scene-aa-root-segments-current)
+组合见[执行合同](../architecture/wallpaper-quality-execution-contract.md#quality-combination-checks)。四部多段原作均仍为 1×，保跨段深度与局部图语义。 [根段实测](wallpaper-quality-work-card.md#scene-aa-root-segments-current) <a id="scene-aa-ordinary-color-tail"></a> **已完成颜色后的普通二维末段。** 两个独立原包 3316795887／2902406982 的实际材质或 utility 先写入同帧根色，再绘制 361／205 和 275 的普通实色条，前期 4× 请求仍全段 1×。只利用最终层序末端已可直接绘制的根域和现有投影几何证据，先完成前缀。复用原模型色续段接线、原同尺寸 scratch 副本、一次种色与一次 resolve；前缀继续按真实 1× 提交。普通 MSAA 请求只在候选包含作者材质、颜色混合或读回前缀时预备该种色 PSO，实际采纳仍由最终层序和可读根色决定。末段内若还有根颜色读回、具名依赖、图变体、utility、专用 PSO 或真实相机深度，则源和顺序沿原准入，独立组和已开单采深度按原回退。种色失败续绘原 1×。不为 MSAA 提升根目标的读取权限。以两部原作的真实前缀、末段实际采样、覆盖边局部及无关区画面核 1×／4×／复原，区分不透明几何边和纹理内部透明边。独立记录副本、现场内存、帧预算及既有链退档，若只有附件变化或复制开销不成比例就退出。 [原尺寸三份原作及配对成本](wallpaper-quality-work-card.md#scene-aa-ordinary-color-tail-result)
 
 <a id="web"></a>
 ## Web 实施与兼容

@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f30f3bf7c9a900ec0b4e0302de7fc2603385a5c9ba340519f1c11ad35b7a87f5",
+        "sourceSHA256": "72422699b05eb60b131ecf6f5874b8938e3bb7d25b43dc8c95fdc0517323c5bc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 记录索引到原块上传的入口。",
-        "limitations": "核职责与导航。实测范围见画质工作卡。"
+        "scope": "核普通几何末段、原种色管线及同一根输出的源码入口。",
+        "limitations": "核职责与导航。运行范围见画质工作卡。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c1dcfda7b5cda9124b3eb984dc17ca8772c92c510b20788cb6ae64a322ca66f9",
+        "sourceSHA256": "e952690cf86ce02b89d622915d5acb5ea3bd6f292a3b705346726569996adec1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核低档按消费级解包和未用压缩级的局部失效。",
-        "limitations": "核职责与导航。实测范围见画质工作卡。"
+        "scope": "核已完成可读颜色后的普通 MSAA 作用域及原深度和根读回。",
+        "limitations": "核职责与导航。运行范围见画质工作卡。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4757bbcef1353bda73d71e61f9f19dbf6e0daa81b26614b35238f0c4f3dc3eaf",
+        "sourceSHA256": "6a9d04fc9fb1a4fe3411ac96d3a0b20c9162fe97731e5771db38d945b6065963",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 按需解包、同源预算、画面及准备成本门。",
-        "limitations": "核职责与导航。实测范围见画质工作卡。"
+        "scope": "核普通尾段的候选范围、实际像素和全尺寸成本验收。",
+        "limitations": "核职责与导航。运行范围见画质工作卡。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d8c82757fe4362f167b0cb528dd5b2e82cff767430b2278c89506385bb5ab891",
+        "sourceSHA256": "541a6215848af3f81373218a5a78f88f5e896c105fcbd17de1b4fd7efd439bef",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核两个独立原作的实绑、未消费解包、终图及准备开销。",
-        "limitations": "核职责与导航。实测范围见画质工作卡。"
+        "scope": "核三部独立原作的末段几何边、原尺寸实呈、池和状态。",
+        "limitations": "核职责与导航。运行范围见画质工作卡。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "35097702bd193314579e1f061a4e82b7bd02e74471b587f0bbac334fd80b0b51",
+        "sourceSHA256": "2c517a45c5041a5c1f1eba17ac3251dca096215bcad11fa2ee8a093c27b959ea",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 源索引、冷启和热升的实际交接。",
-        "limitations": "核职责与导航。实测范围见画质工作卡。"
+        "scope": "核普通 MSAA 种色准备、原作者 1× 交接及 resolve。",
+        "limitations": "核职责与导航。运行范围见画质工作卡。"
       }
     },
     {

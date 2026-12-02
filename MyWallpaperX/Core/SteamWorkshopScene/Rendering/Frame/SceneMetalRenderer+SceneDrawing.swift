@@ -548,25 +548,38 @@ extension SceneMetalRenderer {
                     plans.contains { Self.executesUtilityPlan($0,
                         framePlans: resolvedMaterialFrameTargetPlans, layers: frameLayersByID) }
                 })
+            func hasNoSuffixDependencies(_ layer: SceneRenderDescriptor.Layer) -> Bool {
+                resolvedMaterialFrameTargetPlans[layer.id] == nil
+                    && !dependencyRuntime.requiresDemandedGraphOutputCapture(for: layer.id)
+                    && !preparationSchedule.authoredRawProviderLayerIDs.contains(layer.id)
+                    && preparationSchedule.providersBeforeLayerID[layer.id] == nil
+                    && utilityExecution.plansByTriggerLayerID[layer.id]?.contains {
+                        Self.executesUtilityPlan($0, framePlans: resolvedMaterialFrameTargetPlans, layers: frameLayersByID)
+                    } != true
+                    && (!frameVisibleLayerIDs.contains(layer.id)
+                        || !layer.effects.contains { $0.visible != false })
+            }
             if staticModelResources.isEmpty {
+                func coverage(_ layer: SceneRenderDescriptor.Layer) -> OrdinaryRasterProjection? {
+                    guard layer.isImageRenderable, imageTextures[layer.id] != nil,
+                          !layer.effects.contains(where: { $0.visible != false }),
+                          SceneDynamicLayerValues.alpha(layerID: layer.id, authoredValue: layer.alpha,
+                              snapshot: frameContext.dynamicValues) > 0,
+                          baseMaterialProviderBindings.sourceMaterialAlpha(layer: layer, snapshot: frameContext.dynamicValues) > 0
+                    else { return nil }
+                    let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
+                        worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
+                        configuration: parallaxConfiguration, camera: cameraFrame,
+                        usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
+                    let mvp = cameraFrame.viewProjection(for: layer) * model
+                    guard SceneLayerSourcePassthroughPlan.projectedGeometry(for: mvp)?
+                        .cutsPixelCoverage(width: mainTarget.width, height: mainTarget.height) == true else { return nil }
+                    return (layer.id, model, mvp)
+                }
                 var witness: OrdinaryRasterProjection?
                 func allowsClearOrdinaryLayer(_ layer: SceneRenderDescriptor.Layer) -> Bool {
                     guard allowsOrdinaryLayer(layer) else { return false }
-                    if witness == nil, layer.contentKind != "text", imageTextures[layer.id] != nil,
-                       !layer.effects.contains(where: { $0.visible != false }),
-                       SceneDynamicLayerValues.alpha(layerID: layer.id, authoredValue: layer.alpha,
-                           snapshot: frameContext.dynamicValues) > 0,
-                       baseMaterialProviderBindings.sourceMaterialAlpha(layer: layer, snapshot: frameContext.dynamicValues) > 0 {
-                        let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
-                            worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
-                            configuration: parallaxConfiguration, camera: cameraFrame,
-                            usesPerspective: cameraFrame.resolvesPerspective(for: layer), dynamicValues: frameContext.dynamicValues)
-                        let mvp = cameraFrame.viewProjection(for: layer) * model
-                        if SceneLayerSourcePassthroughPlan.projectedGeometry(for: mvp)?
-                            .cutsPixelCoverage(width: mainTarget.width, height: mainTarget.height) == true {
-                            witness = (layer.id, model, mvp)
-                        }
-                    }
+                    if witness == nil { witness = coverage(layer) }
                     return true
                 }
                 if startsAtClear, !requiresLiveImageReflection(),
@@ -574,6 +587,17 @@ extension SceneMetalRenderer {
                        allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
+                    ordinaryRasterProjection = witness
+                } else if ordinaryDepthLayerIDs.isEmpty, !requiresLiveImageReflection(),
+                          !mainTarget.isFramebufferOnly, imagePipeline?.supportsMultisampleColorSeed == true,
+                          offscreenTexturePool != nil,
+                          let cut = orderedLayers.lastIndex(where: {
+                              !hasNoSuffixDependencies($0) || !mainLayerAllowsMultisampling($0,
+                                  visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
+                          }),
+                          let witness = orderedLayers.dropFirst(cut + 1).lazy
+                            .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
+                    rootMultisample = .afterColor(layerID: witness.layerID, targets: multisampleTargets)
                     ordinaryRasterProjection = witness
                 }
             } else if startsAtClear
@@ -586,18 +610,8 @@ extension SceneMetalRenderer {
             } else if imagePipeline?.supportsMultisampleColorSeed == true, offscreenTexturePool != nil,
                       !requiresLiveImageReflection(), let start = firstNativeModelLayer(shadowCandidates) {
                 let suffix = orderedLayers[start...]
-                let safeSuffix = suffix.allSatisfy { layer in
-                    resolvedMaterialFrameTargetPlans[layer.id] == nil
-                        && !dependencyRuntime.requiresDemandedGraphOutputCapture(for: layer.id)
-                        && !preparationSchedule.authoredRawProviderLayerIDs.contains(layer.id)
-                        && preparationSchedule.providersBeforeLayerID[layer.id] == nil
-                        && utilityExecution.plansByTriggerLayerID[layer.id]?.contains {
-                            Self.executesUtilityPlan($0, framePlans: resolvedMaterialFrameTargetPlans, layers: frameLayersByID)
-                        } != true
-                        && (!frameVisibleLayerIDs.contains(layer.id)
-                            || !layer.effects.contains { $0.visible != false })
-                }
-                if safeSuffix && mainLayersAllowMultisampling(suffix, visible: frameVisibleLayerIDs,
+                if suffix.allSatisfy(hasNoSuffixDependencies)
+                    && mainLayersAllowMultisampling(suffix, visible: frameVisibleLayerIDs,
                     allowsOrdinaryLayer: allowsOrdinaryLayer) {
                     rootMultisample = .afterColor(layerID: orderedLayers[start].id, targets: multisampleTargets)
                 }

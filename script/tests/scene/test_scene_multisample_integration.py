@@ -47,6 +47,17 @@ BACKGROUND_LAYER, ALPHA_LAYER, TEXT_LAYER, UNPREPARED_SPOT_LAYER = 29, 30, 31, 3
 
 
 def model_input(variant):
+    if variant in ("ordinary-color-tail", "ordinary-late-reader"):
+        entries, _ = model_input("color-prefix")
+        scene = json.loads(entries["scene.json"])
+        background, consumer, *_ = scene["objects"]
+        edge = {"id": 89, "image": "models/util/solidlayer.json", "origin": "80 48 0",
+                "size": "34 12", "angles": "0 0 .22", "color": "1 0.8 0", "perspective": False}
+        scene["objects"] = [background, consumer, edge]
+        if variant == "ordinary-late-reader":
+            scene["objects"].append(dict(consumer, id=90))
+        entries["scene.json"] = json.dumps(scene).encode()
+        return entries, []
     if variant == "additive-reflection":
         entries = model_reflection_entries(1)
         material = json.loads(entries["materials/receiver.json"])
@@ -468,6 +479,54 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                 self.assertEqual(native["details"]["sampleCount"], str(samples))
                 self.assertEqual(native["details"]["depthSamples"], str(samples))
                 self.assertEqual(native["details"]["depthClear"], "0.0")
+
+    def test_ordinary_tail_preserves_earlier_color_and_respects_late_reader(self):
+        for variant in ("ordinary-color-tail", "ordinary-late-reader"):
+            arms, _ = self.comparison(variant)
+            baseline = arms[0][1][0]
+            for samples, (image, rows) in arms:
+                with self.subTest(variant=variant, samples=samples):
+                    openings = [row for row in rows if row["kind"] == "main-raster-open"]
+                    root = openings[0]["target"]["textureToken"]
+                    writer = next(row for row in rows if row["kind"] == "group"
+                                  and row.get("layerID") == 87 and row["outcome"] == "draw-encoded")
+                    self.assertEqual(writer["target"]["textureToken"], root)
+                    early_read = next(row for row in rows if row.get("layerID") == 87 and row["kind"] == "sourceCapture"
+                                      and row.get("source", {}).get("textureToken") == root)
+                    self.assertLess(rows.index(early_read), rows.index(writer))
+                    edge = next(row for row in rows if row["kind"] == "ordinary"
+                                and row.get("layerID") == 89 and row["outcome"] == "draw-encoded")
+                    self.assertLess(rows.index(writer), rows.index(edge))
+                    copies = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                    native = [row for row in openings if row["details"]["sampleCount"] != "1"]
+                    difference = ImageChops.difference(image, baseline).getbbox()
+                    if variant == "ordinary-late-reader" or samples == 1:
+                        self.assertEqual(copies, [])
+                        self.assertEqual(native, [])
+                        self.assertIsNone(difference)
+                        if variant == "ordinary-late-reader":
+                            reader = next(row for row in rows if row.get("layerID") == 90 and row["kind"] == "group"
+                                          and row["outcome"] == "draw-encoded")
+                            late_read = next(row for row in rows if row.get("layerID") == 90 and row["kind"] == "sourceCapture"
+                                             and row.get("source", {}).get("textureToken") == root)
+                            self.assertLess(rows.index(edge), rows.index(late_read))
+                            self.assertLess(rows.index(late_read), rows.index(reader))
+                        continue
+                    copied, = copies
+                    native_pass, = native
+                    self.assertEqual(copied["layerID"], 89)
+                    self.assertEqual(copied["source"]["textureToken"], root)
+                    self.assertEqual(native_pass["target"]["textureToken"], root)
+                    self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
+                    self.assertLess(rows.index(writer), rows.index(copied))
+                    self.assertLess(rows.index(copied), rows.index(native_pass))
+                    self.assertLess(rows.index(native_pass), rows.index(edge))
+                    self.assertIsNotNone(difference)
+                    left, top, right, bottom = canvas_box(image, 59, 36, 101, 60)
+                    self.assertGreaterEqual(difference[0], left)
+                    self.assertGreaterEqual(difference[1], top)
+                    self.assertLessEqual(difference[2], right)
+                    self.assertLessEqual(difference[3], bottom)
 
     def test_local_graph_reuses_native_depth_before_the_single_sample_root_reader(self):
         arms, model_ids = self.comparison("local-then-root-tail", requires_presentation=False)

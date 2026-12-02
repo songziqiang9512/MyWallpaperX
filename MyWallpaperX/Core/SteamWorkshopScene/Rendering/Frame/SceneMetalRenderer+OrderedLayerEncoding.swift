@@ -231,6 +231,26 @@ extension SceneMetalRenderer {
 #if DEBUG
         let hubLayerLoopStart = ProcessInfo.processInfo.systemUptime
 #endif
+        func beginRasterSuffix(at layerID: Int) {
+            guard case let .afterColor(start, targets) = rootMultisample, start == layerID,
+                  let imagePipeline, let offscreenTexturePool else { return }
+            _ = mainPass.beginMultisamplingAfterColorPrefix(
+                attachmentsForTarget: targets.forTarget
+            ) { target, buffer in
+                guard let snapshot = offscreenTexturePool.reserveDisplayScratch(width: target.width,
+                    height: target.height, commandBuffer: buffer),
+                      copySceneColor(target, to: snapshot.texture, commandBuffer: buffer) else { return nil }
+                mainPass.retainCompositionPin(snapshot.pin)
+#if DEBUG
+                if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
+                    trace.recordComposition(.init(kind: "msaa-prefix-snapshot", layerID: layerID,
+                        source: mainPass.compositionTarget, target: .init(snapshot.texture, role: "msaa-prefix"),
+                        access: "color-copy", outcome: "encoded"))
+                }
+#endif
+                return { imagePipeline.seedMultisampleColor(from: snapshot.texture, encoder: $0) }
+            }
+        }
         frameLayers: for layer in orderedLayers {
             if stopsAfterClaimedFailure || modelFrame.depthDeferralReason != nil
                 || modelFrame.sceneDepthFailureReason != nil { break frameLayers }
@@ -434,6 +454,7 @@ extension SceneMetalRenderer {
                 )
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
                 let preparedProjection = ordinaryRasterProjection?.layerID == layer.id ? ordinaryRasterProjection : nil
+                if preparedProjection != nil, baseSource != nil { beginRasterSuffix(at: layer.id) }
                 let model = preparedProjection?.model ?? imageTextures.geometryProducts[layer.id].map {
                     geometryModelMatrix(
                         for: layer, worldFramesByLayerID: frameWorldFrames,
@@ -564,25 +585,7 @@ extension SceneMetalRenderer {
                         }
                     }
                 }
-                if case let .afterColor(layerID, targets) = rootMultisample, layerID == layer.id,
-                   let imagePipeline, let offscreenTexturePool {
-                    _ = mainPass.beginMultisamplingAfterColorPrefix(
-                        attachmentsForTarget: targets.forTarget
-                    ) { target, buffer in
-                        guard let snapshot = offscreenTexturePool.reserveDisplayScratch(width: target.width,
-                            height: target.height, commandBuffer: buffer),
-                              copySceneColor(target, to: snapshot.texture, commandBuffer: buffer) else { return nil }
-                        mainPass.retainCompositionPin(snapshot.pin)
-#if DEBUG
-                        if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
-                            trace.recordComposition(.init(kind: "msaa-prefix-snapshot", layerID: layer.id,
-                                source: mainPass.compositionTarget, target: .init(snapshot.texture, role: "msaa-prefix"),
-                                access: "color-copy", outcome: "encoded"))
-                        }
-#endif
-                        return { imagePipeline.seedMultisampleColor(from: snapshot.texture, encoder: $0) }
-                    }
-                }
+                beginRasterSuffix(at: layer.id)
                 let lit = drawStaticModel(layer: layer, state: modelFrame,
                     worldFrames: frameWorldFrames, frameContext: frameContext,
                     cameraFrame: cameraFrame, lighting: frameLightSnapshot,

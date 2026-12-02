@@ -98,6 +98,10 @@ final class ScenePreparedDeviceResourcesTask {
                         $0.contentKind == "image" || $0.contentKind == "solid"
                             || (preparesModelMultisampling && $0.contentKind == "text")
                     }
+                let preparesColorSeed = preparesModelMultisampling
+                    || (preparesOrdinaryMultisampling && descriptor.camera.clearEnabled && descriptor.layers.contains {
+                        !$0.effects.isEmpty || $0.utilityLayer?.framebufferSource != nil || ($0.colorBlendMode ?? 0) != 0
+                    })
                 let imageRasterSampleCount = preparesOrdinaryMultisampling ? rasterSampleCount : 1
                 guard let imageLayerPipeline = SceneImageLayerPipeline(
                     device: device,
@@ -106,7 +110,7 @@ final class ScenePreparedDeviceResourcesTask {
                     preparesAdditive: descriptor.requiresImageAdditiveRGB,
                     preparesNormalDepth: descriptor.requiresImageNormalDepth,
                     rasterSampleCount: imageRasterSampleCount,
-                    preparesMultisampleSeed: preparesModelMultisampling
+                    preparesMultisampleSeed: preparesColorSeed
                 ) else {
                     throw SceneDesktopWallpaperHostLaunchError
                         .requiredImagePipelineUnavailable

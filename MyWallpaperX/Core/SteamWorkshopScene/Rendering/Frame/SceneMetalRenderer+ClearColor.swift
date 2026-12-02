@@ -78,19 +78,26 @@ extension SceneMetalRenderer {
         _ orderedLayers: some Collection<SceneRenderDescriptor.Layer>, visible: Set<Int>,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
     ) -> Bool {
-        for layer in orderedLayers where visible.contains(layer.id) {
-            switch layer.contentKind {
-            case "model", "container", "sound", "pointLight", "directionalLight", "tubeLight", "project", "fullscreen":
-                continue
-            case "image", "solid", "text", "particle":
-                guard allowsOrdinaryLayer(layer) else { return false }
-            case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
-                continue
-            default:
-                return false
-            }
+        orderedLayers.allSatisfy {
+            mainLayerAllowsMultisampling($0, visible: visible, allowsOrdinaryLayer: allowsOrdinaryLayer)
         }
-        return true
+    }
+
+    func mainLayerAllowsMultisampling(
+        _ layer: SceneRenderDescriptor.Layer, visible: Set<Int>,
+        allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
+    ) -> Bool {
+        guard visible.contains(layer.id) else { return true }
+        switch layer.contentKind {
+        case "model", "container", "sound", "pointLight", "directionalLight", "tubeLight", "project", "fullscreen":
+            return true
+        case "image", "solid", "text", "particle":
+            return allowsOrdinaryLayer(layer)
+        case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
+            return true
+        default:
+            return false
+        }
     }
 
     /// One submission's optional environment and the mandatory scratch it may
