@@ -17,13 +17,28 @@ struct SceneBloomBrightUniforms {
 };
 
 struct SceneBloomBlurUniforms {
-    float2 direction;
     float2 stepUV;
+    uint pairedHorizontal;
 };
 
-constant static float sceneBloomBlurWeights[13] = {
+constant static constexpr float sceneBloomBlurWeights[13] = {
     0.006299, 0.017298, 0.039533, 0.075189, 0.119007, 0.156756, 0.171834,
     0.156756, 0.119007, 0.075189, 0.039533, 0.017298, 0.006299,
+};
+
+static constexpr float2 sceneBloomHorizontalPair(int first) {
+    const float previous = first > 0 ? sceneBloomBlurWeights[first - 1] : 0.0f;
+    const float current = sceneBloomBlurWeights[first];
+    const float next = first + 1 < 13 ? sceneBloomBlurWeights[first + 1] : 0.0f;
+    const float left = 0.75f * current + 0.25f * previous;
+    const float right = 0.75f * next + 0.25f * current;
+    return float2(float(first - 6) + right / (left + right), left + right);
+}
+
+constant static constexpr float2 sceneBloomHorizontalPairs[7] = {
+    sceneBloomHorizontalPair(0), sceneBloomHorizontalPair(2), sceneBloomHorizontalPair(4),
+    sceneBloomHorizontalPair(6), sceneBloomHorizontalPair(8), sceneBloomHorizontalPair(10),
+    sceneBloomHorizontalPair(12),
 };
 
 vertex SceneBloomVaryings sceneBloomVertex(uint vertexID [[vertex_id]]) {
@@ -77,14 +92,24 @@ fragment float4 sceneBloomBlurFragment(
         mag_filter::linear, min_filter::linear,
         address::clamp_to_edge, coord::normalized
     );
-    // The caller expresses spacing in completed-source pixels for both axes,
-    // independent of this pass's downsampled input texture dimensions.
-    float2 step = uniforms.direction * uniforms.stepUV;
     float3 albedo = 0.0;
-    for (int index = 0; index < 13; index++) {
-        float2 offset = step * float(index - 6);
-        albedo += source.sample(bilinearSampler, input.texcoord + offset).rgb
-            * sceneBloomBlurWeights[index];
+    if (uniforms.pairedHorizontal != 0) {
+        // Exact 2x reconstruction alternates between ±1/4 texel around
+        // the same center. The symmetric kernel needs one mirrored table.
+        const uint x = uint(input.position.x);
+        const float center = float(x / 2) + 0.5f;
+        const float direction = (x & 1u) == 0 ? -1.0f : 1.0f;
+        for (int index = 0; index < 7; index++) {
+            const float2 pair = sceneBloomHorizontalPairs[index];
+            const float u = (center + direction * pair.x) * uniforms.stepUV.x;
+            albedo += source.sample(bilinearSampler, float2(u, input.texcoord.y)).rgb * pair.y;
+        }
+    } else {
+        for (int index = 0; index < 13; index++) {
+            float2 offset = uniforms.stepUV * float(index - 6);
+            albedo += source.sample(bilinearSampler, input.texcoord + offset).rgb
+                * sceneBloomBlurWeights[index];
+        }
     }
     return float4(albedo, 1.0);
 }

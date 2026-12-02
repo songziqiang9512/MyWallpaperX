@@ -141,7 +141,7 @@ Coordinator 在原锁内提交 state/history/pin，GPU terminal 才提升完成�
 <a id="scene-hdr-bloom-reconstruction"></a>
 超高工作域的 [HDR Bloom](../../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneBloomPostProcess.swift) 在 Apple 支持的单采样 RGBA16Float 路径冷选颜色附件输入。先下采样，再逆序在当前细级附件重建。附件 PSO 失败用分离纹理。变级按首级尺寸复用各角色前段，仅补缺级。追加失败保完整旧链。换尺释放缓存，在途由提交持有。编码失败保主色。显示热切复用。 [真实尺寸与验收](../../development/wallpaper-quality-work-card.md#scene-hdr-bloom-attachment)
 
-普通 Bloom 在同一 owner 保留一对四分之一／八分之一缓冲，按实际目标尺寸复用，模糊步距取当前物理源。当前目标尺寸变化时，先释放暖引用，再请求新链。在途纹理由原 Metal 提交保留。预算冲突暂缺泛光，容量归还后按该 Surface 的真实规格恢复。 [换尺寸预算证据](../../development/wallpaper-quality-work-card.md#scene-standard-bloom-resize)
+<a id="scene-standard-bloom"></a> 普通 Bloom 提亮、纵向、横向、加法合成，复用 1/4、1/8 纹理。物理源宽整除 8 时横向以两相位 7 次线性采样保原核、步距与 clamp。余宽及纵向用原 13。中间规格变时释暖链，在途由提交持有。配额恢复后按当前规格恢复。 [实测](../../development/wallpaper-quality-work-card.md#scene-bloom-horizontal-pairing-check)
 
 兼容降低 HDR 工作域时，带 `clear=false` 的作者场景继续通过原 `sceneColor` 保存跨帧 raw。用当前 SDR 附件描述建立资源，终端把完成 raw 复制到当前 drawable，普通 Bloom 在显示副本上执行。暂停重导出及 GPU 完成保持原身份规则。普通作者 SDR 的 `clear=false` 仍沿其原合成路径。
 

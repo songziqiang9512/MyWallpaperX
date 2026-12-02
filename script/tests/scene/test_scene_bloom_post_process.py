@@ -951,6 +951,15 @@ class SceneBloomPostProcessTests(unittest.TestCase):
     def test_positive_bloom_and_reuse_add_light_without_changing_alpha(self):
         resize = self.result["standardResize"]
         self.assertEqual(resize["failures"], [], resize)
+        # Both widths reuse 32/16-wide attachments, but their source pixel steps differ.
+        for name, expected in (
+            ("smallControl", [30, 27, 23, 15, 8]),
+            ("sameTargetsControl", [31, 28, 23, 16, 8]),
+        ):
+            with self.subTest(case=name):
+                halo = resize[name]["halo"]
+                for value, reference in zip(halo, expected, strict=True):
+                    self.assertLessEqual(abs(value - reference), 1, (halo, expected))
         self.assertTrue(self.result["floatBloom"])
         for name in ["positive", "reusePositive"]:
             self.assertTrue(self.result[name]["encoded"])

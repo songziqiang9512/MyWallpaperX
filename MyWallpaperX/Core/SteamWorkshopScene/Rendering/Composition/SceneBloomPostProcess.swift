@@ -214,8 +214,8 @@ final class SceneBloomPostProcess {
     }
 
     private struct BlurUniforms {
-        var direction: SIMD2<Float>
         var stepUV: SIMD2<Float>
+        var pairedHorizontal: UInt32 = 0
     }
 
     private func encodeQuad(
@@ -281,11 +281,7 @@ final class SceneBloomPostProcess {
         }) else { return false }
 
         // Both passes measure their tap spacing in completed-source pixels.
-        let blurStep = SIMD2<Float>(8.0 / Float(source.width), 8.0 / Float(source.height))
-        var blurVertical = BlurUniforms(
-            direction: SIMD2(0, 1),
-            stepUV: blurStep
-        )
+        var blurVertical = BlurUniforms(stepUV: SIMD2(0, 8.0 / Float(source.height)))
         guard encodeQuad(blurPipeline, target: targets.mip2, commandBuffer: commandBuffer, bind: { encoder in
             encoder.setFragmentTexture(targets.mip1, index: 0)
             encoder.setFragmentBytes(
@@ -294,8 +290,8 @@ final class SceneBloomPostProcess {
         }) else { return false }
 
         var blurHorizontal = BlurUniforms(
-            direction: SIMD2(1, 0),
-            stepUV: blurStep
+            stepUV: SIMD2(8.0 / Float(source.width), 0),
+            pairedHorizontal: source.width.isMultiple(of: 8) ? 1 : 0
         )
         guard encodeQuad(blurPipeline, target: targets.mip1, commandBuffer: commandBuffer, bind: { encoder in
             encoder.setFragmentTexture(targets.mip2, index: 0)
