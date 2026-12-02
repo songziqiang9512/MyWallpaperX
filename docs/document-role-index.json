@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a36a23e89692e5e952a54274c71712c0d469c90b3d17d02588cb4de4f6d5e976",
+        "sourceSHA256": "0a96c22d3df9adeda6146f62c48b95f2ca76a3cdb79e8b2ae12df2b1e2798d42",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 Scene HDR 泛光变级和原生 BC 半 texel 有效裁切。",
+        "scope": "核变换子层试验退出及别名边界。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4d98d1a753385b5e5bde269aadb55cda44155741203c907e0f4b7453723dbc81",
+        "sourceSHA256": "d9d72be0978e822de2c37bfbb82e5ffed4ad76a15088a542e3c27860a0c6eabe",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 HDR 泛光变级与三部原作 BC 有效裁切、换级和终图。",
+        "scope": "核三部父链原作实绑 L0 与现役纹理证据。",
         "limitations": "实际附件与源纹理分配。整场驻留、功耗和物理混合屏未复验。"
       }
     },
