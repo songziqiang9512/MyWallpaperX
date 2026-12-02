@@ -2,9 +2,9 @@
 
 <!-- document-role: active-plan -->
 
-本页只保留当前用户报告和有可复核证据的未修问题。后续修复从本页选题，优先处理可见合成、播放及交互，其次处理已测性能和热更新。可主动筛查任意样本，实际确认的断点记入本页后再排修。
+本页保留用户报告中仍未解决的事项、有明确目标的待对比观察，以及可复核的引擎差异、性能和工具断点。后续修复从本页选题，优先处理可见合成、播放及交互，其次处理已测性能和热更新。可主动筛查任意样本，确认断点后记入本页。
 
-修复后移出队列，已验证范围、样本和运行身份留在[运行证据](../capabilities/runtime-evidence-current.md)及[能力正文](../capabilities/README.md)。默认隐藏、未触发、短窗缺帧和未有实际消费者的源码边界各归其原证据，样本和图层只用于复现定位。
+复核后无明显问题或已修复的事项移出队列。已验证范围、样本和运行身份归[运行证据](../capabilities/runtime-evidence-current.md)及[能力正文](../capabilities/README.md)。待对比项写明还缺的输入或观测，取得可归因差异后再改算法。
 
 <a id="user-feedback"></a>
 ## 当前用户反馈
@@ -20,11 +20,10 @@
 | 3509083072 | 官版时钟双击后可拖动 | 透明实心层 153 在 500ms 内两次 `cursorClick` 解锁，再按住拖动。本机原包诊断入口 396ms 双击后，时钟在拖动和释放封帧均偏移 (−64,+17)px，824ms 对照和单击保持锁定。官版来宾按钮正控失败，实际系统指针及官版对照待核。证据归 `.artifacts/tmp/scene-cursor-phase-20261202.vZ1SMl4L/native-clock-double-click-result.json`。 |
 | 3745828537 | 纹理边缘锯齿，悬停文字的左右展开轨迹 | 默认主题静音时，原包 2041 收到 Enter/Leave，X-RAY 和 PAD 已在签名本机的悬停图中显示，离开后淡出。作者脚本在此处有音频显隐条件。待核实际位移、监听开启及两端边缘采样，证据归 `.artifacts/tmp/scene-wordmark-hover-20261202/verification.json`。 |
 | 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动。原包 10 个控件，面板与 Scene 帧循环分属 App 和 daemon。分别测打开／重开时的数据准备，及持续打开时 WindowServer 与实呈帧间隔，保持同一画幅和内容。 |
-| 3448845950 | 更改部分作者选项时可能异常 | 原包图像效果 3→7→11→3 从相同窗口热更，15 个匹配 GPU 截图各执行所选材质并正常排空。继续核实际面板及其他已定位异常选项，证据归 `.artifacts/tmp/scene-344-property-hot-20261202/verification.json`。 |
-| 3769688830 | 本机玩偶水球持续向左转，用户在官版看到头朝上的往返摆动 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证真实面板写入及官版冷启动恢复。 |
+| 3769688830 | 玩偶水球选项从实际面板写入后重开 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证实际面板设置、保存和官版重开恢复。 |
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
 | 3586705329 | 图5的拼贴竖状拉伸随镜头大小变化 | [官版同样出现的 Scroll 边带](../capabilities/runtime-evidence-current.md#author-collage-edge-358)可复用。将反馈图注册到同画幅、镜头和滚动相位，区分已量过的边带与额外变形。 |
-| 3337494481 | 图6封面与环字斜视错位 | [环字深度](../capabilities/runtime-evidence-current.md#author-box-ring-depth-333)已消除背面穿透。[两端冻结投影](../capabilities/runtime-evidence-current.md#author-box-oblique-333)偏移符合作者高度，剩原包同轨迹、同 PCM 对照。加载见性能区。 |
+| 3337494481 | 动态封面与环字贴合、线条亮度待对比 | [冻结投影](../capabilities/runtime-evidence-current.md#author-box-oblique-333)偏移符合作者高度，[加色覆盖修复](../capabilities/particle-component-coverage.md#ordinary-particle-coverage-product)使本机原包线条回亮。待同原包、指针轨迹、PCM 和相位对比实际贴合与线条亮度。加载见性能区。 |
 | 3372715909 | 右上角时钟仍缺失 | [当前本机原包](../capabilities/runtime-evidence-current.md#author-clock-full-337)确认重开后仍由视频盖住钟字。静态复核 layer 89 默认显，46/60 的文字有效，控制层 120 每帧重建视频且没提交排序。官版缩减包验证相同追加与遮挡。原包官版黑帧后退出，仍需完整可见帧或用户当时的属性和选中视频。 |
 | 3042492564 | 切「人物动作(动画)」后左人掉下 | [原包热切和冷载对照](../capabilities/runtime-evidence-current.md#author-float-reload-304)中，本机左、右按作者脚本停在 Y665.2/1891.1 并恢复，未复现下坠。本次官版弹窗 CLI 对照仅证明直接绑定生效，仍需通过实际属性面板核热回调和姿态。 |
 
