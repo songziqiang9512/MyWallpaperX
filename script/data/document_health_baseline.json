@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 211495
+      "bytes": 212360
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 200997
+      "bytes": 201938
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -742,20 +742,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ad8707d3466a160d36a5fc46ecf9cbbc1c949c76ec4cfcf07ae17a1b251c2ff6",
-      "after": "ffd59c375f32fb9847189ac6d494742aad1ccb7d4f4bc1bd58f1158ca366920d",
-      "owner": "Scene 终端泛光",
-      "reason": "记录两个作者实际吞吐、同提交终图和退出裁决。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-even-extract"
+      "before": "ffd59c375f32fb9847189ac6d494742aad1ccb7d4f4bc1bd58f1158ca366920d",
+      "after": "8b32c578b982a3238e7ffe5aaf8c386b6f24b80e0111ba39919d61758992fc40",
+      "owner": "Scene 根域采样",
+      "reason": "记录普通中段与作者晚读回的实绘、成本及候选撤回。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-middle-segment"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "09f9ee5e838c7364a5d57154bdefc29e656d94e5187b4635faedff29a59828aa",
-      "after": "1866e9c5e2cf012855f044433ead8987153eb0634a800834fbaa075fb4c1bb9e",
-      "owner": "Scene 终端泛光",
-      "reason": "记录两个作者实际吞吐、同提交终图和退出裁决。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-even-extract"
+      "before": "1866e9c5e2cf012855f044433ead8987153eb0634a800834fbaa075fb4c1bb9e",
+      "after": "21f5ed6d5f8309d836200e25bf57ac3793947f42f6c9deddee5745b305483e50",
+      "owner": "Scene 根域采样",
+      "reason": "记录普通中段与作者晚读回的实绘、成本及候选撤回。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-middle-segment"
     }
   ]
 }

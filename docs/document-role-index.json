@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d0a48a81c0697537937d98e5da051dcb85c86b2eb630615c87d14216a55c9082",
+        "sourceSHA256": "6057f4c73ab68442967f4b8916e1776a6b3d5349ba81173cf48da9b6bc5113c7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR 首级等面积试验、两部原作对照与撤回决定。",
+        "scope": "核对普通 MSAA 中段实绘、晚读回、种色开销与退出条件。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8423cb24d4b5d56340152b5436d6bd45297a8cfce8c7851a92ad56bbd6e1f995",
+        "sourceSHA256": "9a2fc09601728260c957b92fdb750d87297be8419a01652a6c777b0c67083ab8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR 首级等面积试验、两部原作对照与撤回决定。",
+        "scope": "核对普通 MSAA 中段实绘、晚读回、种色开销与退出条件。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
