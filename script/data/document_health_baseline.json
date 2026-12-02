@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 434700
+      "bytes": 435851
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 10025
+      "bytes": 9986
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "71217dc551716b51908d4e562680983ac6cd95cdef8fb70dab9353606049f506",
-      "after": "b076601523218a35dba40578a1d55b866ccc6c68879a1290043ce0d1ba22bafe",
-      "owner": "Scene particle runtime",
-      "reason": "保留真实缩时及独立尾迹耗时，避免重试已被否决的预热方向。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff"
+      "before": "b076601523218a35dba40578a1d55b866ccc6c68879a1290043ce0d1ba22bafe",
+      "after": "44644be2dab392186fa4b36f1a206cdb747685470819db35595c9e43b4acfc21",
+      "owner": "Scene audio spectrum",
+      "reason": "记录同源真实前景复测和分析时钟/分母的进入条件。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-current-recovery-346"
     },
     {
       "section": "bodies",
