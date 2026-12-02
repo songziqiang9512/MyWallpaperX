@@ -2,7 +2,6 @@ import Foundation
 
 nonisolated extension SceneParticleSimulator {
     func apply(
-        _ value: SceneParticleOperator,
         operatorIndex: Int,
         duration: Double, timing: SceneParticleFrameTiming, rate: Double,
         existingParticleIDUpperBound: UInt64 = .max,
@@ -25,7 +24,7 @@ nonisolated extension SceneParticleSimulator {
 #endif
             return
         }
-        switch value.kind {
+        switch definition.operators[operatorIndex].kind {
         case .movement:
             guard let plan = operatorExecutionPlans[operatorIndex].movement else {
 #if DEBUG
@@ -306,7 +305,7 @@ nonisolated extension SceneParticleSimulator {
 #endif
         case let .controlPointRadius(plan):
 #if DEBUG
-            if value.rawFlags != 0 {
+            if definition.operators[operatorIndex].rawFlags != 0 {
                 componentObservation?.record("operator", operatorIndex, "unknown", reason: "unmodeled-operator-flags", time: simulationTime)
             }
 #endif
@@ -318,7 +317,7 @@ nonisolated extension SceneParticleSimulator {
             )
         case .maintainControlPointDistance:
 #if DEBUG
-            if value.rawFlags != 0 {
+            if definition.operators[operatorIndex].rawFlags != 0 {
                 componentObservation?.record("operator", operatorIndex, "unknown", reason: "unmodeled-operator-flags", time: simulationTime)
             }
 #endif

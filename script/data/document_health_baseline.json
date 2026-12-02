@@ -157,8 +157,8 @@
       "bytes": 172229
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 449,
-      "bytes": 89784
+      "lines": 451,
+      "bytes": 90135
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 513,
@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 438267
+      "bytes": 439954
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9819
+      "bytes": 9955
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,11 +634,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "e4f454bd31adecae223dc4215c5d0fd458a7c267a699eab72bf2c95a28cc8298",
-      "after": "3be85a6cfcbdcbc7f2fca656627b3c56714f0fc001fbe30b82ef6f9bd3b8969c",
-      "owner": "Scene Particles",
-      "reason": "记录实例色曲线的参考选取、有效算子与已有热值更新边界。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#particle-color-change-tint"
+      "before": "3be85a6cfcbdcbc7f2fca656627b3c56714f0fc001fbe30b82ef6f9bd3b8969c",
+      "after": "07a107e889573f5d0ca23c4d0f5181b94ddd4b02f76af4581d087e0647d1b79d",
+      "owner": "Scene particles",
+      "reason": "记录算子下标分派的单一数据流与可执行验收。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#prewarm-work"
     },
     {
       "section": "bodies",
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "6cbb202408d4c0ce9ba3c9dec87df68c9f1d82b5a098d6d2fe20527a9f178ebf",
-      "after": "18b2923036a76f09c3e3a5ec4a36251c52b488fcf254929b4d1d8d75481d799a",
-      "owner": "Scene graph execution",
-      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#current-gpu-prefix-367"
+      "before": "18b2923036a76f09c3e3a5ec4a36251c52b488fcf254929b4d1d8d75481d799a",
+      "after": "880fc38417652d84f7da5a4ad17d7ea1138a2e3e2a6ebf8b0183e0ec6e083b42",
+      "owner": "Scene particles",
+      "reason": "记录作者输入性能对照、失败候选和独立作品的结果边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch"
     },
     {
       "section": "bodies",
@@ -760,10 +760,10 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "51aef12e23f556d769cd3f21c0448ea69777cf2962e7041b856645e0e1dfa79e",
-      "after": "3de583bbeffd4d9c2e19bdf23045c487b1593066e84c5068b822da2804296a7b",
-      "owner": "Scene graph execution",
-      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
+      "before": "3de583bbeffd4d9c2e19bdf23045c487b1593066e84c5068b822da2804296a7b",
+      "after": "6c2cfb28f826d1e2d6a59bfdb84d4fb8cb830054f77cda63c02478f3f2e78bac",
+      "owner": "Scene particles",
+      "reason": "记录作者输入性能对照、失败候选和独立作品的结果边界。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#performance"
     }
   ]
