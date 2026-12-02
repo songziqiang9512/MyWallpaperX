@@ -89,12 +89,7 @@ nonisolated struct SceneTextureSlotBinding {
     }
 
     private static func valid(_ candidate: SceneTextureCandidate) -> Bool {
-        valid(candidate.physicalSize)
-            && valid(candidate.mappedSize)
-            && candidate.mappedSize.width <= candidate.physicalSize.width
-            && candidate.mappedSize.height <= candidate.physicalSize.height
-            && candidate.physicalSize.width == CGFloat(candidate.texture.width)
-            && candidate.physicalSize.height == CGFloat(candidate.texture.height)
+        candidate.hasValidMappedGeometry
             && candidate.texture.textureType == .type2D
             && candidate.texture.sampleCount == 1
             && candidate.texture.mipmapLevelCount > 0
@@ -149,15 +144,6 @@ nonisolated struct SceneTextureSlotBinding {
         default:
             return false
         }
-    }
-
-    private static func valid(_ size: CGSize) -> Bool {
-        size.width.isFinite
-            && size.height.isFinite
-            && size.width > 0
-            && size.height > 0
-            && size.width.rounded() == size.width
-            && size.height.rounded() == size.height
     }
 
     private func near(_ lhs: SIMD2<Float>, _ rhs: SIMD2<Float>) -> Bool {

@@ -57,7 +57,9 @@ nonisolated enum SceneAutomaticTextureProjection {
         }
 
         func maximumCoverScale(forMappedSize mapped: CGSize) -> Double {
-            min(Double(mapped.width) / worldExtent.x, Double(mapped.height) / worldExtent.y)
+            // Cold selection rounds required coverage up to full texels.
+            min(Double(mapped.width.rounded(.down)) / worldExtent.x,
+                Double(mapped.height.rounded(.down)) / worldExtent.y)
         }
     }
 }

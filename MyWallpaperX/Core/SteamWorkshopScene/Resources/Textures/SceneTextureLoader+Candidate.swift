@@ -497,13 +497,12 @@ nonisolated extension SceneTextureLoader {
             let firstTail = container.mips[1]
             guard usesNativeBC,
                   mappedWidth > 0, mappedWidth <= base.width, mappedHeight > 0, mappedHeight <= base.height,
-                  mappedWidth.isMultiple(of: 2), mappedHeight.isMultiple(of: 2),
                   base.width == firstTail.width * 2, base.height == firstTail.height * 2
             else { return (0, .preservedPixels, nil) }
-            let mappedTail = SIMD2(mappedWidth / 2, mappedHeight / 2)
-            mappedMipSize = CGSize(width: mappedTail.x, height: mappedTail.y)
+            let mappedTail = CGSize(width: CGFloat(mappedWidth) / 2, height: CGFloat(mappedHeight) / 2)
+            mappedMipSize = mappedTail
             if case let .minimumExtent(minimum) = selection,
-               mappedTail.x < minimum.x || mappedTail.y < minimum.y {
+               mappedTail.width < CGFloat(minimum.x) || mappedTail.height < CGFloat(minimum.y) {
                 return (0, .projection, nil)
             }
         }

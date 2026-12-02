@@ -135,7 +135,7 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
                     var edgeBlock = block
                     edgeBlock.replaceSubrange((block.count - 8)..<(block.count - 4), with: [0, 0xf8, 0, 0xf8])
                     for blockIndex in 0..<blocks {
-                        let isHiddenEdge = index == 1 && mappedWidth == 4094
+                        let isHiddenEdge = index == 1 && (mappedWidth == 4094 || mappedWidth == 4093)
                             && blockIndex % blocksPerRow == blocksPerRow - 1
                         bytes.append(isHiddenEdge ? edgeBlock : block)
                     }
@@ -169,6 +169,16 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
             let oddWidth = try candidate(open("odd-width", fixture(mappedWidth: 4097)), performanceSelection)
             let oddHeight = try candidate(open("odd-height", fixture(mappedWidth: 4094, mappedHeight: 13)),
                 performanceSelection)
+            let oddSource = try open("fractional-crop", fixture(mappedWidth: 4093, mappedHeight: 13))
+            let oddFull = try candidate(oddSource, nil)
+            let oddAuto = try candidate(oddSource, .minimumExtent(SIMD2(2046, 6)))
+            let oddPublication = SceneTextureProviderPublication(
+                requestIdentity: .layerSource(1), candidate: oddAuto, contentGeneration: 1)
+            let oddTooWide = try candidate(oddSource, .minimumExtent(SIMD2(2047, 6)))
+            let oddTooTall = try candidate(oddSource, .minimumExtent(SIMD2(2046, 7)))
+            let physicalOdd = try candidate(open("non-halving-physical", fixture(
+                mappedWidth: 4093, mappedHeight: 13,
+                mipSizes: [(4099, 14), (2049, 7), (1024, 3), (512, 1)])), performanceSelection)
             let exactSource = try open("padded-exact", fixture(mappedWidth: 4094, mappedHeight: 12))
             let exactTail = try candidate(exactSource, performanceSelection)
             let exactFull = try candidate(exactSource, nil)
@@ -187,6 +197,11 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
             let sourceEdge = try readback.sample(exactFull.texture, uv: originalUV, mip: 1)
             let tailEdge = try readback.sample(exactTail.texture, uv: tailUV)
             let hiddenTail = try readback.sample(exactTail.texture, uv: logicalEdge)
+            let oddScale = oddAuto.axisAlignedMappedUVScale(expectedPurpose: .straightAlbedo)
+            let oddEdge = logicalEdge * (oddScale ?? .zero)
+            let oddFullEdge = try readback.sample(oddFull.texture, uv: oddEdge, mip: 1, linear: true)
+            let oddTailEdge = try readback.sample(oddAuto.texture, uv: oddEdge, linear: true)
+            let oddHiddenEdge = try readback.sample(oddAuto.texture, uv: logicalEdge, linear: true)
             let renamed = try candidate(open("renamed", fixture()), autoSelection)
             let malformed = try open("malformed", fixture(corruptPrefix: true))
             let rejected = try loader.loadCandidate(from: malformed, purpose: .straightAlbedo,
@@ -219,6 +234,18 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
                 "paddedBases": [exactFull, exactTail, exactAuto, exactMask, oddWidth, oddHeight, exactRenamed,
                     tooWideForMappedMip, tooTallForMappedMip].map(\.authoredBaseMip),
                 "paddedMappedSize": [Int(exactTail.mappedSize.width), Int(exactTail.mappedSize.height)],
+                "fractionalCrop": oddAuto.authoredBaseMip == 1
+                    && oddAuto.mappedSize == CGSize(width: 2046.5, height: 6.5)
+                    && oddAuto.originalMappedSize == oddFull.mappedSize && oddAuto.uvTransform == oddFull.uvTransform
+                    && oddScale == oddFull.axisAlignedMappedUVScale(expectedPurpose: .straightAlbedo)
+                    && SceneTextureSlotBinding(slotIndex: 0, candidate: oddAuto)?.physicalMappedResolution
+                       == SIMD4<Float>(2049, 7, 2046.5, 6.5)
+                    && oddPublication.isComplete
+                    && oddScale != nil && oddFullEdge == oddTailEdge && oddHiddenEdge != oddTailEdge
+                    && oddAuto.texture.allocatedSize < oddFull.texture.allocatedSize
+                    && oddTooWide.ordinaryMipReason == .projection && oddTooTall.ordinaryMipReason == .projection
+                    && oddTooWide.texture === oddFull.texture && oddTooTall.texture === oddFull.texture
+                    && physicalOdd.authoredBaseMip == 0 && physicalOdd.ordinaryMipReason == .preservedPixels,
                 "paddedKeepsMapping": exactTail.uvTransform == exactFull.uvTransform
                     && exactTail.originalMappedSize == exactFull.mappedSize
                     && exactRenamed.uvTransform == exactTail.uvTransform && exactTail.content == exactFull.content,
@@ -648,15 +675,15 @@ class SceneBCPreservedUploadTests(unittest.TestCase):
         self.assertEqual(set(self.result["authoredTails"]), {"4", "6", "7"})
         for fmt, result in self.result["authoredTails"].items():
             with self.subTest(format=fmt):
-                self.assertEqual(result["bases"], [0, 2, 1, 0, 0, 2])
+                self.assertEqual(result["bases"], [0, 2, 1, 0, 1, 2])
                 self.assertEqual(result["sizes"], [[4098, 14], [1024, 3], [2049, 7]])
                 self.assertEqual(result["levels"], [4, 2, 3])
-                self.assertEqual(result["paddedBases"], [0, 1, 1, 0, 0, 0, 1, 0, 0])
+                self.assertEqual(result["paddedBases"], [0, 1, 1, 0, 1, 1, 1, 0, 0])
                 self.assertEqual(result["paddedMappedSize"], [2047, 6])
                 for key in ("nativeFormat", "straightAlpha", "sampledLevelsMatch", "baseRanges",
                             "memoryReduces", "cacheKeepsBase", "invalidPrefixRejected",
                             "paddedKeepsMapping", "paddedPhysicalSavings", "paddedKeepsMappedEdge",
-                            "paddedCacheKeepsBase"):
+                            "paddedCacheKeepsBase", "fractionalCrop"):
                     self.assertTrue(result[key], result)
 
     def test_cropped_color_decodes_only_used_levels_and_preserves_data_chains(self) -> None:

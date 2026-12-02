@@ -238,6 +238,16 @@ nonisolated struct SceneTextureCandidate {
 
     var pixelFormat: MTLPixelFormat { texture.pixelFormat }
 
+    var hasValidMappedGeometry: Bool {
+        let width = mappedSize.width, height = mappedSize.height
+        return physicalSize.width == CGFloat(texture.width)
+            && physicalSize.height == CGFloat(texture.height)
+            && width > 0 && width <= physicalSize.width
+            && height > 0 && height <= physicalSize.height
+            && ((purpose == .straightAlbedo && authoredBaseMip > 0)
+                || (width.rounded() == width && height.rounded() == height))
+    }
+
     /// Rectangular source producers retain their positive, axis-aligned domain;
     /// shader-owned sampling consumes the candidate's complete UV instead.
     func axisAlignedSourceUVTransform() -> SceneTextureUVTransform? {
@@ -261,12 +271,7 @@ nonisolated struct SceneTextureCandidate {
         expectedPurpose: SceneTextureLoadPurpose
     ) -> SIMD2<Float>? {
         guard purpose == expectedPurpose,
-              valid(physicalSize),
-              valid(mappedSize),
-              mappedSize.width <= physicalSize.width,
-              mappedSize.height <= physicalSize.height,
-              Int(physicalSize.width.rounded()) == texture.width,
-              Int(physicalSize.height.rounded()) == texture.height else {
+              hasValidMappedGeometry else {
             return nil
         }
         let expected = SIMD2<Float>(
@@ -298,15 +303,6 @@ nonisolated struct SceneTextureCandidate {
             + " sampling=\(sampling.filter.rawValue)/\(sampling.addressMode.rawValue)"
             + " pixelFormat=\(pixelFormat.rawValue)"
             + " authoredFormat=\(authoredFormat.map { String($0.rawValue) } ?? "none")"
-    }
-
-    private func valid(_ size: CGSize) -> Bool {
-        size.width.isFinite
-            && size.height.isFinite
-            && size.width > 0
-            && size.height > 0
-            && size.width.rounded() == size.width
-            && size.height.rounded() == size.height
     }
 
     private func finite(_ value: SIMD2<Float>) -> Bool {

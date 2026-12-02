@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6257c695a11ebd18e19333ab352c1e3975e5ceefdb868dc4b2c4930efe550d9b",
+        "sourceSHA256": "9e1b4043a832a4ea6ae90586c1eccce8265b799a022c31e5d490c89018afa8c3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核画质消费者和 HDR 泛光变级的实际源码入口。",
+        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e653b583297d9fec7413f299f9e899b02621c062d6b74179e67270c1eddbfee3",
+        "sourceSHA256": "6ae2f1152abe65c37df7fb99dec27d37e7f2c604d5289969e9c60676d99df56a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核后处理选项与作者泛光调整的有效工作域和附件合同。",
+        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "320aba2221fd7b9b345ca5b676491348f21d06b31163ddc56804374d260e68a5",
+        "sourceSHA256": "a36a23e89692e5e952a54274c71712c0d469c90b3d17d02588cb4de4f6d5e976",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 Scene 画质执行设计及 HDR 泛光级数变化的附件复用入口。",
+        "scope": "核 Scene HDR 泛光变级和原生 BC 半 texel 有效裁切。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cb786603b6682385555a2733148e829668d6eb9a4424310d3a54a6adb33e59c8",
+        "sourceSHA256": "4d98d1a753385b5e5bde269aadb55cda44155741203c907e0f4b7453723dbc81",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核同窗 HDR 泛光变级的原作、分配、完成终图及证据。",
-        "limitations": "短窗仅证明真实附件分配与渲染，稳态性能和混合屏未复验。"
+        "scope": "核 HDR 泛光变级与三部原作 BC 有效裁切、换级和终图。",
+        "limitations": "实际附件与源纹理分配。整场驻留、功耗和物理混合屏未复验。"
       }
     },
     {
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e4655793eff7fa4bcd2cf4c45bbfe4946df1d4d7fc576c59bb31e14e64bc4f2b",
+        "sourceSHA256": "e792653b64b6d984bcf8d24a0842fdad5c6b924556a58178c1001c6d00600ba0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 HDR 泛光附件的角色、复用、预算失败与 Surface 退役。",
+        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },

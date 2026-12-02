@@ -32,6 +32,10 @@ enum Harness {
         let coverage = source.maximumCoverScale(forMappedSize: CGSize(width: 3264, height: 2210))
         precondition(cover < coverage)
         precondition(coverage == 0.5)
+        let fractionalCoverage = source.maximumCoverScale(forMappedSize: CGSize(width: 3264.5, height: 2210.5))
+        precondition(fractionalCoverage == coverage)
+        precondition(SceneAutomaticTextureProjection.minimumExtent(worldExtent: world, coverScale: 3264.25 / 6528)!
+            == SIMD2(3265, 2211))
         let larger = 3265.0 / 6528
         precondition(larger > coverage)
         let grown = SceneAutomaticTextureProjection.minimumExtent(worldExtent: world, coverScale: larger)!
