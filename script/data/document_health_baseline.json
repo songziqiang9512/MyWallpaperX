@@ -157,8 +157,8 @@
       "bytes": 172229
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 434,
-      "bytes": 83911
+      "lines": 436,
+      "bytes": 84644
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 500,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 66,
-      "bytes": 9455
+      "bytes": 9538
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,8 +634,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "49bd40e38c1e1d537f6f6d00c3dda58a8952dbb48cebe4958f1e40d9cc108f5f",
-      "after": "795757c6c7feac3048aaddaca726260e64269da41e604c9f45edfdbe47e3210e",
+      "before": "795757c6c7feac3048aaddaca726260e64269da41e604c9f45edfdbe47e3210e",
+      "after": "bc3eefd745dde5c545f02c8eb092c21b5edddba443f517f45c360d3c3c7007a0",
       "owner": "Scene open breakpoints",
       "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
@@ -643,11 +643,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "97a4793099679cbaa2e9db1c2299425107e314ed9746e6a55c78d7088be6cf04",
-      "after": "d209a812289d23bef5fb12aafac8274ecdc5a60c1cd1d35e7b69ac39bdd542e2",
-      "owner": "wallpaper-quality",
-      "reason": "登记普通粒子共用原生主色和相机深度的设计及实际画面、运行范围。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-particle"
+      "before": "d209a812289d23bef5fb12aafac8274ecdc5a60c1cd1d35e7b69ac39bdd542e2",
+      "after": "0ac75059e1b26f5127d536f993458f2fc213e8da4c33d89fb4a2a51851debbee",
+      "owner": "Scene particle execution",
+      "reason": "核实初始化序列退出实际复制及真实样本的验证范围。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#initializer-execution"
     },
     {
       "section": "bodies",

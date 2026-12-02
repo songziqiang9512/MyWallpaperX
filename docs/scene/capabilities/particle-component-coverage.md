@@ -65,7 +65,9 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 
 真正不可用的 HSV/list、Turbulent、Offset、Around/Between payload 仍保原 case、ordinal 和原诊断：HSV/list nil 只 attempted；Turbulent/Offset 即使 nil 仍 unknown，Turbulent nil 保 helper 的普通零/strict NaN；Around/Between nil 只局部 break，已具计划但本次 CP 不可用时 strict 才拒当前出生。事件继承只准备 operation，本次 parent context、audio、位置和时间继续由原 live 消费者供给。不得借本批前移随机区间减法、消耗或省略 RNG、改变 pow/乘加顺序、浮点环境、writer 顺序、快照和后继 live 状态。
 
-验收先以当前优化机器码和采样确认实际复制，再用同输入交错对照否证收益；无可分辨收益就退回候选并重排。保完整粒子/RNG/emitter/归一寿命摘要、不可用组件和 strict 反例、显式事务与预热后 live 接力，另做实际作者和独立样本运行。单次 profiled 时长不作无采样基线，CPU harness 不外推 App Ready、GPU、能耗或全库收益。
+出生分派用原计划数组的下标与当前元素，保留作者顺序、实例覆盖以及同一诊断序号。优化 arm64 机器码退出整枚举复制调用 2 处及销毁调用 1 处。3808922316 的层 1333 缩时 ABBA 单根预热 CPU 中位数 2.972→2.797 秒，完整时长单对为 31.903→30.733 秒。独立 3337494481 的 RopeTrail 相邻预热差异落于噪声内。两原定义的六点完整粒子、RNG、emitter 及历史摘要一致。签名优化 Debug `fec4e857…ca53` 上，两原包分别在约 39.44／18.72 秒进入 Ready，720×468 终帧完成且 GPU 排空。普通 Debug 在测试时限内未进入 Ready，优化 App 的呈现计数门仍缺证据，以上不构成整 App 启动提速或实呈帧率对比。收据归 `.artifacts/tmp/scene-initializer-index-ab-20261202`。
+
+验收先以当前优化机器码和采样确认实际复制，再用同输入交错对照检验收益。保粒子完整状态、不可用组件和 strict 反例、显式事务与预热后 live 接力，另做实际作者和独立样本运行。单根 CPU 核对范围到初始化热路径，整 App 首帧、GPU 与能耗沿各自证据。
 
 验收核完整真实状态/RNG/事件/历史与 live handoff、多 Surface 独占、取消释放、真实初始画面和候选准备期间旧 Scene 输出。[运行证据](runtime-evidence-current.md)拥有当前结果；[官方 General 资料](../development/source-index.md#官方作者资料)按秒描述编辑器系统 Start Time，未直接定义 raw JSON 换算、内部步长/上限或隐藏创建策略。standalone 成本、直接 DEBUG Host 与物理多屏、daemon IPC、官方完整语义和逐帧流畅度分别设证明上限。
 
