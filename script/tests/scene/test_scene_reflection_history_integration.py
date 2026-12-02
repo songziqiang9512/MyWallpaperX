@@ -736,6 +736,51 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                 entries["scene.json"] = json.dumps(scene, sort_keys=True).encode()
                 self.run_model_reflection_quality_pair(entries, source_binding=binding)
 
+    def test_lit_source_keeps_ambient_before_resized_reflection_history(self):
+        entries = fixture_entries(1)
+        scene = json.loads(entries["scene.json"])
+        scene["general"]["ambientcolor"] = "0 0 1"
+        entries["scene.json"] = json.dumps(scene).encode()
+        material = json.loads(entries["materials/receiver.json"])
+        material["passes"][0] = {
+            "shader": "lit_source_history", "textures": ["materials/albedo.png"],
+            "combos": {"LIGHTING": 1, "REFLECTION": 1}, "blending": "translucent",
+            "depthtest": "disabled", "depthwrite": "disabled", "cullmode": "nocull",
+        }
+        entries["materials/receiver.json"] = json.dumps(material).encode()
+        entries["materials/albedo.png"] = rgba_png((255, 255, 255))
+        entries["shaders/lit_source_history.vert"] = b"""attribute vec3 a_Position;
+attribute vec2 a_TexCoord;
+varying vec2 v_TexCoord;
+void main() { gl_Position = vec4(a_Position, 1.0); v_TexCoord = a_TexCoord; }
+"""
+        entries["shaders/lit_source_history.frag"] = b"""// [COMBO] {"combo":"LIGHTING","default":0}
+// [COMBO] {"combo":"REFLECTION","default":0}
+varying vec2 v_TexCoord;
+uniform vec4 g_Color4;
+uniform sampler2D g_Texture0; // {"label":"ui_editor_properties_albedo"}
+uniform vec3 g_LightAmbientColor;
+#if REFLECTION
+uniform sampler2D g_Texture3; // {"hidden":true,"default":"_rt_MipMappedFrameBuffer"}
+#endif
+void main() {
+    vec4 color = texSample2D(g_Texture0, v_TexCoord) * g_Color4;
+    color.rgb *= g_LightAmbientColor;
+#if REFLECTION
+    color.rgb += vec3(texSample2DLod(g_Texture3, vec2(0.875, 0.5), 0.0).r, 0.0, 0.0);
+#endif
+    gl_FragColor = color;
+}
+"""
+        result = self.run_case(1, capture=True, entries=entries, name="lit-source-resized-history",
+            initial_snapshot="scene-resize-00-window.png", extra_arguments=(
+                "--mwx-debug-scene-start-paused", "--mwx-debug-scene-resize-sequence", "2:0.8",
+                "--mwx-debug-scene-after-snapshot-delay", "4", "-mwx.playback.quality",
+                "{ sceneReflectionQuality = enabled; }"))
+        pixels = result["pixels"]
+        self.assert_pixel(pixels["scene-resize-00-window.png"]["receiver"], [0, 0, 255])
+        self.assert_pixel(pixels["scene-after-window.png"]["receiver"], [255, 0, 255])
+
 
     def test_transparent_source_binds_layer_color_before_direct_and_local_composition(self):
         from script.tests.scene.test_scene_authored_environment_integration import fixture_entries as author_environment

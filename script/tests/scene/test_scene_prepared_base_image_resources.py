@@ -81,7 +81,8 @@ class ScenePreparedBaseImageResourceTests(unittest.TestCase):
              str(SCENE / "Format/SceneJSONValue.swift"),
              str(SCENE / "Resources/Assets/SceneModelResourceIdentity.swift"),
              str(SCENE / "Compilation/Material/ScenePreparedImageMaterialCatalog.swift"),
-             str(FIXTURE), str(TEXTURE_BOUNDARIES), str(PARTICLE_INPUTS), str(atlas),
+             str(FIXTURE), str(FIXTURE.with_name("ScenePreparedSourceMaterialChecks.swift")),
+             str(TEXTURE_BOUNDARIES), str(PARTICLE_INPUTS), str(atlas),
              str(SCENE / "../PlaybackControl/PlaybackPerformanceProfile.swift"), "-framework", "Metal", "-module-cache-path",
              str(workspace / "modules"), "-o", str(binary)],
             capture_output=True, text=True, timeout=120,
@@ -385,6 +386,20 @@ class ScenePreparedBaseImageResourceTests(unittest.TestCase):
         self.assertEqual(case["warmupPlanCount"], 2)
         self.assertEqual(case["reasons"], [])
         self.assertEqual(self.facts["sourceInactive"]["declaredDynamicTargets"], [])
+
+    def test_lit_source_selects_prepared_fallback_only_for_unavailable_environment(self) -> None:
+        accepted = self.facts["sourceFallback"]
+        self.assertEqual(accepted["selections"], ["primary", "withoutEnvironment", "primary", "primary", "primary"])
+        self.assertEqual(accepted["declaredDynamicTargets"], ["declaredInactive", "declaredLive"])
+        self.assertTrue(accepted["requiresSceneEnvironment"])
+        self.assertEqual(accepted["warmupCalls"], 2)
+        for name in ("sourceFallbackStillReadsEnvironment", "sourceFallbackChangesDomain",
+                     "sourceFallbackChangesLightingFields"):
+            with self.subTest(name=name):
+                rejected = self.facts[name]
+                self.assertEqual(rejected["selections"], ["primary"] * 5)
+                self.assertEqual(rejected["declaredDynamicTargets"], ["declaredLive"])
+                self.assertEqual(rejected["warmupCalls"], 1)
 
     def test_source_domain_selection_preserves_envelope_and_pipeline_rejections(self) -> None:
         reasons = {

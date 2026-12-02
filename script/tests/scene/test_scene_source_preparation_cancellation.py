@@ -604,7 +604,54 @@ uniform sampler2D g_Texture0; // {"material":"albedo"}
 uniform sampler2D g_Texture3;
 void main() { gl_FragColor = texSample2D(g_Texture0, vec2(0.5)) * texSample2D(g_Texture3, vec2(0.5)); }
 """)
-            (catalog_root / "scene.json").write_text(json.dumps({"objects": objects}))
+            for layer_id, combos in ((405, {"LIGHTING": 1}),
+                                     (406, {"LIGHTING": 0, "REFLECTION": 1}),
+                                     (407, {"LIGHTING": 1, "KEEP_ENVIRONMENT": 1}),
+                                     (408, {"LIGHTING": 1, "ALTERNATE_ASSET": 1})):
+                model, material = f"models/lit-{layer_id}.json", f"materials/lit-{layer_id}.json"
+                objects.append({"id": layer_id, "image": model, "size": "16 16"})
+                (catalog_root / model).write_text(json.dumps({"material": material}))
+                (catalog_root / material).write_text(json.dumps({"passes": [{
+                    "shader": "catalog/lit", "combos": combos, "blending": "normal", "cullmode": "nocull",
+                    "textures": ["materials/catalog-source.png", "materials/alternate-only.png" if layer_id == 408
+                                 else "materials/shared-light.png"],
+                }]}))
+            (catalog_root / "materials/shared-light.png").write_bytes(parts.png([128, 64, 32, 255]))
+            (catalog_root / "shaders/catalog/lit.vert").write_text("void main() { gl_Position = vec4(0.0); }")
+            (catalog_root / "shaders/catalog/reflection.glsl").write_text(
+                '// [COMBO] {"combo":"REFLECTION","default":1}\n')
+            (catalog_root / "shaders/catalog/lit.frag").write_text("""
+// [COMBO] {"combo":"LIGHTING","default":0}
+#include "reflection.glsl"
+// [COMBO] {"combo":"KEEP_ENVIRONMENT","default":0}
+// [COMBO] {"combo":"ALTERNATE_ASSET","default":0}
+uniform sampler2D g_Texture0; // {"material":"albedo"}
+#if LIGHTING
+uniform vec3 g_LightAmbientColor;
+#endif
+#if REFLECTION || KEEP_ENVIRONMENT
+uniform sampler2D g_Texture3; // {"hidden":true,"default":"_rt_MipMappedFrameBuffer"}
+#endif
+#if !ALTERNATE_ASSET || !REFLECTION
+uniform sampler2D g_Texture1; // {"material":"albedo"}
+#endif
+void main() {
+    vec4 base = texSample2D(g_Texture0, vec2(0.5));
+#if LIGHTING
+    base.rgb *= g_LightAmbientColor;
+#endif
+#if REFLECTION || KEEP_ENVIRONMENT
+    base.rgb += texSample2D(g_Texture3, vec2(0.5)).rgb;
+#endif
+#if !ALTERNATE_ASSET || !REFLECTION
+    base.rgb *= texSample2D(g_Texture1, vec2(0.5)).rgb;
+#endif
+    gl_FragColor = base;
+}
+""")
+            (catalog_root / "scene.json").write_text(json.dumps({"objects": objects, "general": {
+                "orthogonalprojection": {"width": 128, "height": 96}, "lightconfig": {"point": 2, "spot": 1},
+            }}))
             support = parts.builder_support().split("@main enum PartsDependencies", 1)[0]
             catalog_sources, catalog_harness = catalog_preparation_inputs()
             sources = list(dict.fromkeys([*parts.builder.SWIFT_SOURCES, *parts.reader.SWIFT_SOURCES,

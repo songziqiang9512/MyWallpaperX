@@ -42,7 +42,7 @@ extension SceneResolvedMaterialRuntimeBridge {
         let bindFrame: (SceneResolvedMaterialFinalizationInput)
             -> Result<SceneResolvedMaterialProgram, SceneResolvedMaterialFailure>
         let pixelFormat: MTLPixelFormat
-        enum OutputDomain {
+        enum OutputDomain: Equatable {
             case sampledAsset(SceneAssetTextureIdentity)
             case baseImage
             case capturedMain

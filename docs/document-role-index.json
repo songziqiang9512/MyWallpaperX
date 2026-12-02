@@ -141,13 +141,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c290cac794516b8bc33ab30dfa01f747c39ea45fb49dcf7777fa71590c3e3a5",
+        "sourceSHA256": "48774c1be37c76533add081a8ae070c638afd99a2defcb72cb90b7f125d8d842",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 Scene 反射分配与环境级数的源码导航。",
-        "limitations": "核对合同与导航。终图和性能范围见现役工作卡。"
+        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
+        "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
     {
@@ -189,13 +189,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8d8c7c808d953efcc9e41b82c7a50a5ffbc3fdb8dc2aec5c0cf72613bb4f6bea",
+        "sourceSHA256": "d38486746a3798d6247e1c740958284b7c8fcb9126c1cf5570c12a1c7a936933",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 Scene 反射短链实际绑定和关档黑源的执行合同。",
-        "limitations": "核对合同与导航。终图和性能范围见现役工作卡。"
+        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
+        "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
     {
@@ -375,13 +375,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "03ba159f71cf290b57b86f018e389117ba7bfca523773a827b59ca8477a07586",
+        "sourceSHA256": "e46da9c9ded3e7721e8b1f4ccad44c8c369573c5f46bc168d611a98477530220",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核作者受光、CASTU 与槽 0 直色准入设计。",
-        "limitations": "官版探针覆盖字段与槽数。Mac 实绘及性能须在产品验收记录。"
+        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
+        "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
     {
@@ -389,13 +389,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "完成各引擎画质纵向链、实际退役与验收，稳定规则交现有合同后撤除工作卡。",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "59faf2d8c6b3bf78d87f788ca75b3f467fbe5a9b9fd1e364c0b082710eda3d74",
+        "sourceSHA256": "581f13260cb52c04fd10025a719b4a2c2f5dd3f908fbacea0ac85d43c676a7a1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核作者直照两原作实绘、空槽／显隐／切档反例与收据。",
-        "limitations": "本收据核导航和记录出处。稳态性能及全库画面未复验。"
+        "scope": "核受光源材质等待反射历史的实际终图、作者样本边界与收据。",
+        "limitations": "物理预约失败、稳态资源开销和多屏未复验。"
       }
     },
     {
@@ -890,13 +890,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c00bd1293df77f0ff85bf22252912f765b8747c1bef5cc33ad4c0c272a9eda4a",
+        "sourceSHA256": "e440d9c752fd9a023da34d54548e572f15ea46cf5ec5225b8d1ad207bb6890d2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核源材质直照与槽 0 颜色角色合同。",
-        "limitations": "核对合同与导航。终图和性能范围见现役工作卡。"
+        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
+        "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
     {

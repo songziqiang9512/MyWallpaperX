@@ -100,10 +100,27 @@ extension CancellationProbe {
                 && failure.boundedDetails == ["source-material-provider-unsupported"]
         } else { checks["catalogOrdinarySourceRejectsSameFrameMainColor"] = false }
         let sourceAsset = SceneAssetTextureIdentity(virtualPath: "materials/catalog-source.png", purpose: .straightAlbedo)!
-        checks["catalogOrdinarySourceOnlyDemandsItsAsset"] = plain.assetDemandOwners == [sourceAsset: .independent]
+        let sharedLight = SceneAssetTextureIdentity(virtualPath: "materials/shared-light.png", purpose: .straightAlbedo)!
+        checks["catalogSourceOnlyDemandsPrimaryAssets"] = plain.assetDemandOwners
+            == [sourceAsset: .independent, sharedLight: .independent]
             && plain.userPropertyDemands.isEmpty && plain.systemProviderDemands.isEmpty
             && plain.resourceDemandIssues.isEmpty
-            && plain.sourceMaterialCandidateConsumerLayerIDs(in: descriptor) == [403]
+            && plain.sourceMaterialCandidateConsumerLayerIDs(in: descriptor) == [403, 405, 406, 407, 408]
+        if case let .template(primary, .success)? = plain.sourceMaterialEntries[405]?.entry,
+           let alternate = plain.sourceMaterialEntries[405]?.withoutEnvironment,
+           case .success = alternate.textureFormatSlots {
+            checks["catalogLitEnvironmentSourcePreparesAuthorOffVariant"] = primary.comboValues["REFLECTION"] == nil
+                && alternate.template.comboValues == primary.comboValues.merging(["REFLECTION": 0]) { _, new in new }
+                && alternate.template.sourceLighting?.pointCount == 2
+                && alternate.template.sourceLighting?.spotCount == 1
+                && alternate.template.textureSlots == primary.textureSlots
+                && alternate.template.renderState == primary.renderState
+                && alternate.template.diagnosticProvenance == primary.diagnosticProvenance
+        } else { checks["catalogLitEnvironmentSourcePreparesAuthorOffVariant"] = false }
+        checks["catalogKeepsPrimaryWhenAlternateIsUnavailable"] = [403, 406, 407, 408].allSatisfy { id in
+            guard case .template? = plain.sourceMaterialEntries[id]?.entry else { return false }
+            return plain.sourceMaterialEntries[id]?.withoutEnvironment == nil
+        }
         let prefix = observed.prefix
         // The callback contract checks batch start, candidates and resolved
         // material records before workers enter. This fixture counts entry

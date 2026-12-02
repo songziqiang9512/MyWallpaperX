@@ -36,11 +36,17 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     }
 
     struct SourceMaterialEntry {
+        struct WithoutEnvironment {
+            let template: Template
+            let textureFormatSlots: Result<Set<Int>, Failure>
+            let formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler]
+        }
         let key: SourceMaterialKey
         let entry: Entry
         var sharedModelPath: String? = nil
         var capturesMainTarget: Bool = false
         var formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler] = [:]
+        var withoutEnvironment: WithoutEnvironment? = nil
     }
 
     enum Entry {
@@ -555,19 +561,15 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                     result[layer.id] = reject("provider-unsupported"); continue
                 }
                 try cancellationCheck?()
-                let formatRequirements: Result<SceneResolvedMaterialShaderSchema.TextureFormatRequirements, Failure>?
+                var formatRequirements: Result<SceneResolvedMaterialShaderSchema.TextureFormatRequirements, Failure>?
                 if template.bindsImageLayerColor {
                     let graph = template.shaderContract.sourceGraphCacheSHA256
-                    let requirements = formatRequirementsByGraph[graph]
+                    formatRequirements = formatRequirementsByGraph[graph]
                         ?? SceneResolvedMaterialShaderSchema.textureFormatRequirements(in: template)
-                    formatRequirementsByGraph[graph] = requirements
-                    formatRequirements = requirements
-                } else {
-                    formatRequirements = nil
+                    formatRequirementsByGraph[graph] = formatRequirements
                 }
-                var sourceFormats: [Int: SceneResolvedMaterialShaderSchema.SourceFormatFact] = [:]
-                if let requirements = try? formatRequirements?.get() {
-                    sourceFormats = SceneResolvedMaterialShaderSchema.sourceFormatFacts(
+                let sourceFormats = (try? formatRequirements?.get()).map { requirements in
+                    SceneResolvedMaterialShaderSchema.sourceFormatFacts(
                         template, requirements: requirements) { path in
                             if let captureSourceFormat, probedFormatAssets.insert(path).inserted {
                                 formatCaptures[path] = captureSourceFormat(path)
@@ -576,13 +578,36 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                                 SceneShaderTextureFormat(rawValue: $0.rawFormat)
                             }
                         }
+                } ?? [:]
+                var sourceAssets: Set<SceneAssetTextureIdentity> = []
+                var sourceProperties: Set<SceneUserPropertyTextureIdentity> = []
+                var sourceProviders: Set<SystemProviderDemand> = []
+                var sourceIssues: Set<ResourceDemandIssue> = []
+                func collect(_ template: Template) throws -> ResourceDemands {
+                    try cancellationCheck?()
+                    return collectResourceDemands(template, owner: .sourceMaterial(key),
+                        implicitFramebufferIdentity: nil, demands: &sourceAssets,
+                        userDemands: &sourceProperties, systemDemands: &sourceProviders,
+                        issues: &sourceIssues, analyses: analyses, formatSlots: formatRequirements?.map(\.slots),
+                        sourceFormats: sourceFormats)
                 }
-                try cancellationCheck?()
-                let demand = collectResourceDemands(template, owner: .sourceMaterial(key),
-                    implicitFramebufferIdentity: nil, demands: &demands,
-                    userDemands: &userDemands, systemDemands: &systemDemands,
-                    issues: &issues, analyses: analyses, formatSlots: formatRequirements?.map(\.slots),
-                    sourceFormats: sourceFormats)
+                let demand = try collect(template)
+                demands.formUnion(sourceAssets)
+                userDemands.formUnion(sourceProperties)
+                systemDemands.formUnion(sourceProviders)
+                issues.formUnion(sourceIssues)
+                var withoutEnvironment: SourceMaterialEntry.WithoutEnvironment?
+                if demand.readsSceneEnvironment == true, let fallback = template.sourceWithoutReflection {
+                    let primaryCounts = (sourceAssets.count, sourceProperties.count, sourceProviders.count)
+                    let fallbackDemand = try collect(fallback)
+                    // These sets only grow during analysis. The alternate may use
+                    // resources already requested for this source's primary path.
+                    if fallbackDemand.readsSceneEnvironment == false,
+                       primaryCounts == (sourceAssets.count, sourceProperties.count, sourceProviders.count) {
+                        withoutEnvironment = .init(template: fallback, textureFormatSlots: fallbackDemand.formats,
+                            formatSeedSamplers: fallbackDemand.formatSeedSamplers)
+                    }
+                }
                 let entry: Entry = if template.bindsImageLayerColor, case let .failure(failure) = demand.formats {
                     .failure(failure)
                 } else {
@@ -590,7 +615,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 }
                 result[layer.id] = .init(key: key, entry: entry,
                     sharedModelPath: proof.map { normalized($0.modelPath) },
-                    capturesMainTarget: capturesMainTarget, formatSeedSamplers: demand.formatSeedSamplers)
+                    capturesMainTarget: capturesMainTarget, formatSeedSamplers: demand.formatSeedSamplers,
+                    withoutEnvironment: withoutEnvironment)
             }
         }
         return result
@@ -676,6 +702,11 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             cullMode: .noCull, alphaWriting: raw.alphaWriting == nil ? .unspecified : .enabled)
     }
 
+    private typealias ResourceDemands = (
+        formats: Result<Set<Int>, Failure>, formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler],
+        readsSceneEnvironment: Bool?
+    )
+
     private static func collectResourceDemands(
         _ template: Template,
         owner: DemandOwner,
@@ -687,7 +718,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         analyses: ResourceDemandAnalysisCache,
         formatSlots knownFormatSlots: Result<Set<Int>, Failure>? = nil,
         sourceFormats: [Int: SceneResolvedMaterialShaderSchema.SourceFormatFact] = [:]
-    ) -> (formats: Result<Set<Int>, Failure>, formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler]) {
+    ) -> ResourceDemands {
         let analysisKey = SceneMaterialDemandAnalysisPersistentCache
             .ResourceDemandAnalysisKey(
             template: template,
@@ -748,7 +779,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         case let .failed(errorDescription, formatSlots):
             if template.bindsImageLayerColor {
                 let failure = Failure(phase: .preparation, code: .shaderPreparationFailed, details: [errorDescription])
-                return (formatSlots.flatMap { _ in .failure(failure) }, [:])
+                return (formatSlots.flatMap { _ in .failure(failure) }, [:], nil)
             }
 #if DEBUG
             print(
@@ -769,16 +800,17 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                     )
                 }
             }
-            return (formatSlots, [:])
+            return (formatSlots, [:], nil)
         }
-        if template.bindsImageLayerColor, template.sourceLighting == nil,
-           !reachableSamplerSlots.contains(where: { slot in
-            slot != 0 && samplers[slot]?.contains {
-                SceneResolvedMaterialShaderSchema.sceneEnvironmentReference(
-                    template: template, sampler: $0, slot: slot) != nil
-            } == true
-        }) {
-            return (.failure(.init(phase: .graph, code: .graphNodeInvalid, details: ["source-material-no-active-environment"])), [:])
+        let readsSceneEnvironment = (template.bindsImageLayerColor || template.sourceLighting != nil)
+            && reachableSamplerSlots.contains { slot in
+                slot != 0 && samplers[slot]?.contains {
+                    SceneResolvedMaterialShaderSchema.sceneEnvironmentReference(
+                        template: template, sampler: $0, slot: slot) != nil
+                } == true
+            }
+        if template.bindsImageLayerColor, template.sourceLighting == nil, !readsSceneEnvironment {
+            return (.failure(.init(phase: .graph, code: .graphNodeInvalid, details: ["source-material-no-active-environment"])), [:], nil)
         }
         for slotIndex in 0 ..< 8 {
             let projection = demandProjection(
@@ -870,7 +902,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             guard case .texture = fact, let candidates = samplers[slot], candidates.count == 1 else { continue }
             formatSeeds[slot] = candidates.first
         }
-        return (.success(textureFormatSlots), formatSeeds)
+        return (.success(textureFormatSlots), formatSeeds, readsSceneEnvironment)
     }
 
     private static func demandProjection(

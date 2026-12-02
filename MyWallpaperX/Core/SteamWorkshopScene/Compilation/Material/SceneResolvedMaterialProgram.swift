@@ -320,6 +320,17 @@ nonisolated struct SceneResolvedMaterialTemplate {
         combos.reduce(into: [:]) { $0[$1.name] = $1.value }
     }
 
+    var sourceWithoutReflection: Self? {
+        guard sourceLighting != nil, !inheritedInactiveCombos.contains("REFLECTION"),
+              combos.first(where: { $0.name == "REFLECTION" }).map({ $0.value > 0 }) != false else { return nil }
+        let unreflected = combos.filter { $0.name != "REFLECTION" } + [Combo(name: "REFLECTION", value: 0)]
+        return Self(textureSlots: textureSlots, combos: unreflected.sorted { $0.name < $1.name },
+            inheritedInactiveCombos: inheritedInactiveCombos,
+            uniformDeclarations: uniformDeclarations, renderState: renderState, graphRole: graphRole,
+            effectContext: effectContext, bindsImageLayerColor: bindsImageLayerColor, sourceLighting: sourceLighting,
+            compatibilityTarget: compatibilityTarget, shaderContract: shaderContract, diagnosticProvenance: diagnosticProvenance)
+    }
+
     static func validated(
         textureSlots: [TextureSlot?],
         combos: [Combo],
