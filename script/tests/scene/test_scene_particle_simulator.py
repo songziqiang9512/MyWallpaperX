@@ -1438,6 +1438,27 @@ enum Harness {
         let operatorBirth = operators.particles[0]
         operators.advance(by: 0.25)
         let operatorParticle = operators.particles[0]
+        let sizeWriter = #"{"name":"sizerandom","min":2,"max":2},"#
+        let unitWriter = #"{"name":"sizerandom","min":1,"max":1},"#
+        let birthSizes = ["", unitWriter, sizeWriter, sizeWriter + sizeWriter].map { writers in
+            let source = operatorJSON.replacingOccurrences(of: sizeWriter, with: writers)
+            let scaled = simulator(source, seed: 1, step: 0.25)
+            scaled.advance(by: 0.25)
+            let initial = scaled.particles[0].initialSize
+            scaled.advance(by: 0.25)
+            return [initial, scaled.particles[0].size]
+        }
+        let inheritedSizeSource = operatorJSON.replacingOccurrences(of: sizeWriter, with:
+            #"{"name":"inheritinitialvaluefromevent","input":"multiplysize"},"#)
+        let inheritedBirthSizes: [Double] = [
+            SceneParticleEventValueContext.unavailable,
+            .snapshot(.init(color: SIMD3(repeating: 1), size: 6, alpha: 1)),
+        ].map { context in
+            let inherited = simulator(inheritedSizeSource, seed: 1, step: 0.25,
+                                      eventValueContext: context)
+            inherited.advance(by: 0.25)
+            return inherited.particles[0].initialSize
+        }
         var lifetimeOscillation = simulator(
             lifetimeOscillationJSON,
             seed: 1,
@@ -2473,6 +2494,8 @@ enum Harness {
             "operatorBirthAppearance": [operatorBirth.alpha, operatorBirth.size,
                 operatorBirth.color.x, operatorBirth.color.y, operatorBirth.color.z],
             "operatorBirthRotation": vector(operatorBirth.rotation),
+            "birthSizes": birthSizes,
+            "inheritedBirthSizes": inheritedBirthSizes,
             "operatorAlpha": operatorParticle.alpha,
             "operatorSize": operatorParticle.size,
             "operatorColor": vector(operatorParticle.color),
@@ -4107,6 +4130,15 @@ class SceneParticleSimulatorTests(unittest.TestCase):
             self.results["invalidEmitterShapeDiagnostics"],
             [["emitterShapeUnsupported"]] * 3,
         )
+
+    def test_birth_size_defaults_to_the_unit_used_by_authored_size_writers(self) -> None:
+        omitted, unit, doubled, stacked = self.results["birthSizes"]
+        self.assertEqual(omitted, unit)
+        self.assertEqual([omitted[0], doubled[0], stacked[0]], [1, 2, 4])
+        self.assertAlmostEqual(omitted[1], 2.05)
+        self.assertAlmostEqual(doubled[1], 4.1)
+        self.assertAlmostEqual(stacked[1], 8.2)
+        self.assertEqual(self.results["inheritedBirthSizes"], [1, 3])
 
     def test_change_angular_and_oscillation_operators_execute(self) -> None:
         self.assertEqual(self.results["operatorBirthAppearance"], [0.5, 4, 1, 1, 1])

@@ -489,9 +489,9 @@ extension Harness {
             && matches(after, halfSize: 60, alpha: 0.2)
         facts["independent-repeated-writers-use-multiplicative-identity"] =
             state(accepted, layerID: 22)?.size == 24 && state(accepted, layerID: 22)?.alpha == 0.4
-            && state(accepted, layerID: 23)?.size == 20 && state(accepted, layerID: 23)?.alpha == 0.25
+            && state(accepted, layerID: 23)?.size == 1 && state(accepted, layerID: 23)?.alpha == 0.25
             && matches(batch(batches, "values-repeat"), halfSize: 12, alpha: 0.4)
-            && matches(batch(batches, "values-default-size"), halfSize: 10, alpha: 0.25)
+            && matches(batch(batches, "values-default-size"), halfSize: 0.5, alpha: 0.25)
         facts["renamed-resource-id-and-unconsumed-field-keep-exact-numeric-output"] =
             state(accepted, layerID: 20, childPath: "values-renamed")?.size == 60
             && state(accepted, layerID: 20, childPath: "values-renamed")?.alpha == 0.5

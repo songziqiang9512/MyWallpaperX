@@ -14,8 +14,9 @@
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
 | 3749463715 | 飞剑红柄阶段的青色烟焰和剑光样式 | 官版原包同画幅留档，手持阶段的闪电也与人物分开，发射点属于飞剑层，另一端固定在场景坐标。本机晚帧可见较弱烟焰，尚未锁定相位。沿 560/617 的反馈纹理与终端合成做受控对照，见 `.artifacts/tmp/sword-phase-oracle-20261202.avj1a0g5/observations.json`。 |
-| 1315486372 | 光效样式差异 | 样本目录两张官版图按原画地标配准后，左侧仍见细而分开的光束，本机五帧较宽且重叠。用原七级 TEX 固定两种单粒尺寸，官版与签名本机的峰值差至多 1 码，主轴角差小于 .03°。继续分辨原作者的等龄淡出、出生位置和尺寸分布，证据归 `.artifacts/tmp/scene-light-style-20261202/verification.json`。 |
-| 3846691949、3144072484 | 鼠标拖尾与官版有差异 | 固定相同指针轨迹，比较时间、颜色、覆盖及坐标。 |
+| 1315486372 | 光效样式差异 | 样本目录两张官版图按原画地标配准后，左侧仍见细而分开的光束，本机五帧较宽且重叠。用原七级 TEX 固定两种单粒尺寸，官版与签名本机的峰值差至多 1 码，主轴角差小于 .03°。两端省略淡出时间均与显式 .5 接近，晚龄显式 1 更亮。待核原作者的光束年龄分布、出生位置和尺寸分布，证据归 `.artifacts/tmp/scene-light-style-20261202`。 |
+| 3846691949 | 鼠标尾迹的实时对照 | [缺省出生尺寸](../capabilities/particle-component-coverage.md#particle-birth-size-default)已修正原包过宽的尾迹。待官版接收可校准指针输入后核连续运动与颜色。 |
+| 3144072484 | 鼠标拖尾与官版有差异 | 作者 `newproperty8` 默认关，开启时本机 920 可见。发射、环形初始化和两项力跟随 CP0，经典 Vortex 仍以图层为中心。用同轨迹及经典 Vortex 开关复验官版切向和实际覆盖。 |
 | 3509083072 | 官版时钟双击后可拖动 | 透明实心层 153 在 500ms 内两次 `cursorClick` 切换锁定，随后 `cursorDown` 抓住原点。本机原包单次命中已实收 Down→Move→Up→Click 且保持锁定，符合[官版事件顺序](https://docs.wallpaperengine.io/en/scene/scenescript/reference/event/cursor.html)。官版隔离对照窗的来宾按钮正控失败，双击和释放区仍待有效输入。证据归 `.artifacts/tmp/scene-cursor-phase-20261202.vZ1SMl4L`。 |
 | 3745828537 | 纹理边缘锯齿，悬停文字的左右展开轨迹 | 默认主题静音时，原包 2041 收到 Enter/Leave，X-RAY 和 PAD 已在签名本机的悬停图中显示，离开后淡出。作者脚本在此处有音频显隐条件。待核实际位移、监听开启及两端边缘采样，证据归 `.artifacts/tmp/scene-wordmark-hover-20261202/verification.json`。 |
 | 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动。原包 10 个控件，面板与 Scene 帧循环分属 App 和 daemon。分别测打开／重开时的数据准备，及持续打开时 WindowServer 与实呈帧间隔，保持同一画幅和内容。 |
