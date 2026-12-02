@@ -85,8 +85,9 @@ struct SteamWorkshopScenePropertyContext {
         for (index, definition) in definitions.enumerated() {
             let authoredSeparator = (definition.kind == .text || definition.kind == .group)
                 && WorkshopPropertyTextContent(markup: displayResolver.string(definition.title)).segments.contains(.separator)
+            let authoredCheckbox = if case .bool? = definition.defaultValue { definition.kind == .bool } else { false }
             if definition.kind == .unsupported || definition.kind == .userShortcut
-                || authoredSeparator
+                || authoredSeparator || authoredCheckbox
                 || (definition.kind == .text && definition.runtimeType.isEmpty)
                 || (actionableKeys.contains(definition.key)
                 && (supportsEditorControl(definition.kind) || definition.kind == .text)) {

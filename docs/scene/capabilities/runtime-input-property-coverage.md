@@ -22,6 +22,13 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 | Effect visibility | 准备好的安全 activation 可热更；未准备/无消费者/不支持结构不因 Bool 字段存在而强行接纳 |
 | User Shortcut | 原配置和真实输入 scope；不从合成 cursor 或脚本普通更新推定 OS 授权 |
 
+<a id="author-property-controls"></a>
+### 作者属性控件与运行能力
+
+作者项目声明了合法默认值的普通 Bool 就可以进入属性面板，沿原作者显隐条件控制展示。没有直连目标或 `applyUserProperties` 也可作为有效值交给 `engine.userProperties`，供普通 `update` 读取。保留现有项目键、覆盖保存、恢复和原子热更路径。其他项目类型的准入及资源消费者保持现有职责。面板出现 Bool 不代表未准备的绑定、纹理或持久资源已能热更。
+
+原包 3848454491 的无条件主题 Bool 由 15 个逐帧脚本读取。Wallpaper Engine 2.8.0.42 同窗 true→false→true 分别呈现白色、红色、白色主题。官版已安装面板模板直接按合法作者类型和显隐条件显示 Bool。签名 Debug `ce4ca345…b667e` 的同一未改原包以诊断命令热切至红色，960×623 捕获的红色优势像素从 0.01% 到 57.36%，窗口和 Surface 连续。AppKit 列表门独立核编辑器行、条件闭包及错型反例。官版复选框由已安装模板核对，实机切换经原属性命令。证据归 `.artifacts/tmp/theme-property-oracle-20261202.5mlzjji_`。
+
 <a id="scripted-transform-slider"></a>
 ### SceneScript 向量变换的项目滑块
 
