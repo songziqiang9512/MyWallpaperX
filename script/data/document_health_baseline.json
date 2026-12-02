@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 446363
+      "bytes": 447189
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 60,
-      "bytes": 9697
+      "bytes": 9576
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -750,21 +750,21 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "eb792c3affd21404507d156e890e49e46b4da8ed575f644d3772ba80fe87c8f0",
-      "after": "d8e11faef9ddf1aaabc18a1a945faf986b7b2254470a8bf1f33e3f44099576f5",
-      "owner": "Scene author audio",
-      "reason": "保留原多音时标预筛的可复验边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-clock-preflight-346"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
       "before": "cdf6be0fe3b5ff0c0cd9300e955bf6aa1e15dbc31f447d59754716aee34544ab",
       "after": "ae4ad72887e726fbf36df3067883ae66df6108a5213ffaf596fbb08d1f802842",
       "owner": "Scene author audio",
       "reason": "保留原多音时标预筛的可复验边界。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-clock-preflight-346"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/runtime-evidence-current.md",
+      "before": "d8e11faef9ddf1aaabc18a1a945faf986b7b2254470a8bf1f33e3f44099576f5",
+      "after": "2a1636c3467eb769b672963f7621b6fe4f27a178a9854129c9f9a6bd995a1bb4",
+      "owner": "Scene author audio",
+      "reason": "官版复验分开记录原低臂跨画幅不复现与高臂可见差异。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-pilot-capture-346"
     }
   ]
 }
