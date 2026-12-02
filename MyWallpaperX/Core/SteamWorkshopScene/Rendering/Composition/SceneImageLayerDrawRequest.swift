@@ -284,6 +284,7 @@ struct SceneImageLayerDrawRequest {
     var terminalMaterialState: SceneMaterialRenderState? = nil
     var terminalMVP: simd_float4x4? = nil
     var sourceLighting: SceneBaseMaterialLitCapturePayload? = nil
+    var puppetReflection: ScenePuppetReflectionBinding? = nil
     var distanceFog: SceneImageDistanceFogUniforms = .init()
     var sourceCaptureProjection: simd_float4x4? = nil
 

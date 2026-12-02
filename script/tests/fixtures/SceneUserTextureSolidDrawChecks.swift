@@ -126,7 +126,12 @@ struct SceneMetalRenderer {
 struct SceneEffectTextureInput {
     enum Kind { case system, property }
 }
-struct SceneBaseMaterialLightingProfile { let surfaceEnabled = false }
+struct SceneBaseMaterialLightingProfile {
+    let surfaceEnabled = false
+    let reflectsFromPuppetGeometry = false
+    let normalAsset: SceneAssetTextureIdentity? = nil
+}
+struct ScenePuppetReflectionBinding {}
 enum SceneNamedTextureReference {
     enum Variant { case primary }
     init(providerLayerID: Int, variant: Variant) { self = .placeholder }

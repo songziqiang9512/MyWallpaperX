@@ -50,6 +50,7 @@ final class SceneImageEffectPipelineRepository {
     private let pointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
     private let directDrawSlot: ScenePipelineSlot<SceneImageLayerPipeline>
     private let litImageLayerSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
+    private let puppetReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
     private let puppetClippingSlot: ScenePipelineSlot<MTLRenderPipelineState>
 
     init(device: MTLDevice, pixelFormat: MTLPixelFormat = .bgra8Unorm, usesSixPointQuadrature: Bool = false) {
@@ -72,6 +73,9 @@ final class SceneImageEffectPipelineRepository {
         litImageLayerSlot = .init {
             SceneLitImageLayerPipeline(device: device, pixelFormat: pixelFormat)
         }
+        puppetReflectionSlot = .init {
+            SceneImageLayerPipeline.preparePuppetReflection(device: device, pixelFormat: pixelFormat)
+        }
         puppetClippingSlot = .init { ScenePuppetClipping.makePipeline(device: device) }
     }
 
@@ -85,6 +89,9 @@ final class SceneImageEffectPipelineRepository {
     /// Preparation is launch-only. Frame consumers never invoke a PSO factory.
     func prepareLitImageLayer() -> Bool { litImageLayerSlot.resolve() != nil }
     var litImageLayer: SceneLitImageLayerPipeline? { litImageLayerSlot.resolvedValue() }
+
+    func preparePuppetReflection() { _ = puppetReflectionSlot.resolve() }
+    var puppetReflection: MTLRenderPipelineState? { puppetReflectionSlot.resolvedValue() }
 
     func preparePuppetClipping() -> Bool { puppetClippingSlot.resolve() != nil }
     var puppetClipping: MTLRenderPipelineState? { puppetClippingSlot.resolvedValue() }

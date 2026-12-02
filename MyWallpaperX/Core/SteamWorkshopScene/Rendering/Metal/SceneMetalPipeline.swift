@@ -43,6 +43,49 @@ struct SceneLayerFragmentUniforms {
     var sourceCaptureProjection: simd_float4x4 = matrix_identity_float4x4
 }
 
+struct ScenePuppetReflectionBinding {
+    struct Uniforms {
+        let model: simd_float4x4
+        let viewProjection: simd_float4x4
+        let normalAxis: SIMD4<Float>
+        let view: SIMD4<Float>
+        let normalFrame0: SIMD4<Float>
+        let normalFrame1: SIMD4<Float>
+        let mapFrame0: SIMD4<Float>
+        let mapFrame1: SIMD4<Float>
+        let material: SIMD4<Float>
+        let sampling: SIMD4<UInt32>
+    }
+
+    let pipeline: MTLRenderPipelineState
+    let normal: MTLTexture
+    let materialMap: MTLTexture?
+    let environment: MTLTexture
+    let observeSample: (() -> Void)?
+    let uniforms: Uniforms
+#if DEBUG
+    var observedProducer: (frameIndex: UInt64, commandBufferObservationID: UUID)? = nil
+#endif
+
+    func bind(encoder: MTLRenderCommandEncoder, texture: MTLTexture, mvp: simd_float4x4,
+              layer: SceneLayerFragmentUniforms) {
+        encoder.setRenderPipelineState(pipeline)
+        var mvp = mvp
+        var layer = layer
+        var uniforms = uniforms
+        encoder.setVertexBytes(&mvp, length: MemoryLayout<simd_float4x4>.size, index: 1)
+        encoder.setFragmentBytes(&layer, length: MemoryLayout<SceneLayerFragmentUniforms>.size, index: 0)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.size, index: 2)
+        encoder.setFragmentTexture(texture, index: 0)
+        encoder.setFragmentTexture(normal, index: 3)
+        encoder.setFragmentTexture(materialMap ?? texture, index: 4)
+        encoder.setFragmentTexture(environment, index: 5)
+#if DEBUG
+        ScenePerformanceCounterHub.shared.bump(.pipelineStateBinds)
+#endif
+    }
+}
+
 struct SceneImageLayerPipeline {
     let pixelFormat: MTLPixelFormat
     let state: MTLRenderPipelineState
@@ -267,6 +310,23 @@ struct SceneImageLayerPipeline {
     func bindReadOnlyDepth(encoder: MTLRenderCommandEncoder) -> Bool {
         guard supportsReadOnlyDepth else { return false }
         return bindDepth(encoder: encoder, mode: .readOnly, cullMode: .none)
+    }
+
+    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat) -> MTLRenderPipelineState? {
+        guard pixelFormat == .bgra8Unorm, let library = device.makeDefaultLibrary(),
+              let vertex = library.makeFunction(name: "sceneImageLayerVert") else { return nil }
+        guard let fragment = try? library.makeFunction(name: "scenePuppetReflectionFrag",
+            constantValues: MTLFunctionConstantValues()) else { return nil }
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = vertex
+        descriptor.fragmentFunction = fragment
+        descriptor.colorAttachments[0].pixelFormat = pixelFormat
+        descriptor.colorAttachments[0].isBlendingEnabled = true
+        descriptor.colorAttachments[0].sourceRGBBlendFactor = .one
+        descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
+        descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        return try? device.makeRenderPipelineState(descriptor: descriptor)
     }
 
     func bind(encoder: MTLRenderCommandEncoder, renderState: SceneMaterialRenderState,

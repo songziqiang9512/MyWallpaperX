@@ -82,6 +82,79 @@ static float4 sceneImageLayerModulation(float4 color, float4 sourceCoverage,
     return result;
 }
 
+static float4 sceneImageLayerSample(texture2d<float> texture, float2 uv, uint mode) {
+    constexpr sampler linearClamp(min_filter::linear, mag_filter::linear, mip_filter::linear, address::clamp_to_edge);
+    constexpr sampler linearRepeat(min_filter::linear, mag_filter::linear, mip_filter::linear, address::repeat);
+    constexpr sampler nearestClamp(min_filter::nearest, mag_filter::nearest, mip_filter::nearest, address::clamp_to_edge);
+    constexpr sampler nearestRepeat(min_filter::nearest, mag_filter::nearest, mip_filter::nearest, address::repeat);
+    switch (mode) {
+    case 1u: return texture.sample(linearRepeat, uv);
+    case 2u: return texture.sample(nearestClamp, uv);
+    case 3u: return texture.sample(nearestRepeat, uv);
+    default: return texture.sample(linearClamp, uv);
+    }
+}
+
+static float4 sceneImageLayerCompose(
+    SceneImageLayerVaryings input, float4 color,
+    texture2d<float> dependencyTexture, texture2d<float> clipMask,
+    constant SceneImageLayerFragmentUniforms &uniforms, float4 clipTransform,
+    bool reflecting = false, float3 reflectionContribution = float3(0.0)
+) {
+    constexpr sampler linearClampSampler(min_filter::linear, mag_filter::linear, mip_filter::linear,
+                                         address::clamp_to_edge);
+    constexpr sampler linearClipSampler(filter::linear, address::clamp_to_zero);
+    const float clipCoverage = clipTransform.z == 0.0 ? 1.0
+        : clipMask.sample(linearClipSampler, input.modelPosition * clipTransform.zw + clipTransform.xy).r;
+    if (is_function_constant_defined(overwritesStraightRGB) && overwritesStraightRGB) {
+        return float4(color.rgb * uniforms.tint.rgb, 0.0);
+    }
+
+    if (uniforms.usesDependencyBlend != 0u) {
+        const float3 target = dependencyTexture.sample(
+            linearClampSampler,
+            clamp(input.texcoord, 0.0, 1.0)
+        ).rgb;
+        if (uniforms.dependencyBlendMode == 0u) {
+            color.rgb = mix(color.rgb, target, color.a);
+        } else if (uniforms.dependencyBlendMode == 5u) {
+            color.rgb = min(color.rgb, target);
+        }
+    }
+
+    // Storage representation and additive weighting are separate boundaries.
+    // Association happens here for a straight final draw; source capture
+    // keeps straight RGB and applies opacity only to coverage. True PMA
+    // producers already carried their authored coverage into RGB.
+    if ((uniforms.sourceSampling.y & 3u) == 1u) color.rgb *= color.a;
+
+    if (reflecting) color.rgb += reflectionContribution;
+
+    // Keep layer opacity linear: source coverage belongs to the authored
+    // effect output, while uniforms.alpha belongs to the final layer.
+    const float4 sourceCoverage =
+        is_function_constant_defined(weightsSourceAlpha) && weightsSourceAlpha
+        ? float4(color.aaa, 1.0) : float4(1.0);
+    float4 result = sceneImageLayerModulation(color, sourceCoverage, uniforms.tint,
+        uniforms.alpha, input.vertexCoverage, clipCoverage, (uniforms.sourceSampling.y & 2u) != 0u);
+    result.rgb = sceneImageDistanceFog(result.rgb, input.modelPosition,
+        uniforms.distanceFog, result.a * sourceCoverage.x);
+    if ((uniforms.sourceSampling.y & 4u) != 0u) {
+        const float4 prefixClip = uniforms.sourceCaptureProjection
+            * float4(input.modelPosition, 0.0, 1.0);
+        const float2 prefixUV = sceneImageLayerProjectedUV(prefixClip);
+        result.rgb += dependencyTexture.sample(linearClampSampler, prefixUV).rgb * (1.0 - result.a);
+        // The captured alpha blends the glyph's own coverage over transparent alpha.
+        result.a *= result.a;
+    }
+    if (is_function_constant_defined(discardsEmptyDepthWrites)
+        && discardsEmptyDepthWrites && all(result == float4(0.0))) {
+        discard_fragment();
+    }
+    return result;
+}
+
+#ifndef MWX_SCENE_IMAGE_LAYER_FRAGMENT_HELPERS_ONLY
 vertex SceneImageLayerVaryings sceneImageLayerVert(
     uint vertexID [[vertex_id]],
     constant SceneImageLayerQuadVertex *vertices [[buffer(0)]],
@@ -111,35 +184,6 @@ fragment float4 sceneImageLayerFrag(
     constant SceneImageLayerFragmentUniforms &uniforms [[buffer(0)]],
     constant float4 &clipTransform [[buffer(1)]]
 ) {
-    constexpr sampler linearClampSampler(
-        min_filter::linear,
-        mag_filter::linear,
-        mip_filter::linear,
-        address::clamp_to_edge
-    );
-    constexpr sampler linearRepeatSampler(
-        min_filter::linear,
-        mag_filter::linear,
-        mip_filter::linear,
-        address::repeat
-    );
-    constexpr sampler nearestClampSampler(
-        min_filter::nearest,
-        mag_filter::nearest,
-        mip_filter::nearest,
-        address::clamp_to_edge
-    );
-    constexpr sampler nearestRepeatSampler(
-        min_filter::nearest,
-        mag_filter::nearest,
-        mip_filter::nearest,
-        address::repeat
-    );
-    constexpr sampler linearClipSampler(filter::linear, address::clamp_to_zero);
-    const float clipCoverage = clipTransform.z == 0.0 ? 1.0
-        : clipMask.sample(linearClipSampler,
-            input.modelPosition * clipTransform.zw + clipTransform.xy).r;
-
     float2 sourceUV;
     if ((uniforms.sourceSampling.y & 8u) != 0u) {
         const float4 clip = uniforms.sourceCaptureProjection * float4(input.modelPosition, 0, 1);
@@ -148,64 +192,7 @@ fragment float4 sceneImageLayerFrag(
     } else {
         sourceUV = sceneImageLayerTextureFrameUV(clamp(input.texcoord, 0.0, 1.0), uniforms);
     }
-    float4 color;
-    switch (uniforms.sourceSampling.x) {
-    case 1u:
-        color = sourceTexture.sample(linearRepeatSampler, sourceUV);
-        break;
-    case 2u:
-        color = sourceTexture.sample(nearestClampSampler, sourceUV);
-        break;
-    case 3u:
-        color = sourceTexture.sample(nearestRepeatSampler, sourceUV);
-        break;
-    default:
-        color = sourceTexture.sample(linearClampSampler, sourceUV);
-        break;
-    }
-
-    if (is_function_constant_defined(overwritesStraightRGB) && overwritesStraightRGB) {
-        return float4(color.rgb * uniforms.tint.rgb, 0.0);
-    }
-
-    if (uniforms.usesDependencyBlend != 0u) {
-        const float3 target = dependencyTexture.sample(
-            linearClampSampler,
-            clamp(input.texcoord, 0.0, 1.0)
-        ).rgb;
-        if (uniforms.dependencyBlendMode == 0u) {
-            color.rgb = mix(color.rgb, target, color.a);
-        } else if (uniforms.dependencyBlendMode == 5u) {
-            color.rgb = min(color.rgb, target);
-        }
-    }
-
-    // Storage representation and additive weighting are separate boundaries.
-    // Association happens here for a straight final draw; source capture
-    // keeps straight RGB and applies opacity only to coverage. True PMA
-    // producers already carried their authored coverage into RGB.
-    if ((uniforms.sourceSampling.y & 3u) == 1u) color.rgb *= color.a;
-
-    // Keep layer opacity linear: source coverage belongs to the authored
-    // effect output, while uniforms.alpha belongs to the final layer.
-    const float4 sourceCoverage =
-        is_function_constant_defined(weightsSourceAlpha) && weightsSourceAlpha
-        ? float4(color.aaa, 1.0) : float4(1.0);
-    float4 result = sceneImageLayerModulation(color, sourceCoverage, uniforms.tint,
-        uniforms.alpha, input.vertexCoverage, clipCoverage, (uniforms.sourceSampling.y & 2u) != 0u);
-    result.rgb = sceneImageDistanceFog(result.rgb, input.modelPosition,
-        uniforms.distanceFog, result.a * sourceCoverage.x);
-    if ((uniforms.sourceSampling.y & 4u) != 0u) {
-        const float4 prefixClip = uniforms.sourceCaptureProjection
-            * float4(input.modelPosition, 0.0, 1.0);
-        const float2 prefixUV = sceneImageLayerProjectedUV(prefixClip);
-        result.rgb += dependencyTexture.sample(linearClampSampler, prefixUV).rgb * (1.0 - result.a);
-        // The captured alpha blends the glyph's own coverage over transparent alpha.
-        result.a *= result.a;
-    }
-    if (is_function_constant_defined(discardsEmptyDepthWrites)
-        && discardsEmptyDepthWrites && all(result == float4(0.0))) {
-        discard_fragment();
-    }
-    return result;
+    const float4 color = sceneImageLayerSample(sourceTexture, sourceUV, uniforms.sourceSampling.x);
+    return sceneImageLayerCompose(input, color, dependencyTexture, clipMask, uniforms, clipTransform);
 }
+#endif

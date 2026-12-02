@@ -197,8 +197,12 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
     }
 
     var hasLitImageConsumers: Bool {
-        lightingProfileByLayerID.values.contains(where: \.surfaceEnabled)
+        lightingProfileByLayerID.values.contains { $0.surfaceEnabled && !$0.reflectsFromPuppetGeometry }
             || dynamicLightingProfilesByModelPath.values.contains(where: \.surfaceEnabled)
+    }
+
+    var hasPuppetReflectionConsumers: Bool {
+        lightingProfileByLayerID.values.contains { $0.reflectsFromPuppetGeometry && $0.normalAsset != nil }
     }
 
     var currentLayerIDs: Set<Int> {

@@ -212,7 +212,13 @@ enum SceneGPUStageTimestampHook {
 STATIC_SOURCE_DRAW_ONLY_HARNESS = (
     REPOSITORY_ROOT / "script/tests/fixtures/SceneStaticSourceDrawOnlyHarness.swift"
 ).read_text(encoding="utf-8") + RESOURCE_PHASE_UNAVAILABLE_HANDLE_SUPPORT
-STATIC_SOURCE_DRAW_ONLY_HARNESS += _declaration(
+layer_uniforms_source = (SCENE_ROOT / "Rendering/Metal/SceneMetalPipeline.swift").read_text(encoding="utf-8")
+STATIC_SOURCE_DRAW_ONLY_HARNESS += "\n".join(
+    _declaration(layer_uniforms_source, name, marker=f"struct {name} {{") for name in (
+        "SceneImageDistanceFogUniforms", "SceneLayerFragmentUniforms",
+    )
+)
+STATIC_SOURCE_DRAW_ONLY_HARNESS += "\n" + _declaration(
     ((Path(__file__).resolve().parents[1] / "fixtures") / "SceneColorBlendCaptureRegionHarness.swift").read_text(encoding="utf-8"),
     "SceneGPUStageTimestampHook", marker="enum SceneGPUStageTimestampHook {",
 )

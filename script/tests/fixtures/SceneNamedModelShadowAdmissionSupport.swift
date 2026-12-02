@@ -2,7 +2,24 @@ struct FixtureProfiles {
  var lightingProfileByLayerID:[Int:SceneBaseMaterialLightingProfile]=[:]
  func lightingProfile(for layer:SceneRenderDescriptor.Layer)->SceneBaseMaterialLightingProfile? {lightingProfileByLayerID[layer.id]}
 }
-struct FixturePipelines {let litImageLayer:SceneLitImageLayerPipeline?}
+struct FixturePipelines {
+ let litImageLayer:SceneLitImageLayerPipeline?
+ let puppetReflection:MTLRenderPipelineState? = nil
+}
+extension SceneRenderDescriptor {
+ var hdrEnabled:Bool { false }
+}
+extension SceneRenderDescriptor.Layer {
+ var authoredDependencies:[Int] { [] }
+}
+extension SceneBaseImageTextureSnapshot {
+ var textures:[Int:MTLTexture] { [:] }
+}
+extension SceneMetalRenderer {
+ func puppetReflectionMaterial(_ profile:SceneBaseMaterialLightingProfile) -> (SceneTextureSlotBinding, UInt32, SceneTextureSlotBinding?)? {
+  fatalError("outside named-shadow and prepared-lighting probe")
+ }
+}
 struct SceneMediaThumbnailTextureStore {struct Snapshot {}}
 struct SceneBaseMaterialTextureSelection {}
 struct SceneFramePerformanceTelemetry {

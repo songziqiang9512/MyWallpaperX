@@ -149,11 +149,21 @@ extension SceneMetalRenderer {
         request.terminalMaterialState = terminalMaterialState
         request.terminalDepth = terminalDepth
         request.terminalMVP = terminalDepth == nil ? nil : SceneMatrix.reversingDepth(mvp)
-        preparePlainSourceLighting(request: &request, snapshot: frameLightSnapshot,
-            model: model, worldFrame: frameWorldFrames[layer.id] ?? SceneMatrix.identity(),
-            cameraFrame: cameraFrame, usesPerspective: usesPerspective,
-            environmentSource: reflection.scratchReady ? environmentSource : nil,
-            preparedResolution: modelFrame.plainLighting[layer.id])
+        if let geometryProduct,
+           geometryProduct.prepare == nil, !usesPerspective, layerMainPass.isSceneRoot,
+           layerMainPass.rasterSampleCount == 1, resolvedFramePlan == nil,
+           !requiresDependencyEffect, geometryProduct.samplingTexture === texture,
+           let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
+           profile.reflectsFromPuppetGeometry {
+            request.puppetReflection = makePuppetReflection(profile: profile, model: model,
+                camera: cameraFrame, layer: layer, reflection: reflection, commandBuffer: commandBuffer)
+        } else {
+            preparePlainSourceLighting(request: &request, snapshot: frameLightSnapshot,
+                model: model, worldFrame: frameWorldFrames[layer.id] ?? SceneMatrix.identity(),
+                cameraFrame: cameraFrame, usesPerspective: usesPerspective,
+                environmentSource: reflection.scratchReady ? environmentSource : nil,
+                preparedResolution: modelFrame.plainLighting[layer.id])
+        }
         let explicitLayerSourcePublication = imageTextures
             .explicitLayerSourcePublication(
                 for: layer.id,
@@ -241,6 +251,65 @@ extension SceneMetalRenderer {
 #endif
         }
         return (false, drawOutcome)
+    }
+
+    func puppetReflectionMaterial(_ profile: SceneBaseMaterialLightingProfile)
+        -> (normal: SceneTextureSlotBinding, encoding: UInt32, map: SceneTextureSlotBinding?)? {
+        guard let asset = profile.normalAsset,
+              case let .ready(normal, encoding) = SceneBaseMaterialLitCapturePayload.TextureInput.resolve(
+                textureRegistry.lookup(.asset(asset))) else { return nil }
+        switch profile.mapSource {
+        case let .asset(asset):
+            guard case let .ready(map, _) = SceneBaseMaterialLitCapturePayload.TextureInput.resolve(
+                textureRegistry.lookup(.asset(asset)), kind: .materialMap) else { return nil }
+            return (normal, encoding, map)
+        case .disabled:
+            return (normal, encoding, nil)
+        case .invalid, .unsupported:
+            return nil
+        }
+    }
+
+    private func makePuppetReflection(
+        profile: SceneBaseMaterialLightingProfile, model: simd_float4x4, camera: SceneParticleCameraFrame,
+        layer: SceneRenderDescriptor.Layer, reflection: ReflectionFrame, commandBuffer: MTLCommandBuffer
+    ) -> ScenePuppetReflectionBinding? {
+        guard let pipeline = pipelineRepository.puppetReflection,
+              let reflectivity = profile.reflection, let scalars = profile.scalarMaterial,
+              let (normal, normalEncoding, map) = puppetReflectionMaterial(profile) else { return nil }
+        let x = SIMD3(model.columns.0.x, model.columns.0.y, model.columns.0.z)
+        let y = SIMD3(model.columns.1.x, model.columns.1.y, model.columns.1.z)
+        var axis = simd_cross(x, y)
+        let length = simd_length(axis)
+        guard length > 0, length.isFinite else { return nil }
+        axis *= (simd_dot(axis, SIMD3(model.columns.2.x, model.columns.2.y, model.columns.2.z)) < 0 ? -1 : 1) / length
+        let components: UInt32 = map.map {
+            let flags = (($0.sampling.rawFlags ?? 0) >> 20) & 7
+            return (flags | profile.mapRequiredComponents) & profile.mapAllowedComponents
+        } ?? 0
+        guard let environment = reflection.resolve(commandBuffer) else { return nil }
+        let normalFrame = normal.uvTransform
+        let mapFrame = map?.uvTransform
+        let binding = ScenePuppetReflectionBinding(pipeline: pipeline, normal: normal.texture, materialMap: map?.texture,
+            environment: environment.publication.texture, observeSample: environment.recordEnvironmentSample,
+            uniforms: .init(model: model, viewProjection: camera.viewProjection(for: layer),
+                normalAxis: SIMD4(axis, 0), view: camera.materialView(usesPerspective: false),
+                normalFrame0: SIMD4(normalFrame.origin.x, normalFrame.origin.y, normalFrame.xAxis.x, normalFrame.xAxis.y),
+                normalFrame1: SIMD4(normalFrame.yAxis.x, normalFrame.yAxis.y, 0, 0),
+                mapFrame0: SIMD4(mapFrame?.origin.x ?? 0, mapFrame?.origin.y ?? 0, mapFrame?.xAxis.x ?? 0, mapFrame?.xAxis.y ?? 0),
+                mapFrame1: SIMD4(mapFrame?.yAxis.x ?? 0, mapFrame?.yAxis.y ?? 0, 0, 0),
+                material: SIMD4(scalars.x, scalars.y, reflectivity.x, reflectivity.y),
+                sampling: SIMD4(normal.sampling.imageLayerUniformMode, normalEncoding,
+                    map?.sampling.imageLayerUniformMode ?? 0, components)))
+#if DEBUG
+        var observed = binding
+        if case let .provider(.sceneEnvironment(_, _, producer)) = environment.publication.candidate.identity {
+            observed.observedProducer = (producer.frameIndex, producer.commandBufferObservationID)
+        }
+        return observed
+#else
+        return binding
+#endif
     }
 
     func encodePreparedImageLayerOutput(

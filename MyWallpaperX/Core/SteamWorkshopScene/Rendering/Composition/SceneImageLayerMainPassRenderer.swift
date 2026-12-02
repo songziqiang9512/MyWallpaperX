@@ -7,6 +7,7 @@ enum SceneImageLayerMainPassRenderer {
         mvp: simd_float4x4,
         uniforms: SceneLayerFragmentUniforms,
         dependencyTexture: MTLTexture?,
+        puppetReflection: ScenePuppetReflectionBinding? = nil,
         layer: SceneRenderDescriptor.Layer,
         pipeline: SceneImageLayerPipeline,
         colorBlendPipeline: SceneLayerColorBlendPipeline?,
@@ -30,6 +31,7 @@ enum SceneImageLayerMainPassRenderer {
             mvp: mainPass.rasterModelViewProjection(terminalMVP ?? mvp),
             uniforms: visibleUniforms,
             dependencyTexture: dependencyTexture,
+            puppetReflection: puppetReflection,
             layer: layer,
             pipeline: pipeline,
             colorBlendPipeline: colorBlendPipeline,
@@ -51,6 +53,19 @@ enum SceneImageLayerMainPassRenderer {
                 outcome: encoded ? "draw-encoded" : "failed",
                 reason: encoded ? nil : "layer-draw-rejected",
                 details: ["contentKind": layer.contentKind]))
+            if let puppetReflection, encoded {
+                trace.recordComposition(.init(kind: "geometry-reflection", layerID: layer.id, slot: 5,
+                    source: .init(puppetReflection.environment, role: "scene-environment"),
+                    target: mainPass.compositionTarget, access: "texture-bind", outcome: "draw-encoded",
+                    details: puppetReflection.observedProducer.map { ["producerFrameIndex": String($0.frameIndex),
+                        "producerSubmission": $0.commandBufferObservationID.uuidString] }))
+                if let map = puppetReflection.materialMap, puppetReflection.uniforms.sampling.w != 0 {
+                    trace.recordComposition(.init(kind: "geometry-reflection-map", layerID: layer.id, slot: 4,
+                        source: .init(map, role: "material-map"), target: mainPass.compositionTarget,
+                        access: "texture-bind", outcome: "draw-encoded",
+                        details: ["components": String(puppetReflection.uniforms.sampling.w)]))
+                }
+            }
             if let dependencyTexture, uniforms.usesDependencyBlend != 0 {
                 let usesDependencyBinding = geometryProduct == nil && (layer.colorBlendMode ?? 0) == 0
                 trace.recordComposition(.init(kind: "ordinary-dependency", layerID: layer.id, slot: 1,

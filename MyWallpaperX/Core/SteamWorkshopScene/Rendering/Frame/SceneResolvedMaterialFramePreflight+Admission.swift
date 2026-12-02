@@ -259,24 +259,45 @@ extension SceneMetalRenderer {
         return [resolved]
     }
 
-    func hasReflectionConsumers(
+    struct ImageReflectionDemand {
+        var material = false
+        var puppet = false
+        var hasConsumers: Bool { material || puppet }
+    }
+
+    func imageReflectionDemand(
         imageTextures: SceneBaseImageTextureSnapshot,
         framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
-        visibleLayerIDs: Set<Int>, orderedLayers: [SceneRenderDescriptor.Layer]
-    ) -> Bool {
-        orderedLayers.contains { layer in
-            guard visibleLayerIDs.contains(layer.id) || framePlans[layer.id] != nil else { return false }
-            if framePlans[layer.id] != nil,
+        visibleLayerIDs: Set<Int>, orderedLayers: [SceneRenderDescriptor.Layer],
+        cameraFrame: SceneParticleCameraFrame, groupMembers: [Int: Int]
+    ) -> ImageReflectionDemand {
+        var demand = ImageReflectionDemand()
+        let preparesPuppet = pipelineRepository.puppetReflection != nil
+        for layer in orderedLayers {
+            if demand.material && (demand.puppet || !preparesPuppet) { break }
+            guard visibleLayerIDs.contains(layer.id) || framePlans[layer.id] != nil else { continue }
+            if !demand.material, framePlans[layer.id] != nil,
                imageCompositor.resolvedMaterialRuntime?.requiresSceneEnvironment(layerID: layer.id) == true {
-                return true
+                demand.material = true
+                continue
             }
-            guard imageTextures.geometryProducts[layer.id] == nil,
-                  let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
-                  profile.reflection != nil, let asset = profile.normalAsset,
-                  case .ready = SceneBaseMaterialLitCapturePayload.TextureInput.resolve(
-                    textureRegistry.lookup(.asset(asset))) else { return false }
-            return true
+            guard let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
+                  profile.reflection != nil else { continue }
+            let geometry = imageTextures.geometryProducts[layer.id]
+            if profile.reflectsFromPuppetGeometry {
+                if preparesPuppet, !demand.puppet, framePlans[layer.id] == nil, groupMembers[layer.id] == nil,
+                   !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layer.id),
+                   let geometry, geometry.prepare == nil, geometry.samplingTexture === imageTextures.textures[layer.id],
+                   puppetReflectionMaterial(profile) != nil {
+                    demand.puppet = true
+                }
+            } else if !demand.material, geometry == nil, let asset = profile.normalAsset,
+                      case .ready = SceneBaseMaterialLitCapturePayload.TextureInput.resolve(
+                        textureRegistry.lookup(.asset(asset))) {
+                demand.material = true
+            }
         }
+        return demand
     }
 
     func reserveOptionalEffectScratch(

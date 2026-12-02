@@ -157,3 +157,69 @@ def measure_capture(path: Path, rois: dict | None = None) -> dict:
             "maximum": [max(pixel[c] for pixel in samples) for c in range(3)],
         }
     return measurements
+
+
+def history_lifecycle_entries(phase: str) -> dict[str, bytes]:
+    encode = lambda value: json.dumps(value, sort_keys=True).encode()
+    action = "true" if phase == "held" else "engine.runtime >= 2"
+    controller = ("let removed=false; export function update(value) { "
+                  f"if (!removed && {action}) {{ thisScene.destroyLayer('History victim'); removed=true; }} "
+                  "return true; }")
+    scene = {"version": 3, "general": {
+        "orthogonalprojection": {"width": CANVAS[0], "height": CANVAS[1]},
+        "clearcolor": "0 0 0", "clearenabled": True, "hdr": False}, "objects": [
+        {"id": 31, "name": "History victim", "image": "models/history_magenta.json",
+         "origin": "48 48 0", "size": "24 24", "visible": {"value": True,
+             "script": "export function update(value) { return true; }"},
+         "effects": [{"id": 310, "file": "effects/history_magenta/effect.json", "visible": True}]},
+        {"id": 11, "name": "Hidden live history provider", "image": "models/history_blue.json",
+         "origin": "16 48 0", "size": "24 24", "visible": False,
+         "effects": [{"id": 110, "file": "effects/history_blue/effect.json", "visible": True}]},
+        {"id": 22, "name": "Live named history consumer", "image": "models/history_white.json",
+         "origin": "96 48 0", "size": "24 24", "dependencies": [11],
+         "effects": [{"id": 220, "file": "effects/history_named/effect.json", "visible": True,
+                      "passes": [{"id": 221, "textures": [None, "_rt_imageLayerComposite_11_a"]}]}]},
+        {"id": 33, "name": "Healthy history neighbor", "image": "models/history_solid.json",
+         "origin": "20 16 0", "size": "12 12", "color": "0 1 0"},
+        {"id": 5, "name": "Live history retirement controller", "image": "models/history_solid.json",
+         "origin": "0 0 0", "size": "1 1", "alpha": 0,
+         "visible": {"value": True, "script": controller}},
+    ]}
+    vertex = (b"attribute vec3 a_Position;\nattribute vec2 a_TexCoord;\n"
+              b"varying vec2 v_TexCoord;\n"
+              b"void main(){gl_Position=vec4(a_Position,1.0);v_TexCoord=a_TexCoord;}\n")
+    entries = {"scene.json": encode(scene),
+        "models/history_solid.json": encode({"solidlayer": True, "width": 160, "height": 96}),
+        "effects/history_named/effect.json": encode({"passes": [{"material": "materials/history_named.json"}]}),
+        "shaders/history_accumulate.frag": (
+            b"uniform sampler2D g_Texture0;\nuniform sampler2D g_Texture1;\nvarying vec2 v_TexCoord;\n"
+            b"void main(){vec4 source=texSample2D(g_Texture0,v_TexCoord);"
+            b"vec4 prior=texSample2D(g_Texture1,v_TexCoord);gl_FragColor=mix(prior,source,0.25);}\n"),
+        "shaders/history_passthrough.frag": (
+            b"uniform sampler2D g_Texture0;\nvarying vec2 v_TexCoord;\n"
+            b"void main(){gl_FragColor=texSample2D(g_Texture0,v_TexCoord);}\n"),
+        "shaders/history_named.frag": (
+            b"uniform sampler2D g_Texture1;\nvarying vec2 v_TexCoord;\n"
+            b"void main(){gl_FragColor=texSample2D(g_Texture1,v_TexCoord);}\n"),
+    }
+    for shader in ("history_accumulate", "history_passthrough", "history_named"):
+        entries[f"shaders/{shader}.vert"] = vertex
+        entries[f"materials/{shader}.json"] = encode({"passes": [{"shader": shader,
+            "textures": [None, "_rt_imageLayerComposite_11_a"] if shader == "history_named" else [None],
+            "blending": "normal", "depthtest": "disabled", "depthwrite": "disabled", "cullmode": "nocull"}]})
+    for color, rgb in {"magenta": (255, 0, 255), "blue": (0, 0, 255), "white": (255, 255, 255)}.items():
+        entries[f"models/history_{color}.json"] = encode({"material": f"materials/history_{color}.json"})
+        entries[f"materials/history_{color}.json"] = encode({"passes": [{"shader": "genericimage",
+            "textures": [f"materials/history_{color}.png"]}]})
+        entries[f"materials/history_{color}.png"] = rgba_png(rgb)
+        if color == "white":
+            continue
+        clear = "1 0 1 1" if color == "magenta" else "0 0 1 1"
+        entries[f"effects/history_{color}/effect.json"] = encode({"passes": [
+            {"material": "materials/history_accumulate.json", "target": "_rt_Current",
+             "bind": [{"name": "previous", "index": 0}, {"name": "_rt_History", "index": 1}]},
+            {"command": "copy", "source": "_rt_Current", "target": "_rt_History"},
+            {"material": "materials/history_passthrough.json", "bind": [{"name": "_rt_Current", "index": 0}]}],
+            "fbos": [{"name": "_rt_History", "scale": 1, "format": "rgba_backbuffer", "unique": True, "clear": clear},
+                     {"name": "_rt_Current", "scale": 1, "format": "rgba_backbuffer"}]})
+    return entries

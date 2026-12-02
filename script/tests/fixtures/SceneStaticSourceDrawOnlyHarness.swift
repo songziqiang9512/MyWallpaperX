@@ -127,22 +127,6 @@ enum SceneLayerColorBlendRenderer {
     }
 }
 
-// Fog evaluation belongs to the real GPU gate; this routing fixture only
-// needs the typed request/default argument accepted by production callers.
-struct SceneImageDistanceFogUniforms { var color = SIMD4<Float>(repeating: 0) }
-
-struct SceneLayerFragmentUniforms {
-    let time: Float
-    var alpha: Float
-    let dependencyBlendMode: UInt32
-    let usesDependencyBlend: UInt32
-    let cursorUV: SIMD2<Float>
-    let sourceSampling: SIMD2<UInt32>
-    var tint: SIMD4<Float>
-    let textureFrame0: SIMD4<Float>
-    let textureFrame1: SIMD4<Float>
-}
-
 struct SceneBaseMaterialLitCapturePayload {
     let requiresReflection = false
     let hasDirectLighting = true
@@ -195,6 +179,7 @@ final class SceneImageEffectPipelineRepository {
 
 final class SceneMainPassEncoder {
     var textureUse: SceneTextureUseSample?
+    func recordOrdinaryTextureUse(_: SceneTextureUse.Binding?) {}
     var compositionTrace: SceneEffectExecutionFrameTrace? = nil
     var compositionTarget: SceneCompositionTextureObservation {
         preconditionFailure("composition observation is outside this draw-only fixture")
@@ -213,6 +198,8 @@ final class SceneMainPassEncoder {
     ) -> Result? { nil }
 }
 
+struct ScenePuppetReflectionBinding {}
+
 enum SceneImageLayerMainPassRenderer {
     struct RecordedDraw {
         let texture: MTLTexture
@@ -228,6 +215,7 @@ enum SceneImageLayerMainPassRenderer {
         mvp: simd_float4x4,
         uniforms: SceneLayerFragmentUniforms,
         dependencyTexture: MTLTexture?,
+        puppetReflection _: ScenePuppetReflectionBinding? = nil,
         layer: SceneRenderDescriptor.Layer,
         pipeline: SceneImageLayerPipeline,
         colorBlendPipeline: SceneLayerColorBlendPipeline?,
@@ -341,6 +329,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         var epoch: UInt64 { preconditionFailure("no graph transaction in this fixture") }
         let finalContent: SceneTextureContent
         let consumesExternalPrimaryDependency: Bool
+        var sourceTextureUse: SceneTextureUse.Binding? { nil }
         var hasTerminalMaterialReplay: Bool { false }
         var terminalReplayBlendMode: Int? { nil }
         var terminalReadsCurrentAttachment: Bool { false }
@@ -438,7 +427,7 @@ final class SceneResolvedMaterialRuntimeBridge {
     }
     func deferPreparedFrame() -> Bool { true }
     func resolvedAssetStates(
-        timing: SceneFrameTiming
+        timing: SceneFrameTiming, dynamicValues _: SceneDynamicSnapshot
     ) -> [SceneAssetTextureIdentity: SceneTextureProviderState] { [:] }
     func commitResolvedAssetFrame() {}
     func discardResolvedAssetFrame() {}

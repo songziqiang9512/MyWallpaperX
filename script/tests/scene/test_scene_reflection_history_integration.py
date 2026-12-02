@@ -28,7 +28,7 @@ from script.tests.support.scene_display_reconciliation_fixture import (
 from script.tests.scene.test_scene_static_model_reader import build_model
 from script.tests.support.scene_reflection_fixture import (
     CANVAS, MODEL_ROIS, PIXEL_TOLERANCE, ROIS, fixture_entries, measure_capture,
-    model_reflection_entries, reflection_oracle, rgba_png,
+    history_lifecycle_entries, model_reflection_entries, reflection_oracle, rgba_png,
 )
 
 
@@ -67,72 +67,6 @@ HISTORY_PROTOCOL = {
     "pixelBoundary": "first selected evidence window; graph GPU receipts on both independent views, not physical multiscreen proof",
     "oldNew": "identical authored input and schedule per arm; both Apps must pass functional assertions",
 }
-
-
-def history_lifecycle_entries(phase: str) -> dict[str, bytes]:
-    encode = lambda value: json.dumps(value, sort_keys=True).encode()
-    action = "true" if phase == "held" else "engine.runtime >= 2"
-    controller = ("let removed=false; export function update(value) { "
-                  f"if (!removed && {action}) {{ thisScene.destroyLayer('History victim'); removed=true; }} "
-                  "return true; }")
-    scene = {"version": 3, "general": {
-        "orthogonalprojection": {"width": CANVAS[0], "height": CANVAS[1]},
-        "clearcolor": "0 0 0", "clearenabled": True, "hdr": False}, "objects": [
-        {"id": 31, "name": "History victim", "image": "models/history_magenta.json",
-         "origin": "48 48 0", "size": "24 24", "visible": {"value": True,
-             "script": "export function update(value) { return true; }"},
-         "effects": [{"id": 310, "file": "effects/history_magenta/effect.json", "visible": True}]},
-        {"id": 11, "name": "Hidden live history provider", "image": "models/history_blue.json",
-         "origin": "16 48 0", "size": "24 24", "visible": False,
-         "effects": [{"id": 110, "file": "effects/history_blue/effect.json", "visible": True}]},
-        {"id": 22, "name": "Live named history consumer", "image": "models/history_white.json",
-         "origin": "96 48 0", "size": "24 24", "dependencies": [11],
-         "effects": [{"id": 220, "file": "effects/history_named/effect.json", "visible": True,
-                      "passes": [{"id": 221, "textures": [None, "_rt_imageLayerComposite_11_a"]}]}]},
-        {"id": 33, "name": "Healthy history neighbor", "image": "models/history_solid.json",
-         "origin": "20 16 0", "size": "12 12", "color": "0 1 0"},
-        {"id": 5, "name": "Live history retirement controller", "image": "models/history_solid.json",
-         "origin": "0 0 0", "size": "1 1", "alpha": 0,
-         "visible": {"value": True, "script": controller}},
-    ]}
-    vertex = (b"attribute vec3 a_Position;\nattribute vec2 a_TexCoord;\n"
-              b"varying vec2 v_TexCoord;\n"
-              b"void main(){gl_Position=vec4(a_Position,1.0);v_TexCoord=a_TexCoord;}\n")
-    entries = {"scene.json": encode(scene),
-        "models/history_solid.json": encode({"solidlayer": True, "width": 160, "height": 96}),
-        "effects/history_named/effect.json": encode({"passes": [{"material": "materials/history_named.json"}]}),
-        "shaders/history_accumulate.frag": (
-            b"uniform sampler2D g_Texture0;\nuniform sampler2D g_Texture1;\nvarying vec2 v_TexCoord;\n"
-            b"void main(){vec4 source=texSample2D(g_Texture0,v_TexCoord);"
-            b"vec4 prior=texSample2D(g_Texture1,v_TexCoord);gl_FragColor=mix(prior,source,0.25);}\n"),
-        "shaders/history_passthrough.frag": (
-            b"uniform sampler2D g_Texture0;\nvarying vec2 v_TexCoord;\n"
-            b"void main(){gl_FragColor=texSample2D(g_Texture0,v_TexCoord);}\n"),
-        "shaders/history_named.frag": (
-            b"uniform sampler2D g_Texture1;\nvarying vec2 v_TexCoord;\n"
-            b"void main(){gl_FragColor=texSample2D(g_Texture1,v_TexCoord);}\n"),
-    }
-    for shader in ("history_accumulate", "history_passthrough", "history_named"):
-        entries[f"shaders/{shader}.vert"] = vertex
-        entries[f"materials/{shader}.json"] = encode({"passes": [{"shader": shader,
-            "textures": [None, "_rt_imageLayerComposite_11_a"] if shader == "history_named" else [None],
-            "blending": "normal", "depthtest": "disabled", "depthwrite": "disabled", "cullmode": "nocull"}]})
-    for color, rgb in {"magenta": (255, 0, 255), "blue": (0, 0, 255), "white": (255, 255, 255)}.items():
-        entries[f"models/history_{color}.json"] = encode({"material": f"materials/history_{color}.json"})
-        entries[f"materials/history_{color}.json"] = encode({"passes": [{"shader": "genericimage",
-            "textures": [f"materials/history_{color}.png"]}]})
-        entries[f"materials/history_{color}.png"] = rgba_png(rgb)
-        if color == "white":
-            continue
-        clear = "1 0 1 1" if color == "magenta" else "0 0 1 1"
-        entries[f"effects/history_{color}/effect.json"] = encode({"passes": [
-            {"material": "materials/history_accumulate.json", "target": "_rt_Current",
-             "bind": [{"name": "previous", "index": 0}, {"name": "_rt_History", "index": 1}]},
-            {"command": "copy", "source": "_rt_Current", "target": "_rt_History"},
-            {"material": "materials/history_passthrough.json", "bind": [{"name": "_rt_Current", "index": 0}]}],
-            "fbos": [{"name": "_rt_History", "scale": 1, "format": "rgba_backbuffer", "unique": True, "clear": clear},
-                     {"name": "_rt_Current", "scale": 1, "format": "rgba_backbuffer"}]})
-    return entries
 
 
 def history_graph_receipts(log: str, layer: int) -> list[dict]:
@@ -552,6 +486,73 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
 
     def test_image_reflection_quality_preserves_lit_graph_capture_and_alpha(self):
         self.run_image_reflection_quality_pair(with_effect=True)
+
+    def test_puppet_reflection_uses_map_channel_and_preserves_ordinary_msaa(self):
+        from script.tests.scene import test_scene_puppet_mesh
+
+        sources = (Path(test_scene_puppet_mesh.__file__), REPO /
+            "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/ScenePuppetReflection.metal")
+        self.source_identity = self.source_identity | {str(path): sha256(path) for path in sources}
+        entries = fixture_entries(1)
+        scene = json.loads(entries["scene.json"])
+        first, red, green = scene["objects"]
+        first["origin"] = "80 30 0"
+        scene["objects"] = [
+            {"id": 4, "image": "models/edge.json", "origin": "30.4 68.3 0",
+             "size": "16 14", "angles": "0 0 23"},
+            first, dict(first, id=5, image="models/masked.json", origin="80 67 0"), red, green,
+        ]
+        entries["scene.json"] = json.dumps(scene).encode()
+        entries["models/edge.json"] = b'{"material":"materials/edge.json"}'
+        entries["materials/edge.json"] = b'{"passes":[{"shader":"genericimage2","textures":["materials/albedo.png"]}]}'
+        entries["models/receiver.json"] = b'{"material":"materials/receiver.json","puppet":"models/mesh.mdl"}'
+        entries["models/masked.json"] = b'{"material":"materials/masked.json","puppet":"models/mesh.mdl"}'
+        entries["models/mesh.mdl"] = test_scene_puppet_mesh.build_mdl(vertices=[
+            (-15, -10, 0, 0, 1), (15, -10, 0, 1, 1), (3, 17, 0, .6, 0)
+        ], indices=[0, 1, 2])
+        materials = json.loads(entries["materials/receiver.json"])
+        shader = materials["passes"][0]
+        shader["shader"] = "genericimage4"
+        shader["textures"].append("materials/full-mask.png")
+        shader["combos"]["REFLECTION_MAP"] = 1
+        shader["constantshadervalues"]["reflectivitydistance"] = 55
+        entries["materials/full-mask.png"] = rgba_png((0, 0, 255))
+        entries["materials/zero-mask.png"] = rgba_png((255, 255, 0))
+        entries["materials/receiver.json"] = json.dumps(materials).encode()
+        shader["textures"][2] = "materials/zero-mask.png"
+        entries["materials/masked.json"] = json.dumps(materials).encode()
+        terminal = {}
+        for quality in ("disabled", "enabled"):
+            name = f"puppet-reflection-{quality}"
+            self.run_case(1, capture=True, entries=entries, name=name, rois={
+                "receiver": (80, 66), "masked": (80, 29), "edge": (30, 28), "unchanged": (140, 48)
+            }, extra_arguments=("-mwx.playback.quality",
+                f"{{ sceneReflectionQuality = {quality}; sceneAntiAliasingMode = msaa4; }}"))
+            work = self.evidence_root / name
+            log = (work / "app.log").read_text()
+            frame = self.settled_composition(work, log)
+            draws = [row for row in frame["rows"] if row["kind"] == "geometry" and row["outcome"] == "draw-encoded"]
+            self.assertEqual({row["layerID"] for row in draws}, {1, 5})
+            self.assertTrue(any(row["kind"] == "main-raster-open"
+                and row.get("details", {}).get("sampleCount") == "4" for row in frame["rows"]), frame["rows"])
+            environment = [row for row in frame["rows"] if row["kind"] == "geometry-reflection"]
+            maps = [row for row in frame["rows"] if row["kind"] == "geometry-reflection-map"]
+            if quality == "enabled":
+                self.assertEqual({row["layerID"] for row in environment}, {1, 5})
+                self.assertEqual({(row["layerID"], row["details"]["components"]) for row in maps}, {(1, "4"), (5, "4")})
+                self.assertEqual(len({row["source"]["textureToken"] for row in environment}), 1)
+                for row in environment:
+                    producer = row["details"]
+                    self.assertLess(int(producer["producerFrameIndex"]), frame["frameIndex"])
+                    self.assertRegex(log, r"scene-color-completed [^\n]*intent=snapshot sourceSubmission="
+                                     + re.escape(producer["producerSubmission"]))
+            else:
+                self.assertEqual(environment + maps, [])
+            terminal[quality] = json.loads((work / "pixels.json").read_text())["scene-after-window.png"]
+        off, on = terminal["disabled"], terminal["enabled"]
+        self.assertGreater(on["receiver"]["mean"][0] - off["receiver"]["mean"][0], 15)
+        for stable in ("masked", "edge", "unchanged"):
+            self.assertEqual(on[stable], off[stable], stable)
 
     def test_static_model_reflection_uses_completed_color_and_keeps_depth(self):
         cold = "scene-resize-00-window.png"

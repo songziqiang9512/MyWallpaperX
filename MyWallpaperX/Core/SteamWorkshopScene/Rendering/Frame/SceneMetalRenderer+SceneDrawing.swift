@@ -516,22 +516,27 @@ extension SceneMetalRenderer {
             sourceConsumers = demanded
             return demanded
         }
-        var reflectionDemand: Bool?
-        func requiresImageReflection() -> Bool {
+        var reflectionDemand: ImageReflectionDemand?
+        func reflectionConsumers() -> ImageReflectionDemand {
             if let reflectionDemand { return reflectionDemand }
-            var needed = hasReflectionConsumers(imageTextures: imageTextures,
+            var demand = imageReflectionDemand(imageTextures: imageTextures,
                 framePlans: resolvedMaterialFrameTargetPlans, visibleLayerIDs: frameVisibleLayerIDs,
-                orderedLayers: orderedLayers)
-            if !needed, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
-                needed = demandedSourceMaterials(in: runtime).contains { consumer in
+                orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers)
+            if !demand.material, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
+                demand.material = demandedSourceMaterials(in: runtime).contains { consumer in
                     runtime.sourceMaterials[consumer.prototypeLayerID]?.requiresSceneEnvironment == true
                 }
             }
-            reflectionDemand = needed
-            return needed
+            reflectionDemand = demand
+            return demand
         }
         func requiresLiveImageReflection() -> Bool {
-            allowsSceneReflection && requiresImageReflection()
+            allowsSceneReflection && reflectionConsumers().hasConsumers
+        }
+        // The Puppet terminal only binds the environment already prepared before
+        // ordered drawing. It is a 1× boundary without an offscreen source pass.
+        func requiresMaterialReflection() -> Bool {
+            allowsSceneReflection && reflectionConsumers().material
         }
         var ordinaryRasterProjection: OrdinaryRasterProjection?
         if rootMultisample == nil, let multisampleTargets = nativeRootTargets {
@@ -586,13 +591,13 @@ extension SceneMetalRenderer {
                     hasNoSuffixDependencies(layer) && mainLayerAllowsMultisampling(layer,
                         visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
                 }
-                if startsAtClear, !requiresLiveImageReflection(),
+                if startsAtClear, !requiresMaterialReflection(),
                    mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
                        allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
                     ordinaryRasterProjection = witness
-                } else if ordinaryDepthLayerIDs.isEmpty, !requiresLiveImageReflection() {
+                } else if ordinaryDepthLayerIDs.isEmpty, !requiresMaterialReflection() {
                     if !mainTarget.isFramebufferOnly, imagePipeline?.supportsMultisampleColorSeed == true,
                        offscreenTexturePool != nil,
                        let cut = orderedLayers.lastIndex(where: { !canContinueOrdinaryRaster($0) }),
@@ -611,12 +616,12 @@ extension SceneMetalRenderer {
             } else if startsAtClear
                 && mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
                     allowsOrdinaryLayer: allowsOrdinaryLayer) {
-                if !requiresLiveImageReflection(), firstNativeModelLayer(shadowCandidates) != nil,
+                if !requiresMaterialReflection(), firstNativeModelLayer(shadowCandidates) != nil,
                    mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
                 }
             } else if imagePipeline?.supportsMultisampleColorSeed == true, offscreenTexturePool != nil,
-                      !requiresLiveImageReflection(), let start = firstNativeModelLayer(shadowCandidates) {
+                      !requiresMaterialReflection(), let start = firstNativeModelLayer(shadowCandidates) {
                 let suffix = orderedLayers[start...]
                 if suffix.allSatisfy(hasNoSuffixDependencies)
                     && mainLayersAllowMultisampling(suffix, visible: frameVisibleLayerIDs,
@@ -633,10 +638,13 @@ extension SceneMetalRenderer {
             requiresReflection: requiresLiveImageReflection) ?? .textureSource
         let terminalExtent: (width: Int, height: Int)? = sceneColor == nil && displayMappingPostProcess != nil
             && displayMappingInput == .textureSource ? (drawable.texture.width, drawable.texture.height) : nil
+        // The late named-shadow owner prepares its own ordered depth set.
+        let hasLiveReflectionDemand = !preparesNamedModelShadow
+            && (hasReadyReflectiveModel || requiresLiveImageReflection())
         var optionalScratch: [SceneOffscreenTexturePool.PinnedTexture]?
         if let pool = offscreenTexturePool,
            let targets = reserveOptionalEffectScratch(requiresShadow: shadowCandidates != nil,
-            requiresReflection: { hasReadyReflectiveModel || requiresLiveImageReflection() },
+            requiresReflection: { hasLiveReflectionDemand },
             pool: pool, imageTextures: imageTextures,
             frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
             visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
@@ -670,11 +678,8 @@ extension SceneMetalRenderer {
             mainPass.closeForOffscreen()
             return .deferred(reasonCode: reason)
         }
-        // The late named-shadow owner prepares its own ordered depth set.
-        let hasLiveReflectionDemand = !preparesNamedModelShadow
-            && (hasReadyReflectiveModel || requiresLiveImageReflection())
         let needsLiveReflection = optionalScratch != nil && hasLiveReflectionDemand
-        let clearsAuthoredEnvironment = !allowsSceneReflection && requiresImageReflection()
+        let clearsAuthoredEnvironment = !allowsSceneReflection && reflectionConsumers().material
         if !allowsSceneReflection {
             reflection.use = .disabled
         } else if hasLiveReflectionDemand {

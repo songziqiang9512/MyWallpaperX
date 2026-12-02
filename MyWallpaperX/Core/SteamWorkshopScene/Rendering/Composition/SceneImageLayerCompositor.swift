@@ -553,6 +553,7 @@ struct SceneImageLayerCompositor {
             mvp: request.mvp,
             uniforms: finalDirectUniforms,
             dependencyTexture: dependencyEffect?.texture,
+            puppetReflection: request.puppetReflection,
             layer: request.layer,
             pipeline: pipeline,
             colorBlendPipeline: colorBlendPipeline(),

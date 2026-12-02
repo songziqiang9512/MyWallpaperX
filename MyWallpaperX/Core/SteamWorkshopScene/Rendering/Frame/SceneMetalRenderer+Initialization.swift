@@ -67,6 +67,9 @@ extension SceneMetalRenderer {
         if baseMaterialProviderBindings.hasLitImageConsumers {
             _ = pipelineRepository.prepareLitImageLayer()
         }
+        if baseMaterialProviderBindings.hasPuppetReflectionConsumers {
+            pipelineRepository.preparePuppetReflection()
+        }
         self.imageCompositor = SceneImageLayerCompositor(
             pipelineRepository: pipelineRepository,
             resolvedMaterialRuntime: resolvedMaterialRuntime

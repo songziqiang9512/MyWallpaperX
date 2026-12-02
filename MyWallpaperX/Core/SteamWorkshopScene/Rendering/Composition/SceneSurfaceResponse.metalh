@@ -73,4 +73,25 @@ static SceneSurfaceWeights sceneSurfaceResponse(float3 normal, float3 view,
     }
     return {diffuseWeight, specularWeight};
 }
+// Both image receivers project the reflected world ray into completed scene color.
+struct SceneImageEnvironmentResponse {
+    float3 color;
+    float3 fresnel;
+};
+
+static SceneImageEnvironmentResponse sceneImageEnvironmentResponse(
+    texture2d<float> environment, sampler sampling, float4x4 viewProjection,
+    float3 world, float3 normal, float3 view, float distance, float roughness,
+    float3 straightAlbedo, float metallic
+) {
+    const float4 clip = viewProjection * float4(world + distance * reflect(-view, normal), 1.0);
+    if (!all(isfinite(clip)) || clip.w <= 0.0) return {float3(0.0), float3(0.0)};
+    const float2 uv = float2(0.5) + float2(0.5, -0.5) * (clip.xy / clip.w);
+    if (!all(isfinite(uv))) return {float3(0.0), float3(0.0)};
+    const float lod = roughness * float(environment.get_num_mip_levels() - 1);
+    const float3 f0 = mix(float3(0.04), clamp(straightAlbedo, 0.0, 1.0), metallic);
+    const float grazing = pow(1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0), 5.0);
+    return {environment.sample(sampling, uv, level(lod)).rgb, mix(f0, float3(1.0), grazing)};
+}
+
 #endif

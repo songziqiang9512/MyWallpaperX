@@ -171,6 +171,12 @@ struct SceneRenderDescriptor {
     struct Layer {
         let id: Int
         let puppetMeshPath: String? = nil
+        let parentID: Int? = nil
+        let utilityLayer: Int? = nil
+        let dependencyLayerIDs: [Int] = []
+        let authoredDependencies: [Int] = []
+        let colorBlendMode: Int? = nil
+        let usesPerspective: Bool? = nil
         let staticModelPath: String? = nil
         let contentKind: String
         let imagePath: String?
@@ -180,6 +186,7 @@ struct SceneRenderDescriptor {
         var isImageRenderable: Bool { contentKind == "image" || contentKind == "solid" }
     }
     var layers: [Layer]
+    let hdrEnabled = false
     let modelMaterialLinks: [ModelMaterialLink]
     let materialPasses: [MaterialPassDescriptor]
     var preparedImageMaterialStatesByModelPath: [String: SceneMaterialRenderState]? = nil

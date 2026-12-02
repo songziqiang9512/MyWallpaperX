@@ -289,6 +289,7 @@ enum SceneLayerColorBlendRenderer {
         mvp: simd_float4x4,
         uniforms: SceneLayerFragmentUniforms,
         dependencyTexture: MTLTexture?,
+        puppetReflection: ScenePuppetReflectionBinding? = nil,
         layer: SceneRenderDescriptor.Layer,
         pipeline: SceneImageLayerPipeline,
         colorBlendPipeline: SceneLayerColorBlendPipeline?,
@@ -326,14 +327,14 @@ enum SceneLayerColorBlendRenderer {
             else { encoder = mainPass.encoder() }
             guard let encoder else { return false }
             if let geometryProduct {
-                return geometryProduct.encode(
-                    encoder,
-                    texture,
-                    dependencyTexture,
-                    mvp,
-                    uniforms,
-                    nil
-                )
+                let binder = puppetReflection.map { reflection in
+                    { (encoder: MTLRenderCommandEncoder, source: MTLTexture, mvp: simd_float4x4) in
+                        reflection.bind(encoder: encoder, texture: source, mvp: mvp, layer: uniforms)
+                    }
+                }
+                let encoded = geometryProduct.encode(encoder, texture, dependencyTexture, mvp, uniforms, binder)
+                if encoded { puppetReflection?.observeSample?() }
+                return encoded
             }
             if let terminalMaterialState {
                 guard pipeline.bind(encoder: encoder, renderState: terminalMaterialState,

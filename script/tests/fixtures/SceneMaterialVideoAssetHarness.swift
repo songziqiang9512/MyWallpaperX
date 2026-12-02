@@ -5,8 +5,6 @@ import AVFoundation
 import Metal
 import QuartzCore
 import simd
-// Unrelated descriptor/command/renderer envelopes only. TEX admission, player,
-// lifecycle, candidate/publication, registry, selection and GPU are real owners.
 struct SceneFrameTiming { let frameIndex: UInt64; let hostTime: Double; let sceneTime: Double }
 struct SceneRenderDescriptor {
     struct Layer {
@@ -35,8 +33,11 @@ enum SceneMaterialPropertyBindingCompiler {
         nonisolated func resolve(snapshot: SceneDynamicSnapshot) -> Float { fatalError("unrelated alpha route") }
     }
 }
-// This video-only fixture has no authored lighting or reflection surfaces.
-struct SceneBaseMaterialLightingProfile { var surfaceEnabled: Bool { false } }
+struct SceneBaseMaterialLightingProfile {
+    let surfaceEnabled = false
+    let reflectsFromPuppetGeometry = false
+    let normalAsset: SceneAssetTextureIdentity? = nil
+}
 struct SceneOffscreenTexturePool {}
 struct SceneMainPassEncoder {}
 struct SceneResolvedMaterialFrameTargetPlan {}
@@ -50,8 +51,6 @@ final class SceneResolvedMaterialRuntimeBridge {
     var shouldDeferFrame: Bool { fatalError("unrelated graph route") }
     func invalidate(reason: SceneGraphExecutionResetReason) { fatalError("unrelated graph route") }
 }
-// Only graph storage is stubbed. The compositor's source-sample and fragment
-// uniform methods compile unchanged and drive the actual image GPU shader.
 struct SceneImageLayerCompositor { let resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge? = nil }
 struct SceneBaseImageTextureSnapshot {
     var textures: [Int: MTLTexture] = [:]

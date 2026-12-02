@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a470c255e7cdeaa0fcd656aebc4786db92a6067c5918c58ac76e43ad7288f80a",
+        "sourceSHA256": "8f4eb32f67d7e881067d05b0aa068ab718213c72d16c55d88c1b2ea4917c9b27",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
+        "scope": "核对 Puppet 网格反射的原材料、真实环境供货、原作画面与呈现验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "08ec7c620d619eb037ab15af5d0786303fbcf9224a97719ef525ff884a532719",
+        "sourceSHA256": "84aa8608952f163383bec467b3a83833b51c94b6d690dedf971f7a4905ebcdda",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
+        "scope": "核对 Puppet 网格反射的原材料、真实环境供货、原作画面与呈现验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e2f06b6369c4c72c078f8d2fad454d1bacb0c907a528eb2eb86d226c034f73e1",
+        "sourceSHA256": "99fa7d99df5d09bd83052e04d1258a5462ede9312b94caff5eb23ffb52ce04e9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
+        "scope": "核对 Puppet 网格反射的原材料、真实环境供货、原作画面与呈现验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "35b0f12def453fab0548c84b42334dfc59b328c908fec79f76f158c6304efbec",
+        "sourceSHA256": "cfab38fb3fab12bfc4cf50ca67929df586575029b4d54d2c2a7b0d1dc8e054a8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
+        "scope": "核对 Puppet 网格反射的原材料、真实环境供货、原作画面与呈现验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "29067185c9aefd69caa990f42cf01b0c5fcdfd8807ad32e8b3b5c49662241d64",
+        "sourceSHA256": "3dc750e643fa12bf3bca23e262259cf3a8e59b13d4f75cf3b1899d21381c2422",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
+        "scope": "核对 Puppet 网格反射的原材料、真实环境供货、原作画面与呈现验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

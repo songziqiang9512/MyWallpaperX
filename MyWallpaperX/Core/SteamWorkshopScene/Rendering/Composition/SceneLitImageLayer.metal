@@ -386,31 +386,14 @@ fragment float4 sceneLitImageLayerFrag(
     }
 
     if (payload.reflection.z != 0.0) {
-        // Independent projective approximation: mirror the incoming view ray,
-        // travel the authored project-world distance, project with this scene's
-        // camera. Capture-local fragment coordinates never address the scene.
-        const float3 direction = reflect(-view, normal);
-        const float4 clip = payload.sceneViewProjection
-            * float4(world + payload.reflection.y * direction, 1.0);
-        if (all(isfinite(clip)) && clip.w > 0.0) {
-            const float2 sceneUV = float2(0.5, 0.5)
-                + float2(0.5, -0.5) * (clip.xy / clip.w);
-            if (all(isfinite(sceneUV))) {
-                const float lod = material.y * float(environmentTexture.get_num_mip_levels() - 1);
-                const float3 environment = environmentTexture.sample(
-                    linearClampSampler, sceneUV, level(lod)).rgb;
-                const float3 baseReflectance = mix(float3(0.04),
-                    clamp(color.rgb / color.a, 0.0, 1.0), material.x);
-                const float grazing = pow(1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0), 5.0);
-                const float3 fresnel = mix(baseReflectance, float3(1.0), grazing);
-                const float weight = (components & 4u) != 0u ? mapped.b : 1.0;
-                for (uint channel = 0; channel < 3; ++channel) {
-                    const float contribution = sceneLitStoredTerm(fresnel[channel] * weight,
-                        payload.reflection.x, environment[channel], 1.0,
-                        color.a, uniforms.tint[channel], uniforms.alpha);
-                    radiance[channel] = min(65504.0, radiance[channel] + contribution);
-                }
-            }
+        const SceneImageEnvironmentResponse response = sceneImageEnvironmentResponse(environmentTexture, linearClampSampler,
+            payload.sceneViewProjection, world, normal, view, payload.reflection.y,
+            material.y, color.rgb / color.a, material.x);
+        const float weight = (components & 4u) != 0u ? mapped.b : 1.0;
+        for (uint channel = 0; channel < 3; ++channel) {
+            const float contribution = sceneLitStoredTerm(response.fresnel[channel] * weight, payload.reflection.x,
+                response.color[channel], 1.0, color.a, uniforms.tint[channel], uniforms.alpha);
+            radiance[channel] = min(65504.0, radiance[channel] + contribution);
         }
     }
 
