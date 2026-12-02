@@ -77,7 +77,6 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
     var initializerExecutionPlans: [SceneParticleInitializerExecutionPlan]
     let authoredColorInitializers: [(offset: Int, source: SceneParticleColorInitializerSource)]
     let authoredColorReference: SIMD3<Double>?
-    private let birthSizeSeed: Double
     /// Launch-stable emitter vectors, ranges and admission results. Dynamic
     /// control-point/instance values and random state remain frame-local.
     private let emitterSpawnPlans: [SceneParticleEmitterSpawnPlan]
@@ -200,8 +199,6 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             return ($0.offset, source)
         }
         authoredColorReference = authoredColorInitializers.last?.source.colorReference
-        // Random writers multiply, while an absent size writer retains the default.
-        birthSizeSeed = definition.initializers.contains { $0.kind == .size } ? 1 : 20
         explicitInitializerWork = Self.explicitInitializerWork(plans: initializerExecutionPlans)
         var pointConsumers = definition.emitters.compactMap { definition.emitterControlPointSource(for: $0) }
         for plan in initializerExecutionPlans {
@@ -907,9 +904,9 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
 
         var particle = SceneParticleState(
             id: nextParticleID, position: position, velocity: velocity,
-            color: birthColorSeed, alpha: 1, size: birthSizeSeed,
+            color: birthColorSeed, alpha: 1, size: 1,
             rotation: .zero, angularVelocity: .zero, age: 0, lifetime: 1,
-            initialColor: SIMD3(repeating: 1), initialAlpha: 1, initialSize: birthSizeSeed
+            initialColor: SIMD3(repeating: 1), initialAlpha: 1, initialSize: 1
         )
         nextParticleID &+= 1
         guard applyInitializers(to: &particle, sceneTime: sceneTime, rate: rate, strict: strict,
