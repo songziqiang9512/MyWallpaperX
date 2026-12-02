@@ -1,9 +1,79 @@
+import CoreGraphics
 import Foundation
 import Metal
 
 enum SceneHDRBloomAttachmentChecks {
     typealias MakeTexture = (Int, Int, [Float16]) -> (texture: MTLTexture, bytes: [Float16])
     typealias ReadTexture = (MTLTexture, Int, Int) -> [Float16]
+
+    static func displayTransfer(mapping: SceneDisplayMappingPostProcess, queue: MTLCommandQueue,
+                                makeTexture: MakeTexture, readTexture: ReadTexture) -> [String: Bool] {
+        var results: [String: Bool] = [:]
+        let supportsAttachment = queue.device.supportsFamily(.apple2)
+        // Public ColorSync conversion is an independent transfer oracle. Read
+        // actual half-float Metal output; the source/alpha must stay untouched.
+        let authored: [Float16] = [0, 0.01, 0.25, 0.5, 1, 1.25, 2, 4]
+        let encodedSpace = CGColorSpace(name: CGColorSpace.extendedSRGB)!
+        let linearSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB)!
+        var edrValid = true
+        for requested: Float in [1, 1.2, 4, 16, 0, .nan, .infinity] {
+            let source = makeTexture(8, 1, authored.flatMap { [$0, $0, $0, 0.5] })
+            let target = makeTexture(8, 1, Array(repeating: 0, count: 32))
+            let buffer = queue.makeCommandBuffer()!
+            MWXArmEncoderFault(buffer, 0)
+            let output = SceneDisplayMappingPostProcess.Output.extendedLinearSRGB(headroom: requested)
+            edrValid = edrValid && mapping.encode(source: source.texture, target: target.texture,
+                commandBuffer: buffer, output: output)
+            buffer.commit(); buffer.waitUntilCompleted()
+            edrValid = edrValid && buffer.status == .completed
+            let pixels = readTexture(target.texture, 8, 1)
+            for (index, value) in authored.enumerated() {
+                let color = CGColor(colorSpace: encodedSpace,
+                    components: [CGFloat(value), CGFloat(value), CGFloat(value), 1])!
+                let expected = min(output.uniform, Float(color.converted(to: linearSpace,
+                    intent: .relativeColorimetric, options: nil)!.components![0]))
+                edrValid = edrValid && abs(Float(pixels[index * 4]) - expected) < 0.002 * max(1, expected)
+                    && pixels[index * 4 + 3] == 0.5
+            }
+            edrValid = edrValid && readTexture(source.texture, 8, 1) == source.bytes
+        }
+        results["edrColorSyncTransferAndHeadroom"] = edrValid
+
+        // The low-iteration SDR transfer treats the completed RGB as linear.
+        // Both inputs use the same uniforms. EDR is covered by the default route above.
+        let lowIteration: [Float16] = [-0.25, 0, 0.001, 0.003, 0.004, 0.25, 0.5, 1, 2]
+        let lowTexels = lowIteration.map { [$0, 0.125, 0.6, 0.375] }
+        let lowInput = lowTexels.flatMap { $0 }
+        for output: SceneDisplayMappingPostProcess.Output in [.sRGB, .extendedLinearSRGB(headroom: 1)] {
+            let width = lowTexels.count
+            let source = makeTexture(width, 1, lowInput)
+            let target = makeTexture(width, 1, lowInput)
+            let attached = makeTexture(width, 1, lowInput)
+            let signal = queue.makeCommandBuffer()!
+            let sampled = mapping.encode(source: source.texture, target: target.texture,
+                commandBuffer: signal, output: output, linearSDRSource: true)
+            let loaded = !supportsAttachment || mapping.attachmentDraw(
+                for: attached.texture, output: output, linearSDRSource: true)?
+                .encodePass(target: attached.texture, commandBuffer: signal) == true
+            signal.commit(); signal.waitUntilCompleted()
+            let actual = readTexture(target.texture, width, 1)
+            var matches = sampled && loaded && signal.status == .completed
+                && (!supportsAttachment || actual == readTexture(attached.texture, width, 1))
+                && source.bytes == readTexture(source.texture, width, 1)
+            for (index, texel) in lowTexels.enumerated() {
+                let linear = texel.prefix(3).map { CGFloat(min(1, max(0, $0))) }
+                let color = CGColor(colorSpace: linearSpace, components: linear + [1])!
+                let expected = output.isLinear ? linear : Array(color.converted(to: encodedSpace,
+                    intent: .relativeColorimetric, options: nil)!.components!.prefix(3))
+                let offset = index * 4
+                matches = matches && zip(actual[offset..<(offset + 3)], expected).allSatisfy { value, expected in
+                    abs(CGFloat(value) - expected) <= 0.0006
+                } && actual[offset + 3] == texel[3]
+            }
+            results[output.isLinear ? "linearSDRLinearTarget" : "linearSDREncodedTarget"] = matches
+        }
+        return results
+    }
 
     private struct Fixture {
         let name: String

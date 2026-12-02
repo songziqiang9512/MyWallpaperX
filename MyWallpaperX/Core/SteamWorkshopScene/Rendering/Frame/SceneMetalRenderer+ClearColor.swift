@@ -339,6 +339,8 @@ extension SceneMetalRenderer {
         let authoredBloom = renderDescriptor.camera.bloom
         let bloom = authoredBloom.allowsBloom && (bloomPostProcess != nil || authoredBloom.enabled
             || dynamicValues[.scene(.bloomEnabled)] != nil) ? authoredBloom.resolving(dynamicValues) : authoredBloom
+        let emptyHDRPyramid = bloom.hdr.map { (0..<2).contains($0.iterations) } == true
+        let linearSDRSource = bloom.enabled && emptyHDRPyramid && displayHDRRequest != .enabled
         var drewBloom = false
         var mapped = false
         if let sceneColor, let display = sceneColor.display {
@@ -366,7 +368,7 @@ extension SceneMetalRenderer {
             }
             mapped = copied && displayMappingPostProcess?.encode(
                 source: display, target: target,
-                commandBuffer: commandBuffer, output: output) == true
+                commandBuffer: commandBuffer, output: output, linearSDRSource: linearSDRSource) == true
             if !mapped && output.isLinear {
                 return .dropped(reasonCode: "scene-linear-display-export-unavailable")
             }
@@ -398,7 +400,8 @@ extension SceneMetalRenderer {
                 }
             }
             let attachment = input == .colorAttachment
-                ? displayMappingPostProcess?.attachmentDraw(for: target, output: output) : nil
+                ? displayMappingPostProcess?.attachmentDraw(
+                    for: target, output: output, linearSDRSource: linearSDRSource) : nil
             if let bloomPostProcess {
                 if let attachment, bloomPostProcess.usesHDR {
                     drewBloom = bloomPostProcess.encodeHDR(configuration: bloom, source: target,
@@ -430,7 +433,7 @@ extension SceneMetalRenderer {
                 height: target.height, commandBuffer: commandBuffer),
                copySceneColor(target, to: scratch, commandBuffer: commandBuffer) {
                 mapped = displayMappingPostProcess.encode(source: scratch, target: target,
-                    commandBuffer: commandBuffer, output: output)
+                    commandBuffer: commandBuffer, output: output, linearSDRSource: linearSDRSource)
 #if DEBUG
                 if let executionTrace, executionTrace.isCompositionSelected {
                     executionTrace.recordComposition(.init(kind: "display-scratch-copy",
@@ -461,7 +464,8 @@ extension SceneMetalRenderer {
             bloomUse = bloom.hdr == nil ? .standard : .hdr
         } else if !authoredBloom.allowsBloom {
             bloomUse = .disabled
-        } else if !bloom.enabled || (bloom.hdr.map { $0.strength <= 0 } ?? (bloom.strength == 0)) {
+        } else if !bloom.enabled || emptyHDRPyramid
+                    || (bloom.hdr.map { $0.strength <= 0 } ?? (bloom.strength == 0)) {
             bloomUse = .inactive
         } else if let hdr = bloom.hdr, hdr.iterations < 2 {
             bloomUse = .unsupported

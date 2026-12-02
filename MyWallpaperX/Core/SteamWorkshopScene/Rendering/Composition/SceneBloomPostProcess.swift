@@ -333,8 +333,8 @@ final class SceneBloomPostProcess {
 
     /// Bound GPU work by the source's physical mip chain before converting the
     /// authored Float to Int. The same plan is used for capacity and encoding.
-    /// Authored counts below two have a distinct, unresolved output transfer;
-    /// skip this optional effect instead of guessing a whole-scene gamma change.
+    /// Authored counts below two have no spatial Bloom. The terminal owns SDR transfer.
+    /// Keep allocation and encoding on the same empty-pyramid boundary.
     private func hdrDimensions(_ hdr: SceneBloomConfiguration.HDR, source: MTLTexture) -> [SIMD2<Int>]? {
         guard [hdr.strength, hdr.threshold, hdr.scatter, hdr.feather, hdr.iterations].allSatisfy(\.isFinite),
               hdr.strength > 0, hdr.iterations >= 2 else { return nil }

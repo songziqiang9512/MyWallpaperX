@@ -103,25 +103,32 @@ final class SceneDisplayMappingPostProcess {
     /// raw/display aliasing before creating an encoder; failure preserves both.
     @discardableResult
     func encode(source: MTLTexture, target: MTLTexture,
-                commandBuffer: MTLCommandBuffer, output: Output = .sRGB) -> Bool {
+                commandBuffer: MTLCommandBuffer, output: Output = .sRGB,
+                linearSDRSource: Bool = false) -> Bool {
         guard source !== target, source.pixelFormat == pixelFormat,
               target.pixelFormat == pixelFormat,
               source.device === device, target.device === device,
               source.width == target.width, source.height == target.height
         else { return false }
-        return Draw(pipeline: pipeline, output: output).encodePass(
+        return Draw(pipeline: pipeline, output: output, linearSDRSource: linearSDRSource).encodePass(
             source: source, target: target, commandBuffer: commandBuffer)
     }
 
     /// Reads color(0) without binding the target as a sampled texture.
-    func attachmentDraw(for target: MTLTexture, output: Output) -> Draw? {
+    func attachmentDraw(for target: MTLTexture, output: Output, linearSDRSource: Bool = false) -> Draw? {
         guard let attachmentPipeline, acceptsAttachment(target) else { return nil }
-        return Draw(pipeline: attachmentPipeline, output: output)
+        return Draw(pipeline: attachmentPipeline, output: output, linearSDRSource: linearSDRSource)
     }
 
     struct Draw {
+        private struct Uniforms {
+            let linearHeadroom: Float
+            let linearSDRSource: UInt32
+        }
+
         fileprivate let pipeline: MTLRenderPipelineState
         fileprivate let output: Output
+        fileprivate let linearSDRSource: Bool
 
         func encodePass(source: MTLTexture? = nil, target: MTLTexture,
                         commandBuffer: MTLCommandBuffer) -> Bool {
@@ -147,8 +154,8 @@ final class SceneDisplayMappingPostProcess {
             encoder.setRenderPipelineState(pipeline)
             encoder.setTriangleFillMode(.fill)
             if let source { encoder.setFragmentTexture(source, index: 0) }
-            var headroom = output.uniform
-            encoder.setFragmentBytes(&headroom, length: MemoryLayout<Float>.stride, index: 0)
+            var uniforms = Uniforms(linearHeadroom: output.uniform, linearSDRSource: linearSDRSource ? 1 : 0)
+            encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
     }

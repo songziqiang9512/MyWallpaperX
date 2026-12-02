@@ -154,11 +154,21 @@ import CoreGraphics
                 bloomPostProcess: bloom, displayMappingPostProcess: mapping)
             let bloomPrepared = MWXPipelineAttempts()
             var frameIndex: UInt64 = 20
-            func renderBloomTerminal(_ target: MTLTexture, output: Mapping.Output, faultIndex: UInt)
+            let iterations: SceneDynamicTarget = .scene(.bloomHDRIterations)
+            let bloomEnabled: SceneDynamicTarget = .scene(.bloomEnabled)
+            let strength: SceneDynamicTarget = .scene(.bloomHDRStrength)
+            let bloomDefinitions: [SceneDynamicTargetDefinition] = [
+                .init(target: iterations, valueType: .scalar, authoredValue: .scalar(2)),
+                .init(target: bloomEnabled, valueType: .bool, authoredValue: .bool(true)),
+                .init(target: strength, valueType: .scalar, authoredValue: .scalar(1))
+            ]
+            func renderBloomTerminal(_ target: MTLTexture, output: Mapping.Output,
+                                     request: Mapping.HDRRequest, faultIndex: UInt = 0,
+                                     values: [SceneDynamicTarget: SceneDynamicValue] = [:])
                 -> (attempts: Int, use: ScenePostProcessingUse?) {
                 frameIndex += 1
                 let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: frameIndex,
-                    generation: frameIndex, definitions: []).snapshot
+                    generation: frameIndex, definitions: bloomDefinitions, userValues: values).snapshot
                 bloomOwner.beginFrame(textureSnapshot: .init(frameEpoch: frameIndex, frameIndex: frameIndex, entries: [:]),
                     dynamicSnapshot: snapshot, frameInputs: .init(frameIndex: frameIndex,
                         screenSize: CGSize(width: target.width, height: target.height), sceneTime: 0,
@@ -168,7 +178,7 @@ import CoreGraphics
                 var terminalUse: ScenePostProcessingUse?
                 precondition(hdrRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nil,
                     target: target, offscreenTexturePool: nil, dynamicValues: snapshot, commandBuffer: cb,
-                    output: output, input: mode(mapping, target), displayHDRRequest: output.isLinear ? .enabled : .off,
+                    output: output, input: mode(mapping, target), displayHDRRequest: request,
                     observePostProcessing: { terminalUse = $0 }) == nil)
                 let attempts = MWXEncoderAttempts()
                 MWXArmEncoderFault(cb, 0)
@@ -218,14 +228,15 @@ import CoreGraphics
                 bloomExact = bloomExact && sameBits(read(native), read(reference))
                 let merged = texture(w, h)
                 fill(merged, input)
-                let result = renderBloomTerminal(merged, output: output, faultIndex: 0)
+                let request: Mapping.HDRRequest = output.isLinear ? .enabled : .off
+                let result = renderBloomTerminal(merged, output: output, request: request)
                 let outputUse: ScenePostProcessingUse.Display = output.isLinear ? .edr : .sdr
                 pixels["combinedBloom-\(index)-matchesAndSavesOnePass"] = result.attempts == bloomPasses
                     && result.use == .init(hdrWorkingSpace: true, bloom: .hdr, display: outputUse)
                     && sameBits(read(merged), read(reference))
                 for failure in [1, bloomPasses] {
                     fill(merged, input)
-                    let result = renderBloomTerminal(merged, output: output, faultIndex: UInt(failure))
+                    let result = renderBloomTerminal(merged, output: output, request: request, faultIndex: UInt(failure))
                     faults["bloom-\(index)-encoder-\(failure)-stillMaps"] = result.attempts == failure + 1
                         && result.use == .init(hdrWorkingSpace: true, bloom: .unavailable, display: outputUse)
                         && sameBits(read(merged), read(mappedWithoutBloom))
@@ -235,6 +246,28 @@ import CoreGraphics
             pixels["actualBloomChangesNeighborsBeforeBitExactDisplayInputs"] = bloomExact && bloomChangedPixels
             pixels["postBloomDisplayInputsBitExact"] = bloomExact
             pixels["HDRBloomWritesPreviouslyBlackNeighbors"] = bloomChangedPixels
+            let neutralTarget = texture(5, 8)
+            let neutralInput = [Float16(0.5), 0.25, 2, 0.375]
+            let lowControls: [(String, Double, Bool, Mapping.HDRRequest, Float, ScenePostProcessingUse)] = [
+                ("zero", 0, true, .off, 0.5, .init(hdrWorkingSpace: true, bloom: .inactive, display: .sdr)),
+                ("fraction", 1.9, true, .off, 0.5, .init(hdrWorkingSpace: true, bloom: .inactive, display: .sdr)),
+                ("authorDisabled", 1.9, false, .off, 0.214041,
+                 .init(hdrWorkingSpace: true, bloom: .inactive, display: .sdr)),
+                ("edrWithNoHeadroom", 1.9, true, .enabled, 0.214041,
+                 .init(hdrWorkingSpace: true, bloom: .inactive, display: .limitedHeadroom)),
+                ("returnToTwo", 2, true, .off, 0.214041,
+                 .init(hdrWorkingSpace: true, bloom: .inactive, display: .sdr))
+            ]
+            for (name, count, enabled, request, expectedRed, use) in lowControls {
+                fill(neutralTarget, Array(repeating: neutralInput, count: 40).flatMap { $0 })
+                let result = renderBloomTerminal(neutralTarget, output: .extendedLinearSRGB(headroom: 1),
+                    request: request,
+                    values: [iterations: .scalar(count), bloomEnabled: .bool(enabled), strength: .scalar(0)])
+                let rgb = read(neutralTarget)
+                pixels["hdrIterationTerminal-\(name)"] = abs(Float(rgb[0]) - expectedRed) < 0.001
+                    && rgb[2] == 1 && rgb[3] == neutralInput[3]
+                    && result.use == use && result.attempts == 1
+            }
             pixels["preparedBloomAndDisplayEncodingDoNotCompile"] = MWXPipelineAttempts() == bloomPrepared
 
             // Optional PSO/function failures keep the mandatory owner and transfer.

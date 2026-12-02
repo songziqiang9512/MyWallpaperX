@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "66f59f7692e06e84e4d31fd9c34f768b331dafb89a38c9263a81c5fcfbd63f43",
+        "sourceSHA256": "664f46e4199366abf3f0a6cd23809fde950b864bbb2e687dfdf969bfe7a8d47d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通 Bloom 调度、片元和终端回显的源码入口。",
+        "scope": "核后处理同帧配置、实际终端与 raw 的源码入口。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "20e2a8393032e92cceff49f32582864af582e29faf8b4ce735dc552a29a0ba56",
+        "sourceSHA256": "f10d128f2a1c2fc4cfe029190e3f497749c3645a47127f86ce46641ea7d214e9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通 Bloom 的档位职责、四步和终端回执。",
+        "scope": "核低迭代的 SDR 画面与空间泛光回执。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9dc81266538a7985ac29ba642f0176d55782d493283bbf999c99752a7080bf03",
+        "sourceSHA256": "a174ee06578b7144bf9207aa877f30df09683c4194fdca1cff69c0287e5312b4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 HDR 四采样回退及两原作证据导航。",
-        "limitations": "审核合同和导航；运行范围见工作卡。"
+        "scope": "核官版低迭代输出、单一终端设计、反例和退役边界。",
+        "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a99b373a387f4bf26b0031c48071e702c81714a97c93552bf7299930cb8816d8",
+        "sourceSHA256": "47e5a1f17232c4c2147cf8c18ad07d804fbf91763e52e43c40e0905cb3f9e4d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 HDR 原生读回、同帧终端、GPU 阶段和 MSAA 复用边界。",
-        "limitations": "仅签名 M4 预览，未证稳态实呈和功耗。"
+        "scope": "核同包灰阶、两原作热切、资源分配、GPU 门及证据导航。",
+        "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
     {
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e103dca93d072ff624db1ad3870dc2b85b22d3219b96bbdc7fa39a0ed2d22998",
+        "sourceSHA256": "6550e93a5d83012d94c5b12cca02958c7ff651f497cca54060d99e6966c2ec40",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通 Bloom 横向采样、同规格复用及换尺退出。",
+        "scope": "核低迭代终端输入、显示 HDR 和历史分离。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 28187
+      "bytes": 28249
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 175,
-      "bytes": 37648
+      "bytes": 37849
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 205429
+      "bytes": 205378
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 191245
+      "bytes": 191528
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 75626
+      "bytes": 76076
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -687,47 +687,11 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "36ef7a6e7bad73a8cb767878f16dc17841ed0e45b8c4c2122ef682f3f96a46e8",
-      "after": "b4f94fdaeb0a235338e61b12c84de9399035ed00aa482f3392fc9f2e8a9879b0",
-      "owner": "wallpaper-quality",
-      "reason": "核对反射需求、附件准入与完成回显的源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-reservation-failure"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "9a6dd08a527f78c7d6ea1b69a38d425d012aa6433ea898a2941f137793c4498d",
-      "after": "5c753ee732fbc813d7e4854ae39cb88d170020665c708c55614f3d5cbee0a851",
-      "owner": "wallpaper-quality",
-      "reason": "明确有需求但可选附件预约不足时的反射回显。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-reservation-failure"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "740e2b0fed35c43be2f5883dd9288aaf65ccbea9276afb6adbfabaa4d3271723",
       "after": "b46548064e2b892a6b23fe7595b71bd33dc98f3fe3d11a56057549b62ca88a37",
       "owner": "scene-quality",
       "reason": "补作者点／聚光设计的 label-only 槽 0 直色准入、CASTU 与灯类范围。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-source-reflection-direct-lights"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ffe84be80516d5ce63532e38f5c37869907a3b3523c94a36a6dbd51a6a740223",
-      "after": "e75b82d1b077e97d19d7affcf20a23448fc0322bdf7f94940e5eb1c69d2302ea",
-      "owner": "scene-quality",
-      "reason": "登记作者直照两原作固定相位实绘、空槽、显隐与切档反例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-source-direct-lighting-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "c8db3ea00cc4c30e2920cb9bb20439423076281251e5a523cbc7fcf023906747",
-      "after": "a2f6ed058c056f210e80c03ea0e66155e322552c78d48a8df60a15cc812b7f80",
-      "owner": "scene-quality",
-      "reason": "补源材质直照与槽 0 颜色角色合同。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-source-reflection-direct-lights"
     },
     {
@@ -765,6 +729,42 @@
       "owner": "Scene format",
       "reason": "补大纹理作者原包的出画验证。",
       "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "56a9c8c27960d68a02ab4cc6f7bb72f6fbe6e5b4e5de28e851c59cac002cc4c3",
+      "after": "771d1b0533356e19b7aa1cf7c8076371102431d762b46463fa539ac4bdd7aa2f",
+      "owner": "scene-quality",
+      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "28f29374f0fb161495fcf8c2fe6f340527e7899e3fa98f4aa844a4785fe01304",
+      "after": "1fa63cf8cad32b8c32c971bc4de663beead11abb3409469b3d259bfdd9d4abd5",
+      "owner": "scene-quality",
+      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "966fc4c5896ff799214eb612cc3d0885ec821762a503ccc88f1549f792e27561",
+      "after": "27c6ff3c43af615bf2a3e29df3189c2b32d29530f68d5569a0e964ade337a268",
+      "owner": "scene-quality",
+      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "427689b8220a061c265057253368f27a6e72aeae6338a198e9d1fba2529782c5",
+      "after": "aeeb179b5a4b426e559041709f789e3b216a3c3a85a6a6484c6bc770fcbe1010",
+      "owner": "scene-quality",
+      "reason": "补官版低迭代 HDR 与同帧终端 SDR 的执行及实测合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-low-iterations"
     }
   ]
 }

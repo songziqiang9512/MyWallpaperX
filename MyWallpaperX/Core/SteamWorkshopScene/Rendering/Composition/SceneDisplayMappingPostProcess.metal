@@ -1,13 +1,17 @@
 #include <metal_stdlib>
 using namespace metal;
 
-// SDR export of the already-composited display-referred sRGB scene.
-// Preserve ordinary colors and white; HDR overbrightening has already
-// contributed to Bloom. The surface supplies its fixed transfer and headroom.
+// Export the completed scene with the current frame's source interpretation
+// and the surface's fixed transfer and headroom.
 
 struct SceneDisplayMappingVaryings {
     float4 position [[position]];
     float2 texcoord;
+};
+
+struct SceneDisplayMappingUniforms {
+    float linearHeadroom;
+    uint linearSDRSource;
 };
 
 // Author shaders can produce non-finite channels; keep the failure local.
@@ -38,31 +42,38 @@ vertex SceneDisplayMappingVaryings sceneDisplayMappingVertex(
     return result;
 }
 
-float4 sceneDisplayMapColor(float4 sampleValue, float linearHeadroom) {
-    float3 mapped = float3(
-        sceneDisplayMapChannel(sampleValue.r, linearHeadroom),
-        sceneDisplayMapChannel(sampleValue.g, linearHeadroom),
-        sceneDisplayMapChannel(sampleValue.b, linearHeadroom));
-    // Product input is the opaque composite cleared with alpha=1. Copy alpha;
-    // saturation does not establish arbitrary transparent-output semantics.
+float4 sceneDisplayMapColor(float4 sampleValue, constant SceneDisplayMappingUniforms &uniforms) {
+    float3 mapped;
+    if (uniforms.linearSDRSource != 0) {
+        mapped = clamp(select(float3(0.0), sampleValue.rgb, isfinite(sampleValue.rgb)), 0.0, 1.0);
+        if (uniforms.linearHeadroom == 0.0) {
+            mapped = select(1.055 * pow(mapped, float3(1.0 / 2.4)) - 0.055,
+                            12.92 * mapped, mapped <= 0.0031308);
+        }
+    } else {
+        mapped = float3(
+            sceneDisplayMapChannel(sampleValue.r, uniforms.linearHeadroom),
+            sceneDisplayMapChannel(sampleValue.g, uniforms.linearHeadroom),
+            sceneDisplayMapChannel(sampleValue.b, uniforms.linearHeadroom));
+    }
     return float4(mapped, sampleValue.a);
 }
 
 fragment float4 sceneDisplayMappingFragment(
     SceneDisplayMappingVaryings input [[stage_in]],
     texture2d<float> source [[texture(0)]],
-    constant float &linearHeadroom [[buffer(0)]]
+    constant SceneDisplayMappingUniforms &uniforms [[buffer(0)]]
 ) {
     constexpr sampler pointSampler(
         mag_filter::nearest, min_filter::nearest,
         address::clamp_to_edge, coord::normalized
     );
-    return sceneDisplayMapColor(source.sample(pointSampler, input.texcoord), linearHeadroom);
+    return sceneDisplayMapColor(source.sample(pointSampler, input.texcoord), uniforms);
 }
 
 fragment float4 sceneDisplayMappingAttachmentFragment(
     float4 sampleValue [[color(0)]],
-    constant float &linearHeadroom [[buffer(0)]]
+    constant SceneDisplayMappingUniforms &uniforms [[buffer(0)]]
 ) {
-    return sceneDisplayMapColor(sampleValue, linearHeadroom);
+    return sceneDisplayMapColor(sampleValue, uniforms);
 }
