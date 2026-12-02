@@ -58,7 +58,8 @@ nonisolated enum Scene2DCameraTimelineCompiler {
                 nearZ: Double(descriptor.camera.nearZ),
                 farZ: Double(descriptor.camera.farZ)
               ),
-              SceneDefault2DCameraInputProfile.acceptsZoom(authoredZoom, animation: groupedZoom) else {
+              let zoomUpperBound = SceneDefault2DCameraInputProfile.timelineZoomUpperBound(
+                authoredZoom, animation: groupedZoom) else {
             return rejected(labels, reason: "valueOutOfRange")
         }
 
@@ -85,7 +86,8 @@ nonisolated enum Scene2DCameraTimelineCompiler {
             ),
             animation: groupedZoom,
             composition: .absolute,
-            playbackOwner: playbackOwner
+            playbackOwner: playbackOwner,
+            cameraZoomUpperBound: zoomUpperBound
         )
         return SceneTimelineProgram(
             bindings: [originBinding, zoomBinding],
@@ -135,13 +137,14 @@ nonisolated enum Scene2DCameraTimelineCompiler {
                     animation: animation, composition: .additive))
             case .zoom:
                 guard let zoom = layer.cameraPath?.zoom,
-                      SceneDefault2DCameraInputProfile.acceptsZoom(zoom, animation: animation) else {
+                      let zoomUpperBound = SceneDefault2DCameraInputProfile.timelineZoomUpperBound(
+                        zoom, animation: animation) else {
                     diagnostics.append("\(label): valueOutOfRange")
                     continue
                 }
                 bindings.append(.init(definition: .init(target: .camera(.zoom),
                     valueType: .scalar, authoredValue: .scalar(zoom)),
-                    animation: animation, composition: .absolute))
+                    animation: animation, composition: .absolute, cameraZoomUpperBound: zoomUpperBound))
             default: break
             }
         }

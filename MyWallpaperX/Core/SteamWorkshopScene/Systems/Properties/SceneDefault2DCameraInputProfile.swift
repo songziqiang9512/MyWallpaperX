@@ -66,7 +66,7 @@ nonisolated enum SceneDefault2DCameraInputProfile {
             pair.origin.isRelative, !pair.zoom.isRelative,
             pair.origin.hasExecutableWrapLoop, pair.zoom.hasExecutableWrapLoop,
             let zoomInput = authored["zoom"], let zoom = scalar(zoomInput),
-            acceptsZoom(zoom, animation: pair.zoom) {
+            timelineZoomUpperBound(zoom, animation: pair.zoom) != nil {
             animation = pair.origin
         } else { return nil }
         guard acceptsOrigin(parsedOrigin, animation: animation, nearZ: nearZ, farZ: farZ)
@@ -214,9 +214,17 @@ nonisolated enum SceneDefault2DCameraInputProfile {
         return true
     }
 
-    static func acceptsZoom(_ authored: Double, animation: SceneTimelineAnimation) -> Bool {
-        guard acceptsZoom(authored), animation.componentCount == 1 else { return false }
-        return animation.consumedControlValues(in: animation.lanes[0]).allSatisfy(acceptsZoom)
+    static func timelineZoomUpperBound(_ authored: Double, animation: SceneTimelineAnimation) -> Float? {
+        guard acceptsZoom(authored), animation.componentCount == 1 else { return nil }
+        var maximum = authored
+        for value in animation.consumedControlValues(in: animation.lanes[0]) {
+            guard acceptsZoom(value) else { return nil }
+            maximum = max(maximum, value)
+        }
+        // The evaluator runs in Double, but the camera consumes Float. Keep
+        // the rounded bound on the covering side of a half-ULP control.
+        let rounded = Float(maximum)
+        return Double(rounded) < maximum ? rounded.nextUp : rounded
     }
 
     static func originInputIsSupported(_ value: SceneJSONValue) -> Bool {

@@ -826,6 +826,41 @@ class SceneTimelineTargetCompilerTests(unittest.TestCase):
         self.assertEqual(origin["mode"], "single")
         self.assertEqual(zoom["mode"], "single")
 
+    def test_automatic_texture_zoom_covers_grouped_controls_and_authored_fallback(self) -> None:
+        camera = copy.deepcopy(next(item for item in SCENE_FIXTURE["objects"] if item["id"] == 66))
+        zoom = camera["zoom"]
+        zoom["animation"]["c0"][0]["front"]["y"] = 5
+        scene = {**SCENE_FIXTURE, "objects": [camera]}
+        control = 5 + zoom["animation"]["c0"][0]["value"]
+        bound = self.compile_fixture(scene, "camera-interior-control")["cameraMipZoom"]
+        self.assertGreaterEqual(bound, control)
+        self.assertAlmostEqual(bound, control, places=6)
+
+        zoom["animation"]["c0"][0]["front"]["enabled"] = False
+        zoom["value"] = 4
+        self.assertEqual(self.compile_fixture(scene, "camera-authored-fallback")["cameraMipZoom"], 4)
+
+    def test_automatic_texture_zoom_covers_general_wrap_controls_and_rounding(self) -> None:
+        scene = {"version": 3, "general": dict(SCENE_FIXTURE["general"]), "objects": []}
+        first, last = keyframe(0, 1), keyframe(30, 1)
+        last["front"]["y"] = 2
+        first["back"]["y"] = 2
+        curve = animation([[first, last]], options={"wraploop": True})
+        scene["general"]["zoom"] = {"value": 0.7, "animation": curve}
+        wrapped = self.compile_fixture(scene, "general-wrapped-zoom")
+        self.assertEqual([binding["target"] for binding in wrapped["bindings"]], ["camera:generalZoom"])
+        self.assertEqual(wrapped["cameraMipZoom"], 3)
+
+        curve["options"].update(mode="single", wraploop=False)
+        first["value"] = last["value"] = 1 + 2 ** -24
+        rounded = self.compile_fixture(scene, "general-float-bound")
+        self.assertEqual(rounded["cameraMipZoom"], 1 + 2 ** -23)
+
+        curve["relative"] = True
+        rejected = self.compile_fixture(scene, "general-relative-zoom")
+        self.assertEqual(rejected["bindings"], [])
+        self.assertAlmostEqual(rejected["cameraMipZoom"], 0.7)
+
     def test_multiple_camera_paths_and_unsafe_zoom_fail_closed(self) -> None:
         camera = copy.deepcopy(next(
             item for item in SCENE_FIXTURE["objects"] if item["id"] == 66

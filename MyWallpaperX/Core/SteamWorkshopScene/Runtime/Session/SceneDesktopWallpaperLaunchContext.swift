@@ -3,7 +3,7 @@ import Metal
 
 struct SceneDesktopWallpaperLaunchContext {
     let runtimeInput: SceneRuntimeInput
-    let automaticMipPathZoomUpperBound: Float?
+    let automaticMipZoomUpperBound: Float?
     let preparedParticleAssets: SceneParticleAssetGraph
     let particleLayerIDs: Set<Int>
     let particleVisibilityRequirements: [Int: Set<Int>]

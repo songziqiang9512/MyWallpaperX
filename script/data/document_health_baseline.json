@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31237
+      "bytes": 31382
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 41798
+      "bytes": 41828
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 232557
+      "bytes": 232596
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 218552
+      "bytes": 218782
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79588
+      "bytes": 79675
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -660,51 +660,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "96b42ea16153a09c53b307953612cf5b07ea4ba537d8d30279c3c0b5127e8f52",
-      "after": "6a738bd4580d6e89f91107afb0879a6e0bf55b62637b39828c243676c9a988b4",
-      "owner": "Scene Auto projected texture preparation",
-      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "bceb6251784807654f8f6ef73e0a9138c273c29dbcabacc54275d81c5b80dd1c",
-      "after": "bb498ca0ed8e22fea4f322647eebbe3f300dbd4ccc54fce06ff4b6e2e8e5e0f0",
-      "owner": "Scene Auto projected texture preparation",
-      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "f3e99e1134c6dca32c6a29903e4fb6077dbec78041e99528b20b8e4a6784354f",
-      "after": "e401f27b1ce2007c8bc8312d38e22f9870bdc13ab9f2a6ca0f7753398d50be1b",
-      "owner": "Scene Auto projected texture preparation",
-      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "6287872d7440473a9cbd349ced2a94051240f28b61ceade990af506039b1e98a",
-      "after": "0fcef5157414d1d0ed0ec6da8cb598a21d3bfd6392482104fac66828d55dd41b",
-      "owner": "Scene Auto projected texture preparation",
-      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "d32d2a9e53bbecaf05f7a07938f9e26a315f3408b36f43733afd49cad6d9ba01",
-      "after": "e894101dbfdb0c70cccd4b19e9c764a2a809f73edbd6fa1f8ce15f92dc432c08",
-      "owner": "Scene Auto projected texture preparation",
-      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/advanced-object-coverage.md",
       "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
       "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
@@ -765,6 +720,51 @@
       "owner": "Scene author audio",
       "reason": "官版复验分开记录原低臂跨画幅不复现与高臂可见差异。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-pilot-capture-346"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "6a738bd4580d6e89f91107afb0879a6e0bf55b62637b39828c243676c9a988b4",
+      "after": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
+      "owner": "Scene Timeline and Auto texture preparation",
+      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "bb498ca0ed8e22fea4f322647eebbe3f300dbd4ccc54fce06ff4b6e2e8e5e0f0",
+      "after": "74102e6ab4271d576b350bdedbe363f1f9d00273ec16f481835c6c8055826444",
+      "owner": "Scene Timeline and Auto texture preparation",
+      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "e401f27b1ce2007c8bc8312d38e22f9870bdc13ab9f2a6ca0f7753398d50be1b",
+      "after": "80b32594346759bd5232d70ee2169745b23560ea404b2b0fc81b8dbfe41fe212",
+      "owner": "Scene Timeline and Auto texture preparation",
+      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "0fcef5157414d1d0ed0ec6da8cb598a21d3bfd6392482104fac66828d55dd41b",
+      "after": "92ddef141ee5e155f737a538106c9ee430dcc9f4b73cbbf6a76bd769d1fbc619",
+      "owner": "Scene Timeline and Auto texture preparation",
+      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "e894101dbfdb0c70cccd4b19e9c764a2a809f73edbd6fa1f8ce15f92dc432c08",
+      "after": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
+      "owner": "Scene Timeline and Auto texture preparation",
+      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
     }
   ]
 }

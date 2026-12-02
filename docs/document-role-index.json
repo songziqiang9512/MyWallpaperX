@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d5f4e8d69c026d9bfe275e40a6285450d7b2378061b3d528518cf43f96536527",
+        "sourceSHA256": "fdd620fafbc60163901b45c9e798bf44617b0d1443b5add609037dc012474860",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
-        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
+        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
+        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9b7a0eec0b48486db26a125d7bda01699b0609caab42d20f9eed63396ee782b7",
+        "sourceSHA256": "3468ee313bb20174428ae9a39896acdf94c2655a1678727211280ed1006bd197",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
-        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
+        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
+        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "09e4216fb55124b6dca96c1127c0a33e72a634d653bb0158d2957b8fed9cc790",
+        "sourceSHA256": "e65e068b16ee98dde815d9e16fbafa539b843f15028cf7d939390978d3c9ccd2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
-        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
+        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
+        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c7076861980ac19a7fe447aaf4d51d4e91c844075bd8c75241be864ee12b862",
+        "sourceSHA256": "8b017b1f882b35b7c8c2f6f4ab7cf9e41c62c954b2ab06c056a95998db7c815e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
-        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
+        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
+        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8b4be2526dada077048731d016d729a22151cd6205d38ad5531f92b62e7eeafb",
+        "sourceSHA256": "38e7614a61d0a9a99bf8cc9c8d5c8a8c7b24d2fc3773f7585e72cf5483b6fc27",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
-        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
+        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
+        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
       }
     },
     {

@@ -465,12 +465,12 @@ extension SceneDesktopWallpaperSession {
     }
 
     func promoteAutomaticTextures(for surface: Surface? = nil) {
-        guard let launchContext, let pathZoom = launchContext.automaticMipPathZoomUpperBound else { return }
+        guard let launchContext, let zoom = launchContext.automaticMipZoomUpperBound else { return }
         let images = launchContext.preparedDeviceResources.baseImages
         let density = surface.map { surface in
             let view = surface.metalView
             return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
-                drawable: view.metalLayer.drawableSize, pathZoomUpperBound: pathZoom)
+                drawable: view.metalLayer.drawableSize, zoomUpperBound: zoom)
         }
         images.promoteAutomaticMips(to: density, publish: automaticTexturePublisher(for: images))
     }

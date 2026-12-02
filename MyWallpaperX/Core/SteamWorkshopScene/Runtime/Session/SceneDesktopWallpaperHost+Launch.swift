@@ -257,12 +257,17 @@ extension SceneDesktopWallpaperHost {
             .appendingPathComponent("Library/Caches/MyWallpaperX/SteamWorkshopScene", isDirectory: true)
         var runtimeInput = model.runtimeInput
         let camera = runtimeInput.renderDescriptor.camera
-        let automaticMipPathZoomUpperBound = automaticWindows.flatMap { _ in runtimeInput.automaticMipPathZoomUpperBound }
-        let automaticMipDensity: Double? = if let windows = automaticWindows, let pathZoom = automaticMipPathZoomUpperBound {
+        let timelineProgram = SceneTimelineTargetCompiler.compile(descriptor: runtimeInput.renderDescriptor)
+        let automaticMipZoomUpperBound = automaticWindows.flatMap { _ in
+            runtimeInput.automaticMipPathZoomUpperBound.map {
+                timelineProgram.automaticMipZoomUpperBound(path: $0, general: camera.generalZoom ?? 1)
+            }
+        }
+        let automaticMipDensity: Double? = if let windows = automaticWindows, let zoom = automaticMipZoomUpperBound {
             framing.automaticMipDensity(
                 camera: camera,
                 drawable: SceneCameraProjection.maximumDrawableExtent(windows, fitting: framing.layout == .fit ? camera : nil),
-                pathZoomUpperBound: pathZoom
+                zoomUpperBound: zoom
             )
         } else { nil }
         var authoredRenderDescriptor = model.authoredRenderDescriptor
@@ -310,9 +315,6 @@ extension SceneDesktopWallpaperHost {
 #if DEBUG
         logPrepareStage("prepare-setup")
 #endif
-        let timelineProgram = SceneTimelineTargetCompiler.compile(
-            descriptor: runtimeInput.renderDescriptor
-        )
 #if DEBUG
         SceneTimelineFrameEvidence.recordProgram(timelineProgram,
             evidenceWindow: SceneDesktopWallpaperHost.usesDebugEvidenceWindow)
@@ -703,7 +705,7 @@ extension SceneDesktopWallpaperHost {
         let automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints? = automaticMipDensity.flatMap { _ in
             var targets = propertyBindingTargets
             if camera.default2DInputLayerID != nil { targets.remove(.camera(.zoom)) }
-            targets.formUnion(timelineTargets)
+            targets.formUnion(timelineProgram.bindings.lazy.filter { $0.cameraZoomUpperBound == nil }.map(\.target))
             targets.formUnion(committedPrograms.vectorProgram.definitions.map(\.target))
             targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
             return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
@@ -880,7 +882,7 @@ extension SceneDesktopWallpaperHost {
         try cancellation?.check()
         let context = SceneDesktopWallpaperLaunchContext(
             runtimeInput: runtimeInput,
-            automaticMipPathZoomUpperBound: automaticMipPathZoomUpperBound,
+            automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
             particleLayerIDs: Set(runtimeInput.renderDescriptor.layers
                 .filter { $0.contentKind == "particle" }.map(\.id)),

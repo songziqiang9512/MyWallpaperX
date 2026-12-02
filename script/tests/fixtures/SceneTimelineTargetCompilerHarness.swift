@@ -196,6 +196,8 @@ enum Harness {
         let payload: [String: Any] = [
             "diagnostics": program.diagnostics,
             "cameraPathFOV": cameraPathFOV,
+            "cameraMipZoom": Double(program.automaticMipZoomUpperBound(
+                path: 1, general: descriptor.camera.generalZoom ?? 1)),
             "vectorRuntime": vectorRuntime,
             "layerColorRuntime": layerColorRuntime(descriptor: descriptor, program: program,
                 snapshots: [first.snapshot, second.snapshot]),

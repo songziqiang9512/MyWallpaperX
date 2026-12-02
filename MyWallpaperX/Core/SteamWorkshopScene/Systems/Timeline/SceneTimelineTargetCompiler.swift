@@ -12,17 +12,20 @@ nonisolated struct SceneTimelineBinding: Codable, Equatable {
     let composition: Composition
     /// Nil preserves the standalone wire shape; a group uses its full root target.
     let playbackOwner: SceneDynamicTarget?
+    let cameraZoomUpperBound: Float?
 
     init(
         definition: SceneDynamicTargetDefinition,
         animation: SceneTimelineAnimation,
         composition: Composition,
-        playbackOwner: SceneDynamicTarget? = nil
+        playbackOwner: SceneDynamicTarget? = nil,
+        cameraZoomUpperBound: Float? = nil
     ) {
         self.definition = definition
         self.animation = animation
         self.composition = composition
         self.playbackOwner = playbackOwner
+        self.cameraZoomUpperBound = cameraZoomUpperBound
     }
 
     nonisolated var playbackOwnerTarget: SceneDynamicTarget {
@@ -40,6 +43,20 @@ nonisolated struct SceneTimelineProgram: Codable, Equatable {
     let diagnostics: [String]
 
     nonisolated static let empty = SceneTimelineProgram(bindings: [], diagnostics: [])
+
+    func automaticMipZoomUpperBound(path: Float, general: Float) -> Float {
+        var pathUpperBound = path
+        var generalUpperBound = general
+        for binding in bindings {
+            guard let bound = binding.cameraZoomUpperBound else { continue }
+            switch binding.target {
+            case .camera(.zoom): pathUpperBound = max(pathUpperBound, bound)
+            case .camera(.generalZoom): generalUpperBound = max(generalUpperBound, bound)
+            default: break
+            }
+        }
+        return pathUpperBound * generalUpperBound
+    }
 }
 
 nonisolated struct SceneTimelineAnimationEventOccurrence: Equatable, Sendable {
@@ -120,7 +137,7 @@ nonisolated enum SceneTimelineTargetCompiler {
                     diagnostics.append("\(label): \(Diagnostic.combinedAnimationUnsupported.rawValue)")
                     continue
                 }
-                guard SceneDefault2DCameraInputProfile.acceptsZoom(
+                guard let zoomUpperBound = SceneDefault2DCameraInputProfile.timelineZoomUpperBound(
                     Double(zoom), animation: timeline.animation) else {
                     diagnostics.append("\(label): \(Diagnostic.valueOutOfRange.rawValue)")
                     continue
@@ -129,7 +146,8 @@ nonisolated enum SceneTimelineTargetCompiler {
                     animation: timeline.animation,
                     target: .camera(.generalZoom), valueType: .scalar,
                     authoredValue: .scalar(Double(zoom)),
-                    label: label, into: &candidates, diagnostics: &diagnostics
+                    label: label, cameraZoomUpperBound: zoomUpperBound,
+                    into: &candidates, diagnostics: &diagnostics
                 )
             }
         }
@@ -607,6 +625,7 @@ nonisolated enum SceneTimelineTargetCompiler {
         authoredConstantAvailable: Bool = false,
         label: String,
         playbackOwner: SceneDynamicTarget? = nil,
+        cameraZoomUpperBound: Float? = nil,
         into candidates: inout [(binding: SceneTimelineBinding, label: String)],
         diagnostics: inout [String]
     ) {
@@ -645,7 +664,8 @@ nonisolated enum SceneTimelineTargetCompiler {
                 ),
                 animation: animation,
                 composition: composition,
-                playbackOwner: playbackOwner
+                playbackOwner: playbackOwner,
+                cameraZoomUpperBound: cameraZoomUpperBound
             ),
             label
         ))
