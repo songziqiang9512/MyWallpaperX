@@ -161,8 +161,8 @@
       "bytes": 85541
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 500,
-      "bytes": 99994
+      "lines": 507,
+      "bytes": 101727
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 65,
-      "bytes": 9560
+      "lines": 64,
+      "bytes": 9451
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "8f77ec87a8a82d09d1814054f6aec34ebd8185d6d6e7ce1984e8610bd2c6e271",
-      "after": "99c0e029f0000cb95c576b3a2a29d223263331798bf807f4d3d5823f610a176f",
-      "owner": "Scene sampler preparation",
-      "reason": "记录媒体覆盖依赖已赋值效果槽及冷准备边界。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#media-gradient-sampler"
+      "before": "0cc1ee05741a24f49f4fb746630ba04ec749ea7701a830354522691dd7625ce3",
+      "after": "7d5de5f02024588cf092ced03640888d23c91e9772cd30710fcdbbd67546647e",
+      "owner": "Scene render graph and shader",
+      "reason": "记普通采样槽的媒体与具名供货选择、验证和失败边界。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#named-optional-media-sampler"
     },
     {
       "section": "bodies",

@@ -6,22 +6,16 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import tempfile
 import unittest
-import zlib
 
 from script.web.web_benchmark_capture import png_rgb_pixels
+from script.tests.scene.test_scene_directional_shadow_integration import png
 from script.tests.support.scene_pkg_fixture import make_package
 
 
 def fixture_entries(conditional=True, consumer=True, consumer_hidden=False, optional=False, shadow=False, solid_graph=False, solid_mask=False):
-    def chunk(kind, payload):
-        return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload) & 0xffffffff)
-    def png(color):
-        return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 4, 4, 8, 6, 0, 0, 0))
-                + chunk(b"IDAT", zlib.compress((b"\0" + bytes(color) * 4) * 4)) + chunk(b"IEND", b""))
     visibility = {"user": {"name": "mode", "condition": "on"}, "value": True} if conditional else False
     scene = {"version": 3, "general": {"orthogonalprojection": {"width": 128, "height": 128}, "clearcolor": "0 0 0"},
              "objects": [{"id": 11, "name": "Blue source display", "image": "models/blue.json", "origin": "24 64 0", "size": "24 24", "visible": visibility},
@@ -52,8 +46,7 @@ def fixture_entries(conditional=True, consumer=True, consumer_hidden=False, opti
         material = json.loads(entries["materials/own_sample.json"])
         material["passes"][0]["textures"] = [None, None]
         entries["materials/own_sample.json"] = json.dumps(material).encode()
-        # The existing mixed system/named profile requires an explicit sampler
-        # purpose and its admitted overlay color transfer, not arbitrary RGBA.
+        # Exercise the explicitly declared RGB data path as well as named color.
         entries["shaders/own_sample.frag"] = b'''uniform sampler2D g_Texture0;
 uniform sampler2D g_Texture1; // {"mode":"rgbmask","default":"util/white"}
 uniform float g_Multiply; // {"material":"multiply","default":1}
@@ -110,8 +103,35 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             raise unittest.SkipTest("requires explicitly frozen Debug App executable")
         cls.app = Path(executable).resolve(strict=True)
 
-    def run_provider(self, conditional=True, consumer=True, launch="off", live=None, consumer_hidden=False, optional=False, shadow=False, inactive_direct=False, solid_graph=False, solid_mask=False, forward_visible=False):
-        project, entries = fixture_entries(conditional, consumer, consumer_hidden, optional, shadow, solid_graph, solid_mask)
+    def run_provider(self, conditional=True, consumer=True, launch="off", live=None, consumer_hidden=False, optional=False, shadow=False, inactive_direct=False, solid_graph=False, solid_mask=False, forward_visible=False, media_sampler=None):
+        project, entries = fixture_entries(conditional, consumer, consumer_hidden, optional or media_sampler is not None, shadow, solid_graph, solid_mask)
+        if media_sampler is not None:
+            scene = json.loads(entries["scene.json"])
+            source, reader, _ = scene["objects"]
+            renamed = media_sampler == "renamed"
+            slot = 3 if renamed else 1
+            if renamed:
+                source["id"] = 71
+                reader["dependencies"] = [71]
+                instance = reader["effects"][0]["passes"][0]
+                instance["textures"] = [None] * slot + ["_rt_imageLayerComposite_71_a"]
+                instance["usertextures"] = [None] * slot + [instance["usertextures"][-1]]
+            annotation = {"material": "frontFace" if renamed else "texture", "combo": "HAS_ART"}
+            if media_sampler == "normal":
+                annotation["mode"] = "normal"
+            elif media_sampler == "noise-default":
+                annotation["default"] = "util/noise"
+            sample = f"texSample2D(g_Texture{slot}, v_TexCoord)"
+            output = "vec4(art.rgb, art.a)" if renamed else "art"
+            entries["shaders/own_sample.frag"] = (
+                f"uniform sampler2D g_Texture{slot}; // {json.dumps(annotation)}\n"
+                f"varying vec2 v_TexCoord;\nvoid main() {{ vec4 art = {sample}; gl_FragColor = {output}; }}\n"
+            ).encode()
+            source_material = json.loads(entries["materials/blue.json"])
+            source_material["passes"][0]["blending"] = "translucent"
+            entries["materials/blue.json"] = json.dumps(source_material).encode()
+            entries["materials/blue.png"] = png((0, 0, 255, 128))
+            entries["scene.json"] = json.dumps(scene).encode()
         if inactive_direct:
             scene = json.loads(entries["scene.json"])
             effects = scene["objects"][1]["effects"]
@@ -163,6 +183,12 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             command = [str(self.app), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-duration", "6", "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-properties-json", json.dumps({"mode": launch})]
             if live is not None:
                 command += ["--mwx-debug-scene-live-properties-json", json.dumps({"mode": live})]
+            if media_sampler in ("regular", "renamed"):
+                (content / "cover.png").write_bytes(png((255, 0, 0, 128)))
+                command += ["--mwx-debug-scene-after-snapshot-delay", "2.5",
+                    "--mwx-debug-scene-periodic-snapshot-interval", "1",
+                    "--mwx-debug-scene-media-thumbnail-sequence-json",
+                    json.dumps([{"path": "cover.png", "delay": 1.25}, {"clear": True, "delay": 3.75}])]
             result = subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)
             log = result.stdout + result.stderr
             captures = sorted(evidence.glob("*-window.png"))
@@ -191,6 +217,8 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
                 measured[capture.name] = {"size": [width, height], "center": center, "orderPixel": order_pixel, "latePixel": late_pixel, "providerPixel": provider_pixel, "blue": blue, "green": green, "blueLeft": blue_left, "blueCenter": blue_center}
             if destination := os.environ.get("MWX_SCENE_INTEGRATION_EVIDENCE"):
                 saved = Path(destination) / self._testMethodName
+                if media_sampler is not None:
+                    saved /= media_sampler
                 saved.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(content, saved / "content", dirs_exist_ok=True)
                 if evidence.exists():
@@ -206,6 +234,23 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             self.assertIn("gpuDrained=true", log)
             self.assertRegex(log, r"state=completed frame=[1-9]\d* surface=\d+ gpu=completed")
             self.assertGreaterEqual(len(measured), 2)
+            if media_sampler in ("regular", "renamed"):
+                self.assertEqual(measured["scene-ready-window.png"]["center"], [0, 0, 128])
+                self.assertEqual(measured["scene-after-window.png"]["center"], [128, 0, 0])
+                restored = captures[-1].name
+                reason = restored.removeprefix("scene-").removesuffix("-window.png")
+                self.assertTrue(reason.startswith("series-"), restored)
+                self.assertLess(log.index("phase=media-thumbnail-cleared"),
+                                log.index(f"phase=snapshot reason={reason} "))
+                self.assertEqual(measured[restored]["center"], [0, 0, 128])
+                self.assertTrue(all(value["green"] > 0 for value in measured.values()))
+                self.assertIn("phase=named-target-binding layer=22 status=succeeded", log)
+                return
+            if media_sampler in ("normal", "noise-default"):
+                self.assertTrue(all(value["center"] == [255, 255, 255] and value["green"] > 0
+                                    for value in measured.values()))
+                self.assertNotIn("phase=named-target-binding layer=22 status=succeeded", log)
+                return
             for name, value in measured.items():
                 self.assertGreater(value["green"], 0, name)
                 expected = [255, 255, 255] if shadow else [0, 0, 255] if consumer and not consumer_hidden else [0, 0, 0]
@@ -309,3 +354,8 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
 
     def test_optional_absent_provider_retains_named_fallback_source(self):
         self.run_provider(optional=True)
+
+    def test_regular_sampler_switches_between_named_source_and_media_cover(self):
+        for sampler in ("regular", "renamed", "normal", "noise-default"):
+            with self.subTest(sampler=sampler):
+                self.run_provider(media_sampler=sampler)

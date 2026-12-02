@@ -16,9 +16,6 @@ nonisolated enum SceneResolvedMaterialMixedProviderSlotFact {
     ) -> SceneResolvedMaterialCompiledVariant.MixedProviderSlot? {
         guard textureSlot.index == sampler.slot,
               textureSlot.candidates.count == 2,
-              sampler.mode == .rgbMask,
-              sampler.sourceProvenPurpose == nil
-                || sampler.sourceProvenPurpose == .preservedChannels,
               defaultTextureIsNonOwning(sampler.defaultTexture),
               case let .provider(.namedLayerTarget(reference)) =
                 textureSlot.candidates[0].reference,
@@ -27,9 +24,28 @@ nonisolated enum SceneResolvedMaterialMixedProviderSlotFact {
               textureSlot.candidates[1].provenance == .userTexture,
               let optionalInput = SceneResolvedMaterialCompiledVariant.MixedProviderSlot.OptionalInput(
                   textureSlot.candidates[1].reference
-              ),
-              SceneResolvedMaterialShaderSchema.purpose(for: textureSlot.candidates[1].reference, sampler: sampler)
-                == .preservedChannels else { return nil }
+              ) else { return nil }
+        switch sampler.mode {
+        case .rgbMask:
+            guard sampler.sourceProvenPurpose == nil
+                    || sampler.sourceProvenPurpose == .preservedChannels,
+                  SceneResolvedMaterialShaderSchema.purpose(
+                      for: textureSlot.candidates[1].reference, sampler: sampler
+                  ) == .preservedChannels else { return nil }
+        case .regular:
+            guard SceneResolvedMaterialShaderSchema.permitsOrdinarySourcePurpose(sampler),
+                  sampler.sourceProvenPurpose == nil
+                    || sampler.sourceProvenPurpose == .straightAlbedo
+                    || sampler.sourceProvenPurpose == .preservedChannels,
+                  case let .system(name) = optionalInput,
+                  SceneTextureProviderIdentity.mediaThumbnail(forSystemName: name) != nil
+            else { return nil }
+            if case let .asset(path) = sampler.defaultTexture,
+               let purpose = SceneStockTextureSemanticRegistry.purpose(for: path),
+               purpose != sampler.sourceProvenPurpose { return nil }
+        default:
+            return nil
+        }
         return .init(
             slot: textureSlot.index,
             lowerNamedReference: reference,
