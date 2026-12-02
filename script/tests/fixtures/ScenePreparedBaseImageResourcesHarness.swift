@@ -57,7 +57,7 @@ struct SceneRenderDescriptor {
         let passes: [PassDescriptor]
     }
     enum ColorMipSource {
-        case ordinary, litCapture
+        case ordinary, projectedOrdinary, litCapture
     }
 
     struct Layer {

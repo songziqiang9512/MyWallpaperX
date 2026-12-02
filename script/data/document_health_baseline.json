@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31075
+      "bytes": 31087
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 41238
+      "bytes": 41488
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 229150
+      "bytes": 230965
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 215426
+      "bytes": 217148
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79267
+      "bytes": 79315
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -661,47 +661,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "128f86e802eaef056a526e1694db2f998e79a903e095f3d2fe22c7f92e60303b",
-      "after": "a76f0b49d315dffc9c7774d2a9923dd121637ad6284964a0e0b546f0a280fa9c",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "before": "a76f0b49d315dffc9c7774d2a9923dd121637ad6284964a0e0b546f0a280fa9c",
+      "after": "96b42ea16153a09c53b307953612cf5b07ea4ba537d8d30279c3c0b5127e8f52",
+      "owner": "Scene static color preparation",
+      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "111de6d47f1f756f7036b126f5bb46d4d028b4647fe60e86c857029991c2dced",
-      "after": "8a45ceffcb586e4a96ae77bfc8532e66b17aa36733f30e285e51576ad870df75",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "before": "8a45ceffcb586e4a96ae77bfc8532e66b17aa36733f30e285e51576ad870df75",
+      "after": "bceb6251784807654f8f6ef73e0a9138c273c29dbcabacc54275d81c5b80dd1c",
+      "owner": "Scene static color preparation",
+      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e91fa88e603faf1900757adaf69443a80c3d950b3a15d5179a07bcdfb2674617",
-      "after": "a802022ee3025bd37d985a6d73b645c84d2c839866932e06b82e19deacc1b1d5",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "before": "a802022ee3025bd37d985a6d73b645c84d2c839866932e06b82e19deacc1b1d5",
+      "after": "f3e99e1134c6dca32c6a29903e4fb6077dbec78041e99528b20b8e4a6784354f",
+      "owner": "Scene static color preparation",
+      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d92a46865141a1935dbbbbabc9c69d7203708694e823dd2d339bf1ede5918233",
-      "after": "eb1aade8a053308da54bbdfab276591cf0143396164a65b28bc34c0f6752870d",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "before": "eb1aade8a053308da54bbdfab276591cf0143396164a65b28bc34c0f6752870d",
+      "after": "6287872d7440473a9cbd349ced2a94051240f28b61ceade990af506039b1e98a",
+      "owner": "Scene static color preparation",
+      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "89d74c2339033da63e3f056c68654657b7435ed029b03d388d8bab1f75da9eed",
-      "after": "180bd1b476b4b41ca7fcbe558395efe7623778190c0cf87d373fd1380a061226",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "before": "180bd1b476b4b41ca7fcbe558395efe7623778190c0cf87d373fd1380a061226",
+      "after": "d32d2a9e53bbecaf05f7a07938f9e26a315f3408b36f43733afd49cad6d9ba01",
+      "owner": "Scene static color preparation",
+      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",

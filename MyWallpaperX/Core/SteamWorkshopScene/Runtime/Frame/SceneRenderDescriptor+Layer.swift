@@ -3,6 +3,7 @@ import Foundation
 nonisolated extension SceneRenderDescriptor {
     enum ColorMipSource: String, Codable {
         case ordinary
+        case projectedOrdinary
         case litCapture
     }
 

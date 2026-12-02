@@ -181,6 +181,31 @@ nonisolated struct SceneRenderDescriptorBuilder {
             return fact.state
         }
 
+        func ordinaryMipSource(forParentsOf object: SceneDocument.SceneObject) -> SceneRenderDescriptor.ColorMipSource? {
+            var source = SceneRenderDescriptor.ColorMipSource.ordinary
+            var child = object
+            var visited: Set<Int> = [child.id]
+            while let parentID = child.parentID {
+                guard child.attachmentName == nil, visited.insert(parentID).inserted,
+                      let parent = objectsByID[parentID], parent.effects.isEmpty else { return nil }
+                switch contentKind(for: parent, solidModelPaths: solidModelPaths) {
+                case "container":
+                    break
+                case "image":
+                    guard let path = parent.imagePath, let model = modelMetadataByPath[path],
+                          model.puppetPath == nil, parent.staticModelPath == nil,
+                          parent.materialInstance == nil, parent.dependencyLayerIDs.isEmpty,
+                          parent.authoredDependencies.isEmpty,
+                          parent.shape == nil || parent.shape == "quad" else { return nil }
+                    source = .projectedOrdinary
+                default:
+                    return nil
+                }
+                child = parent
+            }
+            return source
+        }
+
         let hdrEnabled = sceneDocument.general.hdrEnabled && usesHDRWorkingDomain
         let suppressesHDRGain = sceneDocument.general.hdrEnabled && !hdrEnabled
         var descriptor = SceneRenderDescriptor(
@@ -302,10 +327,11 @@ nonisolated struct SceneRenderDescriptorBuilder {
                    layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
                    object.shape == nil || object.shape == "quad" {
                     switch source {
-                    case .ordinary:
-                        if layer.parentID == nil || (layer.effects.isEmpty
-                            && hasOnlyTransformAncestors(object, objectsByID: objectsByID, solidModelPaths: solidModelPaths)) {
+                    case .ordinary, .projectedOrdinary:
+                        if layer.parentID == nil {
                             layer.colorMipSource = source
+                        } else if layer.effects.isEmpty {
+                            layer.colorMipSource = ordinaryMipSource(forParentsOf: object)
                         }
                     case .litCapture:
                         if layer.parentID == nil && layer.effects.isEmpty {
@@ -604,22 +630,6 @@ nonisolated struct SceneRenderDescriptorBuilder {
         }
         return .init(kind: .composition, copyBackground: true, passthrough: false,
                      framebufferSource: .init(materialPath: materialPath))
-    }
-
-    nonisolated private func hasOnlyTransformAncestors(
-        _ object: SceneDocument.SceneObject,
-        objectsByID: [Int: SceneDocument.SceneObject],
-        solidModelPaths: Set<String>
-    ) -> Bool {
-        var child = object
-        var visited: Set<Int> = [child.id]
-        while let parentID = child.parentID {
-            guard child.attachmentName == nil, visited.insert(parentID).inserted,
-                  let parent = objectsByID[parentID], parent.effects.isEmpty,
-                  contentKind(for: parent, solidModelPaths: solidModelPaths) == "container" else { return false }
-            child = parent
-        }
-        return true
     }
 
     nonisolated private func contentKind(

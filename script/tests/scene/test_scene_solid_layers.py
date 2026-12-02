@@ -628,6 +628,9 @@ enum Harness {
             "mipColorChildIDs": descriptor.layers.filter {
                 $0.id >= 950 && $0.parentID != nil && $0.colorMipSource == .ordinary
             }.map(\.id),
+            "projectedMipColorChildIDs": descriptor.layers.filter {
+                $0.id >= 950 && $0.parentID != nil && $0.colorMipSource == .projectedOrdinary
+            }.map(\.id),
             "mipColorRootIDs": descriptor.layers.filter {
                 $0.id >= 950 && $0.parentID == nil && $0.colorMipSource == .ordinary
             }.map(\.id),
@@ -799,8 +802,9 @@ class SceneSolidLayerTests(unittest.TestCase):
     def test_mip_color_allows_ordinary_root_with_children_without_admitting_effect_roots(self):
         self.assertEqual(self.result["mipColorRootIDs"], [962])
 
-    def test_mip_color_uses_only_effect_free_children_of_transform_containers(self):
+    def test_mip_color_uses_independent_leaf_images_under_effect_free_transforms_and_quads(self):
         self.assertEqual(self.result["mipColorChildIDs"], [952])
+        self.assertEqual(self.result["projectedMipColorChildIDs"], [963])
 
     def test_lit_mip_color_targets_independent_root_color(self):
         self.assertEqual(self.result["litMipColorIDs"], [970])

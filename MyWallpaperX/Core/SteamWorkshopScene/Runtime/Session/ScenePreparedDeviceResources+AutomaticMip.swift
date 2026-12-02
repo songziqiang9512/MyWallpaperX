@@ -92,6 +92,8 @@ extension ScenePreparedBaseImageResources {
         switch source {
         case .ordinary:
             return blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty)
+        case .projectedOrdinary:
+            return !highPerformance && blend == 0
         case .litCapture:
             return highPerformance && (blend == 0 || blend == 31)
         }

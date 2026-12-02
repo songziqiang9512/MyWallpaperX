@@ -327,18 +327,27 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         project, entries = named_vector_entries("both", forward_nested=True)
         scene = json.loads(entries["scene.json"])
         provider = next(layer for layer in scene["objects"] if layer["id"] == 13)
-        provider["image"] = image_model(entries, "definition-witness", (192, 32, 16))
+        sizes = ((2560, 256), (1280, 128))
+        provider["image"] = image_model(entries, "definition-witness", (192, 32, 16), sizes=sizes)
         provider["visible"] = True
         self.assertFalse(provider.get("dependencies"))
-        scene["objects"].append({"id": 900, "image": provider["image"], "size": "12 12", "origin": "90 100 0"})
-        entries["scene.json"] = json.dumps(scene).encode()
-        rows, _, log = self.run_sample(project, entries)
-        self.assertIn("phase=named-target-capture layer=13 status=succeeded", log)
-        for layer, expected in ((13, (4096, 4)), (900, (2048, 2))):
-            dimensions = {(row["source"]["width"], row["source"]["height"]) for row in rows
-                if row.get("layerID") == layer and row.get("source")
-                and row["source"].get("purpose") == "straightAlbedo"}
-            self.assertIn(expected, dimensions, (layer, dimensions))
+        separate = image_model(entries, "independent-named-parent-child", (21, 195, 133), sizes=sizes)
+        child = {"id": 900, "parent": 13, "size": "12 2", "origin": "10 8 0"}
+        original_root = {"id": 901, "image": provider["image"], "size": "12 2", "origin": "86 104 0"}
+        scene["objects"].extend((child, original_root))
+        for mode, source, expected_child, expected_root in (
+                ("auto", separate, sizes[1], sizes[0]), ("auto", provider["image"], sizes[0], sizes[0]),
+                ("performance", provider["image"], sizes[0], sizes[1])):
+            with self.subTest(mode=mode, source=source):
+                child["image"] = source
+                entries["scene.json"] = json.dumps(scene).encode()
+                rows, _, log = self.run_sample(project, entries, mode=mode)
+                self.assertIn("phase=named-target-capture layer=13 status=succeeded", log)
+                for layer, expected in ((13, sizes[0]), (900, expected_child), (901, expected_root)):
+                    dimensions = {(row["source"]["width"], row["source"]["height"]) for row in rows
+                        if row.get("layerID") == layer and row.get("source")
+                        and row["source"].get("purpose") == "straightAlbedo"}
+                    self.assertIn(expected, dimensions, (layer, dimensions))
 
     def test_automatic_mip_draws_ordinary_root_and_respects_child_source_use(self):
         project = {"title": "Ordinary root texture quality", "type": "scene", "file": "scene.json"}
@@ -347,23 +356,39 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         root = image_model(entries, "painted-root", (233, 20, 17), sizes=sizes)
         child = image_model(entries, "separate-child", (18, 229, 39), sizes=sizes)
         shared = image_model(entries, "shared-two-draw-source", (24, 40, 227), sizes=sizes)
+        captured = image_model(entries, "captured-child", (185, 40, 120), sizes=sizes)
+        entries["models/util/composelayer.json"] = json.dumps({"width": 24, "height": 24}).encode()
         scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
                  "objects": [
                      {"id": 10, "image": root, "origin": "128 128 0", "size": "38 6"},
                      {"id": 11, "parent": 10, "image": child, "origin": "0 0 0", "size": "11 6"},
                      {"id": 20, "image": shared, "origin": "176 177 0", "size": "37 6"},
                      {"id": 21, "parent": 20, "image": shared, "origin": "13 0 0", "size": "12 6"},
+                     {"id": 30, "image": "models/util/composelayer.json", "copybackground": False,
+                      "origin": "64 64 0", "size": "24 24"},
+                     {"id": 31, "parent": 30, "image": captured, "origin": "0 0 0", "size": "12 12"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
-        rows, picture, _ = self.run_sample(project, entries, mode="auto")
-        draws = {row["layerID"]: row["source"]["width"] for row in rows
-                 if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                 and row.get("layerID") in (10, 11, 20, 21)}
-        self.assertEqual(draws, {10: 1280, 11: 2560, 20: 2560, 21: 2560})
-        with Image.open(picture) as opened:
-            red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
-        self.assertGreater(green, 170, (red, green, blue))
-        self.assertLess(max(red, blue), 70, (red, green, blue))
+        for mode, expected in (
+                ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560}),
+                ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280}),
+                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560})):
+            with self.subTest(mode=mode):
+                rows, picture, _ = self.run_sample(project, entries, mode=mode)
+                draws = {row["layerID"]: row["source"] for row in rows
+                         if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                         and row.get("layerID") in (10, 11, 20, 21)}
+                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, expected)
+                self.assertEqual(draws[20]["textureToken"] == draws[21]["textureToken"], mode != "performance")
+                self.assertTrue(any(row.get("layerID") == 31 and row["kind"] == "ordinary"
+                                    and row["outcome"] == "draw-encoded" and row.get("source")
+                                    and row["source"].get("width") == 2560 for row in rows))
+                self.assertTrue(any(row.get("layerID") == 30 and row["kind"] == "group"
+                                    and row["outcome"] == "draw-encoded" for row in rows))
+                with Image.open(picture) as opened:
+                    red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
+                self.assertGreater(green, 170, (red, green, blue))
+                self.assertLess(max(red, blue), 70, (red, green, blue))
 
     def test_transform_children_choose_mip_by_composed_projection(self):
         project = {"title": "Transform child texture quality", "type": "scene", "file": "scene.json"}
@@ -476,7 +501,9 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         red = image_model(entries, "receiver", (230, 25, 15), sizes=sizes)
         green = image_model(entries, "peer", (20, 200, 60), sizes=sizes)
         receiver = {"id": 11, "name": "Authored receiver", "image": red, "origin": "64 128 0", "size": "18 18"}
-        parent = {"id": 10, "name": "Transform holder", "origin": "64 128 0"}
+        parent_image = image_model(entries, "drawn-holder", (41, 70, 120), sizes=((64, 64),))
+        parent = {"id": 10, "name": "Transform holder", "image": parent_image,
+                  "origin": "64 128 0", "size": "4 4"}
         for operation, peer_end, sample_x, receiver_layers in (
             ("thisScene.getLayer('Authored receiver').scale = new Vec3(3, 3, 1);", 2048, 0.25, [receiver]),
             ("thisScene.getLayer('Authored receiver').getParent().scale = new Vec3(3, 3, 1);", 2048, 0.25,

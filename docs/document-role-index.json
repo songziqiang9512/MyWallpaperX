@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3d7d1e1c243b9773fc7c4cf623272d11c38239c9de18f48189ebfe488c493cd8",
+        "sourceSHA256": "9d3e1eee9c8548845e2973114d84cb96593efb490a7a897d7eb95588b9d1c403",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 粒子透明度覆盖的根段准入、实际采样、终图及保留的退档。",
-        "limitations": "M4 单屏签名原包、独立原生 Metal 测试与短窗。未测跨硬件像素图样或稳态功耗。"
+        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
+        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fa3837442a3e9834375b9adfb6e46ddca9f9fc32281787afa53709bfc44a12fd",
+        "sourceSHA256": "cef41c0a41722bafa871799e6d0494ddf733c9c01a7da3a04c89d146fed09848",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 粒子透明度覆盖的根段准入、实际采样、终图及保留的退档。",
-        "limitations": "M4 单屏签名原包、独立原生 Metal 测试与短窗。未测跨硬件像素图样或稳态功耗。"
+        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
+        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2b96a5e6fc87d97dc5e75bd443745693f86d4d276ab22c8c5515ff5dd3b0e8e9",
+        "sourceSHA256": "0e0b1ceeb3467164729bf52c1a6e0d7c2140f974b09c2953e98c72120615dbee",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 粒子透明度覆盖的根段准入、实际采样、终图及保留的退档。",
-        "limitations": "M4 单屏签名原包、独立原生 Metal 测试与短窗。未测跨硬件像素图样或稳态功耗。"
+        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
+        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bcc45698bca9aa7490a63fa5ddce72cad4e6dd2e8963793c26c22c5ac56bae36",
+        "sourceSHA256": "d3aa08ce9033b9e5778eaa0f5a5fa1e802cda92578e9a15416347463eb146f47",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 粒子透明度覆盖的根段准入、实际采样、终图及保留的退档。",
-        "limitations": "M4 单屏签名原包、独立原生 Metal 测试与短窗。未测跨硬件像素图样或稳态功耗。"
+        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
+        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2456ce589687c1b0ea14d16b24fed7837f3c404c00e7bf65783f173954713d66",
+        "sourceSHA256": "84ba0c42fdfca51864cd3537ddab0f3d2187731f161ceed6dcca68c76e0399f7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 粒子透明度覆盖的根段准入、实际采样、终图及保留的退档。",
-        "limitations": "M4 单屏签名原包、独立原生 Metal 测试与短窗。未测跨硬件像素图样或稳态功耗。"
+        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
+        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
       }
     },
     {
