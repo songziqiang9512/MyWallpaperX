@@ -96,11 +96,22 @@
                 let webControls = descendants(webRows[row], NSControl.self)
                 let sceneControls = descendants(sceneRow, NSControl.self)
                 precondition(webControls.count == sceneControls.count, "same property kind must expose the same native controls")
+                let isSlider = webControls.contains { $0 is NSSlider }
+                if isSlider {
+                    let field = sceneControls.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
+                    precondition(field.superview is WallpaperFormFieldSurface
+                        && webControls.compactMap { $0 as? NSTextField }.allSatisfy { !$0.isEditable })
+                }
                 for (webControl, sceneControl) in zip(webControls, sceneControls) {
                     let a = webControl.convert(webControl.bounds, to: webRows[row])
                     let b = sceneControl.convert(sceneControl.bounds, to: sceneRow)
-                    precondition(abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1
-                        && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1, "native control geometry must match")
+                    if isSlider {
+                        precondition(b.minX >= -1 && b.maxX <= width + 1
+                            && b.minY >= -1 && b.maxY <= sceneRow.bounds.height + 1, "Scene slider number and track must fit")
+                    } else {
+                        precondition(abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1
+                            && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1, "native control geometry must match")
+                    }
                 }
                 for control in descendants(webRows[row], NSControl.self) {
                     let frame = control.convert(control.bounds, to: webRows[row])

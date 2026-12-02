@@ -1340,6 +1340,15 @@ enum Harness {
         )
         pointerLifetimeBlend.advance(by: 1)
         pointerLifetimeBlend.advance(by: 1, dynamicControlPoints: [1: SIMD3(10, 0, 0)])
+        let pointForceSpeedVelocities = [(1.0, 0), (0.3, 0), (0.2, 0), (0, 0), (0.2, 16)].map { speed, flags in
+            let parser = SceneParticleDefinitionParser()
+            let definition = parser.parse(root: try! object(controlPointForceJSON(scale: "2", threshold: "20",
+                flags: 0, pointOffset: "10 0 0", systemFlags: flags)))
+            var runtime = SceneParticleSimulator(definition: definition,
+                instanceOverride: parser.parseInstanceOverride(["speed": speed]), seed: 1, fixedTimeStep: 1)
+            runtime.advance(by: 1)
+            return runtime.particles[0].velocity.x
+        }
         let pointerDefinition = SceneParticleDefinitionParser().parse(
             root: try! object(controlPointForceJSON(scale: "2", threshold: "20"))
         )
@@ -2434,6 +2443,7 @@ enum Harness {
                 pointerInactiveTailBlend.particles[0].velocity
             ),
             "pointerLifetimeBlendVelocity": vector(pointerLifetimeBlend.particles[0].velocity),
+            "pointForceSpeedVelocities": pointForceSpeedVelocities,
             "pointerMapped": pointerMapped.map(vector) ?? [],
             "pointerIdentityPlan": pointerIdentities,
             "pointerCachedMatches": pointerCachedMapped.map(vector) == pointerMapped.map(vector),
@@ -3864,6 +3874,10 @@ class SceneParticleSimulatorTests(unittest.TestCase):
         self.assertEqual(self.results["pointerOutsideVelocity"], [0, 0, 0])
         self.assertEqual(self.results["pointerAtCenterVelocity"], [0, 0, 0])
         self.assertEqual(self.results["pointerZeroVelocity"], [0, 0, 0])
+        speed_values = self.results["pointForceSpeedVelocities"]
+        self.assertAlmostEqual(speed_values[0], .75)
+        for sample, factor in zip(speed_values, (1, .3, .2, 0, 1), strict=True):
+            self.assertAlmostEqual(sample, .75 * factor)
         self.assertEqual(self.results["pointerMapped"], [3, 4, 0])
         self.assertEqual(self.results["pointerIdentityPlan"], [1])
         self.assertTrue(self.results["pointerCachedMatches"])
