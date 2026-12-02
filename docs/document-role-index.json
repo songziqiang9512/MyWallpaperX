@@ -146,7 +146,7 @@
         "kind": "navigation-audit",
         "sourceSHA256": "66f59f7692e06e84e4d31fd9c34f768b331dafb89a38c9263a81c5fcfbd63f43",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
+        "scope": "核普通 Bloom 调度、片元和终端回显的源码入口。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -194,7 +194,7 @@
         "kind": "navigation-audit",
         "sourceSHA256": "20e2a8393032e92cceff49f32582864af582e29faf8b4ce735dc552a29a0ba56",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
+        "scope": "核普通 Bloom 的档位职责、四步和终端回执。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b540a218848c25d4391fe360d79ac05e73d1f425a1773ba7e93841cbcb81d593",
+        "sourceSHA256": "9066219a4d912f4f922de0c614d859200c54f3379387f5f69621b36d6241a56d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通横向卷积的尺寸资格、实际 GPU 输出与两部作者验收。",
+        "scope": "核普通卷积交付与 HDR 整比降采样设计。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a5f4660a5fcce600762aec7c3a47e09d35a03e3acfa5308a2924b3ec33857972",
+        "sourceSHA256": "f5ff8f355b396e9352fe6a499f3a05c9a842c1af6d39ebc7648899bdde653cca",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核 52 个原生读回、两部原作同帧终图及短窗成本。",
+        "scope": "核普通卷积原作结果及 HDR 降采样路线。",
         "limitations": "仅签名 M4 预览，未证稳态实呈和功耗。"
       }
     },
@@ -895,7 +895,7 @@
         "kind": "navigation-audit",
         "sourceSHA256": "e103dca93d072ff624db1ad3870dc2b85b22d3219b96bbdc7fa39a0ed2d22998",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核原生 BC 选级、半 texel 裁切发布与 Auto 换级。",
+        "scope": "核普通 Bloom 横向采样、同规格复用及换尺退出。",
         "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
