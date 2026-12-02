@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 438131
+      "bytes": 438267
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9768
+      "bytes": 9819
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "12b9828a3c6106806f7ddc1f17548ac8dac0d267e126ae511228b2484a9db169",
-      "after": "6cbb202408d4c0ce9ba3c9dec87df68c9f1d82b5a098d6d2fe20527a9f178ebf",
-      "owner": "Scene runtime evidence",
-      "reason": "记录实际请求验收规则与作者场景正反证据。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#named-target-active-demand-344"
+      "before": "6cbb202408d4c0ce9ba3c9dec87df68c9f1d82b5a098d6d2fe20527a9f178ebf",
+      "after": "18b2923036a76f09c3e3a5ec4a36251c52b488fcf254929b4d1d8d75481d799a",
+      "owner": "Scene graph execution",
+      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#current-gpu-prefix-367"
     },
     {
       "section": "bodies",
@@ -756,6 +756,15 @@
       "owner": "Scene format",
       "reason": "补大纹理作者原包的出画验证。",
       "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "51aef12e23f556d769cd3f21c0448ea69777cf2962e7041b856645e0e1dfa79e",
+      "after": "3de583bbeffd4d9c2e19bdf23045c487b1593066e84c5068b822da2804296a7b",
+      "owner": "Scene graph execution",
+      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#performance"
     }
   ]
 }
