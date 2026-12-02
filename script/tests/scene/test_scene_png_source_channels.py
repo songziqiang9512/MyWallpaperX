@@ -62,19 +62,21 @@ enum SceneTextureLoadOutcome {
     case textureAllocationFailed(width: Int, height: Int)
 }
 enum FixtureError: Error { case preservedChannelsMismatch(String) }
-for path in CommandLine.arguments.dropFirst() {
-    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+let edgesOnly = CommandLine.arguments.dropFirst().first == "--edges"
+for path in CommandLine.arguments.dropFirst(edgesOnly ? 2 : 1) {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
     if let image = SceneImageTextureUploader.decodeSourceImage(data),
        let bytes = image.dataProvider?.data {
         let source = bytes as Data
-        if image.alphaInfo == .last {
+        if !edgesOnly, image.alphaInfo == .last {
             guard let preserved = SceneImageTextureUploader.rgbaData(
                 image: image, width: image.width, height: image.height,
                 purpose: .preservedChannels), preserved == source else {
                 throw FixtureError.preservedChannelsMismatch(path)
             }
         }
-        print(String(decoding: try JSONEncoder().encode(Array(source)), as: UTF8.self))
+        let pixels = edgesOnly ? Array(source.prefix(4)) + Array(source.suffix(4)) : Array(source)
+        print(String(decoding: try JSONEncoder().encode(pixels), as: UTF8.self))
     } else { print("null") }
 }
 ''')
@@ -97,7 +99,10 @@ for path in CommandLine.arguments.dropFirst() {
             path = self.root / f'{index}.png'
             path.write_bytes(source)
             paths.append(str(path))
-        run = subprocess.run([str(self.binary), *paths], capture_output=True, text=True, timeout=15)
+        return self.run_decoder(*paths)
+
+    def run_decoder(self, *arguments):
+        run = subprocess.run([str(self.binary), *arguments], capture_output=True, text=True, timeout=30)
         self.assertEqual(run.returncode, 0, run.stderr)
         return [json.loads(line) for line in run.stdout.splitlines()]
 
@@ -113,10 +118,13 @@ for path in CommandLine.arguments.dropFirst() {
 
     def test_corruption_and_bounded_decode_fail_without_image_fallback(self):
         good = png(1, 1, bytes([231, 17, 149, 0]))
+        compressed = zlib.compress(b'\x00\xe7\x11\x95\x00')
+        extra = good[:33] + chunk(b'IDAT', compressed + b'\0') + good[-12:]
+        incomplete = good[:33] + chunk(b'IDAT', compressed[:-1]) + good[-12:]
         bad_crc = bytearray(good); bad_crc[29] ^= 1
         huge = SIGNATURE + chunk(b'IHDR', struct.pack('>IIBBBBB', 16384, 16384, 8, 6, 0, 0, 0)) + good[33:]
         unknown = good[:33] + chunk(b'NOPE', b'') + good[33:]
-        invalid = [bytes(bad_crc), good[:-12], huge, unknown,
+        invalid = [bytes(bad_crc), good[:-12], huge, unknown, extra, incomplete,
                    png(1, 1, b'', raw=b'\x05\x01\x02\x03\x04'),
                    png(1, 1, b'', raw=b'\x00\x01\x02\x03'),
                    png(1, 1, b'', raw=b'\x00\x01\x02\x03\x04\x05')]
@@ -128,8 +136,26 @@ for path in CommandLine.arguments.dropFirst() {
         compressed = zlib.compress(b'\x00' + pixels)
         first, second = chunk(b'IDAT', compressed[:4]), chunk(b'IDAT', compressed[4:])
         split = good[:33] + first + second + chunk(b'IEND', b'')
+        split_footer = good[:33] + b''.join(chunk(b'IDAT', payload)
+                                           for payload in (compressed[:-2], b'', compressed[-2:])) + good[-12:]
         separated = good[:33] + first + chunk(b'tEXt', b'note\x00text') + second + chunk(b'IEND', b'')
-        self.assertEqual(self.decode(split, separated), [list(pixels), None])
+        self.assertEqual(self.decode(split, split_footer, separated), [list(pixels), list(pixels), None])
+
+    def test_large_valid_encoded_size_uses_decoded_extent(self):
+        size = 4096
+        ends = bytes([21, 66, 199, 0, 201, 17, 40, 255])
+        row = b'\0' + ends * (size // 2)
+        header = struct.pack('>IIBBBBB', size, size, 8, 6, 0, 0, 0)
+        path = self.root / 'large-input.png'
+        compressor = zlib.compressobj(level=0)
+        with path.open('wb') as output:
+            output.write(SIGNATURE + chunk(b'IHDR', header))
+            for _ in range(size):
+                if fragment := compressor.compress(row):
+                    output.write(chunk(b'IDAT', fragment))
+            output.write(chunk(b'IDAT', compressor.flush()) + chunk(b'IEND', b''))
+        self.assertGreater(path.stat().st_size, 64 * 1024 * 1024)
+        self.assertEqual(self.run_decoder('--edges', str(path)), [list(ends)])
 
     def test_animated_png_retains_first_animation_frame_instead_of_excluded_poster(self):
         header = chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0))

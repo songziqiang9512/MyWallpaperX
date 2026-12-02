@@ -935,12 +935,12 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "99874609d3645cbf9a9ca0e51f3c3da213eb358bf9ab095f9e4a8247db4b3cbb",
+        "sourceSHA256": "330ff246508b253bd87b0b7cd47c5ddf0120f87addacbfbf049f0edcb7f2392a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
+        "scope": "核对物理纹理及 PNG 输入输出预算。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },

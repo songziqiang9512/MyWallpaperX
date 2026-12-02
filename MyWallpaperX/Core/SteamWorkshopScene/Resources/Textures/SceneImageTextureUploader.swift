@@ -284,7 +284,10 @@ nonisolated enum SceneImageTextureUploader {
             func integer(_ offset: Int) -> Int {
                 (0..<4).reduce(0) { ($0 << 8) | Int(data[data.startIndex + offset + $1]) }
             }
-            switch decodeRGBA8PNG(data, width: integer(16), height: integer(20)) {
+            let width = integer(16), height = integer(20)
+            switch data.withUnsafeBytes({ raw in
+                decodeRGBA8PNG(raw.bindMemory(to: UInt8.self), width: width, height: height)
+            }) {
             case let .still(decoded): rgba = decoded
             case .animated: rgba = nil
             case nil: return nil
@@ -329,12 +332,13 @@ nonisolated enum SceneImageTextureUploader {
     /// Static PNG RGBA8, including every row filter and Adam7 pass. zlib owns inflate
     /// and checksums; metadata/color interpretation stays with ImageIO.
     /// https://www.w3.org/TR/png-3/#9Filters
-    private static func decodeRGBA8PNG(_ data: Data, width: Int, height: Int) -> PNGSourcePixels? {
+    private static func decodeRGBA8PNG(
+        _ bytes: UnsafeBufferPointer<UInt8>, width: Int, height: Int
+    ) -> PNGSourcePixels? {
         let maximumBytes = 256 * 1_024 * 1_024
         guard supports2DExtent(width: width, height: height),
               width <= maximumBytes / 4 / height,
-              data.count <= 64 * 1_024 * 1_024 else { return nil }
-        let bytes = [UInt8](data)
+              let input = bytes.baseAddress else { return nil }
         func integer(_ offset: Int) -> Int {
             (0..<4).reduce(0) { ($0 << 8) | Int(bytes[offset + $1]) }
         }
@@ -342,41 +346,6 @@ nonisolated enum SceneImageTextureUploader {
               integer(16) == width, integer(20) == height,
               bytes[24] == 8, bytes[25] == 6, bytes[26] == 0,
               bytes[27] == 0, bytes[28] <= 1 else { return nil }
-        var offset = 8, compressed = [UInt8]()
-        var sawData = false, endedData = false, sawEnd = false
-        while offset <= bytes.count - 12 {
-            let count = integer(offset), kind = integer(offset + 4)
-            guard count <= bytes.count - offset - 12 else { return nil }
-            let end = offset + 8 + count
-            let checksum = bytes.withUnsafeBufferPointer {
-                crc32(0, $0.baseAddress! + offset + 4, uInt(count + 4))
-            }
-            guard checksum == uLong(integer(end)) else { return nil }
-            if kind == 0x6163544C {
-                guard count == 8, !sawData else { return nil }
-                // APNG can exclude IDAT's poster from its animation. ImageIO
-                // remains the authority for selecting/composing its first frame.
-                return .animated
-            }
-            if kind == 0x49484452 {
-                guard offset == 8 else { return nil }
-            } else if kind == 0x49444154 {
-                guard !endedData else { return nil }
-                sawData = true
-                compressed.append(contentsOf: bytes[(offset + 8)..<end])
-            } else {
-                if sawData { endedData = true }
-                if kind == 0x49454E44 {
-                    guard count == 0, sawData, end + 4 == bytes.count else { return nil }
-                    sawEnd = true
-                    break
-                }
-                // PLTE is optional for RGBA; unknown critical chunks are unsafe.
-                if bytes[offset + 4] & 32 == 0 && kind != 0x504C5445 { return nil }
-            }
-            offset = end + 4
-        }
-        guard sawEnd, !compressed.isEmpty else { return nil }
         let passes: [(Int, Int, Int, Int)] = bytes[28] == 0
             ? [(0, 0, 1, 1)]
             : [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8),
@@ -389,12 +358,68 @@ nonisolated enum SceneImageTextureUploader {
             let rows = extent(height, pass.1, pass.3)
             return total + (columns == 0 ? 0 : (columns * 4 + 1) * rows)
         }
-        var inflated = [UInt8](repeating: 0, count: inflatedCount)
-        var outputCount = uLongf(inflatedCount), inputCount = uLong(compressed.count)
-        let status = uncompress2(&inflated, &outputCount, compressed, &inputCount)
-        guard status == Z_OK, outputCount == inflatedCount,
-              inputCount == compressed.count else { return nil }
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        var stream = z_stream(), inflated: [UInt8] = []
+        var started = false, finished = false
+        defer { if started { inflateEnd(&stream) } }
+        var offset = 8
+        var sawData = false, endedData = false, sawEnd = false
+        while offset <= bytes.count - 12 {
+            let count = integer(offset), kind = integer(offset + 4)
+            guard count <= bytes.count - offset - 12 else { return nil }
+            let end = offset + 8 + count
+            let checksum = crc32_z(0, input + offset + 4, count + 4)
+            guard checksum == uLong(integer(end)) else { return nil }
+            if kind == 0x6163544C {
+                guard count == 8, !sawData else { return nil }
+                // APNG can exclude IDAT's poster from its animation. ImageIO
+                // remains the authority for selecting/composing its first frame.
+                return .animated
+            }
+            if kind == 0x49484452 {
+                guard offset == 8 else { return nil }
+            } else if kind == 0x49444154 {
+                guard !endedData else { return nil }
+                sawData = true
+                if count > 0 {
+                    guard !finished else { return nil }
+                    if !started {
+                        guard inflateInit_(&stream, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else {
+                            return nil
+                        }
+                        started = true
+                        // Leave one sentinel byte so zlib can consume the stream
+                        // footer at the exact expected size and detect overflow.
+                        inflated = [UInt8](repeating: 0, count: inflatedCount + 1)
+                    }
+                    let written = Int(stream.total_out)
+                    let status = inflated.withUnsafeMutableBufferPointer { output in
+                        stream.next_in = UnsafeMutablePointer(mutating: input + offset + 8)
+                        stream.avail_in = uInt(count)
+                        stream.next_out = output.baseAddress! + written
+                        stream.avail_out = uInt(output.count - written)
+                        let status = inflate(&stream, Z_NO_FLUSH)
+                        stream.next_in = nil
+                        stream.next_out = nil
+                        return status
+                    }
+                    guard stream.avail_in == 0, Int(stream.total_out) <= inflatedCount,
+                          status == Z_OK || status == Z_STREAM_END else { return nil }
+                    finished = status == Z_STREAM_END
+                }
+            } else {
+                if sawData { endedData = true }
+                if kind == 0x49454E44 {
+                    guard count == 0, sawData, end + 4 == bytes.count else { return nil }
+                    sawEnd = true
+                    break
+                }
+                // PLTE is optional for RGBA; unknown critical chunks are unsafe.
+                if bytes[offset + 4] & 32 == 0 && kind != 0x504C5445 { return nil }
+            }
+            offset = end + 4
+        }
+        guard sawEnd, finished, Int(stream.total_out) == inflatedCount else { return nil }
+        var pixels = Data(count: width * height * 4)
         var cursor = 0
         for (startX, startY, stepX, stepY) in passes {
             let columns = extent(width, startX, stepX), rows = extent(height, startY, stepY)
@@ -440,21 +465,29 @@ nonisolated enum SceneImageTextureUploader {
                     // Copy once per row instead of rebuilding a slice for
                     // every pixel; preserve transparent RGB unchanged.
                     let destination = (y * width + startX) * 4
-                    pixels.replaceSubrange(destination..<(destination + rowBytes), with: row)
+                    pixels.withUnsafeMutableBytes { output in
+                        row.withUnsafeBytes { source in
+                            (output.baseAddress! + destination).copyMemory(
+                                from: source.baseAddress!, byteCount: rowBytes)
+                        }
+                    }
                 } else {
-                    for x in 0..<columns {
-                        let destination = (y * width + startX + x * stepX) * 4
-                        let source = x * 4
-                        pixels[destination] = row[source]
-                        pixels[destination + 1] = row[source + 1]
-                        pixels[destination + 2] = row[source + 2]
-                        pixels[destination + 3] = row[source + 3]
+                    pixels.withUnsafeMutableBytes { output in
+                        let channels = output.bindMemory(to: UInt8.self)
+                        for x in 0..<columns {
+                            let destination = (y * width + startX + x * stepX) * 4
+                            let source = x * 4
+                            channels[destination] = row[source]
+                            channels[destination + 1] = row[source + 1]
+                            channels[destination + 2] = row[source + 2]
+                            channels[destination + 3] = row[source + 3]
+                        }
                     }
                 }
                 previous = row
             }
         }
-        return .still(Data(pixels))
+        return .still(pixels)
     }
 
     // The supported macOS Metal GPU families allow at most 16384 per 2D axis.

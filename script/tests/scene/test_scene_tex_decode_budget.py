@@ -10,19 +10,23 @@ ROOT = Path(__file__).resolve().parents[3]
 FORMAT = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Format'
 
 
-def fixture(images):
-    data = b'TEXV0005\0TEXI0001\0' + struct.pack('<7I', 0, 0, 1, 1, 1, 1, 0)
+def fixture(images, *, extent=(1, 1), tex_format=0):
+    data = b'TEXV0005\0TEXI0001\0' + struct.pack('<7I', tex_format, 0, *extent, *extent, 0)
     data += b'TEXB0002\0' + struct.pack('<I', len(images))
     for mips in images:
         data += struct.pack('<I', len(mips))
         for code, size, payload in mips:
-            data += struct.pack('<5I', 1, 1, code, size, len(payload)) + payload
+            data += struct.pack('<5I', *extent, code, size, len(payload)) + payload
     return data
 
 
 class SceneTexDecodeBudgetTests(unittest.TestCase):
-    def test_large_video_bytes_still_obey_budget_range_and_compression_limits(self):
+    def test_large_typed_payloads_still_obey_budget_range_and_compression_limits(self):
         payload_size = 257_625_236
+        raw_size = 8192 * 8192 * 4
+        # One overlapping match with five final literals, as required by LZ4.
+        blocks, remainder = divmod(raw_size - 6 - 4 - 15, 255)
+        compressed_raw = b'\x1fR\x01\x00' + b'\xff' * blocks + bytes([remainder]) + b'\x50ABCDE'
         mp4 = b'\0\0\0\x14ftypisom' + bytes(8)
         with tempfile.TemporaryDirectory(prefix='mwx-large-video-budget-') as directory:
             root = Path(directory)
@@ -48,6 +52,11 @@ class SceneTexDecodeBudgetTests(unittest.TestCase):
                 'short-signature': fixture([[(0, 0, mp4[:8])]]) + mp4[8:],
                 # A properly compressed small video keeps the existing decode path.
                 'small-compressed': fixture([[(1, len(mp4), b'\xf0\x05' + mp4)]]),
+                'large-raw': fixture([[(1, raw_size, compressed_raw)]], extent=(8192, 8192)),
+                'raw-wrong-shape': fixture([[(1, raw_size - 4, compressed_raw)]], extent=(8192, 8192)),
+                'raw-wrong-stream': fixture([[(1, raw_size, compressed_raw[:-1])]], extent=(8192, 8192)),
+                'raw-unknown-format': fixture(
+                    [[(1, raw_size, compressed_raw)]], extent=(8192, 8192), tex_format=999),
             }
             for name, data in cases.items():
                 (root / f'{name}.tex').write_bytes(data)
@@ -58,6 +67,7 @@ import Foundation
     static func main() throws {
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let size = Int(CommandLine.arguments[2])!
+        let rawSize = Int(CommandLine.arguments[3])!
         let reader = SceneTexContainerReader()
         func read(_ name: String, budget: Int) throws -> String {
             let data = try Data(contentsOf: root.appendingPathComponent(name + ".tex"),
@@ -80,6 +90,11 @@ import Foundation
         results["exact"] = try read("large", budget: size)
         results["oneShort"] = try read("large", budget: size - 1)
         results["zero"] = try read("large", budget: 0)
+        results["largeRaw"] = try read("large-raw", budget: rawSize)
+        results["rawOneShort"] = try read("large-raw", budget: rawSize - 1)
+        for name in ["raw-wrong-shape", "raw-wrong-stream", "raw-unknown-format"] {
+            results[name] = try read(name, budget: rawSize)
+        }
         for name in ["compressed-stored", "truncated", "negative", "compressed-decoded",
                      "compressed-signature", "unknown-compression", "cross-boundary",
                      "short-signature", "small-compressed"] {
@@ -93,7 +108,7 @@ import Foundation
             subprocess.run(['xcrun', 'swiftc', '-parse-as-library',
                 str(FORMAT / 'SceneTexContainer.swift'), str(FORMAT / 'SceneTexDataReader.swift'),
                 str(harness), '-o', str(binary)], check=True, capture_output=True, timeout=120)
-            run = subprocess.run([str(binary), str(root), str(payload_size)], check=True,
+            run = subprocess.run([str(binary), str(root), str(payload_size), str(raw_size)], check=True,
                                  capture_output=True, text=True, timeout=60)
             self.assertEqual(json.loads(run.stdout), {
                 'exact': f'video:{payload_size}:90', 'oneShort': 'budget', 'zero': 'budget',
@@ -102,6 +117,9 @@ import Foundation
                 'compressed-signature': 'decompression', 'unknown-compression': 'unsupported',
                 'cross-boundary': 'raw:4:100', 'short-signature': 'raw:8:112',
                 'small-compressed': f'video:{len(mp4)}:0',
+                'largeRaw': f'raw:{raw_size}:69', 'rawOneShort': 'budget',
+                'raw-wrong-shape': 'invalid-mip', 'raw-wrong-stream': 'decompression',
+                'raw-unknown-format': 'invalid-mip',
             })
 
     def test_aggregate_bound_and_predecode_rejection(self):

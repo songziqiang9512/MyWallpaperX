@@ -353,6 +353,7 @@ nonisolated struct SceneTexContainerReader {
                         volumeHeader: volumeHeader,
                         permitsLargeVideoPayload: format == 0 && !volumeHeader
                             && flags & 4 == 0 && imageCount == 1 && mipCount == 1,
+                        permitsExactRGBA8: format == 0 && freeImageFormat == -1 && !volumeHeader,
                         remainingDecodedBytes: &remainingDecodedBytes
                     )
                     if mipIndex == 0 {
