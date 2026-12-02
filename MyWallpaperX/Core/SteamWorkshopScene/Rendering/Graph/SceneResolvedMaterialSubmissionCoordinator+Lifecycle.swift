@@ -137,7 +137,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
                 as: .failed(reasonCode: reason.rawValue, gpu: nil)
             ))
         }
-        completedSceneColor?.persistenceReservation?.lease.retention.release()
+        completedSceneColor?.persistenceReservation?.lease.retention?.release()
         completedSceneColor = nil
         completedNamedGraphOutputs.removeAll()
         preparedNamedGraphOutputs.removeAll()

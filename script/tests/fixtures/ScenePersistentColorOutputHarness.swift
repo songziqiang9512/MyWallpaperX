@@ -453,7 +453,7 @@ import Metal
             checks["snapshot-\(cache.pixelFormat.rawValue)-\(epoch)-cannotMarkDisplayOutput"] =
                 !runtime.markSceneColorOutput(on: buffer, mapped: false)
             if copyFault { MWXArmBlitFault(buffer, 1) }
-            let copied = renderer.copySceneColor(source, to: value.raw, commandBuffer: buffer)
+            let copied = renderer.copySceneColor(source, to: value.raw, commandBuffer: buffer, generatesMipmaps: true)
             if copyFault { MWXArmBlitFault(buffer, 0) }
             if copied { precondition(runtime.markSceneColorSnapshot(on: buffer)) }
             else { precondition(runtime.detachPreparedSceneColorSnapshot(on: buffer)) }
@@ -470,7 +470,17 @@ import Metal
             let (first, firstBuffer) = snapshot(runtime, cache, index: 7, epoch: 701, color: red)
             checks["\(label)-firstPendingUnavailable"] = first.previous == nil && first.previousReceipt == nil
                 && first.display == nil && first.requiresDraw && runtime.completedSceneColor == nil
-                && runtime.shouldDeferFrame && !runtime.markSceneColorOutput(on: firstBuffer, mapped: false)
+                && !runtime.shouldDeferFrame && !runtime.markSceneColorOutput(on: firstBuffer, mapped: false)
+            begin(runtime, 8, frameEpoch: 709)
+            let coldReader = queue.makeCommandBuffer()!
+            var waitingForFirstSnapshot = false
+            let missingColdSnapshot = runtime.reserveSceneColor(pool: cache, width: 4, height: 4,
+                frameIndex: 8, commandBuffer: coldReader, intent: .snapshot,
+                waitingForHistory: { waitingForFirstSnapshot = true })
+            checks["\(label)-coldOverlapWaitsWithoutExtraReservation"] = missingColdSnapshot == nil
+                && waitingForFirstSnapshot && runtime.preparedSceneColor == nil
+                && runtime.sealFrame(on: coldReader)
+            _ = runtime.endFrame()
             checks["\(label)-realFormatAndCount"] = first.raw.pixelFormat == format
                 && cache.residentTextureCount == 2
                 && first.raw.mipmapLevelCount == 1
@@ -509,7 +519,7 @@ import Metal
                 && !runtime.shouldDeferFrame
             let (_, detachedBuffer) = snapshot(runtime, cache, index: 8, epoch: 705,
                 color: red, copyFault: true)
-            checks["\(label)-copyFailureRetainsUntilTerminal"] = runtime.shouldDeferFrame
+            checks["\(label)-copyFailureRetainsUntilTerminal"] = !runtime.shouldDeferFrame
                 && runtime.pendingSubmissions[0].sceneColor?.snapshotPublicationDetached == true
                 && cache.allocationCache.locked { cache.allocationCache.residents.values.contains { $0.isPinned } }
             completeOn(runtime, detachedBuffer)

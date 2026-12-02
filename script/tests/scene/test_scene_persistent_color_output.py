@@ -404,7 +404,7 @@ import Metal
             && first.reflection.mainSourceCompleted && owner.preparedSceneColor?.snapshotCopied == true
             && owner.preparedSceneColor?.displayMapped == nil
         checks["pendingCannotPublishHistory"] = seal(first) && owner.completedSceneColor == nil
-            && owner.pendingSubmissions.count == 1 && owner.shouldDeferFrame
+            && owner.pendingSubmissions.count == 1 && !owner.shouldDeferFrame
         checks["firstGPUCompleted"] = complete(first)
         checks["completedSnapshotStoresOnlyMetadata"] = owner.completedSceneColor?.producerReceipt == firstReceipt
             && owner.completedSceneColor?.persistenceReservation == nil
@@ -488,11 +488,11 @@ import Metal
 
         let failedMip = prepare(3, 105, main: texture(color: [8, 0, 0, 1]))
         MWXArmBlitFault(failedMip.commandBuffer, 1)
-        let missing = failedMip.reflection.resolve(failedMip.commandBuffer)
+        let immutable = failedMip.reflection.resolve(failedMip.commandBuffer)
+        checks["completedMipReadersDoNotEncodeBlits"] = MWXBlitAttempts() == 0
+            && immutable?.publication.texture === third.reservation.raw
         MWXArmBlitFault(failedMip.commandBuffer, 0)
-        checks["failedMipAttemptIsNotRetried"] = missing == nil
-            && failedMip.reflection.resolve(failedMip.commandBuffer) == nil
-        checks["failedMipStillAllowsTerminalCapture"] = capture(failedMip) == nil && seal(failedMip)
+        checks["completedMipsStillAllowTerminalCapture"] = capture(failedMip) == nil && seal(failedMip)
         checks["failedGPUSeamUsesRealCompletedCommands"] = complete(failedMip, status: .failed)
         checks["failedCompletionKeepsPriorRawAndReceipt"] = owner.completedSceneColor?.producerReceipt == latestReceipt
             && readMip(third.reservation.raw, 0) == [0, 0, 3, 1]
@@ -565,6 +565,76 @@ import Metal
             && sampled(derivedPixels) == sampled(beforeSuffix)
             && sampled(clearedPixels) == [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]
         MWXArmBlitFault(nextPersistent.commandBuffer, 0)
+        let original = prepare(10, 113, main: patternedMain)
+        precondition(capture(original) == nil && seal(original) && complete(original))
+        let originalReceipt = original.reservation.producerReceipt
+        let gate = device.makeSharedEvent()!
+        let writer = prepare(11, 114, main: texture(color: [0, 0, 7, 1]))
+        writer.commandBuffer.encodeWaitForEvent(gate, value: 1)
+        precondition(capture(writer) == nil && seal(writer))
+        let writeID = ObjectIdentifier(writer.commandBuffer)
+        let writeObservation = owner.commandBufferRecords[writeID]!.observationID
+        writer.reflection.arm()
+        writer.commandBuffer.commit()
+        checks["pendingSnapshotDoesNotBlockNextFrame"] = !owner.shouldDeferFrame
+            && owner.completedSceneColor?.producerReceipt == originalReceipt
+        let reader = prepare(12, 115, main: texture(color: [9, 0, 0, 1]))
+        let readGate = device.makeSharedEvent()!
+        reader.commandBuffer.encodeWaitForEvent(readGate, value: 1)
+        let oldEnvironment = reader.reflection.resolve(reader.commandBuffer)!
+        let readerOutput = sample(oldEnvironment, on: reader.commandBuffer)
+        checks["busyWriterLeavesPreviousSnapshotReadable"] = !reader.reservation.requiresDraw
+            && reader.reflection.snapshot == nil && reader.reservation.previousReceipt == originalReceipt
+            && oldEnvironment.publication.texture === original.reservation.raw
+            && oldEnvironment.publication.texture !== writer.reservation.raw
+            && !owner.markSceneColorSnapshot(on: reader.commandBuffer)
+        checks["readerAndWriterCanBeInFlightTogether"] = capture(reader) == nil && seal(reader)
+            && owner.pendingSubmissions.count == 2 && owner.shouldDeferFrame
+        gate.signaledValue = 1
+        writer.commandBuffer.waitUntilCompleted()
+        precondition(writer.commandBuffer.status == .completed && writer.commandBuffer.error == nil)
+        owner.completeCommandBuffer(identity: writeID, observationID: writeObservation, status: .completed)
+        let newReceipt = writer.reservation.producerReceipt
+        checks["onlySuccessfulWriterPromotes"] = owner.completedSceneColor?.producerReceipt == newReceipt
+            && !owner.shouldDeferFrame
+        let protectedReader = prepare(13, 116, main: texture(color: [0, 6, 0, 1]))
+        let newEnvironment = protectedReader.reflection.resolve(protectedReader.commandBuffer)!
+        checks["unsubmittedReaderProtectsItsPhysicalMember"] = !protectedReader.reservation.requiresDraw
+            && protectedReader.reservation.previousReceipt == newReceipt
+            && newEnvironment.publication.texture === writer.reservation.raw
+        precondition(capture(protectedReader) == nil && seal(protectedReader))
+        protectedReader.reflection.cancel()
+        owner.cancelUnsubmittedFrame(on: protectedReader.commandBuffer)
+
+        let readID = ObjectIdentifier(reader.commandBuffer)
+        let readObservation = owner.commandBufferRecords[readID]!.observationID
+        reader.reflection.arm()
+        reader.commandBuffer.commit()
+        let nextWrite = prepare(14, 117, main: texture(color: [0, 6, 0, 1]))
+        let nextEnvironment = nextWrite.reflection.resolve(nextWrite.commandBuffer)!
+        let nextPixels = sample(nextEnvironment, on: nextWrite.commandBuffer)
+        checks["trackedPairCanBeReusedAfterAnEnqueuedRead"] = nextWrite.reservation.requiresDraw
+            && nextWrite.reservation.raw === original.reservation.raw
+            && nextWrite.reservation.raw.hazardTrackingMode == .tracked
+            && nextWrite.reservation.previousReceipt == newReceipt
+            && capture(nextWrite) == nil && seal(nextWrite)
+            && owner.pendingSubmissions.count == 2
+        let nextID = ObjectIdentifier(nextWrite.commandBuffer)
+        let nextObservation = owner.commandBufferRecords[nextID]!.observationID
+        nextWrite.reflection.arm()
+        nextWrite.commandBuffer.commit()
+        readGate.signaledValue = 1
+        reader.commandBuffer.waitUntilCompleted()
+        nextWrite.commandBuffer.waitUntilCompleted()
+        owner.completeCommandBuffer(identity: readID, observationID: readObservation, status: .completed)
+        owner.completeCommandBuffer(identity: nextID, observationID: nextObservation, status: .completed)
+        checks["orderedReusePreservesBothReadbacksAndPromotesNewCapture"] =
+            reader.commandBuffer.status == .completed && nextWrite.commandBuffer.status == .completed
+            && sampled(readerOutput) == sampled(beforeSuffix)
+            && sampled(nextPixels) == [0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1]
+            && readMip(nextWrite.reservation.raw, 2) == [0, 6, 0, 1]
+            && owner.completedSceneColor?.producerReceipt == nextWrite.reservation.producerReceipt
+            && owner.pendingSubmissions.isEmpty
         let result: [String: Any] = ["checks": checks, "firstBase": firstBase,
             "firstLastMip": firstLast, "nextLastMip": nextLast,
             "firstConsumerSlots": sampled(beforeSuffix), "afterSuffixConsumerSlots": sampled(afterSuffix),

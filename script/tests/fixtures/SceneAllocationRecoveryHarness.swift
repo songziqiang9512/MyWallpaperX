@@ -169,7 +169,7 @@ import Metal
         let account = SceneResourceBudget(maximumBytes:charge)
         let pool = SceneOffscreenTexturePool(device:device,pixelFormat:.rgba8Unorm,residentByteBudget:charge*16)
         var lease: SceneOffscreenTexturePool.SceneColorLease? = pool.reserveSceneColor(width:64,height:64,
-            intent:.snapshot,textureFactory:{device.makeSceneTexture(descriptor:$0,budget:account)})!
+            intent:.persistence,textureFactory:{device.makeSceneTexture(descriptor:$0,budget:account)})!
         let generation = lease!.targets.identity.generation
         lease!.submission.release()
         var calls = 0
@@ -179,7 +179,7 @@ import Metal
         let retained = pool.allocationCache.locked {
             pool.allocationCache.residents.values.contains { $0.allocation.generation == generation && !$0.sceneColorPins.isEmpty }
         }
-        lease!.retention.release();lease = nil
+        lease!.retention?.release();lease = nil
         let retry = autoreleasepool {
             request(.frame,pool,queue.makeCommandBuffer()!) {device.makeSceneTexture(descriptor:$0,budget:account)}
         }

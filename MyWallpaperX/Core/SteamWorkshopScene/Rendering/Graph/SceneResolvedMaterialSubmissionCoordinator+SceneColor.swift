@@ -43,7 +43,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         var terminalOutputMarked: Bool {
             switch intent {
             case .persistence: displayMapped != nil
-            case .snapshot: snapshotCopied || snapshotPublicationDetached
+            case .snapshot: !requiresDraw || snapshotCopied || snapshotPublicationDetached
             }
         }
         var matchesCurrentEpoch: Bool {
@@ -73,10 +73,14 @@ extension SceneResolvedMaterialSubmissionCoordinator {
     func reserveSceneColor(
         pool: SceneOffscreenTexturePool, width: Int, height: Int,
         frameIndex: UInt64, commandBuffer: MTLCommandBuffer,
-        intent: SceneColorIntent = .persistence
+        intent: SceneColorIntent = .persistence, waitingForHistory: (() -> Void)? = nil
     ) -> SceneColorReservation? {
+        var waitsForHistory = false
         lock.lock()
-        defer { lock.unlock() }
+        defer {
+            lock.unlock()
+            if waitsForHistory { waitingForHistory?() }
+        }
         guard frameIsActive, let frame, frame.frameIndex == frameIndex,
               preparedSceneColor == nil, submissionQueueAcceptsFrameLocked(),
               preparedDisplayScratch.map({ $0.commandBufferID == ObjectIdentifier(commandBuffer)
@@ -84,10 +88,6 @@ extension SceneResolvedMaterialSubmissionCoordinator {
               commandBuffer.status == .notEnqueued,
               let lease = pool.reserveSceneColor(width: width, height: height, intent: intent)
         else { return nil }
-        guard observeCommandBufferLocked(commandBuffer) else {
-            lease.release()
-            return nil
-        }
         let prior = completedSceneColor.flatMap { value -> CompletedSceneColor? in
             guard value.pool === pool, value.key == lease.key,
                   value.producerReceipt.executionEpoch == executionEpoch,
@@ -99,8 +99,36 @@ extension SceneResolvedMaterialSubmissionCoordinator {
             else { return nil }
             return value
         }
-        let draws = intent == .snapshot || prior == nil || prior?.frameIndex != frameIndex
-        let member = prior.map { draws ? 1 - $0.member : $0.member } ?? 0
+        let nextMember = prior.map { 1 - $0.member } ?? 0
+        let draws: Bool
+        if intent == .snapshot {
+            let target = lease.targets.raw(nextMember)
+            // A Surface's coordinator owns all uses of its snapshot pair,
+            // including detached writes and reads waiting for GPU completion.
+            draws = !pendingSubmissions.contains { submission in
+                guard let color = submission.sceneColor else { return false }
+                if color.requiresDraw && color.raw === target { return true }
+                guard color.previous === target else { return false }
+                // The completed member is never the write target. Its older
+                // incarnation may still be scheduled for read on this queue.
+                guard target.hazardTrackingMode == .tracked,
+                      let readerID = submission.commandBufferIdentities.first,
+                      let reader = commandBufferRecords[readerID]?.buffer else { return true }
+                return !SceneCommandBufferOrdering.isEnqueued(reader, on: commandBuffer.commandQueue)
+            }
+        } else {
+            draws = prior?.frameIndex != frameIndex
+        }
+        guard draws || prior != nil else {
+            lease.release()
+            waitsForHistory = true
+            return nil
+        }
+        guard observeCommandBufferLocked(commandBuffer) else {
+            lease.release()
+            return nil
+        }
+        let member = draws ? nextMember : prior!.member
         let receipt = !draws ? prior!.producerReceipt : SceneCompletedColorSourceIdentity(
             frameIndex: frameIndex, frameEpoch: frame.textureRegistrySnapshot.frameEpoch,
             executionEpoch: executionEpoch,
@@ -135,6 +163,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         guard commandBuffer.status == .notEnqueued,
               preparedSceneColor?.commandBufferID == ObjectIdentifier(commandBuffer),
               preparedSceneColor?.intent == .snapshot,
+              preparedSceneColor?.requiresDraw == true,
               preparedSceneColor?.snapshotCopied == false,
               preparedSceneColor?.snapshotPublicationDetached == false else { return false }
         preparedSceneColor?.snapshotCopied = true
@@ -147,7 +176,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         defer { lock.unlock() }
         guard commandBuffer.status == .notEnqueued,
               preparedSceneColor?.commandBufferID == ObjectIdentifier(commandBuffer),
-              preparedSceneColor?.intent == .snapshot else { return false }
+              preparedSceneColor?.intent == .snapshot, preparedSceneColor?.requiresDraw == true else { return false }
         preparedSceneColor?.snapshotPublicationDetached = true
         return true
     }
@@ -162,8 +191,8 @@ extension SceneResolvedMaterialSubmissionCoordinator {
     @discardableResult
     func completeSceneColorLocked(_ value: SceneColorReservation, succeeded: Bool) -> Bool {
         if succeeded, value.epoch == executionEpoch, value.matchesCurrentEpoch,
-           !value.snapshotPublicationDetached {
-            completedSceneColor?.persistenceReservation?.lease.retention.release()
+           value.intent == .persistence || value.requiresDraw && !value.snapshotPublicationDetached {
+            completedSceneColor?.persistenceReservation?.lease.retention?.release()
             completedSceneColor = .init(pool: value.pool, key: value.lease.key,
                 member: value.member, producerReceipt: value.producerReceipt,
                 persistenceReservation: value.intent == .persistence ? value : nil)

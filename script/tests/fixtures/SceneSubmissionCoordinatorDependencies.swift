@@ -621,9 +621,9 @@ final class SceneOffscreenTexturePool {
         let targets: SceneColorTargets
         let key: CacheKey
         let resetEpoch: UUID
-        let retention: SceneGraphRenderTargetResidencyPin
+        let retention: SceneGraphRenderTargetResidencyPin?
         let submission: SceneGraphRenderTargetResidencyPin
-        func release() { retention.release(); submission.release() }
+        func release() { retention?.release(); submission.release() }
     }
     let sceneColorResetEpoch = UUID()
     func reserveDisplayScratch(width: Int, height: Int, commandBuffer: MTLCommandBuffer)

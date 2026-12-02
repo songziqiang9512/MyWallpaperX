@@ -13,7 +13,6 @@ import json
 from pathlib import Path
 import re
 import unittest
-from unittest.mock import patch
 
 from script.tests.scene import test_scene_named_model_shadow as named_fixture_module
 from script.tests.scene import test_scene_reflection_history_integration as app_runner
@@ -114,8 +113,8 @@ class SceneReflectionHistoryNamedDepthAppTests(unittest.TestCase):
         (cls.evidence_root / "protocol.json").write_text(json.dumps(protocol, indent=2) + "\n")
 
     def run_sample(self, reflection: int) -> dict:
-        with patch.object(app_runner, "fixture_entries", fixture_entries), patch.object(app_runner, "ROIS", ROIS):
-            outcome = app_runner.SceneReflectionHistoryIntegrationTests.run_case(self, reflection, capture=True)
+        outcome = app_runner.SceneReflectionHistoryIntegrationTests.run_case(
+            self, reflection, capture=True, entries=fixture_entries(reflection), rois=ROIS)
         work = self.evidence_root / f"Ref{reflection}-capture-on"
         log = (work / "app.log").read_text()
         preview = (work / "evidence/scene-preview.log").read_text()

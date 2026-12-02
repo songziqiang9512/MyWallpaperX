@@ -425,10 +425,11 @@ final class SceneResolvedMaterialRuntimeBridge {
 
     func reserveSceneColor(pool: SceneOffscreenTexturePool, width: Int, height: Int,
                            frameIndex: UInt64, commandBuffer: MTLCommandBuffer,
-                           intent: SceneOffscreenTexturePool.SceneColorIntent = .persistence)
+                           intent: SceneOffscreenTexturePool.SceneColorIntent = .persistence,
+                           waitingForHistory: (() -> Void)? = nil)
         -> SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation? {
         submissions.reserveSceneColor(pool: pool, width: width, height: height,
-                                      frameIndex: frameIndex, commandBuffer: commandBuffer, intent: intent)
+            frameIndex: frameIndex, commandBuffer: commandBuffer, intent: intent, waitingForHistory: waitingForHistory)
     }
 
     func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {

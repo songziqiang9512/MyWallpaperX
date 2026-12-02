@@ -118,6 +118,7 @@ SUBMISSION_SWIFT_SOURCES = [
     SCENE_ROOT / "Diagnostics/SceneEffectExecutionFrameTrace.swift",
     SCENE_ROOT / "Diagnostics/SceneEffectExecutionTelemetry.swift",
     SCENE_ROOT / "Rendering/Graph/SceneResolvedMaterialSubmissionCoordinator+SceneColor.swift",
+    SCENE_ROOT / "Rendering/Targets/SceneCommandBufferOrdering.swift",
     GRAPH_OBSERVATION,
     GRAPH_TELEMETRY,
     GRAPH_OBSERVATION_BUILDER,

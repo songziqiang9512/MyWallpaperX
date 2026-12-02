@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d7607f2daff14ed7b331301ee96ae8b0f8bb56c3bed0935a21e0a89e17928af9",
+        "sourceSHA256": "a470c255e7cdeaa0fcd656aebc4786db92a6067c5918c58ac76e43ad7288f80a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
+        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7c3f6fcdeb163f6ac3d76d1f74dc77cd36424526826d077625cecc8633404d13",
+        "sourceSHA256": "08ec7c620d619eb037ab15af5d0786303fbcf9224a97719ef525ff884a532719",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
+        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2db4914cbb24a6ca650202a8a55d6a39aefb21804b03635a98d219b7839cfbbf",
+        "sourceSHA256": "e2f06b6369c4c72c078f8d2fad454d1bacb0c907a528eb2eb86d226c034f73e1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
+        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c0795d4c632d46c9a27e2a1cbf1518897880ba5fed1f86a5de1c0a90aae34bc1",
+        "sourceSHA256": "35b0f12def453fab0548c84b42334dfc59b328c908fec79f76f158c6304efbec",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
+        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e034d1a6a63ef4c1126ed535c6eeaf884d0bdb636f38c77bac9fcf9184f1ab52",
+        "sourceSHA256": "29067185c9aefd69caa990f42cf01b0c5fcdfd8807ad32e8b3b5c49662241d64",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
+        "scope": "核对可选反射快照生产、GPU 顺序、原提交资源与签名原作结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

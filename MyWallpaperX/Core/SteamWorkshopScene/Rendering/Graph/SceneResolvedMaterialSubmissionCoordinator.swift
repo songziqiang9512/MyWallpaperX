@@ -254,7 +254,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     /// dependent command buffers reach a terminal callback. No new frame may
     /// derive state from that suffix even when nominal capacity remains.
     func submissionQueueAcceptsFrameLocked() -> Bool {
-        !pendingSubmissions.contains(where: { $0.sceneColor != nil || !$0.namedGraphOutputs.isEmpty })
+        !pendingSubmissions.contains(where: { $0.sceneColor?.intent == .persistence || !$0.namedGraphOutputs.isEmpty })
             && pendingSubmissions.count < Self.maximumPendingSubmissions
             && pendingSubmissions.allSatisfy {
                 $0.cancellationReason == nil && $0.finalTails.isEmpty

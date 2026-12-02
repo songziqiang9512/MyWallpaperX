@@ -732,7 +732,8 @@ extension SceneMetalRenderer {
                 if preparesReflection, hasRequiredCapacity, let pool = offscreenTexturePool {
                     history = sceneColor ?? runtime?.reserveSceneColor(
                         pool: pool, width: mainTarget.width, height: mainTarget.height,
-                        frameIndex: frameContext.frameIndex, commandBuffer: commandBuffer, intent: .snapshot)
+                        frameIndex: frameContext.frameIndex, commandBuffer: commandBuffer, intent: .snapshot,
+                        waitingForHistory: { reflection.use = .waitingForHistory })
                 }
                 reflection.admit(targets, sceneColor: history)
                 if history != nil { preparedEnvironment = reflection.resolve(commandBuffer) }

@@ -33,11 +33,11 @@ extension SceneOffscreenTexturePool {
         let targets: SceneColorTargets
         let key: CacheKey
         let resetEpoch: UUID
-        let retention: SceneGraphRenderTargetResidencyPin
+        let retention: SceneGraphRenderTargetResidencyPin?
         let submission: SceneGraphRenderTargetResidencyPin
 
         func release() {
-            retention.release()
+            retention?.release()
             submission.release()
         }
     }
@@ -78,6 +78,7 @@ extension SceneOffscreenTexturePool {
                 return allocationCache.revision
             }) else { return nil }
             descriptor.storageMode = .private
+            if intent == .snapshot { descriptor.hazardTrackingMode = .tracked }
             descriptor.usage = [.shaderRead, .renderTarget]
             let factory = textureFactory ?? { [device] in
                 device.makeSceneTexture(descriptor: $0)
@@ -116,19 +117,24 @@ extension SceneOffscreenTexturePool {
         }
         return allocationCache.locked {
             guard var entry = allocationCache.residents[.current(key)],
-                  !entry.isResetInvalidated, entry.submissionPins.isEmpty,
+                  !entry.isResetInvalidated, intent == .snapshot || entry.submissionPins.isEmpty,
                   case .sceneColor(let targets) = entry.allocation else { return nil }
-            let retentionID = UUID(), submissionID = UUID()
-            entry.sceneColorPins.insert(retentionID)
+            let generation = targets.identity.generation
+            var retention: SceneGraphRenderTargetResidencyPin?
+            if intent == .persistence {
+                let id = UUID()
+                entry.sceneColorPins.insert(id)
+                retention = .init(identity: id, purpose: .sceneColor, generation: generation, cache: allocationCache)
+            }
+            let submissionID = UUID()
             entry.submissionPins[submissionID] = .init(orderingContext: nil)
             allocationCache.residents[.current(key)] = entry
             allocationCache.revision = UUID()
             return SceneColorLease(targets: targets, key: key,
                 resetEpoch: allocationCache.resetEpoch,
-                retention: .init(identity: retentionID, purpose: .sceneColor,
-                    generation: targets.identity.generation, cache: allocationCache),
+                retention: retention,
                 submission: .init(identity: submissionID, purpose: .submission,
-                    generation: targets.identity.generation, cache: allocationCache))
+                                  generation: generation, cache: allocationCache))
         }
     }
 }

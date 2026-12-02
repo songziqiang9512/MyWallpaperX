@@ -119,7 +119,7 @@ extension SceneMetalRenderer {
         var preparedEnvironment: SceneFrameTextureResource? { resource }
 
         var snapshot: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation? {
-            history?.intent == .snapshot ? history : nil
+            history?.intent == .snapshot && history?.requiresDraw == true ? history : nil
         }
 
         init(pool: SceneOffscreenTexturePool?, mainPass: SceneMainPassEncoder,
@@ -146,46 +146,37 @@ extension SceneMetalRenderer {
                 return nil
             }
             let target: MTLTexture, generation: UInt64
-            let copiesBase = history.intent == .persistence
-            if copiesBase {
+            if history.intent == .snapshot {
+                target = source
+                generation = history.lease.submission.generation
+            } else {
                 let extent = mainPass.targetExtent
                 guard let reserved = pool?.reserveEnvironment(width: extent.width, height: extent.height,
                     commandBuffer: commandBuffer) else { return nil }
                 pins.append(reserved.pin)
                 target = reserved.texture
                 generation = reserved.pin.generation
-            } else {
-                // The exclusive pair lease pins both the sampled previous member
-                // and the distinct member written by this frame's terminal.
-                target = source
-                generation = history.lease.submission.generation
-            }
-            let generatesMips = target.mipmapLevelCount > 1
-            if copiesBase || generatesMips {
                 groupRuntime?.closeAllGroupEncoders()
                 let encoded = mainPass.encodeOffscreen { buffer in
-                    #if DEBUG
-                    let encoder = SceneGPUStageTimestampHook.blit(buffer,
-                        role: copiesBase ? "reflection-copy" : "reflection-mip")
-                    #else
+#if DEBUG
+                    let encoder = SceneGPUStageTimestampHook.blit(buffer, role: "reflection-copy")
+#else
                     let encoder = buffer.makeBlitCommandEncoder()
-                    #endif
+#endif
                     guard let blit = encoder else { return false }
-                    if copiesBase {
-                        blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
-                            sourceOrigin: MTLOriginMake(0, 0, 0),
-                            sourceSize: MTLSizeMake(source.width, source.height, 1),
-                            to: target, destinationSlice: 0, destinationLevel: 0,
-                            destinationOrigin: MTLOriginMake(0, 0, 0))
-                        #if DEBUG
-                        SceneGPUCensus.recordTextureCopy(texture: source)
-                        #endif
-                    }
-                    if generatesMips { blit.generateMipmaps(for: target) }
+                    blit.copy(from: source, sourceSlice: 0, sourceLevel: 0,
+                        sourceOrigin: MTLOriginMake(0, 0, 0),
+                        sourceSize: MTLSizeMake(source.width, source.height, 1),
+                        to: target, destinationSlice: 0, destinationLevel: 0,
+                        destinationOrigin: MTLOriginMake(0, 0, 0))
+#if DEBUG
+                    SceneGPUCensus.recordTextureCopy(texture: source)
+#endif
+                    if target.mipmapLevelCount > 1 { blit.generateMipmaps(for: target) }
                     blit.endEncoding()
                     return true
                 }
-                guard encoded == true else { return nil }
+                guard encoded else { return nil }
             }
             resource = .sameFrameEnvironment(frameEpoch: frameEpoch,
                 allocationGeneration: generation, texture: target, source: sourceIdentity)
@@ -278,7 +269,7 @@ extension SceneMetalRenderer {
     }
 
     func copySceneColor(_ source: MTLTexture, to target: MTLTexture,
-                    commandBuffer: MTLCommandBuffer) -> Bool {
+                        commandBuffer: MTLCommandBuffer, generatesMipmaps: Bool = false) -> Bool {
         guard source !== target, source.width == target.width,
               source.height == target.height, source.pixelFormat == target.pixelFormat else { return false }
 #if DEBUG
@@ -295,9 +286,10 @@ extension SceneMetalRenderer {
 #if DEBUG
             SceneGPUCensus.recordTextureCopy(texture: source)
 #endif
+        if generatesMipmaps, target.mipmapLevelCount > 1 { encoder.generateMipmaps(for: target) }
         encoder.endEncoding()
         return true
-        }
+    }
 
     /// Reserve and seed raw color before any authored draw. The caller keeps
     /// the frame's existing cancellation/submit barrier for both outcomes.
@@ -501,7 +493,7 @@ extension SceneMetalRenderer {
                                   commandBuffer: MTLCommandBuffer) -> FrameOutcome? {
         guard let reflection, let snapshot = reflection.snapshot else { return nil }
         let copied = reflection.mainSourceCompleted
-            && copySceneColor(source, to: snapshot.raw, commandBuffer: commandBuffer)
+            && copySceneColor(source, to: snapshot.raw, commandBuffer: commandBuffer, generatesMipmaps: true)
         if copied, imageCompositor.resolvedMaterialRuntime?.markSceneColorSnapshot(on: commandBuffer) == true {
             return nil
         }

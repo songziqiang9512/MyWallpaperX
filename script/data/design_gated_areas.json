@@ -380,7 +380,7 @@
       "owner": "scene-rf04",
       "status": "approved",
       "designDoc": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "design_notes": "",
+      "design_notes": "可选快照读写与真实呈现契约见 docs/development/wallpaper-quality-settings-plan.md#scene-snapshot-overlap。原双成员与完成权威承接只读提交和有界写入，生产时生成 mip，保必需 history、具名和 tail 原边界。",
       "matchPatterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialSubmissionCoordinator+SceneColor.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Targets/SceneOffscreenTexturePool+SceneColor.swift",

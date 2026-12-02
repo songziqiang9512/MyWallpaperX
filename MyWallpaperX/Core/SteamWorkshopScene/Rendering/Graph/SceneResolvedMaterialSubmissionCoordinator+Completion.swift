@@ -241,7 +241,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
 
     func submissionCanCommitLocked(_ submission: PendingSubmission) -> Bool {
         guard !submission.ledgerIDs.isEmpty || submission.sceneColor != nil || submission.displayScratchPin != nil,
-              submission.sceneColor.map({ $0.epoch == executionEpoch && $0.matchesCurrentEpoch }) != false,
+              submission.sceneColor.map({ $0.intent == .snapshot || $0.epoch == executionEpoch && $0.matchesCurrentEpoch }) != false,
               tailsAreValid(submission.finalTails) else { return false }
         return submission.ledgerIDs.allSatisfy { identity in
             guard let ledger = activeByID[identity] else { return false }
