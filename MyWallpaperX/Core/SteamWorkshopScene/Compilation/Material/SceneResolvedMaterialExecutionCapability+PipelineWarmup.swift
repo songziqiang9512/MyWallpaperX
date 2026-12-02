@@ -39,7 +39,8 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                     }
                     let fields = variant.frontendProgram.uniformLayout.fields
                     if capability.supportsTerminalMaterialReplay,
-                       capability.placementTail.map({ $0 == material.key }) ?? true,
+                       capability.placementTails.isEmpty
+                        || capability.placementTails[material.key.effect] == material.key,
                        variant.frontendProgram.supportsTerminalMaterialReplay,
                        material.attachmentStorage == .color,
                        fields.contains(where: {

@@ -161,8 +161,8 @@
       "bytes": 85541
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 507,
-      "bytes": 101727
+      "lines": 511,
+      "bytes": 103371
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 64,
-      "bytes": 9451
+      "lines": 63,
+      "bytes": 9361
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "0cc1ee05741a24f49f4fb746630ba04ec749ea7701a830354522691dd7625ce3",
-      "after": "7d5de5f02024588cf092ced03640888d23c91e9772cd30710fcdbbd67546647e",
+      "before": "7d5de5f02024588cf092ced03640888d23c91e9772cd30710fcdbbd67546647e",
+      "after": "11dc0bad2ecd2d2907cc5c6539e2d99781e64b7314b19903f4c3b2702ab91f0f",
       "owner": "Scene render graph and shader",
-      "reason": "记普通采样槽的媒体与具名供货选择、验证和失败边界。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#named-optional-media-sampler"
+      "reason": "记录条件分支的末材回绘、独立租约边界及原包线条分辨率验证。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#solid-background-same-pixel-tail"
     },
     {
       "section": "bodies",

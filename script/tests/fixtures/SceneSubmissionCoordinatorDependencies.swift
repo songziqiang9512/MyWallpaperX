@@ -301,6 +301,7 @@ struct SceneGraphRenderTargetPlan: Equatable {
         let height: Int
     }
     let identity: Int
+    let output: SceneAuthoredEffectRenderPlan.TextureIdentity
 }
 struct SceneGraphRenderTargetTable { let plan: SceneGraphRenderTargetPlan }
 struct SceneGraphRenderTargetLease {

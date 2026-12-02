@@ -321,7 +321,7 @@ private func makeAtomicTargets(
     commit: ScenePreparedPersistentGraphTargets.Commit
 ) {
     let lease = SceneGraphRenderTargetLease(
-        table: .init(plan: .init(identity: layerID)),
+        table: .init(plan: .init(identity: layerID, output: outputIdentity(for: layerID))),
         generation: generation,
         texturesByToken: [:],
         fullFramePair: .init(

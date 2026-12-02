@@ -46,11 +46,18 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         let discardedHistoryEffects = Set(prepared.stages.compactMap { stage in
             stage.discardedPersistentTargetState ? stage.effect : nil
         })
+        let executedCount = prepared.stages.count
+        if let placementEffect = prepared.placementTailEffect {
+            guard targets.leases.indices.contains(executedCount),
+                  targets.leases[executedCount].table.plan.output.effect == placementEffect
+            else { return false }
+        } else if targets.leases.count != executedCount {
+            return false
+        }
         guard !effects.isEmpty,
-              effects.count == prepared.stages.count,
+              effects.count == executedCount,
               generations.count == 1,
               let generation = generations.first,
-              targets.leases.count == prepared.stages.count + (prepared.placementTailEffect == nil ? 0 : 1),
               targets.leases.allSatisfy({ $0.generation == generation }),
               Set(blueprint.states.keys) == effects,
               Set(blueprint.resources.keys) == effects,

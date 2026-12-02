@@ -247,7 +247,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
                 replay.values.allSatisfy(\.placement))
     }
 
-    static func placementTail(
+    static func placementTails(
         admitted: SceneResolvedMaterialAdmittedLayer,
         stages: [SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability],
         materials: [SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey:
@@ -255,33 +255,46 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
         dependencyOwnership: SceneResolvedMaterialDependencyOwnership,
         sceneBackgroundRequirement: SceneResolvedMaterialExecutionCapabilityCatalog.SceneBackgroundRequirement?,
         usesSourceSizedEffects: Bool
-    ) -> SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey? {
+    ) -> [SceneAuthoredEffectRenderPlan.EffectKey: SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey] {
         guard admitted.isVisibleExecutionRoot, !admitted.isGraphOutputProvider, dependencyOwnership == .none,
-              stages.count > 1, let stage = stages.last, case .resolved = stage.execution,
-              let node = terminalColorNode(in: stage) else { return nil }
+              stages.count > 1 else { return [:] }
+        let candidates: ArraySlice<SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability>
         if let background = sceneBackgroundRequirement {
             guard usesSourceSizedEffects, admitted.sourceRoute == .capturedLayerTexture,
-                  admitted.terminalReplayBlendMode == 0,
-                  background.bindingCount == 1, background.effect == node.effect,
-                  background.nodeIndex == node.nodeIndex else { return nil }
+                  admitted.terminalReplayBlendMode == 0 else { return [:] }
+            if background.consumers.count > 1,
+               stages.contains(where: { stage in
+                   !stage.supportsEffectEntryPassthrough && background.consumers.contains {
+                       $0.key.effect == stage.product.graph.effects.first?.key
+                   }
+               }) { return [:] }
+            candidates = stages.dropFirst()
         } else {
             guard admitted.isTransparentCompositionRoot, admitted.sourceRoute == .capturedMainTargetTexture,
                   admitted.terminalReplayBlendMode == 0 || admitted.terminalReplayBlendMode == 31
-            else { return nil }
+            else { return [:] }
+            candidates = stages.suffix(1)
         }
-        let key = SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey(
-            effect: node.effect, nodeIndex: node.nodeIndex)
-        guard let material = materials[key], material.attachmentStorage == .color,
-              material.template.graphRole.effectInput == .effectOutput
-        else { return nil }
-        let snapshot = material.variants.launchEnvelopeCapabilitySnapshot()
-        guard snapshot.allEntriesReady, !snapshot.variants.isEmpty, snapshot.variants.allSatisfy({ variant in
-            guard variant.frontendProgram.supportsPlacementSpaceTerminalReplay else { return false }
-            guard let background = sceneBackgroundRequirement else { return true }
-            let read = variant.frontendProgram.attachmentReadVariant
-            return read?.usesSceneProjection == true && read?.sourceSlot == background.slot
-        }) else { return nil }
-        return key
+        return Dictionary(uniqueKeysWithValues: candidates.compactMap { stage in
+            guard case .resolved = stage.execution, let node = terminalColorNode(in: stage)
+            else { return nil }
+            let key = SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey(
+                effect: node.effect, nodeIndex: node.nodeIndex)
+            guard let material = materials[key], material.attachmentStorage == .color,
+                  material.template.graphRole.effectInput == .effectOutput
+            else { return nil }
+            let slot = sceneBackgroundRequirement?.consumers.first { $0.key == key }?.slot
+            guard sceneBackgroundRequirement == nil || slot != nil else { return nil }
+            let snapshot = material.variants.launchEnvelopeCapabilitySnapshot()
+            guard snapshot.allEntriesReady, !snapshot.variants.isEmpty,
+                  snapshot.variants.allSatisfy({ variant in
+                      guard variant.frontendProgram.supportsPlacementSpaceTerminalReplay else { return false }
+                      guard let slot else { return true }
+                      let read = variant.frontendProgram.attachmentReadVariant
+                      return read?.usesSceneProjection == true && read?.sourceSlot == slot
+                  }) else { return nil }
+            return (key.effect, key)
+        })
     }
 
     /// One source-preserving material may read the current attachment instead

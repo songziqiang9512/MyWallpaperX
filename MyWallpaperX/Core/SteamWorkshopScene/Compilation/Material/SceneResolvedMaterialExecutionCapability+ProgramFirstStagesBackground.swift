@@ -61,17 +61,12 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
             }
         }
         let textCapture = textSourceCaptureRequirement(admitted: admitted, stages: stages)
-        guard !candidates.isEmpty else { return .success(textCapture) }
-        guard Set(candidates.map(\.key)).count == candidates.count,
-              let candidate = candidates.sorted(by: {
-                  if $0.key.effect.effectIndex != $1.key.effect.effectIndex {
-                      return $0.key.effect.effectIndex < $1.key.effect.effectIndex
-                  }
-                  if $0.key.nodeIndex != $1.key.nodeIndex {
-                      return $0.key.nodeIndex < $1.key.nodeIndex
-                  }
-                  return $0.slot < $1.slot
-              }).first else {
+        guard !candidates.isEmpty else {
+            return .success(textCapture.map {
+                .init(layerID: admitted.layerID, consumers: [], textSourceCapture: $0)
+            })
+        }
+        guard Set(candidates.map(\.key)).count == candidates.count else {
             return .failure(rejection("scene-background-provider-ambiguous"))
         }
         // A same-layer composite reference lives in the named-target
@@ -114,19 +109,19 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
               ordered else {
             return .failure(rejection("scene-background-compose-shape"))
         }
-        return .success(.init(
-            layerID: admitted.layerID,
-            effect: candidate.key.effect,
-            nodeIndex: candidate.key.nodeIndex,
-            slot: candidate.slot,
-            bindingCount: candidates.count,
-            capturesTextSourcePrefixRGB: textCapture != nil
-        ))
+        let consumers = candidates.sorted {
+            if $0.key.effect.effectIndex != $1.key.effect.effectIndex {
+                return $0.key.effect.effectIndex < $1.key.effect.effectIndex
+            }
+            return $0.key.nodeIndex < $1.key.nodeIndex
+        }.map { SceneBackgroundRequirement.Consumer(key: $0.key, slot: $0.slot) }
+        return .success(.init(layerID: admitted.layerID, consumers: consumers,
+                              textSourceCapture: textCapture))
     }
 
     static func textSourceCaptureRequirement(
         admitted: SceneResolvedMaterialAdmittedLayer, stages: [CompiledStages.Stage]
-    ) -> SceneBackgroundRequirement? {
+    ) -> SceneBackgroundRequirement.Consumer? {
         guard admitted.isTopLevelTextSource, admitted.sourceRoute == .capturedLayerTexture,
               admitted.isVisibleExecutionRoot, !admitted.isGraphOutputProvider,
               let stage = stages.first,
@@ -159,9 +154,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                       }), consumer.commandSource == target || sourceSlot(target, in: consumer) != nil
                       else { return nil }
             }
-            return .init(layerID: admitted.layerID, effect: effect.key,
-                         nodeIndex: node.nodeIndex, slot: slot, bindingCount: 0,
-                         capturesTextSourcePrefixRGB: true)
+            return .init(key: .init(effect: effect.key, nodeIndex: node.nodeIndex), slot: slot)
         }
         return nil
     }
