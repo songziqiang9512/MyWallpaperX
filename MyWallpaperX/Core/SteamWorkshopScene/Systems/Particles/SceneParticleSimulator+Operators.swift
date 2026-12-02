@@ -34,7 +34,12 @@ nonisolated extension SceneParticleSimulator {
             }
             let gravity = plan.gravity(through: activeWorldSpaceFrame)
                 * effectiveSpeedOverride
-            let exponent = -plan.dampingRate * duration
+            // Live velocity retention uses the authored drag scale. The plan
+            // stores drag in half-life units for fixed steps.
+            let dampingTime = movesBeforeDrag
+                ? (0.02 * rate + 0.22 * duration) / log(2.0)
+                : duration
+            let exponent = -plan.dampingRate * dampingTime
             let retention = movesBeforeDrag ? max(0, 1 + exponent) : exp(exponent)
             // Near zero, use the limit of the gravity integral to avoid cancellation.
             let gravityTime = movesBeforeDrag || abs(exponent) < 1e-8 ? duration : (1 - retention) / plan.dampingRate

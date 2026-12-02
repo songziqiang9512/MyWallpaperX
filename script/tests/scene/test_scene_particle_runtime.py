@@ -396,10 +396,13 @@ class SceneParticleRuntimeTests(
         replaced = result["replacementPositions"]
         self.assertEqual(len(replaced), 40)
         self.assertEqual(replaced.count(3), 20)
-        self.assertEqual(len(set(replaced)), 2)
+        for position in replaced[:20]:
+            self.assertAlmostEqual(position, 6.59, places=5)
         split = result["splitPositions"]
         self.assertEqual(len(split), 20)
-        self.assertEqual(len(set(split)), 2)
+        for position in split[:10]:
+            self.assertAlmostEqual(position, 2.602083333, places=5)
+        self.assertEqual(split[10:], [1.25] * 10)
         self.assertEqual(result["explicitTime"], 0)
         self.assertEqual(result["explicitCount"], 1)
 
