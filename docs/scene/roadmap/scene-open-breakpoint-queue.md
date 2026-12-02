@@ -21,7 +21,6 @@
 | 3745828537 | 纹理边缘锯齿，悬停文字的左右展开轨迹 | 默认主题静音时，原包 2041 收到 Enter/Leave，X-RAY 和 PAD 已在签名本机的悬停图中显示，离开后淡出。作者脚本在此处有音频显隐条件。待核实际位移、监听开启及两端边缘采样，证据归 `.artifacts/tmp/scene-wordmark-hover-20261202/verification.json`。 |
 | 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动。原包 10 个控件，面板与 Scene 帧循环分属 App 和 daemon。分别测打开／重开时的数据准备，及持续打开时 WindowServer 与实呈帧间隔，保持同一画幅和内容。 |
 | 3448845950 | 更改部分作者选项时可能异常 | 原包图像效果 3→7→11→3 从相同窗口热更，15 个匹配 GPU 截图各执行所选材质并正常排空。继续核实际面板及其他已定位异常选项，证据归 `.artifacts/tmp/scene-344-property-hot-20261202/verification.json`。 |
-| 2868108515 | 剑链左侧的叠影仍可见 | [双底色实测](../capabilities/runtime-evidence-current.md#author-chain-matte-286)确认本机 Shine 加重 Godrays 的弱覆盖，后段影响小。待官版同板同相位核 Shine 输入。 |
 | 3769688830 | 本机玩偶水球持续向左转，用户在官版看到头朝上的往返摆动 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证真实面板写入及官版冷启动恢复。 |
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
 | 3586705329 | 图5的拼贴竖状拉伸随镜头大小变化 | [官版同样出现的 Scroll 边带](../capabilities/runtime-evidence-current.md#author-collage-edge-358)可复用。将反馈图注册到同画幅、镜头和滚动相位，区分已量过的边带与额外变形。 |

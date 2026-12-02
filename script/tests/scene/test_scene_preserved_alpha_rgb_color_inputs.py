@@ -100,7 +100,7 @@ private func independentAuxiliaryProfiles() -> [String: Bool] {
     let transfer = SceneShaderColorTransfer.independentAlphaSignalCompositing(
         signalSlot: 0, colorSlot: 1)
     let boundary = SceneShaderColorBoundary(colorInputSlots: [1],
-        outputRepresentation: .premultipliedAlpha)
+        outputRepresentation: .straightAlpha)
     var result: [String: Bool] = [:]
     let vertex = """
     attribute vec3 a_Position;
@@ -137,7 +137,7 @@ private func independentAuxiliaryProfiles() -> [String: Bool] {
                         textureFacts: facts([0: signal, 1: pma, 2: left, 3: right]),
                         colorBoundary: adapter) == .init(
                             framebufferInput: adapter == nil ? .premultipliedAlpha : .straightAlpha,
-                            fragmentOutput: .premultipliedAlpha)
+                            fragmentOutput: adapter == nil ? .premultipliedAlpha : .straightAlpha)
             }
         }
     }

@@ -438,8 +438,10 @@ def validate_ordinary_boundary_roles(boundary: dict[str, Any], transfer: dict[st
         return
     if selected != allowed:
         raise IndependentSignalContractFailure("ordinary-color-signal-role")
-    independent_output = kind in {"independent-alpha-signal", "independent-alpha-signal-preserving"}
-    output = "independent-alpha-signal" if independent_output else "premultiplied-alpha"
+    output = {
+        COMPOSITING_KIND: "straight-alpha",
+        UNDERLAY_KIND: "premultiplied-alpha",
+    }.get(kind, "independent-alpha-signal")
     if boundary["outputRepresentation"] != output:
         raise IndependentSignalContractFailure("ordinary-color-signal-output")
 

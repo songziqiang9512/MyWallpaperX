@@ -427,6 +427,8 @@ source identity、采样用途、颜色表示及物理格式是不同事实。�
 
 Program 只对已证明的颜色槽做 PMA/straight 适配；data/signal 保原通道。有限 HDR RGB 保留到作者运算与终端，不能提前裁到 0–1；零 alpha 和输出 coverage 沿现表示合同。作者显式饱和仍执行。
 
+<a id="straight-signal-combine"></a>由两路独立信号与颜色合成的普通图节点若覆盖颜色附件，按作者片元写入直色 RGBA。下一段先按该表示滤波，再执行作者运算。最终图层仍用匹配直色的既有合成状态。信号槽保持原通道，三路底图合成及缺少普通颜色边界的材质沿各自合同。写入、准备回执与纹理发布消费同一个输出表示。验收以零强度和放大低 alpha 的色卡区分提前关联、单次关联及样本亮底残差。
+
 <a id="text-source-capture"></a>
 独立顶层可见文字的首个 effect 若实际读取捕获的 layer source 并写自身输出或后续读取的 framebuffer，沿原有序前缀捕获。RGB 仍用 `glyphRGB + prefixRGB × (1 − coverage)`，其中 glyphRGB 按有效字形覆盖预乘。载体只将 alpha 存为 `coverage²`，后继在实际纹理上取样；背景 alpha 不混入该通道。SDR/HDR 共用此合同。无特效、子层、图 provider、图像及未消费的 framebuffer 沿原路径。首 effect 停用或失败仍从原字形继续，前缀只在捕获时读取一次。
 

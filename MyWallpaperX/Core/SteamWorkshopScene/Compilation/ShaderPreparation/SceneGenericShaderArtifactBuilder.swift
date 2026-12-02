@@ -154,7 +154,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
                         switch (expected.kind, boundary.outputRepresentation) {
                         case ("independent-alpha-signal", .independentAlphaSignal),
                              ("independent-alpha-signal-preserving", .independentAlphaSignal),
-                             ("independent-alpha-signal-compositing", .premultipliedAlpha),
+                             ("independent-alpha-signal-compositing", .straightAlpha),
                              ("independent-alpha-signal-underlay-compositing", .premultipliedAlpha):
                             transfer = .init(kind: expected.kind, slot: expected.slot, slots: expected.slots)
                         default:

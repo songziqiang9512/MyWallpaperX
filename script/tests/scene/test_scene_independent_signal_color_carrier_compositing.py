@@ -21,6 +21,7 @@ from script.scene.scene_shader_compiler_color_transfer_contract import (  # noqa
     IndependentSignalContractFailure,
     parse_expected_transfer,
     prepare_independent_signal_contract,
+    validate_ordinary_boundary_roles,
 )
 from script.scene.scene_swift_source_sets import scene_swift_sources  # noqa: E402
 from script.tests.scene import test_scene_shader_compiler_harness as compiler_support  # noqa: E402
@@ -514,12 +515,12 @@ private func runSignalBridge(_ name: String, device: MTLDevice, queue: MTLComman
             ? (representation == .straightAlpha ? [51, 102, 204, 0]
                 : representation == .independentAlphaSignal ? [26, 51, 102, 64] : [52, 102, 203, 128])
             : name == "producer" ? [26, 51, 102, 64]
-            : name == "composer" ? [24, 48, 115, 192]
+            : name == "composer" ? [33, 64, 153, 192]
             : isDataPrevious ? [102, 102, 102, 255] : [64, 64, 64, 255]
         let expectedRepresentation: SceneShaderColorRepresentation = name == "raw"
             ? (representation == .independentAlphaSignal ? .independentAlphaSignal : .straightAlpha)
             : name == "producer" ? .independentAlphaSignal
-            : name == "composer" ? .premultipliedAlpha : .opaque
+            : name == "composer" ? .straightAlpha : .opaque
         let actualRepresentation: SceneShaderColorRepresentation? = switch program.outputContract {
         case let .color(contract): SceneResolvedMaterialAttachmentStorage.acceptedColorOutput(contract.fragmentOutput)
         default: nil
@@ -624,6 +625,11 @@ class SceneIndependentSignalColorCarrierCompositingTests(unittest.TestCase):
             "kind": "independent-alpha-signal-compositing", "slots": [6, 2],
         }
         self.assertEqual(parse_expected_transfer(expected), expected)
+        ordinary_boundary = {"colorInputSlots": [2], "outputRepresentation": "straight-alpha"}
+        validate_ordinary_boundary_roles(ordinary_boundary, expected)
+        with self.assertRaisesRegex(IndependentSignalContractFailure, "ordinary-color-signal-output"):
+            validate_ordinary_boundary_roles(
+                {**ordinary_boundary, "outputRepresentation": "premultiplied-alpha"}, expected)
         bindings = [
             {"name": "g_Texture2", "slot": 2},
             {"name": "g_Texture6", "slot": 6},

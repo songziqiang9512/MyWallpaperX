@@ -372,7 +372,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         case .independentAlphaSignalPreserving:
             return .init(colorInputSlots: [], outputRepresentation: .independentAlphaSignal)
         case let .independentAlphaSignalCompositing(_, color):
-            return .init(colorInputSlots: [color], outputRepresentation: .premultipliedAlpha)
+            return .init(colorInputSlots: [color], outputRepresentation: .straightAlpha)
         case let .independentAlphaSignalUnderlayCompositing(_, color, underlay):
             return .init(colorInputSlots: [color, underlay], outputRepresentation: .premultipliedAlpha)
         default: break
