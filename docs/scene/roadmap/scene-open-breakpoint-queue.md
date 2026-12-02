@@ -34,7 +34,6 @@
 
 | 定位 | 已确认的差异与下一步 |
 |---|---|
-| <a id="effect-visibility-layer-writes"></a>3603711180 · 模拟播放器缺少动态柱 | 原包效果显隐 owner 641/646 在 `init` 克隆七个固体并隐藏源层 687。本机识别[无纹理固体](../capabilities/scenescript-api-coverage.md#dynamic-procedural-solid)后，效果显隐运行时拒绝这批图层写入。沿同一 owner 事务核效果布尔值、创建/显隐和外部媒体后续更新。 |
 | 3463406101 · 前景回亮 | [归一后历史](../capabilities/runtime-evidence-current.md#forefront-normalized-history-346)已接入。[原低多音](../capabilities/runtime-evidence-current.md#forefront-recovery-346)的早期回亮仍有残差。沿同源分析代次核分母与实际供值。 |
 | 2927205881 · 高倍率剩余覆盖 | [同包晚帧](../capabilities/runtime-evidence-current.md#particle-live-continuous-frame-292)仍有亮列及左缘残差。对齐实际更新时长与同源音频，核精确阻尼和控制点组合。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |

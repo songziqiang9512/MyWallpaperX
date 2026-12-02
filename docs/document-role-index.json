@@ -1066,9 +1066,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b81e51b9fb61d6ef4c7ea56580a01f3f78389255ef90926e184770e679217a66",
+        "sourceSHA256": "58fc8ebf78347c8197b85d93733d1c7d86414d6d07338d64fc63233ee23aa9c1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对动态固体构造目录、图层拓扑、白纹理发布与绘制。",
+        "scope": "核对有状态效果显隐的构造、写入、失败事务及实际绘制证据。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },

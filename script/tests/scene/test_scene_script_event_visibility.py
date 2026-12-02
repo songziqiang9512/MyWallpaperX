@@ -18,6 +18,7 @@ LAYER_CARRIER = r'''
 extension SceneRenderDescriptor.Layer {
     init(id: Int, layerIndex: Int, name: String?, cameraPath: SceneRenderDescriptor.CameraPath?,
          contentKind: String, imagePath: String?, imageMaterialRenderState: SceneMaterialRenderState?,
+         proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil,
          usesPerspective: Bool?, particlePath: String?, spotLight: Int?,
          particleInstanceOverride: SceneParticleInstanceOverride?, utilityLayer: SceneUtilityLayer?,
          dependencyLayerIDs: [Int], authoredDependencies: [Int], parentID: Int?, childLayerIDs: [Int],
@@ -48,6 +49,7 @@ extension SceneRenderDescriptor.Layer {
             puppetAnimationLayers: puppetAnimationLayers)
         self.displayScriptOwnership = displayScriptOwnership
         self.imageMaterialRenderState = imageMaterialRenderState
+        self.proceduralSolidSource = proceduralSolidSource
     }
 }
 '''
@@ -606,6 +608,7 @@ class SceneScriptEventVisibilityTests(unittest.TestCase):
             "var particleInstanceOverride:",
             "var displayScriptOwnership: SceneLayerDisplayScriptOwnership? = nil\n"
             "        var imageMaterialRenderState: SceneMaterialRenderState? = nil\n"
+            "        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil\n"
             "        var particleInstanceOverride:")
         projection = (SCENE / "Systems/Script/SceneScriptLayerTopologyProjection.swift").read_text()
         preamble = preamble.replace(
