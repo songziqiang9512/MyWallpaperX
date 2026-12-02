@@ -60,7 +60,6 @@ class SceneDetailDiagnosticsOnDemandTests(unittest.TestCase):
 
     def test_properties_retain_the_independent_preparation_owner(self) -> None:
         properties = function_body(self.controller, "private func preparePropertyEditor(for record:")
-        self.assertIn("startInspection(for: record)", properties)
         self.assertIn("retaining: self", properties)
         entry = function_body(self.controller, "static func requestPropertyEditor(for record:")
         self.assertIn("propertyPreparation.preparePropertyEditor(for: current)", entry)
@@ -69,16 +68,12 @@ class SceneDetailDiagnosticsOnDemandTests(unittest.TestCase):
         build = function_body(self.controller, "private nonisolated static func buildPropertyInspection(")
         self.assertIn("SceneRuntimeSourceFactsBuilder().build(", build)
 
-    def test_inspection_runs_off_main_and_rejects_stale_completion(self) -> None:
+    def test_inspection_runs_off_main(self) -> None:
         start = function_body(self.controller, "private func startInspection(")
-        finish = function_body(self.controller, "private func finishInspection(")
         self.assertIn("queue.async {", start)
         self.assertIn("withCheckedContinuation", start)
         self.assertNotIn("workItem.cancel()", start)
         self.assertIn("DispatchQueue.main.async", start)
-        # Delivery, cancellation and replacement are exercised by the native
-        # request-owner fixture rather than by a particular guard spelling.
-        self.assertIn("guard presentedIdentity == identity", finish)
 
 
 if __name__ == "__main__":

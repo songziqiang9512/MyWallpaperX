@@ -19,7 +19,7 @@
 | 3144072484 | 鼠标拖尾与官版有差异 | 作者 `newproperty8` 默认关，开启时本机 920 可见。发射、环形初始化和两项力跟随 CP0，经典 Vortex 仍以图层为中心。官版隔离窗已核普通脚本，来宾移动未驱动指针正控。待有效输入后用同轨迹及经典 Vortex 开关核切向。 |
 | 3509083072 | 官版时钟双击后可拖动 | 透明实心层 153 在 500ms 内两次 `cursorClick` 解锁，再按住拖动。本机原包诊断入口 396ms 双击后，时钟在拖动和释放封帧均偏移 (−64,+17)px，824ms 对照和单击保持锁定。官版来宾按钮正控失败，实际系统指针及官版对照待核。证据归 `.artifacts/tmp/scene-cursor-phase-20261202.vZ1SMl4L/native-clock-double-click-result.json`。 |
 | 3745828537 | 纹理边缘锯齿，悬停文字的左右展开轨迹 | 默认主题静音时，原包 2041 收到 Enter/Leave，X-RAY 和 PAD 已在签名本机的悬停图中显示，离开后淡出。作者脚本在此处有音频显隐条件。待核实际位移、监听开启及两端边缘采样，证据归 `.artifacts/tmp/scene-wordmark-hover-20261202/verification.json`。 |
-| 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动。原包 10 个控件，面板与 Scene 帧循环分属 App 和 daemon。分别测打开／重开时的数据准备，及持续打开时 WindowServer 与实呈帧间隔，保持同一画幅和内容。 |
+| 3848454491 | 属性间距、播放卡顿、其余热更及其他跳顶触发 | [重复入口已保控件](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)。分别验关闭后重开的准备耗时，及持续打开时同画幅、同内容的 WindowServer 与实呈帧间隔。 |
 | 3769688830 | 玩偶水球选项从实际面板写入后重开 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证实际面板设置、保存和官版重开恢复。 |
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
 | 3586705329 | 图5的拼贴竖状拉伸随镜头大小变化 | [官版同样出现的 Scroll 边带](../capabilities/runtime-evidence-current.md#author-collage-edge-358)可复用。将反馈图注册到同画幅、镜头和滚动相位，区分已量过的边带与额外变形。 |

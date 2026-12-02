@@ -154,19 +154,22 @@ final class SteamWorkshopSceneInspectionController {
     }
 
     private func preparePropertyEditor(for record: SteamWorkshopDownloadRecord) {
-        propertyPanelToken = SteamWorkshopPropertyPanelController.shared.showMessage(title: String(localized: "Scene Property Adjustments"), subtitle: record.title,
-            message: String(localized: "Preparing Scene Properties…"), retaining: self)
         let identity = inspectionIdentity(for: record)
+        let panel = SteamWorkshopPropertyPanelController.shared
+        if let propertyPanelToken, panel.presentationID == propertyPanelToken, propertyMessage == nil,
+           presentedIdentity?.hasSameAuthoredInput(as: identity) == true {
+            panel.focus()
+        } else {
+            propertyPanelToken = panel.showMessage(title: String(localized: "Scene Property Adjustments"), subtitle: record.title,
+                message: String(localized: "Preparing Scene Properties…"), retaining: self)
+        }
         presentedIdentity = identity
         propertyMessage = nil
-        if request?.identity == identity {
-            return
-        }
-        startInspection(for: record)
+        if request?.identity.hasSameAuthoredInput(as: identity) == true { return }
+        startInspection(for: record, identity: identity)
     }
 
-    private func startInspection(for record: SteamWorkshopDownloadRecord) {
-        let identity = inspectionIdentity(for: record)
+    private func startInspection(for record: SteamWorkshopDownloadRecord, identity: Identity) {
         request?.cancel()
         let pending = Request(identity: identity, cacheEpoch: cacheEpoch)
         request = pending
@@ -235,11 +238,10 @@ final class SteamWorkshopSceneInspectionController {
         guard let request, request.id == requestID else { return }
         let requestEpoch = request.cacheEpoch
         self.request = nil
-        guard presentedIdentity == identity else {
+        guard presentedIdentity?.hasSameAuthoredInput(as: identity) == true else {
             return
         }
 
-        var currentRecord = record
         guard let propertyPanelToken,
               SteamWorkshopPropertyPanelController.shared.presentationID == propertyPanelToken else {
             cancelPropertyPresentation()
@@ -252,40 +254,45 @@ final class SteamWorkshopSceneInspectionController {
             cancelPropertyPresentation()
             return
         }
-        currentRecord = current
         let currentIdentity = inspectionIdentity(for: current)
-        if currentIdentity != identity {
-            presentedIdentity = currentIdentity
-            startInspection(for: current)
+        presentedIdentity = currentIdentity
+        if !currentIdentity.hasSameAuthoredInput(as: identity) {
+            startInspection(for: current, identity: currentIdentity)
             return
         }
 
+        let context: SteamWorkshopScenePropertyContext?
+        let version: ScenePropertySourceVersion?
         switch result {
         case let .sourceFailure(error):
-            snapshot = nil
             NSLog("MWX Scene property source failed: %@", String(describing: error))
-            presentPropertyUnavailable(record: currentRecord)
-        case let .properties(facts, version):
-            if let context = service.scenePropertyContext(for: currentRecord, sourceFacts: facts) {
-                if let source = request.admission?.source, let version, requestEpoch == cacheEpoch,
-                   Self.retentionCost(context: context, version: version, identity: identity) <= 4 * 1024 * 1024 {
-                    snapshot = Snapshot(identity: identity, source: source, content: .preparedProperties(context, version))
-                } else {
-                    snapshot = nil
-                }
-                presentPropertyEditor(record: currentRecord, context: context)
-            } else {
-                snapshot = nil
-                presentPropertyUnavailable(record: currentRecord)
-            }
-        case let .preparedProperties(context, version):
-            let projected = service.projectedScenePropertyContext(context, for: currentRecord)
-            if let source = request.admission?.source, requestEpoch == cacheEpoch,
-               Self.retentionCost(context: projected, version: version, identity: identity) <= 4 * 1024 * 1024 {
-                snapshot = Snapshot(identity: identity, source: source, content: .preparedProperties(projected, version))
-            } else { snapshot = nil }
-            presentPropertyEditor(record: currentRecord, context: projected)
+            context = nil
+            version = nil
+        case let .properties(facts, sourceVersion):
+            context = service.scenePropertyContext(for: current, sourceFacts: facts)
+            version = sourceVersion
+        case let .preparedProperties(prepared, sourceVersion):
+            context = service.projectedScenePropertyContext(prepared, for: current)
+            version = sourceVersion
         }
+        // The newly active session can have read different author bytes before
+        // the library record changes. Recheck once against that new witness.
+        if let activeSource = currentIdentity.callbackPropertyVersion?.reachability.source,
+           activeSource != identity.callbackPropertyVersion?.reachability.source,
+           activeSource != context?.sourceIdentity {
+            startInspection(for: current, identity: currentIdentity)
+            return
+        }
+        guard let context else {
+            snapshot = nil
+            presentPropertyUnavailable(record: current)
+            return
+        }
+        if let source = request.admission?.source, let version, requestEpoch == cacheEpoch,
+           Self.retentionCost(context: context, version: version, identity: currentIdentity) <= 4 * 1024 * 1024 {
+            snapshot = Snapshot(identity: currentIdentity, source: source, content: .preparedProperties(context, version))
+        } else { snapshot = nil }
+        presentPropertyEditor(record: current, context: context)
     }
 
     private func presentPropertyEditor(
@@ -294,6 +301,7 @@ final class SteamWorkshopSceneInspectionController {
     ) {
         guard let propertyPanelToken,
               SteamWorkshopPropertyPanelController.shared.presentationID == propertyPanelToken else { return }
+        propertyMessage = nil
         ScenePropertyWindowController.shared.show(record: record, context: context)
         self.propertyPanelToken = SteamWorkshopPropertyPanelController.shared.presentationID
     }
@@ -317,7 +325,8 @@ final class SteamWorkshopSceneInspectionController {
         let identity = inspectionIdentity(for: current)
         guard identity != presentedIdentity else { return }
         self.presentedIdentity = identity
-        startInspection(for: current)
+        if request?.identity.hasSameAuthoredInput(as: identity) == true { return }
+        startInspection(for: current, identity: identity)
     }
 
     private func cancelPropertyPresentation() {

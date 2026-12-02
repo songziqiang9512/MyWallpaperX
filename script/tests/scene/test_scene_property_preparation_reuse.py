@@ -107,7 +107,7 @@ struct SteamWorkshopScenePropertyContext {
     let actionableKeys: Set<String>
     let effectiveValues: [String: SceneUserPropertyValue]
     var staticActionableKeys: Set<String> { actionableKeys.subtracting(["callback"]) }
-    var sourceIdentity: ScenePreparedCallbackPropertyReachability.Source? { nil }
+    var sourceIdentity: ScenePreparedCallbackPropertyReachability.Source? = nil
     var propertyDisplayLocalization = WorkshopPropertyLocalization.empty
 }
 @MainActor final class SteamWorkshopService {
@@ -137,13 +137,16 @@ struct SteamWorkshopScenePropertyContext {
             allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil, defaultValue: .bool(false), options: [])
         let catalog = SceneUserPropertyCatalog(definitions: [definition])
         return projectedScenePropertyContext(.init(catalog: catalog, actionableKeys: [definition.key],
-                     effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record))), for: record)
+                     effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
+                     sourceIdentity: .init(rootPath: record.folderURL.path, projectWitness: "project", sceneWitness: sourceFacts.key)), for: record)
     }
     func projectedScenePropertyContext(_ context: SteamWorkshopScenePropertyContext,
         for record: SteamWorkshopDownloadRecord) -> SteamWorkshopScenePropertyContext {
-        let keys = SceneDaemonClient.shared.activeCallbackPropertyFacts?.reachability.propertyKeys ?? []
+        let active = SceneDaemonClient.shared.activeCallbackPropertyFacts?.reachability
+        let keys = active?.source == context.sourceIdentity ? active?.propertyKeys ?? [] : []
         return .init(catalog: context.catalog, actionableKeys: context.staticActionableKeys.union(keys),
-            effectiveValues: context.catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)))
+            effectiveValues: context.catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
+            sourceIdentity: context.sourceIdentity)
     }
 }
 @MainActor final class SteamWorkshopPropertyPanelController {
@@ -151,6 +154,7 @@ struct SteamWorkshopScenePropertyContext {
     let window = NSObject()
     var presentationID: UUID?
     var loadingShows = 0
+    func focus() {}
     @discardableResult func showMessage(title: String, subtitle: String, message: String, retaining: AnyObject? = nil) -> UUID {
         loadingShows += 1
         let id = UUID(); presentationID = id; return id
@@ -188,7 +192,9 @@ struct SteamWorkshopScenePropertyContext {
         func open() { owner.preparePropertyEditor(for: record); drain { owner.request == nil } }
         func reset() { owner.reset(); spy.beforeRead = nil; spy.afterRead = nil; spy.afterBoundary = nil }
         open(); let first = spy.count
+        let visibleLoadingCount = panel.loadingShows
         open(); check(spy.count == first, "unchanged namespace reuses projected context")
+        check(panel.loadingShows == visibleLoadingCount, "repeat request for visible work preserves its editor during freshness check")
         service.overrides[record.id] = ["enabled": .bool(true)]
         open(); check(spy.count == first + 1 && output.contexts.last?.effectiveValues["enabled"] == .bool(true), "full override identity refreshes values")
         let old = ScenePropertySourceVersion.capture(roots: [root])!
@@ -274,12 +280,13 @@ struct SteamWorkshopScenePropertyContext {
         check(owner.snapshot == nil && spy.count == unavailable + 1, "no controls result never cached")
         try write("enabled"); reset(); open(); owner.discardSnapshot(); let pressure = spy.count; open()
         check(spy.count == pressure + 1, "pressure clears warm reuse")
-        func blocked(_ action: () -> Void) {
+        func blocked(afterRead: Bool = false, _ action: () -> Void) {
             reset(); let entered = FixtureBarrier(), release = DispatchSemaphore(value: 0)
-            spy.beforeRead = { entered.finish(); release.wait() }
+            let hold = { entered.finish(); release.wait() }
+            if afterRead { spy.afterRead = hold } else { spy.beforeRead = hold }
             owner.preparePropertyEditor(for: record)
             drain { entered.isFinished }
-            action(); spy.beforeRead = nil; release.signal()
+            action(); spy.beforeRead = nil; spy.afterRead = nil; release.signal()
             let barrier = FixtureBarrier()
             owner.queue.async { DispatchQueue.main.async { barrier.finish() } }
             drain { owner.request == nil && barrier.isFinished }
@@ -304,7 +311,7 @@ struct SteamWorkshopScenePropertyContext {
         let beforeProjection = spy.count
         let callbackFacts = SceneDaemonClient.ActiveCallbackPropertyFacts(transportGeneration: 1,
             requestID: UUID(), recordID: record.id, reachability: .init(source: .init(rootPath: root.path,
-                projectWitness: "project", sceneWitness: "scene"), scriptGeneration: 1, propertyKeys: ["callback"]))
+                projectWitness: "project", sceneWitness: "enabled"), scriptGeneration: 1, propertyKeys: ["callback"]))
         func publishFacts(_ facts: SceneDaemonClient.ActiveCallbackPropertyFacts?, recordID: String? = nil) {
             SceneDaemonClient.shared.activeCallbackPropertyFacts = facts
             NotificationCenter.default.post(name: .sceneDaemonActiveSessionFactsDidChange,
@@ -324,10 +331,43 @@ struct SteamWorkshopScenePropertyContext {
         let closedProjection = output.contexts.count
         publishFacts(nil)
         check(output.contexts.count == closedProjection && owner.request == nil, "closed panel ignores late active facts")
-        blocked { publishFacts(callbackFacts) }
-        check(output.contexts.last?.actionableKeys.contains("callback") == true,
-            "callback launch during inspection delivers only latest projection")
+        let beforePendingProjection = spy.count
+        blocked {
+            publishFacts(callbackFacts)
+            FixtureDisplayLanguage.keys = ["fr", "en"]
+            NotificationCenter.default.post(name: NSLocale.currentLocaleDidChangeNotification, object: nil)
+            let pending = owner.request?.id, token = panel.presentationID
+            owner.preparePropertyEditor(for: record)
+            check(owner.request?.id == pending && panel.presentationID == token,
+                "repeat pending Scene properties keeps both the worker and the window")
+        }
+        check(output.contexts.last?.actionableKeys.contains("callback") == true
+                && owner.snapshot?.identity.displayLanguageVersion == ["fr", "en"]
+                && spy.count == beforePendingProjection + 1,
+            "callback and locale changes project latest UI from the same in-flight authored read")
+        let beforeNewWitness = spy.count
+        let deliveries = output.contexts.count
+        let changedFacts = SceneDaemonClient.ActiveCallbackPropertyFacts(transportGeneration: 1,
+            requestID: UUID(), recordID: record.id, reachability: .init(source: .init(rootPath: root.path,
+                projectWitness: "project", sceneWitness: "new-key"), scriptGeneration: 2, propertyKeys: ["callback"]))
+        blocked(afterRead: true) {
+            try! write("new-key")
+            publishFacts(changedFacts)
+        }
+        check(spy.count == beforeNewWitness + 2 && output.contexts.count == deliveries + 1
+                && output.contexts.last?.catalog.definitions.first?.key == "new-key"
+                && output.contexts.last?.actionableKeys.contains("callback") == true,
+            "changed active source witness retries once and rejects stale controls")
         SceneDaemonClient.shared.activeCallbackPropertyFacts = nil
+        try write("none"); reset(); open()
+        try write("enabled")
+        FixtureDisplayLanguage.keys = ["de", "en"]
+        NotificationCenter.default.post(name: NSLocale.currentLocaleDidChangeNotification, object: nil)
+        drain { owner.request == nil }
+        let recoveredLoadingCount = panel.loadingShows
+        open()
+        check(owner.propertyMessage == nil && panel.loadingShows == recoveredLoadingCount,
+            "successful background recovery is retained on next property request")
         reset(); try write("enabled"); open()
         let beforeLanguage = spy.count
         FixtureDisplayLanguage.keys = ["zh-hant-tw", "zh", "en-us", "en"]
@@ -404,7 +444,7 @@ class ScenePropertyPreparationReuseTests(unittest.TestCase):
             run = subprocess.run([str(binary), str((work / 'input').resolve())], capture_output=True, text=True, timeout=30)
             self.assertEqual(run.returncode, 0, run.stderr)
             cases = json.loads(run.stdout)
-            self.assertEqual(len(cases), 45)
+            self.assertEqual(len(cases), 49)
 
 
 if __name__ == '__main__':
