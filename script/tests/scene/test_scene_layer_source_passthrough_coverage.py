@@ -179,6 +179,7 @@ class SceneLayerSourcePassthroughCoverageTests(unittest.TestCase):
             scene / "Compilation/Material/SceneBaseMaterialProviderBindingProgram.swift",
             scene / "Resources/Textures/SceneBaseMaterialTextureResolver.swift",
             scene / "Rendering/Frame/SceneMetalRenderer+BaseMaterialColor.swift",
+            scene / "Runtime/Frame/SceneMaterialRenderState.swift",
             SOURCE,
             scene / "Rendering/Composition/SceneImageLayerCompositor+Uniforms.swift",
         ]

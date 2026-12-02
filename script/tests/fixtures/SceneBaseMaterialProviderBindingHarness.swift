@@ -138,6 +138,7 @@ struct SceneRenderDescriptor {
     struct ModelMaterialLink {
         let modelPath: String
         let materialPath: String?
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
     }
     struct MaterialPassDescriptor {
         let materialPath: String

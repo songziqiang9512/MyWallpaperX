@@ -6,6 +6,7 @@ import Foundation
 nonisolated struct ScenePreparedImageMaterialCatalog {
     let profiles: [String: SceneBaseMaterialLightingProfile]
     let builtinModelPaths: Set<String>
+    let proceduralSolidModelPaths: Set<String>
     let renderStates: [String: SceneMaterialRenderState]
 
     init(descriptor: SceneRenderDescriptor) {
@@ -17,7 +18,11 @@ nonisolated struct ScenePreparedImageMaterialCatalog {
         }
         var profiles: [String: SceneBaseMaterialLightingProfile] = [:]
         var builtinModels = Set<String>()
+        var proceduralSolidModels = Set<String>()
         for (model, links) in linksByModel {
+            if links.contains(where: { $0.proceduralSolidSource == .neutral }) {
+                proceduralSolidModels.insert(model)
+            }
             let passes = links.compactMap(\.materialPath).flatMap {
                 passesByMaterial[SceneModelResourceIdentity($0).value] ?? []
             }
@@ -31,6 +36,7 @@ nonisolated struct ScenePreparedImageMaterialCatalog {
         }
         self.profiles = profiles
         builtinModelPaths = builtinModels
+        proceduralSolidModelPaths = proceduralSolidModels
         renderStates = (descriptor.preparedImageMaterialStatesByModelPath ?? [:]).filter {
             profiles[$0.key] != nil || $0.value.supportsImageNormalDepth
         }

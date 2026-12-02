@@ -1,3 +1,4 @@
+import CoreGraphics
 import Metal
 
 struct SceneDynamicImageTextureProviderSnapshot {
@@ -11,11 +12,19 @@ struct SceneDynamicImageTextureProviderSnapshot {
 /// metadata remain on the canonical texture candidate.
 final class SceneDynamicImageTextureProvider {
     private let resources: [String: ScenePreparedDynamicImageResource]
+    private let proceduralSolid: SceneTextureCandidate?
     private var cachedRevision: UInt64?
     private var cachedSnapshot: SceneDynamicImageTextureProviderSnapshot?
 
-    init(resources: [String: ScenePreparedDynamicImageResource]) {
+    init(resources: [String: ScenePreparedDynamicImageResource], proceduralSolidTexture: MTLTexture?) {
         self.resources = resources
+        proceduralSolid = proceduralSolidTexture.map {
+            let size = CGSize(width: $0.width, height: $0.height)
+            return SceneTextureCandidate(
+                texture: $0, identity: .builtIn(name: "solid-layer-white"), generation: .immutable(revision: 1),
+                purpose: .premultipliedColor, content: .color(.resolved(.premultipliedAlpha)),
+                physicalSize: size, mappedSize: size, uvTransform: .identity, sampling: .directImageFallback)
+        }
     }
 
     func snapshot(
@@ -27,15 +36,18 @@ final class SceneDynamicImageTextureProvider {
         var layerSources: [Int: SceneLayerSourcePublication] = [:]
         var pending: Set<Int> = []
         var videos: [Int: [Float]] = [:]
-        for layer in topology.dynamicLayers where layer.contentKind == "image" && layer.puppetMeshPath == nil {
-            if let modelPath = layer.imagePath,
-               case .video? = resources[modelPath.lowercased()]?.product {
+        for layer in topology.dynamicLayers where layer.isImageRenderable && layer.puppetMeshPath == nil {
+            let candidate: SceneTextureCandidate?
+            switch layer.imagePath.flatMap({ resources[$0.lowercased()]?.product }) {
+            case .image(let image):
+                candidate = image
+            case .video:
                 videos[layer.id] = layer.renderSizeWH
                 continue
+            case nil:
+                candidate = layer.proceduralSolidSource == .neutral ? proceduralSolid : nil
             }
-            guard let modelPath = layer.imagePath,
-                  let resource = resources[modelPath.lowercased()],
-                  case let .image(candidate) = resource.product,
+            guard let candidate,
                   let layerSource = SceneLayerSourcePublication(
                     layerID: layer.id,
                     publication: .init(

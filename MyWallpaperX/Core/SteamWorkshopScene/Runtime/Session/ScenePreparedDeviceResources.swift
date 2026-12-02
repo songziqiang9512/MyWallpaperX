@@ -367,6 +367,7 @@ final class ScenePreparedBaseImageResources {
                 // Puppet resources enter below through mesh + straight atlas, never a quad.
                 if models[modelPath]?.puppetPath != nil { continue }
                 let modelIdentity = SceneModelResourceIdentity(modelPath).value
+                if imageMaterials.proceduralSolidModelPaths.contains(modelIdentity) { continue }
                 let materialState = imageMaterials.renderStates[modelIdentity]
                 // Built-in literal and indirect requests require the same recipe.
                 // Non-built-in source Programs retain their existing preparation.

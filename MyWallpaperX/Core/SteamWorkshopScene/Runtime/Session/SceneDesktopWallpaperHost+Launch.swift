@@ -714,9 +714,11 @@ extension SceneDesktopWallpaperHost {
             return .init(preservedLayerIDs: preserved, exactSources: materialAssetCatalog.preparedSourceIdentities)
         }
         let assetLaunchStates = materialAssetCatalog.launchStates
+        let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []
+        let retainsModelDefaultAliases = committedPrograms.domain?.retainsModelDefaultAliases == true
         deviceResourcesPreparation.completeResourcePlanning(.init(
-            dynamicImageModelPaths: committedPrograms.domain?.dynamicImageRequestedModelPaths ?? [],
-            retainsModelDefaultAliases: committedPrograms.domain?.retainsModelDefaultAliases == true,
+            dynamicImageModelPaths: requestedImageModels,
+            retainsModelDefaultAliases: retainsModelDefaultAliases,
             automaticMipConstraints: automaticMipConstraints,
             scalableEffectColorLayerIDs: scalableEffectColors,
             modelMaterialPlan: modelMaterialPlan,
@@ -852,6 +854,7 @@ extension SceneDesktopWallpaperHost {
         let resourceCatalog = SceneDesktopWallpaperLaunchFrameSchema.preparedResourceCatalog(
             descriptor: runtimeInput.renderDescriptor,
             baseImages: preparedDeviceResources.baseImages, models: model.assetCatalog.models,
+            requestedImageModels: requestedImageModels, retainsModelDefaultAliases: retainsModelDefaultAliases,
             sourceMaterialModelPaths: Set(firstSurfaceRuntime.sourceMaterialPrototypeByModel.keys)
                 .union(loweredMaterialModelPaths))
         let preparedResourceLayerTemplates = resourceCatalog.templates

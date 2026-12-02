@@ -37,6 +37,7 @@ struct SceneRenderDescriptor {
         var brightness: Float? = nil
         var utilityLayer: SceneUtilityLayer? = nil
         var imageMaterialRenderState: SceneMaterialRenderState? = nil
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
         var childLayerIDs: [Int] = []
     }
 

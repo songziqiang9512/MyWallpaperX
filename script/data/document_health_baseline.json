@@ -181,8 +181,8 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 247,
-      "bytes": 46553
+      "lines": 251,
+      "bytes": 47824
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 121,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 64,
-      "bytes": 11136
+      "bytes": 11232
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -562,11 +562,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "6d2a740a4df47e5d979b682fbc1970f15102bcecd8bd067cbbff8a2773445bb9",
-      "after": "de66f0f0ecbfd6e08bae5dfc9d79ea5eb29c6a30fb51961b051f35bbd5c219c9",
+      "before": "de66f0f0ecbfd6e08bae5dfc9d79ea5eb29c6a30fb51961b051f35bbd5c219c9",
+      "after": "50b7a7719fb4d7ca5b0550e43d721be97ba2e7ee71b662dd31f7d8597357f71a",
       "owner": "SceneScript API",
-      "reason": "记录图片对齐点脚本值和渲染消费职责。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md"
+      "reason": "记录无纹理固体构造、白纹理发布与实际 GPU 画面对照。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#dynamic-procedural-solid"
     },
     {
       "section": "bodies",
@@ -634,11 +634,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "ebb04a81abc7b8cbe83c3d411be6ba56a832072bd8e7e906b37ddb6ad3dcb614",
-      "after": "0b0cba8fd841c5254b959e04ad2a9b77b3c506728c79d396521ba7dc39ce7b50",
+      "before": "0b0cba8fd841c5254b959e04ad2a9b77b3c506728c79d396521ba7dc39ce7b50",
+      "after": "b983cecdf6c3b9c7e50350c90444772325746efd8caf22580d6141b5ff10e824",
       "owner": "Scene open breakpoints",
-      "reason": "移出已修正的暗线，记录指针输入和预热候选反例。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
+      "reason": "移出已验证的固体绘制断点，记录原包效果显隐事务限制。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#effect-visibility-layer-writes"
     },
     {
       "section": "bodies",

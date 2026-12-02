@@ -14,6 +14,7 @@ struct SceneRenderDescriptor {
         var imagePath: String? = nil; var staticBaseTexturePath: String? = nil
         var clampUVs: Bool? = nil; var noInterpolation: Bool? = nil
         var brightness: Double? = nil
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
         var effects: [EffectDescriptor] = []
     }
     struct EffectDescriptor {

@@ -61,10 +61,11 @@ nonisolated extension SceneRenderDescriptor.Layer {
         guard size.count == 2, size.allSatisfy({ $0.isFinite && $0 > 0 }) else { return nil }
         return SceneRenderDescriptor.Layer(
             id: mutation.layerID, layerIndex: mutation.orderIndex, name: nil,
-            cameraPath: nil, contentKind: template.kind == .composition ? "composition" : "image",
+            cameraPath: nil, contentKind: template.kind.rawValue,
             imagePath: template.modelPath,
-            imageMaterialRenderState: template.kind == .image && template.puppetMeshPath == nil
+            imageMaterialRenderState: template.kind != .composition && template.puppetMeshPath == nil
                 ? template.imageMaterialRenderState : nil,
+            proceduralSolidSource: template.kind == .solid ? .neutral : nil,
             usesPerspective: mutation.perspective, particlePath: nil,
             spotLight: nil, particleInstanceOverride: nil,
             utilityLayer: template.kind == .composition

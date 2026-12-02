@@ -24,6 +24,7 @@ extension SceneRenderDescriptor {
     struct ModelMaterialLink: Identifiable, Codable {
         let modelPath: String
         let materialPath: String?
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
 
         var id: String { modelPath }
     }

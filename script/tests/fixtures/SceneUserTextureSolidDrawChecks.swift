@@ -31,7 +31,6 @@ final class Texture: MTLTexture {
 struct MTLSamplerState {}
 struct MTLRenderCommandEncoder {}
 struct SceneMainPassEncoder {}
-struct SceneMaterialRenderState {}
 enum MTLSamplerMinMagFilter { case nearest, linear }
 enum MTLSamplerAddressMode { case `repeat`, clampToEdge }
 final class MTLSamplerDescriptor {
@@ -72,6 +71,7 @@ struct SceneRenderDescriptor {
         var clampUVs: Bool? = nil
         var noInterpolation: Bool? = nil
         var brightness: Double? = nil
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
     }
     struct EffectDescriptor {
         struct PassDescriptor {
@@ -213,9 +213,10 @@ enum Checks {
         }
         func request(
             _ source: SceneBaseMaterialTextureSource,
-            snapshot: SceneDynamicSnapshot = .empty(frameIndex: 0)
+            snapshot: SceneDynamicSnapshot = .empty(frameIndex: 0),
+            drawingLayer: SceneRenderDescriptor.Layer? = nil
         ) -> SceneImageLayerDrawRequest {
-            .init(layer: layer, texture: source.texture, baseTextureCandidate: source.candidate,
+            .init(layer: drawingLayer ?? layer, texture: source.texture, baseTextureCandidate: source.candidate,
                   masks: .empty, textureFrame: .identity, mvp: matrix_identity_float4x4,
                   uniforms: .init(time: 0, alpha: 1, cursorUV: .zero,
                                   tint: source.usesAuthoredLayerColor
@@ -256,6 +257,19 @@ enum Checks {
             "resetReturnsToAuthoredBlack": reset.texture === fallbackTexture && reset.candidate == nil
                 && compositor.sourceFragmentUniforms(for: request(reset), routesOffscreen: false)?.tint == SIMD4(0, 0, 0, 1),
         ]
+        let fillCandidate = SceneTextureCandidate(texture: selectedTexture,
+            identity: .builtIn(name: "renamed-fill"), generation: .immutable(revision: 1),
+            purpose: candidate.purpose, content: candidate.content,
+            physicalSize: candidate.physicalSize, mappedSize: candidate.physicalSize,
+            uvTransform: .identity, sampling: .linearClamp)
+        let fill = SceneBaseMaterialTextureSource(texture: selectedTexture, candidate: fillCandidate,
+            usesSystemProvider: false, usesUserPropertyProvider: false, usesAuthoredLayerColor: true,
+            rejectedProviderReason: nil)
+        var proceduralLayer = layer
+        proceduralLayer.proceduralSolidSource = .neutral
+        checks["provedSolidSamplesBuiltInFill"] =
+            request(fill, drawingLayer: proceduralLayer).resolvedBaseTextureSample()?.identity == fillCandidate.identity
+        checks["unprovedSolidRejectsBuiltInFill"] = request(fill).resolvedBaseTextureSample() == nil
         let materialColors = SceneBaseMaterialProviderBindingProgram(
             baseMaterialBindings: [:], authoredMaterialColors: ["models/tint.json": SIMD3(0.5, 0.25, 1)])
         let originalLayer = SceneRenderDescriptor.Layer(id: 7, contentKind: "image", imagePath: "models/tint.json")
