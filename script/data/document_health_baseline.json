@@ -17,8 +17,8 @@
       "bytes": 28275
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
-      "lines": 83,
-      "bytes": 18918
+      "lines": 85,
+      "bytes": 18923
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 55,
-      "bytes": 7520
+      "lines": 68,
+      "bytes": 9323
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -391,10 +391,10 @@
     {
       "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "96c3a9aca57796e13aa3590d29ce8fe0af3b4774cb88042c241e9340238049a4",
-      "after": "0dd1289dc1cc82dd811bf392df9360b12ff095217bdab25742c7df9b83a4437f",
-      "owner": "repository governance",
-      "reason": "同时保留主仓下载队列投影与 Ready 片源规格合同。",
+      "before": "0dd1289dc1cc82dd811bf392df9360b12ff095217bdab25742c7df9b83a4437f",
+      "after": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
+      "owner": "Steam Workshop acquisition",
+      "reason": "区分下载发布和播放识别，沿现有事务保留不能解析的作品。",
       "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
     },
     {
@@ -643,11 +643,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "1d8487223feb17813ebde0ab5dc1edf83bdda2c849f2331dcc97fa6d4b29e27a",
-      "after": "f8432681860777fcae27bca8d03552880a8bf78cd9bcc8e95d27c23aa63c83d4",
+      "before": "d853b20ba41c1c412c6215da0d41e8e822754fe4aeea2beb5d9f12f964264161",
+      "after": "3403db9235157ef747ef8e3891ef54195fdaa14d060b9ff3dc8121ce3bc40050",
       "owner": "Scene open breakpoints",
-      "reason": "用当前原包实测定位仍超预算的剩余 GPU 工作。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#performance"
+      "reason": "记录新报告的画面、输入和属性问题，供复验排查。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
     },
     {
       "section": "bodies",

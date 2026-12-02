@@ -22,15 +22,20 @@ enum SteamWorkshopItemMenu {
             add(String(localized: "View Details"), "info.circle") { service.presentItemDetail(item) }
             if service.isDownloading(itemID: item.id) || service.isQueuedForDownload(itemID: item.id) {
                 add(String(localized: "View Download Progress"), "list.bullet.rectangle") { service.presentDownloadTaskDetail(itemID: item.id, title: item.title) }
-            } else if let record = service.latestDownloadRecord(for: item.id), record.status == .ready {
+            } else if let record = service.latestDownloadRecord(for: item.id),
+                      service.cachedCanLaunchDownloadRecord(record) {
                 add(String(localized: "Set as Wallpaper"), "play.circle", enabled: !service.isLaunchPending(item.id)) {
-                    guard let current = service.latestDownloadRecord(for: item.id), current.status == .ready,
+                    guard let current = service.latestDownloadRecord(for: item.id), service.cachedCanLaunchDownloadRecord(current),
                           !service.isLaunchPending(item.id) else { return }
                     service.setAsWallpaper(current)
                 }
             } else {
-                let failed = service.latestDownloadRecord(for: item.id)?.failureMessage != nil
-                add(failed ? String(localized: "Retry Download") : String(localized: "Download Wallpaper"), "arrow.down.circle", accountBound: true) {
+                let record = service.latestDownloadRecord(for: item.id)
+                let title: String
+                if record?.status == .ready { title = String(localized: "Redownload") }
+                else if record?.failureMessage != nil { title = String(localized: "Retry Download") }
+                else { title = String(localized: "Download Wallpaper") }
+                add(title, "arrow.down.circle", accountBound: true) {
                     guard !service.isDownloading(itemID: item.id), service.canRequestDownload(id: item.id) else { return }
                     service.requestDownloadForBrowserItem(item)
                 }

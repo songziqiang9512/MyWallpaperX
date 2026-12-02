@@ -64,9 +64,11 @@ CDN 候选与 token 只属于当前账号 lease 的单个作业。manifest/chunk
 
 ## 5. receipt、v3 发布与消费生命周期
 
-helper 仅产出 staged 内容与 typed receipt，不决定 ready。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、非空 project.json、相等且有界的 verified/total bytes 及独占 lease。App 在复制流中核下载摘要：NFC UTF-8 路径排序，逐文件编码 UInt32-LE 路径长度、路径、UInt64-LE 文件长度及文件 SHA-256，再对串联求 SHA-256；不在复制前额外全文扫描。可选 preview 不成为整项目发布关卡，由原预览链在实际选择时局部处理。下载完整性不能成为日后播放许可，普通播放不核历史整树摘要。
+helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/epoch/Workshop/manifest、完成状态、相等的 verified/total bytes 和独占 lease。App 在复制流中按原 NFC UTF-8 路径顺序核路径及字节摘要，复制前无需再读全文。元数据、依赖、预览或内容能否播放不决定下载是否成功。
 
-当前 ready 使用 v3 的 `Video|Web|Scene/<WorkshopID>`；generation 在 commit/ownership marker，不执行旧 ready 格式的自动迁移。incoming 校验后保存 publication intent，经 rename/exchange 安装并原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`。**metadata 是唯一 ready 点**；目录、marker、stagedComplete 不代表 ready。失败经同一 journal 回滚/恢复，未知目录勿覆盖；复制/摘要在后台，账号/attempt 复核至发布不挂起。`firstDownloadedAt` 保存首次入库时间，刷新和版本替换不重置；旧记录沿用 commit/本地创建时间。排序与详情共用后台目录统计的原始字节数。
+v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`，内容放在 `Video|Web|Scene|Other/<WorkshopID>`。已知目录分类取有界读取的作者元数据，缺失、超预算、不可解析或未知类型归 Other。准备阶段只保存安全可定位的已有入口提示。发布后按 commit 与目录标记识别已保存的作品，解析、入口和依赖由消费者处理。已保存而不可播放的版本仍列入下载，可重开、显示文件夹、更新和移除。失败沿原 journal 回滚，旧代在关联或播放持有时沿原租约保护。首次入库时间和后台目录统计沿原链。
+
+验收同时覆盖无元数据、超预算元数据、未知类型、缺依赖或入口、仍可播放的正常作品，以及摘要错误或路径逃逸拒绝。传输总量、清单结构和磁盘并发预算按实际输送与预约需要核查。普通播放免读下载摘要。
 
 任务沿 `running → staged → committing → completed` 持久化推进，receipt/commit 先落盘再推进。失败、取消、空间不足或重复 terminal 不破坏旧 ready；成功后的 staging 清理失败不回滚已发布 ready，未释放清理责任保留并有界重试。
 

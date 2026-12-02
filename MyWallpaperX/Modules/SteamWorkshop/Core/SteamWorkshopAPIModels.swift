@@ -114,10 +114,7 @@ nonisolated struct SteamWorkshopProject: Decodable {
             return String(value)
         }
         if let value = try? container.decodeIfPresent(Double.self, forKey: key) {
-            if floor(value) == value {
-                return String(Int(value))
-            }
-            return String(value)
+            return Int(exactly: value).map(String.init) ?? String(value)
         }
         if let value = try? container.decodeIfPresent(Bool.self, forKey: key) {
             return value ? "true" : "false"
@@ -137,7 +134,7 @@ nonisolated struct SteamWorkshopProject: Decodable {
         }
         if let rawArray = try? container.decodeIfPresent([Double].self, forKey: key) {
             return rawArray.map { value in
-                floor(value) == value ? String(Int(value)) : String(value)
+                Int(exactly: value).map(String.init) ?? String(value)
             }
         }
         return nil

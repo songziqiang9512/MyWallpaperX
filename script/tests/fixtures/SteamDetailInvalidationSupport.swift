@@ -83,6 +83,10 @@ final class SteamWorkshopService {
     func isQueuedForDownload(itemID: String) -> Bool { queuedIDs.contains(itemID) }
     func isRecordCurrentlyPlaying(_ record: SteamWorkshopDownloadRecord) -> Bool { accessorReads["playing", default: 0] += 1; return record.contentType == .scene ? SceneDaemonClient.shared.activeRecordID == record.id : playing }
     func isLaunchPending(_ id: String) -> Bool { pendingLaunch }
+    func cachedCanLaunchDownloadRecord(_ record: SteamWorkshopDownloadRecord) -> Bool {
+        record.status == .ready && record.contentType != .unknown
+    }
+    func revealItem(_ record: SteamWorkshopDownloadRecord) {}
     func canRequestDownload(id: String) -> Bool { true }
     func scheduleActiveScenePropertyRender(for record: SteamWorkshopDownloadRecord) { preconditionFailure("dispatch must be consumed") }
     nonisolated static func creatorID(from url: URL?) -> String? { nil }

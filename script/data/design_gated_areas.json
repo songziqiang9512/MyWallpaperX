@@ -234,6 +234,19 @@
       "contentPatterns": []
     },
     {
+      "id": "steam-download-storage-admission",
+      "title": "已下载内容与播放资格独立",
+      "owner": "Steam Workshop acquisition and library publication",
+      "status": "approved",
+      "designDoc": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "design_notes": "接纳已完整下载的作者文件。元数据和可播放入口只用于分类及后续消费，沿原事务和目录租约保留完整性。",
+      "matchPatterns": [
+        "SteamService/WorkshopManifestValidation.cs",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift"
+      ],
+      "contentPatterns": []
+    },
+    {
       "id": "scene-rt-prefix-admission",
       "title": "D8 — RT 名称单点准入与分派",
       "owner": "scene-e-route",

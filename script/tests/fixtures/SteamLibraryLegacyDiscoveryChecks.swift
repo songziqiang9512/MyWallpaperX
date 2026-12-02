@@ -329,6 +329,33 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         let selected = try build("managed", folder: managedID, managed: [managedID: managed], root: alias)
         checks["managedSnapshotReturnsBeforeLegacyProbe"] = SteamWorkshopLibraryTransaction.isAvailable(managedCommit, libraryRoot: library)
             && samePath(selected?.folderURL, managedRoot) && samePath(selected?.entryHTMLURL, managedRoot.appendingPathComponent("index.html"))
+        let opaqueID = "99102"
+        let opaque = library.appendingPathComponent("Other/\(opaqueID)", isDirectory: true)
+        let opaqueCommit = SteamWorkshopLibraryCommit(version: 3, workshopId: opaqueID, jobId: "opaque-job",
+            attempt: 1, directoryName: opaqueID, manifestId: "78", contentDigest: String(repeating: "b", count: 64),
+            contentType: "unknown", entryPath: nil, committedAt: Date(), generation: "11111111-1111-4111-8111-111111111111")
+        try fm.createDirectory(at: opaque, withIntermediateDirectories: true)
+        try Data("retained authored data".utf8).write(to: opaque.appendingPathComponent("payload.txt"))
+        try JSONEncoder().encode(opaqueCommit).write(to: opaque.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
+        let opaqueMetadata = snapshot(opaqueID, folder: opaque, commit: opaqueCommit)
+        let installed = try SteamWorkshopService.scanInstalledLibraryRecords(managed: [opaqueID: opaqueMetadata], context: context)
+        let opaqueRecord = installed.first { $0.id == opaqueID }
+        checks["managedOpaqueDownloadRemainsReadyWithoutPlayback"] = opaqueRecord?.status == .ready
+            && opaqueRecord?.contentType == .unknown && opaqueRecord?.videoURL == nil
+            && samePath(opaqueRecord?.folderURL, opaque)
+
+        let oversizedProject = "{\"type\":\"scene\",\"unused\":\"" + String(repeating: "x", count: 1024 * 1024) + "\"}"
+        try Data(oversizedProject.utf8).write(to: opaque.appendingPathComponent("project.json"))
+        let oversized = try build("oversized-managed-project", folder: opaqueID,
+            managed: [opaqueID: opaqueMetadata], root: opaque)
+        checks["oversizedManagedMetadataIsOptional"] = oversized?.status == .ready && oversized?.contentType == .unknown
+
+        try Data(#"{"type":"web","dependency":"../Web/99101"}"#.utf8)
+            .write(to: opaque.appendingPathComponent("project.json"))
+        let invalidDependency = try build("unsafe-dependency", folder: opaqueID,
+            managed: [opaqueID: opaqueMetadata], root: opaque)
+        checks["unsafeDependencyDoesNotEscapeLibraryType"] = invalidDependency?.status == .ready
+            && invalidDependency?.dependencyItemID == nil && invalidDependency?.entryHTMLURL == nil
         var removedCommit = managedCommit; removedCommit.removed = true
         checks["removedManagedSnapshotDoesNotReviveAlias"] = try build("removed-managed", folder: managedID,
             managed: [managedID: snapshot(managedID, folder: managedRoot, commit: removedCommit)], root: alias) == nil
