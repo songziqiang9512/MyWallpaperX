@@ -26,6 +26,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     private var dependentRows: [String: Set<Int>] = [:]
     private var valueRows: [String: Set<Int>] = [:]
     private var visibleRows: [Int] = []
+    private var expandedAuthorGroups: Set<Int> = []
     private var displayed: Set<Int> = []
     private var visibleOptions: [Int: [SceneUserPropertyOption]] = [:]
     private var heights: [Int: CGFloat] = [:]
@@ -106,7 +107,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     private static func rowStyle(for kind: SceneUserPropertyKind) -> WorkshopPropertyRowView.Style {
         switch kind {
         case .text, .unsupported: .note
-        case .group: .group
+        case .group: .groupDisclosure
         case .bool, .color: .inline
         case .combo: .choice
         case .sceneTexture, .userShortcut: .resource
@@ -227,7 +228,17 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             }
             if show { displayed.insert(index) } else { displayed.remove(index) }
         }
-        visibleRows = context.definitions.indices.filter { displayed.contains($0) }
+        var showsGroupMembers = true
+        visibleRows = context.definitions.indices.filter { index in
+            let showsRow = displayed.contains(index)
+            if context.definitions[index].kind == .group {
+                if titles[index]?.isEmpty == false {
+                    showsGroupMembers = showsRow && expandedAuthorGroups.contains(index)
+                } else { showsGroupMembers = true }
+                return showsRow
+            }
+            return showsRow && (showsGroupMembers || index == schemeIndex)
+        }
         if let schemeIndex, let row = visibleRows.firstIndex(of: schemeIndex), row > 0 {
             visibleRows.remove(at: row)
             visibleRows.insert(schemeIndex, at: 0)
@@ -260,6 +271,10 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             affected.formUnion(dependentRows[key] ?? [])
             affected.formUnion(valueRows[key] ?? [])
         }
+        updateRows(affected)
+    }
+
+    private func updateRows(_ affected: Set<Int>, preferredAnchor: Int? = nil) {
         guard !affected.isEmpty else { return }
         let old = visibleRows
         let origin = scrollView.contentView.bounds.origin
@@ -267,7 +282,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         var editingView = ((window?.firstResponder as? NSTextView)?.delegate as? NSTextField) as NSView?
         while editingView != nil && !(editingView is PropertyCell) { editingView = editingView?.superview }
         let editingIndex = (editingView as? PropertyCell)?.definitionIndex
-        let anchorID = editingIndex ?? (old.indices.contains(anchor) ? old[anchor] : nil)
+        let anchorID = preferredAnchor ?? editingIndex ?? (old.indices.contains(anchor) ? old[anchor] : nil)
         let anchorRow = anchorID.flatMap { old.firstIndex(of: $0) }
         let offset = anchorRow.map { origin.y - (flowLayout.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))?.frame.minY ?? origin.y) } ?? 0
         project(indices: affected)
@@ -360,7 +375,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         while visibleRows.indices.contains(targetRow) {
             defer { targetRow += direction }
             let kind = context.definitions[visibleRows[targetRow]].kind
-            guard kind == .textInput || (fullAccess && kind != .text && kind != .group && kind != .unsupported) else { continue }
+            guard kind == .textInput || (fullAccess && kind != .text && kind != .unsupported) else { continue }
             let path = IndexPath(item: targetRow, section: 0)
             list.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
             list.layoutSubtreeIfNeeded()
@@ -648,14 +663,15 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
 
         func keyboardControls(fullAccess: Bool) -> [NSView] {
             if !fullAccess { return field.map { [$0] } ?? [] }
-            return [toggle, slider, field, colorWell, popup, clear?.isHidden == false ? clear : nil, choose, chooseWeb]
+            return [toggle?.isHidden == false ? toggle : nil, slider, field, colorWell, popup,
+                    clear?.isHidden == false ? clear : nil, choose, chooseWeb]
                 .compactMap { $0 }
         }
 
         init(kind: SceneUserPropertyKind) {
             self.kind = kind
             super.init(style: SteamWorkshopScenePropertyEditorView.rowStyle(for: kind))
-            if kind != .text && kind != .group && kind != .unsupported { setupControl() }
+            if kind != .text && kind != .unsupported { setupControl() }
         }
         required init?(coder: NSCoder) { nil }
 
@@ -741,7 +757,13 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                 label.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor).isActive = true
                 resourceName = label; clear = restore
                 self.choose = choose
-            case .group, .text, .unsupported: break
+            case .group:
+                let button = NSButton(title: "", target: self, action: #selector(groupChanged))
+                button.bezelStyle = .disclosure
+                button.setButtonType(.onOff)
+                addTrailingControl(button)
+                toggle = button
+            case .text, .unsupported: break
             }
             for view in content.arrangedSubviews { view.translatesAutoresizingMaskIntoConstraints = false }
         }
@@ -756,7 +778,10 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             }
             self.title.setPresentation(editor.titleContents[index] ?? .init(text: title))
             toggle?.setAccessibilityLabel(title)
-            toggle?.state = value?.boolValue == true ? .on : .off
+            if kind == .group {
+                toggle?.isHidden = title.isEmpty
+                toggle?.state = editor.expandedAuthorGroups.contains(index) ? .on : .off
+            } else { toggle?.state = value?.boolValue == true ? .on : .off }
             slider?.setAccessibilityLabel(title)
             if let slider, !slider.isTrackingMouse {
                 let range = editor.sliderRange(for: definition)
@@ -822,6 +847,12 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         @objc private func boolChanged(_ sender: NSButton) {
             guard let index else { return }
             editor?.commit(.bool(sender.state == .on), index: index)
+        }
+        @objc private func groupChanged(_ sender: NSButton) {
+            guard let editor, let index else { return }
+            if sender.state == .on { editor.expandedAuthorGroups.insert(index) }
+            else { editor.expandedAuthorGroups.remove(index) }
+            editor.updateRows([index], preferredAnchor: index)
         }
         @objc private func sliderChanged(_ sender: WorkshopPropertySlider) {
             guard let index = sender.isTrackingMouse ? active(sliderSession) : index, let editor else { return }

@@ -29,6 +29,8 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 
 原包 3848454491 的无条件主题 Bool 由 15 个逐帧脚本读取。Wallpaper Engine 2.8.0.42 同窗 true→false→true 分别呈现白色、红色、白色主题。官版已安装面板模板直接按合法作者类型和显隐条件显示 Bool。签名 Debug `ce4ca345…b667e` 的同一未改原包以诊断命令热切至红色，960×623 捕获的红色优势像素从 0.01% 到 57.36%，窗口和 Surface 连续。AppKit 列表门独立核编辑器行、条件闭包及错型反例。官版复选框由已安装模板核对，实机切换经原属性命令。证据归 `.artifacts/tmp/theme-property-oracle-20261202.5mlzjji_`。
 
+<a id="author-property-groups"></a>作者具名 `group` 开始一个段落，管辖后续项目直到下一条 group，默认收起。标题本身仍按作者条件决定展示。每次展开或收起沿原 AppKit 集合批量更新保持标题位置，状态归当前作品编辑器。无名分隔保原说明呈现，单列的通用主题色沿原入口。收起的成员继续保留原用户值和条件输入，按钮只编辑列表状态。官版已安装面板逻辑与本机 AppKit 夹具分别核默认收起、组分段、往返展开。本机另验证点击前后标题位置、无属性写入、条件隐藏及恢复原展开状态。
+
 <a id="scripted-transform-slider"></a>
 ### SceneScript 向量变换的项目滑块
 
