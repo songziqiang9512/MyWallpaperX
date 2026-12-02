@@ -47,7 +47,7 @@
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
 | 3673609113 | [首段截取合并](../capabilities/runtime-evidence-current.md#first-captured-material-367)已去 4 次离屏编码/帧，60fps 仍超 GPU 预算。沿剩余实际帧成本定位，保两级作者历史。人偶及音条残影独立按用户反馈核对。 |
-| 3808922316 | [粒子出生覆盖](../capabilities/runtime-evidence-current.md#particle-birth-override-cost)已减少出生路径的整值复制。原包启动仍慢，沿当前整场 profile 分开量预热、准备与首帧的剩余成本。 |
+| 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空与末尾淡出方案。原包仍慢，核预热、准备与首帧的剩余成本。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
 
