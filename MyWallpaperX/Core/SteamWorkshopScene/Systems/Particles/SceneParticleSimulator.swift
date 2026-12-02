@@ -662,8 +662,8 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
                 }
             }
         }
-        for (operatorIndex, value) in definition.operators.enumerated() {
-            apply(value, operatorIndex: operatorIndex, duration: duration, timing: timing, rate: rate,
+        for operatorIndex in definition.operators.indices {
+            apply(operatorIndex: operatorIndex, duration: duration, timing: timing, rate: rate,
                   existingParticleIDUpperBound: existingParticleIDUpperBound,
                   controlPointParticleSpace: controlPointParticleSpace,
                   collisionBoundsFrame: collisionBoundsFrame, movesBeforeDrag: updatesByFrame)

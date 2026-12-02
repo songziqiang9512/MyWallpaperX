@@ -36,7 +36,7 @@
 | 2927205881 · 高倍率剩余覆盖 | [同包晚帧](../capabilities/runtime-evidence-current.md#particle-live-continuous-frame-292)仍有亮列及左缘残差。对齐实际更新时长与同源音频，核精确阻尼和控制点组合。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |
 | 粒子高阻尼和侧转 | [同龄大阻尼](../capabilities/runtime-evidence-current.md#particle-movement-half-life)的 drag40 官/本相差约 15 px，drag20 在容差内。[正交 Sprite](../capabilities/runtime-evidence-current.md#particle-around-phase-frame)的精确 90° 另有投影差。[分相位板](../capabilities/runtime-evidence-current.md#particle-live-update-phases-292)证实首步重力与后继阻尼的差异，继续核阻尼时长、组合输入与正交 quad。 |
-| 粒子颜色定义空值 | [同板实测](../capabilities/runtime-evidence-current.md#particle-birth-color-composition)有实例色时，空 Color List 在 v4/v5、HSV `huemin:null` 在 v4 的官版结果与本机不同。先区分缺项、显式空和错误类型的定义入口语义。 |
+| 粒子颜色定义空值 | [同板实测](../capabilities/runtime-evidence-current.md#particle-birth-color-composition)仅隔离板已证空表 v4/v5 及 `huemin:null` v4 差异；11 个现存作者包未见对应显式值。发现实际作者声明后区分缺项、显式空与错误类型。 |
 
 <a id="performance"></a>
 ## 已实测的性能问题
@@ -47,7 +47,7 @@
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
 | 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
-| 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空与末尾淡出方案。原包仍慢，核预热、准备与首帧的剩余成本。 |
+| 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空、末尾淡出及寿命数组别名。[算子分派](../capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch)已去整值复制。整包首帧仍慢，分开测剩余预热与准备成本。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
 

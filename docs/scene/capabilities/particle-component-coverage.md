@@ -11,6 +11,8 @@ root local/world、layer/world/camera、attachment 与 child space 分别保身�
 
 执行按准备好的作者顺序处理发射、初始化、操作、运动/死亡和 child，再产实例值与 draw batch。prewarm 执行真实模拟，不只移动 clock。snapshot/restore 属于原 CPU state，不复制 GPU 上传状态。
 
+算子分派沿原定义下标读取类型，同一序号访问既有执行计划，Debug 的旗标仍按该序号观测。预热和实时步进共用这一入口，保作者顺序及失败行为，退出逐步搬运完整作者算子。用实际预热与实时执行点检查编译结果，再核同源 CPU、状态／后继和独立作品封帧。
+
 源码：[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift)、[PlaybackState](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift)。
 
 <a id="prewarm-work"></a>
