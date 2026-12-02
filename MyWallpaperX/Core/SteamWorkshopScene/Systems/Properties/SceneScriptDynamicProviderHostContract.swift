@@ -16,6 +16,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         case objectScalar
         case soundVolume
         case objectVector
+        case objectTransform
         case objectVisibility
         case objectText
         case particleValue
@@ -23,7 +24,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
 
         var acceptsNullOuterUser: Bool {
             switch self {
-            case .objectVector, .objectText, .particleValue, .passConstant:
+            case .objectVector, .objectTransform, .objectText, .particleValue, .passConstant:
                 return true
             case .objectScalar, .soundVolume, .objectVisibility:
                 return false
@@ -34,7 +35,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         /// instead of being absent or null.
         var acceptsStringOuterUser: Bool {
             self == .objectVisibility || self == .objectText
-                || self == .soundVolume || self == .passConstant
+                || self == .soundVolume || self == .passConstant || self == .objectTransform
         }
     }
 
@@ -42,7 +43,7 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         if host == .objectText {
             return keys.contains("script") && keys.contains("value")
         }
-        return ((host == .objectVisibility || host == .soundVolume || host == .passConstant)
+        return ((host == .objectVisibility || host == .soundVolume || host == .passConstant || host == .objectTransform)
             && (keys == ["script", "user", "value"]
                 || keys == ["script", "scriptproperties", "user", "value"]))
             || (host == .particleValue && keys == ["script", "value"])
@@ -68,6 +69,19 @@ nonisolated enum SceneScriptDynamicProviderHostContract {
         }
         return !keys.contains("user") || wrapper["user"] is NSNull
             || (host.acceptsStringOuterUser && wrapper["user"] is String)
+    }
+
+    static func namedObjectTransformField(
+        _ field: String, wrapper: [String: Any]
+    ) -> SceneUserPropertyBindingTarget.TransformField? {
+        guard let target = SceneUserPropertyBindingTarget.TransformField(rawValue: field),
+              let key = wrapper["user"] as? String,
+              SceneScriptUserPropertyInputContract.validName(key),
+              key == key.trimmingCharacters(in: .whitespacesAndNewlines),
+              let script = wrapper["script"] as? String, !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              wrapper["value"] is String,
+              supports(wrapper, host: .objectTransform) else { return nil }
+        return target
     }
 
     /// This is structural admission only. The Sound Program proves the named

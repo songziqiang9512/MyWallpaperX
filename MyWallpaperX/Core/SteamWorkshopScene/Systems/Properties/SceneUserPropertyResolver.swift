@@ -83,6 +83,8 @@ nonisolated struct SceneUserPropertyDocumentResolver {
             let propertyPath = SceneUserPropertyPath(components: path)
             if preservedVisibilityPaths.contains(propertyPath) { return result }
             let target = parser.target(for: path, root: root)
+            // The typed user lane projects the slider into the script input.
+            if case .scriptedLayerTransform = target { return result }
             guard let effectiveValue = effectiveValues[reference.key] else {
                 if reference.condition == nil { startupValuePaths.insert(propertyPath) }
                 diagnostics.append(.init(

@@ -13,7 +13,6 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
-| 3812473896 | 日期和时间文字缺失 | 核文字默认值、脚本发布、字体及图层遮挡。 |
 | 3749463715 | 剑光样式差异，闪电不跟木偶 | 分别对齐剑姿、时间和发射点，核效果采样和附件坐标。 |
 | 3219398263 | 漩涡与官版有差异 | 固定画幅和相位，比较原始输入、采样和终端形状。 |
 | 1315486372 | 光效样式差异 | 同背景、同时间及属性核实际效果链。 |
@@ -29,7 +28,7 @@
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
 | 3586705329 | 图5的拼贴竖状拉伸随镜头大小变化 | [官版同样出现的 Scroll 边带](../capabilities/runtime-evidence-current.md#author-collage-edge-358)可复用。将反馈图注册到同画幅、镜头和滚动相位，区分已量过的边带与额外变形。 |
 | 3337494481 | 图6封面与环字斜视错位 | [环字深度](../capabilities/runtime-evidence-current.md#author-box-ring-depth-333)已消除背面穿透。[两端冻结投影](../capabilities/runtime-evidence-current.md#author-box-oblique-333)偏移符合作者高度，剩原包同轨迹、同 PCM 对照。最新另报线条偏暗，须固定动态线段与同背景取样。加载见性能区。 |
-| 3372715909 | 右上角时钟仍缺失 | [当前本机原包](../capabilities/runtime-evidence-current.md#author-clock-full-337)确认重开后仍由视频盖住钟字，官版原包冷开黑帧后退出。剩余要有官版原包可见帧或用户当时的属性、视频和画面，现有缩减包已确认克隆追加层序；本次先静态核原包脚本与实际覆盖，不重复启动已证失败的官版原包。 |
+| 3372715909 | 右上角时钟仍缺失 | [当前本机原包](../capabilities/runtime-evidence-current.md#author-clock-full-337)确认重开后仍由视频盖住钟字。静态复核 layer 89 默认显，46/60 的文字有效，控制层 120 每帧重建视频且没提交排序。官版缩减包验证相同追加与遮挡。原包官版黑帧后退出，仍需完整可见帧或用户当时的属性和选中视频。 |
 | 3042492564 | 切「人物动作(动画)」后左人掉下 | [原包热切和冷载对照](../capabilities/runtime-evidence-current.md#author-float-reload-304)中，本机左、右按作者脚本停在 Y665.2/1891.1 并恢复，未复现下坠。本次官版弹窗 CLI 对照仅证明直接绑定生效，仍需通过实际属性面板核热回调和姿态。 |
 
 <a id="implementation-gaps"></a>

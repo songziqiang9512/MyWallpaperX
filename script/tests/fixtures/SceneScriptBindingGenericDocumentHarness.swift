@@ -4,7 +4,7 @@ import Foundation
 struct SceneParticleInstanceOverride: Codable {}
 
 struct SceneParticleDefinitionParser {
-    func parseInstanceOverride(_ raw: Any?) -> SceneParticleInstanceOverride? { nil }
+    func parseInstanceOverride(_ raw: Any?, hdrBrightness: Bool, usesLegacyColorTransfer: Bool) -> SceneParticleInstanceOverride? { nil }
 }
 
 struct SceneTextDescriptor: Codable {

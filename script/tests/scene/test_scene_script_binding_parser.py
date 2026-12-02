@@ -162,9 +162,9 @@ GENERIC_SCENE_FIXTURE = {
                 "scriptproperties": "not-an-object",
                 "value": "0 0 0",
             },
-            "scale": {
+            "color": {
                 "script": "fixture-conflicting-source",
-                "user": "fixture-scale",
+                "user": "fixture-color",
                 "value": "1 1 1",
             },
             "size": {
@@ -297,7 +297,7 @@ import Foundation
 struct SceneParticleInstanceOverride: Codable {}
 
 struct SceneParticleDefinitionParser {
-    func parseInstanceOverride(_ raw: Any?) -> SceneParticleInstanceOverride? { nil }
+    func parseInstanceOverride(_ raw: Any?, hdrBrightness: Bool, usesLegacyColorTransfer: Bool) -> SceneParticleInstanceOverride? { nil }
 }
 
 struct SceneTextDescriptor: Codable {
@@ -840,9 +840,9 @@ class SceneScriptBindingParserTests(unittest.TestCase):
         self.assertEqual(conflicting["objectIndex"], 0)
         self.assertEqual(conflicting["objectID"], 100)
         self.assertEqual(
-            conflicting["targetPath"], ["objects", "[0]", "scale"]
+            conflicting["targetPath"], ["objects", "[0]", "color"]
         )
-        self.assertEqual(conflicting["targetKey"], "scale")
+        self.assertEqual(conflicting["targetKey"], "color")
         self.assertEqual(
             conflicting["wrapperKeys"],
             ["script", "user", "value"],
@@ -910,7 +910,7 @@ class SceneScriptBindingParserTests(unittest.TestCase):
                 },
                 {
                     "code": "conflictingSources",
-                    "targetPath": ["objects", "[0]", "scale"],
+                    "targetPath": ["objects", "[0]", "color"],
                 },
                 {
                     "code": "invalidSource",

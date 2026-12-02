@@ -26,6 +26,8 @@ nonisolated enum SceneUserPropertyBindingTarget: Codable, Equatable, Hashable {
         case color
     }
 
+    enum TransformField: String, Codable { case origin, scale }
+
     enum ParticleField: String, Codable {
         case alpha, size, lifetime, rate, speed, count, color, normalizedColor, brightness
     }
@@ -35,6 +37,7 @@ nonisolated enum SceneUserPropertyBindingTarget: Codable, Equatable, Hashable {
     case layerAlpha(layerID: Int)
     case layerBrightness(layerID: Int)
     case layerScale(layerID: Int)
+    case scriptedLayerTransform(layerID: Int, field: TransformField)
     case layerColor(layerID: Int)
     case lightIntensity(layerID: Int)
     case lightRadius(layerID: Int)
@@ -69,7 +72,8 @@ nonisolated enum SceneUserPropertyBindingTarget: Codable, Equatable, Hashable {
             return field == "cameraparallax" || field == "camerashake"
         case let .scene(field):
             return field == "bloom"
-        case .layerAlpha, .layerBrightness, .layerScale, .layerColor, .lightIntensity, .lightRadius, .text, .cameraPathZoom,
+        case .layerAlpha, .layerBrightness, .layerScale, .scriptedLayerTransform, .layerColor,
+             .lightIntensity, .lightRadius, .text, .cameraPathZoom,
              .particle, .soundVolume, .shaderValue, .materialShaderValue,
              .unsupported:
             return false
@@ -352,6 +356,11 @@ nonisolated struct SceneUserPropertyBindingParser {
                 return .unsupported(reason: String(localized: "Image brightness has an unsupported host or a conflicting dynamic source"))
             }
             return .layerBrightness(layerID: layerID)
+        }
+        if components.count == 3, object["camera"] == nil,
+           let field = Self.key(components[2]), let wrapper = object[field] as? [String: Any],
+           let transform = SceneScriptDynamicProviderHostContract.namedObjectTransformField(field, wrapper: wrapper) {
+            return .scriptedLayerTransform(layerID: layerID, field: transform)
         }
         if components.count == 3, Self.key(components[2]) == "scale" {
             return .layerScale(layerID: layerID)
@@ -676,7 +685,9 @@ nonisolated struct SceneUserPropertyBindingParser {
                       ["lpoint", "point", "ltube"].contains(light) else { return nil }
                 return .objectScalar
             case "volume": return object["sound"] != nil ? .soundVolume : .objectScalar
-            case "angles", "origin", "scale", "color": return .objectVector
+            case "origin", "scale":
+                return object["camera"] == nil ? .objectTransform : .objectVector
+            case "angles", "color": return .objectVector
             case "visible": return .objectVisibility
             case "text": return .objectText
             default: return nil

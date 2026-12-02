@@ -398,8 +398,12 @@ nonisolated extension SceneScriptVectorProgram {
             }
         }
         let hasCurrentAnimation = timelineTargets.contains(target)
+        let namedTransformInput = SceneUserPropertyBindingTarget.TransformField(rawValue: binding.targetKey) != nil
+            && !particleColor && binding.userPropertyKey != nil
+            && SceneScriptDynamicProviderHostContract.supports(keys: binding.wrapperKeys ?? [], host: .objectTransform)
         let validWrapper =
-            (binding.wrapperKeys == ["script", "value"] && binding.properties.isEmpty)
+            namedTransformInput
+            || (binding.wrapperKeys == ["script", "value"] && binding.properties.isEmpty)
             || SceneScriptDynamicProviderHostContract.supports(
                 keys: binding.wrapperKeys ?? [],
                 host: particleColor ? .particleValue : .objectVector
@@ -440,6 +444,7 @@ nonisolated extension SceneScriptVectorProgram {
                 properties.isEmpty
                     && sharedProviderProjectionSource(binding.source),
             dynamicMaterialModelPath: nil,
+            userPropertyInputKey: namedTransformInput ? binding.userPropertyKey : nil,
             sourceLayerID: target == .camera(.origin) ? layerID : nil
         )
     }

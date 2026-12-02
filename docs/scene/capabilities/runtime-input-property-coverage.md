@@ -22,6 +22,13 @@ property key、原始 value、Combo value 和 condition 始终使用作者数据
 | Effect visibility | 准备好的安全 activation 可热更；未准备/无消费者/不支持结构不因 Bool 字段存在而强行接纳 |
 | User Shortcut | 原配置和真实输入 scope；不从合成 cursor 或脚本普通更新推定 OS 授权 |
 
+<a id="scripted-transform-slider"></a>
+### SceneScript 向量变换的项目滑块
+
+普通图层 `origin`、`scale` 的 Vec3 wrapper 可以同时提供脚本、命名的项目 Slider 和内层 `scriptproperties`。原格式解析接纳该组合并保留作者 Vec3 回退。项目 Slider 继续由 BindingProgram 求值，有限数值沿下游同一 typed 变换输入扩为三个相同分量，供 SceneScript `update(value)` 读取。内层脚本属性独立依原键与回退解析，外层与内层可引用同一个项目键。脚本与属性消费者都准备成功时，热更沿原 property revision 和统一的向量发布完成。缺外层属性时用作者向量作为初值，缺内层属性时使用该参数回退。未准备的消费者及回调失败沿原重建或回退路径。独立直接绑定、角度单位、标量、文字及原 Timeline 路由保各自合同。
+
+Wallpaper Engine 2.8.0.42 的普通图层 `origin` 色卡确认，首帧和热改外层 314→418 时回调分别读取 `(314,314,314)` 和 `(418,418,418)`。独立和共享键的内层坐标同窗生效，缺外层读原向量，缺内层保原内层值。签名 Debug `3298aa00…8cdb` 的同色卡六路位置按各自画幅还原作者坐标，靠近官版到 2 像素。未接入时色卡拒绝热更，补齐解析但沿用旧层值时热改接受却保留外层证人旧位置，最终版同窗更新。原包 3812473896 恢复右上日期、时钟和星期，X 热改使日期左移约 115 像素，保持同一 Surface。独立原包 3351163962 的相邻缩放路径仍出画。官版 3812473896 原包未取得可见正控，算法对照来自色卡，固定属性时的逐帧回调取值仍待独立验收。证据归 `.artifacts/tmp/vector-wrapper-oracle-20261202.01mx39jo`。
+
 <a id="startup-inactive-effect"></a>
 ### 冷启动关闭的 Effect 准备计划
 

@@ -169,8 +169,8 @@
       "bytes": 429528
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
-      "lines": 202,
-      "bytes": 34916
+      "lines": 209,
+      "bytes": 36696
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 67,
-      "bytes": 9340
+      "lines": 66,
+      "bytes": 9229
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -625,11 +625,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "185a0f227ba013f6bd53cabff782d84d424a7ca531b0674a1b04b994ff83a4bc",
-      "after": "fe6ed0780aedaff307f377a642e0027b575155dcc65061f5019174ddef8bbbff",
-      "owner": "Scene input and property evidence",
-      "reason": "记录官方视口、作品速率和本机媒体与画面回归。",
-      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#scene-extra-presentation-20261128"
+      "before": "fe6ed0780aedaff307f377a642e0027b575155dcc65061f5019174ddef8bbbff",
+      "after": "f3e7486fb91ef891e0d2c0ca383bea2791f55b23c8f4202840efde5fbceb56a9",
+      "owner": "Scene input and properties",
+      "reason": "记录项目滑块、SceneScript 向量与作者原包的热更验证。",
+      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#scripted-transform-slider"
     },
     {
       "section": "bodies",
