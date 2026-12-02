@@ -6,14 +6,11 @@ final class SettingsNavigationSidebar: NSViewController, NSTableViewDataSource, 
     private let table = NSTableView()
 
     override func loadView() {
-        let backdrop = NSVisualEffectView()
-        backdrop.material = .sidebar
-        backdrop.blendingMode = .withinWindow
-        view = backdrop
+        view = NSView()
 
         table.style = .sourceList
         table.headerView = nil
-        table.rowHeight = 36
+        table.rowHeight = 32
         table.intercellSpacing.height = 0
         table.allowsEmptySelection = false
         table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
@@ -30,12 +27,12 @@ final class SettingsNavigationSidebar: NSViewController, NSTableViewDataSource, 
         scroll.automaticallyAdjustsContentInsets = false
         scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.documentView = table
-        backdrop.addSubview(scroll)
+        view.addSubview(scroll)
         NSLayoutConstraint.activate([
-            scroll.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor),
-            scroll.topAnchor.constraint(equalTo: backdrop.safeAreaLayoutGuide.topAnchor),
-            scroll.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor)
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
     }
 
@@ -53,37 +50,29 @@ final class SettingsNavigationSidebar: NSViewController, NSTableViewDataSource, 
         if categories.indices.contains(index) { onCategory?(categories[index]) }
     }
 
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        let rowView = NSTableRowView()
-        rowView.isEmphasized = false
-        return rowView
-    }
-
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let category = categories[row]
         let cell = NSTableCellView()
         let icon = NSImageView()
         icon.image = NSImage(systemSymbolName: category.symbolName, accessibilityDescription: nil)
-        icon.symbolConfiguration = .init(pointSize: 18, weight: .bold)
-        icon.contentTintColor = .textColor
+        icon.symbolConfiguration = .init(pointSize: 15, weight: .medium)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.setAccessibilityElement(false)
-        let title = NSTextField(labelWithString: category.title)
-        title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .bold)
+        let title = NSTextField(labelWithString: category.sidebarTitle)
         title.lineBreakMode = .byTruncatingTail
-        cell.toolTip = title.stringValue
+        cell.toolTip = category.title
         cell.imageView = icon
         cell.textField = title
         let content = NSStackView(views: [icon, title])
         content.alignment = .centerY
-        content.spacing = 8
+        content.spacing = 4
         content.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(content)
         NSLayoutConstraint.activate([
-            icon.widthAnchor.constraint(equalToConstant: 24),
-            icon.heightAnchor.constraint(equalToConstant: 24),
-            content.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 1),
-            content.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -8),
+            icon.widthAnchor.constraint(equalToConstant: 18),
+            icon.heightAnchor.constraint(equalToConstant: 18),
+            content.leadingAnchor.constraint(equalTo: cell.leadingAnchor),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor),
             content.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
         ])
         return cell

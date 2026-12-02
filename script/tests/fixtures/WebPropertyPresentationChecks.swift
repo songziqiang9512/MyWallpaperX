@@ -83,7 +83,7 @@
                         precondition(choiceRow.style == .choice)
                         precondition(abs(choiceRow.content.frame.maxX - (choiceRow.bounds.width - 4)) < 1,
                             "choice must share the trailing control edge")
-                        precondition(choiceRow.content.bounds.width <= min(180, (width - 8) / 2) + 1)
+                        precondition(choiceRow.content.bounds.width <= min(144, (width - 8) / 2) + 1)
                         let titleRect = choiceRow.title.alignmentRect(forFrame: choiceRow.title.frame)
                         precondition(titleRect.maxX + 11 <= choiceRow.content.frame.minX,
                             "long choice titles must wrap beside the menu, never overlap: \(choiceRow.title.frame) \(choiceRow.content.frame)")

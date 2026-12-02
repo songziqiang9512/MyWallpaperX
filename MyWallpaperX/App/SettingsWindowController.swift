@@ -17,10 +17,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let window = NSWindow(contentViewController: contentController)
         window.identifier = NSUserInterfaceItemIdentifier("SettingsWindow")
         window.title = AppSettingsSection.system.title
-        window.titlebarAppearsTransparent = true
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.contentMinSize = SettingsPanelLayout.minimumSize
-        window.isOpaque = false
         window.backgroundColor = .windowBackgroundColor
         window.isReleasedWhenClosed = false
         window.isRestorable = false
@@ -32,7 +30,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         shouldCascadeWindows = false
         window.toolbar = NSToolbar(identifier: "SettingsWindowChrome")
-        window.toolbarStyle = .unified
+        window.toolbarStyle = .unifiedCompact
     }
 
     @available(*, unavailable)
@@ -82,7 +80,7 @@ extension AppSettingsSection {
     var title: String {
         switch self {
         case .playback: String(localized: "Playback")
-        case .quality: String(localized: "Wallpaper Quality")
+        case .quality: String(localized: "Quality")
         case .display: String(localized: "Display")
         case .interface: String(localized: "Interface")
         case .system: String(localized: "General Settings")
@@ -90,6 +88,15 @@ extension AppSettingsSection {
         case .efficiency: String(localized: "Energy Saving")
         case .maintenance: String(localized: "Maintenance")
         case .about: String(localized: "About")
+        }
+    }
+
+    var sidebarTitle: String {
+        switch self {
+        case .playback: String(localized: "settings.sidebar.playback", defaultValue: "Playback")
+        case .efficiency: String(localized: "Energy")
+        case .maintenance: String(localized: "settings.sidebar.maintenance", defaultValue: "Maintenance")
+        default: title
         }
     }
 

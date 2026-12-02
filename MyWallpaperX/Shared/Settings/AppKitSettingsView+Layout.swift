@@ -50,6 +50,7 @@ extension AppKitSettingsContainerView {
         let intervalLabel = NSTextField(labelWithString: String(localized: "Interval"))
         intervalField.setAccessibilityLabel(intervalLabel.stringValue)
         timeUnitPopup.setAccessibilityLabel(String(localized: "Time Unit"))
+        SettingsFormView.stylePopup(timeUnitPopup)
         let interval = SettingsFormView.subordinateRow(intervalLabel.stringValue,
             control: SettingsFormView.controls([intervalField, timeUnitPopup], horizontal: true))
         intervalRowView = interval
@@ -322,6 +323,7 @@ extension AppKitSettingsContainerView {
             sceneAntiAliasingPopup.lastItem?.representedObject = mode.rawValue
         }
         sceneAntiAliasingPopup.setAccessibilityLabel(String(localized: "Scene Anti-Aliasing"))
+        SettingsFormView.stylePopup(sceneAntiAliasingPopup)
         sceneRasterSamplesLabel.font = .systemFont(ofSize: 11)
         sceneRasterSamplesLabel.textColor = .secondaryLabelColor
         let antiAliasingControls = NSStackView(views: [sceneAntiAliasingPopup, sceneRasterSamplesLabel])

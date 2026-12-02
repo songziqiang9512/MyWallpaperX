@@ -9,10 +9,17 @@ protocol WorkshopPropertyKeyTraversal: AnyObject {
 @MainActor
 class WorkshopPropertyRowView: NSView {
     enum Style {
-        case note, group, groupDisclosure, inline, choice, stacked, resource
+        case note, group, groupDisclosure, inline, choice, inlineSlider, stacked, resource
 
         var isGroup: Bool { self == .group || self == .groupDisclosure }
         var hasTrailingAccessory: Bool { self == .inline || self == .groupDisclosure }
+        var trailingWidthLimit: CGFloat? {
+            switch self {
+            case .choice: 144
+            case .inlineSlider: 180
+            default: nil
+            }
+        }
     }
     let title = WorkshopPropertyTitleView()
     let content = NSStackView()
@@ -33,7 +40,7 @@ class WorkshopPropertyRowView: NSView {
         content.translatesAutoresizingMaskIntoConstraints = false
         addSubview(title)
         title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4).isActive = true
-        if style != .choice {
+        if style.trailingWidthLimit == nil {
             title.trailingAnchor.constraint(equalTo: trailingAnchor, constant: style.hasTrailingAccessory ? -64 : -4).isActive = true
         }
         if isLabel {
@@ -41,18 +48,20 @@ class WorkshopPropertyRowView: NSView {
         } else {
             addSubview(content)
             content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4).isActive = true
-            if style == .choice {
+            if let limit = style.trailingWidthLimit {
                 content.distribution = .fill
-                let preferredWidth = content.widthAnchor.constraint(equalToConstant: 180)
-                // Prefer a useful menu width without enlarging a fixed panel.
-                preferredWidth.priority = .init(499)
                 NSLayoutConstraint.activate([
                     title.trailingAnchor.constraint(equalTo: content.leadingAnchor, constant: -12),
                     title.centerYAnchor.constraint(equalTo: centerYAnchor),
                     content.centerYAnchor.constraint(equalTo: centerYAnchor),
                     content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5, constant: -4),
-                    preferredWidth
+                    content.widthAnchor.constraint(lessThanOrEqualToConstant: limit)
                 ])
+                if style == .inlineSlider {
+                    let preferredWidth = content.widthAnchor.constraint(equalToConstant: limit)
+                    preferredWidth.priority = .init(499)
+                    preferredWidth.isActive = true
+                }
             } else if style.hasTrailingAccessory {
                 NSLayoutConstraint.activate([
                     title.centerYAnchor.constraint(equalTo: centerYAnchor),
@@ -98,8 +107,16 @@ class WorkshopPropertyRowView: NSView {
         summary.translatesAutoresizingMaskIntoConstraints = false
         summary.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
         content.addArrangedSubview(slider)
-        let valueView: NSView = summary.isEditable ? WallpaperFormFieldStyle.wrapping(summary, height: 20) : summary
-        content.addArrangedSubview(valueView)
+        if summary.isEditable {
+            summary.cell?.usesSingleLineMode = true
+            summary.cell?.isScrollable = true
+            let fieldSurface = WallpaperFormFieldStyle.wrapping(summary, height: 20)
+            content.addArrangedSubview(fieldSurface)
+            fieldSurface.widthAnchor.constraint(equalToConstant: 64).isActive = true
+            summary.allowsExpansionToolTips = true
+        } else {
+            content.addArrangedSubview(summary)
+        }
     }
 
     static func font(for style: Style) -> NSFont {
@@ -107,7 +124,7 @@ class WorkshopPropertyRowView: NSView {
             weight: style.isGroup ? .semibold : .regular)
     }
     static func titleWidth(style: Style, rowWidth: CGFloat) -> CGFloat {
-        if style == .choice { return max(1, rowWidth - 20 - min(180, max(1, (rowWidth - 8) / 2))) }
+        if let limit = style.trailingWidthLimit { return max(1, rowWidth - 20 - min(limit, (rowWidth - 8) / 2)) }
         return max(1, rowWidth - (style.hasTrailingAccessory ? 68 : 8))
     }
     static func height(style: Style, text: String, rowWidth: CGFloat) -> CGFloat {
@@ -124,7 +141,7 @@ class WorkshopPropertyRowView: NSView {
             height: Self.height(style: style, content: title.presentation, rowWidth: bounds.width > 0 ? bounds.width : 324))
     }
     override func layout() {
-        title.preferredMaxLayoutWidth = Self.titleWidth(style: style, rowWidth: bounds.width)
+        title.preferredMaxLayoutWidth = max(1, title.bounds.width)
         if abs(measuredWidth - bounds.width) > 0.5 {
             measuredWidth = bounds.width
             invalidateIntrinsicContentSize()
