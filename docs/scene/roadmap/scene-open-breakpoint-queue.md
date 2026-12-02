@@ -13,12 +13,25 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
+| 2837714038、2013396457 | 无法正常出画面 | 先核唯一可见素材从读取到合成的首个中断。 |
+| 3812473896 | 日期和时间文字缺失 | 核文字默认值、脚本发布、字体及图层遮挡。 |
+| 3749463715 | 剑光样式差异，闪电不跟木偶 | 分别对齐剑姿、时间和发射点，核效果采样和附件坐标。 |
+| 3219398263 | 漩涡与官版有差异 | 固定画幅和相位，比较原始输入、采样和终端形状。 |
+| 3788734811、3601964477、3690859128、3609108600、3610154602 | 横排频谱官版只向上跳 | 原包脚本把图层 alignment 写为 bottom；核实际脚本写入和图层锚点。 |
+| 1315486372 | 光效样式差异 | 同背景、同时间及属性核实际效果链。 |
+| 3721300967 | 音频环像素粗 | 对照同画幅、采样和可见频环分辨率。 |
+| 3846691949、3144072484 | 鼠标拖尾与官版有差异 | 固定相同指针轨迹，比较时间、颜色、覆盖及坐标。 |
+| 3509083072 | 官版时钟双击后可拖动 | 核作者脚本的双击、捕获、释放和相邻单击。 |
+| 3745828537 | 纹理边缘锯齿，hover 左右展开的 xary 未显示 | 分别核边缘采样和实际鼠标触发及可见输出。 |
+| 3773733034、3773806275 | 3D 方块显示成纯白 | 核共用材质、混合合同和原本纹理槽。 |
+| 3848454491 | 缺 The Shift Of The Theme，选项折叠、间距、数值输入、播放卡顿、热更和跳顶 | 按作者声明和官版属性面板逐项定位，另核性能成本。 |
+| 3448845950 | 更改部分作者选项时可能异常 | 固定选项变化、作用范围与真实播放回执。 |
 | 2868108515 | 剑链左侧的叠影仍可见 | [双底色实测](../capabilities/runtime-evidence-current.md#author-chain-matte-286)确认本机 Shine 加重 Godrays 的弱覆盖，后段影响小。待官版同板同相位核 Shine 输入。 |
 | 3769688830 | 本机玩偶水球持续向左转，用户在官版看到头朝上的往返摆动 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证真实面板写入及官版冷启动恢复。 |
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
 | 3586705329 | 图5的拼贴竖状拉伸随镜头大小变化 | [官版同样出现的 Scroll 边带](../capabilities/runtime-evidence-current.md#author-collage-edge-358)可复用。将反馈图注册到同画幅、镜头和滚动相位，区分已量过的边带与额外变形。 |
-| 3337494481 | 图6封面与环字斜视错位 | [环字深度](../capabilities/runtime-evidence-current.md#author-box-ring-depth-333)已消除背面穿透。[两端冻结投影](../capabilities/runtime-evidence-current.md#author-box-oblique-333)偏移符合作者高度，剩原包同轨迹、同 PCM 对照。加载见性能区。 |
-| 3372715909 | 右上角时钟仍缺失 | [当前本机原包](../capabilities/runtime-evidence-current.md#author-clock-full-337)确认重开后仍由视频盖住钟字，官版原包冷开黑帧后退出。剩余要有官版原包可见帧或用户当时的属性、视频和画面，现有缩减包已确认克隆追加层序。 |
+| 3337494481 | 图6封面与环字斜视错位 | [环字深度](../capabilities/runtime-evidence-current.md#author-box-ring-depth-333)已消除背面穿透。[两端冻结投影](../capabilities/runtime-evidence-current.md#author-box-oblique-333)偏移符合作者高度，剩原包同轨迹、同 PCM 对照。最新另报线条偏暗，须固定动态线段与同背景取样。加载见性能区。 |
+| 3372715909 | 右上角时钟仍缺失 | [当前本机原包](../capabilities/runtime-evidence-current.md#author-clock-full-337)确认重开后仍由视频盖住钟字，官版原包冷开黑帧后退出。剩余要有官版原包可见帧或用户当时的属性、视频和画面，现有缩减包已确认克隆追加层序；本次先静态核原包脚本与实际覆盖，不重复启动已证失败的官版原包。 |
 | 3042492564 | 切「人物动作(动画)」后左人掉下 | [原包热切和冷载对照](../capabilities/runtime-evidence-current.md#author-float-reload-304)中，本机左、右按作者脚本停在 Y665.2/1891.1 并恢复，未复现下坠。本次官版弹窗 CLI 对照仅证明直接绑定生效，仍需通过实际属性面板核热回调和姿态。 |
 
 <a id="implementation-gaps"></a>

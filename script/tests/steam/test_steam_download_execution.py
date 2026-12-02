@@ -109,7 +109,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.build.cleanup()
 
-    def run_case(self, mode, files=None, staging_siblings=False):
+    def run_case(self, mode, files=None, staging_siblings=False, expected_type=None):
         with tempfile.TemporaryDirectory(prefix='mwx-steam-execution-', dir='/private/tmp') as directory:
             root = pathlib.Path(directory)
             stage = root / 'staging' / ('job-' + 'a' * 32)
@@ -139,7 +139,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             (root / 'receipt.json').write_text(json.dumps({'data': {
                 'receiptVersion': 2, 'contentDigest': digest(files), 'jobId': 'replaced-by-wire-fixture',
                 'workshopId': '123456', 'accountSteamId': '76561198000000000', 'stagedComplete': True,
-                'projectJsonPresent': True, 'manifestId': '123', 'stagingPath': str(stage),
+                'manifestId': '123', 'stagingPath': str(stage),
                 'stagingDevice': str(stage.stat().st_dev), 'stagingInode': str(stage.stat().st_ino),
                 'secondStagingPath': str(second_stage),
                 'secondStagingDevice': str(second_stage.stat().st_dev) if second_stage.exists() else None,
@@ -162,13 +162,15 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             if mode == 'success':
                 snapshot = json.loads((index / '123456.json').read_text())
                 commit = snapshot['commit']
-                expected_type = json.loads(files['project.json'])['type'].strip().lower()
-                type_directory = {'video': 'Video', 'web': 'Web', 'scene': 'Scene'}[expected_type]
+                expected_type = expected_type or json.loads(files['project.json'])['type'].strip().lower()
+                type_directory = {'video': 'Video', 'web': 'Web', 'scene': 'Scene', 'unknown': 'Other'}[expected_type]
                 self.assertEqual(snapshot['firstDownloadedAt'], commit['committedAt'])
                 self.assertEqual(commit['version'], 3)
                 self.assertEqual(commit['contentType'], expected_type)
                 self.assertEqual(commit['directoryName'], '123456')
-                self.assertTrue((root / 'library' / type_directory / commit['directoryName']).is_dir())
+                content = root / 'library' / type_directory / commit['directoryName']
+                for name, value in files.items():
+                    self.assertEqual((content / name).read_bytes(), value)
                 self.assertFalse((root / 'library' / '.mywallpaperx-steam-versions').exists())
                 incoming = root / 'library' / '.mywallpaperx-steam-incoming'
                 self.assertTrue(not incoming.exists() or not any(incoming.iterdir()))
@@ -185,6 +187,9 @@ class SteamDownloadExecutionTests(unittest.TestCase):
         for files in fixtures:
             with self.subTest(project=files['project.json']):
                 self.run_case('success', files=files)
+
+    def test_success_preserves_a_download_without_a_project_or_playable_entry(self):
+        self.run_case('success', files={'payload.txt': b'preserved'}, expected_type='unknown')
 
     def test_existing_staging_siblings_do_not_block_download(self):
         self.run_case('success', staging_siblings=True)

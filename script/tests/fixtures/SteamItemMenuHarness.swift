@@ -2,10 +2,11 @@ import AppKit
 
 struct SteamWorkshopBrowserItem { let id: String; let title: String; let detailURL: URL }
 struct Record {
-    enum Status { case ready, failed }; enum ContentType { case video, web, scene }
+    enum Status { case ready, failed }; enum ContentType { case video, web, scene, unknown }
     let id: String; var status: Status; var failureMessage: String?
     let folderURL = URL(fileURLWithPath: "/private/tmp")
     var contentType = ContentType.video; var videoURL: URL?
+    var playable = true
 }
 struct Progress { enum Phase { case saving, transferring }; var phase: Phase; var jobKey: String }
 struct Job { enum State { case failed, queued }; let id: String; let workshopItemId: String; let accountSteamId: String; let state: State }
@@ -30,6 +31,7 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
     func isDownloading(itemID: String) -> Bool { downloading }
     func isQueuedForDownload(itemID: String) -> Bool { queued }
     func latestDownloadRecord(for id: String) -> Record? { record }
+    func cachedCanLaunchDownloadRecord(_ record: Record) -> Bool { record.status == .ready && record.playable }
     func isLaunchPending(_ id: String) -> Bool { false }
     func setAsWallpaper(_ record: Record) { commands.append("play:" + record.id) }
     func canRequestDownload(id: String) -> Bool { !queued }
@@ -54,35 +56,35 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
         let service = SteamWorkshopService()
         let item = SteamWorkshopBrowserItem(id: "1234567890", title: "作品", detailURL: URL(string: "https://example.invalid")!)
         let first = SteamWorkshopItemMenu.make(item: item, service: service)
-        invoke(first, "下载壁纸")
+        invoke(first, String(localized: "Download Wallpaper"))
         precondition(service.commands == ["download:1234567890"])
         service.steamServiceClient.accountEpoch += 1
-        invoke(first, "下载壁纸")
+        invoke(first, String(localized: "Download Wallpaper"))
         precondition(service.commands.count == 1, "stale account menu must not write")
         let known = SteamWorkshopItemMenu.make(item: item, service: service)
         service.steamSubscriptions.value = .known(true)
-        invoke(known, "加入订阅")
+        invoke(known, String(localized: "Subscribe"))
         precondition(service.steamSubscriptions.writes == 0, "stale state must not toggle")
         service.steamSubscriptions.value = .unknown
-        invoke(SteamWorkshopItemMenu.make(item: item, service: service), "查询订阅状态")
+        invoke(SteamWorkshopItemMenu.make(item: item, service: service), String(localized: "Check Subscription Status"))
         precondition(service.steamSubscriptions.reads == 1 && service.steamSubscriptions.writes == 0)
         service.downloading = true
         service.downloadProgressStore.value = Progress(phase: .transferring, jobKey: "old")
         let active = SteamWorkshopItemMenu.make(item: item, service: service)
         service.downloadProgressStore.value?.jobKey = "new"
-        invoke(active, "取消下载")
+        invoke(active, String(localized: "Cancel Download"))
         precondition(service.commands.count == 1, "stale job menu must not cancel new attempt")
         service.downloadProgressStore.value?.phase = .saving
         let saving = SteamWorkshopItemMenu.make(item: item, service: service)
-        precondition(saving.items.first { $0.title == "取消下载" }?.isEnabled == false)
+        precondition(saving.items.first { $0.title == String(localized: "Cancel Download") }?.isEnabled == false)
         service.downloading = false; service.downloadProgressStore.value = nil; service.queued = true
         service.downloadJobStore.jobs = [Job(id: "queue1", workshopItemId: item.id, accountSteamId: "account", state: .queued)]
         let queue = SteamWorkshopItemMenu.make(item: item, service: service)
         service.downloadJobStore.jobs = [Job(id: "queue2", workshopItemId: item.id, accountSteamId: "account", state: .queued)]
-        invoke(queue, "取消下载")
+        invoke(queue, String(localized: "Cancel Download"))
         precondition(service.commands.count == 1, "queued identity must stay bound")
         service.steamAuth.isOnline = false
-        invoke(SteamWorkshopItemMenu.make(item: item, service: service), "加入订阅")
+        invoke(SteamWorkshopItemMenu.make(item: item, service: service), String(localized: "Subscribe"))
         precondition(service.commands.last == "guidance" && service.steamSubscriptions.writes == 0)
         let projection=BrowserMenuProjection(service)
         let sourceOnly=SteamWorkshopItemMenu.make(item:item,service:service)
@@ -103,48 +105,54 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
         precondition(organized == ["favorite:"+item.id,"playlist:"+item.id])
         service.steamAuth.isOnline=true;service.steamSubscriptions.value = .known(false)
         let subscription=projection.menu(for:item)
-        invoke(subscription,"加入订阅")
+        invoke(subscription,String(localized: "Subscribe"))
         precondition(service.steamSubscriptions.writes == 1 && organized.count == 2,"subscription remains independent from local heart")
-        invoke(subscription,"查看作者工坊")
+        invoke(subscription,String(localized: "View Author’s Workshop"))
         precondition(service.commands.last == "author:"+item.id,"source author command survives local organization extension")
         let navigationService = SteamWorkshopService()
         navigationService.record = Record(id: item.id, status: .ready)
         let browser = BrowserMenuProjection(navigationService)
         let oldFeedMenu = browser.menu(for: item)
         navigationService.navigationVersion += 1
-        for title in ["查看详情", "设为壁纸", "查看作者工坊", "打开工坊页面", "加入订阅"] { invoke(oldFeedMenu, title) }
+        for title in [String(localized: "View Details"), String(localized: "Set as Wallpaper"), String(localized: "View Author’s Workshop"), String(localized: "Open Workshop Page"), String(localized: "Subscribe")] { invoke(oldFeedMenu, title) }
         precondition(navigationService.commands.isEmpty && navigationService.steamSubscriptions.writes == 0,
             "same-ID public → personal navigation revokes every held browser menu command")
         let currentFeedMenu = browser.menu(for: item)
-        for title in ["查看详情", "设为壁纸", "查看作者工坊", "打开工坊页面", "加入订阅"] { invoke(currentFeedMenu, title) }
+        for title in [String(localized: "View Details"), String(localized: "Set as Wallpaper"), String(localized: "View Author’s Workshop"), String(localized: "Open Workshop Page"), String(localized: "Subscribe")] { invoke(currentFeedMenu, title) }
         precondition(navigationService.commands == ["detail:"+item.id, "play:"+item.id, "author:"+item.id, "web:"+item.id]
             && navigationService.steamSubscriptions.writes == 1, "current personal menu retains all original commands")
         let localMenu = SteamWorkshopItemMenu.make(item: item, service: navigationService, includePrimary: false)
         navigationService.navigationVersion += 1
-        invoke(currentFeedMenu, "查看详情"); invoke(currentFeedMenu, "加入订阅")
+        invoke(currentFeedMenu, String(localized: "View Details")); invoke(currentFeedMenu, String(localized: "Subscribe"))
         precondition(navigationService.commands.count == 4 && navigationService.steamSubscriptions.writes == 1,
             "returning to public does not revive a held personal menu")
-        invoke(localMenu, "查看作者工坊"); invoke(localMenu, "加入订阅")
+        invoke(localMenu, String(localized: "View Author’s Workshop")); invoke(localMenu, String(localized: "Subscribe"))
         precondition(navigationService.commands.last == "author:"+item.id && navigationService.commands.count == 5
             && navigationService.steamSubscriptions.writes == 2,
             "Downloads source commands are independent of invisible browser navigation")
         let standalone = SteamWorkshopItemMenu.make(item: item, service: navigationService)
         let readySourceOnly = SteamWorkshopItemMenu.make(item: item, service: navigationService, includePrimary: false)
         let embedded = SteamWorkshopItemMenu.make(item: item, service: navigationService, includePrimary: false, includeReveal: false)
-        precondition(standalone.items.filter { $0.title == "在 Finder 中显示" }.count == 1
-            && readySourceOnly.items.filter { $0.title == "在 Finder 中显示" }.count == 1,
+        precondition(standalone.items.filter { $0.title == String(localized: "Show in Finder") }.count == 1
+            && readySourceOnly.items.filter { $0.title == String(localized: "Show in Finder") }.count == 1,
             "standalone browser and source-only menus retain their original ready-download reveal")
-        precondition(!embedded.items.contains { $0.title == "在 Finder 中显示" }
-            && embedded.items.contains { $0.title == "查看作者工坊" }, "only composition suppresses source-owned reveal")
+        precondition(!embedded.items.contains { $0.title == String(localized: "Show in Finder") }
+            && embedded.items.contains { $0.title == String(localized: "View Author’s Workshop") }, "only composition suppresses source-owned reveal")
+        navigationService.record?.contentType = .unknown
+        navigationService.record?.playable = false
+        let fileOnly = SteamWorkshopItemMenu.make(item: item, service: navigationService)
+        precondition(fileOnly.items.contains { $0.title == String(localized: "Show in Finder") }
+            && !fileOnly.items.contains { $0.title == String(localized: "Set as Wallpaper") }
+            && fileOnly.items.contains { $0.title == String(localized: "Redownload") })
         navigationService.record?.status = .failed
-        precondition(!SteamWorkshopItemMenu.make(item: item, service: navigationService).items.contains { $0.title == "在 Finder 中显示" },
+        precondition(!SteamWorkshopItemMenu.make(item: item, service: navigationService).items.contains { $0.title == String(localized: "Show in Finder") },
             "failed source downloads still have no standalone reveal")
         let application = URL(fileURLWithPath: "/Applications/Shared Viewer.app"), file = URL(fileURLWithPath: "/owned/steam/movie.mp4")
         navigationService.record = Record(id: item.id, status: .ready, videoURL: file)
         OpenWithWorkspaceLeaf.shared.handlers[file] = [application]
         OpenWithWorkspaceLeaf.shared.defaults[file] = application
         let openWith = SteamWorkshopItemMenu.make(item: item, service: navigationService,
-            navigationVersion: navigationService.navigationVersion).items.first { $0.title == "打开方式" }!.submenu!.items[0]
+            navigationVersion: navigationService.navigationVersion).items.first { $0.title == String(localized: "Open With") }!.submenu!.items[0]
         NSApp.sendAction(openWith.action!, to: openWith.target, from: openWith)
         precondition(OpenWithWorkspaceLeaf.shared.opens.last?.files == [file], "a downloaded Steam video uses its fixed media URL")
         let opened = OpenWithWorkspaceLeaf.shared.opens.count
@@ -152,7 +160,7 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
         NSApp.sendAction(openWith.action!, to: openWith.target, from: openWith)
         precondition(OpenWithWorkspaceLeaf.shared.opens.count == opened, "a held browser Open With menu cannot cross navigation")
         navigationService.record?.contentType = .scene
-        precondition(!SteamWorkshopItemMenu.make(item: item, service: navigationService).items.contains { $0.title == "打开方式" },
+        precondition(!SteamWorkshopItemMenu.make(item: item, service: navigationService).items.contains { $0.title == String(localized: "Open With") },
             "a Scene source does not expose an unrelated exported video as its original file")
         OpenWithWorkspaceLeaf.shared.opens.removeAll(); OpenWithWorkspaceLeaf.shared.completions.removeAll()
         runLibraryMenuCompositionChecks()

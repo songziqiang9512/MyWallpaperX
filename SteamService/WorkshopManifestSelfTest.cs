@@ -27,8 +27,8 @@ internal static class WorkshopManifestSelfTest
         }
         Check("valid", false, Project(), File("dir/file", 4, Chunk(2, 2), Chunk(0, 2)));
         Check("empty file", false, Project(), File("empty", 0));
-        Check("missing project", true, File("file", 2, Chunk(0, 2)));
-        Check("empty project", true, File("project.json", 0));
+        Check("missing project", false, File("file", 2, Chunk(0, 2)));
+        Check("empty project", false, File("project.json", 0));
         Check("unsigned overflow", true, Project(), File("huge", ulong.MaxValue));
         Check("aggregate budget", true, Project(), File("huge", 1024));
         Check("missing chunks", true, Project(), File("file", 4));

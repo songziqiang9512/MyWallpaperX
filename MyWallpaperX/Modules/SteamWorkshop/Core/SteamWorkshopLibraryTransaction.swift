@@ -4,7 +4,7 @@ import Darwin
 /// The existing metadata index publishes this pointer. Version directories alone are never ready.
 ///
 /// Version 2 describes prepared and retired generations. Version 3 is the current ready pointer
-/// in Video/Web/Scene; the metadata rename remains the only ready commit point.
+/// in Video/Web/Scene/Other; the metadata rename remains the only ready commit point.
 nonisolated struct SteamWorkshopLibraryCommit: Codable, Equatable, Sendable {
     let version: Int
     let workshopId: String
@@ -29,6 +29,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
     static let ownershipMarkerName = SteamWorkshopStorageTree.ownershipMarkerName
     static let retiredPrefix = ".retired-"
     static let maxBytes = 8 * 1024 * 1024 * 1024
+    static let maximumCatalogProjectBytes = 1024 * 1024
     static let diskSafetyReserveBytes = 256 * 1024 * 1024
 
     struct ReclamationResult: Equatable, Sendable {
@@ -46,6 +47,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
         "video": "Video",
         "web": "Web",
         "scene": "Scene",
+        "unknown": "Other",
     ]
     typealias FD = SteamWorkshopStorageTree.FD
     static func require(_ condition: Bool, _ message: @autoclosure () -> String = String(localized: "Validation of the downloaded content or file path failed.")) throws {
@@ -75,7 +77,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
 
     static func publicTypeDirectoryName(for contentType: String) throws -> String {
         guard let name = publicTypeDirectories[contentType] else {
-            throw Failure(message: String(localized: "The downloaded project doesn’t have a valid scene/web/video type."))
+            throw Failure(message: String(localized: "Validation of the downloaded content or file path failed."))
         }
         return name
     }
@@ -321,12 +323,8 @@ nonisolated enum SteamWorkshopLibraryTransaction {
     }
     static func isAvailable(_ commit: SteamWorkshopLibraryCommit, libraryRoot: URL) -> Bool {
         guard !commit.removed, let url = try? contentURL(for: commit, libraryRoot: libraryRoot),
-              let root = try? absoluteDirectory(url), let project = try? openFile(root, "project.json"),
-              let size = try? info(project, regular: true).st_size, size > 0, size <= 1024 * 1024 else { return false }
-        guard (try? markerCommit(in: root)) == commit else { return false }
-        if let entry = commit.entryPath, (try? openFile(root, entry)) != nil { return true }
-        if commit.contentType == "scene" { return (try? openFile(root, "scene.pkg")) != nil }
-        return commit.contentType == "web" && commit.entryPath == nil
+              let root = try? absoluteDirectory(url) else { return false }
+        return (try? markerCommit(in: root)) == commit
     }
     /// Resolve only app-configured roots (never a receipt). Foundation canonicalization can
     /// abbreviate /private/tmp back to the /tmp symlink, so use the native physical spelling.
@@ -428,7 +426,7 @@ nonisolated enum SteamWorkshopLibraryTransaction {
                                       libraryRoot: URL) throws -> SteamWorkshopLibraryCommit {
         try Task.checkCancellation()
         try require(validID(workshopId) && !jobId.isEmpty && attempt > 0
-            && verifiedBytes > 0 && verifiedBytes <= Int64(maxBytes))
+            && verifiedBytes >= 0 && verifiedBytes <= Int64(maxBytes))
         let source = try absoluteDirectory(sourceURL)
         let sourceInfo = try info(source, regular: false)
         try require(sameDirectory(sourceInfo, as: expectedSourceIdentity),
@@ -464,15 +462,8 @@ nonisolated enum SteamWorkshopLibraryTransaction {
         let destination = try directory(version, "content", create: true, exclusive: true)
         var total: Int64 = 0
         var fileFacts: [SceneSourceManifest.FileFact] = []
-        // Parse the small project first; the complete download digest below
-        // still folds every copied author file in the original NFC/UTF8 order.
-        guard let projectEntry = inventory.first(where: { $0.path == "project.json" && !$0.isDirectory }) else {
-            throw Failure(message: String(localized: "The downloaded project is missing project.json."))
-        }
-        var project: [String: Any] = [:]
-        var contentType = ""
-        let copyOrder = [projectEntry] + inventory.filter { $0.path != "project.json" }
-        for entry in copyOrder {
+        var project: [String: Any]?
+        for entry in inventory {
             try Task.checkCancellation()
             if entry.isDirectory {
                 var parent = destination
@@ -487,47 +478,23 @@ nonisolated enum SteamWorkshopLibraryTransaction {
             try require(fsync(output.value) == 0, String(localized: "The downloaded file couldn’t be synced to disk."))
             fileFacts.append(fact)
             total += entry.size
-            if entry.path == "project.json" {
-                try require(entry.size > 0 && entry.size <= 1024 * 1024, String(localized: "project.json exceeds the parsing budget."))
-                let data = try SteamWorkshopStorageTree.readData(output, maximumBytes: 1024 * 1024,
-                                                                 checkCancellation: { try Task.checkCancellation() })
-                guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let rawType = value["type"] as? String else {
-                    throw Failure(message: String(localized: "The downloaded project doesn’t have a valid scene/web/video type."))
-                }
-                project = value
-                contentType = rawType.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                try require(["scene", "web", "video"].contains(contentType), String(localized: "The downloaded project doesn’t have a valid scene/web/video type."))
+            if entry.path == "project.json",
+               let data = try? SteamWorkshopStorageTree.readData(output, maximumBytes: maximumCatalogProjectBytes,
+                   checkCancellation: { try Task.checkCancellation() }) {
+                project = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             }
         }
         let digest = try SteamWorkshopStorageTree.treeDigest(fileFacts)
         try require(total == verifiedBytes, String(localized: "The download changed before it was added to the library."))
         try require(digest == expectedDigest, String(localized: "The download changed before it was added to the library."))
-        let entry = (project["file"] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\\", with: "/")
-        if let entry { _ = try parts(entry) }
-        let dependency: String? = {
-            if let value = project["dependency"] as? String {
-                return value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let declaredType = (project?["type"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let contentType = declaredType.flatMap { publicTypeDirectories[$0] == nil ? nil : $0 } ?? "unknown"
+        let entry = (project?["file"] as? String).flatMap { file -> String? in
+            let path = file.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\\", with: "/")
+            if contentType == "video", !["mp4", "webm", "mov", "m4v"].contains(URL(fileURLWithPath: path).pathExtension.lowercased()) {
+                return nil
             }
-            if let value = project["dependency"] as? NSNumber,
-               !(project["dependency"] is Bool) {
-                return value.stringValue
-            }
-            return nil
-        }()
-        if let dependency { try require(Self.validID(dependency)) }
-        if contentType == "scene" {
-            // Authored entry may live inside scene.pkg; the Scene loader owns package semantics.
-            if let entry, (try? openFile(destination, entry)) != nil {} else { _ = try openFile(destination, "scene.pkg") }
-        } else if contentType == "web", entry == nil, dependency != nil {
-            // A dependency-only web project has no local HTML entry.
-        } else {
-            guard let entry else { throw Failure(message: String(localized: "The downloaded project is missing its entry file.")) }
-            let ext = URL(fileURLWithPath: entry).pathExtension.lowercased()
-            try require((contentType == "web" ? ["html", "htm"] : ["mp4", "webm", "mov", "m4v"]).contains(ext))
-            _ = try openFile(destination, entry)
+            return (try? openFile(destination, path)) != nil ? path : nil
         }
         try Task.checkCancellation()
         let typeDirectoryName = try publicTypeDirectoryName(for: contentType)

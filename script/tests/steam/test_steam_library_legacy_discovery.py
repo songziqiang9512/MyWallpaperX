@@ -76,6 +76,8 @@ CHECKS = {
     'dependencyShellKeepsHostAndStatus', 'missingDependencyKeepsLocalShell',
     'dependencyCycleStopsWithoutInventingEntry', 'managedSnapshotReturnsBeforeLegacyProbe',
     'removedManagedSnapshotDoesNotReviveAlias', 'managedWithoutCommitDoesNotReviveAlias',
+    'managedOpaqueDownloadRemainsReadyWithoutPlayback', 'unsafeDependencyDoesNotEscapeLibraryType',
+    'oversizedManagedMetadataIsOptional',
     'outsideHTMLSymlinkRemainsUnavailable', 'exportedVideoUsesCurrentExistingFile',
     'recordBytesAndDatesArePreparedFromRealInputs',
     'sharedHostRowsAndTransitiveEntryStayIdentical',

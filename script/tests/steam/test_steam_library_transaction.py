@@ -278,7 +278,7 @@ import Darwin
             let content = try SteamWorkshopLibraryTransaction.contentURL(for: commit, libraryRoot: library)
             precondition(commit.version == 2)
             precondition(SteamWorkshopLibraryTransaction.storageIdentity(
-                containing: content.appendingPathComponent("project.json"), libraryRoot: library
+                containing: content, libraryRoot: library
             ) == SteamWorkshopLibraryTransaction.storageIdentity(for: commit))
             if mode == "marker-missing" {
                 try FileManager.default.removeItem(
@@ -504,7 +504,7 @@ class SteamLibraryTransactionTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.build.cleanup()
 
-    def scenario(self, files=None, mutate=None, mode='publish', accepted=True, preserved=()):
+    def scenario(self, files=None, mutate=None, mode='publish', accepted=True, preserved=(), expected_type=None, no_entry=False):
         files = files or {'project.json': b'{"type":"web","file":"index.html"}', 'index.html': b'<h1>safe</h1>',
                           'assets/e\u0301.txt': b'UTF8', 'empty': b''}
         with tempfile.TemporaryDirectory(prefix='mwx-steam-transaction-', dir='/private/tmp') as temporary:
@@ -525,7 +525,7 @@ class SteamLibraryTransactionTests(unittest.TestCase):
             receipt = {'v': 1, 'type': 'result', 'requestId': 'r', 'ok': True, 'accountEpoch': 7,
                        'data': {'receiptVersion': 2, 'contentDigest': digest(files), 'jobId': 'test-job-1',
                        'workshopId': '123456', 'accountSteamId': '76561198000000000', 'stagedComplete': True,
-                       'projectJsonPresent': True, 'manifestId': '123', 'stagingPath': str(stage),
+                       'manifestId': '123', 'stagingPath': str(stage),
                        'stagingDevice': str(stage.stat().st_dev), 'stagingInode': str(stage.stat().st_ino),
                        'verifiedBytes': sum(map(len, files.values())), 'totalBytes': sum(map(len, files.values()))}}
             (root / 'receipt.json').write_text(json.dumps(receipt))
@@ -545,7 +545,11 @@ class SteamLibraryTransactionTests(unittest.TestCase):
                 commit = json.loads(marker.read_bytes())
                 self.assertEqual(commit['version'], 2)
                 assert_public_generation_name(self, commit['directoryName'], '123456')
-                type_directory = {'video': 'Video', 'web': 'Web', 'scene': 'Scene'}[commit['contentType']]
+                if expected_type is not None:
+                    self.assertEqual(commit['contentType'], expected_type)
+                if no_entry:
+                    self.assertNotIn('entryPath', commit)
+                type_directory = {'video': 'Video', 'web': 'Web', 'scene': 'Scene', 'unknown': 'Other'}[commit['contentType']]
                 content = root / 'library' / type_directory / commit['directoryName']
                 for name, value in files.items():
                     self.assertEqual((content / name).read_bytes(), value)
@@ -852,12 +856,22 @@ class SteamLibraryTransactionTests(unittest.TestCase):
             self.assertIn('REJECTED WRONG BIRTH', result.stdout)
             self.assertEqual((target / 'owned').read_text(), 'original')
 
-    def test_project_rejections(self):
-        for project in [b'not json', b'{}', b'{"type":"application","file":"x"}',
-                        b'{"type":"web","file":"../outside"}', b'{"type":"video","file":"index.html"}',
-                        b'{"type":"web","file":"missing.html"}', b'{"type":"web","dependency":"../bad"}']:
-            with self.subTest(project=project):
-                self.scenario(files={'project.json': project, 'index.html': b'hello'}, accepted=False)
+    def test_project_metadata_does_not_control_download_publication(self):
+        cases = [
+            ({'readme.txt': b'hello'}, 'unknown'),
+            ({'project.json': b''}, 'unknown'),
+            ({'project.json': b'not json'}, 'unknown'),
+            ({'project.json': b'{}'}, 'unknown'),
+            ({'project.json': b'{"type":"application","file":"x"}'}, 'unknown'),
+            ({'project.json': b'{"type":"scene","unused":"' + b'x' * (1024 * 1024) + b'"}'}, 'unknown'),
+            ({'project.json': b'{"type":"web","file":"../outside"}'}, 'web'),
+            ({'project.json': b'{"type":"video","file":"index.html"}', 'index.html': b'hello'}, 'video'),
+            ({'project.json': b'{"type":"web","file":"missing.html"}'}, 'web'),
+            ({'project.json': b'{"type":"web","dependency":"../bad"}'}, 'web'),
+        ]
+        for index, (files, content_type) in enumerate(cases):
+            with self.subTest(case=index):
+                self.scenario(files=files, expected_type=content_type, no_entry=True)
 
     def test_all_project_types_publish_only_to_public_type_folders(self):
         for files in [{'project.json': b'{"type":"video","file":"a.mp4"}', 'a.mp4': b'video-fixture'},

@@ -20,6 +20,8 @@ private struct WallpaperContentItem {
     struct Locator { let path: String? }
     let fileURL: URL?
     var locator: Locator { .init(path: fileURL?.path) }
+    struct Availability { let isAvailable: Bool }
+    var publishedAvailability: Availability { .init(isAvailable: fileURL != nil) }
     init(reference: WallpaperReference, title: String, kind: WallpaperMediaKind, capabilities: MenuCapabilities, locator: URL?) {
         self.reference = reference; self.title = title; self.kind = kind; self.capabilities = capabilities; fileURL = locator
     }
@@ -76,6 +78,14 @@ private extension SteamWorkshopService {
     func downloadWorkshopItem(id: String, pageTitle: String) { commands.append("download:" + id) }
 }
 
+@MainActor private final class ScreenSaverWindowController {
+    static let shared = ScreenSaverWindowController()
+    func show(reference: WallpaperReference, relativeTo parent: NSWindow?) {}
+}
+
+@MainActor private func makeAppAlert(title: String, message: String) -> NSAlert { NSAlert() }
+@MainActor private func presentAppAlert(_ alert: NSAlert, in window: NSWindow?) {}
+
 @MainActor private final class LibraryMenuCommands {
     let workspace = LibraryMenuWorkspace()
     let manager = LibraryMenuManager()
@@ -83,6 +93,7 @@ private extension SteamWorkshopService {
     let steam = SteamWorkshopService()
     let pixabay = 0
     var canOrganize = true
+    func hostWindow() -> NSWindow? { nil }
     var onInspect: ((WallpaperContentItem) -> Void)?
     var onPreview: ((WallpaperContentItem) -> Void)?
     var sourceItems: [WallpaperReference: WallpaperContentItem] = [:]
@@ -120,25 +131,25 @@ private extension SteamWorkshopService {
         capabilities: [.play, .organize, .reveal], locator: URL(fileURLWithPath: "/owned/library/local.mp4"))
     commands.sourceItems = [remote: downloaded, local: video]
     commands.steam.record = Record(id: remote.sourceID, status: .ready, videoURL: downloaded.fileURL)
-    func revealItems(_ menu: NSMenu) -> [NSMenuItem] { menu.items.filter { $0.title == "在 Finder 中显示" } }
+    func revealItems(_ menu: NSMenu) -> [NSMenuItem] { menu.items.filter { $0.title == String(localized: "Show in Finder") } }
     func invoke(_ item: NSMenuItem) {
         precondition(item.isEnabled)
         precondition(NSApp.sendAction(item.action!, to: item.target, from: item))
     }
 
     let ready = commands.contextMenu(for: [downloaded])!
-    precondition(ready.items.filter { $0.title == "打开方式" }.count == 1,
+    precondition(ready.items.filter { $0.title == String(localized: "Open With") }.count == 1,
         "embedded Steam source commands never duplicate the shared local file submenu")
     precondition(revealItems(ready).count == 1 && revealItems(ready)[0].isEnabled,
         "a ready Steam library context menu has exactly one shared reveal")
-    precondition(ready.items.contains { $0.title == "查看作者工坊" }
-        && ready.items.contains { $0.title == "加入订阅" }, "source author and subscription commands remain")
+    precondition(ready.items.contains { $0.title == String(localized: "View Author’s Workshop") }
+        && ready.items.contains { $0.title == String(localized: "Subscribe") }, "source author and subscription commands remain")
     precondition(commands.favoriteProjectionCalls == 1 && commands.resolveCalls == 0,
         "one context-menu assembly shares its current favorite projection without resolving again")
     commands.steam.record = Record(id: "another", status: .ready)
     invoke(revealItems(ready)[0])
     precondition(commands.revealed == [[downloaded.fileURL!]], "shared reveal keeps the clicked content path")
-    invoke(ready.items.first { $0.title == "特别喜爱" }!)
+    invoke(ready.items.first { $0.title == String(localized: "Favorite") }!)
     precondition(commands.favoriteRequests.count == 1 && commands.favoriteRequests[0].0 == [remote]
         && commands.favoriteRequests[0].1 == false, "the pre-resolved favorite action retains its rendered add intent")
     commands.workspace.presentation.page = .favorites
@@ -151,7 +162,7 @@ private extension SteamWorkshopService {
     precondition(commands.revealed.count == 1, "a held composite menu cannot survive reset")
     let beforeSelection = commands.contextMenu(for: [downloaded])!
     commands.workspace.presentation.selectionState.sessionID = UUID()
-    invoke(beforeSelection.items.first { $0.title == "特别喜爱" }!)
+    invoke(beforeSelection.items.first { $0.title == String(localized: "Favorite") }!)
     precondition(commands.favoriteRequests.count == 1, "the pre-resolved favorite factory keeps selection-session revocation")
 
     commands.steam.record = Record(id: remote.sourceID, status: .failed, failureMessage: "failed")
@@ -160,10 +171,10 @@ private extension SteamWorkshopService {
     let failedMenu = commands.contextMenu(for: [failed])!
     precondition(revealItems(failedMenu).count == 1 && !revealItems(failedMenu)[0].isEnabled,
         "unpublished failed content has one disabled reveal and no source duplicate")
-    precondition(failedMenu.items.contains { $0.title == "重试下载" && $0.isEnabled }, "download recovery remains available")
+    precondition(failedMenu.items.contains { $0.title == String(localized: "Retry Download") && $0.isEnabled }, "download recovery remains available")
     let localMenu = commands.contextMenu(for: [video])!
     precondition(revealItems(localMenu).count == 1 && revealItems(localMenu)[0].isEnabled
-        && !localMenu.items.contains { $0.title == "查看作者工坊" }, "local video keeps the same single shared reveal")
+        && !localMenu.items.contains { $0.title == String(localized: "View Author’s Workshop") }, "local video keeps the same single shared reveal")
     let mixed = commands.contextMenu(for: [downloaded, video])!
     precondition(revealItems(mixed).count == 1, "multi-provider selection exposes one shared reveal")
     invoke(revealItems(mixed)[0])
@@ -172,37 +183,37 @@ private extension SteamWorkshopService {
 
     commands.canOrganize = false
     let readOnly = commands.contextMenu(for: [downloaded])!
-    precondition(readOnly.items.first { $0.title == "特别喜爱" }?.isEnabled == false,
+    precondition(readOnly.items.first { $0.title == String(localized: "Favorite") }?.isEnabled == false,
         "reusing the current projection never enables read-only organization")
     commands.canOrganize = true
     let app = URL(fileURLWithPath: "/Applications/Shared Viewer.app"), io = OpenWithWorkspaceLeaf.shared
     io.handlers = [downloaded.fileURL!: [app], video.fileURL!: [app]]
     io.defaults = [downloaded.fileURL!: app, video.fileURL!: app]
-    let openBoth = commands.contextMenu(for: [downloaded, video])!.items.first { $0.title == "打开方式" }!.submenu!.items[0]
+    let openBoth = commands.contextMenu(for: [downloaded, video])!.items.first { $0.title == String(localized: "Open With") }!.submenu!.items[0]
     invoke(openBoth)
     precondition(io.opens.count == 1 && io.opens[0].files == [downloaded.fileURL!, video.fileURL!] && io.opens[0].application == app,
         "the real mixed-source context menu opens both fixed videos with one system application")
     commands.workspace.presentation.selectionState.sessionID = UUID()
     invoke(openBoth)
     precondition(io.opens.count == 1, "a held Open With submenu cannot borrow a new selection session")
-    let openBeforeReset = commands.contextMenu(for: [video])!.items.first { $0.title == "打开方式" }!.submenu!.items[0]
+    let openBeforeReset = commands.contextMenu(for: [video])!.items.first { $0.title == String(localized: "Open With") }!.submenu!.items[0]
     commands.workspace.relationships.resetEpoch = UUID(); invoke(openBeforeReset)
     precondition(io.opens.count == 1, "a held Open With submenu cannot cross the original reset epoch")
     let image = WallpaperContentItem(reference: local, title: "Image", kind: .image,
         capabilities: [.organize], locator: URL(fileURLWithPath: "/owned/library/image.png"))
     io.handlers[image.fileURL!] = [app]; io.defaults[image.fileURL!] = app
-    let openImage = commands.contextMenu(for: [image])!.items.first { $0.title == "打开方式" }!.submenu!.items[0]
+    let openImage = commands.contextMenu(for: [image])!.items.first { $0.title == String(localized: "Open With") }!.submenu!.items[0]
     invoke(openImage)
     precondition(io.opens.count == 2 && io.opens[1].files == [image.fileURL!], "a local image uses the same original menu and application command")
-    let openBeforeNavigation = commands.contextMenu(for: [video])!.items.first { $0.title == "打开方式" }!.submenu!.items[0]
+    let openBeforeNavigation = commands.contextMenu(for: [video])!.items.first { $0.title == String(localized: "Open With") }!.submenu!.items[0]
     commands.workspace.presentation.page = .favorites; invoke(openBeforeNavigation)
     precondition(io.opens.count == 2, "a held Open With submenu cannot act on a later page")
     commands.workspace.presentation.page = .downloads
     let web = WallpaperContentItem(reference: remote, title: "Web", kind: .web, capabilities: [.play], locator: downloaded.fileURL)
     let scene = WallpaperContentItem(reference: remote, title: "Scene", kind: .scene, capabilities: [.play], locator: downloaded.fileURL)
     precondition([web, scene].allSatisfy { item in
-        commands.contextMenu(for: [item])?.items.contains { $0.title == "打开方式" } == false
-            && commands.contextMenu(for: [video, item])?.items.contains { $0.title == "打开方式" } == false
+        commands.contextMenu(for: [item])?.items.contains { $0.title == String(localized: "Open With") } == false
+            && commands.contextMenu(for: [video, item])?.items.contains { $0.title == String(localized: "Open With") } == false
     }, "Web and Scene never become file-opening commands, including mixed selections")
     commands.favoriteProjectionCalls = 0; commands.resolveCalls = 0
     let ordinaryFavorite = commands.makeFavoriteAction([local])!

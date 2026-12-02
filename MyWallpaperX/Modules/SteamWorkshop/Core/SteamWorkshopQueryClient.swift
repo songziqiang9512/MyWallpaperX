@@ -127,7 +127,6 @@ nonisolated struct SteamWorkshopStagedReceipt: Equatable, Codable, Sendable {
               validID(workshopId), data["workshopId"]?.stringValue == workshopId,
               validID(accountSteamId), data["accountSteamId"]?.stringValue == accountSteamId,
               let manifestId = data["manifestId"]?.stringValue, validID(manifestId),
-              data["projectJsonPresent"]?.boolValue == true,
               let stagingDeviceText = data["stagingDevice"]?.stringValue,
               let stagingDevice = UInt64(stagingDeviceText),
               let stagingInodeText = data["stagingInode"]?.stringValue,
@@ -137,7 +136,7 @@ nonisolated struct SteamWorkshopStagedReceipt: Equatable, Codable, Sendable {
               let stagingBirthNanosecondsText = data["stagingBirthNanoseconds"]?.stringValue,
               let stagingBirthNanoseconds = Int64(stagingBirthNanosecondsText),
               (0..<1_000_000_000).contains(stagingBirthNanoseconds),
-              let total = data["totalBytes"]?.intValue, total > 0, total <= 8 * 1024 * 1024 * 1024,
+              let total = data["totalBytes"]?.intValue, total >= 0, total <= 8 * 1024 * 1024 * 1024,
               data["verifiedBytes"]?.intValue == total,
               let path = data["stagingPath"]?.stringValue,
               let url = Self.validatedStagingURL(path: path, stagingRoot: stagingRoot) else { throw invalid }

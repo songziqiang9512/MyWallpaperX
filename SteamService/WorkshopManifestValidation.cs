@@ -20,7 +20,6 @@ internal static class WorkshopManifestValidation
         const int pathCharacterBudget = 8 * 1024 * 1024;
         long bytes = 0;
         int chunks = 0;
-        bool project = false;
         foreach (var file in files)
         {
             ct.ThrowIfCancellationRequested();
@@ -79,9 +78,7 @@ internal static class WorkshopManifestValidation
                 end += chunk.UncompressedLength; // bounded by file.TotalSize above; cannot overflow
             }
             if (end != file.TotalSize) throw new Rejected("chunks do not cover file");
-            if (path == "project.json" && file.TotalSize > 0) project = true;
         }
-        if (!project) throw new Rejected("manifest requires a nonempty root project.json");
         return new(bytes, chunks);
     }
 }

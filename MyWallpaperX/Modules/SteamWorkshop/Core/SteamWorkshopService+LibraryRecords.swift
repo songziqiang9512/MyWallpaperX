@@ -45,7 +45,7 @@ private nonisolated struct SteamWorkshopInstalledRecordPreparation {
 extension SteamWorkshopService {
     nonisolated static func loadWorkshopProject(from projectFileURL: URL?) -> SteamWorkshopProject? {
         guard let projectFileURL,
-              let data = try? Data(contentsOf: projectFileURL) else {
+              let data = try? Data(contentsOf: projectFileURL, options: .mappedIfSafe) else {
             return nil
         }
         return try? JSONDecoder().decode(SteamWorkshopProject.self, from: data)
@@ -567,6 +567,14 @@ extension SteamWorkshopService {
             if let fallbackProject {
                 return fallbackProject
             }
+            if metadata?.commit != nil, let resolvedLegacyDirectory {
+                guard let root = try? SteamWorkshopLibraryTransaction.absoluteDirectory(resolvedLegacyDirectory),
+                      let file = try? SteamWorkshopLibraryTransaction.openFile(root, "project.json"),
+                      let data = try? SteamWorkshopLibraryTransaction.readData(
+                          file, maximumBytes: SteamWorkshopLibraryTransaction.maximumCatalogProjectBytes
+                      ) else { return nil }
+                return try? JSONDecoder().decode(SteamWorkshopProject.self, from: data)
+            }
             return Self.loadWorkshopProject(from: projectFileURL)
         }()
         let sourceVideoURL: URL? = {
@@ -588,13 +596,11 @@ extension SteamWorkshopService {
             return resolveHTMLURL(in: resolvedLegacyDirectory, preferredFileName: resolvedProject?.file)
         }()
 
-        let dependencyItemID: String? = {
-            guard let raw = resolvedProject?.dependency?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !raw.isEmpty else {
-                return nil
-            }
-            return raw
-        }()
+        let declaredDependency = resolvedProject?.dependency?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let dependencyItemID = declaredDependency.flatMap {
+            (try? SteamWorkshopStorageTree.parts($0))?.count == 1 ? $0 : nil
+        }
 
         let dependency: SteamWorkshopInstalledRecordPreparation? = {
             guard let dependencyItemID,
@@ -653,12 +659,11 @@ extension SteamWorkshopService {
             dependencyItemID: dependencyItemID,
             browserItem: browserItem
         )
-        guard Self.hasLocalWorkshopContent(directory: resolvedLegacyDirectory,
+        let hasLocalContent = Self.hasLocalWorkshopContent(directory: resolvedLegacyDirectory,
             sceneEntry: contentType == .scene ? resolvedProject?.file : nil,
             videoURL: effectiveVideoURL, htmlURL: entryHTMLURL,
-            hasDependency: dependencyItemID != nil && resolvedProject != nil) else {
-            return nil
-        }
+            hasDependency: dependencyItemID != nil)
+        guard hasLocalContent || (metadata?.commit != nil && resolvedLegacyDirectory != nil) else { return nil }
 
         return SteamWorkshopInstalledRecordPreparation(
             identifier: identifier, metadata: metadata, directory: resolvedLegacyDirectory,
@@ -667,7 +672,7 @@ extension SteamWorkshopService {
             sourceVideoURL: sourceVideoURL, exportedVideoURL: exportedVideoURL,
             ownEntryHTMLURL: directEntryHTMLURL, dependencyHostEntryHTMLURL: dependencyEntryHTMLURL,
             dependencyHostFolderURL: dependencyHostFolderURL, entryHTMLURL: entryHTMLURL,
-            resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: contentType,
+            resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: hasLocalContent ? contentType : .unknown,
             dependencyItemID: dependencyItemID, dependencyStatus: dependencyStatus
         )
     }

@@ -17,7 +17,7 @@ namespace SteamService;
 // 合同（§5.1/§5.2/§4.2）：
 // - 链路：GetDetails → workshopdepot(PICS) → depot key → manifest request
 //   code("public") → manifest → 有界 chunk 并行下载 → 逐 chunk Adler 校验 →
-//   project.json 存在性检查 → stagedComplete terminal。
+//   文件内容完整性校验 → stagedComplete terminal。
 // - 路径合同：只写 App 下发的 stagingRoot 之内；绝对路径/逃逸/符号链接拒绝。
 // - 预算：manifest 总字节 ≤8 GiB、文件数 ≤200k；chunk 超时 60s 有界。
 // - 进度：downloadProgress 事件 ≤4Hz 合并；总量/已验证字节/阶段分别上报，
@@ -288,7 +288,6 @@ internal sealed partial class SteamSession
                 catch (IOException error) { throw WorkshopStagingLease.ClassifyIO(error); }
 
                 lease.VerifyPublicationPath();
-                var projectJsonPresent = true; // root project.json was admitted and verified via its descriptor
                 FinishDownloadSuccess(context, new
                 {
                     receiptVersion = 2, contentDigest,
@@ -298,7 +297,7 @@ internal sealed partial class SteamSession
                     stagingDevice = context.StagingDevice, stagingInode = context.StagingInode,
                     stagingBirthSeconds = context.StagingBirthSeconds,
                     stagingBirthNanoseconds = context.StagingBirthNanoseconds,
-                    verifiedBytes, totalBytes = manifestTotalBytes, projectJsonPresent,
+                    verifiedBytes, totalBytes = manifestTotalBytes,
                 });
             }
             catch (Exception error) when (error is AccountChangedException ||

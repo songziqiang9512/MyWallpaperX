@@ -611,6 +611,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         }
 
         if let record {
+            if !service.cachedCanLaunchDownloadRecord(record) {
+                return footerButton(title: String(localized: "Show in Finder"), symbolName: "folder",
+                    kind: .secondary, target: self, action: #selector(revealDownloadedFiles))
+            }
             if service.isLaunchPending(record.id) {
                 let button = footerButton(
                     title: String(localized: "Switching…"),
@@ -682,6 +686,11 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             return
         }
         service.openAuthorWorksPage(for: currentItem)
+    }
+
+    @objc private func revealDownloadedFiles() {
+        guard let record = latestDownloadRecord ?? downloadRecord, record.status == .ready else { return }
+        service.revealItem(record)
     }
 
     @objc private func openWorkshopDetail() {
