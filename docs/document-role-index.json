@@ -378,7 +378,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9aadc234dfa42a2776ae5fabecb75a6361aec19ce287f81ae109de4aecaebf27",
+        "sourceSHA256": "2db4914cbb24a6ca650202a8a55d6a39aefb21804b03635a98d219b7839cfbbf",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
@@ -392,7 +392,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f68b674f2ac1b3dbf459de6b81bc2e41623fa3f948da96be9d61ccb9786565e8",
+        "sourceSHA256": "c0795d4c632d46c9a27e2a1cbf1518897880ba5fed1f86a5de1c0a90aae34bc1",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"

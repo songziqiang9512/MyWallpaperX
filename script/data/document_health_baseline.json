@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 214364
+      "bytes": 216186
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 203859
+      "bytes": 204540
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -732,30 +732,30 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b2329578246e45194418b5d5e16a2b7c72f197f35758db491fa38a8567fbec84",
-      "after": "6f4bea9f5533b6b2543b32a304d30e2527c6c6f6aa3655bf7a5c9fd841fd7181",
-      "owner": "Scene 基础纹理选级",
-      "reason": "登记纯变换父链的高性能纹理选级、Auto 投影边界及真实两部原作的 GPU 证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-transform-children"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0dc24cc0fd9cb599c7947ac8da2801b5a0570e6e5b58c8a9c67d5585beabdbf3",
-      "after": "b4819982b59a79f59fc58a667ecace2f10520969e33d55228a7ee0763a41a16a",
-      "owner": "Scene 基础纹理选级",
-      "reason": "登记纯变换父链的高性能纹理选级、Auto 投影边界及真实两部原作的 GPU 证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-transform-children"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "ee463d1f7c323b975db9e19e13d563eebad7a61bee80692464ec54f5d7ae9674",
       "after": "5fbfe642e92032fa2b73d44b73f2560c2f1a2dd9a71f94b03991f3017151fc00",
       "owner": "Scene 基础纹理选级",
       "reason": "登记纯变换父链的高性能纹理选级、Auto 投影边界及真实两部原作的 GPU 证据。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-transform-children"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "6f4bea9f5533b6b2543b32a304d30e2527c6c6f6aa3655bf7a5c9fd841fd7181",
+      "after": "53ea735495c632e60f2fe304fa110a02cce0c24aa7e8e677807e63032b07a1d2",
+      "owner": "Scene 反射质量",
+      "reason": "归档 Puppet 实际反射、前台节奏及提交串行证据，明确继续验证可选快照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "b4819982b59a79f59fc58a667ecace2f10520969e33d55228a7ee0763a41a16a",
+      "after": "47fd906311301d78821e3aa593dee279b6c56e11cc0f1ab9854ef71c0bf8c299",
+      "owner": "Scene 反射质量",
+      "reason": "归档 Puppet 实际反射、前台节奏及提交串行证据，明确继续验证可选快照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
     }
   ]
 }
