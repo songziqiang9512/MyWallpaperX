@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0a96c22d3df9adeda6146f62c48b95f2ca76a3cdb79e8b2ae12df2b1e2798d42",
+        "sourceSHA256": "f1aae4ce6906d9ff2511a2d2565df4e728a7327ddf079d60a5afe92ff081843c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核变换子层试验退出及别名边界。",
+        "scope": "核两部原作灯空间裁剪的退出条件和工作卡导航。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d9d72be0978e822de2c37bfbb82e5ffed4ad76a15088a542e3c27860a0c6eabe",
+        "sourceSHA256": "c0b8bd0e52645c53bc9efc2ff5bcb8e5a6c3e733ccecf796de47d96ddeebc51e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核三部父链原作实绑 L0 与现役纹理证据。",
-        "limitations": "实际附件与源纹理分配。整场驻留、功耗和物理混合屏未复验。"
+        "scope": "核两部原作灯空间裁剪实绘、同帧影图及正反序整帧成本。",
+        "limitations": "仅签名 M4 预览，未证稳态实呈和功耗。"
       }
     },
     {
