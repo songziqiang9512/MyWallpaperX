@@ -226,6 +226,22 @@ extension NSCollectionView {
             let index = row(key); table.scrollToRow(index); table.layoutSubtreeIfNeeded()
             return descendants(table.realizedCell(index), type).first!
         }
+        let collapsedCount = table.itemCount
+        let group = control("Group", NSButton.self)
+        let beforeDisclosure = service.events.count
+        let groupY = group.convert(.zero, to: scroll).y
+        precondition(group.state == .off, "an authored group is closed on entry")
+        group.performClick(nil)
+        precondition(group.state == .on && table.itemCount == collapsedCount + 1,
+            "the group exposes its own member on click")
+        precondition(abs(group.convert(.zero, to: scroll).y - groupY) < 1,
+            "opening a group keeps its heading at the same scroll position")
+        group.performClick(nil)
+        precondition(table.itemCount == collapsedCount && service.events.count == beforeDisclosure,
+            "closing the group changes only presentation")
+        group.performClick(nil)
+        precondition(control("neighbor", NSTextField.self).stringValue == "neighbor",
+            "the author member is realizable on reopening")
         let initialCount = table.itemCount
         let toggle = control("master", NSButton.self)
         let formatField = descendants(table.realizedCell(row("format")), NSTextField.self).first { $0.isEditable }!
@@ -914,10 +930,11 @@ LOCALIZATION_HARNESS = r'''
         _ = NSApplication.shared
         let record = SteamWorkshopDownloadRecord(id: "renamed-wallpaper", title: "own")
         func definition(_ key: String, _ kind: SceneUserPropertyKind, _ title: String,
-                        _ value: SceneUserPropertyValue = .bool(false), options: [SceneUserPropertyOption] = []) -> SceneUserPropertyDefinition {
+                        _ value: SceneUserPropertyValue = .bool(false), options: [SceneUserPropertyOption] = [],
+                        condition: String? = nil) -> SceneUserPropertyDefinition {
             .init(key: key, title: title, kind: kind, runtimeType: kind.rawValue, order: 0, index: nil,
                 minimumValue: nil, maximumValue: nil, stepValue: nil, allowsFractionalValues: false,
-                fractionalPrecision: nil, displayCondition: nil, defaultValue: value, options: options)
+                fractionalPrecision: nil, displayCondition: condition, defaultValue: value, options: options)
         }
         let unknown = "ui_editor_author_private_name"
         let definitions = [definition("heading", .group, "ui_editor_preset_clock_title"),
@@ -927,7 +944,8 @@ LOCALIZATION_HARNESS = r'''
             definition("renamed_mode", .combo, "Author choice", .string("hidden0"), options: [
                 .init(label: "ui_close", value: .string("hidden0"), displayCondition: nil),
                 .init(label: "ui_editor_properties_color", value: .string("hidden1"), displayCondition: nil)]),
-            definition("unknown_text", .text, unknown), definition("unknown_group", .group, unknown),
+            definition("unknown_text", .text, unknown),
+            definition("unknown_group", .group, unknown, condition: "renamed_boolean.value == false"),
             definition("tail", .bool, "Author tail")]
         let catalog = SceneUserPropertyCatalog(definitions: definitions)
         let context = SteamWorkshopScenePropertyContext(catalog: catalog,
@@ -941,7 +959,18 @@ LOCALIZATION_HARNESS = r'''
             (view as? T).map { [$0] } ?? view.subviews.flatMap { descendants($0, type) }
         }
         let list = descendants(editor, NSCollectionView.self).first!
-        precondition(list.numberOfItems(inSection: 0) == 8, "known and unknown Text/Group must retain authored rows")
+        precondition(list.numberOfItems(inSection: 0) == 2, "known and unknown group titles remain while both are closed")
+        func expand(_ row: Int) {
+            let path = IndexPath(item: row, section: 0)
+            list.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
+            editor.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let disclosure = descendants(list.item(at: path)!.view, NSButton.self).first!
+            disclosure.performClick(nil)
+        }
+        expand(0)
+        expand(6)
+        precondition(list.numberOfItems(inSection: 0) == 8, "opening both groups shows the author order and values")
         var labels: [String] = []
         for row in 0..<8 {
             list.scrollToItems(at: [IndexPath(item: row, section: 0)], scrollPosition: .nearestHorizontalEdge)
@@ -962,6 +991,15 @@ LOCALIZATION_HARNESS = r'''
             && SteamWorkshopService.shared.events[0].0 == "renamed_mode"
             && SteamWorkshopService.shared.events[0].1 == .string("hidden1"), "localized labels must not alter submitted key or hidden value")
         precondition(context.catalog.definitions[4].options[0].label == "ui_close", "raw catalog must remain authored")
+        let gatePath = IndexPath(item: 2, section: 0)
+        list.scrollToItems(at: [gatePath], scrollPosition: .nearestHorizontalEdge)
+        editor.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        let gate = descendants(list.item(at: gatePath)!.view, NSButton.self).first!
+        gate.performClick(nil)
+        precondition(list.numberOfItems(inSection: 0) == 6, "a hidden group heading also hides its members")
+        gate.performClick(nil)
+        precondition(list.numberOfItems(inSection: 0) == 8, "restored heading and members keep their disclosure state")
         window.close()
         print("native known/unknown Text Group option display and original payload PASS")
     }

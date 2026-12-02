@@ -8,7 +8,12 @@ protocol WorkshopPropertyKeyTraversal: AnyObject {
 /// Shared presentation only; each engine keeps its own values and action targets.
 @MainActor
 class WorkshopPropertyRowView: NSView {
-    enum Style { case note, group, inline, choice, stacked, resource }
+    enum Style {
+        case note, group, groupDisclosure, inline, choice, stacked, resource
+
+        var isGroup: Bool { self == .group || self == .groupDisclosure }
+        var hasTrailingAccessory: Bool { self == .inline || self == .groupDisclosure }
+    }
     let title = WorkshopPropertyTitleView()
     let content = NSStackView()
     let style: Style
@@ -19,7 +24,7 @@ class WorkshopPropertyRowView: NSView {
         super.init(frame: .zero)
         let isLabel = style == .note || style == .group
         title.font = Self.font(for: style)
-        title.textColor = isLabel ? .secondaryLabelColor : .labelColor
+        title.textColor = isLabel || style.isGroup ? .secondaryLabelColor : .labelColor
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.translatesAutoresizingMaskIntoConstraints = false
         content.orientation = .horizontal
@@ -29,7 +34,7 @@ class WorkshopPropertyRowView: NSView {
         addSubview(title)
         title.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 4).isActive = true
         if style != .choice {
-            title.trailingAnchor.constraint(equalTo: trailingAnchor, constant: style == .inline ? -64 : -4).isActive = true
+            title.trailingAnchor.constraint(equalTo: trailingAnchor, constant: style.hasTrailingAccessory ? -64 : -4).isActive = true
         }
         if isLabel {
             title.centerYAnchor.constraint(equalTo: centerYAnchor).isActive = true
@@ -48,7 +53,7 @@ class WorkshopPropertyRowView: NSView {
                     content.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5, constant: -4),
                     preferredWidth
                 ])
-            } else if style == .inline {
+            } else if style.hasTrailingAccessory {
                 NSLayoutConstraint.activate([
                     title.centerYAnchor.constraint(equalTo: centerYAnchor),
                     content.widthAnchor.constraint(equalToConstant: 44),
@@ -71,7 +76,7 @@ class WorkshopPropertyRowView: NSView {
         self.title.stringValue = title
         control.setAccessibilityLabel(title)
         control.translatesAutoresizingMaskIntoConstraints = false
-        if style == .inline { addTrailingControl(control) }
+        if style.hasTrailingAccessory { addTrailingControl(control) }
         else { content.addArrangedSubview(control) }
     }
 
@@ -97,12 +102,12 @@ class WorkshopPropertyRowView: NSView {
     }
 
     static func font(for style: Style) -> NSFont {
-        .systemFont(ofSize: style == .note || style == .group ? 12 : 13,
-            weight: style == .group ? .semibold : .regular)
+        .systemFont(ofSize: style == .note || style.isGroup ? 12 : 13,
+            weight: style.isGroup ? .semibold : .regular)
     }
     static func titleWidth(style: Style, rowWidth: CGFloat) -> CGFloat {
         if style == .choice { return max(1, rowWidth - 20 - min(180, max(1, (rowWidth - 8) / 2))) }
-        return max(1, rowWidth - (style == .inline ? 68 : 8))
+        return max(1, rowWidth - (style.hasTrailingAccessory ? 68 : 8))
     }
     static func height(style: Style, text: String, rowWidth: CGFloat) -> CGFloat {
         height(style: style, content: .init(text: text), rowWidth: rowWidth)
@@ -111,7 +116,7 @@ class WorkshopPropertyRowView: NSView {
         let textHeight = WorkshopPropertyTitleView.height(content: content,
             width: titleWidth(style: style, rowWidth: rowWidth), font: font(for: style))
         let controlsHeight: CGFloat = style == .resource ? 62 : (style == .stacked ? 34 : 0)
-        return max(style == .note || style == .group ? 30 : 40, textHeight + 18 + controlsHeight)
+        return max(style == .note || style.isGroup ? 30 : 40, textHeight + 18 + controlsHeight)
     }
     override var intrinsicContentSize: NSSize {
         NSSize(width: NSView.noIntrinsicMetric,

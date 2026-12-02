@@ -169,8 +169,8 @@
       "bytes": 429528
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
-      "lines": 216,
-      "bytes": 37882
+      "lines": 218,
+      "bytes": 38529
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 66,
-      "bytes": 9215
+      "bytes": 9455
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -625,8 +625,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "f3e7486fb91ef891e0d2c0ca383bea2791f55b23c8f4202840efde5fbceb56a9",
-      "after": "4e8c09293831435c98599bb9d5b13e9e79b568a61a53e8e41445b60de6d059de",
+      "before": "4e8c09293831435c98599bb9d5b13e9e79b568a61a53e8e41445b60de6d059de",
+      "after": "5b2643a0297546a867ed7966a6afe94e08b0199f81f026c2a1d6d28c60f8fd9e",
       "owner": "Scene input and properties",
       "reason": "记录项目滑块、SceneScript 向量与作者原包的热更验证。",
       "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#scripted-transform-slider"
@@ -634,8 +634,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "59194ff190897f63f3392d21ab3c4053235240020426b8e54c14b2b304e8ff33",
-      "after": "0f5f2d82df6084e62f11f592bd6bc8bb4c0b8ec9ec500f168adba001566f2e9e",
+      "before": "49bd40e38c1e1d537f6f6d00c3dda58a8952dbb48cebe4958f1e40d9cc108f5f",
+      "after": "795757c6c7feac3048aaddaca726260e64269da41e604c9f45edfdbe47e3210e",
       "owner": "Scene open breakpoints",
       "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
