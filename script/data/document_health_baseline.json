@@ -157,8 +157,8 @@
       "bytes": 172229
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 436,
-      "bytes": 84644
+      "lines": 438,
+      "bytes": 85541
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 500,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 66,
-      "bytes": 9523
+      "lines": 65,
+      "bytes": 9409
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -643,8 +643,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "d209a812289d23bef5fb12aafac8274ecdc5a60c1cd1d35e7b69ac39bdd542e2",
-      "after": "0ac75059e1b26f5127d536f993458f2fc213e8da4c33d89fb4a2a51851debbee",
+      "before": "0ac75059e1b26f5127d536f993458f2fc213e8da4c33d89fb4a2a51851debbee",
+      "after": "bdeddac17146385356cb43f06214f77d754ea6c8f0be05f5b34c6f3202659fee",
       "owner": "Scene particle execution",
       "reason": "核实初始化序列退出实际复制及真实样本的验证范围。",
       "decision": "docs/scene/capabilities/particle-component-coverage.md#initializer-execution"

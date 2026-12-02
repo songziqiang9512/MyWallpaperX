@@ -20,7 +20,7 @@ nonisolated extension SceneParticleSimulator {
             else { return }
             target = local
         }
-        let impulse = plan.acceleration * duration
+        let impulse = plan.acceleration * duration * effectiveSpeedOverride
         let range = plan.maximumDistance
         let worldBasis = plan.measuresWorldDistance && controlPointParticleSpace == nil
             ? activeWorldSpaceFrame : nil
