@@ -134,9 +134,11 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
                 window.center()
             }
         }
-        window.makeKeyAndOrderFront(nil)
+        focus()
         return id
     }
+    func focus() { window?.makeKeyAndOrderFront(nil) }
+
     func windowWillClose(_ notification: Notification) {
         window?.makeFirstResponder(nil)
         card.configure(request: nil, hostedContentView: nil)

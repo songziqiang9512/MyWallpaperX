@@ -388,10 +388,12 @@ extension SteamWorkshopService {
            width.isFinite, height.isFinite, width > 0, height > 0 {
             canvasAspect = CGFloat(width) / CGFloat(height)
         } else { canvasAspect = nil }
-        return projectedScenePropertyContext(SteamWorkshopScenePropertyContext(
+        let callbackKeys = SceneDaemonClient.shared.preparedCallbackPropertyKeys(for: record.id, source: sourceIdentity)
+        return SteamWorkshopScenePropertyContext(
             catalog: catalog,
             actionableKeys: actionableKeys,
             effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
+            callbackPropertyKeys: callbackKeys,
             sourceIdentity: sourceIdentity,
             propertyDisplayLocalization: project.propertyDisplayLocalization,
             canvasAspect: canvasAspect,
@@ -400,7 +402,7 @@ extension SteamWorkshopService {
             supportsMouseParallax: renderDescriptor.camera.parallaxEnabled || propertyProgram.instructions.contains {
                 $0.target == .camera(.parallaxEnabled)
             }
-        ), for: record)
+        )
     }
 
     func projectedScenePropertyContext(

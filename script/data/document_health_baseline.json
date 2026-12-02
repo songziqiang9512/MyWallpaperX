@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
-      "bytes": 39848
+      "bytes": 39931
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 60,
-      "bytes": 9576
+      "bytes": 9475
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -624,15 +624,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "45afa004bbd97a6f1583934bae96a26c39c083ced4a4f5850c23a964e20e47d2",
-      "after": "d5c5352052fc802eeb6a682fbf97f13025112a7b6189a83c2da75440ec5ffe16",
-      "owner": "Scene input and properties",
-      "reason": "记录等效准备回执、原生编辑器保留与替换的验证。",
-      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/technology-stack-boundaries.md",
       "before": "4fd92b65402ed26636527b70650e3f3c57a10ff06d217520e3b0be3e4db8bb1b",
       "after": "5e48e8654d4f4f377c9d15b7bdc81572048fdbec63a4f7c562368c04b40f22fb",
@@ -765,6 +756,15 @@
       "owner": "Scene author audio",
       "reason": "官版复验分开记录原低臂跨画幅不复现与高臂可见差异。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-pilot-capture-346"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
+      "before": "d5c5352052fc802eeb6a682fbf97f13025112a7b6189a83c2da75440ec5ffe16",
+      "after": "3dec1f918277dcc2dfbf33be5f22c0152cece4a763135f6c79aafb169e4140ee",
+      "owner": "Scene property presentation",
+      "reason": "保留实际入口重复打开的有效验证及未覆盖范围。",
+      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
     }
   ]
 }
