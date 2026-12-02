@@ -15,6 +15,7 @@ if str(SCRIPT_ROOT) not in sys.path:
 
 from script.assets import generate_scene_full_matrix as matrix_generator
 from script.scene.scene_matrix_suite import load_scene_matrix
+from script.scene.scene_wallpaper_utility_capture import named_target_capture_failures
 from script.scene.scene_matrix_contract import (
     AUTHORED_EFFECT_RUNTIME_EXPECTATIONS,
     EFFECT_EXECUTION_EXACT_KINDS,
@@ -227,6 +228,25 @@ class SceneMatrixContractTests(unittest.TestCase):
         refreshed = matrix_generator.matrix_sample(synthetic_result(), old)
         self.assertEqual({key: refreshed[key] for key in requirements}, requirements)
         self.assertEqual(old, {"id": "fixture", **requirements})
+
+    def test_scoped_r4_refresh_rejects_missing_named_provider_despite_matching_count(self) -> None:
+        result = synthetic_result()
+        result["passed"] = False
+        result["failures"] = named_target_capture_failures(
+            {}, 2, [7, 19], {7, 21}, execution_observations_enabled=True
+        )
+        old_sample = {
+            "id": result["id"],
+            "package_file": result["package_file"],
+            **result["hashes"],
+        }
+        old = {"schema_version": 1, "name": "scoped", "samples": [old_sample]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "matrix.json"
+            path.write_text(json.dumps(old))
+            report = benchmark_report(old, path, [result])
+            with self.assertRaisesRegex(ValueError, "named target layer 19 capture should succeed"):
+                matrix_generator.scoped_r4_owner_authority_matrix(report, old, path)
 
     def test_retire_counters_preserves_contracts_and_unobserved_samples(self) -> None:
         result = synthetic_result()

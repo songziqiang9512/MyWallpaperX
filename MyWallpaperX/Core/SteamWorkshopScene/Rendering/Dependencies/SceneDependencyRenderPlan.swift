@@ -79,6 +79,9 @@ nonisolated struct SceneDependencyRenderPlan {
         let authoredRawProviderLayerIDs: Set<Int>
         let previousProvidersByConsumerLayerID: [Int: Set<Int>]
         let previousProviderLayerIDs: Set<Int>
+#if DEBUG
+        var observedNamedTargetRequests: Set<Int> = []
+#endif
     }
 
     nonisolated enum IssueKind: String {

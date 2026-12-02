@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 437000
+      "bytes": 438131
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -185,8 +185,8 @@
       "bytes": 48709
     },
     "docs/scene/development/development-workflow.md": {
-      "lines": 121,
-      "bytes": 17694
+      "lines": 123,
+      "bytes": 18315
     },
     "docs/scene/development/official-client-behavior-research-workflow.md": {
       "lines": 70,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9924
+      "bytes": 9768
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "44644be2dab392186fa4b36f1a206cdb747685470819db35595c9e43b4acfc21",
-      "after": "12b9828a3c6106806f7ddc1f17548ac8dac0d267e126ae511228b2484a9db169",
-      "owner": "Scene graph execution",
-      "reason": "保留原包 GPU、末段消融及静态前缀对照的适用边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#current-gpu-prefix-367"
+      "before": "12b9828a3c6106806f7ddc1f17548ac8dac0d267e126ae511228b2484a9db169",
+      "after": "6cbb202408d4c0ce9ba3c9dec87df68c9f1d82b5a098d6d2fe20527a9f178ebf",
+      "owner": "Scene runtime evidence",
+      "reason": "记录实际请求验收规则与作者场景正反证据。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#named-target-active-demand-344"
     },
     {
       "section": "bodies",
@@ -733,11 +733,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/development/development-workflow.md",
-      "before": "1ef5200da31d5985fece01ffe41b838e454aa548ac4f09c1ee9188f0ee742917",
-      "after": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
-      "owner": "repository governance",
-      "reason": "登记 label-only 槽 0 albedo 的有界兼容例外。",
-      "decision": "docs/scene/development/development-workflow.md#compatibility-exceptions"
+      "before": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
+      "after": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
+      "owner": "Scene runtime diagnostics",
+      "reason": "记录实际请求验收规则与作者场景正反证据。",
+      "decision": "docs/scene/development/development-workflow.md#声明扫描与运行诊断"
     },
     {
       "section": "bodies",

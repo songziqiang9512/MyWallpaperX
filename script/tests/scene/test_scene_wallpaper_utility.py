@@ -26,6 +26,9 @@ DEBUG_ARGUMENTS_RUNNER_SOURCE = (
 
 from script.scene import scene_wallpaper_benchmark as benchmark
 from script.scene import scene_preview_visual_evidence as visual
+from script.scene.scene_wallpaper_utility_capture import (
+    named_target_capture_failures, named_target_demand_layer_ids,
+)
 from script.assets import generate_scene_full_matrix as matrix_generator
 from script.tests.support.scene_wallpaper_graph_output_test_support import (
     assert_named_graph_output_publication_has_one_terminal_owner,
@@ -114,6 +117,38 @@ utility layer 763: skippedHidden kind=composition
             self, benchmark=benchmark,
             graph_execution_observation=graph_execution_observation,
         )
+
+    def test_named_target_demand_requires_the_requested_provider(self) -> None:
+        early = "MWX DEBUG SCENE: phase=named-target-demand schema=1 layers=102\n"
+        later = "MWX DEBUG SCENE: phase=named-target-demand schema=1 layers=478,102\n"
+        demand = named_target_demand_layer_ids(early + later)
+        self.assertEqual(demand, [102, 478])
+        self.assertEqual(named_target_capture_failures(
+            {}, 9, demand, {102, 478}, execution_observations_enabled=True,
+        ), [])
+        self.assertEqual(named_target_capture_failures(
+            {}, 2, demand, {102, 900}, execution_observations_enabled=True,
+        ), ["named target layer 478 capture should succeed"])
+
+    def test_empty_named_target_demand_and_legacy_evidence(self) -> None:
+        empty = named_target_demand_layer_ids(
+            "phase=named-target-demand schema=1 layers=\n"
+            "phase=named-target-capture layer=102 status=succeeded\n"
+        )
+        self.assertEqual(empty, [])
+        self.assertIsNone(named_target_demand_layer_ids(
+            "phase=named-target-demand schema=2 layers=102\n"
+        ))
+        self.assertEqual(named_target_capture_failures(
+            {}, 2, empty, set(), execution_observations_enabled=True,
+        ), [])
+        self.assertEqual(named_target_capture_failures(
+            {}, 2, None, {102}, execution_observations_enabled=True,
+        ), ["named target capture execution below planned count"])
+        self.assertEqual(named_target_capture_failures(
+            {"required_named_target_capture_succeeded_layer_ids": [478]},
+            2, empty, {102}, execution_observations_enabled=False,
+        ), ["named target layer 478 capture should succeed"])
 
     def test_named_target_runtime_pins_completed_consumers(self) -> None:
         named_metrics = benchmark.named_target_capture_execution_metrics(

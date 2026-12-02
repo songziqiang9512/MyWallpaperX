@@ -114,6 +114,7 @@ final class SceneDependencyFrameRuntime {
 #if DEBUG
     private var debugCaptureFault = SceneDependencyCaptureFault()
     var debugPreparedOutputInstallFailureRecorded = false
+    private var reportedNamedTargetRequests: Set<Int>?
 #endif
     var renderTargetResidentByteCost: Int { targetPool.residentByteCost }
 
@@ -217,15 +218,26 @@ final class SceneDependencyFrameRuntime {
         sourcePlan: SceneDependencyRenderPlan.SourcePreparationPlan,
         excludingSlotsByConsumerLayerID slots: [Int: Set<SceneEffectPassSlot>]
     ) -> SceneDependencyRenderPlan.PreparationSchedule? {
-        if var memo = preparationMemo, memo.sourcePlan === sourcePlan {
-            if memo.excludedSlots == slots { return memo.schedule }
-            let schedule = sourcePlan.preparationSchedule(excludingSlotsByConsumerLayerID: slots)
+        let memo = preparationMemo
+        if let memo, memo.sourcePlan === sourcePlan, memo.excludedSlots == slots {
+            return memo.schedule
+        }
+        let schedule = sourcePlan.preparationSchedule(excludingSlotsByConsumerLayerID: slots)
+        if var memo, memo.sourcePlan === sourcePlan {
             memo.excludedSlots = slots
             memo.schedule = schedule
             preparationMemo = memo
-            return schedule
         }
-        return sourcePlan.preparationSchedule(excludingSlotsByConsumerLayerID: slots)
+#if DEBUG
+        let requests = schedule.observedNamedTargetRequests
+        let newRequests = requests.subtracting(reportedNamedTargetRequests ?? [])
+        if reportedNamedTargetRequests == nil || !newRequests.isEmpty {
+            reportedNamedTargetRequests = (reportedNamedTargetRequests ?? []).union(newRequests)
+            NSLog("MWX DEBUG SCENE: phase=named-target-demand schema=1 layers=%@",
+                  newRequests.sorted().map(String.init).joined(separator: ","))
+        }
+#endif
+        return schedule
     }
 
     func blocksStaticLayerSourcePassthrough(for layerID: Int) -> Bool {

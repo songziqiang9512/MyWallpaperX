@@ -269,6 +269,10 @@ def _validate_r4_owner_authority_report_failures(result: dict) -> None:
         for failure in failures
         if failure in R4_OWNER_AUTHORITY_FATAL_REPORT_FAILURES
         or (
+            failure.startswith("named target layer ")
+            and failure.endswith(" capture should succeed")
+        )
+        or (
             failure.startswith("authored effect graph layer ")
             and failure.endswith(" failed")
         )

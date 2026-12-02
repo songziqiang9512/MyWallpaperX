@@ -58,4 +58,4 @@
 |---|---|
 | <a id="legacy-gate-debt"></a>存量回归夹具 | 提交阶段夹具缺 composition trace API；暂停文字的两屏对照在旧签名及文字修订后同样失败。另有旧 347 与 366 resize 的跨 epoch 判定误用，23/23 图在新 epoch 恢复仍被记录为失败。EventDeath 子系统时长在冻结父版本与当前均为.125秒，夹具断言.1333秒。按实际 owner 和输出修对应门。[缩放证据](../capabilities/model-runtime-evidence.md) |
 | 呈现与周期截图 | 后台鼠标输入已有合格 GPU 帧，但部分报告缺 presented 计数或 interval 身份。366 的周期截图有 superseded 和 teardown 拒绝。分别核 present 回调与请求排空，保有效的独立捕获。 |
-| <a id="diagnostic-active-demand"></a>运行检测的活动需求 | [复杂样本复筛](../capabilities/runtime-evidence-current.md#complex-scene-screen-20261127)复现静态具名供货计数将关闭项算缺失，且可能被不相关的成功 ID 抵消；另有视频层未就绪后已退出活动需求，仍被要求后续出图，默认关闭的点击粒子也被算作未加载。沿实际消费成员与活动时序判定，保留未满足的活动请求。 |
+| <a id="diagnostic-active-demand"></a>运行检测的活动需求 | [具名供货](../capabilities/runtime-evidence-current.md#named-target-active-demand-344)已按实际请求验收。具名消费者的活动绑定、退出需求后的视频出图及默认关闭的点击粒子仍沿实际活动时序核对。 |
