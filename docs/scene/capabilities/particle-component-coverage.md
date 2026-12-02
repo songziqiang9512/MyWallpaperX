@@ -105,6 +105,10 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 
 由原 Metal Pipeline 按目标格式冷选普通片元变体，删除按 Trail、R8、实例颜色来源和算子筛选的窄许可。沿原纹理、实例与材质传递输出，不增加帧分支、资源读取或 PSO 数量。验收取有色纹理、不同增益和 alpha、非黑底、半透明、两层加色、等价改名及浮点反例。原包核脚边光、独立原包核高增益青光，复用零增益、未超白和原白掩码的健康对照。
 
+<a id="ordinary-particle-coverage-product"></a>归一化附件的普通片元以 `clamp(纹理 alpha × 粒子 alpha, 0, 1)` 作为联合覆盖。粒子 alpha 可超过 1。Rope 和 RopeTrail 在原实例构造保留透明度乘积，退出在采样前截到 1 的两处上限。原普通片元由已有 attachment specialization 计算联合覆盖，先裁直色再乘覆盖，继续供正常、透叠和加色混合。浮点普通片元和 A2C 维持现有输入处理。折射 CUTOUT 的顶点入口对两种绳状几何继续供原已裁输入，其他折射粒子仍读 raw alpha。没有新帧状态、纹理或 PSO 组合。官版 SDR 色卡核 `.5/1/2/6`、纹理覆盖 32／128／255、出生与实例同倍率、材质增亮和透叠；本机验收核实际 Metal、改名、浮点和专用片元反例，再以 3337494481 和独立实际 Rope 内容确认输出。对照归 `.artifacts/tmp/scene-particle-opacity-333-20261202`。
+
+官版 2.8.0.42 的低覆盖 RopeTrail 四档扣底蓝码为 11／20／38／106–108。签名优化 Debug `83853e5f…101c` 为 9／18／35／106，旧本机 9／18／18／18。同板 Sprite 跟同式，128 覆盖的 2 与 6 在饱和后相同，改名变体各色块逐码相同。真实 3337494481 默认透明度 6，十层均写入 960×624 归一化合成，两个邻近阶段右下纯背景最大通道 P99 由 23／20 升至 78／129。固定指针、场景时间和墙钟时，同构建作者透明度 1→6 的邻近封帧由 16／18 升至 94／112。独立 2927205881 的 714 加色 Rope 也实际写入最终画布。其粒子相位不同，未比较绝对亮度。官版验证覆盖独立 SDR 色卡，完整原包的即时几何和亮度尚无同相位官版帧。收据归 `.artifacts/tmp/scene-particle-opacity-333-20261202/verification.json`。
+
 <a id="neutral-mask-trail-color"></a>3823864170 的白色 R8 半透明 SpriteTrail 是该裁幅的特例。双背景、改名和独立纹理的[验收](runtime-evidence-current.md#neutral-mask-trail-382)。
 
 <a id="size-change-instance-override"></a>

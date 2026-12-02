@@ -39,7 +39,7 @@ struct Varyings {
     float2 screenTangentX;
     float2 screenTangentY;
     float4 tint;
-    float4 cutoutTint;
+    float4 sourceTint;
     float frameBlend;
 };
 
@@ -162,7 +162,7 @@ Varyings particleVertex(
     uint vertexID, uint instanceID,
     constant QuadVertex *quad,
     device const ParticleInstance *instances,
-    constant LayerUniforms &uniforms, bool straightTint) {
+    constant LayerUniforms &uniforms, bool straightTint, bool clampsRibbonCutout = false) {
     QuadVertex quadVertex = quad[vertexID];
     ParticleInstance particle = instances[instanceID];
     float4 center = uniforms.layerModel * float4(particle.positionAndSize.xyz, 1.0);
@@ -227,7 +227,10 @@ Varyings particleVertex(
     float alpha = saturate(particle.rotationAndAlpha.w);
     float3 color = max(particle.colorAndFrameMix.xyz, 0.0);
     out.tint = float4(straightTint ? color : color * alpha, alpha);
-    out.cutoutTint = float4(color, particle.rotationAndAlpha.w);
+    // Refraction CUTOUT historically consumes bounded opacity on joined ribbons.
+    float sourceAlpha = clampsRibbonCutout && particle.frame1B.z == 1.0
+        ? alpha : particle.rotationAndAlpha.w;
+    out.sourceTint = float4(color, sourceAlpha);
     out.frameBlend = saturate(particle.colorAndFrameMix.w);
     float3 tangentWorldX;
     float3 tangentWorldY;
@@ -275,6 +278,14 @@ vertex Varyings sceneParticleVert(
     return particleVertex(vertexID, instanceID, quad, instances, uniforms, false);
 }
 
+vertex Varyings sceneParticleRefractVert(
+    uint vertexID [[vertex_id]], uint instanceID [[instance_id]],
+    constant QuadVertex *quad [[buffer(0)]],
+    device const ParticleInstance *instances [[buffer(1)]],
+    constant LayerUniforms &uniforms [[buffer(2)]]) {
+    return particleVertex(vertexID, instanceID, quad, instances, uniforms, false, true);
+}
+
 float4 particleColorSample(
     Varyings in, texture2d<float> texture, sampler colorSampler, float2 uvScale) {
     float4 first = texture.sample(colorSampler, in.uv0 * uvScale);
@@ -291,14 +302,15 @@ fragment float4 sceneParticleFrag(
     sampler colorSampler [[sampler(0)]],
     constant float3 &parameters [[buffer(0)]]) {
     float4 texel = particleColorSample(in, texture, colorSampler, parameters.xy);
+    if (normalizedParticleTarget) {
+        float coverage = saturate(texel.a * in.sourceTint.a);
+        float3 color = min(texel.rgb * in.sourceTint.rgb * parameters.z, float3(1.0));
+        return float4(color * coverage, coverage);
+    }
     float4 result = texel * in.tint;
     // in.tint already includes particle alpha. Apply texture coverage only
     // after filtering/interpolation, retaining authored RGB at zero alpha.
     result.rgb *= texel.a * parameters.z;
-    if (normalizedParticleTarget) {
-        // Apply the straight-color limit before coverage and framebuffer blending.
-        result.rgb = min(result.rgb, float3(result.a));
-    }
     return result;
 }
 
@@ -347,7 +359,7 @@ fragment float4 sceneParticleRefractFrag(
         background = sampledBackground.a > 0.0 ? background / sampledBackground.a : float3(0.0);
     }
 
-    float3 straightTint = in.cutoutTint.rgb;
+    float3 straightTint = in.sourceTint.rgb;
     float3 source;
     if (settings.ambientLighting.w > 0.5) {
         float3 lit = albedo.rgb * straightTint * settings.ambientLighting.rgb;
@@ -360,7 +372,7 @@ fragment float4 sceneParticleRefractFrag(
         return float4(source, 0.0);
     }
     float coverage = settings.cutout.w > 0.5
-        ? smoothstep(settings.cutout.x, settings.cutout.y, albedo.a * in.cutoutTint.a) * settings.cutout.z
+        ? smoothstep(settings.cutout.x, settings.cutout.y, albedo.a * in.sourceTint.a) * settings.cutout.z
         : saturate(albedo.a * in.tint.a);
     return float4(source * coverage, coverage);
 }

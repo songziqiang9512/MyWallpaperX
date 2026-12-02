@@ -297,6 +297,7 @@ class SceneParticleRefractionPixelTests(unittest.TestCase):
             "default-above": [200, 100, 50, 255], "renamedExplicit": [100, 50, 25, 128],
             "ordered-below": [0, 0, 0, 0], "ordered-mid": [50, 25, 13, 64],
             "ordered-above": [100, 50, 25, 128], "rawTwo": [50, 25, 13, 64],
+            "ribbonTwo": [0, 0, 0, 0], "ribbonVisible": [200, 100, 50, 255],
             "la8": [50, 25, 13, 64], "inactive": [30, 15, 8, 38], "zeroOpacity": [0, 0, 0, 0],
         }
         for name, pixel in expected.items():

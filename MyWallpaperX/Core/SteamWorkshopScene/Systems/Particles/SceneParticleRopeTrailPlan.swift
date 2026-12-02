@@ -394,10 +394,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
                 elapsed: elapsed,
                 length: plan.length
             ) : 1
-            let alpha = min(max(
-                track.appearance.alpha * layerAlpha * alphaFade,
-                0
-            ), 1)
+            let alpha = max(track.appearance.alpha * layerAlpha * alphaFade, 0)
             let frame = SceneParticleFrameTransform.identity.verticalTrailSlice(
                 tailPosition: olderU,
                 headPosition: newerU
