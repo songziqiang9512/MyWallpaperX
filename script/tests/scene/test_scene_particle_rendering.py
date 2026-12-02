@@ -546,6 +546,15 @@ class SceneParticleRenderingTests(unittest.TestCase):
             for observed, wanted in zip(pixel, expected, strict=True):
                 self.assertAlmostEqual(observed, wanted, delta=1)
 
+    def test_normalized_particle_coverage_clamps_after_sampling_texture_alpha(self) -> None:
+        expected = [
+            [12, 4, 8, 16], [24, 8, 16, 32], [48, 16, 32, 64],
+            [145, 48, 96, 192], [192, 64, 128, 255], [24, 8, 16, 32],
+        ]
+        for pixel, wanted in zip(self.result["colorContract"]["opacityTransfer"], expected, strict=True):
+            for observed, channel in zip(pixel, wanted, strict=True):
+                self.assertAlmostEqual(observed, channel, delta=1)
+
     def test_in_flight_instance_slots_are_not_reused_until_completion(self) -> None:
         slots = self.result["instanceBufferSlots"]
         self.assertTrue(slots["available"])

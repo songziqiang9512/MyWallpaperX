@@ -733,10 +733,22 @@ extension Harness {
                 particleAlpha: 0.5, blendMode: blend, background: 0.125, overbright: 3,
                 particleColor: SIMD3(1, 0.8, 0.5))
         }
+        rgba[3] = 32
+        colorTexture.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0,
+                             withBytes: &rgba, bytesPerRow: 4)
+        let opacityCases: [(Float, MTLPixelFormat)] = [
+            (0.5, .bgra8Unorm), (1, .bgra8Unorm), (2, .bgra8Unorm),
+            (6, .rgba8Unorm), (10, .bgra8Unorm), (6, .rgba16Float),
+        ]
+        let opacityPixels = opacityCases.map { alpha, format in
+            SceneParticleOffscreenReadbackHarness.centerPixel(texture: colorTexture,
+                particleAlpha: alpha, blendMode: .additive, targetFormat: format)
+        }
         return [
             "rawR8": rawR8, "adaptedR8": adaptedR8,
             "maskTint": maskPixels,
             "colorGain": gains,
+            "opacityTransfer": opacityPixels,
             "rgMipCount": adaptedRG.mipmapLevelCount,
             "rgPixel": SceneParticleOffscreenReadbackHarness.centerPixel(texture: adaptedRG),
             "rgSecondMip": SceneParticleOffscreenReadbackHarness.centerPixel(texture: secondMipView),

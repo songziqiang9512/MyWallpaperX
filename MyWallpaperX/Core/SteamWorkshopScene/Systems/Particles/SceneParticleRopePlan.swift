@@ -213,7 +213,7 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
             size: size,
             rotation: .zero,
             color: simd_max(floatValue((tail.color + head.color) * 0.5), SIMD3(repeating: 0)),
-            alpha: min(max(Float((tail.alpha + head.alpha) * 0.5) * layerAlpha, 0), 1),
+            alpha: max(Float((tail.alpha + head.alpha) * 0.5) * layerAlpha, 0),
             velocity: displacement,
             trailStretch: segmentLength / size,
             trailUVRange: SIMD2(tailUV, headUV),

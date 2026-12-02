@@ -157,8 +157,8 @@
       "bytes": 172229
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 442,
-      "bytes": 86745
+      "lines": 446,
+      "bytes": 88551
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 511,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 64,
-      "bytes": 11028
+      "bytes": 11136
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,20 +634,20 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "8a21e22ab6658568609384103df27604fdf8fec785f4424f301c41fcf4b371a3",
-      "after": "88363182447253098a2d904c836cd4865c4ed21241ceb97903f041be1ffd480a",
+      "before": "ebb04a81abc7b8cbe83c3d411be6ba56a832072bd8e7e906b37ddb6ad3dcb614",
+      "after": "0b0cba8fd841c5254b959e04ad2a9b77b3c506728c79d396521ba7dc39ce7b50",
       "owner": "Scene open breakpoints",
-      "reason": "细化鼠标拖尾未决范围并保留光束淡出实机反例。",
+      "reason": "移出已修正的暗线，记录指针输入和预热候选反例。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
     },
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "bdeddac17146385356cb43f06214f77d754ea6c8f0be05f5b34c6f3202659fee",
-      "after": "fa0ffde10ffcf41557762c01d3b64b6d7caa0dab63addb3eb4db4d0ce0711b4e",
+      "before": "fa0ffde10ffcf41557762c01d3b64b6d7caa0dab63addb3eb4db4d0ce0711b4e",
+      "after": "498786d31279016268a39c85d1997bbfc5ff74989425821ed66d5ac313b157b1",
       "owner": "Scene particle execution",
-      "reason": "记录单位出生尺寸的官版对照及真实拖尾合成。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#particle-birth-size-default"
+      "reason": "记录归一化粒子覆盖顺序、官版色卡和原包合成。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#ordinary-particle-coverage-product"
     },
     {
       "section": "bodies",

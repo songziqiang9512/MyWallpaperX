@@ -129,13 +129,19 @@ final class SceneParticleMetalPipeline {
         }
         let refractFragment = refractionFragment(replacesRGB: false)
         let replaceRefractFragment = refractionFragment(replacesRGB: true)
+        let refractionVertex = refractFragment != nil || replaceRefractFragment != nil
+            ? library.makeFunction(name: "sceneParticleRefractVert") : nil
         let coverageVertex = coverageLibrary?.makeFunction(name: "sceneParticleCoverageVert")
         let coverageFragment = coverageLibrary?.makeFunction(name: "sceneParticleCoverageFrag")
         var states: [SceneParticlePipelineVariant: MTLRenderPipelineState] = [:]
         for variant in variants {
             let usesCoverage = variant.blendMode == .alphaToCoverage
             if usesCoverage && variant.isRefraction { continue }
-            let variantVertex = usesCoverage ? coverageVertex : vertex
+            let variantVertex = if usesCoverage {
+                coverageVertex
+            } else {
+                variant.isRefraction ? refractionVertex : vertex
+            }
             let variantFragment = if usesCoverage {
                 coverageFragment
             } else if variant.isRefraction {

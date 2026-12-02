@@ -96,6 +96,8 @@ extension Harness {
             "renamedExplicit": try refractionPixel(device: device, explicit, ambient: nil, alpha: 0.15),
             "la8": try refractionPixel(device: device, la8, ambient: nil),
             "rawTwo": try refractionPixel(device: device, raw, ambient: nil, alpha: 2),
+            "ribbonTwo": try refractionPixel(device: device, raw, ambient: nil, alpha: 2, ribbon: true),
+            "ribbonVisible": try refractionPixel(device: device, defaults, ambient: nil, alpha: 2, ribbon: true),
             "zeroAlphaNegativeEdges": try refractionPixel(device: device, negative, ambient: nil,
                 alpha: 0, gradient: true),
             "normalHalfAlpha": try refractionPixel(device: device, normal, ambient: nil,
@@ -161,10 +163,12 @@ extension Harness {
                                 ambient: SIMD3<Float>?, hdr: Bool = false, alpha: Float = 1,
                                 tint: SIMD3<Float> = SIMD3(repeating: 1),
                                 mode: SceneParticlePipelineBlendMode = .translucent, gradient: Bool = false,
-                                rejectFirst: SceneParticleRefractionBinding? = nil) throws -> [Int] {
+                                rejectFirst: SceneParticleRefractionBinding? = nil, ribbon: Bool = false) throws -> [Int] {
         let pixels = try drawPixels(device: device, refraction: value, particleAlpha: alpha,
             blendMode: mode, gradientBackground: gradient,
-            instance: .init(position: .zero, size: 2, rotation: .zero, color: tint, alpha: alpha),
+            instance: .init(position: .zero, size: 2, rotation: .zero, color: tint, alpha: alpha,
+                velocity: ribbon ? SIMD3(2, 0, 0) : .zero,
+                trailStretch: ribbon ? 1 : nil, usesTrailDisplacement: ribbon),
             ambient: ambient, hdrEnabled: hdr, rejectFirst: rejectFirst)
         return pixels[(16 * 32 + 16) * 4 ..< (16 * 32 + 16) * 4 + 4].map(Int.init)
     }
