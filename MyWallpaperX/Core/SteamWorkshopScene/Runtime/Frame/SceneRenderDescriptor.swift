@@ -298,7 +298,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 let plainImage = layer.contentKind == "image" && object.materialInstance == nil
                 if plainImage, facts?.scalableStaticColor == true, utilityLayer == nil,
                    puppetMeshPath == nil, object.staticModelPath == nil,
-                   layer.childLayerIDs.isEmpty,
+                   layer.childLayerIDs.isEmpty || (layer.parentID == nil && layer.effects.isEmpty),
                    layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
                    object.shape == nil || object.shape == "quad",
                    layer.parentID == nil || (layer.effects.isEmpty

@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c8693fe3d057de2c8ac829ad2d49dc9ddd762ed3751360dc720690dc500f0785",
+        "sourceSHA256": "edb5a37702cdfd5d35705660807be2093eb2c2740b2dd9664d5f38ef85a4b000",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
+        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7c09f3d3d96a5eeb9401419de1bd32425242a7638a0e66b37261a1f8491549e6",
+        "sourceSHA256": "bad8baebb6a3a16b029c56e5274a74ac63b0b5a93ac39f2656c8dcfaff9ec560",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
+        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "44e60110c53a65859817bdb13da2bcd843195b0d0f9ffd406fd1393a914f97ae",
+        "sourceSHA256": "eb2b0839bec64d5b87d1d577667d5ca6c127ddad0f6880040ff347418368fd77",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
+        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "075bf4789eaf44fb3c6099556f8a6fa8aa1624e4567c8ccfa0b2d463494ff30e",
+        "sourceSHA256": "34857e4adcda38070875e07fb08d842c8e0848084c4d986cf4b291296ff699ac",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
+        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -890,12 +890,12 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cf250579a2d8b7447503ccb07e87acbcd42dd98a2435246eff2abe8480d77993",
+        "sourceSHA256": "5b09dda6d97ba12f62cf0d2436a145b5ede1bca1d62c68d1d87c2d7be46b6c52",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
+        "scope": "核对有子层的普通根图色源、独立子层绘制、同源保原及两部原作运行结果。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

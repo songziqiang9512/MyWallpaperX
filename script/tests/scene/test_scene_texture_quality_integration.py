@@ -340,6 +340,31 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 and row["source"].get("purpose") == "straightAlbedo"}
             self.assertIn(expected, dimensions, (layer, dimensions))
 
+    def test_automatic_mip_draws_ordinary_root_and_respects_child_source_use(self):
+        project = {"title": "Ordinary root texture quality", "type": "scene", "file": "scene.json"}
+        entries = {}
+        sizes = ((2560, 256), (1280, 128))
+        root = image_model(entries, "painted-root", (233, 20, 17), sizes=sizes)
+        child = image_model(entries, "separate-child", (18, 229, 39), sizes=sizes)
+        shared = image_model(entries, "shared-two-draw-source", (24, 40, 227), sizes=sizes)
+        scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+                 "objects": [
+                     {"id": 10, "image": root, "origin": "128 128 0", "size": "38 6"},
+                     {"id": 11, "parent": 10, "image": child, "origin": "0 0 0", "size": "11 6"},
+                     {"id": 20, "image": shared, "origin": "176 177 0", "size": "37 6"},
+                     {"id": 21, "parent": 20, "image": shared, "origin": "13 0 0", "size": "12 6"},
+                 ]}
+        entries["scene.json"] = json.dumps(scene).encode()
+        rows, picture, _ = self.run_sample(project, entries, mode="auto")
+        draws = {row["layerID"]: row["source"]["width"] for row in rows
+                 if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                 and row.get("layerID") in (10, 11, 20, 21)}
+        self.assertEqual(draws, {10: 1280, 11: 2560, 20: 2560, 21: 2560})
+        with Image.open(picture) as opened:
+            red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
+        self.assertGreater(green, 170, (red, green, blue))
+        self.assertLess(max(red, blue), 70, (red, green, blue))
+
     def test_transform_children_choose_mip_by_composed_projection(self):
         project = {"title": "Transform child texture quality", "type": "scene", "file": "scene.json"}
         entries = {}

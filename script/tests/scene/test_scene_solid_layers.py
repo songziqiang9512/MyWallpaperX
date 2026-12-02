@@ -99,6 +99,12 @@ SCENE_FIXTURE = {
          "effects": [{"file": "effects/example/effect.json"}]},
         {"id": 956, "name": "Pivot under rendered layer", "parent": 10},
         {"id": 957, "image": "models/user/photo.json", "parent": 956},
+        {"id": 962, "image": "models/user/photo.json"},
+        {"id": 963, "image": "models/user/photo.json", "parent": 962},
+        {"id": 964, "image": "models/user/photo.json", "effects": [
+            {"file": "effects/example/effect.json"},
+        ]},
+        {"id": 965, "image": "models/user/photo.json", "parent": 964},
         {"id": 958, "name": "Missing parent pivot", "parent": 100000},
         {"id": 959, "image": "models/user/photo.json", "parent": 958},
         {"id": 960, "name": "Effect pivot", "effects": [{"file": "effects/example/effect.json"}]},
@@ -586,7 +592,10 @@ enum Harness {
             "soundRenderable": layers[901]?.isImageRenderable ?? true,
             "bloomProfiles": bloomProfiles,
             "mipColorChildIDs": descriptor.layers.filter {
-                $0.id >= 950 && $0.scalableStaticColorSource == true
+                $0.id >= 950 && $0.parentID != nil && $0.scalableStaticColorSource == true
+            }.map(\.id),
+            "mipColorRootIDs": descriptor.layers.filter {
+                $0.id >= 950 && $0.parentID == nil && $0.scalableStaticColorSource == true
             }.map(\.id),
             "solidSourceInputs": solidSourceInputs,
             "staticWorldSpaceTRS": staticWorldSpaceTRS,
@@ -751,6 +760,9 @@ class SceneSolidLayerTests(unittest.TestCase):
 
     def test_hdr_bloom_document_descriptor_and_codable_preserve_profile(self):
         self.assertTrue(self.result["bloomProfiles"])
+
+    def test_mip_color_allows_ordinary_root_with_children_without_admitting_effect_roots(self):
+        self.assertEqual(self.result["mipColorRootIDs"], [962])
 
     def test_mip_color_uses_only_effect_free_children_of_transform_containers(self):
         self.assertEqual(self.result["mipColorChildIDs"], [952])
