@@ -3,12 +3,14 @@ import AppKit
 enum SettingsPanelLayout {
     static let windowSize = NSSize(width: 648, height: 664)
     static let minimumSize = NSSize(width: 600, height: 480)
-    static let sidebarWidth: CGFloat = 184
-    static let pageInset: CGFloat = 12
+    static let sidebarWidth: CGFloat = 138
+    static let pageInset: CGFloat = 20
+    static let topInset: CGFloat = 12
     static let bottomInset: CGFloat = 20
-    static let groupSpacing: CGFloat = 16
+    static let groupSpacing: CGFloat = 10
     static let controlSpacing: CGFloat = 6
-    static let subordinateInset: CGFloat = 38
+    static let rowInset: CGFloat = 10
+    static let subordinateInset: CGFloat = 24
 }
 
 final class SettingsToggle: NSSwitch {
@@ -35,9 +37,12 @@ final class SettingsFormView: NSStackView {
 
     func addSection(_ title: String) {
         card = nil
-        let heading = Self.heading(title, size: 14, color: .secondaryLabelColor)
-        addArrangedSubview(heading)
-        setCustomSpacing(12, after: heading)
+        if let previous = arrangedSubviews.last { setCustomSpacing(24, after: previous) }
+        let heading = NSTextField(labelWithString: title)
+        heading.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
+        let headingRow = Self.controls([heading], indent: SettingsPanelLayout.rowInset)
+        addArrangedSubview(headingRow)
+        setCustomSpacing(8, after: headingRow)
     }
 
     @discardableResult
@@ -101,21 +106,22 @@ final class SettingsFormView: NSStackView {
         return container
     }
 
+    static func stylePopup(_ popup: NSPopUpButton) {
+        popup.isBordered = false
+        popup.alignment = .right
+        popup.lineBreakMode = .byTruncatingTail
+        (popup.cell as? NSPopUpButtonCell)?.arrowPosition = .arrowAtCenter
+    }
+
     static func detail(_ text: String) -> NSView {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
         let detail = controls([label])
-        detail.edgeInsets = NSEdgeInsets(top: 0, left: 36, bottom: 10, right: 10)
-        label.widthAnchor.constraint(equalTo: detail.widthAnchor, constant: -46).isActive = true
+        let inset = SettingsPanelLayout.rowInset
+        detail.edgeInsets = NSEdgeInsets(top: 0, left: inset, bottom: 8, right: inset)
+        label.widthAnchor.constraint(equalTo: detail.widthAnchor, constant: -2 * inset).isActive = true
         return detail
-    }
-
-    private static func heading(_ text: String, size: CGFloat, color: NSColor) -> NSView {
-        let label = NSTextField(labelWithString: text)
-        label.font = .systemFont(ofSize: size, weight: .bold)
-        label.textColor = color
-        return controls([label], horizontal: true, indent: 8)
     }
 }
 
@@ -127,6 +133,7 @@ private final class SettingsCard: NSBox {
         boxType = .custom
         titlePosition = .noTitle
         cornerRadius = 12
+        borderWidth = 0
         contentViewMargins = .zero
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -160,8 +167,8 @@ private final class SettingsCard: NSBox {
         else { stack.addArrangedSubview(container) }
         NSLayoutConstraint.activate([
             container.widthAnchor.constraint(equalTo: stack.widthAnchor),
-            divider.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 36),
-            divider.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            divider.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: SettingsPanelLayout.rowInset),
+            divider.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -SettingsPanelLayout.rowInset),
             divider.topAnchor.constraint(equalTo: container.topAnchor),
             divider.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             divider.heightAnchor.constraint(equalToConstant: 1)
@@ -170,8 +177,7 @@ private final class SettingsCard: NSBox {
 
     private func updateColors() {
         let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        fillColor = dark ? .underPageBackgroundColor : .black.withAlphaComponent(0.02)
-        borderColor = dark ? .separatorColor : .black.withAlphaComponent(0.05)
+        fillColor = dark ? .white.withAlphaComponent(0.035) : .controlBackgroundColor
     }
 }
 
@@ -182,17 +188,19 @@ private final class SettingsCardRow: NSView {
         label.font = .systemFont(ofSize: NSFont.systemFontSize)
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         control.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
-        if let toggle = control as? SettingsToggle { toggle.controlSize = .mini }
-        if let popup = control as? NSPopUpButton {
-            popup.cell?.lineBreakMode = .byTruncatingTail
-            popup.widthAnchor.constraint(lessThanOrEqualToConstant: 220).isActive = true
-        }
+        if let toggle = control as? NSSwitch { toggle.controlSize = .mini }
         for child in [label, control] {
             child.translatesAutoresizingMaskIntoConstraints = false
             addSubview(child)
         }
-        let padding: CGFloat = compact ? 6 : 12
-        let labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: compact ? 6 : 36)
+        if let popup = control as? NSPopUpButton {
+            SettingsFormView.stylePopup(popup)
+            popup.setAccessibilityLabel(title)
+            popup.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.56).isActive = true
+        }
+        let padding: CGFloat = compact ? 5 : 9
+        let inset = SettingsPanelLayout.rowInset
+        let labelLeading = label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset)
         if let symbol, let artwork = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
             let image = NSImageView(image: artwork)
             image.contentTintColor = .secondaryLabelColor
@@ -201,21 +209,22 @@ private final class SettingsCardRow: NSView {
             image.translatesAutoresizingMaskIntoConstraints = false
             addSubview(image)
             NSLayoutConstraint.activate([
-                image.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+                image.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
                 image.centerYAnchor.constraint(equalTo: label.centerYAnchor),
-                image.widthAnchor.constraint(equalToConstant: 24),
+                image.widthAnchor.constraint(equalToConstant: 16),
                 image.heightAnchor.constraint(equalToConstant: 20)
             ])
+            labelLeading.constant += 24
         }
         NSLayoutConstraint.activate([
             labelLeading,
             label.trailingAnchor.constraint(lessThanOrEqualTo: control.leadingAnchor, constant: -8),
             label.centerYAnchor.constraint(equalTo: centerYAnchor),
             label.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: padding),
-            control.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            control.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
             control.centerYAnchor.constraint(equalTo: centerYAnchor),
-            control.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: compact ? 4 : 7),
-            heightAnchor.constraint(greaterThanOrEqualToConstant: compact ? 30 : 39)
+            control.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: compact ? 4 : 6),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: compact ? 28 : 37)
         ])
     }
 

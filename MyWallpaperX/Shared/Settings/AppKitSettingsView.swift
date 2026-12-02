@@ -293,7 +293,7 @@ final class AppKitSettingsContainerView: NSView {
         let form = activeForm
         contentContainer.addSubview(form)
         NSLayoutConstraint.activate([
-            form.topAnchor.constraint(equalTo: contentContainer.topAnchor),
+            form.topAnchor.constraint(equalTo: contentContainer.topAnchor, constant: SettingsPanelLayout.topInset),
             form.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor, constant: SettingsPanelLayout.pageInset),
             form.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor, constant: -SettingsPanelLayout.pageInset)
         ])
@@ -302,14 +302,6 @@ final class AppKitSettingsContainerView: NSView {
     private func scrollToTop() {
         scrollView.contentView.scroll(to: NSPoint(x: 0, y: -scrollView.contentInsets.top))
         scrollView.reflectScrolledClipView(scrollView.contentView)
-        updateTitlebar()
-    }
-
-    @objc private func updateTitlebar() {
-        let transparent = scrollView.contentView.bounds.minY <= -scrollView.contentInsets.top
-        if let window, window.titlebarAppearsTransparent != transparent {
-            window.titlebarAppearsTransparent = transparent
-        }
     }
 
     private func setupLayout() {
@@ -324,10 +316,6 @@ final class AppKitSettingsContainerView: NSView {
         contentContainer.frame.size.width = SettingsPanelLayout.windowSize.width - SettingsPanelLayout.sidebarWidth
         scrollView.documentView = contentContainer
         addSubview(scrollView)
-        let clip = scrollView.contentView
-        clip.postsBoundsChangedNotifications = true
-        NotificationCenter.default.addObserver(self, selector: #selector(updateTitlebar),
-            name: NSView.boundsDidChangeNotification, object: clip)
         NSLayoutConstraint.activate([
             scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -345,7 +333,7 @@ final class AppKitSettingsContainerView: NSView {
     func preferredFormHeight(at width: CGFloat) -> CGFloat {
         if contentContainer.frame.width != width { contentContainer.frame.size.width = width }
         contentContainer.layoutSubtreeIfNeeded()
-        return activeForm.fittingSize.height + SettingsPanelLayout.bottomInset
+        return SettingsPanelLayout.topInset + activeForm.fittingSize.height + SettingsPanelLayout.bottomInset
     }
 
     func updateDocumentFrame() {

@@ -6,7 +6,7 @@
   "bodies": {
     "docs/architecture/appkit-migration.md": {
       "lines": 227,
-      "bytes": 29189
+      "bytes": 28805
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,

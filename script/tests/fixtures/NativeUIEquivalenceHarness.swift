@@ -199,9 +199,12 @@ import QuartzCore
             let toggle = SettingsToggle()
             toggle.title = "条件选项"
             let button = NSButton(title: "配置…", target: nil, action: nil)
+            let popup = NSPopUpButton()
+            popup.addItems(withTitles: ["自定", "Lange Einstellung mit einem ausführlichen Namen"])
             let detail = SettingsFormView.detail("选项的说明")
             settings.addGroup("启动时", controls: [toggle, detail], symbol: "macwindow")
             settings.addGroup("屏幕保护程序", controls: [button], symbol: "display")
+            settings.addGroup("画面质量", controls: [popup])
             root.addSubview(settings)
             let settingsWidth = settings.widthAnchor.constraint(equalToConstant: 320)
             NSLayoutConstraint.activate([settingsWidth, settings.topAnchor.constraint(equalTo: root.topAnchor),
@@ -210,6 +213,8 @@ import QuartzCore
             pump()
             func rightEdge(_ view: NSView) -> CGFloat { view.convert(view.bounds, to: settings).maxX }
             checks["settings-controls-right-aligned-\(dark)"] = abs(rightEdge(toggle) - rightEdge(button)) < 2
+                && abs(rightEdge(popup) - rightEdge(button)) < 2
+                && !popup.isBordered && popup.alignment == .right && popup.numberOfItems == 2
                 && rightEdge(toggle) > 300 && toggle.controlSize == .mini
             image("\(dark ? "dark" : "light")-settings", settings)
             let rowPoint = toggle.convert(NSPoint(x: toggle.bounds.midX, y: toggle.bounds.midY), to: settings.superview)
@@ -224,8 +229,9 @@ import QuartzCore
                 checks["settings-transition-\(dark)-\(step)"] = settings.bounds.width == settingsWidth.constant
                     && abs(rightEdge(toggle) - rightEdge(button)) < 2
                 let card = settings.arrangedSubviews.compactMap { $0 as? NSBox }.first
-                let expectedFill = appearance == .darkAqua ? NSColor.underPageBackgroundColor : .black.withAlphaComponent(0.02)
-                checks["settings-card-appearance-\(dark)-\(step)"] = card?.cornerRadius == 12 && card?.fillColor == expectedFill
+                let expectedFill = appearance == .darkAqua ? NSColor.white.withAlphaComponent(0.035) : .controlBackgroundColor
+                checks["settings-card-appearance-\(dark)-\(step)"] = card?.cornerRadius == 12
+                    && card?.borderWidth == 0 && card?.fillColor == expectedFill
                 facts["settings-transition-\(dark)-\(step)-frames"] = [settings, toggle, button].map {
                     [$0.frame.minX, $0.frame.minY, $0.frame.width, $0.frame.height]
                 }
@@ -253,8 +259,10 @@ import QuartzCore
                 root.layoutSubtreeIfNeeded()
                 pump()
                 let cards = maintenance.arrangedSubviews.compactMap { $0 as? NSBox }
+                let ordered = cards.sorted { $0.frame.minY < $1.frame.minY }
                 checks["settings-separated-cards-\(dark)-\(width)"] = cards.count == 2
-                    && cards.allSatisfy { $0.frame.width == width } && maintenance.spacing == 16
+                    && cards.allSatisfy { $0.frame.width == width }
+                    && (8...12).contains(ordered[1].frame.minY - ordered[0].frame.maxY)
                 checks["settings-card-decoration-accessibility-\(dark)"] = cards.allSatisfy { $0.titlePosition == .noTitle }
                 image("settings-untitled-\(dark)-\(width)", maintenance)
             }

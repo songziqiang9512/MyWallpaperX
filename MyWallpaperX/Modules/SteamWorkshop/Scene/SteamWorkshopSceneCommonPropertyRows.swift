@@ -153,7 +153,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
             slider = WorkshopPropertySlider(value: Double(range.lowerBound), minValue: Double(range.lowerBound),
                 maxValue: Double(range.upperBound), target: target, action: action)
             self.displaysPercentage = displaysPercentage
-            super.init(style: .choice)
+            super.init(style: .inlineSlider)
             self.title.stringValue = title
             slider.setAccessibilityLabel(title)
             addSlider(slider, summary: summary)

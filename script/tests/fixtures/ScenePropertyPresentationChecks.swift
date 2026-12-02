@@ -8,7 +8,8 @@
         precondition(WorkshopPropertyDisplayResolver.plainText("<img src='https://invalid.example/a.png'>") == nil)
         precondition(WorkshopPropertyDisplayResolver.plainText("1 < 3 > 2") == "1 < 3 > 2")
         let catalog = SceneUserPropertyDefinitionParser().parse(properties: [
-            "rate": ["type": "slider", "text": rawTitle, "value": 1, "min": 0, "max": 2, "order": 0],
+            "rate": ["type": "slider", "text": rawTitle, "value": -1234567.123456, "min": -2000000, "max": 2,
+                "precision": 6, "order": 0],
             "toggle": ["type": "bool", "text": "作者提供的较长开关名称和中文说明", "value": true, "order": 1],
             "mode": ["type": "combo", "text": rawTitle, "value": "raw-value", "order": 2,
                 "options": [["label": String(repeating: "较长的中文选项", count: 8), "value": "raw-value"]]],
@@ -16,7 +17,9 @@
             "authorNote": ["text": rawTitle, "value": "retained", "order": 4],
             "decoration": ["type": "text", "text": "", "order": 5],
             "explicitMissing": ["type": "", "text": "显式空类型", "value": "old", "order": 6],
-            "unknown": ["type": "futureType", "text": "作者未知控件", "value": "raw", "order": 7]
+            "unknown": ["type": "futureType", "text": "作者未知控件", "value": "raw", "order": 7],
+            "shortMode": ["type": "combo", "text": "主题", "value": "1", "order": 8,
+                "options": [["label": "1", "value": "1"], ["label": "2", "value": "2"]]]
         ])
         precondition(catalog.definitions.first { $0.key == "authorNote" }?.kind == .text)
         precondition(catalog.definitions.first { $0.key == "explicitMissing" }?.kind == .unsupported)
@@ -67,8 +70,8 @@
                 precondition(scroll.contentView.bounds.origin.y > previousOrigin, "wheel scrolling must work without a visible scrollbar")
                 precondition(scroll.verticalScroller?.isHidden == true, "Scene wheel must not reveal a scrollbar")
             }
-            precondition(list.numberOfItems(inSection: 0) == 7, "empty authored decoration must not become an identifier row")
-            for row in 0..<7 {
+            precondition(list.numberOfItems(inSection: 0) == 8, "empty authored decoration must not become an identifier row")
+            for row in 0..<8 {
                 list.scrollToItems(at: [IndexPath(item: row, section: 0)], scrollPosition: .top)
                 list.layoutSubtreeIfNeeded(); editor.layoutSubtreeIfNeeded(); window.displayIfNeeded()
                 let cell = list.item(at: IndexPath(item: row, section: 0))!.view
@@ -87,11 +90,26 @@
                     precondition(controls.allSatisfy { $0.convert($0.bounds, to: cell).maxY <= titleRect.minY - 6 },
                         "complex controls must sit below the full-width author label")
                 }
+                if row == 0 {
+                    let slider = descendants(cell, NSSlider.self).first!
+                    let number = descendants(cell, WallpaperFormTextField.self).first!
+                    precondition(number.superview?.bounds.width == 64 && slider.bounds.width >= cell.bounds.width - 84,
+                        "a long number must leave the width of the row available to the slider")
+                    precondition(number.stringValue.count > 10 && number.cell?.isScrollable == true,
+                        "the compact field retains the full number for native editing")
+                }
                 if row == 2 {
                     let popup = descendants(cell, NSPopUpButton.self).first!
                     let frame = popup.convert(popup.bounds, to: cell)
                     precondition(abs(frame.midY - title.convert(title.bounds, to: cell).midY) < 1,
                         "choice must stay beside its full multiline title")
+                    precondition(frame.width <= 144 && popup.itemTitle(at: 0).count > 20,
+                        "the popup is limited while the full menu title remains available")
+                }
+                if row == 7 {
+                    let popup = descendants(cell, NSPopUpButton.self).first!
+                    precondition(popup.bounds.width < 80 && popup.itemTitles == ["1", "2"],
+                        "a short menu must keep its native compact width")
                 }
             }
             window.contentView = nil; window.close()
