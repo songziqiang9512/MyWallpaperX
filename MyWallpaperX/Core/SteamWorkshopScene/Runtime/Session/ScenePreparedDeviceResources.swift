@@ -208,12 +208,12 @@ final class ScenePreparedBaseImageResources {
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
-                let rgbaLimit = ordinaryColorMipLongEdge.flatMap { limit in
-                    Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs, highPerformance: true) ? limit : nil
-                }
+                let selectsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil)
+                    && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
+                        highPerformance: ordinaryColorMipLongEdge != nil)
                 let preparedTex = try textureLoader.prepareTexSource(from: url,
-                    colorMipPreparation: .init(nativeBC: preparesNativeBC && layer.scalableStaticColorSource == true,
-                        rgbaLongEdge: rgbaLimit), checkCancellation: cancellationCheck)
+                    colorMipPreparation: .init(nativeBC: preparesNativeBC && selectsMip,
+                        rgbaLongEdge: selectsMip ? ordinaryColorMipLongEdge : nil), checkCancellation: cancellationCheck)
                 let direct = try textureLoader.prepareDirectImageSource(from: url, checkCancellation: cancellationCheck)
                 guard let source = preparedTex?.source ?? direct?.source else { continue }
                 let container = preparedTex?.container

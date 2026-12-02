@@ -119,7 +119,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         sizes = ((4096, 16), (2048, 8), (1024, 4))
         exact = {"id": 204, "parent": 200, "origin": "100 100 0", "size": "12 160"}
         exact_healthy = {"id": 205, "parent": 200, "origin": "200 100 0", "size": "12 160"}
-        group = {"id": 200, "group": True, "origin": "0 0 0"}
+        group = {"id": 200, "shape": "quad", "size": "1 1", "origin": "0 0 0"}
         for layer, name, corrupt, x in (
             (201, "unused-corrupt-level", 0, 50),
             (202, "consumed-corrupt-level", 1, 150),
@@ -333,6 +333,33 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 if row.get("layerID") == layer and row.get("source")
                 and row["source"].get("purpose") == "straightAlbedo"}
             self.assertIn(expected, dimensions, (layer, dimensions))
+
+    def test_transform_child_uses_performance_mip_but_preserves_auto_projection(self):
+        project = {"title": "Transform child texture quality", "type": "scene", "file": "scene.json"}
+        entries = {}
+        sizes = ((2560, 128), (1280, 64))
+        child = image_model(entries, "renamed-child", (235, 25, 15), sizes=sizes)
+        direct = image_model(entries, "direct-control", (15, 225, 45), sizes=sizes)
+        scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+                 "objects": [
+                     {"id": 20, "origin": "128 128 0", "angles": "0 0 31", "scale": "1.5 0.8 1"},
+                     {"id": 21, "parent": 20, "image": child, "origin": "0 0 0", "size": "30 8"},
+                     {"id": 22, "image": direct, "origin": "64 64 0", "size": "30 4"},
+                 ]}
+        entries["scene.json"] = json.dumps(scene).encode()
+        for mode, expected in (("quality", {21: 2560, 22: 2560}),
+                               ("performance", {21: 1280, 22: 1280}),
+                               ("auto", {21: 2560, 22: 1280})):
+            with self.subTest(mode=mode):
+                rows, picture, _ = self.run_sample(project, entries, mode=mode)
+                draws = {row["layerID"]: row["source"]["width"] for row in rows
+                         if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                         and row.get("layerID") in expected}
+                self.assertEqual(draws, expected)
+                with Image.open(picture) as opened:
+                    red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
+                self.assertGreater(red, 170, (red, green, blue))
+                self.assertLess(max(green, blue), 70, (red, green, blue))
 
     def test_prepared_model_default_keeps_script_size_and_shares_selected_texture(self):
         project = {"title": "Owned texture quality alias", "type": "scene", "file": "scene.json"}

@@ -90,6 +90,19 @@ SCENE_FIXTURE = {
         "cameraparallaxmouseinfluence": 1,
     },
     "objects": [
+        {"id": 950, "name": "Pivot", "scale": "2 0.5 1"},
+        {"id": 951, "name": "Independent pivot", "angles": "0 0 31", "parent": 950},
+        {"id": 952, "image": "models/user/photo.json", "parent": 951},
+        {"id": 953, "image": "models/user/photo.json", "parent": 10},
+        {"id": 954, "image": "models/user/photo.json", "parent": 950, "attachment": "pin"},
+        {"id": 955, "image": "models/user/photo.json", "parent": 950,
+         "effects": [{"file": "effects/example/effect.json"}]},
+        {"id": 956, "name": "Pivot under rendered layer", "parent": 10},
+        {"id": 957, "image": "models/user/photo.json", "parent": 956},
+        {"id": 958, "name": "Missing parent pivot", "parent": 100000},
+        {"id": 959, "image": "models/user/photo.json", "parent": 958},
+        {"id": 960, "name": "Effect pivot", "effects": [{"file": "effects/example/effect.json"}]},
+        {"id": 961, "image": "models/user/photo.json", "parent": 960},
         {"id": 901, "name": "Sound", "sound": ["sounds/a.mp3"], "playbackmode": "loop", "startsilent": True, "volume": 1},
         {
             "id": 10,
@@ -414,7 +427,7 @@ enum Harness {
                 ),
                 .init(
                     relativePath: "models/user/photo.json",
-                    materialPath: nil,
+                    materialPath: "materials/user/photo.json",
                     autosize: nil,
                     isSolidLayer: false,
                     declaredSizeWH: [4000, 3000],
@@ -423,16 +436,22 @@ enum Harness {
                     puppetAttachments: []
                 ),
             ],
-            materials: [],
+            materials: [.init(relativePath: "materials/user/photo.json", shaderPathIndependentSHA256: "",
+                passes: [.init(shader: "genericimage2", textures: ["user/photo"], textureSlots: ["user/photo"],
+                    userTextureInputs: [], combos: ["VERSION": 2], constantShaderValues: [:],
+                    userShaderValues: [:], blending: "translucent", depthTest: "disabled",
+                    depthWrite: "disabled", cullMode: "nocull", alphaWriting: nil)])],
             effectDefinitions: [],
-            shaderContracts: []
+            shaderContracts: [.init(identity: "genericimage2", sourceKind: .hostBuiltin,
+                stages: [], diagnostics: [], canonicalSHA256: "")]
         )
         let resourceReferences = SceneResourceReferenceIndex(
             missingReferences: [], builtInReferenceCount: 3,
             runtimeProvidedReferenceCount: 0
         )
         let capabilityProfile = SceneCapabilityProfile(firstStageRendererGaps: [])
-        let duplicateIdentityError: String
+        var duplicateIDs: [Int] = []
+        var duplicateIdentityPath = ""
         var duplicateDescriptorReached = false
         do {
             let duplicateDocument = try SceneDocumentLoader().load(from: duplicateSceneURL)
@@ -444,9 +463,9 @@ enum Harness {
                 capabilityProfile: capabilityProfile
             )
             duplicateDescriptorReached = true
-            duplicateIdentityError = ""
-        } catch {
-            duplicateIdentityError = error.localizedDescription
+        } catch let SceneDocumentLoader.LoadError.duplicateObjectIDs(path, ids) {
+            duplicateIDs = ids
+            duplicateIdentityPath = path
         }
         guard let descriptor = SceneRenderDescriptorBuilder().build(
             project: project,
@@ -566,6 +585,9 @@ enum Harness {
             "soundKind": layers[901]?.contentKind ?? "",
             "soundRenderable": layers[901]?.isImageRenderable ?? true,
             "bloomProfiles": bloomProfiles,
+            "mipColorChildIDs": descriptor.layers.filter {
+                $0.id >= 950 && $0.scalableStaticColorSource == true
+            }.map(\.id),
             "solidSourceInputs": solidSourceInputs,
             "staticWorldSpaceTRS": staticWorldSpaceTRS,
             "cameraParallaxEnabled": descriptor.camera.parallaxEnabled,
@@ -633,7 +655,8 @@ enum Harness {
             "uniformTint": [uniform.tint.x, uniform.tint.y, uniform.tint.z, uniform.tint.w],
             "textureSize": [solidTexture.width, solidTexture.height],
             "texturePixel": pixel,
-            "duplicateIdentityError": duplicateIdentityError,
+            "duplicateIDs": duplicateIDs,
+            "duplicateIdentityPath": duplicateIdentityPath,
             "duplicateDescriptorReached": duplicateDescriptorReached,
         ]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
@@ -653,6 +676,10 @@ enum Harness {
 HARNESS_SOURCE = HARNESS_SOURCE.replace("__ASSET_CATALOG_DECLARATION__", swift_declaration(
     (SOURCE_ROOT / "Resources/Assets/SceneAssetCatalog.swift").read_text(encoding="utf-8"),
     "struct SceneAssetCatalog {"))
+HARNESS_SOURCE += "\n" + swift_declaration(
+    (SOURCE_ROOT / "Systems/Properties/SceneUserPropertyBindings.swift").read_text(encoding="utf-8"),
+    "nonisolated enum SceneUserPropertyBindingTarget:")
+
 
 
 class SceneSolidLayerTests(unittest.TestCase):
@@ -725,6 +752,9 @@ class SceneSolidLayerTests(unittest.TestCase):
     def test_hdr_bloom_document_descriptor_and_codable_preserve_profile(self):
         self.assertTrue(self.result["bloomProfiles"])
 
+    def test_mip_color_uses_only_effect_free_children_of_transform_containers(self):
+        self.assertEqual(self.result["mipColorChildIDs"], [952])
+
     def test_world_space_gate_admits_value_scripts_and_rejects_transform_writers(self) -> None:
         eligible = self.result["worldSpaceFrameLayerIDs"]
         # A visibility value script is not a transform writer: the chain stays
@@ -778,9 +808,8 @@ class SceneSolidLayerTests(unittest.TestCase):
         )
 
     def test_duplicate_object_ids_fail_before_descriptor_construction(self) -> None:
-        error = self.result["duplicateIdentityError"]
-        self.assertIn("重复对象 ID（10, 20）", error)
-        self.assertIn("duplicate-scene.json", error)
+        self.assertEqual(self.result["duplicateIDs"], [10, 20])
+        self.assertEqual(Path(self.result["duplicateIdentityPath"]).name, "duplicate-scene.json")
         self.assertFalse(self.result["duplicateDescriptorReached"])
 
     def test_plain_wrapped_and_missing_colors_resolve_to_rgb(self) -> None:

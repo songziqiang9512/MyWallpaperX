@@ -298,9 +298,11 @@ nonisolated struct SceneRenderDescriptorBuilder {
                 let plainImage = layer.contentKind == "image" && object.materialInstance == nil
                 if plainImage, facts?.scalableStaticColor == true, utilityLayer == nil,
                    puppetMeshPath == nil, object.staticModelPath == nil,
-                   layer.parentID == nil, layer.childLayerIDs.isEmpty,
+                   layer.childLayerIDs.isEmpty,
                    layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
-                   object.shape == nil || object.shape == "quad" {
+                   object.shape == nil || object.shape == "quad",
+                   layer.parentID == nil || (layer.effects.isEmpty
+                       && hasOnlyTransformAncestors(object, objectsByID: objectsByID, solidModelPaths: solidModelPaths)) {
                     layer.scalableStaticColorSource = true
                 }
                 let acceptsMaterialState: Bool
@@ -582,6 +584,22 @@ nonisolated struct SceneRenderDescriptorBuilder {
         }
         return .init(kind: .composition, copyBackground: true, passthrough: false,
                      framebufferSource: .init(materialPath: materialPath))
+    }
+
+    nonisolated private func hasOnlyTransformAncestors(
+        _ object: SceneDocument.SceneObject,
+        objectsByID: [Int: SceneDocument.SceneObject],
+        solidModelPaths: Set<String>
+    ) -> Bool {
+        var child = object
+        var visited: Set<Int> = [child.id]
+        while let parentID = child.parentID {
+            guard child.attachmentName == nil, visited.insert(parentID).inserted,
+                  let parent = objectsByID[parentID], parent.effects.isEmpty,
+                  contentKind(for: parent, solidModelPaths: solidModelPaths) == "container" else { return false }
+            child = parent
+        }
+        return true
     }
 
     nonisolated private func contentKind(

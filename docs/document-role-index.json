@@ -144,7 +144,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "af7a5e1bea298bd7d94de50da9cd3a464e7b7adb9bb659633618a2502be42388",
+        "sourceSHA256": "d7607f2daff14ed7b331301ee96ae8b0f8bb56c3bed0935a21e0a89e17928af9",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
@@ -192,7 +192,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "926d2fff65d90ae24d3522e074c1069df00b9b1453eab7e549a608f44ed98040",
+        "sourceSHA256": "7c3f6fcdeb163f6ac3d76d1f74dc77cd36424526826d077625cecc8633404d13",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
@@ -378,7 +378,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6c6e8e443871ab64e8732bb88c834889227d3fb17c8e735da2e47cb6245a418f",
+        "sourceSHA256": "9aadc234dfa42a2776ae5fabecb75a6361aec19ce287f81ae109de4aecaebf27",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
@@ -392,7 +392,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ee67977d03e6248d5451f5cff1ac4aedf45db4b5cbd57464d7ecc5d262916698",
+        "sourceSHA256": "f68b674f2ac1b3dbf459de6b81bc2e41623fa3f948da96be9d61ccb9786565e8",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
@@ -893,7 +893,7 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5f941aa2144c2986bfaba5c77771b199825ea57ad21475ab8c6cc6bb278c1370",
+        "sourceSHA256": "e034d1a6a63ef4c1126ed535c6eeaf884d0bdb636f38c77bac9fcf9184f1ab52",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对普通清屏 MSAA 首段、单一根目标、可选编码器退档及原作证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"

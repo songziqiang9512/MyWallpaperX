@@ -39,6 +39,7 @@ extension ScenePreparedBaseImageResources {
     ) -> Bool {
         let blend = layer.colorBlendMode ?? 0
         return layer.scalableStaticColorSource == true && !exactLayers.contains(layer.id)
+            && (highPerformance || layer.parentID == nil)
             && (blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty))
     }
 
