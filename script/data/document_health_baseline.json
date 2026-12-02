@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 221657
+      "bytes": 222254
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 208179
+      "bytes": 208965
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -688,20 +688,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "0c5313fecf3e112f03f53dde1d5a4454f4f1de3bbf4ceb5afe47649cfdec3d20",
-      "after": "bccb1afceaf2eb83e6cd4ee19655316b065e923b3f2bf62031b4a4a3e29570d7",
+      "before": "bccb1afceaf2eb83e6cd4ee19655316b065e923b3f2bf62031b4a4a3e29570d7",
+      "after": "d0d9e176da6c87bcb21320263d51042e2b7754c35b31872b1b554e980768b238",
       "owner": "scene-rendering",
-      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
+      "reason": "同步 HDR 泛光私有层限幅试验的范围和退出依据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-private-tent-range"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "8ef16ca687485f5cb4d3f438991ad599232c3e38255826a8c51e78e0466d311f",
-      "after": "771f1c6be0774c3df2df09319a372e29d89c7548fc39b0ccc570151fa7deb85f",
+      "before": "771f1c6be0774c3df2df09319a372e29d89c7548fc39b0ccc570151fa7deb85f",
+      "after": "5f1dc863c8dad61c2b9fff77c4bee7d5b34d61598355ff5081d6ac9ddea2af3e",
       "owner": "scene-rendering",
-      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
+      "reason": "同步 HDR 泛光私有层限幅试验的范围和退出依据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-private-tent-range"
     },
     {
       "section": "bodies",

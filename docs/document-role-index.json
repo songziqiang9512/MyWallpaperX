@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "be10c4f3ea5b8700f966d4fa2769832f1e624159b6516c43ed54d01fbc80ac30",
+        "sourceSHA256": "5ee54be5b2e04ff22d983edced37ffee814ff55d9059636eef05371358914f18",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
+        "scope": "核对 HDR 私有金字塔的范围证明、局部读回和配对计时退出结论。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8f5ca7e865a55eae6b22011d759aadf9187e95681e3adaf672733f9335453139",
+        "sourceSHA256": "67cd9429ae40669373b48c2a518b24ea22626e86d9e18538ce7262e2a5951a30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
+        "scope": "核对 HDR 私有金字塔的范围证明、局部读回和配对计时退出结论。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
