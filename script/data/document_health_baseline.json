@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 442247
+      "bytes": 443080
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9959
+      "bytes": 9904
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -652,11 +652,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "d1d0378de44502a0bf32578b792f161e94fa2aefdc5e9489606074966a408640",
-      "after": "215440ad44397edf2f47a6a9167031265d9fa55bf48199d77b669fc7fd80bd1b",
+      "before": "215440ad44397edf2f47a6a9167031265d9fa55bf48199d77b669fc7fd80bd1b",
+      "after": "f85231291117b6857ee9b6f5bb19fa39a21a0b22aa9985a4870280e2447dab65",
       "owner": "Scene particles",
-      "reason": "记录普通加色 Sprite 的画布私有写入规则及实际输出。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#canvas-additive-sprite-depth"
+      "reason": "记录同源实际音频下倍率读数与剩余左缘差异。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-author-audio-292"
     },
     {
       "section": "bodies",
