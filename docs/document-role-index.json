@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "72422699b05eb60b131ecf6f5874b8938e3bb7d25b43dc8c95fdc0517323c5bc",
+        "sourceSHA256": "2f2a1436fdea2ba5777eee1f8c6cbbaad5b4f79764e37faa45bb56b194966f01",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通几何末段、原种色管线及同一根输出的源码入口。",
-        "limitations": "核职责与导航。运行范围见画质工作卡。"
+        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e952690cf86ce02b89d622915d5acb5ea3bd6f292a3b705346726569996adec1",
+        "sourceSHA256": "9308c27aa96e16b6cba8ca6f1ee1c74ae4ebb9ed6710d626bdf6ff67096ba5a8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核已完成可读颜色后的普通 MSAA 作用域及原深度和根读回。",
-        "limitations": "核职责与导航。运行范围见画质工作卡。"
+        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6a9d04fc9fb1a4fe3411ac96d3a0b20c9162fe97731e5771db38d945b6065963",
+        "sourceSHA256": "b3f89027647411ba9a9dd598eb1e6e91d94fa32bcc06777ca005aa2c43291b6c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核普通尾段的候选范围、实际像素和全尺寸成本验收。",
-        "limitations": "核职责与导航。运行范围见画质工作卡。"
+        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "541a6215848af3f81373218a5a78f88f5e896c105fcbd17de1b4fd7efd439bef",
+        "sourceSHA256": "fd1ef73f67f6a8f1506a4d13da506f91c8d8cbf921ef995ef4fed8765ac185fc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核三部独立原作的末段几何边、原尺寸实呈、池和状态。",
-        "limitations": "核职责与导航。运行范围见画质工作卡。"
+        "scope": "核对纹理保原规格、模型别名职责及现役复跑入口。",
+        "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
     {

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 28891
+      "bytes": 29201
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 39066
+      "bytes": 39289
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 210209
+      "bytes": 209272
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 195917
+      "bytes": 196837
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -688,11 +688,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "3dcb9e7bf2e8b840b09bab472b5a051deca9e08cf6ab530b93507412a2a75949",
-      "after": "ecefb8746e8ba464c46300a7edec9bc8ff539a9a9337d47ac7d352cb75bdbe7c",
-      "owner": "scene-quality",
-      "reason": "落普通二维根 MSAA 末段、同帧交接及真实画面和全尺寸成本证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-color-tail"
+      "before": "ecefb8746e8ba464c46300a7edec9bc8ff539a9a9337d47ac7d352cb75bdbe7c",
+      "after": "7937ab7f521f9c306b5903eb2dd44ef7c3b4e4bc89bc888a0b0e4d87fd4f30b6",
+      "owner": "Scene 画质与资源准备",
+      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
     },
     {
       "section": "bodies",
@@ -733,29 +733,29 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "e30ba45fe13d1f3e8e4f722465dfa21be67806d4b1bcb7958fa8abe47cd1bf19",
-      "after": "af03a850cfa4c700377faba62a946034adc86f7966bf7309973169b6f5338ea2",
-      "owner": "scene-quality",
-      "reason": "落普通二维根 MSAA 末段、同帧交接及真实画面和全尺寸成本证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-color-tail"
+      "before": "af03a850cfa4c700377faba62a946034adc86f7966bf7309973169b6f5338ea2",
+      "after": "1cb429faf3d6e4210edf299ad8022c7bbc0dc02a30063a05d2b666424746b4ac",
+      "owner": "Scene 画质与资源准备",
+      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "515ad42f9efe9306421953111f60bb3c26d812d8257def9235e04b686315bf5c",
-      "after": "0159523616c61b258d06a9847e1697b3a271022b56e072a8674a66ac72b320c1",
-      "owner": "scene-quality",
-      "reason": "落普通二维根 MSAA 末段、同帧交接及真实画面和全尺寸成本证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-color-tail"
+      "before": "0159523616c61b258d06a9847e1697b3a271022b56e072a8674a66ac72b320c1",
+      "after": "e5e14910432a18018c0a0fa80a1be4ba9950b8650323097de455d8d1744f8f31",
+      "owner": "Scene 画质与资源准备",
+      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "35cf0896f148b1d00b900700268281bbdfaaca9f0ac67355f92aa7018f562339",
-      "after": "e43ca25dfa7c09134072eab7c96350fa1e1154f6d448aab82664e396eb425f01",
-      "owner": "scene-quality",
-      "reason": "落普通二维根 MSAA 末段、同帧交接及真实画面和全尺寸成本证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-ordinary-color-tail"
+      "before": "e43ca25dfa7c09134072eab7c96350fa1e1154f6d448aab82664e396eb425f01",
+      "after": "c9a31c332b73bf6236a00f9e2b19dc612d214ff6a19c4ee6efb76b1ced8af109",
+      "owner": "Scene 画质与资源准备",
+      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
     },
     {
       "section": "bodies",
