@@ -843,7 +843,7 @@ extension SceneDesktopWallpaperSession {
         var admittedScriptValues = frameScriptValues(admittedOwnerEffects, layerPlan: admission.layerPlan,
             excluding: rejectedOwnerTargets, timelineValues: settledTimelineValues)
         admission.layerPlan.overlayCameraValues(into: &admittedScriptValues)
-        prepareScriptMips(admission, scriptValues: admittedScriptValues, before: preliminarySceneScriptResolution.snapshot)
+        prepareScriptMips(admission, before: preliminarySceneScriptResolution.snapshot)
         let sharedSurfaceResolution = SceneDynamicSnapshotResolver().resolve(
             frameIndex: timing.frameIndex, generation: 0, index: definitionIndex,
             base: preliminarySceneScriptResolution, timelineValues: settledTimelineValues,

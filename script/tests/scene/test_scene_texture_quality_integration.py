@@ -494,6 +494,33 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 self.assertLess(max(green, blue), 70, (red, green, blue))
                 self.assertLess(max(outer) - min(outer), 4, outer)
 
+    def test_scripted_default_camera_pan_keeps_the_selected_texture(self):
+        project = {"title": "Authored camera texture pan", "type": "scene", "file": "scene.json"}
+        entries = {"paths/pan.json": b"{}"}
+        image_model_path = image_model(entries, "pan-mark", (230, 24, 18), sizes=((2560, 256), (1280, 128)))
+        entries["scene.json"] = json.dumps({
+            "version": 3,
+            "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+            "objects": [
+                {"id": 20, "image": image_model_path, "origin": "128 128 0", "size": "20 8"},
+                {"id": 21, "camera": "default", "path": "paths/pan.json",
+                 "origin": {"value": "0 0 0", "script": "export function update(value) { return new Vec3(32, 0, 0); }"}},
+            ],
+        }).encode()
+        rows, picture, _ = self.run_sample(project, entries, mode="auto")
+        draws = [row["source"] for row in rows
+                 if row.get("layerID") == 20 and row["kind"] == "ordinary"
+                 and row["outcome"] == "draw-encoded" and row["access"] == "texture-bind"]
+        self.assertTrue(draws)
+        self.assertEqual({(source["width"], source["height"]) for source in draws}, {(1280, 128)})
+        self.assertEqual(len({source["textureToken"] for source in draws}), 1)
+        with Image.open(picture) as opened:
+            pixels = opened.convert("RGB")
+            panned = pixels.getpixel((int(pixels.width * 0.375), pixels.height // 2))
+            centre = pixels.getpixel((pixels.width // 2, pixels.height // 2))
+        self.assertGreater(panned[0] - max(panned[1:]), 120, panned)
+        self.assertLess(centre[0] - max(centre[1:]), 30, centre)
+
     def test_script_projection_change_promotes_only_affected_ordinary_sources(self):
         project = {"title": "Owned scene projection quality", "type": "scene", "file": "scene.json"}
         entries = {}

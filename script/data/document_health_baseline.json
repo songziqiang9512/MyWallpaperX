@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31087
+      "bytes": 31237
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 41488
+      "bytes": 41798
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 230965
+      "bytes": 232557
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 217148
+      "bytes": 218552
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79315
+      "bytes": 79588
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -661,47 +661,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "a76f0b49d315dffc9c7774d2a9923dd121637ad6284964a0e0b546f0a280fa9c",
-      "after": "96b42ea16153a09c53b307953612cf5b07ea4ba537d8d30279c3c0b5127e8f52",
-      "owner": "Scene static color preparation",
-      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "96b42ea16153a09c53b307953612cf5b07ea4ba537d8d30279c3c0b5127e8f52",
+      "after": "6a738bd4580d6e89f91107afb0879a6e0bf55b62637b39828c243676c9a988b4",
+      "owner": "Scene Auto projected texture preparation",
+      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "8a45ceffcb586e4a96ae77bfc8532e66b17aa36733f30e285e51576ad870df75",
-      "after": "bceb6251784807654f8f6ef73e0a9138c273c29dbcabacc54275d81c5b80dd1c",
-      "owner": "Scene static color preparation",
-      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "bceb6251784807654f8f6ef73e0a9138c273c29dbcabacc54275d81c5b80dd1c",
+      "after": "bb498ca0ed8e22fea4f322647eebbe3f300dbd4ccc54fce06ff4b6e2e8e5e0f0",
+      "owner": "Scene Auto projected texture preparation",
+      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "a802022ee3025bd37d985a6d73b645c84d2c839866932e06b82e19deacc1b1d5",
-      "after": "f3e99e1134c6dca32c6a29903e4fb6077dbec78041e99528b20b8e4a6784354f",
-      "owner": "Scene static color preparation",
-      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "f3e99e1134c6dca32c6a29903e4fb6077dbec78041e99528b20b8e4a6784354f",
+      "after": "e401f27b1ce2007c8bc8312d38e22f9870bdc13ab9f2a6ca0f7753398d50be1b",
+      "owner": "Scene Auto projected texture preparation",
+      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "eb1aade8a053308da54bbdfab276591cf0143396164a65b28bc34c0f6752870d",
-      "after": "6287872d7440473a9cbd349ced2a94051240f28b61ceade990af506039b1e98a",
-      "owner": "Scene static color preparation",
-      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "6287872d7440473a9cbd349ced2a94051240f28b61ceade990af506039b1e98a",
+      "after": "0fcef5157414d1d0ed0ec6da8cb598a21d3bfd6392482104fac66828d55dd41b",
+      "owner": "Scene Auto projected texture preparation",
+      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "180bd1b476b4b41ca7fcbe558395efe7623778190c0cf87d373fd1380a061226",
-      "after": "d32d2a9e53bbecaf05f7a07938f9e26a315f3408b36f43733afd49cad6d9ba01",
-      "owner": "Scene static color preparation",
-      "reason": "记录独立普通叶图沿原父链选级、真实取样与源用途边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "d32d2a9e53bbecaf05f7a07938f9e26a315f3408b36f43733afd49cad6d9ba01",
+      "after": "e894101dbfdb0c70cccd4b19e9c764a2a809f73edbd6fa1f8ce15f92dc432c08",
+      "owner": "Scene Auto projected texture preparation",
+      "reason": "两部原作验证有界二维相机、平移保小级与实际升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-bounded-camera"
     },
     {
       "section": "bodies",

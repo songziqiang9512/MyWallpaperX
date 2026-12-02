@@ -17,6 +17,21 @@ nonisolated struct SceneRuntimeInput: Codable {
             timelineTargets: timelineTargets)
     }
 
+    var automaticMipPathZoomUpperBound: Float? {
+        guard renderDescriptor.camera.default2DInputLayerID != nil else { return 1 }
+        let target = SceneDynamicTarget.camera(.zoom)
+        if let definition = propertyBindingProgram.validation.definitionsByTarget[target] {
+            guard case let .scalar(authored) = definition.authoredValue,
+                  let upperBound = definition.userPropertyNumericRange?.upperBound else { return nil }
+            return max(1, Float(authored), Float(upperBound))
+        }
+        let definition = default2DCameraDefinitions(timelineTargets: []).first { $0.target == target }
+        if case let .scalar(authored)? = definition?.authoredValue {
+            return max(1, Float(authored))
+        }
+        return 1
+    }
+
     var scriptEffectVisibilityDefinitions: [SceneDynamicTargetDefinition] {
         renderDescriptor.layers.flatMap { layer in
             layer.effects.enumerated().compactMap { index, effect in

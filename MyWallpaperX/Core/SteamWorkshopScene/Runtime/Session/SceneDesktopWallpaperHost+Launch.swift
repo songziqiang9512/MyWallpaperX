@@ -257,10 +257,14 @@ extension SceneDesktopWallpaperHost {
             .appendingPathComponent("Library/Caches/MyWallpaperX/SteamWorkshopScene", isDirectory: true)
         var runtimeInput = model.runtimeInput
         let camera = runtimeInput.renderDescriptor.camera
-        let automaticMipDensity = automaticWindows.map {
-            let drawable = SceneCameraProjection.maximumDrawableExtent($0, fitting: framing.layout == .fit ? camera : nil)
-            return framing.automaticMipDensity(camera: camera, drawable: drawable)
-        }
+        let automaticMipPathZoomUpperBound = automaticWindows.flatMap { _ in runtimeInput.automaticMipPathZoomUpperBound }
+        let automaticMipDensity: Double? = if let windows = automaticWindows, let pathZoom = automaticMipPathZoomUpperBound {
+            framing.automaticMipDensity(
+                camera: camera,
+                drawable: SceneCameraProjection.maximumDrawableExtent(windows, fitting: framing.layout == .fit ? camera : nil),
+                pathZoomUpperBound: pathZoom
+            )
+        } else { nil }
         var authoredRenderDescriptor = model.authoredRenderDescriptor
         guard let device = MTLCreateSystemDefaultDevice()
         else { throw SceneDesktopWallpaperHostLaunchError.noSurface }
@@ -697,9 +701,11 @@ extension SceneDesktopWallpaperHost {
         let scalableEffectColors: Set<Int> = sceneRenderQuality.textures == .full
             ? [] : resolvedMaterialExecutionCapabilities.scalableEffectColorLayerIDs
         let automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints? = automaticMipDensity.flatMap { _ in
-            let targets = timelineTargets.union(propertyBindingTargets)
-                .union(committedPrograms.vectorProgram.definitions.map(\.target))
-                .union(committedPrograms.scalarProgram.definitions.map(\.target))
+            var targets = propertyBindingTargets
+            if camera.default2DInputLayerID != nil { targets.remove(.camera(.zoom)) }
+            targets.formUnion(timelineTargets)
+            targets.formUnion(committedPrograms.vectorProgram.definitions.map(\.target))
+            targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
             return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
                 descriptor: runtimeInput.renderDescriptor, scalableEffects: scalableEffectColors,
                 exactSources: materialAssetCatalog.preparedSourceIdentities)
@@ -874,6 +880,7 @@ extension SceneDesktopWallpaperHost {
         try cancellation?.check()
         let context = SceneDesktopWallpaperLaunchContext(
             runtimeInput: runtimeInput,
+            automaticMipPathZoomUpperBound: automaticMipPathZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
             particleLayerIDs: Set(runtimeInput.renderDescriptor.layers
                 .filter { $0.contentKind == "particle" }.map(\.id)),

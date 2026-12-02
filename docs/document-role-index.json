@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9d3e1eee9c8548845e2973114d84cb96593efb490a7a897d7eb95588b9d1c403",
+        "sourceSHA256": "d5f4e8d69c026d9bfe275e40a6285450d7b2378061b3d528518cf43f96536527",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
-        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
+        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
+        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cef41c0a41722bafa871799e6d0494ddf733c9c01a7da3a04c89d146fed09848",
+        "sourceSHA256": "9b7a0eec0b48486db26a125d7bda01699b0609caab42d20f9eed63396ee782b7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
-        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
+        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
+        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0e0b1ceeb3467164729bf52c1a6e0d7c2140f974b09c2953e98c72120615dbee",
+        "sourceSHA256": "09e4216fb55124b6dca96c1127c0a33e72a634d653bb0158d2957b8fed9cc790",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
-        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
+        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
+        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d3aa08ce9033b9e5778eaa0f5a5fa1e802cda92578e9a15416347463eb146f47",
+        "sourceSHA256": "1c7076861980ac19a7fe447aaf4d51d4e91c844075bd8c75241be864ee12b862",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
-        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
+        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
+        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "84ba0c42fdfca51864cd3537ddab0f3d2187731f161ceed6dcca68c76e0399f7",
+        "sourceSHA256": "8b4be2526dada077048731d016d729a22151cd6205d38ad5531f92b62e7eeafb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通有画父链下独立色图的选级、实绑、画面与源用途。",
-        "limitations": "M4 单内屏原包固定相位、实际纹理分配和回归。范围限已证独立的普通绘制。"
+        "scope": "核对默认二维相机的 Auto 投影上界、正交平移与现有热升。",
+        "limitations": "M4 单内屏签名原包、固定相位、真实属性更新和纹理释放。范围限有界相机及当前源资格。"
       }
     },
     {

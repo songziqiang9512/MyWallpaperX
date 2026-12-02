@@ -79,6 +79,7 @@ HARNESS = r'''
 import Foundation
 
 struct SceneRenderDescriptor: Codable, Equatable {
+    struct Camera: Codable, Equatable { var default2DInputLayerID: Int? }
     struct Effect: Codable, Equatable { let visible: Bool? }
     struct Layer: Codable, Equatable {
         let id: Int
@@ -87,6 +88,7 @@ struct SceneRenderDescriptor: Codable, Equatable {
     }
     let entryPath: String
     var layers: [Layer] = []
+    var camera = Camera()
 }
 
 struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
@@ -297,6 +299,24 @@ enum Harness {
             && prepared.directBoolEffectVisibilityTargets == geometryInput.directBoolEffectVisibilityTargets
             && prepared.scriptOwnedEffectVisibilityTargets == geometryInput.scriptOwnedEffectVisibilityTargets
             && prepared.startupInactiveEffectVisibilityTargets == geometryInput.startupInactiveEffectVisibilityTargets
+        let withPath = SceneRenderDescriptor(entryPath: "camera.json", camera: .init(default2DInputLayerID: 7))
+        func pathZoom(authored: Double, range: ClosedRange<Double>?) -> Float? {
+            let zoomTarget = SceneDynamicTarget.camera(.zoom)
+            let slider = ScenePropertyBindingProgram(definitions: [
+                .init(target: zoomTarget, valueType: .scalar, authoredValue: .scalar(authored),
+                      userPropertyNumericRange: range)
+            ], instructions: [.init(propertyKey: "lens", path: path, target: zoomTarget, valueType: .scalar)])
+            return SceneRuntimeInput(renderDescriptor: withPath, propertyBindingProgram: slider,
+                effectivePropertyValues: [:], shaderContracts: []).automaticMipPathZoomUpperBound
+        }
+        let staticPath = SceneRuntimeInput(renderDescriptor: withPath, propertyBindingProgram: program,
+            effectivePropertyValues: [:], shaderContracts: [])
+        payload["boundedCameraTextureZoom"] = input.automaticMipPathZoomUpperBound == 1
+            && staticPath.automaticMipPathZoomUpperBound == 2
+            && pathZoom(authored: 0.73, range: 0.73...0.99) == 1
+            && pathZoom(authored: 1, range: 0.73...3) == 3
+            && pathZoom(authored: 4, range: 0.73...3) == 4
+            && pathZoom(authored: 2, range: nil) == nil
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }
@@ -356,6 +376,9 @@ class SceneRuntimeInputTests(unittest.TestCase):
         self.assertEqual(self.result["unmatchedGeometrySize"], [12, 6])
         self.assertTrue(self.result["preparedGeometryLeavesOriginal"])
         self.assertTrue(self.result["preparedGeometryRetainsContract"])
+
+    def test_camera_texture_zoom_includes_slider_bound_authored_value_and_hidden_identity(self):
+        self.assertTrue(self.result["boundedCameraTextureZoom"])
 
     def test_runtime_input_retains_complete_in_memory_contract(self) -> None:
         self.assertTrue(self.result["cameraDelegation"])

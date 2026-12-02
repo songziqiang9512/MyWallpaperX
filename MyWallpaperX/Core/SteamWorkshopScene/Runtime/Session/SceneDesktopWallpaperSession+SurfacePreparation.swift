@@ -465,11 +465,12 @@ extension SceneDesktopWallpaperSession {
     }
 
     func promoteAutomaticTextures(for surface: Surface? = nil) {
-        guard let images = launchContext?.preparedDeviceResources.baseImages else { return }
+        guard let launchContext, let pathZoom = launchContext.automaticMipPathZoomUpperBound else { return }
+        let images = launchContext.preparedDeviceResources.baseImages
         let density = surface.map { surface in
             let view = surface.metalView
-            return view.cameraAdjustment.automaticMipDensity(
-                camera: view.renderer.renderDescriptor.camera, drawable: view.metalLayer.drawableSize)
+            return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
+                drawable: view.metalLayer.drawableSize, pathZoomUpperBound: pathZoom)
         }
         images.promoteAutomaticMips(to: density, publish: automaticTexturePublisher(for: images))
     }
@@ -478,19 +479,15 @@ extension SceneDesktopWallpaperSession {
         launchContext?.preparedDeviceResources.baseImages.scriptMipPromotions.isEmpty == false
     }
 
-    func prepareScriptMips(_ admission: SceneScriptOwnerEffectsAdmission,
-        scriptValues: [SceneDynamicTarget: SceneDynamicValue], before: SceneDynamicSnapshot?
-    ) {
+    func prepareScriptMips(_ admission: SceneScriptOwnerEffectsAdmission, before: SceneDynamicSnapshot?) {
         guard let images = launchContext?.preparedDeviceResources.baseImages,
               images.watchesScriptMipProjection else { return }
         let effects = admission.admittedEffects
-        let origin = SceneDynamicTarget.camera(.origin)
-        let cameraChanged = scriptValues[origin].map { $0 != before?[origin]?.value } == true
-            || (effects.contains { !$0.cameraCommands.isEmpty }
-                && SceneDynamicCameraField.staticTransformFields.contains { field in
-                    let target = SceneDynamicTarget.camera(field)
-                    return admission.layerPlan.authoredLayerValues[target].map { $0 != before?[target]?.value } == true
-                })
+        let cameraChanged = effects.contains { !$0.cameraCommands.isEmpty }
+            && SceneDynamicCameraField.staticTransformFields.contains { field in
+                let target = SceneDynamicTarget.camera(field)
+                return admission.layerPlan.authoredLayerValues[target].map { $0 != before?[target]?.value } == true
+            }
         let projectionFields: [(SceneScriptLayerMutation.Fields, SceneDynamicLayerField)] = [
             (.scale, .scale), (.angles, .angles), (.perspective, .perspective),
             (.imageAlignment, .imageAlignment),

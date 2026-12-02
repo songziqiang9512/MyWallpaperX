@@ -656,11 +656,13 @@ extension ScenePlaybackPresentation {
 }
 
 extension SceneCameraProjection.Adjustment {
-    func automaticMipDensity(camera: SceneRenderDescriptor.CameraDescriptor, drawable: CGSize) -> Double {
-        guard camera.authoredOrthographicProjectionActive == true, camera.default2DInputLayerID == nil,
+    func automaticMipDensity(camera: SceneRenderDescriptor.CameraDescriptor, drawable: CGSize,
+                             pathZoomUpperBound: Float) -> Double {
+        guard camera.authoredOrthographicProjectionActive == true,
               let width = camera.orthoWidth, let height = camera.orthoHeight,
               width.isFinite, height.isFinite, width > 0, height > 0,
               drawable.width > 0, drawable.height > 0 else { return 0 }
-        return automaticMipDensity(canvas: SIMD2(width, height), drawable: drawable, authoredZoom: camera.generalZoom ?? 1)
+        return automaticMipDensity(canvas: SIMD2(width, height), drawable: drawable,
+                                   authoredZoom: (camera.generalZoom ?? 1) * pathZoomUpperBound)
     }
 }
