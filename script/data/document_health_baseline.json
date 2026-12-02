@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 445010
+      "bytes": 445974
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 60,
-      "bytes": 9555
+      "bytes": 9593
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -652,11 +652,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "2bb58933475bf012853019d4d1fcd0b2f17debaf4010720aa55deb77d4a9bdbb",
-      "after": "987904207a2e180eb054ff7ad54f6fd3f586dec88a46b82e9285991d57857c04",
-      "owner": "Scene particles",
-      "reason": "对齐实时连续粒子合格分组的后继速度保留。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-drag-step-drive"
+      "before": "987904207a2e180eb054ff7ad54f6fd3f586dec88a46b82e9285991d57857c04",
+      "after": "eb792c3affd21404507d156e890e49e46b4da8ed575f644d3772ba80fe87c8f0",
+      "owner": "Scene author audio",
+      "reason": "记录弱尾对照对多音回亮的判别边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-stationary-tail-346"
     },
     {
       "section": "bodies",
@@ -756,6 +756,15 @@
       "owner": "Scene particles",
       "reason": "对齐实时连续粒子合格分组的后继速度保留。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-drag-step-drive"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "d19580bf41be4ab3a2e0850ebe4d592e133460112d4f7e2971ff32d9ffcbfecd",
+      "after": "cdf6be0fe3b5ff0c0cd9300e955bf6aa1e15dbc31f447d59754716aee34544ab",
+      "owner": "Scene author audio",
+      "reason": "记录弱尾对照对多音回亮的判别边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-stationary-tail-346"
     }
   ]
 }
