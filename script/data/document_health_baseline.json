@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 445974
+      "bytes": 446363
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 60,
-      "bytes": 9593
+      "bytes": 9697
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -651,15 +651,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "987904207a2e180eb054ff7ad54f6fd3f586dec88a46b82e9285991d57857c04",
-      "after": "eb792c3affd21404507d156e890e49e46b4da8ed575f644d3772ba80fe87c8f0",
-      "owner": "Scene author audio",
-      "reason": "记录弱尾对照对多音回亮的判别边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-stationary-tail-346"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/scene-runtime-daemon-contract.md",
       "before": "5667574dda7f7bf6dbd8521ea577103c4667ce44250df691aa51fc8ab8bcd994",
       "after": "bdc6b924eb3f81ec8f9c1738def66354b29970852f1cfcef4ea9d25400c0452b",
@@ -759,12 +750,21 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "d19580bf41be4ab3a2e0850ebe4d592e133460112d4f7e2971ff32d9ffcbfecd",
-      "after": "cdf6be0fe3b5ff0c0cd9300e955bf6aa1e15dbc31f447d59754716aee34544ab",
+      "path": "docs/scene/capabilities/runtime-evidence-current.md",
+      "before": "eb792c3affd21404507d156e890e49e46b4da8ed575f644d3772ba80fe87c8f0",
+      "after": "d8e11faef9ddf1aaabc18a1a945faf986b7b2254470a8bf1f33e3f44099576f5",
       "owner": "Scene author audio",
-      "reason": "记录弱尾对照对多音回亮的判别边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-stationary-tail-346"
+      "reason": "保留原多音时标预筛的可复验边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-clock-preflight-346"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "cdf6be0fe3b5ff0c0cd9300e955bf6aa1e15dbc31f447d59754716aee34544ab",
+      "after": "ae4ad72887e726fbf36df3067883ae66df6108a5213ffaf596fbb08d1f802842",
+      "owner": "Scene author audio",
+      "reason": "保留原多音时标预筛的可复验边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#forefront-clock-preflight-346"
     }
   ]
 }

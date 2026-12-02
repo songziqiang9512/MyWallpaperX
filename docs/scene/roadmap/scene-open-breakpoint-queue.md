@@ -32,7 +32,7 @@
 
 | 定位 | 已确认的差异与下一步 |
 |---|---|
-| 3463406101 · 前景回亮 | [多音仍偏暗](../capabilities/runtime-evidence-current.md#forefront-current-recovery-346)，[单音弱尾对照](../capabilities/runtime-evidence-current.md#forefront-stationary-tail-346)支持保留释放。给原多音加无扰时标，核相邻未触限值。 |
+| 3463406101 · 前景回亮 | [多音仍偏暗](../capabilities/runtime-evidence-current.md#forefront-current-recovery-346)，[单音弱尾对照](../capabilities/runtime-evidence-current.md#forefront-stationary-tail-346)支持保留释放。[原多音时标预筛](../capabilities/runtime-evidence-current.md#forefront-clock-preflight-346)选定右声道单扫频，待官版相邻未限幅对照。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |
 | 粒子高阻尼和侧转 | [实时阻尼](../capabilities/runtime-evidence-current.md#particle-drag-step-drive)已核普通范围。旧同龄板 drag40 曾差约 15 px，待在极端阻尼与帧率下复核。[正交 Sprite](../capabilities/runtime-evidence-current.md#particle-around-phase-frame)的精确 90° 仍有投影差。 |
 | 粒子颜色定义空值 | [同板实测](../capabilities/runtime-evidence-current.md#particle-birth-color-composition)仅隔离板已证空表 v4/v5 及 `huemin:null` v4 差异；11 个现存作者包未见对应显式值。发现实际作者声明后区分缺项、显式空与错误类型。 |
