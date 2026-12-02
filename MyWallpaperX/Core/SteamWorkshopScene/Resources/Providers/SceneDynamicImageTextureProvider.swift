@@ -7,9 +7,8 @@ struct SceneDynamicImageTextureProviderSnapshot {
     var videoLayerRenderSizesWH: [Int: [Float]] = [:]
 }
 
-/// Surface-scoped view over launch-prepared immutable image resources. Layer
-/// identities come from the VM topology transaction; resource identity and UV
-/// metadata remain on the canonical texture candidate.
+/// Shares model defaults with the authored image store. Auto aliases reach this
+/// provider only after their first binding has passed the source promotion.
 final class SceneDynamicImageTextureProvider {
     private let resources: [String: ScenePreparedDynamicImageResource]
     private let proceduralSolid: SceneTextureCandidate?
@@ -28,7 +27,7 @@ final class SceneDynamicImageTextureProvider {
     }
 
     func snapshot(
-        topology: SceneScriptLayerTopologySnapshot
+        topology: SceneScriptLayerTopologySnapshot, ordinaryAlias: (Int) -> SceneTextureCandidate?
     ) -> SceneDynamicImageTextureProviderSnapshot {
         if cachedRevision == topology.topologyRevision, let cachedSnapshot {
             return cachedSnapshot
@@ -41,6 +40,8 @@ final class SceneDynamicImageTextureProvider {
             switch layer.imagePath.flatMap({ resources[$0.lowercased()]?.product }) {
             case .image(let image):
                 candidate = image
+            case .ordinaryAlias(let id, _):
+                candidate = ordinaryAlias(id)
             case .video:
                 videos[layer.id] = layer.renderSizeWH
                 continue

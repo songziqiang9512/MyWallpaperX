@@ -1,6 +1,14 @@
 import AppKit
 import QuartzCore
 
+enum SceneFrameDriverAttempt {
+    case rendered
+    case busy
+    case dropped
+    case inactive
+    case waitingForTexture
+}
+
 // Session owns submission transactions and its startup-only surface cohort.
 extension SceneDesktopWallpaperSession {
     struct SurfaceQualityStatus {
@@ -74,6 +82,10 @@ extension SceneDesktopWallpaperSession {
     }
 
     func renderSurfaces() -> SceneFrameDriverAttempt {
+        if waitingForScriptMip {
+            hasHeldScriptMipFrame = true
+            return .waitingForTexture
+        }
         let attempt = awaitsInitialPresentation ? initialPresentationCohort.beginAttempt(
             members: Set(surfaces.keys) == preparedSurfaceIDs
                 ? surfaces.mapValues { ObjectIdentifier($0) } : [:]
@@ -239,7 +251,10 @@ extension SceneDesktopWallpaperSession {
         if sceneClock.isPaused && !surfaces.values.allSatisfy(\.didSubmitSimulationFrame) {
             return frameOutcomes.contains(where: \.isDeferred) ? .busy : .dropped
         }
-        return frameOutcomes.contains(where: \.isSubmitted) ? .rendered : .dropped
+        let submitted = frameOutcomes.contains(where: \.isSubmitted)
+        if hasHeldScriptMipFrame, !submitted || awaitsInitialPresentation,
+           frameOutcomes.contains(where: \.isDeferred) { return .busy }
+        return submitted ? .rendered : .dropped
     }
     var awaitsInitialPresentation: Bool { !isVisible && onFirstFrameCompletion != nil }
 

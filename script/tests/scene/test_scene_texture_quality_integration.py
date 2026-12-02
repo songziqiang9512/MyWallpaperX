@@ -16,6 +16,7 @@ from script.tests.scene.test_scene_embedded_data_mip_resource import _png, _tex
 from script.tests.scene.test_scene_image_terminal_placement_integration import VERTEX, material
 from script.tests.scene.test_scene_mixed_provider_abi_integration import named_vector_entries
 from script.tests.support.scene_pkg_fixture import make_package
+from script.web.web_debug_defaults import delete_debug_defaults_suite, make_debug_defaults_suite
 
 
 def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, invalid_levels=()):
@@ -86,14 +87,19 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         environment = {key: val for key, val in os.environ.items()
             if not key.startswith(("MWX_SCENE_", "MYWALLPAPERX_SCENE_"))}
         environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), MWX_SCENE_DEBUG_SURFACE_COUNT="1")
-        command = [str(self.exe), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-background",
+        suite = make_debug_defaults_suite()
+        command = [str(self.exe), "--mwx-debug-user-defaults-suite", suite,
+            "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-background",
             "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "10" if resizes else "7",
             "--mwx-debug-scene-after-snapshot-delay", "8" if resizes else "4",
             "-mwx.playback.quality", f"{{ sceneTextureQuality = {mode}; }}"]
         if resizes:
             environment["MWX_SCENE_DEBUG_INITIAL_WINDOW_SCALE"] = "0.20"
             command += ["--mwx-debug-scene-start-paused", "--mwx-debug-scene-resize-sequence", resizes]
-        completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=50)
+        try:
+            completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=50)
+        finally:
+            delete_debug_defaults_suite(suite, environment)
         log = completed.stdout + completed.stderr
         (work / "app.log").write_text(log)
         self.assertEqual(completed.returncode, 0, log[-4000:])
@@ -370,9 +376,10 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         entries[shared] = json.dumps(dict(model, autosize=True)).encode()
         seed = image_model(entries, "seed", (20, 200, 60), sizes=((128, 128),))
         script = """
-            let updates = 0;
+            let created = false;
             export function update(value) {
-                if (++updates === 12) {
+                if (!created && engine.runtime >= 2) {
+                    created = true;
                     const computed = 'models/' + ['sha', 'red'].join('') + '.json';
                     const child = thisScene.createLayer({image: MODEL, origin:'128 128 0'});
                     if (child && child.size.x === 4096 && child.size.y === 512) {
@@ -411,6 +418,12 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 donors = {token for layer, token in bindings if layer == 11}
                 self.assertEqual(len(donors), 1)
                 self.assertEqual({token for layer, token in bindings if layer < 0}, donors)
+                if mode == "auto":
+                    donor_widths = [row["source"]["width"] for row in rows if row.get("layerID") == 11
+                        and row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                        and row.get("source") and row["access"] == "texture-bind"]
+                    self.assertEqual(list(dict.fromkeys(donor_widths)), [2048, 4096], donor_widths)
+                    self.assertEqual(log.count("phase=automatic-script-mip requested=1 original=1"), 1)
                 with Image.open(picture) as opened:
                     image = opened.convert("RGB")
                     red, green, blue = image.getpixel((image.width // 2, image.height // 2))
@@ -418,3 +431,72 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 self.assertGreater(red, 170, (red, green, blue))
                 self.assertLess(max(green, blue), 70, (red, green, blue))
                 self.assertLess(max(outer) - min(outer), 4, outer)
+
+    def test_script_projection_change_promotes_only_affected_ordinary_sources(self):
+        project = {"title": "Owned scene projection quality", "type": "scene", "file": "scene.json"}
+        entries = {}
+        sizes = ((4096, 512), (2048, 256), (1024, 128))
+        red = image_model(entries, "receiver", (230, 25, 15), sizes=sizes)
+        green = image_model(entries, "peer", (20, 200, 60), sizes=sizes)
+        for operation, peer_end, sample_x in (
+            ("thisScene.getLayer('Authored receiver').scale = new Vec3(3, 3, 1);", 2048, 0.25),
+            ("thisScene[['setCamera', 'Transforms'].join('')]({zoom: 1.4});", 4096, 0.15),
+        ):
+            driver = {"value": "128 220 0", "script": (
+                "let applied=false; export function update(value) {"
+                "if (!applied && engine.runtime >= 2) { applied = true;" + operation + "} return value; }")}
+            entries["scene.json"] = json.dumps({"version": 3,
+                "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+                "objects": [
+                    {"id": 11, "name": "Authored receiver", "image": red, "origin": "64 128 0", "size": "18 18"},
+                    {"id": 13, "image": green, "origin": "192 128 0", "size": "18 18"},
+                    {"id": 15, "image": green, "origin": driver, "size": "18 18"},
+                ],
+            }).encode()
+            with self.subTest(affected=operation):
+                rows, picture, log = self.run_sample(project, entries, mode="auto")
+                self.assertNotIn("failure=exception", log)
+                for layer, last in ((11, 4096), (13, peer_end)):
+                    widths = [row["source"]["width"] for row in rows if row.get("layerID") == layer
+                        and row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                        and row.get("source") and row["access"] == "texture-bind"]
+                    self.assertTrue(widths, layer)
+                    self.assertEqual((widths[0], widths[-1]), (2048, last), (layer, widths))
+                promoted = 1 if peer_end == 2048 else 2
+                self.assertEqual(log.count(f"phase=automatic-script-mip requested={promoted} original={promoted}"), 1)
+                with Image.open(picture) as image:
+                    pixel = image.convert("RGB").getpixel((int(image.width * sample_x), image.height // 2))
+                self.assertGreater(pixel[0], 170, pixel)
+
+    def test_script_promotion_failure_keeps_the_last_usable_mip(self):
+        project = {"title": "Owned source failure quality", "type": "scene", "file": "scene.json"}
+        entries = {}
+        broken = lz4_image_model(entries, "broken-prefix", ((4096, 512), (2048, 256), (1024, 128)),
+                                corrupt_level=0)
+        setter = {"value": "128 220 0", "script": """
+            let applied = false;
+            export function update(value) {
+                if (!applied && engine.runtime >= 2) {
+                    applied = true;
+                    thisScene.getLayer('Receiver').scale = new Vec3(3, 3, 1);
+                }
+                return value;
+            }
+        """}
+        entries["scene.json"] = json.dumps({"version": 3,
+            "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+            "objects": [
+                {"id": 11, "name": "Receiver", "image": broken, "origin": "128 128 0", "size": "18 18"},
+                {"id": 15, "image": broken, "origin": setter, "size": "18 18"},
+            ],
+        }).encode()
+        rows, picture, log = self.run_sample(project, entries, mode="auto")
+        self.assertEqual(log.count("phase=automatic-script-mip requested=1 original=0"), 1)
+        bindings = {(row["source"]["width"], row["source"]["textureToken"]) for row in rows
+                    if row.get("layerID") == 11 and row["kind"] == "ordinary"
+                    and row["outcome"] == "draw-encoded" and row.get("source") and row["access"] == "texture-bind"}
+        self.assertEqual({width for width, _ in bindings}, {2048})
+        self.assertEqual(len(bindings), 1)
+        with Image.open(picture) as image:
+            pixel = image.convert("RGB").getpixel((image.width // 2 + image.width // 12, image.height // 2))
+        self.assertGreater(pixel[1], 170, pixel)

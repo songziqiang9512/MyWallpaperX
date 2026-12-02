@@ -3,6 +3,8 @@ import Metal
 import simd
 
 extension ScenePreparedBaseImageResources {
+    typealias AutomaticMipPublication = @MainActor ([Int: SceneBaseImageTextureLoad.Loaded], Bool) -> Void
+
     struct ImagePlanning {
         let models: Set<String>
         var retainsModelDefaultAliases = false
@@ -11,7 +13,7 @@ extension ScenePreparedBaseImageResources {
     }
 
     struct AutomaticMipConstraints {
-        let preservedLayerIDs: Set<Int>
+        var preservedLayerIDs: Set<Int>
         let exactSources: Set<SceneTextureLoader.SourceKey>
     }
 
@@ -157,13 +159,120 @@ extension ScenePreparedBaseImageResources {
         return tails
     }
 
+    @MainActor
+    func promoteAutomaticMips(to density: Double?, publish: @escaping AutomaticMipPublication) {
+        if let density {
+            guard density.isFinite, deferredLock.withLock({
+                guard !automaticMipTails.isEmpty, density > automaticMipDemand else { return false }
+                automaticMipDemand = density
+                return true
+            }) else { return }
+        }
+        prepareAutomaticMips(publish: publish)
+    }
+
+    @MainActor
+    func requireOriginalAutomaticMips(layerIDs: Set<Int>, models: [String], cameraChanged: Bool,
+        publish: @escaping AutomaticMipPublication
+    ) {
+        let changed = deferredLock.withLock {
+            let count = scriptMipPromotions.count
+            if cameraChanged {
+                scriptMipPromotions.formUnion(automaticMipTails.keys)
+            } else {
+                func requireLayer(_ id: Int) {
+                    if let source = entries[id]?.source, automaticMipTails[source] != nil {
+                        scriptMipPromotions.insert(source)
+                    }
+                }
+                for id in layerIDs { requireLayer(id) }
+                for model in models {
+                    if case let .ordinaryAlias(id, _)? = dynamicImageResources[model.lowercased()]?.product {
+                        requireLayer(id)
+                    }
+                }
+            }
+            return scriptMipPromotions.count != count
+        }
+        if changed { prepareAutomaticMips(publish: publish) }
+    }
+
+    @MainActor
+    private func prepareAutomaticMips(publish: @escaping AutomaticMipPublication) {
+        guard !preparingAutomaticMips else { return }
+        let (cover, requests) = deferredLock.withLock {
+            let requests = automaticMipTails.filter { source, tail in
+                scriptMipPromotions.contains(source)
+                    || tail.promotionThreshold.map { $0 < automaticMipDemand } == true
+            }
+            for source in requests.keys { automaticMipTails[source]?.promotionThreshold = automaticMipDemand }
+            return (automaticMipDemand, requests)
+        }
+        guard !requests.isEmpty else { return }
+        let originals = scriptMipPromotions
+        preparingAutomaticMips = true
+        deferredQueue.async { [weak self] in
+            guard let self else { return }
+            let prepared = Self.prepareAutomaticMipPromotions(requests, originals: originals, cover: cover,
+                loader: self.deferredTextureLoader, device: self.device, checkCancellation: self.checkDeferredCancellation)
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.preparingAutomaticMips = false
+                var updates: [Int: SceneBaseImageTextureLoad.Loaded] = [:]
+                let resumesScriptFrame: Bool? = self.deferredLock.withLock {
+                    guard !self.cancelled else { return nil }
+                    let hadScriptWait = !self.scriptMipPromotions.isEmpty
+                    for (source, loaded) in prepared {
+                        guard var tail = requests[source], var candidate = loaded.candidate else { continue }
+                        var selected = loaded
+                        var active: [Int] = []
+                        for layerID in tail.use.layerIDs {
+                            guard case let .loaded(current)? = self.entries[layerID]?.outcome else { continue }
+                            active.append(layerID)
+                            // A deferred load can complete at a newer size before this callback runs.
+                            if let ready = current.candidate, ready.authoredBaseMip < candidate.authoredBaseMip {
+                                selected = current
+                                candidate = ready
+                            }
+                        }
+                        for layerID in active { updates[layerID] = selected }
+                        tail.promotionThreshold = max(cover, tail.use.maximumCoverScale(forMappedSize: candidate.mappedSize))
+                        self.automaticMipTails[source] = candidate.authoredBaseMip > 0 ? tail : nil
+                    }
+                    for source in originals { self.automaticMipTails.removeValue(forKey: source) }
+                    self.scriptMipPromotions.formIntersection(self.automaticMipTails.keys)
+#if DEBUG
+                    Self.reportAutomaticMipRetirement(entries: self.entries, layerIDs: updates.keys)
+                    if !originals.isEmpty, SceneDesktopWallpaperHost.usesDebugEvidenceWindow {
+                        let full = originals.count { prepared[$0]?.candidate?.authoredBaseMip == 0 }
+                        NSLog("MWX Scene: phase=automatic-script-mip requested=%ld original=%ld",
+                            originals.count, full)
+                    }
+#endif
+                    for (layerID, loaded) in updates { self.entries[layerID]?.outcome = .loaded(loaded) }
+                    return hadScriptWait && self.scriptMipPromotions.isEmpty
+                }
+                guard let resumesScriptFrame else { return }
+                if !updates.isEmpty || resumesScriptFrame { publish(updates, resumesScriptFrame) }
+                self.prepareAutomaticMips(publish: publish)
+            }
+        }
+    }
+
     static func prepareAutomaticMipPromotions(
-        _ requests: [SceneTextureLoader.SourceKey: AutomaticMipTail], cover: Double,
+        _ requests: [SceneTextureLoader.SourceKey: AutomaticMipTail],
+        originals: Set<SceneTextureLoader.SourceKey>, cover: Double,
         loader: SceneTextureLoader, device: MTLDevice, checkCancellation: @escaping () throws -> Void
     ) -> [SceneTextureLoader.SourceKey: SceneBaseImageTextureLoad.Loaded] {
         var updates: [SceneTextureLoader.SourceKey: SceneBaseImageTextureLoad.Loaded] = [:]
         for (source, request) in requests {
-            guard let minimum = request.use.minimumExtent(for: cover) else { continue }
+            let selection: SceneOrdinaryImageMipSelection?
+            if originals.contains(source) {
+                selection = nil
+            } else {
+                guard let minimum = request.use.minimumExtent(for: cover) else { continue }
+                selection = .minimumExtent(minimum)
+            }
             do {
                 defer { loader.evictDecodedCaches() }
                 try checkCancellation()
@@ -172,7 +281,8 @@ extension ScenePreparedBaseImageResources {
                         checkCancellation: checkCancellation),
                       case let .loaded(loaded) = try SceneBaseImageTextureLoad.loadOrdinaryCandidate(
                         from: request.input, loader: loader, device: device, preparedTexSource: prepared,
-                        mipSelection: .minimumExtent(minimum), checkCancellation: checkCancellation) else { continue }
+                        mipSelection: selection, originalMipReason: .projection,
+                        checkCancellation: checkCancellation) else { continue }
                 loader.evictTextures(containedIn: [loaded.texture])
                 updates[source] = loaded
             } catch is CancellationError { break } catch { continue }

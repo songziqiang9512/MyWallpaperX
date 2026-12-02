@@ -94,6 +94,7 @@ extension SceneDesktopWallpaperSession {
             firstFramePresentationRegistration = nil
             userPropertyTextureLoad = .empty
             launchContext = nil
+            hasHeldScriptMipFrame = false
 #if DEBUG
             debugPointerOverride = nil
 #endif

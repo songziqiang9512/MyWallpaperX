@@ -471,7 +471,48 @@ extension SceneDesktopWallpaperSession {
             return view.cameraAdjustment.automaticMipDensity(
                 camera: view.renderer.renderDescriptor.camera, drawable: view.metalLayer.drawableSize)
         }
-        images.promoteAutomaticMips(to: density) { [weak self, weak images] updates in
+        images.promoteAutomaticMips(to: density, publish: automaticTexturePublisher(for: images))
+    }
+
+    var waitingForScriptMip: Bool {
+        launchContext?.preparedDeviceResources.baseImages.scriptMipPromotions.isEmpty == false
+    }
+
+    func prepareScriptMips(_ admission: SceneScriptOwnerEffectsAdmission,
+        scriptValues: [SceneDynamicTarget: SceneDynamicValue], before: SceneDynamicSnapshot?
+    ) {
+        guard let images = launchContext?.preparedDeviceResources.baseImages,
+              images.watchesScriptMipProjection else { return }
+        let effects = admission.admittedEffects
+        let origin = SceneDynamicTarget.camera(.origin)
+        let cameraChanged = scriptValues[origin].map { $0 != before?[origin]?.value } == true
+            || (effects.contains { !$0.cameraCommands.isEmpty }
+                && SceneDynamicCameraField.staticTransformFields.contains { field in
+                    let target = SceneDynamicTarget.camera(field)
+                    return admission.layerPlan.authoredLayerValues[target].map { $0 != before?[target]?.value } == true
+                })
+        let projectionFields: [(SceneScriptLayerMutation.Fields, SceneDynamicLayerField)] = [
+            (.scale, .scale), (.angles, .angles), (.perspective, .perspective),
+            (.imageAlignment, .imageAlignment),
+        ]
+        let layers = Set(effects.lazy.flatMap(\.layerMutations).filter { mutation in
+            !mutation.isDynamic && projectionFields.contains { mask, field in
+                guard mutation.fields.contains(mask) else { return false }
+                let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
+                return admission.layerPlan.authoredLayerValues[target].map { $0 != before?[target]?.value } == true
+            }
+        }.map(\.layerID))
+        let models = admission.layerPlan.createdDynamicLayerMutations.compactMap {
+            admission.layerPlan.dynamicLayersByID[$0.layerID]?.imagePath
+        }
+        guard cameraChanged || !layers.isEmpty || !models.isEmpty else { return }
+        images.requireOriginalAutomaticMips(layerIDs: layers, models: models,
+            cameraChanged: cameraChanged, publish: automaticTexturePublisher(for: images))
+    }
+
+    private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
+        -> ScenePreparedBaseImageResources.AutomaticMipPublication {
+        { [weak self, weak images] updates, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
             for surface in self.surfaces.values {
@@ -482,7 +523,9 @@ extension SceneDesktopWallpaperSession {
                 }
                 surface.didSubmitSimulationFrame = false
             }
-            if self.sceneClock.isPaused || self.awaitsInitialPresentation { self.startFrameDriver() }
+            if resumesScriptFrame || (!self.waitingForScriptMip && (self.sceneClock.isPaused || self.awaitsInitialPresentation)) {
+                self.startFrameDriver()
+            }
         }
     }
 

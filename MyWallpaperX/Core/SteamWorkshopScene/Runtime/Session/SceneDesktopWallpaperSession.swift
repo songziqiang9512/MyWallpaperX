@@ -92,6 +92,7 @@ final class SceneDesktopWallpaperSession {
     var frameDriverDeadline: CFTimeInterval?
     var pendingParticleFrameInterval: TimeInterval = 0
     var pausedFrameRetryDeadline: CFTimeInterval?
+    var hasHeldScriptMipFrame = false
     var screenReconciliationWorkItem: DispatchWorkItem?
     var screenTopology: [SceneScreenTopology] = []
     var evaluationTransaction = SceneEvaluationTransaction()

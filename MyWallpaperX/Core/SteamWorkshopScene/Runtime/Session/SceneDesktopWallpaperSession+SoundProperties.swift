@@ -121,6 +121,7 @@ extension SceneDesktopWallpaperSession {
             index: context.dynamicDefinitionIndex, userValues: userValues,
             sceneScriptValues: scriptValues) else { return false }
         program.restoreFrameState(previousState, rejectedOwnerTargets: rejected)
+        prepareScriptMips(fixedPoint.admission, scriptValues: [:], before: evaluationTransaction.committedSnapshot)
         commitSceneScriptLayerPlan(context, plan: fixedPoint.admission.layerPlan, rejectedOwnerTargets: rejected)
         commitSceneMediaPlayback(SceneScriptMediaPlaybackCommandBridge.orderedCommands(
             in: fixedPoint.admission.admittedEffects), timing: timing)

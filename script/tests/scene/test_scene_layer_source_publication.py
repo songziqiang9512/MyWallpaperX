@@ -44,7 +44,7 @@ enum SceneTextureLoadOutcome {
 }
 
 struct ScenePreparedDynamicImageResource {
-    enum Product { case image(SceneTextureCandidate); case video }
+    enum Product { case image(SceneTextureCandidate); case ordinaryAlias(layerID: Int, sizeWH: [Float]); case video }
     let modelPath: String
     let product: Product
 }
@@ -253,7 +253,7 @@ enum Harness {
         let proceduralSolid = SceneSolidLayerTexture.make(device: device)!
         let imageProvider = SceneDynamicImageTextureProvider(resources: [
             "models/renamed.json": .init(modelPath: "models/renamed.json",
-                product: .image(imageCandidate)),
+                product: .ordinaryAlias(layerID: 21, sizeWH: [200, 100])),
             "models/movie.json": .init(modelPath: "models/movie.json", product: .video)
         ], proceduralSolidTexture: proceduralSolid)
         let imageTopology = SceneScriptLayerTopologySnapshot(topologyRevision: 1, dynamicLayers: [
@@ -265,7 +265,8 @@ enum Harness {
             .init(id: -6, contentKind: "image", imagePath: "models/movie.json", renderSizeWH: [200, 100]),
             .init(id: -7, contentKind: "solid", imagePath: "models/renamed-fill.json", renderSizeWH: [31, 19],
                   proceduralSolidSource: .neutral)])
-        let createdImage = imageProvider.snapshot(topology: imageTopology)
+        let donor: (Int) -> SceneTextureCandidate? = { $0 == 21 ? imageCandidate : nil }
+        let createdImage = imageProvider.snapshot(topology: imageTopology, ordinaryAlias: donor)
         guard createdImage.layerSources[-2]?.renderSizeWH == [200, 100],
               createdImage.layerSources[-2]?.publication.texture === texture,
               createdImage.pendingLayerSourceIDs == [-3],
@@ -276,10 +277,12 @@ enum Harness {
               createdImage.layerSources[-7]?.renderSizeWH == [31, 19],
               createdImage.videoLayerRenderSizesWH == [-6: [200, 100]],
               createdImage.layerSources[-2]?.isComplete(layerID: -2, matching: texture) == true,
-              imageProvider.snapshot(topology: imageTopology).layerSources[-2]?.renderSizeWH == [200, 100]
+              imageProvider.snapshot(topology: imageTopology, ordinaryAlias: donor)
+                .layerSources[-2]?.renderSizeWH == [200, 100]
         else { fatalError("created image publication lost logical geometry or candidate identity") }
         let changedGeometry = imageProvider.snapshot(topology: .init(topologyRevision: 2, dynamicLayers: [
-            .init(id: -2, contentKind: "image", imagePath: "models/renamed.json", renderSizeWH: [120, 60])]))
+            .init(id: -2, contentKind: "image", imagePath: "models/renamed.json", renderSizeWH: [120, 60])]),
+            ordinaryAlias: donor)
         guard changedGeometry.layerSources[-2]?.renderSizeWH == [120, 60],
               changedGeometry.layerSources[-7] == nil
         else { fatalError("new topology revision retained stale geometry or retired solid source") }

@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "92fca1e98ab58a2e6b5d143d4f4656a8b15de4fe1abc0a8bb6c67bb035f7ea70",
+        "sourceSHA256": "e37834b81ed55e02e15c4cef8ca028c835bc79e39540ceca9c07a60c45b64cb0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SDR 正交普通图像的反射投影、实际取样边界及两部原作的对应验收。",
+        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eaf35e4f62e9225da22bf7679645e834f9d37f1265be2a7738548fdb57068460",
+        "sourceSHA256": "eca2e8263a19bb058ad691f2394cc60055956da2f955f12e1992899afc65a84f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SDR 正交普通图像的反射投影、实际取样边界及两部原作的对应验收。",
+        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c47b79706d54d66fc8a4ff25806d74cdcad7dc64fb896693a38b491ca43a849d",
+        "sourceSHA256": "b451bd01dd46c3707d236650c9f2e0ca605aebd52c339eea1bff6a45d3cb42b3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SDR 正交普通图像的反射投影、实际取样边界及两部原作的对应验收。",
+        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1ee7a89b077930fab7499319e1f072bddc1a5b9eb7d08b4a697b40c75ea78c69",
+        "sourceSHA256": "b475e59609e6e666fe3202d29a8e45a2aacd79d573804cadc049c695bd495835",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SDR 正交普通图像的反射投影、实际取样边界及两部原作的对应验收。",
+        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "830303e0ab13e73f4adb8017629d362df137bdeae826de331656a31d54fb5d41",
+        "sourceSHA256": "e2d3c0c125f6e29ea342c68d7f6f01706cbfdbbd19baf67eac755155b8aba5ff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 SDR 正交普通图像的反射投影、实际取样边界及两部原作的对应验收。",
+        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

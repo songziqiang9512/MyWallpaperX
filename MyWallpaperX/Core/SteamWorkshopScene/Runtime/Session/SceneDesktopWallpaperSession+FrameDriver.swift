@@ -1,12 +1,6 @@
 import AppKit
 import QuartzCore
 import simd
-enum SceneFrameDriverAttempt {
-    case rendered
-    case busy
-    case dropped
-    case inactive
-}
 extension SceneDesktopWallpaperSession {
     private var sceneFrameInterval: TimeInterval {
         1.0 / effectiveAnimationFPS
@@ -90,12 +84,12 @@ extension SceneDesktopWallpaperSession {
             ScenePerformanceCounterHub.shared.bump(.framesRendered)
             ScenePerformanceCounterHub.shared.recordLaunchPhase(
                 .firstVisibleFrame, uptimeMicros: ScenePerformanceCounterHub.nowUptimeMicros())
-        case .busy: ScenePerformanceCounterHub.shared.bump(.framesBusy)
+        case .busy, .waitingForTexture: ScenePerformanceCounterHub.shared.bump(.framesBusy)
         case .dropped: ScenePerformanceCounterHub.shared.bump(.framesDropped)
         case .inactive: ScenePerformanceCounterHub.shared.bump(.framesInactive)
         }
 #endif
-        guard attempt != .inactive else {
+        guard attempt != .inactive, attempt != .waitingForTexture else {
             frameTimer?.invalidate()
             frameTimer = nil
             frameDriverDeadline = nil
@@ -188,9 +182,12 @@ extension SceneDesktopWallpaperSession {
         }
         guard let mediaThumbnailTextures, launchContext != nil, !surfaces.isEmpty,
               !initialPresentationCohort.isHeld else { return .inactive }
-        if sceneClock.isPaused && surfaces.values.allSatisfy({ $0.simulationFrame != nil }) {
-            _ = refreshPausedMediaPublications(mediaThumbnailTextures.snapshot())
-            return renderSurfaces()
+        if waitingForScriptMip { return .waitingForTexture }
+        if hasHeldScriptMipFrame || (sceneClock.isPaused && surfaces.values.allSatisfy({ $0.simulationFrame != nil })) {
+            if sceneClock.isPaused { _ = refreshPausedMediaPublications(mediaThumbnailTextures.snapshot()) }
+            let attempt = renderSurfaces()
+            if attempt != .busy { hasHeldScriptMipFrame = false }
+            return attempt
         }
         promotePendingDeferredLayerVisibilityIfReady()
         guard let launchContext else { return .inactive }
@@ -846,6 +843,7 @@ extension SceneDesktopWallpaperSession {
         var admittedScriptValues = frameScriptValues(admittedOwnerEffects, layerPlan: admission.layerPlan,
             excluding: rejectedOwnerTargets, timelineValues: settledTimelineValues)
         admission.layerPlan.overlayCameraValues(into: &admittedScriptValues)
+        prepareScriptMips(admission, scriptValues: admittedScriptValues, before: preliminarySceneScriptResolution.snapshot)
         let sharedSurfaceResolution = SceneDynamicSnapshotResolver().resolve(
             frameIndex: timing.frameIndex, generation: 0, index: definitionIndex,
             base: preliminarySceneScriptResolution, timelineValues: settledTimelineValues,

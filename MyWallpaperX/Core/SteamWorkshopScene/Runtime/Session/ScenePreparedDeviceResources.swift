@@ -5,6 +5,7 @@ import Metal
 nonisolated struct ScenePreparedDynamicImageResource {
     nonisolated enum Product {
         case image(SceneTextureCandidate)
+        case ordinaryAlias(layerID: Int, sizeWH: [Float])
         case video(source: SceneTextureLoader.SourceKey, file: SceneVideoOwnedFile, sizeWH: [Float])
     }
 
@@ -22,7 +23,7 @@ nonisolated struct ScenePreparedDynamicImageResource {
         switch product {
         case let .image(candidate):
             [Float(candidate.texture.width), Float(candidate.texture.height)]
-        case let .video(_, _, sizeWH): sizeWH
+        case let .ordinaryAlias(_, sizeWH), let .video(_, _, sizeWH): sizeWH
         }
     }
 }
@@ -39,9 +40,11 @@ nonisolated enum SceneDeferredBaseImageStatus: Equatable {
 /// prepares visible entries before activation and publishes dormant alternatives on demand.
 /// Puppet models and atlases are shared; poses and GPU geometry remain surface-scoped.
 final class ScenePreparedBaseImageResources {
-    private var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
-    private var automaticMipDemand: Double
-    private var preparingAutomaticMips = false
+    var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
+    var automaticMipDemand: Double
+    var preparingAutomaticMips = false
+    var scriptMipPromotions: Set<SceneTextureLoader.SourceKey> = []
+    let watchesScriptMipProjection: Bool
 
     struct Entry {
         let input: SceneResourceView.FileInput
@@ -84,14 +87,14 @@ final class ScenePreparedBaseImageResources {
     let textureLoader: SceneTextureLoader
     let puppets: ScenePreparedPuppetResources
     let puppetClipping: [String: PuppetClippingPreparation]
-    private let deferredTextureLoader: SceneTextureLoader
+    let deferredTextureLoader: SceneTextureLoader
     private let deferredSpriteTextureLoader = SceneMultiImageSpriteTextureLoader()
-    private let deferredLock = NSLock()
-    private let deferredQueue: DispatchQueue
+    let deferredLock = NSLock()
+    let deferredQueue: DispatchQueue
     private let sceneGeneration: UInt64
-    private let device: MTLDevice
+    let device: MTLDevice
     private let deviceRegistryID: UInt64
-    private var entries: [Int: Entry]
+    var entries: [Int: Entry]
     private var conditionalAtlases: [SceneTextureLoader.SourceKey: ConditionalAtlas]
     private(set) var conditionalPropertyKeys: Set<String>
     private var conditionalProducts: [SceneTextureLoader.SourceKey: ConditionalProduct]
@@ -100,7 +103,7 @@ final class ScenePreparedBaseImageResources {
     private var requestedGenerations: [Int: UInt64] = [:]
     private var preferredLayerID: Int?
     private var workerScheduled = false
-    private var cancelled = false
+    var cancelled = false
     let dynamicImageResources: [String: ScenePreparedDynamicImageResource]
     let deferredLayerIDs: Set<Int>
     let loadedCount: Int
@@ -120,6 +123,7 @@ final class ScenePreparedBaseImageResources {
         deferredLayerIDs: Set<Int>,
         automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail],
         automaticMipDemand: Double,
+        watchesScriptMipProjection: Bool,
         loadedCount: Int,
         failedCount: Int
     ) {
@@ -136,6 +140,7 @@ final class ScenePreparedBaseImageResources {
         self.entries = entries
         self.automaticMipTails = automaticMipTails
         self.automaticMipDemand = automaticMipDemand
+        self.watchesScriptMipProjection = watchesScriptMipProjection
         self.conditionalAtlases = conditionalAtlases
         self.conditionalProducts = conditionalProducts
         self.conditionalPropertyKeys = Set(conditionalAtlases.values.flatMap { $0.conditions.bindings.values.map(\.propertyKey) })
@@ -345,9 +350,20 @@ final class ScenePreparedBaseImageResources {
             let performanceSelection = ordinaryColorMipLongEdge.map(SceneOrdinaryImageMipSelection.maximumLongEdge)
             let requestedAliasKeys = performanceSelection == nil ? [] : Set(requestedModels.map { $0.lowercased() })
             var dynamicImageResources: [String: ScenePreparedDynamicImageResource] = [:]
+            var constraints = planning.automaticMipConstraints
+            if constraints != nil {
+                for path in requestedModels {
+                    guard let input = resolver.resolvePrimaryTexture(modelPath: path),
+                          let source = try textureLoader.sourceKey(for: input,
+                            checkCancellation: cancellationCheck) else { continue }
+                    exactSources.insert(source)
+                }
+                if planning.retainsModelDefaultAliases {
+                    constraints?.preservedLayerIDs.formUnion(deferredLayerIDs)
+                }
+            }
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
-                exactSources: exactSources, constraints: planning.retainsModelDefaultAliases || !requestedModels.isEmpty
-                    ? nil : planning.automaticMipConstraints)
+                exactSources: exactSources, constraints: constraints)
             for layer in mipTailLayers {
                 let performance = layer.effects.isEmpty || planning.scalableEffectColorLayerIDs.contains(layer.id)
                     ? performanceSelection : nil
@@ -503,15 +519,22 @@ final class ScenePreparedBaseImageResources {
                 try cancellationCheck()
                 guard let modelPath = layer.imagePath,
                       dynamicImageResources[modelPath.lowercased()] == nil,
-                      let entry = entries[layer.id], automaticMipTails[entry.source] == nil,
+                      let entry = entries[layer.id],
                       case let .loaded(loaded)? = entry.outcome, loaded.animation == nil,
                       let candidate = loaded.candidate, candidate.texture === loaded.texture,
                       let profile = try Self.modelDefaultProfile(layer, model: modelPath,
                         entry: entry, materials: imageMaterials, resolver: resolver, loader: textureLoader) else { continue }
                 let pose = puppets.defaultPose(for: layer)
                 guard layer.puppetMeshPath == nil || pose != nil else { continue }
+                let product: ScenePreparedDynamicImageResource.Product
+                if automaticMipTails[entry.source] != nil, let naturalSize = entry.naturalSizeWH {
+                    guard planning.retainsModelDefaultAliases else { continue }
+                    product = .ordinaryAlias(layerID: layer.id, sizeWH: naturalSize)
+                } else {
+                    product = .image(candidate)
+                }
                 dynamicImageResources[modelPath.lowercased()] = .init(
-                    modelPath: modelPath, product: .image(candidate),
+                    modelPath: modelPath, product: product,
                     naturalSizeWH: entry.naturalSizeWH,
                     puppetMeshPath: layer.puppetMeshPath, puppetPose: pose,
                     lightingProfile: profile
@@ -537,6 +560,7 @@ final class ScenePreparedBaseImageResources {
                 deferredLayerIDs: deferredLayerIDs,
                 automaticMipTails: automaticMipTails,
                 automaticMipDemand: automaticCover ?? 0,
+                watchesScriptMipProjection: planning.retainsModelDefaultAliases && !automaticMipTails.isEmpty,
                 loadedCount: loadedCount,
                 failedCount: failedCount
             )
@@ -569,6 +593,13 @@ final class ScenePreparedBaseImageResources {
         guard entry.input == url else { return .failed(.resourceReadFailed(SceneResourceView.ReadError.invalidHandle)) }
         if let atlas = conditionalOutcome(for: entry.source) { return .loaded(atlas) }
         return entry.outcome
+    }
+
+    func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
+        deferredLock.withLock {
+            guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }
+            return loaded.candidate
+        }
     }
 
     private func conditionalOutcome(for source: SceneTextureLoader.SourceKey) -> SceneBaseImageTextureLoad.Loaded? {
@@ -639,70 +670,6 @@ final class ScenePreparedBaseImageResources {
             for layerID in conditionalAtlases[source]!.layerIDs { updates.baseImages[layerID] = product.loaded }
         }
         return updates
-    }
-
-    @MainActor
-    func promoteAutomaticMips(to density: Double?, publish: @escaping @MainActor ([Int: SceneBaseImageTextureLoad.Loaded]) -> Void) {
-        if let density {
-            guard density.isFinite, deferredLock.withLock({
-                guard !automaticMipTails.isEmpty, density > automaticMipDemand else { return false }
-                automaticMipDemand = density
-                return true
-            }) else { return }
-        }
-        prepareAutomaticMips(publish: publish)
-    }
-
-    @MainActor
-    private func prepareAutomaticMips(publish: @escaping @MainActor ([Int: SceneBaseImageTextureLoad.Loaded]) -> Void) {
-        guard !preparingAutomaticMips else { return }
-        let (cover, requests) = deferredLock.withLock {
-            let requests = automaticMipTails.filter { _, tail in
-                tail.promotionThreshold.map { $0 < automaticMipDemand } ?? false
-            }
-            for source in requests.keys { automaticMipTails[source]?.promotionThreshold = automaticMipDemand }
-            return (automaticMipDemand, requests)
-        }
-        guard !requests.isEmpty else { return }
-        preparingAutomaticMips = true
-        deferredQueue.async { [weak self] in
-            guard let self else { return }
-            let prepared = Self.prepareAutomaticMipPromotions(requests, cover: cover, loader: self.deferredTextureLoader,
-                device: self.device, checkCancellation: self.checkDeferredCancellation)
-            DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                self.preparingAutomaticMips = false
-                var updates: [Int: SceneBaseImageTextureLoad.Loaded] = [:]
-                let committed = self.deferredLock.withLock {
-                    guard !self.cancelled else { return false }
-                    for (source, loaded) in prepared {
-                        guard var tail = requests[source], var candidate = loaded.candidate else { continue }
-                        var selected = loaded
-                        var active: [Int] = []
-                        for layerID in tail.use.layerIDs {
-                            guard case let .loaded(current)? = self.entries[layerID]?.outcome else { continue }
-                            active.append(layerID)
-                            // A deferred load can complete at a newer size before this callback runs.
-                            if let ready = current.candidate, ready.authoredBaseMip < candidate.authoredBaseMip {
-                                selected = current
-                                candidate = ready
-                            }
-                        }
-                        for layerID in active { updates[layerID] = selected }
-                        tail.promotionThreshold = max(cover, tail.use.maximumCoverScale(forMappedSize: candidate.mappedSize))
-                        self.automaticMipTails[source] = candidate.authoredBaseMip > 0 ? tail : nil
-                    }
-#if DEBUG
-                    Self.reportAutomaticMipRetirement(entries: self.entries, layerIDs: updates.keys)
-#endif
-                    for (layerID, loaded) in updates { self.entries[layerID]?.outcome = .loaded(loaded) }
-                    return true
-                }
-                guard committed else { return }
-                if !updates.isEmpty { publish(updates) }
-                self.prepareAutomaticMips(publish: publish)
-            }
-        }
     }
 
     private func prepareRequestedConditionalAtlases(_ request: ConditionalRequest) {
@@ -933,7 +900,7 @@ final class ScenePreparedBaseImageResources {
         }
     }
 
-    private func checkDeferredCancellation() throws {
+    func checkDeferredCancellation() throws {
         deferredLock.lock()
         let stopped = cancelled
         deferredLock.unlock()

@@ -714,9 +714,9 @@ class SceneMetalView: NSView {
 #endif
 
         preparedTextSnapshot = dynamicTextSnapshot
-        let dynamicImageSnapshot = dynamicImageTextures?.snapshot(
-            topology: layerTopology
-        )
+        let dynamicImageSnapshot = dynamicImageTextures?.snapshot(topology: layerTopology) {
+            preparedBaseImages?.preparedOrdinaryAlias(for: $0)
+        }
         var spriteFrames: [Int: SceneBaseImageTextureSample] = [:]
         for (layerID, animation) in spriteAnimations {
             guard let texture = imageTextures[layerID],
