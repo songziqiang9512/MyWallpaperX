@@ -46,7 +46,7 @@
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
-| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益，转核层17散景前缀能否跨帧复用。两级历史保留。 |
+| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
 | 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空与末尾淡出方案。原包仍慢，核预热、准备与首帧的剩余成本。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
@@ -58,4 +58,4 @@
 |---|---|
 | <a id="legacy-gate-debt"></a>存量回归夹具 | 提交阶段夹具缺 composition trace API；暂停文字的两屏对照在旧签名及文字修订后同样失败。另有旧 347 与 366 resize 的跨 epoch 判定误用，23/23 图在新 epoch 恢复仍被记录为失败。EventDeath 子系统时长在冻结父版本与当前均为.125秒，夹具断言.1333秒。按实际 owner 和输出修对应门。[缩放证据](../capabilities/model-runtime-evidence.md) |
 | 呈现与周期截图 | 后台鼠标输入已有合格 GPU 帧，但部分报告缺 presented 计数或 interval 身份。366 的周期截图有 superseded 和 teardown 拒绝。分别核 present 回调与请求排空，保有效的独立捕获。 |
-| <a id="diagnostic-active-demand"></a>运行检测的活动需求 | [复杂样本复筛](../capabilities/runtime-evidence-current.md#complex-scene-screen-20261127)复现静态具名供货计数将关闭项算缺失，且可能被不相关的成功 ID 抵消；另有视频层未就绪后已退出活动需求，仍被要求后续出图，默认关闭的点击粒子也被算作未加载。沿实际消费成员与活动时序判定，保留未满足的活动请求。 |
+| <a id="diagnostic-active-demand"></a>运行检测的活动需求 | [具名供货](../capabilities/runtime-evidence-current.md#named-target-active-demand-344)已按实际请求验收。具名消费者的活动绑定、退出需求后的视频出图及默认关闭的点击粒子仍沿实际活动时序核对。 |

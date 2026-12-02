@@ -87,6 +87,7 @@ from scene_wallpaper_typed_publications import (
 )
 from scene_wallpaper_utility_capture import (
     named_target_binding_execution_metrics, named_target_capture_execution_metrics,
+    named_target_demand_layer_ids,
     utility_capture_execution_metrics, utility_runtime_metrics,
 )
 from typing import Any
@@ -843,6 +844,7 @@ def run_sample(
             "named_target_capture_failed_layer_ids": (
                 named_target_capture_execution["failed_layer_ids"]
             ),
+            "named_target_demand_layer_ids": named_target_demand_layer_ids(log_text),
             "visible_graph_output_publication_succeeded_layer_ids": (
                 visible_graph_output_publication_execution[
                     "succeeded_layer_ids"

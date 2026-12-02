@@ -59,6 +59,11 @@ NAMED_TARGET_CAPTURE_EXECUTION_RE = re.compile(
     r"phase=named-target-capture layer=(?P<id>\d+) status=(?P<status>succeeded|failed)"
 )
 
+NAMED_TARGET_DEMAND_RE = re.compile(
+    r"phase=named-target-demand schema=1 layers=(?P<ids>\d+(?:,\d+)*|)\s*$",
+    re.MULTILINE,
+)
+
 NAMED_TARGET_BINDING_EXECUTION_RE = re.compile(
     r"phase=named-target-binding layer=(?P<id>\d+) status=(?P<status>succeeded|failed)"
 )
@@ -232,6 +237,35 @@ def utility_capture_execution_metrics(log_text: str) -> dict[str, Any]:
 
 def named_target_capture_execution_metrics(log_text: str) -> dict[str, Any]:
     return capture_execution_metrics(log_text, NAMED_TARGET_CAPTURE_EXECUTION_RE)
+
+def named_target_demand_layer_ids(log_text: str) -> list[int] | None:
+    demand: set[int] | None = None
+    for match in NAMED_TARGET_DEMAND_RE.finditer(log_text):
+        if demand is None:
+            demand = set()
+        ids = match.group("ids")
+        if ids:
+            demand.update(map(int, ids.split(",")))
+    return None if demand is None else sorted(demand)
+
+def named_target_capture_failures(
+    sample: dict[str, Any],
+    planned_count: int,
+    demanded_layer_ids: list[int] | None,
+    succeeded_layer_ids: set[int],
+    *,
+    execution_observations_enabled: bool,
+) -> list[str]:
+    required = set(sample.get("required_named_target_capture_succeeded_layer_ids", []))
+    failures = []
+    if execution_observations_enabled:
+        if demanded_layer_ids is not None:
+            required.update(demanded_layer_ids)
+        elif len(succeeded_layer_ids) < planned_count:
+            failures.append("named target capture execution below planned count")
+    failures.extend(f"named target layer {layer_id} capture should succeed"
+                    for layer_id in sorted(required - succeeded_layer_ids))
+    return failures
 
 def named_target_binding_execution_metrics(log_text: str) -> dict[str, Any]:
     return capture_execution_metrics(log_text, NAMED_TARGET_BINDING_EXECUTION_RE)

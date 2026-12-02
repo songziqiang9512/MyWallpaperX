@@ -21,7 +21,9 @@ from scene_wallpaper_pointer_evidence import (
 from scene_wallpaper_property_updates import (
     live_property_output_failures, live_property_update_failures,
 )
-from scene_wallpaper_utility_capture import named_target_binding_failures, utility_runtime_failures
+from scene_wallpaper_utility_capture import (
+    named_target_binding_failures, named_target_capture_failures, utility_runtime_failures,
+)
 from typing import Any
 
 
@@ -254,14 +256,11 @@ def sample_result_failures(
     ):
         if not execution_observations_enabled and execution["failed_layer_ids"]:
             failures.append(f"{label} execution reported failures")
-    if (
-        execution_observations_enabled
-        and len(succeeded_named_target_ids) < runtime['utility_named_target_planned']
-    ):
-        failures.append("named target capture execution below planned count")
-    for layer_id in sample.get("required_named_target_capture_succeeded_layer_ids", []):
-        if layer_id not in succeeded_named_target_ids:
-            failures.append(f"named target layer {layer_id} capture should succeed")
+    failures.extend(named_target_capture_failures(
+        sample, runtime['utility_named_target_planned'],
+        runtime.get('named_target_demand_layer_ids'), succeeded_named_target_ids,
+        execution_observations_enabled=execution_observations_enabled,
+    ))
     for layer_id in sample.get(
         "required_visible_graph_output_publication_succeeded_layer_ids", []
     ):

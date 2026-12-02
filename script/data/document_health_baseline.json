@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 437000
+      "bytes": 438267
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -185,8 +185,8 @@
       "bytes": 48709
     },
     "docs/scene/development/development-workflow.md": {
-      "lines": 121,
-      "bytes": 17694
+      "lines": 123,
+      "bytes": 18315
     },
     "docs/scene/development/official-client-behavior-research-workflow.md": {
       "lines": 70,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9924
+      "bytes": 9819
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,10 +661,10 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "44644be2dab392186fa4b36f1a206cdb747685470819db35595c9e43b4acfc21",
-      "after": "12b9828a3c6106806f7ddc1f17548ac8dac0d267e126ae511228b2484a9db169",
+      "before": "6cbb202408d4c0ce9ba3c9dec87df68c9f1d82b5a098d6d2fe20527a9f178ebf",
+      "after": "18b2923036a76f09c3e3a5ec4a36251c52b488fcf254929b4d1d8d75481d799a",
       "owner": "Scene graph execution",
-      "reason": "保留原包 GPU、末段消融及静态前缀对照的适用边界。",
+      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#current-gpu-prefix-367"
     },
     {
@@ -675,42 +675,6 @@
       "owner": "Scene quality feedback",
       "reason": "更新反射的已完成采样回执，保原帧与逐屏请求边界。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-feedback"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/development/development-workflow.md",
-      "before": "1ef5200da31d5985fece01ffe41b838e454aa548ac4f09c1ee9188f0ee742917",
-      "after": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
-      "owner": "repository governance",
-      "reason": "登记 label-only 槽 0 albedo 的有界兼容例外。",
-      "decision": "docs/scene/development/development-workflow.md#compatibility-exceptions"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
-      "after": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
-      "owner": "Steam Workshop acquisition",
-      "reason": "移除静态作品容量门槛，保留实测磁盘余量和现有两个阶段的职责。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/scene-format-and-render-graph.md",
-      "before": "2de004aa70687ae5bd05760e4419d87082ac7ec691fcc3fcae4f73b461f75cfe",
-      "after": "d8f483017f3410a786e76dbba98fe9ef3a4ecb20fbe9c82bac9c9de1e3c8c661",
-      "owner": "Scene format",
-      "reason": "补大纹理作者原包的出画验证。",
-      "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/advanced-object-coverage.md",
-      "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
-      "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
     },
     {
       "section": "bodies",
@@ -732,15 +696,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "5fbfe642e92032fa2b73d44b73f2560c2f1a2dd9a71f94b03991f3017151fc00",
-      "after": "929acc187761ab8fdf89bc2c61b1f72b332b4b9525b2b8eb1751be1d4fa39e93",
-      "owner": "scene-rendering",
-      "reason": "同步可选反射快照提交边界、读写资源和签名原作实测。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-snapshot-overlap"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "53ea735495c632e60f2fe304fa110a02cce0c24aa7e8e677807e63032b07a1d2",
       "after": "7f2daac6d03b1914dbacc8d8ae4b99ddf3f87bd3e2f2b5099340529fbd99aa43",
@@ -756,6 +711,60 @@
       "owner": "scene-rendering",
       "reason": "同步可选反射快照提交边界、读写资源和签名原作实测。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-snapshot-overlap"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "5fbfe642e92032fa2b73d44b73f2560c2f1a2dd9a71f94b03991f3017151fc00",
+      "after": "929acc187761ab8fdf89bc2c61b1f72b332b4b9525b2b8eb1751be1d4fa39e93",
+      "owner": "scene-rendering",
+      "reason": "同步可选反射快照提交边界、读写资源和签名原作实测。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-snapshot-overlap"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/advanced-object-coverage.md",
+      "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
+      "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
+      "owner": "Scene 根域体积与资源池",
+      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/development/development-workflow.md",
+      "before": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
+      "after": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
+      "owner": "Scene runtime diagnostics",
+      "reason": "记录实际请求验收规则与作者场景正反证据。",
+      "decision": "docs/scene/development/development-workflow.md#声明扫描与运行诊断"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
+      "after": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
+      "owner": "Steam Workshop acquisition",
+      "reason": "移除静态作品容量门槛，保留实测磁盘余量和现有两个阶段的职责。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/scene-format-and-render-graph.md",
+      "before": "2de004aa70687ae5bd05760e4419d87082ac7ec691fcc3fcae4f73b461f75cfe",
+      "after": "d8f483017f3410a786e76dbba98fe9ef3a4ecb20fbe9c82bac9c9de1e3c8c661",
+      "owner": "Scene format",
+      "reason": "补大纹理作者原包的出画验证。",
+      "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "51aef12e23f556d769cd3f21c0448ea69777cf2962e7041b856645e0e1dfa79e",
+      "after": "3de583bbeffd4d9c2e19bdf23045c487b1593066e84c5068b822da2804296a7b",
+      "owner": "Scene graph execution",
+      "reason": "收敛散景前缀跨帧留存的真实纹理所有权边界。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#performance"
     }
   ]
 }

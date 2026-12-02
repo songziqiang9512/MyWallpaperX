@@ -68,7 +68,13 @@ extension SceneDependencyRenderPlan {
                 bounds[layerID] = ready
             }
             var cuts: [Int: Int] = [:]
+#if DEBUG
+            var namedTargetRequests = Set<Int>()
+#endif
             func request(_ provider: Int, by requestedCut: Int) {
+#if DEBUG
+                namedTargetRequests.insert(provider)
+#endif
                 guard let bound = bounds[provider], let ownCut = ownCuts[provider] else { return }
                 var need = requestedCut
                 if graphs.contains(provider), !fixedSourceLayerIDs.contains(provider),
@@ -90,6 +96,9 @@ extension SceneDependencyRenderPlan {
                 guard let previous = activePreviousProviders[consumer] else { return }
                 previousProvidersByConsumerLayerID[consumer] = previous
                 previousProviderLayerIDs.formUnion(previous)
+#if DEBUG
+                namedTargetRequests.formUnion(previous)
+#endif
                 // A missing completed read cannot prevent this frame from
                 // writing the provider's next output at its authored cut.
                 for provider in previous { cuts[provider] = ownCuts[provider]! }
@@ -133,12 +142,19 @@ extension SceneDependencyRenderPlan {
                 if cut == -1 { prepass.append(layerID) }
                 else { before[authoredLayerIDs[cut / 2], default: []].append(layerID) }
             }
-            return .init(preparationLayerIDs: preparation,
+            let schedule = PreparationSchedule(preparationLayerIDs: preparation,
                 prepassProviderLayerIDs: prepass, providersBeforeLayerID: before,
                 scheduledGraphProviderLayerIDs: scheduledGraphs,
                 authoredRawProviderLayerIDs: authoredRawProviders,
                 previousProvidersByConsumerLayerID: previousProvidersByConsumerLayerID,
                 previousProviderLayerIDs: previousProviderLayerIDs)
+#if DEBUG
+            var observed = schedule
+            observed.observedNamedTargetRequests = namedTargetRequests
+            return observed
+#else
+            return schedule
+#endif
         }
     }
 
