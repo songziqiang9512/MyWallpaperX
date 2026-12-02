@@ -98,7 +98,8 @@ class WorkshopPropertyRowView: NSView {
         summary.translatesAutoresizingMaskIntoConstraints = false
         summary.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
         content.addArrangedSubview(slider)
-        content.addArrangedSubview(summary)
+        let valueView: NSView = summary.isEditable ? WallpaperFormFieldStyle.wrapping(summary, height: 20) : summary
+        content.addArrangedSubview(valueView)
     }
 
     static func font(for style: Style) -> NSFont {

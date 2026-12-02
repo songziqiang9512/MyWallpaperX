@@ -243,6 +243,32 @@ extension NSCollectionView {
         precondition(control("neighbor", NSTextField.self).stringValue == "neighbor",
             "the author member is realizable on reopening")
         let initialCount = table.itemCount
+        let valueCell = table.realizedCell(row("rate"))
+        let numeric = descendants(valueCell, NSTextField.self).first { $0.isEditable }!
+        let rateSlider = descendants(valueCell, WorkshopPropertySlider.self).first!
+        func enterRate(_ input: String) {
+            let notification = Notification(name: NSControl.textDidBeginEditingNotification, object: numeric)
+            numeric.delegate?.controlTextDidBeginEditing?(notification)
+            numeric.stringValue = input
+            let eventsBeforeTyping = service.events.count
+            numeric.delegate?.controlTextDidChange?(notification)
+            precondition(service.events.count == eventsBeforeTyping, "partial number input does not submit")
+            numeric.delegate?.controlTextDidEndEditing?(
+                Notification(name: NSControl.textDidEndEditingNotification, object: numeric))
+        }
+        let beforeNumber = service.events.count
+        enterRate("0.64")
+        precondition(rateSlider.doubleValue == 0.75 && service.events.count == beforeNumber + 1
+            && service.events.last?.1 == .number(0.75), "hand entry uses the authored fractional step and commits once")
+        enterRate("-3")
+        precondition(rateSlider.doubleValue == -1 && service.events.last?.1 == .number(-1),
+            "hand entry clamps to the slider range")
+        let beforeInvalid = service.events.count
+        enterRate("NaN")
+        precondition(service.events.count == beforeInvalid && rateSlider.doubleValue == -1
+            && numeric.stringValue == String(format: "%.2f", locale: Locale.current, -1.0),
+            "invalid input restores the accepted number without writing a property")
+        enterRate("0.5")
         let toggle = control("master", NSButton.self)
         let formatField = descendants(table.realizedCell(row("format")), NSTextField.self).first { $0.isEditable }!
         precondition(formatField.superview is WallpaperFormFieldSurface && !formatField.isBezeled && !formatField.drawsBackground,
@@ -738,12 +764,13 @@ enum InspectorHostActions {
         precondition(NSApp === application && NSApp.isFullKeyboardAccessEnabled)
         func definition(_ key: String, _ kind: SceneUserPropertyKind) -> SceneUserPropertyDefinition {
             .init(key: key, title: key, kind: kind, runtimeType: kind.rawValue, order: 0, index: nil,
-                  minimumValue: 0, maximumValue: 1, stepValue: 0.1, allowsFractionalValues: true,
+                  minimumValue: 0, maximumValue: 1, stepValue: 0.3, allowsFractionalValues: true,
                   fractionalPrecision: 1, displayCondition: nil,
-                  defaultValue: kind == .bool ? .bool(false) : .string(""), options: [])
+                  defaultValue: kind == .bool ? .bool(false) : kind == .slider ? .number(0.6) : .string(""), options: [])
         }
-        let definitions = [definition("first", .bool), definition("slider", .slider),
-            definition("input", .textInput), definition("readonlyUnknown", .unsupported), definition("color", .color)]
+        let definitions = [definition("first", .bool), definition("slider", .slider)]
+            + (0..<24).map { definition("readOnlyGap_\($0)", .text) }
+            + [definition("input", .textInput), definition("readonlyUnknown", .unsupported), definition("color", .color)]
             + (0..<30).map { definition("middle_\($0)", .bool) }
             + [definition("last", .textInput)]
         let catalog = SceneUserPropertyCatalog(definitions: definitions)
@@ -780,7 +807,24 @@ enum InspectorHostActions {
         window.selectNextKeyView(nil)
         precondition(window.firstResponder is WorkshopPropertySlider, "full keyboard access must include the slider")
         window.selectNextKeyView(nil)
-        precondition(window.firstResponder is NSTextView, "full keyboard access must include text")
+        let numeric = window.firstResponder as! NSTextView
+        let numericField = numeric.delegate as! NSTextField
+        precondition(numericField.accessibilityLabel() == "slider", "the slider's number input follows the slider")
+        let beforeEditing = SteamWorkshopService.shared.events.count
+        numeric.insertText("2", replacementRange: NSRange(location: 0, length: numeric.string.utf16.count))
+        numeric.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+        precondition(SteamWorkshopService.shared.events.count == beforeEditing, "Escape cancels number input")
+        precondition(window.makeFirstResponder(control(1, WorkshopPropertySlider.self)))
+        precondition(window.makeFirstResponder(numericField))
+        let numberEditor = numericField.currentEditor() as! NSTextView
+        numberEditor.insertText("2", replacementRange: NSRange(location: 0, length: numberEditor.string.utf16.count))
+        window.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: "\t",
+            charactersIgnoringModifiers: "\t", isARepeat: false, keyCode: 48)!)
+        precondition(SteamWorkshopService.shared.events.count == beforeEditing + 1
+            && SteamWorkshopService.shared.events.last?.1 == .number(1),
+            "Tab applies the range limit once even when the endpoint is off step: \(SteamWorkshopService.shared.events)")
+        precondition(window.firstResponder is NSTextView, "Tab moves from number input to authored text")
         (window.firstResponder as! NSTextView).doCommand(by: #selector(NSResponder.insertTab(_:)))
         precondition(window.firstResponder is NSColorWell, "actual text command must skip the read-only unknown row")
         window.selectPreviousKeyView(nil)

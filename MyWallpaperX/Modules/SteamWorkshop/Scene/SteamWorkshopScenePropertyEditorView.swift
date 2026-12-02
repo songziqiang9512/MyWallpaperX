@@ -365,7 +365,9 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             var ancestor: NSView? = view
             while let current = ancestor, !(current is PropertyCell) { ancestor = current.superview }
             guard let cell = ancestor as? PropertyCell, cell.isDescendant(of: self),
-                  let index = cell.definitionIndex, let row = visibleRows.firstIndex(of: index) else { return false }
+                  let index = cell.definitionIndex else { return false }
+            if let field = view as? NSTextField { cell.finishNumericEdit(field) }
+            guard let row = visibleRows.firstIndex(of: index) else { return false }
             let controls = cell.keyboardControls(fullAccess: fullAccess)
             if let current = controls.firstIndex(where: { $0 === view }), controls.indices.contains(current + direction) {
                 return window?.makeFirstResponder(controls[current + direction]) == true
@@ -375,7 +377,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         while visibleRows.indices.contains(targetRow) {
             defer { targetRow += direction }
             let kind = context.definitions[visibleRows[targetRow]].kind
-            guard kind == .textInput || (fullAccess && kind != .text && kind != .unsupported) else { continue }
+            guard kind == .textInput || kind == .slider || (fullAccess && kind != .text && kind != .unsupported) else { continue }
             let path = IndexPath(item: targetRow, section: 0)
             list.scrollToItems(at: [path], scrollPosition: .nearestHorizontalEdge)
             list.layoutSubtreeIfNeeded()
@@ -649,7 +651,6 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         private var colorSession: Session?
         private let kind: SceneUserPropertyKind
         private var slider: WorkshopPropertySlider?
-        private var summary: NSTextField?
         private var toggle: NSButton?
         private var field: NSTextField?
         private var colorWell: PropertyColorWell?
@@ -696,9 +697,11 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                     self.sliderSession = Session(index: index, generation: self.generation)
                 }
                 control.onTrackingEnded = { [weak self] _ in self?.sliderSession = nil }
-                let label = NSTextField(labelWithString: "")
-                addSlider(control, summary: label)
-                slider = control; summary = label
+                let number = WallpaperFormTextField(string: "")
+                number.alignment = .right
+                number.delegate = self
+                addSlider(control, summary: number)
+                slider = control; field = number
             case .textInput:
                 let control = WallpaperFormTextField(string: "")
                 control.delegate = self
@@ -788,9 +791,10 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                 slider.minValue = range.lowerBound; slider.maxValue = range.upperBound
                 slider.doubleValue = min(max(value?.numberValue ?? range.lowerBound, range.lowerBound), range.upperBound)
             }
-            summary?.stringValue = editor.formattedSliderValue(definition)
             field?.setAccessibilityLabel(title)
-            if textSession == nil { field?.stringValue = value?.stringValue ?? "" }
+            if textSession == nil {
+                field?.stringValue = kind == .slider ? editor.formattedSliderValue(definition) : value?.stringValue ?? ""
+            }
             colorWell?.setAccessibilityLabel(title)
             if colorSession == nil, let colorWell {
                 if let raw = value?.stringValue, let color = SteamWorkshopService.parseWebColorComponents(from: raw) {
@@ -855,12 +859,16 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             editor.updateRows([index], preferredAnchor: index)
         }
         @objc private func sliderChanged(_ sender: WorkshopPropertySlider) {
-            guard let index = sender.isTrackingMouse ? active(sliderSession) : index, let editor else { return }
+            guard let index = sender.isTrackingMouse ? active(sliderSession) : index else { return }
+            applySliderValue(sender.doubleValue, index: index)
+        }
+        private func applySliderValue(_ input: Double, index: Int) {
+            guard let editor else { return }
             let definition = editor.context.definitions[index], range = editor.sliderRange(for: definition)
             let step = editor.sliderStep(for: definition, range: range)
-            let value = min(max(range.lowerBound + ((sender.doubleValue - range.lowerBound) / step).rounded() * step,
+            let value = min(max(range.lowerBound + ((input - range.lowerBound) / step).rounded() * step,
                                 range.lowerBound), range.upperBound)
-            sender.doubleValue = value
+            slider?.doubleValue = value
             guard editor.values[definition.key] != .number(value) else { return }
             editor.commit(.number(value), index: index)
         }
@@ -869,27 +877,46 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                   editor.values[editor.context.definitions[index].key] != .string(sender.stringValue) else { return }
             editor.commit(.string(sender.stringValue), index: index)
         }
+        func finishNumericEdit(_ field: NSTextField, cancelled: Bool = false) {
+            guard kind == .slider, let index = active(textSession), let editor else { return }
+            textSession = nil
+            let definition = editor.context.definitions[index]
+            let accepted = editor.formattedSliderValue(definition)
+            let raw = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
+            guard raw != accepted else { return }
+            let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                .replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+            if !cancelled, let number = Double(input), number.isFinite,
+               editor.values[definition.key] != .number(number) {
+                applySliderValue(number, index: index)
+            }
+            field.stringValue = editor.formattedSliderValue(definition)
+        }
         func controlTextDidBeginEditing(_ notification: Notification) {
             guard let index else { return }
             textSession = Session(index: index, generation: generation)
         }
         func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField,
+            guard kind != .slider, let field = notification.object as? NSTextField,
                   (field.currentEditor() as? NSTextView)?.hasMarkedText() != true else { return }
             textChanged(field)
         }
         func controlTextDidEndEditing(_ notification: Notification) {
-            if let field = notification.object as? NSTextField { textChanged(field) }
+            if let field = notification.object as? NSTextField {
+                if kind == .slider { finishNumericEdit(field) } else { textChanged(field) }
+            }
             textSession = nil
         }
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            if commandSelector == #selector(NSResponder.insertTab(_:)) {
-                return editor?.focusNextPropertyControl(from: control, reverse: false) == true
+            if kind == .slider, commandSelector == #selector(NSResponder.cancelOperation(_:)),
+               let field = control as? NSTextField {
+                finishNumericEdit(field, cancelled: true)
+                field.abortEditing()
+                return true
             }
-            if commandSelector == #selector(NSResponder.insertBacktab(_:)) {
-                return editor?.focusNextPropertyControl(from: control, reverse: true) == true
-            }
-            return false
+            let reverse = commandSelector == #selector(NSResponder.insertBacktab(_:))
+            guard reverse || commandSelector == #selector(NSResponder.insertTab(_:)) else { return false }
+            return editor?.focusNextPropertyControl(from: control, reverse: reverse) == true
         }
         @objc private func comboChanged(_ sender: NSPopUpButton) {
             guard let index, let option = sender.selectedItem?.representedObject as? Int,
@@ -962,7 +989,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         let precision = definition.allowsFractionalValues
             ? max(definition.fractionalPrecision ?? 2, 0)
             : 0
-        return String(format: "%.\(precision)f", value)
+        return String(format: "%.\(precision)f", locale: Locale.current, value)
     }
 
     private func displayText(_ rawText: String) -> String? {
