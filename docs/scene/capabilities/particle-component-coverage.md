@@ -87,9 +87,10 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 <a id="instance-color"></a>
 ### 实例颜色覆盖
 
-`instanceoverride.color` 除以255一次，优先于 `colorn`。颜色随机、HSV 与颜色列表在出生时按原顺序逐通道乘入。事件 `setcolor` 直接赋父事件颜色，后继随机颜色仍会相乘。无实例色时从白色开始；有实例色且无随机颜色时从实例色开始。早于5或无有效版本的场景也用实例色作为初值，版本5起有随机颜色时从白色开始。属性和颜色轨只改变随后出生的颜色，存量保留出生色。[官版时序](runtime-evidence-current.md#particle-instance-color-revision)
+`instanceoverride.color` 除以255一次，优先于 `colorn`。颜色随机、HSV 与颜色列表在出生时按原顺序逐通道乘入。事件 `setcolor` 直接赋父事件颜色，后继随机颜色仍会相乘。无实例色时从白色开始；有实例色且没有接入实例色的作者写入器时从实例色开始。早于5或无有效版本的场景也用实例色作为初值，版本5起有实例色写入器时从白色开始。改值后，出生写入器影响新生粒子，存量保留出生色。[官版时序](runtime-evidence-current.md#particle-instance-color-revision)
 
 <a id="instance-color-revision"></a>生效的实例色在原 Simulator 改值入口重投影三个随机颜色计划。RGB 随机的两端分别以 HSV 做偏移，再沿既有 exponent 在 RGB 插值。偏移是实例色 HSV 减最后一个有效随机颜色写入器的参考，RGB 参考取两个 RGB 端点的均值再转 HSV，列表参考取第一项，HSV 参考取未染色的有符号原始区间中点。列表各项按自己的首项重投影。RGB 和列表将偏移色相绕回 0…1，HSV 随机色相按[下节](#hsv-birth-color)处理。实例色含负通道、非有限通道或禁用覆盖时沿作者本色。颜色写入的原计划缓存作者端点与相对色差，只在实例色变值时替换对应有效项。预热、child、显式出生和回滚复用原 Simulator。原出生后的实例色覆盖与逐通道平方特判退出。[实帧与组合验收](runtime-evidence-current.md#particle-birth-color-composition)
+<a id="particle-color-change-tint"></a>已有有效随机颜色写入时，实例色仍由出生写入器承接。否则首条有效 `ColorChange` 的未染色起点给出共同 HSV 参考，两端各加同一个实例偏移后转回 RGB，沿原生存期曲线插值，相邻曲线按原顺序相乘。每条曲线的原计划及端点 HSV 只准备一次，实例色变值沿同一入口替换原算子计划；恢复无实例色时装回原计划。老粒每步仍从出生色开始，使用当前曲线，版本 4 与版本 5 保各自出生色规则。禁用位与父事件写入沿原职责，不新增逐粒状态、随机调用或发布。验收核固定端点、热值和新老粒子、无覆盖和禁用位、随机写入优先及真实作者。
 <a id="hdr-instance-brightness"></a>
 `instanceoverride.brightness` 在场景装载时由 HDR 与 Bloom 同开选中，强度为0也有效。沿原 typed slider 和 Simulator 出生 writer 给直色乘有限标量，缺省或不可用取1。三类颜色均可乘，保零值、超白、alpha、后继 writer 与材质 `overbright`。热值供有绑定的根实例。父事件取触发时的父粒子实际颜色。官版亮度与 bit8、运行中切换 Bloom、脚本和动画供值待证。[运行对照](runtime-evidence-current.md#hdr-particle-instance-brightness)
 

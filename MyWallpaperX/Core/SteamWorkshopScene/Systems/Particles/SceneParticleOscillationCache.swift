@@ -158,9 +158,8 @@ nonisolated struct SceneParticleTurbulencePlan: Sendable {
 /// Launch-stable execution values shared by the operator hot path.
 ///
 /// The authored operator itself remains available to the simulator for
-/// dynamic inputs and capability checks, while these immutable plans keep
-/// scalar/vector normalization and audio declaration parsing out of every
-/// fixed step.
+/// dynamic inputs and capability checks. Prepared plans keep scalar/vector
+/// normalization and audio declaration parsing out of every fixed step.
 nonisolated struct SceneParticleOperatorExecutionPlan: Sendable {
     let blend: SceneParticleOperatorBlendPlan
     let scalarOscillation: SceneParticleScalarOscillationPlan?
@@ -168,7 +167,7 @@ nonisolated struct SceneParticleOperatorExecutionPlan: Sendable {
     let angularMovement: SceneParticleAngularMovementPlan?
     let alphaFade: SceneParticleAlphaFadePlan?
     let scalarChange: SceneParticleScalarChangePlan?
-    let colorChange: SceneParticleColorChangePlan?
+    var colorChange: SceneParticleColorChangePlan?
     let positionOscillation: SceneParticlePositionOscillationPlan?
     let positionMask: SIMD3<Double>
     let audioResponse: SceneParticleAudioResponsePlan?

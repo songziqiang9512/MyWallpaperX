@@ -34,10 +34,10 @@ extension SceneParticleSimulator {
         return result.isFinite ? result : 1
     }
 
-    nonisolated func prepareBirthColor() {
+    nonisolated func prepareInstanceColor() {
         guard !definition.flags.disablesColorOverrides else { return }
         let tint = instanceTint()
-        let seedsFromTint = authoredColorInitializers.isEmpty || instanceOverride?.usesLegacyColorTransfer == true
+        let seedsFromTint = authoredColorReference == nil || instanceOverride?.usesLegacyColorTransfer == true
         birthColorSeed = (seedsFromTint ? tint : nil) ?? SIMD3(repeating: 1)
         if let tint, let authoredColorReference {
             let hsv = SceneParticleSimulationMath.rgbToHSV(tint)
@@ -45,9 +45,15 @@ extension SceneParticleSimulator {
             for (index, source) in authoredColorInitializers {
                 initializerExecutionPlans[index] = source.tinted(to: hsv, rgbOffset: offset)
             }
+            for (index, source) in authoredColorChanges {
+                operatorExecutionPlans[index].colorChange = source.tinted(by: offset)
+            }
         } else {
             for (index, source) in authoredColorInitializers {
                 initializerExecutionPlans[index] = source.authored
+            }
+            for (index, source) in authoredColorChanges {
+                operatorExecutionPlans[index].colorChange = source.authored
             }
         }
     }
@@ -108,27 +114,26 @@ nonisolated enum SceneParticleColorInitializerSource: Sendable {
     }
 
     func tinted(to hsv: SIMD3<Double>, rgbOffset: SIMD3<Double>) -> SceneParticleInitializerExecutionPlan {
-        func resolve(_ color: SIMD3<Double>) -> SIMD3<Double> {
-            return SceneParticleSimulationMath.hsvToRGB(
-                hue: color.x - floor(color.x),
-                saturation: min(max(color.y, 0), 1), value: min(max(color.z, 0), 1)
-            )
-        }
         switch self {
         case let .rgb(authored, minimumHSV, maximumHSV):
             var projected = authored
-            projected.minimum = resolve(minimumHSV + rgbOffset)
-            projected.maximum = resolve(maximumHSV + rgbOffset)
+            projected.minimum = SceneParticleSimulationMath.colorFromWrappedHSV(minimumHSV + rgbOffset)
+            projected.maximum = SceneParticleSimulationMath.colorFromWrappedHSV(maximumHSV + rgbOffset)
             return .color(projected)
         case let .hsv(plan):
             return .hsvColor(plan.tinted(to: hsv))
         case let .list(_, _, offsets):
-            return .colorList(offsets.map { resolve(hsv + $0) })
+            return .colorList(offsets.map { SceneParticleSimulationMath.colorFromWrappedHSV(hsv + $0) })
         }
     }
 }
 
 extension SceneParticleSimulationMath {
+    nonisolated static func colorFromWrappedHSV(_ color: SIMD3<Double>) -> SIMD3<Double> {
+        hsvToRGB(hue: color.x - floor(color.x),
+                 saturation: min(max(color.y, 0), 1), value: min(max(color.z, 0), 1))
+    }
+
     nonisolated static func rgbToHSV(_ color: SIMD3<Double>) -> SIMD3<Double> {
         let value = max(color.x, color.y, color.z)
         let chroma = value - min(color.x, color.y, color.z)

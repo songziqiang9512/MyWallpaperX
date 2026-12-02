@@ -34,7 +34,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             let color = activeInstanceOverride?.color?.value
             if color != oldValue?.color?.value
                 || (color == nil && activeInstanceOverride?.normalizedColor?.value != oldValue?.normalizedColor?.value) {
-                prepareBirthColor()
+                prepareInstanceColor()
             }
         }
     }
@@ -59,7 +59,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
     /// Launch-stable operator normalization and declaration plans.  Keep all
     /// frame-varying inputs (audio, overrides, particle age/position) live in
     /// the execution helpers.
-    let operatorExecutionPlans: [SceneParticleOperatorExecutionPlan]
+    var operatorExecutionPlans: [SceneParticleOperatorExecutionPlan]
     let needsWorldControlPointFrame: Bool
     var controlPointFrame: SceneParticleControlPointFrame?
     let maintainsVortexRadius: Bool
@@ -76,6 +76,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
     /// event values and control-point values stay frame-local in their consumers.
     var initializerExecutionPlans: [SceneParticleInitializerExecutionPlan]
     let authoredColorInitializers: [(offset: Int, source: SceneParticleColorInitializerSource)]
+    let authoredColorChanges: [(offset: Int, source: SceneParticleColorChangeSource)]
     let authoredColorReference: SIMD3<Double>?
     /// Launch-stable emitter vectors, ranges and admission results. Dynamic
     /// control-point/instance values and random state remain frame-local.
@@ -198,7 +199,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             guard let source = SceneParticleColorInitializerSource($0.element) else { return nil }
             return ($0.offset, source)
         }
-        authoredColorReference = authoredColorInitializers.last?.source.colorReference
+        let tintsColorChanges = authoredColorInitializers.isEmpty && !definition.flags.disablesColorOverrides
         explicitInitializerWork = Self.explicitInitializerWork(plans: initializerExecutionPlans)
         var pointConsumers = definition.emitters.compactMap { definition.emitterControlPointSource(for: $0) }
         for plan in initializerExecutionPlans {
@@ -207,7 +208,11 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             }
         }
         var needsConstraintHistory = false
+        var colorChanges: [(offset: Int, source: SceneParticleColorChangeSource)] = []
         for (index, plan) in operatorExecutionPlans.enumerated() {
+            if tintsColorChanges, operatorAudioExecutionAdmission[index], let change = plan.colorChange {
+                colorChanges.append((index, SceneParticleColorChangeSource(change)))
+            }
             if let maintain = plan.maintainControlPointDistance {
                 pointConsumers.append(contentsOf: [maintain.start, maintain.end])
                 needsConstraintHistory = true
@@ -217,6 +222,8 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
                 needsConstraintHistory = true
             }
         }
+        authoredColorChanges = colorChanges
+        authoredColorReference = authoredColorInitializers.last?.source.colorReference ?? colorChanges.first?.source.startHSV
         needsWorldControlPointFrame = operatorExecutionPlans.contains { $0.controlPointForce?.sourceSpace == .world }
             || pointConsumers.contains { (controlPointsByID[$0]?.rawFlags ?? 0) & 2 != 0 }
         controlPointConstraintHistory = needsConstraintHistory
@@ -282,7 +289,7 @@ nonisolated final class SceneParticleSimulator: @unchecked Sendable {
             SceneParticleEmitterState(seed: seed, emitterIndex: $0)
         }
         random = SceneParticleRandomGenerator(state: seed)
-        prepareBirthColor()
+        prepareInstanceColor()
         // Prewarmed world-space systems use the launch frame in the same emit/apply path as advance.
         activeWorldSpaceFrame = worldSpaceFrame
         if !defersInitialWarmup {

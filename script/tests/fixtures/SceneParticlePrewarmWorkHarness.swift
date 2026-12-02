@@ -579,11 +579,46 @@ import simd
         }
     }
 
+    static func colorChangeInstanceValues() -> [[String: Any]] {
+        let curve: [String: Any] = ["name": "colorchange",
+            "startvalue": "1 0.7490196078431373 0", "endvalue": "1 0.7490196078431373 0"]
+        let input = source(capacity: 1, start: step * 2, rate: 0, burst: 1, operators: [curve])
+        return [false, true].map { legacy in
+            let blue = parser.parseInstanceOverride(["colorn": "0 .4 .8"], usesLegacyColorTransfer: legacy)
+            let red = parser.parseInstanceOverride(["colorn": ".8 .2 .1"], usesLegacyColorTransfer: legacy)
+            let cleared = parser.parseInstanceOverride(["rate": 1], usesLegacyColorTransfer: legacy)
+            let simulator = SceneParticleSimulator(definition: parser.parse(root: input),
+                instanceOverride: blue, seed: 73, fixedTimeStep: step)
+            func channels(_ simulator: SceneParticleSimulator) -> [Double] {
+                let color = simulator.particles.first!.color
+                return [color.x, color.y, color.z]
+            }
+            let prepared = simulator.frameSnapshot()
+            let initial = channels(simulator)
+            simulator.advance(by: step, dynamicInstanceOverride: red)
+            let updated = channels(simulator)
+            let retainedID = simulator.particles.first?.id == prepared.particles.first?.id
+            simulator.advance(by: step, dynamicInstanceOverride: cleared)
+            let restoredCurve = channels(simulator)
+            simulator.restoreFrame(prepared)
+            simulator.advance(by: step)
+            var unavailable = curve
+            unavailable["audioprocessingmode"] = 1
+            let skippedInput = source(capacity: 1, start: step * 2, rate: 0, burst: 1, operators: [unavailable])
+            let skipped = SceneParticleSimulator(definition: parser.parse(root: skippedInput),
+                instanceOverride: blue, seed: 73, fixedTimeStep: step)
+            return ["initial": initial, "updated": updated, "retainedID": retainedID,
+                    "restoredCurve": restoredCurve, "replayed": channels(simulator),
+                    "unavailableCurve": channels(skipped),
+                    "prewarmHasEvents": !prepared.birthEvents.isEmpty || !prepared.deathEvents.isEmpty]
+        }
+    }
+
     static func main() throws {
         let result: [String: Any] = ["sparse": sparse(), "workload": workload(),
             "emptySystems": emptySystems(), "bounds": boundaries(),
             "complete": complete(), "cancellation": cancellation(), "fieldWriters": fieldWriterBaselines(),
-            "sizeChangeInstance": sizeChangeInstanceValues(),
+            "sizeChangeInstance": sizeChangeInstanceValues(), "colorChangeInstance": colorChangeInstanceValues(),
             "orderedDeaths": orderedDeaths(), "compaction": leadingDeathCompaction(),
             "liveRenderStorage": liveRenderStorage(), "birthStep": birthStep()]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])

@@ -37,8 +37,8 @@ nonisolated struct SceneParticleScalarChangePlan: Sendable {
 /// Launch-stable vector endpoints for Color Change. Only the lifetime amount
 /// is dynamic, so authored vector projection stays out of each particle loop.
 nonisolated struct SceneParticleColorChangePlan: Sendable {
-    let start: SIMD3<Double>
-    let end: SIMD3<Double>
+    var start: SIMD3<Double>
+    var end: SIMD3<Double>
     let startTime: Double?
     let endTime: Double?
 
@@ -58,5 +58,24 @@ nonisolated struct SceneParticleColorChangePlan: Sendable {
             life, startTime, endTime
         )
         return start + (end - start) * amount
+    }
+}
+
+nonisolated struct SceneParticleColorChangeSource: Sendable {
+    let authored: SceneParticleColorChangePlan
+    let startHSV: SIMD3<Double>
+    private let endHSV: SIMD3<Double>
+
+    init(_ authored: SceneParticleColorChangePlan) {
+        self.authored = authored
+        startHSV = SceneParticleSimulationMath.rgbToHSV(authored.start)
+        endHSV = SceneParticleSimulationMath.rgbToHSV(authored.end)
+    }
+
+    func tinted(by offset: SIMD3<Double>) -> SceneParticleColorChangePlan {
+        var projected = authored
+        projected.start = SceneParticleSimulationMath.colorFromWrappedHSV(startHSV + offset)
+        projected.end = SceneParticleSimulationMath.colorFromWrappedHSV(endHSV + offset)
+        return projected
     }
 }
