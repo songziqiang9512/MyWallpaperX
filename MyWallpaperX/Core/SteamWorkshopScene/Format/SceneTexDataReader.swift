@@ -38,6 +38,44 @@ nonisolated extension SceneTexContainerReader {
         let payload: Range<Int>
     }
 
+    struct MipRecord {
+        let width: Int
+        let height: Int
+        let depth: Int
+        let outputByteCount: Int
+        let isLZ4: Bool
+        fileprivate let storedRange: Range<Int>
+
+        func materialize(data: Data) throws -> SceneTexContainer.Mip {
+            try .init(width: width, height: height, depth: depth, data: decode(data: data))
+        }
+
+        func decode(data: Data) throws -> Data {
+            guard isLZ4 else { return data.subdata(in: storedRange) }
+            // The decoder returns the buffer size when output is truncated. One
+            // extra byte distinguishes an exact payload from an oversized block.
+            let capacity = outputByteCount + 1
+            var decoded = Data(count: capacity)
+            let actualSize = decoded.withUnsafeMutableBytes { destinationBuffer in
+                data.withUnsafeBytes { sourceBuffer in
+                    compression_decode_buffer(
+                        destinationBuffer.bindMemory(to: UInt8.self).baseAddress!,
+                        capacity,
+                        sourceBuffer.bindMemory(to: UInt8.self).baseAddress!.advanced(by: storedRange.lowerBound),
+                        storedRange.count,
+                        nil,
+                        COMPRESSION_LZ4_RAW
+                    )
+                }
+            }
+            guard actualSize == outputByteCount else {
+                throw ReadError.decompressionFailed(expectedSize: outputByteCount, actualSize: actualSize)
+            }
+            decoded.count = outputByteCount
+            return decoded
+        }
+    }
+
     private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
     private enum SpriteVersion: String {
@@ -176,9 +214,10 @@ nonisolated extension SceneTexContainerReader {
         var unavailableIDs: Set<UInt32> = []
         var hasPNGChain = true
         for mipLevel in 0..<count {
-            let mip = try readMip(data: data, offset: &offset, containerVersion: .texb0003,
+            let record = try readMipRecord(data: data, offset: &offset, containerVersion: .texb0003,
                 metadataEntryCount: 0, volumeHeader: false, permitsLargeVideoPayload: false,
                 remainingDecodedBytes: &remainingDecodedBytes)
+            let mip = try record.materialize(data: data)
             mips.append(mip)
             hasPNGChain = hasPNGChain && mip.data.starts(with: Self.pngSignature)
             guard readConditionalPatches(data: data, offset: &offset, mip: mip, mipLevel: mipLevel,
@@ -239,7 +278,7 @@ nonisolated extension SceneTexContainerReader {
         return true
     }
 
-    func readMip(
+    func readMipRecord(
         data: Data,
         offset: inout Int,
         containerVersion: SceneTexContainer.ContainerVersion,
@@ -248,7 +287,7 @@ nonisolated extension SceneTexContainerReader {
         permitsLargeVideoPayload: Bool,
         permitsExactRGBA8: Bool = false,
         remainingDecodedBytes: inout Int
-    ) throws -> SceneTexContainer.Mip {
+    ) throws -> MipRecord {
         if containerVersion == .texb0004 {
             for _ in 0..<metadataEntryCount {
                 guard offset + 8 <= data.count else {
@@ -349,35 +388,7 @@ nonisolated extension SceneTexContainerReader {
         remainingDecodedBytes -= outputByteCount
         let storedRange = offset..<(offset + storedByteCount)
         offset = storedRange.upperBound
-        let mipData = compressionCode == 0
-            ? data.subdata(in: storedRange)
-            : try decompressLZ4Raw(data, range: storedRange, expectedSize: decodedByteCount)
-
-        return .init(width: width, height: height, depth: depth, data: mipData)
-    }
-
-    private func decompressLZ4Raw(_ data: Data, range: Range<Int>, expectedSize: Int) throws -> Data {
-        // The decoder returns the buffer size when output is truncated. One
-        // extra byte distinguishes an exact payload from an oversized block.
-        let capacity = expectedSize + 1
-        var decoded = Data(count: capacity)
-        let actualSize = decoded.withUnsafeMutableBytes { destinationBuffer in
-            data.withUnsafeBytes { sourceBuffer in
-                compression_decode_buffer(
-                    destinationBuffer.bindMemory(to: UInt8.self).baseAddress!,
-                    capacity,
-                    sourceBuffer.bindMemory(to: UInt8.self).baseAddress!.advanced(by: range.lowerBound),
-                    range.count,
-                    nil,
-                    COMPRESSION_LZ4_RAW
-                )
-            }
-        }
-
-        guard actualSize == expectedSize else {
-            throw ReadError.decompressionFailed(expectedSize: expectedSize, actualSize: actualSize)
-        }
-        decoded.count = expectedSize
-        return decoded
+        return .init(width: width, height: height, depth: depth, outputByteCount: outputByteCount,
+            isLZ4: compressionCode == 1, storedRange: storedRange)
     }
 }

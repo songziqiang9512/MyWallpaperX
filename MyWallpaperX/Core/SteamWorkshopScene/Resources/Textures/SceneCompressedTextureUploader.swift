@@ -298,27 +298,44 @@ nonisolated struct SceneCompressedTextureUploader {
         baseMip: Int = 0,
         device: MTLDevice
     ) -> SceneTextureLoadOutcome {
-        let uploadMips = mips.dropFirst(baseMip)
+        uploadDirect(layouts: mips.map { ($0.width, $0.height, $0.data.count) }, pixelFormat: pixelFormat,
+            baseMip: baseMip, device: device) { mips[$0].data }
+    }
+
+    static func upload(index: SceneTexContainerReader.NativeBCMipIndex, baseMip: Int,
+                       device: MTLDevice) -> SceneTextureLoadOutcome {
+        guard let pixelFormat = SceneTexContainer.metalPixelFormat(for: index.format) else {
+            return .unsupportedTexFormat(code: index.format)
+        }
+        return uploadDirect(layouts: index.mips.map { ($0.width, $0.height, $0.outputByteCount) },
+            pixelFormat: pixelFormat, baseMip: baseMip, device: device, decode: index.decodedMip(at:))
+    }
+
+    private static func uploadDirect(
+        layouts: [(width: Int, height: Int, byteCount: Int)], pixelFormat: MTLPixelFormat,
+        baseMip: Int, device: MTLDevice, decode: (Int) throws -> Data
+    ) -> SceneTextureLoadOutcome {
+        let uploadMips = layouts.dropFirst(baseMip)
         guard let firstMip = uploadMips.first,
-              SceneTexContainer.valid2DMipDimensions(mips.map { ($0.width, $0.height) }) else {
+              SceneTexContainer.valid2DMipDimensions(layouts.map { ($0.width, $0.height) }) else {
             return .decodeFailed("TEX container has an invalid mip chain")
         }
         guard let bytesPerBlock = bytesPerBlock(for: pixelFormat) else {
             return .decodeFailed("unsupported Metal BC pixel format: \(pixelFormat.rawValue)")
         }
-        guard SceneImageTextureUploader.supports2DExtent(width: mips[0].width, height: mips[0].height) else {
+        guard SceneImageTextureUploader.supports2DExtent(width: layouts[0].width, height: layouts[0].height) else {
             return .decodeFailed("BC mip extent exceeds Metal 2D limits")
         }
         if device.supportsBCTextureCompression == false {
             return .decodeFailed("BC upload requires Metal BC texture compression support")
         }
 
-        for mip in mips {
+        for mip in layouts {
             let blocksWide = (mip.width - 1) / 4 + 1
             let blocksHigh = (mip.height - 1) / 4 + 1
             guard let expectedByteCount = SceneTexContainer.byteCount2D(
                 width: blocksWide, height: blocksHigh, bytesPerElement: bytesPerBlock
-            ), mip.data.count == expectedByteCount else {
+            ), mip.byteCount == expectedByteCount else {
                 return .decodeFailed("BC mip data does not match its stored block layout")
             }
         }
@@ -338,7 +355,10 @@ nonisolated struct SceneCompressedTextureUploader {
 
         for (level, mip) in uploadMips.enumerated() {
             let bytesPerRow = ((mip.width - 1) / 4 + 1) * bytesPerBlock
-            mip.data.withUnsafeBytes { rawBuffer in
+            let data: Data
+            do { data = try decode(baseMip + level) }
+            catch { return .decodeFailed(error.localizedDescription) }
+            data.withUnsafeBytes { rawBuffer in
                 texture.replace(
                     region: MTLRegionMake2D(0, 0, mip.width, mip.height),
                     mipmapLevel: level,

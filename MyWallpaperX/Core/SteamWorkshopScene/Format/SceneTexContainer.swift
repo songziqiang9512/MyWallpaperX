@@ -161,7 +161,9 @@ nonisolated struct SceneTexContainer {
         textureDepth > 1 || mips.contains { $0.depth > 1 }
     }
 
-    var metalPixelFormat: MTLPixelFormat? {
+    var metalPixelFormat: MTLPixelFormat? { Self.metalPixelFormat(for: format) }
+
+    static func metalPixelFormat(for format: UInt32) -> MTLPixelFormat? {
         switch format {
         case 4:
             return .bc3_rgba
@@ -200,6 +202,38 @@ nonisolated struct SceneTexContainer {
 }
 
 nonisolated struct SceneTexContainerReader {
+    enum Prepared {
+        case full(SceneTexContainer)
+        case nativeBC(NativeBCMipIndex)
+    }
+
+    struct NativeBCMipIndex {
+        let format: UInt32
+        let flags: UInt32
+        let textureWidth: Int
+        let textureHeight: Int
+        let imageWidth: Int
+        let imageHeight: Int
+        let mips: [MipRecord]
+        fileprivate let containerVersion: SceneTexContainer.ContainerVersion
+        fileprivate let freeImageFormat: Int32
+        fileprivate let snapshot: Data
+
+        var snapshotByteCount: Int { snapshot.count }
+
+        func decodedMip(at index: Int) throws -> Data {
+            try mips[index].decode(data: snapshot)
+        }
+
+        func materialize() throws -> SceneTexContainer {
+            let image = try SceneTexContainer.Image(mips: mips.map { try $0.materialize(data: snapshot) })
+            return .init(format: format, flags: flags, textureWidth: textureWidth,
+                textureHeight: textureHeight, imageWidth: imageWidth, imageHeight: imageHeight,
+                containerVersion: containerVersion, freeImageFormat: freeImageFormat, isVideoMp4: false,
+                images: [image], spriteFrames: [])
+        }
+    }
+
     enum ReadError: LocalizedError {
         case invalidHeader
         case invalidMipTable
@@ -245,6 +279,21 @@ nonisolated struct SceneTexContainerReader {
         data: Data,
         maximumDecodedByteCount: Int = 1_024 * 1_024 * 1_024
     ) throws -> SceneTexContainer {
+        switch try readPrepared(data: data, prepareNativeBC: false, maximumDecodedByteCount: maximumDecodedByteCount) {
+        case let .full(container): return container
+        case let .nativeBC(index): return try index.materialize()
+        }
+    }
+
+    static func isNativeBCColorFormat(_ format: UInt32) -> Bool {
+        format == 4 || format == 6 || format == 7
+    }
+
+    func readPrepared(data: Data, prepareNativeBC: Bool) throws -> Prepared {
+        try readPrepared(data: data, prepareNativeBC: prepareNativeBC, maximumDecodedByteCount: 1_024 * 1_024 * 1_024)
+    }
+
+    private func readPrepared(data: Data, prepareNativeBC: Bool, maximumDecodedByteCount: Int) throws -> Prepared {
         guard data.count >= 55,
               let format = Self.rawFormat(inHeader: data) else {
             throw ReadError.invalidHeader
@@ -331,6 +380,8 @@ nonisolated struct SceneTexContainerReader {
         var remainingDecodedBytes = max(0, maximumDecodedByteCount)
         var imageSizes: [SIMD2<Float>] = []
         var conditionalVariants: [SceneTexContainer.ConditionalVariant] = []
+        let canIndexNativeBC = prepareNativeBC && Self.isNativeBCColorFormat(format)
+            && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -343,9 +394,8 @@ nonisolated struct SceneTexContainerReader {
             images.reserveCapacity(imageCount)
             for _ in 0..<imageCount {
                 let mipCount = try readMipCount(data: data, offset: &offset)
-                var parsedMips: [SceneTexContainer.Mip] = []
-                for mipIndex in 0..<mipCount {
-                    let mip = try readMip(
+                func nextRecord() throws -> MipRecord {
+                    try readMipRecord(
                         data: data,
                         offset: &offset,
                         containerVersion: effectiveContainerVersion,
@@ -356,11 +406,27 @@ nonisolated struct SceneTexContainerReader {
                         permitsExactRGBA8: format == 0 && freeImageFormat == -1 && !volumeHeader,
                         remainingDecodedBytes: &remainingDecodedBytes
                     )
-                    if mipIndex == 0 {
-                        imageSizes.append(SIMD2(Float(mip.width), Float(mip.height)))
-                    }
-                    parsedMips.append(mip)
                 }
+                let first = try nextRecord()
+                if canIndexNativeBC, mipCount > 1, first.isLZ4 {
+                    guard first.width == textureWidth, first.height == textureHeight,
+                          (1...first.width).contains(imageWidth), (1...first.height).contains(imageHeight) else {
+                        throw ReadError.invalidMipTable
+                    }
+                    var records: [MipRecord] = []
+                    records.reserveCapacity(mipCount)
+                    records.append(first)
+                    for _ in 1..<mipCount { records.append(try nextRecord()) }
+                    return .nativeBC(.init(format: format, flags: flags, textureWidth: textureWidth,
+                        textureHeight: textureHeight, imageWidth: imageWidth, imageHeight: imageHeight,
+                        mips: records, containerVersion: effectiveContainerVersion,
+                        freeImageFormat: freeImageFormat, snapshot: data))
+                }
+                imageSizes.append(SIMD2(Float(first.width), Float(first.height)))
+                var parsedMips: [SceneTexContainer.Mip] = []
+                parsedMips.reserveCapacity(mipCount)
+                parsedMips.append(try first.materialize(data: data))
+                for _ in 1..<mipCount { parsedMips.append(try nextRecord().materialize(data: data)) }
                 images.append(.init(mips: parsedMips))
             }
         }
@@ -380,7 +446,7 @@ nonisolated struct SceneTexContainerReader {
             ? []
             : try readSpriteFrames(data: data, offset: &offset, imageSizes: imageSizes)
 
-        return SceneTexContainer(
+        return .full(.init(
             format: format,
             flags: flags,
             textureWidth: textureWidth,
@@ -392,13 +458,13 @@ nonisolated struct SceneTexContainerReader {
             freeImageFormat: freeImageFormat,
             // TEXB0004 metadata also describes conditional PNG images; its
             // entry count is not a media-type discriminator.
-            isVideoMp4: SceneTexContainer.isMP4Payload(
+            isVideoMp4: format == 0 && SceneTexContainer.isMP4Payload(
                 images.first?.mips.first?.data
             ),
             images: images,
             spriteFrames: spriteFrames,
             conditionalVariants: conditionalVariants
-        )
+        ))
     }
 
 }

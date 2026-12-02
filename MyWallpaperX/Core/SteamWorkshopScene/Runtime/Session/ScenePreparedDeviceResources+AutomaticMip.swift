@@ -153,7 +153,8 @@ extension ScenePreparedBaseImageResources {
                 defer { loader.evictDecodedCaches() }
                 try checkCancellation()
                 guard let prepared = try loader.prepareTexSource(from: request.input,
-                        source: source, checkCancellation: checkCancellation),
+                        source: source, prepareNativeBC: device.supportsBCTextureCompression,
+                        checkCancellation: checkCancellation),
                       case let .loaded(loaded) = try SceneBaseImageTextureLoad.loadOrdinaryCandidate(
                         from: request.input, loader: loader, device: device, preparedTexSource: prepared,
                         mipSelection: .minimumExtent(minimum), checkCancellation: checkCancellation) else { continue }

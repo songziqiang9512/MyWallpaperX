@@ -88,7 +88,7 @@ nonisolated extension SceneTextureLoader {
             }
             if let (texture, layout) = cachedRawCandidateLayout(source: source, device: device) {
                 return try makeCandidate(texture: texture, resource: nil, source: source, purpose: purpose,
-                    rawLayout: layout, checkCancellation: checkCancellation)
+                    preparedLayout: layout, checkCancellation: checkCancellation)
             }
             guard let prepared = try prepareTexSource(from: input, capturedSource: source,
                                                       checkCancellation: checkCancellation) else {
@@ -142,7 +142,8 @@ nonisolated extension SceneTextureLoader {
     ) throws -> SceneTextureCandidateLoadOutcome {
         let isTex = input.pathExtension.lowercased() == "tex"
         let container = prepared?.container
-        guard !isTex || container != nil else {
+        let nativeBC = prepared?.resource.nativeBC?.index
+        guard !isTex || container != nil || nativeBC != nil else {
             return .failed(.decodeFailed("typed slot candidate requires parsed TEX metadata"))
         }
         let spriteFrame: SceneTexContainer.SpriteFrame?
@@ -158,6 +159,7 @@ nonisolated extension SceneTextureLoader {
             }
             spriteFrame = nil
         }
+        let nativeOriginalSize = prepared?.indexedColorSize
         var mip: OrdinaryUploadMip = (0, nil, nil)
         if let mipSelection, let prepared, purpose == .straightAlbedo,
            spriteFrame == nil, conditionalVariantIDs == nil {
@@ -177,6 +179,9 @@ nonisolated extension SceneTextureLoader {
         if mip.index > 0 {
             switch outcome {
             case .loaded: break
+            case .decodeFailed where nativeBC != nil:
+                // The full chain would consume the same broken level.
+                return .failed(outcome)
             default:
                 mip = (0, .smallerMipUnavailable, nil)
                 outcome = try load(from: input, source: source, purpose: purpose, device: device,
@@ -184,18 +189,26 @@ nonisolated extension SceneTextureLoader {
             }
         }
         guard case .loaded(let texture) = outcome else { return .failed(outcome) }
+        let layout = nativeBC.flatMap { native in
+            nativeOriginalSize.map { original in
+                CandidateLayout(mappedSize: mip.mappedSize ?? (mip.index == 0 ? original :
+                    CGSize(width: texture.width, height: texture.height)), flags: native.flags, format: native.format)
+            }
+        }
         let candidate = try makeCandidate(texture: texture, resource: prepared?.resource, source: source,
-            purpose: purpose, spriteFrame: spriteFrame, authoredBaseMip: mip.index,
+            purpose: purpose, preparedLayout: layout, spriteFrame: spriteFrame, authoredBaseMip: mip.index,
             authoredMappedMipSize: mip.mappedSize,
             checkCancellation: checkCancellation)
         guard case .loaded(var loaded) = candidate else { return candidate }
         loaded.ordinaryMipReason = mip.reason
-        if mip.index > 0, let container {
-            loaded.originalMappedSize = CGSize(width: container.imageWidth, height: container.imageHeight)
+        if mip.index > 0 {
+            loaded.originalMappedSize = nativeOriginalSize ?? container.map {
+                CGSize(width: $0.imageWidth, height: $0.imageHeight)
+            }
         }
         if spriteFrame == nil, let container, container.rawMetalPixelFormat != nil {
-            storeRawCandidateLayout(.init(mappedWidth: UInt32(container.imageWidth),
-                mappedHeight: UInt32(container.imageHeight), flags: container.flags, format: container.format),
+            storeRawCandidateLayout(.init(mappedSize: CGSize(width: container.imageWidth,
+                height: container.imageHeight), flags: container.flags, format: container.format),
                 source: source, device: texture.device)
         }
         return .loaded(loaded)
@@ -250,7 +263,7 @@ nonisolated extension SceneTextureLoader {
         resource: TexResource?,
         source: SourceKey,
         purpose: SceneTextureLoadPurpose,
-        rawLayout: RawCandidateLayout? = nil,
+        preparedLayout: CandidateLayout? = nil,
         decodedSourceImage: CGImage? = nil,
         spriteFrame: SceneTexContainer.SpriteFrame? = nil,
         authoredBaseMip: Int = 0,
@@ -265,9 +278,9 @@ nonisolated extension SceneTextureLoader {
         let container = resource?.container
         let physicalSize: CGSize
         let mappedSize: CGSize
-        if let rawLayout {
+        if let preparedLayout {
             physicalSize = CGSize(width: texture.width, height: texture.height)
-            mappedSize = CGSize(width: Int(rawLayout.mappedWidth), height: Int(rawLayout.mappedHeight))
+            mappedSize = preparedLayout.mappedSize
         } else if let resource, let container {
             guard let firstMip = container.mips.first,
                   container.textureWidth > 0,
@@ -303,7 +316,7 @@ nonisolated extension SceneTextureLoader {
         switch purpose {
         case .premultipliedColor:
             content = .color(.resolved(
-                rawLayout == nil && sourceIsProvenOpaque(
+                preparedLayout == nil && sourceIsProvenOpaque(
                     source: source,
                     resource: resource,
                     physicalSize: physicalSize,
@@ -351,9 +364,9 @@ nonisolated extension SceneTextureLoader {
                 yAxis: SIMD2(0, Float(mappedSize.height / physicalSize.height))
             ),
             isSpriteSheet: spriteFrame != nil,
-            sampling: (rawLayout?.flags ?? container?.flags).map { SceneTextureSampling(texFlags: $0) }
+            sampling: (preparedLayout?.flags ?? container?.flags).map { SceneTextureSampling(texFlags: $0) }
                 ?? .directImageFallback,
-            authoredFormat: (rawLayout?.format ?? container?.format).flatMap(SceneShaderTextureFormat.init(rawValue:)),
+            authoredFormat: (preparedLayout?.format ?? container?.format).flatMap(SceneShaderTextureFormat.init(rawValue:)),
             authoredBaseMip: authoredBaseMip
         ))
     }
@@ -478,6 +491,11 @@ nonisolated extension SceneTextureLoader {
     private func ordinaryUploadMip(
         _ resource: TexResource, selection: SceneOrdinaryImageMipSelection, device: MTLDevice
     ) -> OrdinaryUploadMip {
+        if let native = resource.nativeBC?.index {
+            return selectOrdinaryMip(dimensions: native.mips.map { ($0.width, $0.height) },
+                mappedWidth: native.imageWidth, mappedHeight: native.imageHeight,
+                usesNativeBC: true, selection: selection)
+        }
         guard let container = resource.container, container.conditionalVariants.isEmpty,
               !container.isVolume, let base = container.mips.first, container.mips.count > 1
         else { return (0, .noEligibleMip, nil) }
@@ -490,12 +508,20 @@ nonisolated extension SceneTextureLoader {
         guard usesEmbeddedImage || usesRawRGBA || usesNativeBC else { return (0, .noEligibleMip, nil) }
         guard usesEmbeddedImage || (base.width == container.textureWidth && base.height == container.textureHeight)
         else { return (0, .preservedPixels, nil) }
+        return selectOrdinaryMip(dimensions: container.mips.map { ($0.width, $0.height) },
+            mappedWidth: container.imageWidth, mappedHeight: container.imageHeight,
+            usesNativeBC: usesNativeBC, selection: selection)
+    }
+
+    private func selectOrdinaryMip(
+        dimensions: [(width: Int, height: Int)], mappedWidth: Int, mappedHeight: Int,
+        usesNativeBC: Bool, selection: SceneOrdinaryImageMipSelection
+    ) -> OrdinaryUploadMip {
+        let base = dimensions[0]
         var mappedMipSize: CGSize?
-        if base.width != container.imageWidth || base.height != container.imageHeight {
+        if base.width != mappedWidth || base.height != mappedHeight {
             if case .modelAlbedo = selection { return (0, .preservedPixels, nil) }
-            let mappedWidth = container.imageWidth
-            let mappedHeight = container.imageHeight
-            let firstTail = container.mips[1]
+            let firstTail = dimensions[1]
             guard usesNativeBC,
                   mappedWidth > 0, mappedWidth <= base.width, mappedHeight > 0, mappedHeight <= base.height,
                   base.width == firstTail.width * 2, base.height == firstTail.height * 2
@@ -507,7 +533,7 @@ nonisolated extension SceneTextureLoader {
                 return (0, .projection, nil)
             }
         }
-        let index = selection.baseIndex(in: container.mips.map { ($0.width, $0.height) },
+        let index = selection.baseIndex(in: dimensions,
             maximumSingleLevelDimension: Self.maxTextureDimension)
         if index > 0 {
             if let mappedMipSize { return (1, .authoredMip, mappedMipSize) }
@@ -516,7 +542,7 @@ nonisolated extension SceneTextureLoader {
         }
         switch selection {
         case let .minimumExtent(minimum):
-            let firstTail = container.mips[1]
+            let firstTail = dimensions[1]
             let meetsProjection = firstTail.width >= minimum.x && firstTail.height >= minimum.y
             return (0, meetsProjection ? .noEligibleMip : .projection, nil)
         case let .maximumLongEdge(limit):

@@ -365,7 +365,8 @@ enum SceneBaseImageTextureLoad {
                 throw SceneResourceView.ReadError.invalidHandle
             }
             let preparedTexSource = try preparedTexSource ?? loader.prepareTexSource(
-                from: url, source: expectedSource, checkCancellation: checkCancellation)
+                from: url, source: expectedSource, prepareNativeBC: mipSelection != nil && !usesPuppet
+                    && device.supportsBCTextureCompression, checkCancellation: checkCancellation)
             if url.pathExtension.lowercased() == "tex", preparedTexSource == nil {
                 return .failed(.decodeFailed("TEX source unavailable: \(url.lastPathComponent)"))
             }
@@ -406,7 +407,7 @@ enum SceneBaseImageTextureLoad {
                     preparedDirectImageSource: preparedDirectImageSource, checkCancellation: checkCancellation
                 )
             }
-            if let specializedLoadReason = specializedLoadReason(
+            if preparedTexSource?.resource.nativeBC == nil, let specializedLoadReason = specializedLoadReason(
                 url: url,
                 container: container,
                 usesPuppet: usesPuppet

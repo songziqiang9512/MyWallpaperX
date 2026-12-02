@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9c45d0833c6f3c0ec7da4b62a2bbfe7c892cc75b456b0d8401599c10dfd4b214",
+        "sourceSHA256": "f30f3bf7c9a900ec0b4e0302de7fc2603385a5c9ba340519f1c11ad35b7a87f5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核模型 albedo 准备和原 TEX 选级入口。",
+        "scope": "核原生 BC 记录索引到原块上传的入口。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "89d05883b7bc5de517c3926e41b5ddb5eee4b76eb30ac77ae929db1d24046e39",
+        "sourceSHA256": "c1dcfda7b5cda9124b3eb984dc17ca8772c92c510b20788cb6ae64a322ca66f9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核自动选级的同步模型供货和提交帧投影约束。",
+        "scope": "核低档按消费级解包和未用压缩级的局部失效。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a6d22069098862221c93c8ff754e12988178c5c44bec5f43d3153c4561a62d30",
+        "sourceSHA256": "4757bbcef1353bda73d71e61f9f19dbf6e0daa81b26614b35238f0c4f3dc3eaf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核时钟脚本阻断、同步模型供货和投影换入的重开条件。",
+        "scope": "核原生 BC 按需解包、同源预算、画面及准备成本门。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3dc1451eafbc1db0ca0511868e02df8a378b3cbb1e13f4fc15eae80c189a876c",
+        "sourceSHA256": "d8c82757fe4362f167b0cb528dd5b2e82cff767430b2278c89506385bb5ab891",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核两部时钟原作的三档实绑与隔离副本的实物分配及终图。",
+        "scope": "核两个独立原作的实绑、未消费解包、终图及准备开销。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9e9fe4b23e90b3b23dffa570c3e20e2efbd006605a3c060d9d52f16efa3d21f7",
+        "sourceSHA256": "35097702bd193314579e1f061a4e82b7bd02e74471b587f0bbac334fd80b0b51",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核模型色图需求、同源身份和原回执链。",
+        "scope": "核原生 BC 源索引、冷启和热升的实际交接。",
         "limitations": "核职责与导航。实测范围见画质工作卡。"
       }
     },

@@ -143,25 +143,34 @@ nonisolated final class SceneTextureLoader {
         let representation: Representation
     }
 
-    struct RawCandidateLayout {
-        let mappedWidth: UInt32
-        let mappedHeight: UInt32
+    struct CandidateLayout {
+        let mappedSize: CGSize
         let flags: UInt32
         let format: UInt32
     }
 
     private struct CachedTexture {
         let texture: MTLTexture
-        var rawLayout: RawCandidateLayout?
+        var rawLayout: CandidateLayout?
+    }
+
+    struct IndexedBCSource {
+        let index: SceneTexContainerReader.NativeBCMipIndex
+        fileprivate let lease: SceneTextureDecodeCacheLease
     }
 
     struct TexResource {
+        let nativeBC: IndexedBCSource?
         let container: SceneTexContainer?
         let parseError: String?
+        let failedBeforeNativeBCIndex: Bool
         let firstEmbeddedMipSize: CGSize?
         let hasValidTexb3EmbeddedMipChain: Bool
 
-        init(container: SceneTexContainer?, parseError: String?) {
+        init(container: SceneTexContainer?, parseError: String?, nativeBC: IndexedBCSource? = nil,
+             failedBeforeNativeBCIndex: Bool = false) {
+            self.nativeBC = nativeBC
+            self.failedBeforeNativeBCIndex = failedBeforeNativeBCIndex
             self.container = container; self.parseError = parseError
             guard let container, container.format == 0 else {
                 firstEmbeddedMipSize = nil; hasValidTexb3EmbeddedMipChain = false
@@ -218,6 +227,9 @@ nonisolated final class SceneTextureLoader {
         let resource: TexResource
 
         var container: SceneTexContainer? { resource.container }
+        var indexedColorSize: CGSize? {
+            resource.nativeBC.map { CGSize(width: $0.index.imageWidth, height: $0.index.imageHeight) }
+        }
     }
 
     fileprivate enum DirectImageResource {
@@ -370,13 +382,13 @@ nonisolated final class SceneTextureLoader {
         return outcome
     }
 
-    func cachedRawCandidateLayout(source: SourceKey, device: MTLDevice) -> (MTLTexture, RawCandidateLayout)? {
+    func cachedRawCandidateLayout(source: SourceKey, device: MTLDevice) -> (MTLTexture, CandidateLayout)? {
         let key = TextureKey(source: source, deviceRegistryID: device.registryID, representation: .rawChannels2D)
         guard let cached = textures[key], let layout = cached.rawLayout else { return nil }
         return (cached.texture, layout)
     }
 
-    func storeRawCandidateLayout(_ layout: RawCandidateLayout, source: SourceKey, device: MTLDevice) {
+    func storeRawCandidateLayout(_ layout: CandidateLayout, source: SourceKey, device: MTLDevice) {
         let key = TextureKey(source: source, deviceRegistryID: device.registryID, representation: .rawChannels2D)
         textures[key]?.rawLayout = layout
     }
@@ -466,17 +478,20 @@ nonisolated final class SceneTextureLoader {
     }
 
     func prepareTexSource(from input: Input, source expectedSource: SourceKey? = nil,
-                          checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
+                          prepareNativeBC: Bool = false, checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
         try checkCancellation?()
         guard input.pathExtension.lowercased() == Self.texExtension,
               let source = try sourceKey(for: input, checkCancellation: checkCancellation) else { return nil }
         if let expectedSource, expectedSource != source { throw SceneResourceView.ReadError.sourceChanged }
-        return try prepareTexSource(from: input, capturedSource: source, checkCancellation: checkCancellation)
+        return try prepareTexSource(from: input, capturedSource: source, prepareNativeBC: prepareNativeBC,
+                                    checkCancellation: checkCancellation)
     }
 
     func prepareTexSource(from input: Input, capturedSource source: SourceKey,
+                          prepareNativeBC: Bool = false,
                           checkCancellation: (() throws -> Void)?) throws -> PreparedTexSource? {
-        guard let resource = try texResource(from: input, source: source, checkCancellation: checkCancellation)
+        guard let resource = try texResource(from: input, source: source, prepareNativeBC: prepareNativeBC,
+                                             checkCancellation: checkCancellation)
         else { return nil }
         return .init(input: input, source: source, resource: resource)
     }
@@ -635,6 +650,10 @@ nonisolated final class SceneTextureLoader {
                                                                checkCancellation: checkCancellation) else {
             return (.decodeFailed("read failed: \(input.lastPathComponent)"), false)
         }
+        if let nativeBC = resource.nativeBC {
+            return (SceneCompressedTextureUploader.upload(index: nativeBC.index, baseMip: authoredBaseMip,
+                                                           device: device), false)
+        }
         guard let container = resource.container else {
             return (.decodeFailed("TEX parse failed: \(resource.parseError ?? "unknown error")"), false)
         }
@@ -656,25 +675,53 @@ nonisolated final class SceneTextureLoader {
         return (.unsupportedTexFormat(code: container.format), false)
     }
 
-    private func texResource(from input: Input, source: SourceKey,
+    private func texResource(from input: Input, source: SourceKey, prepareNativeBC: Bool = false,
                              checkCancellation: (() throws -> Void)?) throws -> TexResource? {
         try checkCancellation?()
-        if let cached = texResources[source] { return cached }
-        guard let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation)
-        else { return nil }
         let resource: TexResource
-        do {
-            resource = TexResource(container: try SceneTexContainerReader().read(data: snapshot.data), parseError: nil)
-        } catch {
-            // Invalid author TEX remains a local decode failure; IO/cancel is
-            // deliberately outside this pure-parser catch.
-            resource = TexResource(container: nil, parseError: error.localizedDescription)
+        if let cached = texResources[source], !(prepareNativeBC && cached.failedBeforeNativeBCIndex) {
+            guard let nativeBC = cached.nativeBC, !prepareNativeBC else { return cached }
+            if let parseError = cached.parseError { return .init(container: nil, parseError: parseError) }
+            do {
+                resource = .init(container: try nativeBC.index.materialize(), parseError: nil)
+                texResources[source] = nil
+            } catch {
+                let message = error.localizedDescription
+                texResources[source] = .init(container: nil, parseError: message, nativeBC: nativeBC)
+                return .init(container: nil, parseError: message)
+            }
+        } else {
+            guard let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation)
+            else { return nil }
+            resource = prepareTexResource(snapshot.data, prepareNativeBC: prepareNativeBC)
         }
         try checkCancellation?()
-        if let byteCost = resource.decodedByteCost, decodeCacheLease.reserve(byteCost) {
+        if resource.nativeBC != nil || resource.decodedByteCost.map(decodeCacheLease.reserve) == true {
             texResources[source] = resource
         }
         return resource
+    }
+
+    private func prepareTexResource(_ data: Data, prepareNativeBC: Bool) -> TexResource {
+        do {
+            switch try SceneTexContainerReader().readPrepared(data: data, prepareNativeBC: prepareNativeBC) {
+            case let .full(container):
+                return .init(container: container, parseError: nil)
+            case let .nativeBC(index):
+                let lease = SceneTextureDecodeCacheLease(budget: decodeCacheBudget)
+                if lease.reserve(index.snapshotByteCount) {
+                    return .init(container: nil, parseError: nil, nativeBC: .init(index: index, lease: lease))
+                }
+                return .init(container: try index.materialize(), parseError: nil)
+            }
+        } catch SceneTexContainerReader.ReadError.decompressionFailed(let expected, let actual) {
+            let canTryIndex = !prepareNativeBC && SceneTexContainerReader.rawFormat(inHeader: data)
+                .map(SceneTexContainerReader.isNativeBCColorFormat) == true
+            let error = SceneTexContainerReader.ReadError.decompressionFailed(expectedSize: expected, actualSize: actual)
+            return .init(container: nil, parseError: error.localizedDescription, failedBeforeNativeBCIndex: canTryIndex)
+        } catch {
+            return .init(container: nil, parseError: error.localizedDescription)
+        }
     }
 
     func sourceKey(for input: Input, checkCancellation: (() throws -> Void)? = nil) throws -> SourceKey? {

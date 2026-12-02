@@ -197,13 +197,17 @@ final class ScenePreparedBaseImageResources {
                 direct: SceneTextureLoader.PreparedDirectImageSource?, videoPayload: Bool)] = [:]
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
+            let preparesMipTails = device.supportsBCTextureCompression
+                && (ordinaryColorMipLongEdge != nil || automaticMipDensity != nil)
             for layer in descriptor.layers where layer.isImageRenderable {
                 try cancellationCheck()
                 guard layer.contentKind != "solid" || layer.staticBaseTexturePath != nil,
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
-                let preparedTex = try textureLoader.prepareTexSource(from: url, checkCancellation: cancellationCheck)
+                let preparedTex = try textureLoader.prepareTexSource(from: url,
+                    prepareNativeBC: preparesMipTails && layer.scalableStaticColorSource == true,
+                    checkCancellation: cancellationCheck)
                 let direct = try textureLoader.prepareDirectImageSource(from: url, checkCancellation: cancellationCheck)
                 guard let source = preparedTex?.source ?? direct?.source else { continue }
                 let container = preparedTex?.container
@@ -214,16 +218,14 @@ final class ScenePreparedBaseImageResources {
                 if let videoModelPath {
                     videoModelPaths.insert(videoModelPath)
                 }
-                guard SceneBaseImageTextureLoad.specializedLoadReason(
-                    url: url,
-                    container: container,
-                    usesPuppet: false
+                guard preparedTex?.indexedColorSize != nil || SceneBaseImageTextureLoad.specializedLoadReason(
+                    url: url, container: container, usesPuppet: false
                 ) == nil else {
                     continue
                 }
                 let naturalSize = try direct.map {
                     try textureLoader.preparedNaturalImageSize(from: $0, checkCancellation: cancellationCheck)
-                } ?? container.map { CGSize(width: $0.imageWidth, height: $0.imageHeight) }
+                } ?? preparedTex?.indexedColorSize ?? container.map { CGSize(width: $0.imageWidth, height: $0.imageHeight) }
                 let naturalSizeWH = naturalSize.map { [Float($0.width), Float($0.height)] }
                 entries[layer.id] = .init(input: url, source: source, outcome: nil, naturalSizeWH: naturalSizeWH)
                 if layer.contentKind == "image", layer.puppetMeshPath == nil, !isVideo,

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 28541
+      "bytes": 28723
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 38521
+      "bytes": 38881
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 207730
+      "bytes": 208902
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 193522
+      "bytes": 194597
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 76427
+      "bytes": 76475
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -688,11 +688,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "50fa9bc0fa603bb157d9e3424cc3bc1575cbb85c983451fb85ebef22a6d1d64f",
-      "after": "e00386d1666eb6f519a0ebc8ba22671c3df11c5a9295193c26359c941bfb41fb",
+      "before": "e00386d1666eb6f519a0ebc8ba22671c3df11c5a9295193c26359c941bfb41fb",
+      "after": "3dcb9e7bf2e8b840b09bab472b5a051deca9e08cf6ab530b93507412a2a75949",
       "owner": "scene-quality",
-      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步原生 BC 按需解包的职责、保留条件及签名出画成本证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lz4-prefix-cost"
     },
     {
       "section": "bodies",
@@ -733,38 +733,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "771d1b0533356e19b7aa1cf7c8076371102431d762b46463fa539ac4bdd7aa2f",
-      "after": "e1f5630991ebd6c4c5e527a8386e264242f988e07324477b4ade25f30748ee3b",
+      "before": "e1f5630991ebd6c4c5e527a8386e264242f988e07324477b4ade25f30748ee3b",
+      "after": "e30ba45fe13d1f3e8e4f722465dfa21be67806d4b1bcb7958fa8abe47cd1bf19",
       "owner": "scene-quality",
-      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
+      "reason": "同步原生 BC 按需解包的职责、保留条件及签名出画成本证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lz4-prefix-cost"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "da1b3556c6831ba4d5891852db0932ac9d79a28960bb507603f472aac3e5a04f",
-      "after": "6cb2cffca3c9ebaeaaa769aa78181febeea6779c16914a39d3828f5d630121af",
+      "before": "6cb2cffca3c9ebaeaaa769aa78181febeea6779c16914a39d3828f5d630121af",
+      "after": "515ad42f9efe9306421953111f60bb3c26d812d8257def9235e04b686315bf5c",
       "owner": "scene-quality",
-      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步原生 BC 按需解包的职责、保留条件及签名出画成本证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lz4-prefix-cost"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "46a35241f4e4184913aac9fc63d20901e1594ff8faedfb338fe28242a6f93685",
-      "after": "c083a7900e744ecab11457150ac663efab56a718a95ad8a796775654de9972ff",
+      "before": "c083a7900e744ecab11457150ac663efab56a718a95ad8a796775654de9972ff",
+      "after": "35cf0896f148b1d00b900700268281bbdfaaca9f0ac67355f92aa7018f562339",
       "owner": "scene-quality",
-      "reason": "维护原真实作品的自动选级因果证据、同步供货与开启门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步原生 BC 按需解包的职责、保留条件及签名出画成本证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lz4-prefix-cost"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "aeeb179b5a4b426e559041709f789e3b216a3c3a85a6a6484c6bc770fcbe1010",
-      "after": "2b7adde66773fedeb2a4b37e40df60d0f37bf4834b386b82ac15546040d05d1c",
+      "before": "2b7adde66773fedeb2a4b37e40df60d0f37bf4834b386b82ac15546040d05d1c",
+      "after": "6361c5e52368ad89c71915e9f8ff059c8d796dd775b0bea16577472ba3dc8173",
       "owner": "scene-quality",
-      "reason": "纳入模型高性能色图的已验资源路径、保原边界及成片证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-mip"
+      "reason": "同步原生 BC 按需解包的职责、保留条件及签名出画成本证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lz4-prefix-cost"
     }
   ]
 }
