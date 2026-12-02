@@ -473,9 +473,11 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
-    func applyGeneralProperties(to webView: WKWebView, skipIfDisplayFPS: Int? = nil) {
+    func applyGeneralProperties(
+        to webView: WKWebView, skipIfDisplayFPS: Int? = nil, targetScreen: NSScreen? = nil
+    ) {
         let screenID = screenID(for: webView)
-        let screen = screenForGeneralProperties(screenID)
+        let screen = targetScreen ?? screenForGeneralProperties(screenID)
         if let skipIfDisplayFPS, skipIfDisplayFPS == displayFrameRate(for: screen) { return }
         let body = generalPropertiesPushBody(for: screen, screenID: screenID)
         deliverStatePush(to: webView) { endpoint in

@@ -73,7 +73,10 @@ typealias CGDirectDisplayID = UInt32
 @MainActor final class WKUserContentController {}
 @MainActor final class WKNavigation {}
 @MainActor struct WKScriptMessage { let name: String; let body: Any }
-@MainActor final class NSScreen { static let screens: [NSScreen] = [] }
+@MainActor final class NSScreen {
+    static let screens: [NSScreen] = []
+    static let main: NSScreen? = nil
+}
 extension WKWebView {
     func evaluateJavaScript(_ script: String, completionHandler: ((Any?, Error?) -> Void)?) {
         sent.append(.init(script: script, frame: WKFrameInfo(-1), finish: { _ in }))
@@ -481,7 +484,8 @@ console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true,
         navigation = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift").read_text()
         methods = "\n".join(method(delivery, marker) for marker in [
             "func sequencedPushScript(", "func pushAudioSpectrum(", "func clearAudioSpectrum(",
-            "func generalPropertiesPushBody(",
+            "func screenForGeneralProperties(", "func generalPropertiesPushBody(for webView:",
+            "func generalPropertiesPushBody(for screen:",
             "func compatibilityStateScript(", "func applyCompatibilitySnapshot(", "func deliverStatePush(",
             "private func deliverAudioSpectrum(", "private func renewFrameEndpointLeases(",
         ]).replace("private func renewFrameEndpointLeases", "func renewFrameEndpointLeases")

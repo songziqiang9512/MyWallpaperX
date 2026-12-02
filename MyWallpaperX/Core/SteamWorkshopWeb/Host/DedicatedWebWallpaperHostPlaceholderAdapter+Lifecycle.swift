@@ -146,44 +146,47 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 
     func reconcileDisplaySurfaces(for request: WallpaperEngine.WebWallpaperLaunchRequest) {
-        defer { presentationInvalidationHandler?() }
         let screens = targetScreens(for: request)
         guard !screens.isEmpty else {
             failCurrentLaunch(message: "dedicated_web_host_no_screens")
             return
         }
 
-        let screensByID = Dictionary(
-            uniqueKeysWithValues: screens.compactMap { screen in
-                Self.screenID(for: screen).map { ($0, screen) }
-            }
-        )
-        guard !screensByID.isEmpty, screensByID.count == screens.count else {
+        let displays = screens.compactMap { screen in
+            Self.screenID(for: screen).map { (id: $0, screen: screen, inputs: displayInputs(for: screen)) }
+        }
+        let targetScreenIDs = Set(displays.map(\.id))
+        guard targetScreenIDs.count == screens.count else {
             failCurrentLaunch(message: "dedicated_web_host_no_surface")
             return
         }
 
-        let targetScreenIDs = Set(screensByID.keys)
-        for screenID in Set(surfaces.keys).subtracting(targetScreenIDs) {
+        let existingScreenIDs = Set(surfaces.keys)
+        let membershipChanged = targetScreenIDs != existingScreenIDs
+        let changedDisplays = displays.filter { surfaces[$0.id]?.displayInputs != $0.inputs }
+        guard membershipChanged || !changedDisplays.isEmpty else { return }
+        if membershipChanged || changedDisplays.contains(where: { display in
+            surfaces[display.id]?.displayInputs.hasSameLayout(as: display.inputs) == false
+        }) {
+            // A ready event later in this batch can start preparation synchronously.
+            presentationInvalidationHandler?()
+        }
+        for screenID in existingScreenIDs.subtracting(targetScreenIDs) {
             removeSurface(for: screenID)
         }
-
-        let entryURL = WebWallpaperHostSupport.makeLocalSchemeEntryURL(
-            entryURL: request.entryURL,
-            rootURL: request.rootURL
-        )
-        let newScreenIDs = targetScreenIDs.subtracting(Set(surfaces.keys))
-        if !newScreenIDs.isEmpty {
+        if !targetScreenIDs.isSubset(of: existingScreenIDs) {
             phase = .launching
         }
 
-        for screen in screens {
-            guard let screenID = Self.screenID(for: screen) else { continue }
-            if let surface = surfaces[screenID] {
-                updateSurface(surface, for: screen, request: request)
+        for display in changedDisplays {
+            if let surface = surfaces[display.id] {
+                updateSurface(surface, for: display.screen, inputs: display.inputs)
             } else {
+                let entryURL = WebWallpaperHostSupport.makeLocalSchemeEntryURL(
+                    entryURL: request.entryURL, rootURL: request.rootURL
+                )
                 guard createAndLoadSurface(
-                    for: screen,
+                    for: display.screen,
                     request: request,
                     localEntryURL: entryURL,
                     loadFailureMessage: "dedicated_web_host_navigation_unavailable"
@@ -227,18 +230,23 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         installDefaultInteractiveRegionsIfNeeded()
     }
 
-    func updateSurface(
-        _ surface: HostSurface,
-        for screen: NSScreen,
-        request: WallpaperEngine.WebWallpaperLaunchRequest
-    ) {
-        setTransientMouseCaptureEnabled(false, for: surface)
-        surface.schemeHandler.updateResourceGrants(request.resourceGrants)
-        surface.window.setFrame(screen.frame, display: true)
-        surface.window.collectionBehavior = Self.webWindowCollectionBehavior
-        surface.window.level = surfaceWindowLevel
-        surface.window.orderFrontRegardless()
-        applyGeneralProperties(to: surface.webView)
+    func displayInputs(for screen: NSScreen) -> SurfaceDisplayInputs {
+        .init(frame: screen.frame, scale: screen.backingScaleFactor, defaultFPS: displayFrameRate(for: screen))
+    }
+
+    private func updateSurface(_ surface: HostSurface, for screen: NSScreen, inputs: SurfaceDisplayInputs) {
+        let previous = surface.displayInputs
+        surfaces[surface.screenID]?.displayInputs = inputs
+        if !previous.hasSameLayout(as: inputs) {
+            setTransientMouseCaptureEnabled(false, for: surface)
+            surface.window.setFrame(inputs.frame, display: true)
+            surface.window.collectionBehavior = Self.webWindowCollectionBehavior
+            surface.window.level = surfaceWindowLevel
+            surface.window.orderFrontRegardless()
+        }
+        if inputs.changesAuthorProperties(comparedTo: previous, followsDisplay: appliedFrameRateSuggestion == nil) {
+            applyGeneralProperties(to: surface.webView, targetScreen: screen)
+        }
     }
 
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {

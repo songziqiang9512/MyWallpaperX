@@ -17,7 +17,7 @@
 | 项目解释 | `SteamWorkshopService` 的 Web Core | 原始 `project.json` 是声明源；构建 descriptor，由共享属性解释入口生成会话值、playback context 与诊断，不覆盖作者文件 |
 | 播放协调 | `WallpaperEngine` | 保存当前 Web request/content/property 状态，执行共享暂停结果，处理属性、音频需求、显示器与 runtime 切换 |
 | 暂停策略 | `PlaybackPolicyController` → `PlaybackCommandMultiplexer` | 四个节能开关与锁屏/休眠统一控制 Video/Web/Scene；手动暂停独立保留，Web 不再额外按低电量模式暂停。当前策略由[共享暂停控制器](../../MyWallpaperX/Core/PlaybackControl/PlaybackPolicyController.swift)负责 |
-| 生产宿主 | `WebDaemonHostAdapter` → `WebDaemonRuntime` → `DedicatedWebWallpaperHostPlaceholderAdapter` | 主 App 控制端通过带 request UUID 的有界 IPC 管理独立后台 AppKit 播放进程；每屏 WKWebView、桌面窗口、输入、属性与资源桥接只在子进程创建 |
+| 生产宿主 | `WebDaemonHostAdapter` → `WebDaemonRuntime` → `DedicatedWebWallpaperHostPlaceholderAdapter` | 主 App 控制端通过带 request UUID 的有界 IPC 管理独立后台 AppKit 播放进程；每屏 WKWebView、桌面窗口、输入、属性与资源桥接只在子进程创建。Screen 通知按[宿主目标和实际布局差分](dedicated-host-process-design.md#候选与交接)驱动接管，作者建议按本屏生效变化投递 |
 | 进程入口 | 同一 App 可执行文件 `--mwx-web-daemon` | 产品装配前进入专用 AppKit run loop；Video helper 与 Scene daemon 保持原播放 owner。主 App 不再创建生产 WebView；没有可切换的双生产 route |
 | 本地资源 | `WebWallpaperLocalSchemeHandler` 等 | GET 由同一 FD 完成实际 grants、长度/Range、转换与发送，HEAD/304 保元数据快路；排队取消不再做 IO。loopback 按本租约 token 或 `SameSite=Strict` cookie 和原 root/grants 准入 |
 | 持久化 WebKit store 回收 | `WebWallpaperDataStoreReclaimer`（装配层注入在用事实） | 只按「曾见过 + 新投影缺席 + 模块删除意图」判删除（`confirmedDeletedRecordIDs`，`WebWallpaperHostTypes.swift:471`）；宽限期末按实时在用事实复核，未回收必有 `MWX WEB DATASTORE REMOVAL` 日志；派生标识为 SHA256（`+Surface.swift:370`）。用户可见后果：highCompatibility 用户既有 scoped store（旧模 256 派生的 localStorage）不会被新算法再次命中，等于重置，旧 store 由孤儿退役清理；未接入显示器期间创建的 scoped store 也按孤儿回收，该屏重连后 store 重建 |

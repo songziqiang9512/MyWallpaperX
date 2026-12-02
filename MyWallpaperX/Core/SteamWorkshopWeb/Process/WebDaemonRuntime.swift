@@ -80,10 +80,11 @@ final class WebDaemonRuntime: NSObject, NSApplicationDelegate {
                 self.failActivation(activation.identity, reason: "web-presentation-invalidated")
             }
             self.preparationGeneration &+= 1
+            let generation = self.preparationGeneration
             self.didPrepare = false
             self.preparationSnapshotReady = false
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.host.phase == .ready else { return }
+                guard let self, self.preparationGeneration == generation, self.host.phase == .ready else { return }
                 self.preparePresentation()
             }
         }

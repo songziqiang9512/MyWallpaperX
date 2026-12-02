@@ -401,8 +401,24 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
         }
     }
 
+    struct SurfaceDisplayInputs: Equatable {
+        let frame: CGRect
+        let scale: CGFloat
+        let defaultFPS: Int
+
+        func hasSameLayout(as other: Self) -> Bool {
+            frame == other.frame && scale == other.scale
+        }
+
+        func changesAuthorProperties(comparedTo other: Self, followsDisplay: Bool) -> Bool {
+            Int(frame.width) != Int(other.frame.width) || Int(frame.height) != Int(other.frame.height)
+                || scale != other.scale || (followsDisplay && defaultFPS != other.defaultFPS)
+        }
+    }
+
     struct HostSurface {
         let id = UUID()
+        var displayInputs: SurfaceDisplayInputs
         let mediaPlaybackGate: WebMediaPlaybackGate
         let screenID: CGDirectDisplayID
         let window: NSWindow

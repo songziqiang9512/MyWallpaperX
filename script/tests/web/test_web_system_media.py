@@ -128,8 +128,34 @@ SCENARIOS = r'''
       wallpaperRegisterMediaTimelineListener(x => events.timeline.push(x));
       wallpaperRegisterMediaPlaybackListener(x => events.playback.push(x));
     """
+    static func checkSurfaceDisplayInputs() {
+        let prior = Adapter.SurfaceDisplayInputs(frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                                 scale: 2, defaultFPS: 60)
+        let moved = Adapter.SurfaceDisplayInputs(frame: prior.frame.offsetBy(dx: 1512, dy: 0),
+                                                 scale: 2, defaultFPS: 60)
+        let resized = Adapter.SurfaceDisplayInputs(frame: CGRect(x: 0, y: 0, width: 1296, height: 842),
+                                                   scale: 2, defaultFPS: 60)
+        let newBacking = Adapter.SurfaceDisplayInputs(frame: prior.frame, scale: 1, defaultFPS: 60)
+        let slower = Adapter.SurfaceDisplayInputs(frame: prior.frame, scale: 2, defaultFPS: 48)
+        expect(prior.hasSameLayout(as: prior)
+               && !prior.changesAuthorProperties(comparedTo: prior, followsDisplay: true),
+               "equivalent notification changes neither layout nor the author bag")
+        expect(!moved.hasSameLayout(as: prior)
+               && !moved.changesAuthorProperties(comparedTo: prior, followsDisplay: true),
+               "screen placement does not reissue equivalent author properties")
+        for change in [resized, newBacking] {
+            expect(!change.hasSameLayout(as: prior)
+                   && change.changesAuthorProperties(comparedTo: prior, followsDisplay: false),
+                   "size and scale remain visible even with explicit FPS")
+        }
+        expect(slower.hasSameLayout(as: prior)
+               && !slower.changesAuthorProperties(comparedTo: prior, followsDisplay: false)
+               && slower.changesAuthorProperties(comparedTo: prior, followsDisplay: true),
+               "physical rate updates the author only when following the display")
+    }
     static func run(_ name: String) async throws {
         switch name {
+        case "surface-display-inputs": checkSurfaceDisplayInputs()
         case "remote": try await remoteProducer()
         case "legacy": try await legacyCallbacksAndEmptySession()
         case "cached-legacy": try await cachedLegacyOriginalObjectMutation()
@@ -697,7 +723,8 @@ class WebSystemMediaTests(unittest.TestCase):
         base = base.replace(source_block(base, "final class FrameEndpointHelloStub"), HANDLER)
         base = base.replace("    // RUNTIME_HELPERS", "")
         base = base.replace("// RUNTIME_HELPERS", SERVICE)
-        methods = method(types, "static func webCompatibilityScript(")
+        methods = source_block(types, "struct SurfaceDisplayInputs") + "\n"
+        methods += method(types, "static func webCompatibilityScript(")
         methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text(),
                                   "func installDocumentStartScripts(")
         methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text(),
@@ -757,6 +784,9 @@ class WebSystemMediaTests(unittest.TestCase):
 
     def test_directed_frames_and_navigation_revoke(self):
         self.scenario("frames")
+
+    def test_display_inputs_only_refresh_affected_consumers(self):
+        self.scenario("surface-display-inputs")
 
     def test_frame_rate_suggestion_first_live_and_reloaded_callbacks(self):
         self.scenario("general-fps")

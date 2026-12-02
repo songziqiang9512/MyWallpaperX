@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 30513
+      "bytes": 30639
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 40362
+      "bytes": 40551
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 222254
+      "bytes": 223164
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 208965
+      "bytes": 209931
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -214,11 +214,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 141,
-      "bytes": 53510
+      "bytes": 53668
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
-      "bytes": 19598
+      "bytes": 19894
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -589,20 +589,20 @@
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "78f9aae4d4df060233d72812832763eff15de04bf3092b295d2a5447c428940a",
-      "after": "cb60df2ed56c9eb7aacadf600e1afed7a0a5dae2d834a913993a2d9b5c972279",
-      "owner": "web-runtime",
-      "reason": "回写宿主重载时的种子职责与实际 WebContent 退出证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web"
+      "before": "cb60df2ed56c9eb7aacadf600e1afed7a0a5dae2d834a913993a2d9b5c972279",
+      "after": "8cf22deb4e6ab0d74ee4bf4c4e55beb492772ca29f518859d9ccb19b8a27308e",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "d6407fadb1a3e0d8a3a57e010fa8b551f310daa607a2e1fd1174d2eda23e1f18",
-      "after": "0deb8ade3de8344685f03798e3dcc1166013e78e175760e889770ed9fde3f721",
-      "owner": "repository-governance",
-      "reason": "Move web tools into script/web and update paths.",
-      "decision": "docs/web/dedicated-host-process-design.md"
+      "before": "0deb8ade3de8344685f03798e3dcc1166013e78e175760e889770ed9fde3f721",
+      "after": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",
@@ -670,38 +670,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "cb243035667884edd25526514bd98bfc895ce7b506cc0117de810e13f7957c38",
-      "after": "29435f3442564a1a20b248938d694abbd1e6343efd57ff1eb32caa1f31a7079d",
-      "owner": "scene-rendering",
-      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
+      "before": "29435f3442564a1a20b248938d694abbd1e6343efd57ff1eb32caa1f31a7079d",
+      "after": "432576ef04d9e397a5ea8d3b83815c9cdab08331265d282bf0301aed15d111d3",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "996ec630e1f62a86b2eb05a2b45cb43cb372703617b74cba072ac076bb67743c",
-      "after": "204f73ff10e95412f8abdbad8544e1d9c83f1d3624b11c9aec2bf054aa0c00ce",
-      "owner": "scene-rendering",
-      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
+      "before": "204f73ff10e95412f8abdbad8544e1d9c83f1d3624b11c9aec2bf054aa0c00ce",
+      "after": "6a6e9c788baf886c81c51823666becc807de4bcb2be28a7d27937ca215832925",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "bccb1afceaf2eb83e6cd4ee19655316b065e923b3f2bf62031b4a4a3e29570d7",
-      "after": "d0d9e176da6c87bcb21320263d51042e2b7754c35b31872b1b554e980768b238",
-      "owner": "scene-rendering",
-      "reason": "同步 HDR 泛光私有层限幅试验的范围和退出依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-private-tent-range"
+      "before": "d0d9e176da6c87bcb21320263d51042e2b7754c35b31872b1b554e980768b238",
+      "after": "748b6152f0f908700932c8edde8014647e08392019b96a00c1aeb7a5d0e05458",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "771f1c6be0774c3df2df09319a372e29d89c7548fc39b0ccc570151fa7deb85f",
-      "after": "5f1dc863c8dad61c2b9fff77c4bee7d5b34d61598355ff5081d6ac9ddea2af3e",
-      "owner": "scene-rendering",
-      "reason": "同步 HDR 泛光私有层限幅试验的范围和退出依据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-private-tent-range"
+      "before": "5f1dc863c8dad61c2b9fff77c4bee7d5b34d61598355ff5081d6ac9ddea2af3e",
+      "after": "d41f62ab06e82a884b9965b6d157d7a2b2408befc37d18867492940f411d27eb",
+      "owner": "web-playback-host",
+      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
     },
     {
       "section": "bodies",

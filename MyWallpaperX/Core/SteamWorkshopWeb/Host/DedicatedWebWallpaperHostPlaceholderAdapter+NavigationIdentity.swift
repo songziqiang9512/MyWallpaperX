@@ -76,10 +76,12 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             debugStartupSurfaceTimings?.removeValue(forKey: surface.screenID)
         }
 #endif
-        invalidatePresentation(on: surface)
         navigationOwnershipByScreen.removeValue(forKey: surface.screenID)
         if stopCurrent {
+            invalidatePresentation(on: surface)
             surface.webView.stopLoading()
+        } else {
+            surface.mediaPlaybackGate.resetForNavigation()
         }
         runtimeEntryURL(for: request, localEntryURL: localEntryURL, surface: surface) { [weak self] entryURL in
             // 等待 loopback 端口期间请求或 surface 已被替换：当前 owner 自行

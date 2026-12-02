@@ -141,12 +141,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5c4ce1020655f7bb4fd1d7bf04d381c68f8809626f9a383f1ce7317bda5e1061",
+        "sourceSHA256": "c8693fe3d057de2c8ac829ad2d49dc9ddd762ed3751360dc720690dc500f0785",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -189,12 +189,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b8eaf6c042e211ee56ffaabda74e90db79b776d04145bd0ff32d3bb9214b9cbe",
+        "sourceSHA256": "7c09f3d3d96a5eeb9401419de1bd32425242a7638a0e66b37261a1f8491549e6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -375,12 +375,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5ee54be5b2e04ff22d983edced37ffee814ff55d9059636eef05371358914f18",
+        "sourceSHA256": "44e60110c53a65859817bdb13da2bcd843195b0d0f9ffd406fd1393a914f97ae",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR 私有金字塔的范围证明、局部读回和配对计时退出结论。",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -389,12 +389,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "完成各引擎画质纵向链、实际退役与验收，稳定规则交现有合同后撤除工作卡。",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "67cd9429ae40669373b48c2a518b24ea22626e86d9e18538ce7262e2a5951a30",
+        "sourceSHA256": "075bf4789eaf44fb3c6099556f8a6fa8aa1624e4567c8ccfa0b2d463494ff30e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR 私有金字塔的范围证明、局部读回和配对计时退出结论。",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -1152,12 +1152,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d05ec8b74a7f7e3b864bd802ca0aa38608b74e9a346a303bfe0703188f80fa0e",
+        "sourceSHA256": "fb99b65d338e0a24b68240f8d580b0da4d2b9d3b122c48ea04f68cf795ce5160",
         "method": "document_registry --audit + document_health --check",
-        "scope": "WebContent 退出后宿主导航的当前已生效建议和暂停种子",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "单屏主文档，受控延迟握手与独立作者及时握手。作者自主导航、跨屏和媒体时序另验。"
       }
     },
@@ -1166,12 +1166,12 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-11-23",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0287a72674bc17ab3652182a5a4622dde179b95ee3e9357c543666ac1a98e90c",
+        "sourceSHA256": "a985a5c33824d1a8b19430a32ce61cadeae95463aac101cce0ec81d04477ecee",
         "method": "document_registry --audit + document_health --check",
-        "scope": "仅复核当前正文hash、文档角色、入口及现役/历史指针；精简方案拥有本轮实施与验证状态，历史结算保留原边界。",
+        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
         "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
       }
     },

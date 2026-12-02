@@ -148,6 +148,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 #endif
         contentView.addSubview(webView)
         let surface = HostSurface(
+            displayInputs: displayInputs(for: screen),
             mediaPlaybackGate: mediaPlaybackGate,
             screenID: screenID,
             window: window,
@@ -178,6 +179,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         #if DEBUG
         debugSnapshotLumaSamplesByScreen.removeAll()
         #endif
+        if !surfaces.isEmpty { presentationInvalidationHandler?() }
         for screenID in Array(surfaces.keys) {
             removeSurface(for: screenID)
         }
@@ -207,7 +209,6 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         clearAudioSpectrumDemand(for: screenID)
         guard let surface = surfaces[screenID] else { return }
         surface.mediaPlaybackGate.invalidate()
-        presentationInvalidationHandler?()
         resetWebContentRecoveryState(for: screenID)
         resetInteractionState(for: screenID)
         #if DEBUG
