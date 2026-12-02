@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 63,
-      "bytes": 10344
+      "bytes": 10644
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,8 +634,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "b033bfa943826a624611d5f59c7e0dd6c0a9b352059c013b38853b4d8dd171e2",
-      "after": "34de135ca89dcb6a4cfa9ba5e6c7a73c573db9b528d19ac98342bce69956d129",
+      "before": "34de135ca89dcb6a4cfa9ba5e6c7a73c573db9b528d19ac98342bce69956d129",
+      "after": "8a21e22ab6658568609384103df27604fdf8fec785f4424f301c41fcf4b371a3",
       "owner": "Scene open breakpoints",
       "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"

@@ -14,12 +14,12 @@
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
 | 3749463715 | 飞剑红柄阶段的青色烟焰和剑光样式 | 官版原包同画幅留档，手持阶段的闪电也与人物分开，发射点属于飞剑层，另一端固定在场景坐标。本机晚帧可见较弱烟焰，尚未锁定相位。沿 560/617 的反馈纹理与终端合成做受控对照，见 `.artifacts/tmp/sword-phase-oracle-20261202.avj1a0g5/observations.json`。 |
-| 1315486372 | 光效样式差异 | 样本目录的两张官版图按原画着色地标配准后，左侧仍见细而分开的光束，本机五帧较宽、柔且重叠。52 实际绑定 128×512 RGBA8、线性采样，作者七级源纹理 alpha 全满。先用原纹理的固定单粒隔离宽度、衰减和采样，再判断预热的粒龄和尺寸分布。证据归 `.artifacts/tmp/scene-light-style-20261202/verification.json`。 |
+| 1315486372 | 光效样式差异 | 样本目录两张官版图按原画地标配准后，左侧仍见细而分开的光束，本机五帧较宽且重叠。用原七级 TEX 固定两种单粒尺寸，官版与签名本机的峰值差至多 1 码，主轴角差小于 .03°。继续分辨原作者的等龄淡出、出生位置和尺寸分布，证据归 `.artifacts/tmp/scene-light-style-20261202/verification.json`。 |
 | 3846691949、3144072484 | 鼠标拖尾与官版有差异 | 固定相同指针轨迹，比较时间、颜色、覆盖及坐标。 |
 | 3509083072 | 官版时钟双击后可拖动 | 透明实心层 153 在 500ms 内两次 `cursorClick` 切换锁定，随后 `cursorDown` 抓住原点。本机原包单次命中已实收 Down→Move→Up→Click 且保持锁定，符合[官版事件顺序](https://docs.wallpaperengine.io/en/scene/scenescript/reference/event/cursor.html)。官版隔离对照窗的来宾按钮正控失败，双击和释放区仍待有效输入。证据归 `.artifacts/tmp/scene-cursor-phase-20261202.vZ1SMl4L`。 |
 | 3745828537 | 纹理边缘锯齿，悬停文字的左右展开轨迹 | 默认主题静音时，原包 2041 收到 Enter/Leave，X-RAY 和 PAD 已在签名本机的悬停图中显示，离开后淡出。作者脚本在此处有音频显隐条件。待核实际位移、监听开启及两端边缘采样，证据归 `.artifacts/tmp/scene-wordmark-hover-20261202/verification.json`。 |
-| 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动；继续核原包触发、实际控件变动及面板打开期间的帧成本。 |
-| 3448845950 | 更改部分作者选项时可能异常 | 固定选项变化、作用范围与真实播放回执。 |
+| 3848454491 | 属性间距、播放卡顿、其余热更及原包间歇跳顶 | [等效准备回执](../capabilities/runtime-input-property-coverage.md#author-property-editor-refresh)已保留编辑器和滚动。原包 10 个控件，面板与 Scene 帧循环分属 App 和 daemon。分别测打开／重开时的数据准备，及持续打开时 WindowServer 与实呈帧间隔，保持同一画幅和内容。 |
+| 3448845950 | 更改部分作者选项时可能异常 | 原包图像效果 3→7→11→3 从相同窗口热更，15 个匹配 GPU 截图各执行所选材质并正常排空。继续核实际面板及其他已定位异常选项，证据归 `.artifacts/tmp/scene-344-property-hot-20261202/verification.json`。 |
 | 2868108515 | 剑链左侧的叠影仍可见 | [双底色实测](../capabilities/runtime-evidence-current.md#author-chain-matte-286)确认本机 Shine 加重 Godrays 的弱覆盖，后段影响小。待官版同板同相位核 Shine 输入。 |
 | 3769688830 | 本机玩偶水球持续向左转，用户在官版看到头朝上的往返摆动 | [两端同窗热切](../capabilities/runtime-evidence-current.md#orb-spin-official-live-376)和[本机冷启动读取](../capabilities/runtime-evidence-current.md#orb-spin-cold-defaults-376)已核。待验证真实面板写入及官版冷启动恢复。 |
 | 3673609113 | 人偶运动和音条抖动时出现上一帧残影 | [受控姿态](../capabilities/runtime-evidence-current.md#author-puppet-history-367)定位末级历史，[自然动作与脉冲](../capabilities/runtime-evidence-current.md#author-natural-audio-history-367)核本机图像顺序和频谱同代。余下对齐官版本机的连续呈现与实际频带值，区分整图残影和1552音频累计。 |
