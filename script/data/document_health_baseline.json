@@ -158,7 +158,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
-      "bytes": 90047
+      "bytes": 90299
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 513,
@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 443834
+      "bytes": 445010
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 61,
-      "bytes": 9898
+      "lines": 60,
+      "bytes": 9555
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -652,11 +652,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "f85231291117b6857ee9b6f5bb19fa39a21a0b22aa9985a4870280e2447dab65",
-      "after": "2bb58933475bf012853019d4d1fcd0b2f17debaf4010720aa55deb77d4a9bdbb",
+      "before": "2bb58933475bf012853019d4d1fcd0b2f17debaf4010720aa55deb77d4a9bdbb",
+      "after": "987904207a2e180eb054ff7ad54f6fd3f586dec88a46b82e9285991d57857c04",
       "owner": "Scene particles",
-      "reason": "记录同帧出生位置配准和 CP3 去除对照。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-left-edge-cp3-292"
+      "reason": "对齐实时连续粒子合格分组的后继速度保留。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-drag-step-drive"
     },
     {
       "section": "bodies",
@@ -747,6 +747,15 @@
       "owner": "Scene format",
       "reason": "补大纹理作者原包的出画验证。",
       "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "2936c53c83174df73a790161c36a386c90af5e8dc3954d249940b8caa6ce4ee1",
+      "after": "c0b7841a37d6dcfad47e82c9869a6d81fc84630e6777f98aba2bcf303ddb91ac",
+      "owner": "Scene particles",
+      "reason": "对齐实时连续粒子合格分组的后继速度保留。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-drag-step-drive"
     }
   ]
 }
