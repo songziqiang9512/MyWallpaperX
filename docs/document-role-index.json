@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "48774c1be37c76533add081a8ae070c638afd99a2defcb72cb90b7f125d8d842",
+        "sourceSHA256": "6257c695a11ebd18e19333ab352c1e3975e5ceefdb868dc4b2c4930efe550d9b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
-        "limitations": "审核合同和导航；运行范围见工作卡。"
+        "scope": "核画质消费者和 HDR 泛光变级的实际源码入口。",
+        "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d38486746a3798d6247e1c740958284b7c8fcb9126c1cf5570c12a1c7a936933",
+        "sourceSHA256": "e653b583297d9fec7413f299f9e899b02621c062d6b74179e67270c1eddbfee3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
-        "limitations": "审核合同和导航；运行范围见工作卡。"
+        "scope": "核后处理选项与作者泛光调整的有效工作域和附件合同。",
+        "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
     {
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e46da9c9ded3e7721e8b1f4ccad44c8c369573c5f46bc168d611a98477530220",
+        "sourceSHA256": "320aba2221fd7b9b345ca5b676491348f21d06b31163ddc56804374d260e68a5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
+        "scope": "核 Scene 画质执行设计及 HDR 泛光级数变化的附件复用入口。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "581f13260cb52c04fd10025a719b4a2c2f5dd3f908fbacea0ac85d43c676a7a1",
+        "sourceSHA256": "cb786603b6682385555a2733148e829668d6eb9a4424310d3a54a6adb33e59c8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核受光源材质等待反射历史的实际终图、作者样本边界与收据。",
-        "limitations": "物理预约失败、稳态资源开销和多屏未复验。"
+        "scope": "核同窗 HDR 泛光变级的原作、分配、完成终图及证据。",
+        "limitations": "短窗仅证明真实附件分配与渲染，稳态性能和混合屏未复验。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e440d9c752fd9a023da34d54548e572f15ea46cf5ec5225b8d1ad207bb6890d2",
+        "sourceSHA256": "e4655793eff7fa4bcd2cf4c45bbfe4946df1d4d7fc576c59bb31e14e64bc4f2b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核显式无环境时的直照变体、实际回显和源码入口。",
-        "limitations": "审核合同和导航；运行范围见工作卡。"
+        "scope": "核 HDR 泛光附件的角色、复用、预算失败与 Surface 退役。",
+        "limitations": "核职责与导航。实测边界见画质工作卡。"
       }
     },
     {

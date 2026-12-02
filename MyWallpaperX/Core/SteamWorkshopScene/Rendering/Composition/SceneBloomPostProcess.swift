@@ -354,10 +354,14 @@ final class SceneBloomPostProcess {
 
     private func prepareHDRTargets(_ dimensions: [SIMD2<Int>]) -> HDRTargets? {
         if let hdrTargets, hdrTargets.dimensions == dimensions { return hdrTargets }
-        // The old extent is no longer reusable. Command buffers retain their
-        // actual textures and budget leases until completion; release this
-        // cache reference so a completed old chain cannot block its replacement.
-        hdrTargets = nil
+        var down: [MTLTexture] = [], up: [MTLTexture] = []
+        if let hdrTargets, hdrTargets.dimensions.first == dimensions.first {
+            down.append(contentsOf: hdrTargets.down.prefix(dimensions.count))
+            up.append(contentsOf: hdrTargets.up.prefix(dimensions.count - 1))
+        } else {
+            // Submitted buffers retain incompatible attachments until completion.
+            hdrTargets = nil
+        }
         func texture(_ size: SIMD2<Int>) -> MTLTexture? {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: pixelFormat, width: size.x, height: size.y, mipmapped: false)
@@ -365,12 +369,12 @@ final class SceneBloomPostProcess {
             descriptor.storageMode = .private
             return device.makeSceneTexture(descriptor: descriptor)
         }
-        let storesReconstructionSeparately = hdrUpsample?.readsAttachment == false
-        var down: [MTLTexture] = [], up: [MTLTexture] = []
-        for (index, size) in dimensions.enumerated() {
+        for size in dimensions.dropFirst(down.count) {
             guard let target = texture(size) else { return nil }
             down.append(target)
-            if storesReconstructionSeparately, index + 1 < dimensions.count {
+        }
+        if hdrUpsample?.readsAttachment == false {
+            for size in dimensions.dropLast().dropFirst(up.count) {
                 guard let target = texture(size) else { return nil }
                 up.append(target)
             }

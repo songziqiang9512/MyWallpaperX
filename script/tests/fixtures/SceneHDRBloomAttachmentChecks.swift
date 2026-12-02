@@ -274,20 +274,23 @@ enum SceneHDRBloomAttachmentChecks {
             failures.append("tight quota could not be established")
         }
 
+        let resized = Fixture("different-first-attachment", SIMD2(67, 35),
+                              [[33, 17], [16, 8], [8, 4], [4, 2], [2, 1], [1, 1]])
+        let resizeControl = render(resized, rgba: resized.rgba, sampled: false)
         func checkQueuedResize() -> [String: Any] {
             let originalBytes = budget.snapshot.residentBytes
-            let oldBytes = capacity(even.levels), newBytes = capacity(odd.levels)
+            let oldBytes = capacity(even.levels), newBytes = capacity(resized.levels)
             let bloom = SceneBloomPostProcess(device: device, pixelFormat: .rgba16Float, hdrEnabled: true)!
             let event = device.makeSharedEvent()!
             let (older, newer, heldBytes, waiting) = autoreleasepool {
                 let oldSource = makeTexture(even.size.x, even.size.y, even.rgba)
-                let newSource = makeTexture(odd.size.x, odd.size.y, odd.rgba)
+                let newSource = makeTexture(resized.size.x, resized.size.y, resized.rgba)
                 let oldCommand = queue.makeCommandBuffer()!
                 let newCommand = queue.makeCommandBuffer()!
                 oldCommand.encodeWaitForEvent(event, value: 1)
                 var older = encode(even, source: oldSource, bloom: bloom, command: oldCommand)
                 oldCommand.commit()
-                var newer = encode(odd, source: newSource, bloom: bloom, command: newCommand)
+                var newer = encode(resized, source: newSource, bloom: bloom, command: newCommand)
                 newCommand.commit()
                 let heldBytes = budget.snapshot.residentBytes - originalBytes
                 let waiting = (oldCommand.status == .committed || oldCommand.status == .scheduled)
@@ -303,7 +306,7 @@ enum SceneHDRBloomAttachmentChecks {
             check(completedBytes == newBytes, "queued resize retired old capacity at GPU completion")
             let before = Set(older.attachments.map(\.token)), after = Set(newer.attachments.map(\.token))
             check(before.isDisjoint(with: after), "queued resize reused an in-flight texture for new dimensions")
-            for (fixture, output) in [(even, older), (odd, newer)] {
+            for (fixture, output) in [(even, older), (resized, newer)] {
                 let label = "queued resize \(fixture.name)"
                 check(output.prepared && output.encoded && output.completed, "\(label) command")
                 checkAttachments(output, fixture, sampled: false)
@@ -311,10 +314,99 @@ enum SceneHDRBloomAttachmentChecks {
             return ["bothQueued": waiting, "oldBytes": oldBytes, "newBytes": newBytes,
                     "heldBytes": heldBytes, "completedBytes": completedBytes,
                     "oldOutput": compareOutputs(older, controls[even.name]!, name: "queued old extent"),
-                    "newOutput": compareOutputs(newer, controls[odd.name]!, name: "queued new extent")]
+                    "newOutput": compareOutputs(newer, resizeControl, name: "queued new extent")]
         }
 
         evidence["queuedResize"] = checkQueuedResize()
+
+        let two = Fixture("two-levels", odd.size, Array(odd.levels.prefix(2)), iterations: 2)
+        func checkQueuedLevels(_ from: Fixture, _ to: Fixture, sampled: Bool, limitGrowth: Bool) -> [String: Any] {
+            let label = "\(from.levels.count)→\(to.levels.count) \(sampled ? "sampled" : "attachment")"
+            let prior = budget.snapshot.residentBytes
+            let oldBytes = capacity(from.levels) + (sampled ? capacity(Array(from.levels.dropLast())) : 0)
+            let newBytes = capacity(to.levels) + (sampled ? capacity(Array(to.levels.dropLast())) : 0)
+            let extra = max(0, newBytes - oldBytes)
+            MWXArmNamedMissingAttachmentFunction(library, sampled ? entry : nil)
+            let bloom = SceneBloomPostProcess(device: device, pixelFormat: .rgba16Float, hdrEnabled: true)!
+            MWXArmNamedMissingAttachmentFunction(library, nil)
+            let event = device.makeSharedEvent()!
+            let (older, newer, installedBytes, retried) = autoreleasepool {
+                let oldSource = makeTexture(from.size.x, from.size.y, from.rgba)
+                let newSource = makeTexture(to.size.x, to.size.y, to.rgba)
+                let oldCommand = queue.makeCommandBuffer()!
+                let newCommand = queue.makeCommandBuffer()!
+                oldCommand.encodeWaitForEvent(event, value: 1)
+                var older = encode(from, source: oldSource, bloom: bloom, command: oldCommand)
+                oldCommand.commit()
+                let headroom = limitGrowth ? extra - 1 : extra
+                let held = budget.maximumBytes - budget.snapshot.residentBytes - headroom
+                precondition(held >= 0 && budget.reserve(held, kind: .gpu))
+                var newer = encode(to, source: newSource, bloom: bloom, command: newCommand)
+                newCommand.commit()
+                let installedBytes = budget.snapshot.residentBytes - prior - held
+
+                var retryAttempt: (Rendered, Source, MTLCommandBuffer)?
+                if limitGrowth {
+                    // Restore exactly the suffix capacity while the older buffer still owns its prefix.
+                    budget.release(1, kind: .gpu)
+                    let retrySource = makeTexture(to.size.x, to.size.y, to.rgba)
+                    let retry = queue.makeCommandBuffer()!
+                    let output = encode(to, source: retrySource, bloom: bloom, command: retry)
+                    retry.commit()
+                    retryAttempt = (output, retrySource, retry)
+                }
+                budget.release(held - (limitGrowth ? 1 : 0), kind: .gpu)
+                event.signaledValue = 1
+                readback(&older, source: oldSource, command: oldCommand)
+                readback(&newer, source: newSource, command: newCommand)
+                var retried: Rendered?
+                if let (initial, source, command) = retryAttempt {
+                    var output = initial
+                    readback(&output, source: source, command: command)
+                    retried = output
+                }
+                return (older, newer, installedBytes, retried)
+            }
+            let completedBytes = withExtendedLifetime(bloom) { budget.snapshot.residentBytes - prior }
+            let earlier = render(from, rgba: from.rgba, sampled: sampled)
+            let control = render(to, rgba: to.rgba, sampled: sampled)
+            check(older.encoded && older.completed && older.output == earlier.output,
+                  "\(label) first submitted output matches rebuild")
+            if limitGrowth {
+                check(!newer.prepared && !newer.encoded && newer.completed && newer.output == newer.original
+                      && installedBytes == oldBytes, "\(label) budget failure is local and releases partial allocations")
+                check(retried?.encoded == true && retried?.completed == true && retried?.output == control.output
+                      && retried?.bytes == extra
+                      && retried?.attachments.prefix(from.levels.count).map(\.token)
+                         == older.attachments.prefix(from.levels.count).map(\.token),
+                      "\(label) retries with only restored suffix capacity")
+            } else {
+                check(newer.prepared && newer.encoded && newer.completed && newer.output == control.output,
+                      "\(label) switched output matches rebuild")
+                check(newer.bytes == extra && installedBytes == max(oldBytes, newBytes),
+                      "\(label) only missing textures are allocated")
+                let common = min(from.levels.count, to.levels.count)
+                check(older.attachments.prefix(common).map(\.token) == newer.attachments.prefix(common).map(\.token),
+                      "\(label) shares downsample attachments")
+                if sampled {
+                    let oldUp = older.attachments.dropFirst(from.levels.count).dropLast().reversed()
+                    let newUp = newer.attachments.dropFirst(to.levels.count).dropLast().reversed()
+                    check(oldUp.prefix(common - 1).map(\.token) == newUp.prefix(common - 1).map(\.token),
+                          "\(label) shares reconstruction attachments in their original role")
+                }
+                checkAttachments(newer, to, sampled: sampled)
+            }
+            check(completedBytes == newBytes, "\(label) retained exactly the active chain")
+            return ["previous": older.facts, "next": newer.facts, "installedBytes": installedBytes,
+                    "completedBytes": completedBytes, "newAllocationBytes": extra,
+                    "recovered": retried?.encoded ?? false]
+        }
+        for sampled in [false, true] {
+            let path = sampled ? "Sampled" : "Attachment"
+            evidence["shrink\(path)"] = checkQueuedLevels(odd, two, sampled: sampled, limitGrowth: false)
+            evidence["grow\(path)"] = checkQueuedLevels(two, odd, sampled: sampled, limitGrowth: false)
+            evidence["rejectedGrowth\(path)"] = checkQueuedLevels(two, odd, sampled: sampled, limitGrowth: true)
+        }
 
         MWXArmNamedMissingAttachmentFunction(library, entry)
         let ordinary = SceneBloomPostProcess(device: device)
