@@ -248,10 +248,13 @@ extension SceneMetalRenderer {
         let nativeRootTargets = frameDescriptor.camera.clearEnabled && groups == nil
             && activeStaticModelNamedAlbedoLayerIDs.isEmpty
             ? multisampleTargets : nil
-        func allowsNativeOrdinaryLayer(_ layer: SceneRenderDescriptor.Layer, samples: Int) -> Bool {
+        func allowsNativeOrdinaryLayer(
+            _ layer: SceneRenderDescriptor.Layer, samples: Int, allowsAlphaCoverage: Bool = false
+        ) -> Bool {
             if layer.contentKind == "particle" {
                 guard let batches = particleBatchesByID[layer.id] else { return true }
-                return particlePipeline?.supportsMultisampleRoot(batches, samples: samples) == true
+                return particlePipeline?.supportsMultisampleRoot(batches, samples: samples,
+                    allowsAlphaCoverage: allowsAlphaCoverage) == true
             }
             guard imagePipeline?.multisampleRasterSampleCount == samples,
                   layer.utilityLayer == nil, (layer.colorBlendMode ?? 0) == 0,
@@ -540,9 +543,11 @@ extension SceneMetalRenderer {
         }
         var ordinaryRasterProjection: OrdinaryRasterProjection?
         if rootMultisample == nil, let multisampleTargets = nativeRootTargets {
+            let allowsAlphaCoverage = staticModelResources.isEmpty && !cameraFrame.defaultsToPerspective
             func allowsOrdinaryLayer(_ layer: SceneRenderDescriptor.Layer) -> Bool {
                 modelFrame.imageMaterialStates[layer.id] == nil
-                    && allowsNativeOrdinaryLayer(layer, samples: multisampleTargets.sampleCount)
+                    && allowsNativeOrdinaryLayer(layer, samples: multisampleTargets.sampleCount,
+                        allowsAlphaCoverage: allowsAlphaCoverage && layer.parentID == nil)
             }
             let startsAtClear = ordinaryDepthLayerIDs.isEmpty
                 && dependencyRuntime.nonStaticModelProviderLayerIDs.isEmpty
@@ -581,10 +586,20 @@ extension SceneMetalRenderer {
                         .cutsPixelCoverage(width: mainTarget.width, height: mainTarget.height) == true else { return nil }
                     return (layer.id, model, mvp)
                 }
-                var witness: OrdinaryRasterProjection?
+                typealias Witness = (layerID: Int, image: OrdinaryRasterProjection?)
+                func coverageWitness(_ layer: SceneRenderDescriptor.Layer) -> Witness? {
+                    if allowsAlphaCoverage, layer.parentID == nil,
+                       particleBatchesByID[layer.id]?.contains(where: {
+                           $0.draw.childTemplateIndex == nil && $0.draw.renderState.blendMode == .alphaToCoverage
+                       }) == true {
+                        return (layer.id, nil)
+                    }
+                    return coverage(layer).map { ($0.layerID, $0) }
+                }
+                var witness: Witness?
                 func allowsClearOrdinaryLayer(_ layer: SceneRenderDescriptor.Layer) -> Bool {
                     guard allowsOrdinaryLayer(layer) else { return false }
-                    if witness == nil { witness = coverage(layer) }
+                    if witness == nil { witness = coverageWitness(layer) }
                     return true
                 }
                 func canContinueOrdinaryRaster(_ layer: SceneRenderDescriptor.Layer) -> Bool {
@@ -596,21 +611,21 @@ extension SceneMetalRenderer {
                        allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
-                    ordinaryRasterProjection = witness
+                    ordinaryRasterProjection = witness.image
                 } else if ordinaryDepthLayerIDs.isEmpty, !requiresMaterialReflection() {
                     if !mainTarget.isFramebufferOnly, imagePipeline?.supportsMultisampleColorSeed == true,
                        offscreenTexturePool != nil,
                        let cut = orderedLayers.lastIndex(where: { !canContinueOrdinaryRaster($0) }),
                        let witness = orderedLayers.dropFirst(cut + 1).lazy
-                         .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
+                         .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverageWitness).first {
                         rootMultisample = .afterColor(layerID: witness.layerID, targets: multisampleTargets)
-                        ordinaryRasterProjection = witness
+                        ordinaryRasterProjection = witness.image
                     } else if let cut = orderedLayers.firstIndex(where: { !canContinueOrdinaryRaster($0) }),
                               let witness = orderedLayers.prefix(cut).lazy
-                                .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverage).first {
+                                .filter({ frameVisibleLayerIDs.contains($0.id) }).compactMap(coverageWitness).first {
                         rootMultisample = .leadingOrdinary(resolvesBefore: orderedLayers[cut].id,
                             targets: multisampleTargets)
-                        ordinaryRasterProjection = witness
+                        ordinaryRasterProjection = witness.image
                     }
                 }
             } else if startsAtClear

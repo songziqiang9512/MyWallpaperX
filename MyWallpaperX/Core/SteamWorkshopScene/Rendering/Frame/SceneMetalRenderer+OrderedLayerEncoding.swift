@@ -635,6 +635,7 @@ extension SceneMetalRenderer {
             case "particle":
                 guard let particlePipeline,
                       let layerBatches = particleBatchesByID[layer.id] else { continue }
+                if layerMainPass === mainPass { beginRasterSuffix(at: layer.id) }
                 let model = particleModelMatrix(
                     for: layer, worldFramesByLayerID: frameWorldFrames,
                     parallaxMouseNormalized: parallaxMouseNormalized,

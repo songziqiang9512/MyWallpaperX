@@ -91,6 +91,23 @@ class SceneParticleCoverageRenderingTests(unittest.TestCase):
                 for pixel in self.pixels(row):
                     self.assertIn(pixel, allowed)
 
+    def test_requested_multisampling_resolves_real_particle_coverage(self) -> None:
+        rows = self.result["multisample"]
+        if not rows:
+            self.skipTest("device does not support tested multisample counts")
+        for samples in {row["samples"] for row in rows}:
+            for pixel_format in {"sdr", "float"}:
+                with self.subTest(samples=samples, pixel_format=pixel_format):
+                    cases = {row["textureAlpha"]: row for row in rows
+                             if (row["samples"], row["format"]) == (samples, pixel_format)}
+                    self.assertEqual(set(cases), {0, 128, 255})
+                    for case in cases.values():
+                        self.assertTrue(case["encoded"] and case["completed"], case)
+                        self.assertLessEqual(case["maximumByteError"], 1, case)
+                    self.assertEqual({tuple(p) for p in self.pixels(cases[0])}, {(16, 24, 40, 102)})
+                    self.assertEqual({tuple(p) for p in self.pixels(cases[255])}, {(144, 72, 48, 255)})
+                    self.assertTrue(all(102 < p[3] < 255 for p in self.pixels(cases[128])))
+
     def test_existing_translucent_and_additive_particles_keep_pma_output(self) -> None:
         rows = self.result["ordinary"]
         self.assertEqual(len(rows), 4)

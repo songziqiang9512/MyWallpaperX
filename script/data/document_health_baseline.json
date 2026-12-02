@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31060
+      "bytes": 31075
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 41134
+      "bytes": 41238
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 227632
+      "bytes": 229150
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 213333
+      "bytes": 215426
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79038
+      "bytes": 79267
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -158,7 +158,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
-      "bytes": 90299
+      "bytes": 90495
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 513,
@@ -670,47 +670,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "7eff894a4e28db3b23c6f94231db1605e8aeabce89fbdbbe657002d0756aedc8",
-      "after": "128f86e802eaef056a526e1694db2f998e79a903e095f3d2fe22c7f92e60303b",
-      "owner": "scene-image-texture-preparation",
-      "reason": "记录内建受光或默认反射图层的独立底色、合成回执和实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lit-quad-color-mip"
+      "before": "128f86e802eaef056a526e1694db2f998e79a903e095f3d2fe22c7f92e60303b",
+      "after": "a76f0b49d315dffc9c7774d2a9923dd121637ad6284964a0e0b546f0a280fa9c",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "050ec2adeac17eaca06d608e56e997a18afef38894c99e217c1ee7d4feb82851",
-      "after": "111de6d47f1f756f7036b126f5bb46d4d028b4647fe60e86c857029991c2dced",
-      "owner": "scene-image-texture-preparation",
-      "reason": "记录内建受光或默认反射图层的独立底色、合成回执和实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lit-quad-color-mip"
+      "before": "111de6d47f1f756f7036b126f5bb46d4d028b4647fe60e86c857029991c2dced",
+      "after": "8a45ceffcb586e4a96ae77bfc8532e66b17aa36733f30e285e51576ad870df75",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "27aa4031ae5623ace730c22a47da3c490283d5b96b58eb0f752688fe3fc664e1",
-      "after": "e91fa88e603faf1900757adaf69443a80c3d950b3a15d5179a07bcdfb2674617",
-      "owner": "scene-image-texture-preparation",
-      "reason": "记录内建受光或默认反射图层的独立底色、合成回执和实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lit-quad-color-mip"
+      "before": "e91fa88e603faf1900757adaf69443a80c3d950b3a15d5179a07bcdfb2674617",
+      "after": "a802022ee3025bd37d985a6d73b645c84d2c839866932e06b82e19deacc1b1d5",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "50e5fbe56607df17b3bb3f2a4b725ed0ccd84042100276c6e18be2ef2d89255b",
-      "after": "d92a46865141a1935dbbbbabc9c69d7203708694e823dd2d339bf1ede5918233",
-      "owner": "scene-image-texture-preparation",
-      "reason": "记录内建受光或默认反射图层的独立底色、合成回执和实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lit-quad-color-mip"
+      "before": "d92a46865141a1935dbbbbabc9c69d7203708694e823dd2d339bf1ede5918233",
+      "after": "eb1aade8a053308da54bbdfab276591cf0143396164a65b28bc34c0f6752870d",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "89473aea778261d8a25902a51b6a896b115ddcb6228b3a6b19f0ce4dfec62d66",
-      "after": "89d74c2339033da63e3f056c68654657b7435ed029b03d388d8bab1f75da9eed",
-      "owner": "scene-image-texture-preparation",
-      "reason": "记录内建受光或默认反射图层的独立底色、合成回执和实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-lit-quad-color-mip"
+      "before": "89d74c2339033da63e3f056c68654657b7435ed029b03d388d8bab1f75da9eed",
+      "after": "180bd1b476b4b41ca7fcbe558395efe7623778190c0cf87d373fd1380a061226",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",
@@ -751,11 +751,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "2936c53c83174df73a790161c36a386c90af5e8dc3954d249940b8caa6ce4ee1",
-      "after": "c0b7841a37d6dcfad47e82c9869a6d81fc84630e6777f98aba2bcf303ddb91ac",
-      "owner": "Scene particles",
-      "reason": "对齐实时连续粒子合格分组的后继速度保留。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-drag-step-drive"
+      "before": "c0b7841a37d6dcfad47e82c9869a6d81fc84630e6777f98aba2bcf303ddb91ac",
+      "after": "1d53bdd8c220ef5b84236ed9011003b6779913f729817f01969771be835858be",
+      "owner": "Scene particle coverage",
+      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
     },
     {
       "section": "bodies",

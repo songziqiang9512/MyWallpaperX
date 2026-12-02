@@ -79,22 +79,42 @@ enum SceneParticleCoverageRenderingHarness {
         }
         let runtime = try runtimeCases(device: device, queue: queue,
             pipeline: coveragePipeline, ordinaryPipeline: ordinaryPipeline, library: library)
+        var multisample: [[String: Any]] = []
+        for format in [MTLPixelFormat.bgra8Unorm, .rgba16Float] {
+            for samples in [2, 4] where device.supportsTextureSampleCount(samples) {
+                guard let pipeline = SceneParticleMetalPipeline(device: device, pixelFormat: format,
+                    requiredVariants: [.init(blendMode: .alphaToCoverage)], rasterSampleCount: samples)
+                else { throw failure("multisample-pipeline") }
+                let reference = try referenceState(device: device, library: library,
+                    mode: .alphaToCoverage, depth: true, rasterSampleCount: samples, pixelFormat: format)
+                for alpha: UInt8 in [0, 128, 255] {
+                    var row = try draw(device: device, queue: queue, pipeline: pipeline,
+                        reference: reference, disabledDepth: disabledDepth, textureAlpha: alpha,
+                        particleAlpha: 1, mode: .alphaToCoverage, depth: true,
+                        rasterSampleCount: samples, pixelFormat: format)
+                    row["samples"] = samples
+                    row["format"] = format == .bgra8Unorm ? "sdr" : "float"
+                    multisample.append(row)
+                }
+            }
+        }
         return ["device": device.name, "sampleCount": 1,
-                "coverage": coverage, "ordinary": ordinary, "missing": missing,
+                "coverage": coverage, "multisample": multisample, "ordinary": ordinary, "missing": missing,
                 "runtime": runtime.0, "runtimeDepth": runtime.1, "signedBirth": runtime.2,
                 "signBirth": runtime.3, "boxBirth": runtime.4, "periodicBirth": runtime.5]
     }
 
     private static func referenceState(
         device: MTLDevice, library: MTLLibrary,
-        mode: SceneParticlePipelineBlendMode, depth: Bool, mesh: Bool = false
+        mode: SceneParticlePipelineBlendMode, depth: Bool, mesh: Bool = false, rasterSampleCount: Int = 1,
+        pixelFormat: MTLPixelFormat = .bgra8Unorm
     ) throws -> MTLRenderPipelineState {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(
             name: mesh ? "coverageReferenceMeshVertex" : "coverageReferenceVertex")
         descriptor.fragmentFunction = library.makeFunction(name: "coverageReferenceFragment")
-        descriptor.rasterSampleCount = 1
-        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        descriptor.rasterSampleCount = rasterSampleCount
+        descriptor.colorAttachments[0].pixelFormat = pixelFormat
         if depth { descriptor.depthAttachmentPixelFormat = .depth32Float }
         let color = descriptor.colorAttachments[0]!
         switch mode {
@@ -128,9 +148,10 @@ enum SceneParticleCoverageRenderingHarness {
         return texture
     }
 
-    private static func target(device: MTLDevice, width: Int = side, height: Int = side) throws -> MTLTexture {
+    private static func target(device: MTLDevice, width: Int = side, height: Int = side,
+                               pixelFormat: MTLPixelFormat = .bgra8Unorm) throws -> MTLTexture {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+            pixelFormat: pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.storageMode = .shared
         descriptor.usage = .renderTarget
         guard let texture = device.makeTexture(descriptor: descriptor)
@@ -140,6 +161,14 @@ enum SceneParticleCoverageRenderingHarness {
 
     private static func readPixels(_ texture: MTLTexture) -> [Int] {
         let width = texture.width, height = texture.height
+        if texture.pixelFormat == .rgba16Float {
+            var words = [UInt16](repeating: 0, count: width * height * 4)
+            words.withUnsafeMutableBytes {
+                texture.getBytes($0.baseAddress!, bytesPerRow: width * 8,
+                    from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+            }
+            return words.map { Int((Float(Float16(bitPattern: $0)) * 255).rounded()) }
+        }
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         bytes.withUnsafeMutableBytes {
             texture.getBytes($0.baseAddress!, bytesPerRow: width * 4,
@@ -171,20 +200,26 @@ enum SceneParticleCoverageRenderingHarness {
         pipeline: SceneParticleMetalPipeline, reference: MTLRenderPipelineState,
         disabledDepth: MTLDepthStencilState, textureAlpha: UInt8, particleAlpha: Float,
         mode: SceneParticlePipelineBlendMode, depth: Bool,
-        attemptsUnpreparedCoverage: Bool = false
+        attemptsUnpreparedCoverage: Bool = false, rasterSampleCount: Int = 1,
+        pixelFormat: MTLPixelFormat = .bgra8Unorm
     ) throws -> [String: Any] {
-        let actual = try target(device: device)
-        let expected = try target(device: device)
-        var depthTexture: MTLTexture?
-        if depth {
+        let actual = try target(device: device, pixelFormat: pixelFormat)
+        let expected = try target(device: device, pixelFormat: pixelFormat)
+        func attachment(_ format: MTLPixelFormat) throws -> MTLTexture {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: side, height: side, mipmapped: false)
+                pixelFormat: format, width: side, height: side, mipmapped: false)
+            if rasterSampleCount > 1 {
+                descriptor.textureType = .type2DMultisample
+                descriptor.sampleCount = rasterSampleCount
+            }
             descriptor.storageMode = .private
             descriptor.usage = .renderTarget
             guard let texture = device.makeTexture(descriptor: descriptor)
-            else { throw failure("depth-target") }
-            depthTexture = texture
+            else { throw failure("raster-attachment") }
+            return texture
         }
+        let multisampleColor = rasterSampleCount > 1 ? try attachment(pixelFormat) : nil
+        let depthTexture = depth ? try attachment(.depth32Float) : nil
         guard let command = queue.makeCommandBuffer() else { throw failure("command-buffer") }
         let instances = SceneParticleMetalInstanceBuffer()
         guard instances.update(device: device, instances: [.init(
@@ -196,9 +231,10 @@ enum SceneParticleCoverageRenderingHarness {
         var unpreparedCoverageEncoded = false
         for (output, isReference) in [(actual, false), (expected, true)] {
             let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = output
+            pass.colorAttachments[0].texture = multisampleColor ?? output
             pass.colorAttachments[0].loadAction = .clear
-            pass.colorAttachments[0].storeAction = .store
+            pass.colorAttachments[0].storeAction = multisampleColor == nil ? .store : .multisampleResolve
+            pass.colorAttachments[0].resolveTexture = multisampleColor == nil ? nil : output
             pass.colorAttachments[0].clearColor = MTLClearColorMake(
                 16.0 / 255, 24.0 / 255, 40.0 / 255, 102.0 / 255)
             if depth {
@@ -235,7 +271,7 @@ enum SceneParticleCoverageRenderingHarness {
                     texture: texture, instances: instances, uniforms: uniforms,
                     renderState: .init(blendMode: mode, cullMode: .none, overbright: overbright),
                     colorSampling: .directImageFallback, usesDepthAttachment: depth,
-                    encoder: encoder)
+                    rasterSampleCount: rasterSampleCount, encoder: encoder)
             }
             encoder.endEncoding()
         }

@@ -160,12 +160,16 @@ final class SceneParticleMetalPipeline {
                 return nil
             }
         }
-        if rasterSampleCount > 1, let vertex, let fragment {
-            for blend in [SceneParticlePipelineBlendMode.translucent, .additive]
-                where variants.contains(where: { !$0.isRefraction && !$0.usesDepthAttachment && $0.blendMode == blend }) {
+        if rasterSampleCount > 1 {
+            for variant in variants where !variant.isRefraction && !variant.usesDepthAttachment {
+                let blend = variant.blendMode
+                guard blend != .normal else { continue }
+                let coverage = blend == .alphaToCoverage
+                guard let rootVertex = coverage ? coverageVertex : vertex,
+                      let rootFragment = coverage ? coverageFragment : fragment else { continue }
                 let key = SceneParticlePipelineVariant(blendMode: blend, usesDepthAttachment: true,
                     rasterSampleCount: rasterSampleCount)
-                states[key] = Self.makeState(device: device, vertex: vertex, fragment: fragment,
+                states[key] = Self.makeState(device: device, vertex: rootVertex, fragment: rootFragment,
                     pixelFormat: pixelFormat, blendMode: blend, depthPixelFormat: .depth32Float,
                     rasterSampleCount: rasterSampleCount)
             }
@@ -452,12 +456,17 @@ final class SceneParticleMetalPipeline {
             && pipelineStates[.init(blendMode: blend, usesDepthAttachment: true)] != nil
     }
 
-    func supportsMultisampleRoot(_ batches: [PreparedBatch], samples: Int) -> Bool {
+    func supportsMultisampleRoot(
+        _ batches: [PreparedBatch], samples: Int, allowsAlphaCoverage: Bool = false
+    ) -> Bool {
         batches.allSatisfy { prepared in
             let draw = prepared.draw
+            let blend = draw.renderState.blendMode
             return draw.refraction == nil && !draw.renderState.depthWriteEnabled
-                && pipelineStates[.init(blendMode: draw.renderState.blendMode,
-                    usesDepthAttachment: true, rasterSampleCount: samples)] != nil
+                && (blend != .alphaToCoverage || (allowsAlphaCoverage
+                    && !draw.renderState.depthTestEnabled && !draw.usesPerspective))
+                && pipelineStates[.init(blendMode: blend, usesDepthAttachment: true,
+                    rasterSampleCount: samples)] != nil
         }
     }
 
