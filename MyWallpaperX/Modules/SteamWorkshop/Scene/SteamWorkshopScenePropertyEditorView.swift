@@ -6,8 +6,9 @@ import UniformTypeIdentifiers
 @MainActor
 final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout, WorkshopPropertyKeyTraversal {
     private let service = SteamWorkshopService.shared
-    private let record: SteamWorkshopDownloadRecord
-    private let context: SteamWorkshopScenePropertyContext
+    let record: SteamWorkshopDownloadRecord
+    let context: SteamWorkshopScenePropertyContext
+    let displayLanguageVersion = WorkshopPropertyDisplayResolver.languageVersion
     private var values: [String: SceneUserPropertyValue]
     private var overrides: [String: SceneUserPropertyValue]
     private var shortcutConfiguration: ScenePlaybackShortcutConfiguration = .empty
@@ -16,9 +17,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     private let scrollView = WorkshopPropertyScrollView()
     private let reset = NSButton(title: String(localized: "Restore Defaults"), target: nil, action: nil)
     private lazy var commonRows = SteamWorkshopSceneCommonPropertyRows(reset: reset)
-    private lazy var schemeIndex = context.definitions.firstIndex {
-        $0.key == "schemecolor" && $0.kind == .color && context.actionableKeys.contains($0.key)
-    }
+    private var schemeIndex: Int? { context.schemeColorIndex }
     private var subscriptions: Set<AnyCancellable> = []
     private var titles: [Int: String] = [:]
     private var titleContents: [Int: WorkshopPropertyTextContent] = [:]
@@ -183,7 +182,8 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     }
 
     private func prepareRows() {
-        let displayResolver = WorkshopPropertyDisplayResolver(localization: context.propertyDisplayLocalization)
+        let displayResolver = WorkshopPropertyDisplayResolver(localization: context.propertyDisplayLocalization,
+            languageKeys: displayLanguageVersion)
         for (index, definition) in context.definitions.enumerated() {
             var content = index == schemeIndex
                 ? WorkshopPropertyTextContent(text: String(localized: "Theme Color"))

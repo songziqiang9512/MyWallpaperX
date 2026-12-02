@@ -9,6 +9,7 @@ struct SteamWorkshopScenePropertyContext {
     let propertyDisplayLocalization: WorkshopPropertyLocalization
     let effectiveValues: [String: SceneUserPropertyValue]
     let definitions: [SceneUserPropertyDefinition]
+    let schemeColorIndex: Int?
     let conditionPrograms: [String: SteamWorkshopService.WebDisplayConditionProgram]
     let canvasAspect: CGFloat?
     let supportsAudioProcessing: Bool
@@ -44,10 +45,22 @@ struct SteamWorkshopScenePropertyContext {
             localization: propertyDisplayLocalization
         )
         definitions = prepared.definitions
+        schemeColorIndex = self.actionableKeys.contains("schemecolor")
+            ? prepared.definitions.firstIndex { $0.key == "schemecolor" && $0.kind == .color } : nil
         conditionPrograms = prepared.programs
         // Conditions may read hidden or non-actionable properties and Combo
         // labels. Preserve the complete catalog independently of editor rows.
         conditionDefinitions = catalog.definitions.map { Self.webPropertyDefinition(from: $0) }
+    }
+
+    func hasSameEditorProjection(as other: Self) -> Bool {
+        // Definitions include the authored conditions and options. The source
+        // also witnesses the hidden catalog that supplies their inputs.
+        sourceIdentity != nil && sourceIdentity == other.sourceIdentity
+            && definitions == other.definitions && schemeColorIndex == other.schemeColorIndex
+            && propertyDisplayLocalization == other.propertyDisplayLocalization
+            && canvasAspect == other.canvasAspect && supportsAudioProcessing == other.supportsAudioProcessing
+            && hasSound == other.hasSound && supportsMouseParallax == other.supportsMouseParallax
     }
 
     func conditionInputs(

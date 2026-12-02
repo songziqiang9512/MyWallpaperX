@@ -169,8 +169,8 @@
       "bytes": 429528
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
-      "lines": 220,
-      "bytes": 39098
+      "lines": 222,
+      "bytes": 39848
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 65,
-      "bytes": 9409
+      "bytes": 9560
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -625,17 +625,17 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "5b2643a0297546a867ed7966a6afe94e08b0199f81f026c2a1d6d28c60f8fd9e",
-      "after": "45afa004bbd97a6f1583934bae96a26c39c083ced4a4f5850c23a964e20e47d2",
+      "before": "45afa004bbd97a6f1583934bae96a26c39c083ced4a4f5850c23a964e20e47d2",
+      "after": "d5c5352052fc802eeb6a682fbf97f13025112a7b6189a83c2da75440ec5ffe16",
       "owner": "Scene input and properties",
-      "reason": "记录项目滑块、SceneScript 向量与作者原包的热更验证。",
-      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#scripted-transform-slider"
+      "reason": "记录等效准备回执、原生编辑器保留与替换的验证。",
+      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
     },
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "795757c6c7feac3048aaddaca726260e64269da41e604c9f45edfdbe47e3210e",
-      "after": "bc3eefd745dde5c545f02c8eb092c21b5edddba443f517f45c360d3c3c7007a0",
+      "before": "d86f90b8a0f2eb9f80fb7a359353cc834c221628ac518fff260bb07ea96d07eb",
+      "after": "d3cf03c6973a8e3048c7bbc15ae59133f5a17d00787978bc698e23831a39610b",
       "owner": "Scene open breakpoints",
       "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"

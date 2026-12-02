@@ -5,8 +5,15 @@ import AppKit
 final class ScenePropertyWindowController {
     static let shared = ScenePropertyWindowController()
     func show(record: SteamWorkshopDownloadRecord, context: SteamWorkshopScenePropertyContext) {
+        let panel = SteamWorkshopPropertyPanelController.shared
+        if let current = panel.sceneEditor,
+           current.record.id == record.id, current.record.title == record.title,
+           current.record.updatedAt == record.updatedAt,
+           current.record.folderURL.standardizedFileURL == record.folderURL.standardizedFileURL,
+           current.displayLanguageVersion == WorkshopPropertyDisplayResolver.languageVersion,
+           current.context.hasSameEditorProjection(as: context) { return }
         let editor = SteamWorkshopScenePropertyEditorView(record: record, context: context)
-        SteamWorkshopPropertyPanelController.shared.show(title: String(localized: "Scene Property Adjustments"), subtitle: record.title, content: editor)
+        panel.show(title: String(localized: "Scene Property Adjustments"), subtitle: record.title, content: editor)
     }
 }
 
@@ -15,6 +22,9 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
     static let shared = SteamWorkshopPropertyPanelController()
     private let card = InspectorHostCardView()
     private(set) var presentationID: UUID?
+    fileprivate var sceneEditor: SteamWorkshopScenePropertyEditorView? {
+        (window as? PropertyPanel)?.keyTraversal as? SteamWorkshopScenePropertyEditorView
+    }
     private var retainedController: AnyObject?
     private var cardHeightConstraint: NSLayoutConstraint?
 
