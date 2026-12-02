@@ -174,17 +174,20 @@ class SceneParticleMainDepthTests(unittest.TestCase):
                 for path, event in self.captures(f"translucent-{arm}", entries, material):
                     self.assert_translucent_capture(path, event, shifted, tested)
 
-    def test_canvas_translucent_sprite_keeps_later_halo_coverage(self):
+    def test_canvas_sprite_keeps_later_halo_coverage(self):
         controls = (
-            ("read-only", "translucent", False),
-            ("authored-write", "translucent", True),
-            ("renamed-write", "translucent", True),
-            ("additive-write", "additive", True),
+            ("read-only", "translucent", False, 0),
+            ("authored-write", "translucent", True, 0),
+            ("renamed-write", "translucent", True, 0),
+            ("additive-read", "additive", False, 0),
+            ("additive-write", "additive", True, 0),
+            ("projected-read", "additive", False, 4),
+            ("projected-renamed-write", "additive", True, 4),
         )
-        reference = None
-        for name, blend, writes_depth in controls:
+        reference = {}
+        for name, blend, writes_depth, flags in controls:
             with self.subTest(arm=name):
-                layer_id = 104 if name == "renamed-write" else 40
+                layer_id = 104 if "renamed" in name else 40
                 material = f"materials/{name}/paint.json"
                 particle = f"particles/{name}.json"
                 scene = native_world_scene([{
@@ -200,7 +203,7 @@ class SceneParticleMainDepthTests(unittest.TestCase):
                         "depthwrite": "enabled" if writes_depth else "disabled",
                     }]}),
                     particle: encoded({
-                        "material": material, "maxcount": 2, "starttime": .25,
+                        "material": material, "maxcount": 2, "starttime": .25, "flags": flags,
                         "emitter": [{"name": "sphererandom", "origin": origin, "rate": 0,
                                      "instantaneous": 1, "distancemin": 0, "distancemax": 0}
                                     for origin in ("-40 0 8", "0 0 -8")],
@@ -213,20 +216,16 @@ class SceneParticleMainDepthTests(unittest.TestCase):
                 for path, event in self.captures(f"canvas-{name}", entries, material):
                     draw, = [row for row in event["rows"] if row.get("layerID") == layer_id
                              and row["kind"] == "particle" and row.get("slot") == 0]
-                    expected_depth = str(blend == "additive").lower()
                     self.assertEqual(draw["details"]["depthTestEnabled"], "true")
-                    self.assertEqual(draw["details"]["depthWriteEnabled"], expected_depth)
-                    self.assertEqual(draw["details"]["usesDepthAttachment"], expected_depth)
+                    self.assertEqual(draw["details"]["depthWriteEnabled"], "false")
+                    self.assertEqual(draw["details"]["usesDepthAttachment"], "false")
                     self.assertEqual(draw["details"]["instanceCount"], "2")
-                    if blend == "translucent":
-                        width, height, rgb = png_rgb_pixels(path)
-                        x, y = width // 2 - 3, height // 2
-                        r, g, b = rgb[y][3*x:3*x+3]
-                        self.assertGreater(r - max(g, b), 30, (path, r, g, b))
-                        crop = [row[3*(x-22):3*(x+22)] for row in rgb[y-14:y+14]]
-                        if reference is None:
-                            reference = crop
-                        self.assertEqual(crop, reference, path)
+                    width, height, rgb = png_rgb_pixels(path)
+                    x, y = width // 2 - 3, height // 2
+                    r, g, b = rgb[y][3*x:3*x+3]
+                    self.assertGreater(r - max(g, b), 30, (path, r, g, b))
+                    crop = [row[3*(x-22):3*(x+22)] for row in rgb[y-14:y+14]]
+                    self.assertEqual(crop, reference.setdefault((blend, flags), crop), path)
 
     def test_translucent_world_sprite_keeps_private_depth_only_for_drawn_ortho_writer(self):
         for alpha, auto_canvas in ((1, False), (0, False), (1, True)):

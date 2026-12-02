@@ -856,14 +856,15 @@ final class SceneParticleRuntime {
         guard !prepared.isEmpty else { return nil }
         let sceneIsOrthographic = descriptor.camera.authoredOrthographicProjectionActive == true
         if !hasChildSystems, layer.parentID == nil, let state = asset.pipelineState,
-           state.blendMode == .translucent, state.depthWriteEnabled,
+           state.depthWriteEnabled, state.blendMode == .translucent || state.blendMode == .additive,
            prepared.allSatisfy(\.usesSceneCamera) {
-            let usesCanvasProjection = sceneIsOrthographic && !asset.definition.flags.usesPerspective
+            let ignoresCanvasDepthWrite = sceneIsOrthographic
                 && !SceneParticleCameraFrame.acceptsNativePerspectiveProjection(camera: descriptor.camera)
+                && (state.blendMode == .additive || !asset.definition.flags.usesPerspective)
             for index in prepared.indices {
-                if usesCanvasProjection {
+                if ignoresCanvasDepthWrite {
                     prepared[index].renderState.depthWriteEnabled = false
-                } else {
+                } else if state.blendMode == .translucent {
                     prepared[index].ignoresNativeSceneDepthWrite = true
                 }
             }
