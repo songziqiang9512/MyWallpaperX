@@ -438,7 +438,8 @@ extension SceneMetalRenderer {
     }
 
     func encodeVolumeOccluderDepth(
-        state: StaticModelFrame, pass: SceneMainPassEncoder, pool: SceneOffscreenTexturePool?,
+        state: StaticModelFrame, pass: SceneMainPassEncoder,
+        footprint: ScenePointVolumePipeline.DepthFootprint, pool: SceneOffscreenTexturePool?,
         groups: SceneCompositionGroupFrameRuntime?, needsTerminalScratch: Bool
     ) -> MTLTexture? {
         guard !state.volumeOccluders.isEmpty, let pipeline = staticModelResources.pipeline,
@@ -450,8 +451,8 @@ extension SceneMetalRenderer {
                     height: extent.height, commandBuffer: commandBuffer) else { return nil }
                 pass.retainCompositionPin(scratch.pin)
             }
-            guard let target = pool.reserveModelCameraDepth(width: extent.width,
-                height: extent.height, commandBuffer: commandBuffer) else { return nil }
+            guard let target = pool.reserveModelCameraDepth(width: footprint.width,
+                height: footprint.height, commandBuffer: commandBuffer) else { return nil }
             state.pins.append(target.pin)
             let descriptor = MTLRenderPassDescriptor()
             descriptor.depthAttachment.texture = target.texture
@@ -464,6 +465,7 @@ extension SceneMetalRenderer {
             let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
 #endif
             guard let encoder else { return nil }
+            if let viewport = footprint.viewport { encoder.setViewport(viewport) }
             let winding = pass.rasterFrontFacing
             for occluder in state.volumeOccluders {
                 pipeline.drawCameraDepth(mesh: occluder.mesh, modelToClip: occluder.modelToClip,
@@ -475,7 +477,8 @@ extension SceneMetalRenderer {
             if let trace = pass.compositionTrace, trace.isCompositionSelected {
                 trace.recordComposition(.init(kind: "volume-occluder-depth",
                     target: .init(target.texture, role: "model-camera-depth"), outcome: "encoded",
-                    details: ["partCount": String(state.volumeOccluders.count)]))
+                    details: ["partCount": String(state.volumeOccluders.count),
+                              "allocatedBytes": String(target.texture.allocatedSize)]))
             }
 #endif
             return target.texture

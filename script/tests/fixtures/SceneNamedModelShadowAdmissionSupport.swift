@@ -32,6 +32,7 @@ enum SceneMaterialPropertyBindingCompiler {
 }
 struct SceneImageLayerDrawRequest {
  let layer:SceneRenderDescriptor.Layer;let dynamicValues:SceneDynamicSnapshot
+ var baseTextureCandidate:SceneTextureCandidate?=nil
  var resolvedMaterialFrameTargetPlan:SceneResolvedMaterialFrameTargetPlan?=nil
  var geometryProduct:SceneGeometryProduct?=nil;var sourceLighting:SceneBaseMaterialLitCapturePayload?=nil
 }
@@ -57,7 +58,7 @@ final class SceneResolvedMaterialRuntimeBridge {
 enum FixturePreflight {case ready([Int:SceneResolvedMaterialFrameTargetPlan],SceneDependencyRenderPlan.PreparationSchedule,[Int:String],[Int:SceneResolvedMaterialFrameTargetPlan],[SceneResolvedMaterialRuntimeBridge.FramePreparationRequest]),rejected(reasonCode:String)}
 extension SceneMetalRenderer {
  enum ResolvedMaterialFrameAdmission {case ready(plans:[Int:SceneResolvedMaterialFrameTargetPlan],preparationSchedule:SceneDependencyRenderPlan.PreparationSchedule,preparationRequests:[SceneResolvedMaterialRuntimeBridge.FramePreparationRequest],resourceBundle:SceneResolvedMaterialFrameResourceBundle?),deferred(reasonCode:String),rejected(reasonCode:String)}
- func imageModelMatrix(for layer:SceneRenderDescriptor.Layer,worldFramesByLayerID:[Int:simd_float4x4],renderSizeOverride:[Float]?,textPlacement: (centerOffsetY: Float, rasterOffsetY: Float)? = nil,parallaxMouseNormalized:SIMD2<Float>,configuration:SceneLayerParallax.Configuration,visibleHalfExtents:SIMD2<Float>,usesPerspective:Bool)->simd_float4x4 {precondition(textPlacement == nil);return worldFramesByLayerID[layer.id] ?? matrix_identity_float4x4}
+ func imageModelMatrix(for layer:SceneRenderDescriptor.Layer,worldFramesByLayerID:[Int:simd_float4x4],renderSizeOverride:[Float]?,textPlacement: (centerOffsetY: Float, rasterOffsetY: Float)? = nil,parallaxMouseNormalized:SIMD2<Float>,configuration:SceneLayerParallax.Configuration,visibleHalfExtents:SIMD2<Float>,usesPerspective:Bool,dynamicValues:SceneDynamicSnapshot)->simd_float4x4 {precondition(textPlacement == nil);return worldFramesByLayerID[layer.id] ?? matrix_identity_float4x4}
  func preflightResolvedMaterialFrameTargets(imageTextures:SceneBaseImageTextureSnapshot,observesTextureUse:Bool,performanceTelemetry:SceneFramePerformanceTelemetry?,specializedBaseTextureSamplings:[Int:SceneTextureSampling],imagePipeline:SceneImageLayerPipeline?,offscreenTexturePool:SceneOffscreenTexturePool?,frameVisibleLayerIDs:Set<Int>,sourcePlan:SceneDependencyRenderPlan.SourcePreparationPlan,frameContext:SceneFrameContext,worldFramesByLayerID:[Int:simd_float4x4],cameraFrame:SceneParticleCameraFrame,parallaxConfiguration:SceneLayerParallax.Configuration,mainTarget:MTLTexture,commandBuffer:MTLCommandBuffer,baseMaterialSelections:inout[Int:SceneBaseMaterialTextureSelection],environmentSource:((MTLCommandBuffer)->SceneFrameTextureResource?)?,frameLightSnapshot:SceneLightSnapshot?,compositionGroupRuntime:SceneCompositionGroupFrameRuntime?,layersByID:[Int:SceneRenderDescriptor.Layer],liveLayerIDs:Set<Int>,utilityExecution:SceneUtilityLayerRuntimePlanner.Execution?)->FixturePreflight {fatalError("graph preflight outside admission sizing probe")}
 }
 extension SceneImageLayerCompositor {

@@ -99,9 +99,26 @@ class ScenePointVolumeTests(unittest.TestCase):
                 row = self.pixels[f"bounds-{name}"]
                 self.assertTrue(row["fullEncoded"], row)
                 self.assertTrue(row["sameRGBA"], row)
+                if name != "rotated-nonsquare":
+                    self.assertTrue(row["sameCroppedRGBA"], row)
                 self.assertEqual(row["visible"], bool(rect), row)
                 self.assertEqual(row["encoded"], bool(rect), row)
                 self.assertEqual(row["rect"], rect, row)
+
+    def test_depth_footprint_preserves_hdr_and_occluder_pixels(self):
+        for name in ("tilted", "near-clip", "edge", "inside", "native-extent"):
+            with self.subTest(name=name):
+                row = self.pixels[f"depth-{name}"]
+                self.assertTrue(row["sameRGBA"], row)
+                self.assertTrue(row["hasRealOcclusion"], row)
+                x, y, width, height = row["rect"]
+                self.assertEqual(row["origin"], [x, y])
+                self.assertGreaterEqual(row["extent"][0], width)
+                self.assertGreaterEqual(row["extent"][1], height)
+        self.assertEqual(self.pixels["depth-inside"]["extent"], [91, 65])
+        self.assertEqual(self.pixels["depth-native-extent"]["extent"], [512, 256])
+        full, cropped = self.pixels["depth-native-extent"]["allocations"]
+        self.assertLessEqual(cropped, full // 2)
 
     def test_offscreen_numerical_light_keeps_analytic_visible_execution(self):
         analytic = self.pixels["analyticOnlyFull"]

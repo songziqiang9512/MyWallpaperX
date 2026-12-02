@@ -941,25 +941,44 @@ extension Harness {
             return finish("cancel-new-preserves-old", pool: pool, targets: [x, cancelled, z],
                 buffers: buffers, reads: [rx, rz], before: before)
         }
-        func completionKeepsPending(_ device: MTLDevice) throws -> [String: Any] {
+        func completionKeepsPending(_ device: MTLDevice, camera: Bool = false) throws -> [String: Any] {
             let q = try queue(device), other = try queue(device)
-            let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: 4 * 64 * 64 * 4)
+            let byteCost = 64 * 64 * 4
+            let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: (camera ? 1 : 4) * byteCost)
             var buffers: [MTLCommandBuffer] = []; defer { drain(buffers) }
             let a = try buffer(q, &buffers); a.enqueue()
-            let x = try reserve(pool, a)
+            func depth(_ buffer: MTLCommandBuffer, width: Int = 64, height: Int = 64) throws -> Target {
+                guard camera else { return try reserve(pool, buffer) }
+                guard let target = pool.reserveModelCameraDepth(width: width, height: height, commandBuffer: buffer)
+                else { throw ProbeFailure.failed("camera depth") }
+                return target
+            }
+            let x = try depth(a)
             let rx = try clearAndRead(x, value: 0.75, buffer: a, device: device)
-            let b = try buffer(q, &buffers), pending = try reserve(pool, b)
-            a.commit(); try complete([a])
+            let b = try buffer(q, &buffers), pending = try depth(b)
             let rb = try clearAndRead(pending, value: 0.25, buffer: b, device: device)
-            let c = try buffer(other, &buffers), z = try reserve(pool, c)
-            let rz = try clearAndRead(z, value: 0.5, buffer: c, device: device)
-            var before = observation(pool, [x, pending, z])
-            before["pendingAndCrossQueueDistinct"] = pending.texture !== z.texture
+            a.commit(); try complete([a])
+            let c = try buffer(camera ? q : other, &buffers)
+            var before = observation(pool, [x, pending])
             before["oldCompleted"] = a.status == .completed
             before["pendingStatus"] = b.status.rawValue
-            c.commit(); b.commit(); try complete(buffers)
-            return finish("old-completion-preserves-pending", pool: pool, targets: [x, pending, z],
-                buffers: buffers, reads: [rx, rb, rz], before: before)
+            if camera {
+                let attempted = try? depth(c, width: 128, height: 32)
+                before["newExtentRejectedWhilePinned"] = attempted == nil
+                attempted?.pin.release()
+                b.commit(); try complete([b])
+                let reused = try depth(c)
+                before["reusedAfterLastCompletion"] = reused.texture === x.texture
+                reused.pin.release()
+            }
+            let z = try camera ? depth(c, width: 128, height: 32) : depth(c)
+            before["pendingAndCrossQueueDistinct"] = pending.texture !== z.texture
+            let rz = try clearAndRead(z, value: 0.5, buffer: c, device: device)
+            c.commit()
+            if !camera { b.commit() }
+            try complete(buffers)
+            return finish(camera ? "camera-depth-keeps-pins" : "old-completion-preserves-pending",
+                pool: pool, targets: [x, pending, z], buffers: buffers, reads: [rx, rb, rz], before: before)
         }
 
         var rows: [[String: Any]] = []
@@ -968,6 +987,7 @@ extension Harness {
         }
         rows.append(try autoreleasepool { try cancelNew(device) })
         rows.append(try autoreleasepool { try completionKeepsPending(device) })
+        rows.append(try autoreleasepool { try completionKeepsPending(device, camera: true) })
         return rows
     }
 }

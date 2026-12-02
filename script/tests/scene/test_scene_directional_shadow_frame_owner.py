@@ -43,6 +43,7 @@ SOURCES = list(dict.fromkeys([
     SCENE/'Rendering/Metal/SceneStaticModelVertexStream.swift',
     SCENE/'Rendering/Frame/SceneSourceUpdateTransaction.swift',
     SCENE/'Rendering/Frame/SceneMetalRenderer+StaticModels.swift',
+    SCENE/'Rendering/Lighting/ScenePointVolumePipeline.swift',
     SCENE/'Rendering/Frame/SceneMetalRenderer+ModelShadow.swift',
     SCENE.parent/'PlaybackControl/PlaybackPerformanceProfile.swift',
     SCENE/'Rendering/Particles/SceneParticleMetalPipeline+Frame.swift',
@@ -294,7 +295,7 @@ extension SceneMetalRenderer {
  }
  func imageModelMatrix(for layer:SceneRenderDescriptor.Layer,worldFramesByLayerID:[Int:simd_float4x4],
   renderSizeOverride:[Float]?,textPlacement: (centerOffsetY: Float, rasterOffsetY: Float)? = nil,parallaxMouseNormalized:SIMD2<Float>,configuration:SceneLayerParallax.Configuration,
-  visibleHalfExtents:SIMD2<Float>,usesPerspective:Bool)->simd_float4x4 {
+  visibleHalfExtents:SIMD2<Float>,usesPerspective:Bool,dynamicValues:SceneDynamicSnapshot)->simd_float4x4 {
   fatalError("unused RF13 ordered preparation shell")
  }
  func makeLitCapturePayload(profile:FixtureLightingProfile,snapshot:SceneLightSnapshot,

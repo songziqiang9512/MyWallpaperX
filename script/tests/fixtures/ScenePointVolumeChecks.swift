@@ -31,6 +31,13 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
         }
         let mesh = modelPipeline.makeMesh(model: SceneStaticModelFixture.model(
             vertices: vertices, indices: [0, 1, 2, 1, 3, 2]))!
+        let angledVertices = [SIMD3<Float>(-0.6, 0.28, -0.04), SIMD3(1.9, 0.44, -1.02),
+            SIMD3(-0.47, -0.30, -0.20), SIMD3(2.1, -0.5, -1.47)].map {
+            SceneMdlStaticModel.Vertex(position: $0, normal: SIMD3(0, 0, 1),
+                tangent: SIMD4(1, 0, 0, 1), uv: .zero)
+        }
+        let angledMesh = modelPipeline.makeMesh(model: SceneStaticModelFixture.model(
+            vertices: angledVertices, indices: [0, 2, 1, 1, 2, 3]))!
 
         func render(
             _ lights: [SceneLightSnapshot.Point], planes: [Float] = [],
@@ -39,16 +46,24 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             near: Float = 0.25, far: Float = 20,
             format: MTLPixelFormat = .bgra8Unorm, pipeline: ScenePointVolumePipeline,
             clipsScreenCoverage: Bool = false, wholeFrame: Bool = false,
-            width: Int = side, cameraOverride: ScenePointVolumePipeline.Camera? = nil
+            width: Int = side, height: Int = side, cameraOverride: ScenePointVolumePipeline.Camera? = nil,
+            cropDepth: Bool = false, angledOccluder: Bool = false
         ) -> [String: Any] {
             let command = queue.makeCommandBuffer()!
+            let camera = cameraOverride ?? ScenePointVolumePipeline.Camera(origin: .zero, near: near,
+                forward: SIMD3(0, 0, -1), far: far, horizontal: SIMD3(1, 0, 0), vertical: SIMD3(0, 1, 0))
+            let extent = (width: width, height: height)
+            let prepared = pipeline.prepare(lights: lights, camera: camera,
+                viewport: extent, clipsScreenCoverage: clipsScreenCoverage)
+            let footprint = ScenePointVolumePipeline.DepthFootprint(
+                coverage: cropDepth ? prepared?.scissor : nil, extent: extent)
             let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: width, height: side, mipmapped: false)
+                pixelFormat: .depth32Float, width: footprint.width, height: footprint.height, mipmapped: false)
             depthDescriptor.storageMode = .private
             depthDescriptor.usage = [.shaderRead, .renderTarget]
             let depth = device.makeTexture(descriptor: depthDescriptor)!
             let outputDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: format, width: width, height: side, mipmapped: false)
+                pixelFormat: format, width: width, height: height, mipmapped: false)
             outputDescriptor.storageMode = .shared
             outputDescriptor.usage = .renderTarget
             let target = device.makeTexture(descriptor: outputDescriptor)!
@@ -58,10 +73,11 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             depthPass.depthAttachment.clearDepth = 0
             depthPass.depthAttachment.storeAction = .store
             let writer = command.makeRenderCommandEncoder(descriptor: depthPass)!
+            if let viewport = footprint.viewport { writer.setViewport(viewport) }
             let projection = SceneMatrix.reversingDepth(SceneMatrix.perspectiveRHMetal(
-                fovYRadians: .pi / 2, aspect: Float(width) / Float(side), near: near, far: far))
+                fovYRadians: .pi / 2, aspect: Float(width) / Float(height), near: near, far: far))
             for (index, distance) in planes.enumerated() {
-                precondition(modelPipeline.drawCameraDepth(mesh: mesh,
+                precondition(modelPipeline.drawCameraDepth(mesh: angledOccluder ? angledMesh : mesh,
                     modelToClip: projection * SceneMatrix.scale(SIMD3(repeating: distance)),
                     frontFacing: frontFacing, cullMode: cullMode,
                     testsDepth: planeDepthTests.indices.contains(index) ? planeDepthTests[index] : true,
@@ -71,11 +87,9 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
 
             let pass = SceneMainPassEncoder(commandBuffer: command, target: target,
                 clearColor: background, clearEnabled: true)
-            let camera = cameraOverride ?? ScenePointVolumePipeline.Camera(origin: .zero, near: near,
-                forward: SIMD3(0, 0, -1), far: far, horizontal: SIMD3(1, 0, 0), vertical: SIMD3(0, 1, 0))
-            let prepared = pipeline.prepare(lights: lights, camera: camera,
-                viewport: pass.targetExtent, clipsScreenCoverage: clipsScreenCoverage)
-            if let prepared { pipeline.draw(prepared, depth: depth, encoder: pass.encoder()!) }
+            if let prepared {
+                pipeline.draw(prepared, depth: depth, depthOrigin: footprint.origin, encoder: pass.encoder()!)
+            }
             precondition(pass.finishEnsuringClear())
             command.commit()
             command.waitUntilCompleted()
@@ -90,14 +104,17 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             if let prepared { result["analyticOnly"] = prepared.usesOnlyAnalyticIntegration }
             if wholeFrame {
                 let bytesPerRow = width * (format == .rgba16Float ? 8 : 4)
-                var pixels = Data(count: bytesPerRow * side)
+                var pixels = Data(count: bytesPerRow * height)
                 pixels.withUnsafeMutableBytes {
                     target.getBytes($0.baseAddress!, bytesPerRow: bytesPerRow,
-                        from: MTLRegionMake2D(0, 0, width, side), mipmapLevel: 0)
+                        from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
                 }
                 result["pixels"] = pixels
+                result["depthBytes"] = depth.allocatedSize
+                result["depthExtent"] = [depth.width, depth.height]
+                result["depthOrigin"] = [footprint.origin.x, footprint.origin.y]
                 result["rect"] = prepared.map { draw -> [Int] in
-                    guard let scissor = draw.scissor else { return [0, 0, width, side] }
+                    guard let scissor = draw.scissor else { return [0, 0, width, height] }
                     return [scissor.x, scissor.y, scissor.width, scissor.height]
                 } ?? []
             }
@@ -192,7 +209,10 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
                 clipsScreenCoverage: true, wholeFrame: true)
             let original = full["pixels"] as! Data
             let narrowed = scissored["pixels"] as! Data
+            let croppedDepth = render(lights, planes: planes, format: format, pipeline: pipeline,
+                clipsScreenCoverage: true, wholeFrame: true, cropDepth: true)
             result["bounds-\(name)"] = ["sameRGBA": original == narrowed,
+                "sameCroppedRGBA": narrowed == croppedDepth["pixels"] as! Data,
                 "visible": original != (useHDR ? emptyHDR : emptySDR),
                 "fullEncoded": full["encoded"]!, "encoded": scissored["encoded"]!, "rect": scissored["rect"]!]
         }
@@ -211,6 +231,30 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             "encoded": rotatedScissor["encoded"]!,
             "rect": rotatedScissor["rect"]!,
         ]
+        let depthCases: [(String, SceneLightSnapshot.Point, [Float], Int, Int)] = [
+            ("tilted", point(SIMD3(1, 0.45, -4), radius: 1.5), [2, 5], 257, 193),
+            ("near-clip", point(SIMD3(0.39, -0.22, -1.25), radius: 0.3), [0.32, 2], 257, 193),
+            ("edge", point(SIMD3(4.8, 0.7, -5), radius: 0.9), [1, 2], 127, 71),
+            ("inside", point(SIMD3(0, 0, -0.7), radius: 2), [2, 5], 91, 65),
+            ("native-extent", point(SIMD3(0.2, 0.1, -8), radius: 0.9), [2, 5], 3024, 1964),
+        ]
+        for (name, light, planes, width, height) in depthCases {
+            let paired = [false, true].map { cropped in
+                render([light], planes: planes, planeDepthTests: [true, false],
+                    format: .rgba16Float, pipeline: preciseHDR, clipsScreenCoverage: true, wholeFrame: true,
+                    width: width, height: height, cropDepth: cropped, angledOccluder: true)
+            }
+            let unblocked = render([light], format: .rgba16Float, pipeline: preciseHDR,
+                clipsScreenCoverage: true, wholeFrame: true, width: width, height: height)
+            let cropped = paired[1]["pixels"] as! Data
+            result["depth-\(name)"] = [
+                "sameRGBA": cropped == paired[0]["pixels"] as! Data,
+                "hasRealOcclusion": cropped != unblocked["pixels"] as! Data,
+                "allocations": paired.map { $0["depthBytes"]! },
+                "extent": paired[1]["depthExtent"]!, "origin": paired[1]["depthOrigin"]!,
+                "rect": paired[1]["rect"]!,
+            ]
+        }
         print(String(decoding: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), as: UTF8.self))
     }
 

@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ff4ce0a282145396949016894d07da758882da0e0ab8719d1ea27d8cc2819930",
+        "sourceSHA256": "c9f22e526f386b00d38ca4de2101fed2064ea60b132bcfa2114a9b2273d0b916",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ba78785c762eb4eba9bb363fc1c8b3cad456d075fd2b3132800f796caf8161d0",
+        "sourceSHA256": "1d2d61a66103f7397723415012120f0bab940eb813e1e63f7fded28786441658",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "da8a791918013a27903968c6b85c6d27b4b254372506a266107f919bd78f4e05",
+        "sourceSHA256": "fd7b5d656ba7e403efa8acc15e9137e579871ce5d8cef0314a95ae8edfc2e754",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "61a2616176797d9d7ef160ff366c5fb47d9f45598ff7551cdb71844f227c5359",
+        "sourceSHA256": "d524c1521e6b43b5e9deaadeb7f80a068875d3c40e0559bf4313b2e499456dfd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3cca15cf2d8de2922f3dea466ed9e56e43cd30900023915a121c2afdb95ec563",
+        "sourceSHA256": "4f72635d0da8e815acbd8d932ed9f7d09f04a1b2a7b8c86ca249c8c12503d0f2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -970,12 +970,12 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ceacfa29d56da3cbceed48976991fc8aec9ccfc4d35d50447402ee1ca082b6c6",
+        "sourceSHA256": "e328975156456143889c0347ec1b39f8d7eec3265d69a58a9e3f8449fd9f1f79",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核作者 shader 点／聚光直照能力与实测入口。",
+        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
         "limitations": "仅覆盖本批导航和对应的签名运行证据。"
       }
     },

@@ -18,6 +18,7 @@ struct ScenePointVolumeCamera {
     float4 forwardAndFar;
     float4 horizontal;
     float4 vertical;
+    uint2 depthOrigin;
 };
 
 vertex ScenePointVolumeVertex scenePointVolumeVertex(uint vertexID [[vertex_id]]) {
@@ -83,7 +84,7 @@ fragment float4 scenePointVolumeFragment(
     constant uint &count [[buffer(2)]],
     depth2d<float, access::read> depth [[texture(0)]]
 ) {
-    const float sceneDepth = depth.read(uint2(input.position.xy));
+    const float sceneDepth = depth.read(uint2(input.position.xy) - camera.depthOrigin);
     const float near = camera.originAndNear.w;
     const float far = camera.forwardAndFar.w;
     const float viewDepth = sceneDepth == 0.0 ? far : near / mix(near / far, 1.0, sceneDepth);

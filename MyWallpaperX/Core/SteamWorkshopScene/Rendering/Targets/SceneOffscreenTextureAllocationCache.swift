@@ -263,8 +263,8 @@ extension SceneOffscreenTextureAllocationCache {
         switch key {
             case .current(.layerGraph), .current(.sharedGraphPair), .current(.sceneColor),
                  .current(.composition), .current(.compositionGroup), .current(.environment),
-                 .current(.modelShadow), .current(.puppetClipping), .current(.sourceMaterial),
-                 .current(.terminalInput):
+                 .current(.modelShadow), .current(.modelCameraDepth), .current(.puppetClipping),
+                 .current(.sourceMaterial), .current(.terminalInput):
                 values[key] = entry
             case .history(let graphKey, _):
                 if let history = entry.historyOnlyEntry() {

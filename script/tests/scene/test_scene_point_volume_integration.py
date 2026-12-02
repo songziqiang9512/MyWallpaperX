@@ -124,7 +124,14 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
             if contributes:
                 seal = next(row for row in rows if row["kind"] == "frame-seal" and row["outcome"] == "sealed")
                 self.assertEqual(depth[0]["details"]["partCount"], "2")
-                self.assertEqual(depth[0]["target"]["textureToken"], volume[0]["source"]["textureToken"])
+                attachment = depth[0]["target"]
+                self.assertEqual(attachment["textureToken"], volume[0]["source"]["textureToken"])
+                _, _, covered_width, covered_height = map(int, volume[0]["details"]["screenCoverage"].split(","))
+                self.assertGreaterEqual(attachment["width"], covered_width)
+                self.assertGreaterEqual(attachment["height"], covered_height)
+                self.assertLessEqual(attachment["width"] * attachment["height"],
+                                     seal["target"]["width"] * seal["target"]["height"] // 2)
+                self.assertGreater(int(depth[0]["details"]["allocatedBytes"]), 0)
                 self.assertEqual(volume[0]["details"]["layerIDs"], str(LIGHT))
                 self.assertEqual(volume[0]["details"]["quadrature"], "6" if quality == "ultra" else "4")
                 self.assertEqual(volume[0]["target"]["textureToken"], seal["target"]["textureToken"])

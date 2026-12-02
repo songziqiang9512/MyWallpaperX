@@ -691,11 +691,13 @@ extension SceneMetalRenderer {
                     vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z)
                 ), viewport: mainPass.targetExtent) {
             volumeUse.point = .unavailable
+            let footprint = ScenePointVolumePipeline.DepthFootprint(
+                coverage: volume.scissor, extent: mainPass.targetExtent)
             if let depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
-                pool: offscreenTexturePool, groups: compositionGroupRuntime,
+                footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
                 needsTerminalScratch: needsTerminalScratch),
                let encoder = mainPass.encoder(required: false) {
-                pointVolumePipeline.draw(volume, depth: depth, encoder: encoder)
+                pointVolumePipeline.draw(volume, depth: depth, depthOrigin: footprint.origin, encoder: encoder)
                 if volume.usesOnlyAnalyticIntegration {
                     volumeUse.point = .analytic
                 } else {

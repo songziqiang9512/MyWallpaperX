@@ -453,9 +453,10 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
         depths = {"ordered-tracked": [.75, .25], "cross-queue": [.75, .25],
                   "prior-not-enqueued": [.75, .25], "untracked-factory": [],
                   "cancel-new-preserves-old": [.75, .25],
-                  "old-completion-preserves-pending": [.75, .25, .5]}
+                  "old-completion-preserves-pending": [.75, .25, .5],
+                  "camera-depth-keeps-pins": [.75, .25, .5]}
         self.assertEqual(set(rows), set(depths) | {"composition-ordered"})
-        self.assertEqual(sum(row["completedCBs"] for row in rows.values()), 16)
+        self.assertEqual(sum(row["completedCBs"] for row in rows.values()), 19)
         for name, row in rows.items():
             with self.subTest(case=name):
                 before = row["beforeCommit"]
@@ -475,6 +476,13 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
             self.assertFalse(before["sameBuffer"])
             self.assertEqual(before["uniqueTextureCount"], 1)
             self.assertEqual(before["logicalResidentBytes"], 64 * 64 * 4)
+        camera = rows["camera-depth-keeps-pins"]["beforeCommit"]
+        self.assertEqual(camera["uniqueTextureCount"], 1)
+        self.assertEqual(camera["logicalResidentBytes"], 64 * 64 * 4)
+        self.assertTrue(camera["newExtentRejectedWhilePinned"])
+        self.assertTrue(camera["reusedAfterLastCompletion"])
+        self.assertTrue(camera["pendingAndCrossQueueDistinct"])
+        self.assertEqual(rows["camera-depth-keeps-pins"]["afterCompletion"]["logicalResidentBytes"], 64 * 64 * 4)
         composition = rows["composition-ordered"]
         self.assertEqual(composition["beforeCommit"]["pixelFormats"], [80, 80])
         self.assertEqual(composition["readbacks"], [{"bgra8": [0, 0, 255, 255]}, {"bgra8": [255, 0, 0, 255]}])

@@ -8,6 +8,7 @@ final class ScenePointVolumePipeline {
         let forwardAndFar: SIMD4<Float>
         let horizontal: SIMD4<Float>
         let vertical: SIMD4<Float>
+        var depthOrigin = SIMD2<UInt32>.zero
 
         init(origin: SIMD3<Float>, near: Float, forward: SIMD3<Float>, far: Float,
              horizontal: SIMD3<Float>, vertical: SIMD3<Float>) {
@@ -28,6 +29,40 @@ final class ScenePointVolumePipeline {
         fileprivate let camera: Camera
         let scissor: MTLScissorRect?
         let usesOnlyAnalyticIntegration: Bool
+    }
+
+    struct DepthFootprint {
+        let width: Int
+        let height: Int
+        let viewport: MTLViewport?
+
+        var origin: SIMD2<UInt32> {
+            guard let viewport else { return .zero }
+            return SIMD2(UInt32(-viewport.originX), UInt32(-viewport.originY))
+        }
+
+        init(coverage: MTLScissorRect?, extent: (width: Int, height: Int)) {
+            func bucket(_ size: Int, limit: Int) -> Int {
+                let exponent = Int.bitWidth - (size - 1).leadingZeroBitCount
+                return min(limit, 1 << max(5, exponent))
+            }
+
+            if let coverage {
+                let width = bucket(coverage.width, limit: extent.width)
+                let height = bucket(coverage.height, limit: extent.height)
+                if width * height <= extent.width * extent.height / 2 {
+                    self.width = width
+                    self.height = height
+                    // Translate the original pixel grid into the smaller attachment.
+                    viewport = MTLViewport(originX: -Double(coverage.x), originY: -Double(coverage.y),
+                        width: Double(extent.width), height: Double(extent.height), znear: 0, zfar: 1)
+                    return
+                }
+            }
+            width = extent.width
+            height = extent.height
+            viewport = nil
+        }
     }
 
     private struct ScreenProjection {
@@ -177,8 +212,10 @@ final class ScenePointVolumePipeline {
                      usesOnlyAnalyticIntegration: usesOnlyAnalyticIntegration)
     }
 
-    func draw(_ prepared: PreparedDraw, depth: MTLTexture, encoder: MTLRenderCommandEncoder) {
+    func draw(_ prepared: PreparedDraw, depth: MTLTexture, depthOrigin: SIMD2<UInt32>,
+              encoder: MTLRenderCommandEncoder) {
         var camera = prepared.camera
+        camera.depthOrigin = depthOrigin
         var count = UInt32(prepared.lights.count)
         encoder.setRenderPipelineState(state)
         encoder.setCullMode(.none)

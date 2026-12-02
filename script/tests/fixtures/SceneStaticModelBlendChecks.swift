@@ -130,6 +130,7 @@
         let volumePool = volume ? SceneOffscreenTexturePool(device: device,
             residentByteBudget: 8 * 1024 * 1024) : nil
         let volumeDepth = volume ? renderer.encodeVolumeOccluderDepth(state: state, pass: pass,
+            footprint: .init(coverage: nil, extent: pass.targetExtent),
             pool: volumePool, groups: nil, needsTerminalScratch: false) : nil
         if hasCameraDepth { precondition(volumeDepth != nil) }
         precondition(pass.finishEnsuringClear())
