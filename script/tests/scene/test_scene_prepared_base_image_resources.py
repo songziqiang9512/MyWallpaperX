@@ -74,6 +74,7 @@ class ScenePreparedBaseImageResourceTests(unittest.TestCase):
              str(SCENE / "Runtime/Session/ScenePreparedDeviceResources+AutomaticMip.swift"),
              str(SCENE / "Resources/Textures/SceneOrdinaryImageMipSelection.swift"), str(RESOLVER),
              str(SCENE / "Rendering/Targets/SceneOffscreenResolutionPolicy.swift"), str(capture),
+             str(SCENE / "Rendering/Composition/SceneUtilityLayer.swift"),
              str(SCENE / "Resources/Textures/SceneNamedTextureReference.swift"),
              str(SCENE / "Rendering/Dependencies/SceneNamedTextureDependencyReferenceAnalysis.swift"),
              str(SCENE / "Systems/Properties/SceneUserProperty.swift"), str(binding),

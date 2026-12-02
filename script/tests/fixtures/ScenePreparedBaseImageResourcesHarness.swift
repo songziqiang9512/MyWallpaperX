@@ -33,6 +33,7 @@ struct ScenePreparedPuppetResources {
 }
 struct SceneRenderDescriptor {
     struct Camera {
+        var clearEnabled = true
         var authoredOrthographicProjectionActive: Bool?
         var default2DInputLayerID: Int?
         var orthoWidth: Float?
@@ -62,6 +63,7 @@ struct SceneRenderDescriptor {
         var staticBaseTexturePath: String? = nil
         var puppetMeshPath: String? = nil
         var colorBlendMode: Int? = nil
+        var utilityLayer: SceneUtilityLayer? = nil
         var initialConfiguration: SceneJSONValue? = nil
         var size: String? = "3 4"
         var sizeWH: [Float]? = [3, 4]

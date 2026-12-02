@@ -122,6 +122,7 @@ final class SceneTextureLoader {
         let input: SceneResourceView.FileInput
         let source: SourceKey
         let container: TestContainer?
+        var indexedColorSize: CGSize? { nil }
     }
     struct VideoSourceDeclaration {
         let input: SceneResourceView.FileInput
@@ -188,6 +189,7 @@ final class SceneTextureLoader {
         return nil
     }
     func prepareTexSource(from input: SceneResourceView.FileInput, source expectedSource: SourceKey? = nil,
+                          prepareNativeBC _: Bool = false,
                           checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
         guard input.pathExtension.lowercased() == "tex",
               let source = try sourceKey(for: input, checkCancellation: checkCancellation) else { return nil }

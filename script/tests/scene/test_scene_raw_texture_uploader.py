@@ -36,6 +36,7 @@ enum SceneTextureLoadOutcome {
     case decodeFailed(String)
     case textureAllocationFailed(width: Int, height: Int)
     case texContainsVideoPayload
+    case unsupportedTexFormat(code: UInt32)
 }
 
 @main
