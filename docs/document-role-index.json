@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f1aae4ce6906d9ff2511a2d2565df4e728a7327ddf079d60a5afe92ff081843c",
+        "sourceSHA256": "22188f363f36260bac6aefa66eb794dacb7d34192da765a1963a4fd704284606",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核两部原作灯空间裁剪的退出条件和工作卡导航。",
+        "scope": "核普通 Bloom 两相位试验设计和当前四原作根采样边界。",
         "limitations": "审核合同和导航；运行范围见工作卡。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c0b8bd0e52645c53bc9efc2ff5bcb8e5a6c3e733ccecf796de47d96ddeebc51e",
+        "sourceSHA256": "1991cd3b9a6e9f210f9182ea6ae18281fe07116889cc5c7cb73a102d4efc1703",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核两部原作灯空间裁剪实绘、同帧影图及正反序整帧成本。",
+        "scope": "核四部 M4 原作的 4× 请求与实际根段，并指引普通 Bloom 试验。",
         "limitations": "仅签名 M4 预览，未证稳态实呈和功耗。"
       }
     },

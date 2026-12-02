@@ -146,15 +146,15 @@ M4 同内屏 3024×1964 在同一签名诊断 Debug 的原库入口分别播放�
 <a id="scene-post-processing"></a>
 ### 后处理与 HDR
 
-**选型为现有低尺寸可分离 Bloom 和保留当前 HDR 工作域的浮点金字塔。** 场景后处理首先负责全景泛光及显示 HDR。作者启用 HDR Bloom 后，官方最终播放中的用户档需用「超高」，并可让作者另配普通 Bloom 供「启用」档使用。属性面板只控制作品公开的相应作者参数。自定义局部 effect 沿其图执行。Windows 编辑器预览与 macOS 每屏 HDR 显示各有自身状态。 [官方 Bloom 合同](https://docs.wallpaperengine.io/en/scene/effects/bloom.html)
+**选型为低尺寸可分离 Bloom 与浮点 HDR 金字塔。** 官版作者启用 HDR 时由超高使用，启用可用作者另配普通参数。局部 effect 沿原图。 [官方 Bloom 合同](https://docs.wallpaperengine.io/en/scene/effects/bloom.html)
 
 | 算法 | 对本项目的取舍 |
 |---|---|
-| **现有 MSL 分离模糊与 HDR 金字塔** | 普通路线在宽高 1/4 提取，1/8 做纵向、返回 1/4 做横向，按源物理像素计步距，最后用 RGB 加法写回。HDR 用 `rgba16Float` 保超白值，首级按面积聚合先逐像素取软阈值的贡献，再做 tent 降采样与加权重建。HDR raw／history 及作者混合沿当前 display-referred 工作域，EDR 终端才解码到线性输出。combine 无需新全尺寸结果。 [Bloom 实现](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneBloomPostProcess.swift) · [终端颜色转换](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneDisplayMappingPostProcess.metal) · [阈值与奇数边合同](../scene/capabilities/render-graph-shader-coverage.md#hdr-bloom-extraction) |
+| **现有 MSL 分离模糊与 HDR 金字塔** | 普通 1/4 提取、1/8 纵模糊、1/4 横模糊、RGB 加回主色。HDR 以 RGBA16Float 逐像素软阈值提取、面积聚合、tent 降采样及重建。原作者 raw 与混合在 EDR 终端才转线性。 [Bloom 实现](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneBloomPostProcess.swift) · [终端颜色转换](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneDisplayMappingPostProcess.metal) · [阈值与奇数边合同](../scene/capabilities/render-graph-shader-coverage.md#hdr-bloom-extraction) |
 | 全尺寸 Gaussian／MPS | 可在离线或同尺寸探针中做参考。sigma、边界权重、色彩、alpha 和源步距决定实际光晕，高分辨率中间读写仍有成本。保持现有分离路径，只有相同光晕和作者结果的候选在 Apple GPU 实测有明确收益时才替换局部滤波。 [MPS Gaussian API](https://developer.apple.com/documentation/metalperformanceshaders/mpsimagegaussianblur/init%28device%3Asigma%3A%29) |
 | Dual Kawase／减少金字塔级数 | 更少采样或在小纹理处理宽晕是候选。核形、跨级权重和亚像素能量会改变光晕。优先保作者级数，缩档须守阈值、强度和局部对照。已有有界官方宽块结果支持沿当前核，薄线的官方精确能量和通用性能仍待取证。 [Dual Filtering 方法](https://community.arm.com/cfs-file/__key/communityserver-blogs-components-weblogfiles/00-00-00-20-66/siggraph2015_2D00_mmg_2D00_marius_2D00_notes.pdf) · [项目 HDR 证据](../scene/capabilities/runtime-evidence-current.md#hdr-bloom-extraction) |
 
-**档位和生效**预约与编码共用有效配置。禁用跳过全景泛光，保原色、alpha、局部图、raw 历史和作者 General。普通档沿原普通泛光；超高在有效浮点域用作者金字塔，普通作品仍用基础链。作者关闭、零贡献或可选附件失败保原局部结果。仅显示 HDR 档向合格屏申请 EDR。 [作者场景和粒子](../../MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDocument.swift) · [合成与终端](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+ClearColor.swift) · [Apple EDR 映射](https://developer.apple.com/documentation/metal/performing-your-own-tone-mapping) <a id="scene-hdr-low-iterations"></a>**作者低迭代 HDR 泛光。** 保留作者控件的 0、1、1.9、2 和两部作品各自默认的 6 级。未声明迭代值继续使用现有默认 8。旧官版 2.8.0.42 自有灰阶记录在 0／1 看见与泛光强度无关的全图变化，未确定传递公式。先在同一官版普通超高和具名窗口用静态灰阶、暗区、超白色块、单像素线，分别以零与非零强度测原 0、1、1.9、2 和回到 2。基准锁定输入、色码和显示状态，切分传递曲线、光晕及浮点迭代取整。再用两部原作的公共迭代控件做同相位确认。若能分离实际空间响应，一级复用原首级提取和一次终端合成，零级按实际贡献决定是否编码。全图变化经独立实验确认为显示侧传递后，才交由现有最终显示映射统一消费同帧配置。持久 raw、环境快照、作者 alpha 和常规二级以上、普通 Bloom 以及显示 HDR 热切均守原边界。用强度零、发光旁暗区与冻结恢复检验传递是否由迭代触发。无稳定曲线和原作贡献就保持现有局部退出。 [原作现状](wallpaper-quality-work-card.md#scene-hdr-low-iterations-result)
+**档位和生效**预约与编码共用配置。禁用保原色、alpha、局部图、raw 历史和 General。普通档及 SDR 作品沿基础泛光，超高浮点域用作者金字塔。关闭、零贡献或预约失败保原局部结果。仅显示 HDR 档向合格屏申请 EDR。 <a id="scene-bloom-horizontal-pairing"></a> **普通横模糊试验。** 源宽整除 8 时横向放大 2×，±1/4 相位将 13 个线性样本展开成 14 个系数，再相邻合并成 7 个，保权重总和与 clamp。余宽走原片元，纵向及四次提交原样。 [验收](wallpaper-quality-work-card.md#scene-bloom-horizontal-pairing-check) [作者场景和粒子](../../MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDocument.swift) · [合成与终端](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+ClearColor.swift) · [Apple EDR 映射](https://developer.apple.com/documentation/metal/performing-your-own-tone-mapping) <a id="scene-hdr-low-iterations"></a>**作者低迭代 HDR 泛光。** 保留作者控件的 0、1、1.9、2 和两部作品各自默认的 6 级。未声明迭代值继续使用现有默认 8。旧官版 2.8.0.42 自有灰阶记录在 0／1 看见与泛光强度无关的全图变化，未确定传递公式。先在同一官版普通超高和具名窗口用静态灰阶、暗区、超白色块、单像素线，分别以零与非零强度测原 0、1、1.9、2 和回到 2。基准锁定输入、色码和显示状态，切分传递曲线、光晕及浮点迭代取整。再用两部原作的公共迭代控件做同相位确认。若能分离实际空间响应，一级复用原首级提取和一次终端合成，零级按实际贡献决定是否编码。全图变化经独立实验确认为显示侧传递后，才交由现有最终显示映射统一消费同帧配置。持久 raw、环境快照、作者 alpha 和常规二级以上、普通 Bloom 以及显示 HDR 热切均守原边界。用强度零、发光旁暗区与冻结恢复检验传递是否由迭代触发。无稳定曲线和原作贡献就保持现有局部退出。 [原作现状](wallpaper-quality-work-card.md#scene-hdr-low-iterations-result)
 
 只在有支持显示器时开放显示 HDR 的新选择。无支持屏时，设置将已保存的显示 HDR 请求标记为暂不可用，实际窗口沿 SDR 输出。用户仍能明确选择普通超高，原屏幕通知会在能力恢复后更新菜单。 [设置回显验收](wallpaper-quality-work-card.md#scene-hdr-saved-selection)
 
@@ -351,7 +351,7 @@ M4 的每种隔离候选各与原版配对 70 组直接目标。35 组 BGRA8 逐
 <a id="scene-aa-model-reflection"></a>
 **模型实时环境与根采样。** 反射所需的上一成功场景色及 mip 在根编码前沿原环境事务供货。模型为已准备的反射混合类型生成请求样本数的 PSO，沿原同域深度、色域、透明混合和槽位读取该环境。两种根入口共用已有模型资格检查。支持反射的 1× PSO 缺少请求样本数版本且实际可绘部件需要时保整个原根域，避免让反射模型落画或悄悄改基础材质。环境首帧缺失或当帧不可用，使用同样本数的原基础 PSO。清屏原生根直接用片上深度，颜色前缀仍保原反射的私有 1× 深度预约，覆盖前缀种色未打开原生段的回退。该预约成功后原生段可能不消费它，私有池忙时仍可延后，本片保原必需深度优先顺序。退役模型反射需求本身造成的整根否决。保普通图像与作者 Program 的环境、具名资源及已打开单采深度前缀的独立契约。真实画面须同时见前一完成帧供货、原生根及实际反射绑定；对照关闭、没有历史及独立真作品，保反射和几何各自的像素结果。
 
-各项与作者 Program 的实际参与范围和最小组合门见[执行合同](../architecture/wallpaper-quality-execution-contract.md#quality-combination-checks)。
+组合见[执行合同](../architecture/wallpaper-quality-execution-contract.md#quality-combination-checks)。四部多段原作均仍为 1×，保跨段深度与局部图语义。 [根段实测](wallpaper-quality-work-card.md#scene-aa-root-segments-current)
 
 <a id="web"></a>
 ## Web 实施与兼容
