@@ -69,6 +69,8 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 
 验收先以当前优化机器码和采样确认实际复制，再用同输入交错对照检验收益。保粒子完整状态、不可用组件和 strict 反例、显式事务与预热后 live 接力，另做实际作者和独立样本运行。单根 CPU 核对范围到初始化热路径，整 App 首帧、GPU 与能耗沿各自证据。
 
+<a id="birth-override-single-value"></a>粒子出生在原覆盖写入点，用同一份已选实例值读取寿命、透明度、尺寸、速度和亮度。尺寸及速度仍按各自禁用位取单位倍率，其他算子的实时读取维持原入口。验收核优化机器码退出出生点的重复读取，再做交错计时、完整状态、热值及禁用位对照。[运行证据](runtime-evidence-current.md#particle-birth-override-cost)
+
 验收核完整真实状态/RNG/事件/历史与 live handoff、多 Surface 独占、取消释放、真实初始画面和候选准备期间旧 Scene 输出。[运行证据](runtime-evidence-current.md)拥有当前结果；[官方 General 资料](../development/source-index.md#官方作者资料)按秒描述编辑器系统 Start Time，未直接定义 raw JSON 换算、内部步长/上限或隐藏创建策略。standalone 成本、直接 DEBUG Host 与物理多屏、daemon IPC、官方完整语义和逐帧流畅度分别设证明上限。
 
 <a id="components"></a>

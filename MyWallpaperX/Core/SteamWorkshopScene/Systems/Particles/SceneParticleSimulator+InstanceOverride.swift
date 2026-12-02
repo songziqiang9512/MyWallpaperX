@@ -20,8 +20,8 @@ extension SceneParticleSimulator {
             particle.lifetime *= overrideScalar(value.lifetime)
         }
         particle.alpha *= overrideScalar(value.alpha)
-        particle.size *= effectiveSizeOverride
-        let speed = effectiveSpeedOverride
+        particle.size *= flags.disablesSizeOverrides ? 1 : overrideScalar(value.size)
+        let speed = flags.disablesSpeedOverrides ? 1 : overrideScalar(value.speed)
         particle.velocity *= speed
         particle.angularVelocity *= speed
         if !flags.disablesColorOverrides, let brightness = value.brightness {
