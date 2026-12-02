@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 443080
+      "bytes": 443834
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9904
+      "bytes": 9898
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -652,11 +652,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "215440ad44397edf2f47a6a9167031265d9fa55bf48199d77b669fc7fd80bd1b",
-      "after": "f85231291117b6857ee9b6f5bb19fa39a21a0b22aa9985a4870280e2447dab65",
+      "before": "f85231291117b6857ee9b6f5bb19fa39a21a0b22aa9985a4870280e2447dab65",
+      "after": "2bb58933475bf012853019d4d1fcd0b2f17debaf4010720aa55deb77d4a9bdbb",
       "owner": "Scene particles",
-      "reason": "记录同源实际音频下倍率读数与剩余左缘差异。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-author-audio-292"
+      "reason": "记录同帧出生位置配准和 CP3 去除对照。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-left-edge-cp3-292"
     },
     {
       "section": "bodies",
