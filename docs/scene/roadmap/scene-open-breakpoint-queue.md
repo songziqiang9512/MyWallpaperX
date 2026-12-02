@@ -33,7 +33,7 @@
 | 定位 | 已确认的差异与下一步 |
 |---|---|
 | 3463406101 · 前景回亮 | [现役同源对照](../capabilities/runtime-evidence-current.md#forefront-current-recovery-346)复现早期偏暗。用官版同帧时标与前后未触限供值，或相位稳定的弱尾，区分分析时钟和分母历史。 |
-| 2927205881 · 粒子左缘 | [同源音频](../capabilities/runtime-evidence-current.md#particle-author-audio-292)下仍差 9–17 px。先对齐模拟更新相位，再查 CP3 与阻尼。 |
+| 2927205881 · 粒子左缘 | [关 CP3 后](../capabilities/runtime-evidence-current.md#particle-left-edge-cp3-292)仍差 5–8 px，待核高倍率下重力与阻尼的分步积分。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |
 | 粒子高阻尼和侧转 | [同龄大阻尼](../capabilities/runtime-evidence-current.md#particle-movement-half-life)的 drag40 官/本相差约 15 px，drag20 在容差内。[正交 Sprite](../capabilities/runtime-evidence-current.md#particle-around-phase-frame)的精确 90° 另有投影差。[分相位板](../capabilities/runtime-evidence-current.md#particle-live-update-phases-292)证实首步重力与后继阻尼的差异，继续核阻尼时长、组合输入与正交 quad。 |
 | 粒子颜色定义空值 | [同板实测](../capabilities/runtime-evidence-current.md#particle-birth-color-composition)仅隔离板已证空表 v4/v5 及 `huemin:null` v4 差异；11 个现存作者包未见对应显式值。发现实际作者声明后区分缺项、显式空与错误类型。 |
