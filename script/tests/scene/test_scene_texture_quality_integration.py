@@ -340,28 +340,40 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 and row["source"].get("purpose") == "straightAlbedo"}
             self.assertIn(expected, dimensions, (layer, dimensions))
 
-    def test_transform_child_uses_performance_mip_but_preserves_auto_projection(self):
+    def test_transform_children_choose_mip_by_composed_projection(self):
         project = {"title": "Transform child texture quality", "type": "scene", "file": "scene.json"}
         entries = {}
         sizes = ((2560, 128), (1280, 64))
         child = image_model(entries, "renamed-child", (235, 25, 15), sizes=sizes)
         direct = image_model(entries, "direct-control", (15, 225, 45), sizes=sizes)
+        fit = image_model(entries, "covered-in-group", (25, 40, 225), sizes=sizes)
+        mapped = image_model(entries, "bound-parent-child", (50, 210, 140), sizes=sizes)
         scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
                  "objects": [
-                     {"id": 20, "origin": "128 128 0", "angles": "0 0 31", "scale": "1.5 0.8 1"},
+                     {"id": 20, "origin": "128 128 0", "angles": "0 0 31", "scale": "-1.5 0.8 1"},
                      {"id": 21, "parent": 20, "image": child, "origin": "0 0 0", "size": "30 8"},
                      {"id": 22, "image": direct, "origin": "64 64 0", "size": "30 4"},
+                     {"id": 23, "parent": 20, "image": fit, "origin": "28 0 0", "size": "30 4"},
+                     {"id": 24, "image": fit, "origin": "204 148 0", "size": "25 4"},
+                     {"id": 25, "origin": "200 126 0", "scale": {"value": "1 1 1",
+                        "script": "export function update(value) { return value; }"}},
+                     {"id": 26, "parent": 25, "image": mapped, "origin": "0 0 0", "size": "30 4"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
-        for mode, expected in (("quality", {21: 2560, 22: 2560}),
-                               ("performance", {21: 1280, 22: 1280}),
-                               ("auto", {21: 2560, 22: 1280})):
+        for mode, expected in (("quality", {21: 2560, 22: 2560, 23: 2560, 24: 2560, 26: 2560}),
+                               ("performance", {21: 1280, 22: 1280, 23: 1280, 24: 1280, 26: 1280}),
+                               ("auto", {21: 2560, 22: 1280, 23: 1280, 24: 1280, 26: 2560})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"]["width"] for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
                          and row.get("layerID") in expected}
                 self.assertEqual(draws, expected)
+                if mode == "auto":
+                    tokens = {row["source"]["textureToken"] for row in rows
+                              if row["kind"] == "ordinary" and row["access"] == "texture-bind"
+                              and row.get("layerID") in (23, 24)}
+                    self.assertEqual(len(tokens), 1, tokens)
                 with Image.open(picture) as opened:
                     red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
                 self.assertGreater(red, 170, (red, green, blue))
@@ -438,17 +450,23 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         sizes = ((4096, 512), (2048, 256), (1024, 128))
         red = image_model(entries, "receiver", (230, 25, 15), sizes=sizes)
         green = image_model(entries, "peer", (20, 200, 60), sizes=sizes)
-        for operation, peer_end, sample_x in (
-            ("thisScene.getLayer('Authored receiver').scale = new Vec3(3, 3, 1);", 2048, 0.25),
-            ("thisScene[['setCamera', 'Transforms'].join('')]({zoom: 1.4});", 4096, 0.15),
+        receiver = {"id": 11, "name": "Authored receiver", "image": red, "origin": "64 128 0", "size": "18 18"}
+        parent = {"id": 10, "name": "Transform holder", "origin": "64 128 0"}
+        for operation, peer_end, sample_x, receiver_layers in (
+            ("thisScene.getLayer('Authored receiver').scale = new Vec3(3, 3, 1);", 2048, 0.25, [receiver]),
+            ("thisScene.getLayer('Authored receiver').getParent().scale = new Vec3(3, 3, 1);", 2048, 0.25,
+             [parent, dict(receiver, parent=10, origin="0 0 0")]),
+            ("thisScene.destroyLayer('Transform holder');", 2048, 0.25,
+             [dict(parent, origin="20 0 0", scale="0.5 0.5 1"), dict(receiver, parent=10)]),
+            ("thisScene[['setCamera', 'Transforms'].join('')]({zoom: 1.4});", 4096, 0.15, [receiver]),
         ):
             driver = {"value": "128 220 0", "script": (
                 "let applied=false; export function update(value) {"
                 "if (!applied && engine.runtime >= 2) { applied = true;" + operation + "} return value; }")}
             entries["scene.json"] = json.dumps({"version": 3,
                 "general": {"orthogonalprojection": {"width": 256, "height": 256}},
-                "objects": [
-                    {"id": 11, "name": "Authored receiver", "image": red, "origin": "64 128 0", "size": "18 18"},
+                "objects": receiver_layers + [
+                    {"id": 12, "image": red, "origin": "128 92 0", "size": "12 10"},
                     {"id": 13, "image": green, "origin": "192 128 0", "size": "18 18"},
                     {"id": 15, "image": green, "origin": driver, "size": "18 18"},
                 ],
@@ -456,12 +474,18 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
             with self.subTest(affected=operation):
                 rows, picture, log = self.run_sample(project, entries, mode="auto")
                 self.assertNotIn("failure=exception", log)
-                for layer, last in ((11, 4096), (13, peer_end)):
+                for layer, last in ((11, 4096), (12, 4096), (13, peer_end)):
                     widths = [row["source"]["width"] for row in rows if row.get("layerID") == layer
                         and row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
                         and row.get("source") and row["access"] == "texture-bind"]
                     self.assertTrue(widths, layer)
-                    self.assertEqual((widths[0], widths[-1]), (2048, last), (layer, widths))
+                    self.assertLess(widths[0], 4096, (layer, widths))
+                    self.assertEqual(widths[-1], last, (layer, widths))
+                resized_tokens = {row["source"]["textureToken"] for row in rows
+                    if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                    and row["access"] == "texture-bind" and row.get("layerID") in (11, 12)
+                    and row["source"]["width"] == 4096}
+                self.assertEqual(len(resized_tokens), 1, resized_tokens)
                 promoted = 1 if peer_end == 2048 else 2
                 self.assertEqual(log.count(f"phase=automatic-script-mip requested={promoted} original={promoted}"), 1)
                 with Image.open(picture) as image:

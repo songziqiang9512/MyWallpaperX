@@ -15,6 +15,54 @@ extension ScenePreparedBaseImageResources {
     struct AutomaticMipConstraints {
         var preservedLayerIDs: Set<Int>
         let exactSources: Set<SceneTextureLoader.SourceKey>
+        var animatedTransformIDs: Set<Int> = []
+    }
+
+    struct AutomaticMipGroupPlacement {
+        let worldFrame: simd_float4x4
+        let ancestors: [Int]
+    }
+
+    static func automaticMipConstraints(
+        targets: Set<SceneDynamicTarget>, descriptor: SceneRenderDescriptor,
+        scalableEffects: Set<Int>, exactSources: Set<SceneTextureLoader.SourceKey>
+    ) -> AutomaticMipConstraints? {
+        guard !targets.contains(.camera(.zoom)), !targets.contains(.camera(.generalZoom)) else { return nil }
+        var preserved = Set(descriptor.layers.lazy.filter {
+            !$0.effects.isEmpty && !scalableEffects.contains($0.id)
+        }.map(\.id))
+        var transforms: Set<Int> = []
+        for target in targets {
+            switch target {
+            case let .layer(id, .scale), let .layer(id, .angles):
+                transforms.insert(id)
+                preserved.insert(id)
+            case let .layer(id, .perspective), let .layer(id, .size):
+                preserved.insert(id)
+            default: break
+            }
+        }
+        return .init(preservedLayerIDs: preserved, exactSources: exactSources, animatedTransformIDs: transforms)
+    }
+
+    static func automaticMipGroupPlacements(
+        _ descendants: [SceneRenderDescriptor.Layer], descriptor: SceneRenderDescriptor
+    ) -> [Int: AutomaticMipGroupPlacement] {
+        guard !descendants.isEmpty else { return [:] }
+        let byID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        let frames = SceneLayerWorldFrameResolver.compute(
+            layers: descendants, byID: byID, sceneOrthoHeight: descriptor.camera.orthoHeight)
+        return descendants.reduce(into: [:]) { placements, layer in
+            guard let frame = frames[layer.id] else { return }
+            var ancestors: [Int] = []
+            var parentID = layer.parentID
+            // scalableStaticColorSource already proved a complete, acyclic transform chain.
+            while let id = parentID {
+                ancestors.append(id)
+                parentID = byID[id]?.parentID
+            }
+            placements[layer.id] = .init(worldFrame: frame, ancestors: ancestors)
+        }
     }
 
     struct AutomaticMipTail {
@@ -41,17 +89,22 @@ extension ScenePreparedBaseImageResources {
     ) -> Bool {
         let blend = layer.colorBlendMode ?? 0
         return layer.scalableStaticColorSource == true && !exactLayers.contains(layer.id)
-            && (highPerformance || layer.parentID == nil)
             && (blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty))
     }
 
     static func automaticMipUse(
-        _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float]
+        _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float], group: AutomaticMipGroupPlacement?
     ) -> (world: SIMD2<Double>, capture: SIMD2<Int>)? {
-        guard layer.usesPerspective != true,
+        guard layer.usesPerspective != true else { return nil }
+        let renderSize = size ?? layer.renderSizeWH
+        if let group {
+            return SceneAutomaticTextureProjection.worldExtent(size: renderSize, worldFrame: group.worldFrame)
+                .map { ($0, .zero) }
+        }
+        guard layer.parentID == nil,
               layer.anglesXYZ?.prefix(2).allSatisfy({ $0 == 0 }) != false,
-              let world = SceneAutomaticTextureProjection.worldExtent(
-                size: size ?? layer.renderSizeWH, scale: layer.scaleXYZ) else { return nil }
+              let world = SceneAutomaticTextureProjection.worldExtent(size: renderSize, scale: layer.scaleXYZ)
+        else { return nil }
         if layer.effects.isEmpty { return (world, .zero) }
 
         // The fixed local grid is independent of the drawable and survives normal mip changes.
@@ -88,16 +141,35 @@ extension ScenePreparedBaseImageResources {
 
     static func automaticMipPlans(
         _ candidates: [SceneTextureLoader.SourceKey: SceneAutomaticTextureProjection.Source],
-        cover: Double?, exactSources: Set<SceneTextureLoader.SourceKey>, constraints: AutomaticMipConstraints?
+        cover: Double?, exactSources: Set<SceneTextureLoader.SourceKey>, constraints: AutomaticMipConstraints?,
+        groups: [Int: AutomaticMipGroupPlacement]
     ) -> [SceneTextureLoader.SourceKey: AutomaticMipPlan] {
         guard let cover, let constraints else { return [:] }
         return candidates.reduce(into: [:]) { plans, element in
             let (source, use) = element
             guard !exactSources.contains(source), !constraints.exactSources.contains(source),
                   constraints.preservedLayerIDs.isDisjoint(with: use.layerIDs),
+                  !use.layerIDs.contains(where: { layerID in
+                      groups[layerID].map { !constraints.animatedTransformIDs.isDisjoint(with: $0.ancestors) } == true
+                  }),
                   let minimum = use.minimumExtent(for: cover) else { return }
             plans[source] = (use, .minimumExtent(minimum))
         }
+    }
+
+    static func automaticMipSourcesByAncestor(
+        _ tails: [SceneTextureLoader.SourceKey: AutomaticMipTail], groups: [Int: AutomaticMipGroupPlacement]
+    ) -> [Int: Set<SceneTextureLoader.SourceKey>] {
+        guard !groups.isEmpty else { return [:] }
+        var sources: [Int: Set<SceneTextureLoader.SourceKey>] = [:]
+        for (source, tail) in tails {
+            for layer in tail.use.layerIDs {
+                for ancestor in groups[layer]?.ancestors ?? [] {
+                    sources[ancestor, default: []].insert(source)
+                }
+            }
+        }
+        return sources
     }
 
     static func shareRequestedModelAlias(
@@ -172,7 +244,7 @@ extension ScenePreparedBaseImageResources {
     }
 
     @MainActor
-    func requireOriginalAutomaticMips(layerIDs: Set<Int>, models: [String], cameraChanged: Bool,
+    func requireOriginalAutomaticMips(layerIDs: Set<Int>, ancestorIDs: Set<Int>, models: [String], cameraChanged: Bool,
         publish: @escaping AutomaticMipPublication
     ) {
         let changed = deferredLock.withLock {
@@ -186,6 +258,12 @@ extension ScenePreparedBaseImageResources {
                     }
                 }
                 for id in layerIDs { requireLayer(id) }
+                for id in ancestorIDs {
+                    guard let sources = automaticMipSourcesByAncestor[id] else { continue }
+                    let active = sources.filter { automaticMipTails[$0] != nil }
+                    automaticMipSourcesByAncestor[id] = active.isEmpty ? nil : active
+                    scriptMipPromotions.formUnion(active)
+                }
                 for model in models {
                     if case let .ordinaryAlias(id, _)? = dynamicImageResources[model.lowercased()]?.product {
                         requireLayer(id)

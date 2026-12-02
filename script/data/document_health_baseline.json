@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 30368
+      "bytes": 30513
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 40125
+      "bytes": 40362
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 220189
+      "bytes": 221657
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 207156
+      "bytes": 208179
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 78470
+      "bytes": 78706
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -670,47 +670,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "c6e0197d2453a38cf509ee2012cbf7bb1f492151eae6bb6e98436a3c55c23ddf",
-      "after": "cb243035667884edd25526514bd98bfc895ce7b506cc0117de810e13f7957c38",
+      "before": "cb243035667884edd25526514bd98bfc895ce7b506cc0117de810e13f7957c38",
+      "after": "29435f3442564a1a20b248938d694abbd1e6343efd57ff1eb32caa1f31a7079d",
       "owner": "scene-rendering",
-      "reason": "以已准入的脚本事件代替整场 Auto 限制，记录实际选级与帧交接。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "1d8bc670bd76e0dae4474242d5b5bebb607f58ce0153ee0aaf4eb5043b7f0ccf",
-      "after": "1885f4d4b903786f011f38f7332beb3d7baae5642fc0cdef560dc0e20c62f26d",
+      "before": "996ec630e1f62a86b2eb05a2b45cb43cb372703617b74cba072ac076bb67743c",
+      "after": "204f73ff10e95412f8abdbad8544e1d9c83f1d3624b11c9aec2bf054aa0c00ce",
       "owner": "scene-rendering",
-      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
+      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "da1fbb5b8e9ff549dd6d9ef02d7dab99cf6779b050bb7749377cda472cdc3d25",
-      "after": "0c5313fecf3e112f03f53dde1d5a4454f4f1de3bbf4ceb5afe47649cfdec3d20",
+      "before": "0c5313fecf3e112f03f53dde1d5a4454f4f1de3bbf4ceb5afe47649cfdec3d20",
+      "after": "bccb1afceaf2eb83e6cd4ee19655316b065e923b3f2bf62031b4a4a3e29570d7",
       "owner": "scene-rendering",
-      "reason": "以已准入的脚本事件代替整场 Auto 限制，记录实际选级与帧交接。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "4b1cd70f105cbc24a3d874f2aaf9e844de22d4e0b384f33e41dd234918b03c4c",
-      "after": "8ef16ca687485f5cb4d3f438991ad599232c3e38255826a8c51e78e0466d311f",
+      "before": "8ef16ca687485f5cb4d3f438991ad599232c3e38255826a8c51e78e0466d311f",
+      "after": "771f1c6be0774c3df2df09319a372e29d89c7548fc39b0ccc570151fa7deb85f",
       "owner": "scene-rendering",
-      "reason": "以已准入的脚本事件代替整场 Auto 限制，记录实际选级与帧交接。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "090218dfe2b895139071bf93aee3a0e9b148f708e976bc8cb250490906bacf25",
-      "after": "100fd39557b7d8d98cb499877a7839ada9bd7320a56c8d29a2ebd87e5a7dcea9",
+      "before": "100fd39557b7d8d98cb499877a7839ada9bd7320a56c8d29a2ebd87e5a7dcea9",
+      "after": "73c04658c30d1d32976d919b80f2d780d480d6fe2bf244cb925c9f80ebafc7fc",
       "owner": "scene-rendering",
-      "reason": "以已准入的脚本事件代替整场 Auto 限制，记录实际选级与帧交接。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-script-domain"
+      "reason": "同步现役 Auto 的纯变换父链投影、同源晋升和原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-transform-descendants"
     },
     {
       "section": "bodies",

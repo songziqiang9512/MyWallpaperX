@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 nonisolated enum SceneOrdinaryImageMipSelection {
     case maximumLongEdge(Int)
@@ -33,6 +34,20 @@ nonisolated enum SceneAutomaticTextureProjection {
         let extent = SIMD2(Double(size[0]) * abs(Double(scale[0])), Double(size[1]) * abs(Double(scale[1])))
         guard extent.x.isFinite, extent.y.isFinite, extent.x > 0, extent.y > 0 else { return nil }
         return extent
+    }
+
+    static func worldExtent(size: [Float]?, worldFrame: simd_float4x4) -> SIMD2<Double>? {
+        guard let size, size.count >= 2, size[0] > 0, size[1] > 0 else { return nil }
+        let u = worldFrame.columns.0
+        let v = worldFrame.columns.1
+        let x = SIMD3(Double(u.x), Double(u.y), Double(u.z))
+        let y = SIMD3(Double(v.x), Double(v.y), Double(v.z))
+        let lengths = SIMD2(simd_length(x), simd_length(y))
+        guard lengths.x.isFinite, lengths.y.isFinite, lengths.x > 0, lengths.y > 0 else { return nil }
+        // A rotated child under a nonuniform parent can shear. Bound the
+        // largest stretch of its two normalized texture axes.
+        let cosine = min(1, abs(simd_dot(x / lengths.x, y / lengths.y)))
+        return lengths * SIMD2(Double(size[0]), Double(size[1])) * sqrt(1 + cosine)
     }
 
     static func minimumExtent(worldExtent: SIMD2<Double>, coverScale: Double) -> SIMD2<Int>? {

@@ -14,6 +14,7 @@ CAPTURE_POLICY = SOURCE.parents[2] / "Rendering/Targets/SceneOffscreenResolution
 
 HARNESS = r'''
 import Foundation
+import simd
 
 @main
 enum Harness {
@@ -80,6 +81,20 @@ enum Harness {
             CGSize(width: 2560, height: 1465)) == SIMD2(2560, 1465))
         precondition(SceneAutomaticTextureProjection.worldExtent(size: [100, 0], scale: nil) == nil)
         precondition(SceneAutomaticTextureProjection.minimumExtent(worldExtent: world, coverScale: .infinity) == nil)
+
+        var rotation = matrix_identity_float4x4
+        rotation.columns.0 = SIMD4(0, -2, 0, 0)
+        rotation.columns.1 = SIMD4(-3, 0, 0, 0)
+        let rotatedExtent = SceneAutomaticTextureProjection.worldExtent(size: [30, 10], worldFrame: rotation)!
+        precondition(rotatedExtent == SIMD2(60, 30))
+        var shear = matrix_identity_float4x4
+        shear.columns.0 = SIMD4(3, 4, 0, 0)
+        let shearedExtent = SceneAutomaticTextureProjection.worldExtent(size: [10, 16], worldFrame: shear)!
+        // Unit texture axes have cosine 4/5. Their shared stretch is sqrt(1 + 4/5).
+        precondition(abs(shearedExtent.x - 50 * sqrt(1.8)) < 0.0001)
+        precondition(abs(shearedExtent.y - 16 * sqrt(1.8)) < 0.0001)
+        shear.columns.1 = .zero
+        precondition(SceneAutomaticTextureProjection.worldExtent(size: [10, 16], worldFrame: shear) == nil)
     }
 }
 '''

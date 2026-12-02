@@ -495,18 +495,30 @@ extension SceneDesktopWallpaperSession {
             (.scale, .scale), (.angles, .angles), (.perspective, .perspective),
             (.imageAlignment, .imageAlignment),
         ]
-        let layers = Set(effects.lazy.flatMap(\.layerMutations).filter { mutation in
-            !mutation.isDynamic && projectionFields.contains { mask, field in
-                guard mutation.fields.contains(mask) else { return false }
-                let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
-                return admission.layerPlan.authoredLayerValues[target].map { $0 != before?[target]?.value } == true
+        var layers: Set<Int> = []
+        var ancestors: Set<Int> = []
+        for mutation in effects.lazy.flatMap(\.layerMutations) where !mutation.isDynamic {
+            if mutation.kind == .destroy {
+                if images.automaticMipSourcesByAncestor[mutation.layerID] != nil {
+                    ancestors.insert(mutation.layerID)
+                }
+                continue
             }
-        }.map(\.layerID))
+            for (mask, field) in projectionFields where mutation.fields.contains(mask) {
+                let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
+                guard let value = admission.layerPlan.authoredLayerValues[target],
+                      value != before?[target]?.value else { continue }
+                layers.insert(mutation.layerID)
+                if (field == .scale || field == .angles), images.automaticMipSourcesByAncestor[mutation.layerID] != nil {
+                    ancestors.insert(mutation.layerID)
+                }
+            }
+        }
         let models = admission.layerPlan.createdDynamicLayerMutations.compactMap {
             admission.layerPlan.dynamicLayersByID[$0.layerID]?.imagePath
         }
-        guard cameraChanged || !layers.isEmpty || !models.isEmpty else { return }
-        images.requireOriginalAutomaticMips(layerIDs: layers, models: models,
+        guard cameraChanged || !layers.isEmpty || !ancestors.isEmpty || !models.isEmpty else { return }
+        images.requireOriginalAutomaticMips(layerIDs: layers, ancestorIDs: ancestors, models: models,
             cameraChanged: cameraChanged, publish: automaticTexturePublisher(for: images))
     }
 

@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e37834b81ed55e02e15c4cef8ca028c835bc79e39540ceca9c07a60c45b64cb0",
+        "sourceSHA256": "5c4ce1020655f7bb4fd1d7bf04d381c68f8809626f9a383f1ce7317bda5e1061",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
+        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eca2e8263a19bb058ad691f2394cc60055956da2f955f12e1992899afc65a84f",
+        "sourceSHA256": "b8eaf6c042e211ee56ffaabda74e90db79b776d04145bd0ff32d3bb9214b9cbe",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
+        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b451bd01dd46c3707d236650c9f2e0ca605aebd52c339eea1bff6a45d3cb42b3",
+        "sourceSHA256": "be10c4f3ea5b8700f966d4fa2769832f1e624159b6516c43ed54d01fbc80ac30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
+        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b475e59609e6e666fe3202d29a8e45a2aacd79d573804cadc049c695bd495835",
+        "sourceSHA256": "8f5ca7e865a55eae6b22011d759aadf9187e95681e3adaf672733f9335453139",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
+        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e2d3c0c125f6e29ea342c68d7f6f01706cbfdbbd19baf67eac755155b8aba5ff",
+        "sourceSHA256": "cf250579a2d8b7447503ccb07e87acbcd42dd98a2435246eff2abe8480d77993",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理在可写脚本中的选级、图层别名、帧交接和原作验收。",
+        "scope": "核对纯变换父链的累计投影、父层事件和两部原作实际选级。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

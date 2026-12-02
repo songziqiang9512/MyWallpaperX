@@ -700,18 +700,9 @@ extension SceneDesktopWallpaperHost {
             let targets = timelineTargets.union(propertyBindingTargets)
                 .union(committedPrograms.vectorProgram.definitions.map(\.target))
                 .union(committedPrograms.scalarProgram.definitions.map(\.target))
-            guard !targets.contains(.camera(.zoom)), !targets.contains(.camera(.generalZoom)) else { return nil }
-            var preserved = Set(targets.compactMap { target -> Int? in
-                switch target {
-                case let .layer(id, .scale), let .layer(id, .perspective),
-                     let .layer(id, .size), let .layer(id, .angles): return id
-                default: return nil
-                }
-            })
-            preserved.formUnion(runtimeInput.renderDescriptor.layers.lazy.filter {
-                !$0.effects.isEmpty && !scalableEffectColors.contains($0.id)
-            }.map(\.id))
-            return .init(preservedLayerIDs: preserved, exactSources: materialAssetCatalog.preparedSourceIdentities)
+            return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
+                descriptor: runtimeInput.renderDescriptor, scalableEffects: scalableEffectColors,
+                exactSources: materialAssetCatalog.preparedSourceIdentities)
         }
         let assetLaunchStates = materialAssetCatalog.launchStates
         let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []

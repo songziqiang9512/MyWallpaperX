@@ -45,6 +45,7 @@ final class ScenePreparedBaseImageResources {
     var preparingAutomaticMips = false
     var scriptMipPromotions: Set<SceneTextureLoader.SourceKey> = []
     let watchesScriptMipProjection: Bool
+    var automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>]
 
     struct Entry {
         let input: SceneResourceView.FileInput
@@ -124,6 +125,7 @@ final class ScenePreparedBaseImageResources {
         automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail],
         automaticMipDemand: Double,
         watchesScriptMipProjection: Bool,
+        automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>],
         loadedCount: Int,
         failedCount: Int
     ) {
@@ -141,6 +143,7 @@ final class ScenePreparedBaseImageResources {
         self.automaticMipTails = automaticMipTails
         self.automaticMipDemand = automaticMipDemand
         self.watchesScriptMipProjection = watchesScriptMipProjection
+        self.automaticMipSourcesByAncestor = automaticMipSourcesByAncestor
         self.conditionalAtlases = conditionalAtlases
         self.conditionalProducts = conditionalProducts
         self.conditionalPropertyKeys = Set(conditionalAtlases.values.flatMap { $0.conditions.bindings.values.map(\.propertyKey) })
@@ -202,6 +205,7 @@ final class ScenePreparedBaseImageResources {
                 direct: SceneTextureLoader.PreparedDirectImageSource?, videoPayload: Bool)] = [:]
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
+            var automaticGroupCandidates: [SceneRenderDescriptor.Layer] = []
             let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
             let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
                 ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
@@ -213,9 +217,10 @@ final class ScenePreparedBaseImageResources {
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
-                let selectsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil)
+                let allowsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil || automaticCover != nil)
                     && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
                         highPerformance: ordinaryColorMipLongEdge != nil)
+                let selectsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil) && allowsMip
                 let preparedTex = try textureLoader.prepareTexSource(from: url,
                     colorMipPreparation: .init(nativeBC: preparesNativeBC && selectsMip,
                         rgbaLongEdge: selectsMip ? ordinaryColorMipLongEdge : nil), checkCancellation: cancellationCheck)
@@ -258,7 +263,13 @@ final class ScenePreparedBaseImageResources {
                     }
                     conditionalAtlases[source]?.layerIDs.insert(layer.id)
                     continue
-                } else if deferredBaseImageLayerIDs.contains(layer.id) {
+                }
+                if automaticCover != nil, allowsMip, layer.parentID != nil, layer.usesPerspective != true,
+                   naturalSizeWH != nil,
+                   (preparedTex?.resource.indexedColor?.index.mips.count ?? container?.mips.count ?? 0) > 1 {
+                    automaticGroupCandidates.append(layer)
+                }
+                if deferredBaseImageLayerIDs.contains(layer.id) {
                     deferredLayerIDs.insert(layer.id)
                     continue
                 }
@@ -316,6 +327,7 @@ final class ScenePreparedBaseImageResources {
             var mipTailLayers: [SceneRenderDescriptor.Layer] = []
             var automaticSources: [SceneTextureLoader.SourceKey: SceneAutomaticTextureProjection.Source] = [:]
             var exactSources: Set<SceneTextureLoader.SourceKey> = []
+            let automaticGroups = Self.automaticMipGroupPlacements(automaticGroupCandidates, descriptor: descriptor)
             for layer in descriptor.layers {
                 var mipReason = defaultMipReason
                 if Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
@@ -329,7 +341,9 @@ final class ScenePreparedBaseImageResources {
                         }
                         mipReason = .alreadyFits
                     }
-                    if let automaticCover, let use = Self.automaticMipUse(layer, size: geometry[layer.id], originalSize: size),
+                    if let automaticCover,
+                       let use = Self.automaticMipUse(layer, size: geometry[layer.id], originalSize: size,
+                           group: automaticGroups[layer.id]),
                        let required = SceneAutomaticTextureProjection.minimumExtent(worldExtent: use.world, coverScale: automaticCover) {
                         if size[0] / 2 >= Float(max(required.x, use.capture.x)), size[1] / 2 >= Float(max(required.y, use.capture.y)) {
                             automaticSources[entry.source, default: .init(worldExtent: use.world, layerIDs: [])]
@@ -363,7 +377,7 @@ final class ScenePreparedBaseImageResources {
                 }
             }
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
-                exactSources: exactSources, constraints: constraints)
+                exactSources: exactSources, constraints: constraints, groups: automaticGroups)
             for layer in mipTailLayers {
                 let performance = layer.effects.isEmpty || planning.scalableEffectColorLayerIDs.contains(layer.id)
                     ? performanceSelection : nil
@@ -561,6 +575,8 @@ final class ScenePreparedBaseImageResources {
                 automaticMipTails: automaticMipTails,
                 automaticMipDemand: automaticCover ?? 0,
                 watchesScriptMipProjection: planning.retainsModelDefaultAliases && !automaticMipTails.isEmpty,
+                automaticMipSourcesByAncestor: planning.retainsModelDefaultAliases
+                    ? Self.automaticMipSourcesByAncestor(automaticMipTails, groups: automaticGroups) : [:],
                 loadedCount: loadedCount,
                 failedCount: failedCount
             )
