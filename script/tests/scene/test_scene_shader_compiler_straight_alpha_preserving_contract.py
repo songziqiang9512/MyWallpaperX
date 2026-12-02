@@ -79,7 +79,7 @@ class SceneShaderCompilerStraightAlphaPreservingContractTests(unittest.TestCase)
     out.mwxFragColor = carrier;
     out.mwxFragColor = boundedInjection(out.mwxFragColor, 0.5);
 """),
-            ({"kind": "independent-alpha-signal-compositing", "slots": [0, 1]}, [1], "premultiplied-alpha", """
+            ({"kind": "independent-alpha-signal-compositing", "slots": [0, 1]}, [1], "straight-alpha", """
     float4 pulse = g_Texture0.sample(sampler(), float2(0.5));
     float4 canvas = g_Texture1.sample(sampler(), float2(0.5));
     canvas.xyz = canvas.xyz + pulse.xyz * pulse.w;
@@ -145,17 +145,18 @@ class SceneShaderCompilerStraightAlphaPreservingContractTests(unittest.TestCase)
                     self.assertIn(f"mwxStraightColorInput(g_Texture{slot}.sample", source)
                 if expected["kind"] != "independent-alpha-signal":
                     self.assertNotIn("mwxStraightColorInput(g_Texture0.sample", source)
-                if representation == "independent-alpha-signal":
-                    self.assertNotIn("out.mwxFragColor = mwxStraightColorOutput", source)
-                    self.assertNotIn("out.mwxFragColor = mwxPremultiply", source)
-                else:
-                    self.assertEqual(source.count("out.mwxFragColor = mwxPremultiply(out.mwxFragColor);"), 1)
+                self.assertEqual(source.count("out.mwxFragColor = mwxStraightColorOutput(out.mwxFragColor);"),
+                                 int(representation == "straight-alpha"))
+                self.assertEqual(source.count("out.mwxFragColor = mwxPremultiply(out.mwxFragColor);"),
+                                 int(representation == "premultiplied-alpha"))
                 if expected["kind"] == "independent-alpha-signal":
                     self.assertIn("out.mwxFragColor.w *= 2.5;", source)
                 invalid_values = [
                     ("colorInputSlots", [] if expected["kind"] == "independent-alpha-signal" else [0],
                         "ordinary-color-signal-role"),
-                    ("outputRepresentation", "straight-alpha", "ordinary-color-signal-output"),
+                    ("outputRepresentation",
+                        "premultiplied-alpha" if representation == "straight-alpha" else "straight-alpha",
+                        "ordinary-color-signal-output"),
                 ]
                 for field, value, failure in invalid_values:
                     invalid = copy.deepcopy(request)

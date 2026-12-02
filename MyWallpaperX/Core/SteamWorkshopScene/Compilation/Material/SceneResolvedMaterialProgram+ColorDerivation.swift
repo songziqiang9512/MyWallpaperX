@@ -339,7 +339,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
                       representation(slot: slot, textureFacts: textureFacts) == .independentAlphaSignal
                 else { return nil }
             case let .independentAlphaSignalCompositing(signal, color):
-                guard output == .premultipliedAlpha, boundary.colorInputSlots == [color],
+                guard output == .straightAlpha, boundary.colorInputSlots == [color],
                       representation(slot: signal, textureFacts: textureFacts) == .independentAlphaSignal,
                       auxiliarySlotsAreAllowed(textureFacts, excluding: [signal, color],
                                                allowOpaque: true) else { return nil }

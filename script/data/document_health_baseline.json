@@ -161,12 +161,12 @@
       "bytes": 88551
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 511,
-      "bytes": 103546
+      "lines": 513,
+      "bytes": 104076
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 429528
+      "bytes": 430288
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 63,
-      "bytes": 10814
+      "lines": 62,
+      "bytes": 10568
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -652,20 +652,20 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "11dc0bad2ecd2d2907cc5c6539e2d99781e64b7314b19903f4c3b2702ab91f0f",
-      "after": "1998fb13797c0463865957b50550c92c91f6e504ba890d2bc74e298451ba5318",
+      "before": "1998fb13797c0463865957b50550c92c91f6e504ba890d2bc74e298451ba5318",
+      "after": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
       "owner": "Scene render graph and shader",
-      "reason": "补音频环同一条件输入及无后缀的官版固定线条测量。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#solid-background-same-pixel-tail"
+      "reason": "记录两路信号合成中间颜色写入和现终端职责。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#straight-signal-combine"
     },
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "f4bde376c528f47e820c8a99fbc7cb316baaa4f6e8ed8b9731ef3150735f9409",
-      "after": "3ec4fd9234540fe1563632c7498bbf6265adc4f2ca5c464006d16f32dee3c2d6",
-      "owner": "Scene presentation and resource preparation",
-      "reason": "保留并行主线作品控制证据与现役质量证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-work-presentation"
+      "before": "3ec4fd9234540fe1563632c7498bbf6265adc4f2ca5c464006d16f32dee3c2d6",
+      "after": "a9cbe8565aebcde55e436fdb55044c030056640c45a94aa335d174de4212629f",
+      "owner": "Scene runtime evidence",
+      "reason": "记录剑链同板同相位数值、零强度色卡与作者原包验证。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#author-chain-straight-combine-286"
     },
     {
       "section": "bodies",
