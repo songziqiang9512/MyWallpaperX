@@ -108,7 +108,7 @@ struct SceneAssetTextureIdentity: Equatable, Sendable {
                     materialPropertyTargets: []) { alpha = value } else { alpha = nil }
                 return ["id":layer.id,"direct":p.lightingEnabled,"surface":p.surfaceEnabled,
                     "reflection":p.reflection.map { [$0.x,$0.y] } as Any? ?? NSNull(),
-                    "normalDemand":p.normalAsset != nil,
+                    "screenTangent":p.usesScreenTangentReflection,"normalDemand":p.normalAsset != nil,
                     "normalAsset":p.normalAsset?.path as Any? ?? NSNull(),
                     "mapAsset":p.mapAsset?.path as Any? ?? NSNull(),
                     "reflectionMapAllowed":p.mapAllowedComponents & 4 != 0,
@@ -140,14 +140,16 @@ struct SceneAssetTextureIdentity: Equatable, Sendable {
         add('reflection-zero',{'combos':{'LIGHTING':0,'REFLECTION':0}},reflection=None)
         add('strength-zero',{'constantshadervalues':{'reflectivity':0}},reflection=None)
         add('strength-four',{'constantshadervalues':{'reflectivity':4}},reflection=(4,4))
-        add('distance-zero',{'constantshadervalues':{'reflectivitydistance':0}},reflection=(1,0))
+        add('distance-zero',{'shader':'genericimage4','constantshadervalues':{'reflectivitydistance':0}},reflection=(1,0))
+        add('screen-with-world-distance',{'constantshadervalues':{'reflectivitydistance':0}},reflection=(1,0))
+        add('screen-invalid-world-fallback',{'constantshadervalues':{'reflectivitydistance':-1}},reflection=None)
         add('instance-inherit',{'constantshadervalues':{'reflectivity':4}},instance={'constantshadervalues':{'roughness':.7}},reflection=(4,4))
         add('instance-override',{'constantshadervalues':{'reflectivity':4}},instance={'constantshadervalues':{'reflectivity':3}},reflection=(3,4))
         add('instance-null-closes',{'constantshadervalues':{'reflectivity':4}},instance={'constantshadervalues':{'reflectivity':None}},reflection=None)
         add('null-closes',{'constantshadervalues':{'reflectivity':None}},reflection=None)
         add('negative-closes',{'constantshadervalues':{'reflectivity':-1}},reflection=None)
         add('overflow-closes',{'constantshadervalues':{'reflectivity':1e100}},reflection=None)
-        add('distance-negative-closes',{'constantshadervalues':{'reflectivitydistance':-1}},reflection=None)
+        add('distance-negative-closes',{'shader':'genericimage4','constantshadervalues':{'reflectivitydistance':-1}},reflection=None)
         add('catalog-wrapper-unsupported',{'constantshadervalues':{'reflectivity':{'user':'strength','value':3}}},reflection=None)
         add('instance-startup',instance={'constantshadervalues':{'reflectivity':{'user':'strength','value':3}}},reflection=(2,4))
         add('instance-authored-fallback',instance={'constantshadervalues':{'reflectivity':{'user':'absent','value':3}}},reflection=(3,4))
@@ -198,7 +200,12 @@ struct SceneAssetTextureIdentity: Equatable, Sendable {
                         self.assertEqual(actual[key],wanted,actual)
                     if expected['reflection'] is not None:
                         self.assertTrue(actual['normalDemand'],actual)
+                    if name in {'generic2-default', 'screen-with-world-distance'}:
+                        self.assertTrue(actual['screenTangent'], actual)
+                    if name in {'generic4-default', 'distance-zero', 'distance-negative-closes', 'screen-invalid-world-fallback'}:
+                        self.assertFalse(actual['screenTangent'], actual)
                     self.assertIsNone(off["reflection"],off)
+                    self.assertFalse(off['screenTangent'], off)
                     self.assertFalse(off["reflectionMapAllowed"],off)
                     self.assertEqual(off["direct"],actual["direct"],off)
                     self.assertEqual(off["surface"],actual["direct"],off)

@@ -351,10 +351,16 @@ struct SceneImageLayerCompositor {
                     )
 #if DEBUG
                     if let executionTrace, executionTrace.isCompositionSelected {
+                        let lighting = encoded ? request.sourceLighting : nil
+                        let reflection = lighting?.environmentTexture.map { environment in
+                            ["reflectionProjection": lighting?.lights.material.w == 1 ? "screen-tangent" : "world",
+                             "environmentExtent": "\(environment.width)x\(environment.height)",
+                             "environmentLevels": String(environment.mipmapLevelCount)]
+                        }
                         executionTrace.recordComposition(.init(kind: "sourceCapture", layerID: request.layer.id,
                             source: .init(request.texture, role: "ordinary-source"),
                             target: .init(target.texture, role: "ordinary-capture"),
-                            outcome: encoded ? "draw-encoded" : "failed"))
+                            outcome: encoded ? "draw-encoded" : "failed", details: reflection))
                     }
 #endif
                     return encoded ? target.texture : nil

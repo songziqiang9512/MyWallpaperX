@@ -57,6 +57,7 @@ struct SceneLitImageLayerLightPayload {
     float4 normalFrame0;
     float4 normalFrame1;
     uint4 normalSamplingEncoding;
+    // w selects the SDR screen-tangent reflection response.
     float4 material;
     float4 view;
     float4 mapFrame0;
@@ -93,6 +94,29 @@ static float3 sceneLitDirection(float3 delta) {
     const float scale = max(max(abs(delta.x), abs(delta.y)), abs(delta.z));
     if (!(scale > 0.0) || !isfinite(scale)) return float3(0.0);
     return normalize(delta / scale);
+}
+
+static float3 sceneLitScreenReflection(texture2d<float> environment, sampler sampling,
+    constant SceneLitImageLayerLightPayload& payload, float3 world, float2 normalXY,
+    float2 metallicRoughness, float strength) {
+    const float depth = sqrt(max(0.0, 1.0 - dot(normalXY, normalXY)));
+    const float reflectedStrength = strength * (1.0 - depth);
+    if (!(reflectedStrength > 0.0)) return float3(0.0);
+
+    const float4 clip = payload.sceneViewProjection * float4(world, 1.0);
+    if (!all(isfinite(clip)) || clip.w <= 0.0) return float3(0.0);
+    const float2 base = float2(0.5) + float2(0.5, -0.5) * (clip.xy / clip.w);
+    if (!all(isfinite(base))) return float3(0.0);
+
+    // The orthographic world basis already points into texture Y-down space.
+    const float2 tangent = sceneLitDirection(float3(payload.normalBasis[0].xy, 0.0)).xy;
+    const float2 bitangent = sceneLitDirection(float3(payload.normalBasis[1].xy, 0.0)).xy;
+    const float aspect = float(environment.get_width()) / float(environment.get_height());
+    const float2 offset = sceneLitDirection(float3(normalXY, 0.0)).xy * (0.15 * depth);
+    const float2 uv = base + tangent * offset.x + bitangent * (offset.y * aspect);
+    const float lod = metallicRoughness.y * float(environment.get_num_mip_levels());
+    const float3 reflected = environment.sample(sampling, uv, level(lod)).rgb;
+    return pow(saturate(reflected * reflectedStrength), float3(2.0 - metallicRoughness.x));
 }
 
 static float sceneLitFalloff(float3 delta, float radius, float exponent) {
@@ -213,6 +237,7 @@ fragment float4 sceneLitImageLayerFrag(
     // Lighting retains its associated output contract for either source storage.
     if ((uniforms.sourceSampling.y & 1u) != 0u) color.rgb *= color.a;
     if (color.a <= 0.0) return float4(0.0);
+    const float coverage = color.a * uniforms.tint.a * uniforms.alpha;
 
     // Shared quad convention: +Y up and texture v=0 at the top.
     const float4 local = float4(input.texcoord.x - 0.5, 0.5 - input.texcoord.y, 0, 1);
@@ -259,6 +284,7 @@ fragment float4 sceneLitImageLayerFrag(
             normal = float3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy))));
         }
     }
+    const float2 normalXY = normal.xy;
     normal = (payload.normalBasis * float4(normal, 0)).xyz;
     normal /= max(length(normal), 1e-6);
 
@@ -386,14 +412,20 @@ fragment float4 sceneLitImageLayerFrag(
     }
 
     if (payload.reflection.z != 0.0) {
-        const SceneImageEnvironmentResponse response = sceneImageEnvironmentResponse(environmentTexture, linearClampSampler,
-            payload.sceneViewProjection, world, normal, view, payload.reflection.y,
-            material.y, color.rgb / color.a, material.x);
         const float weight = (components & 4u) != 0u ? mapped.b : 1.0;
-        for (uint channel = 0; channel < 3; ++channel) {
-            const float contribution = sceneLitStoredTerm(response.fresnel[channel] * weight, payload.reflection.x,
-                response.color[channel], 1.0, color.a, uniforms.tint[channel], uniforms.alpha);
-            radiance[channel] = min(65504.0, radiance[channel] + contribution);
+        if (material.w != 0.0) {
+            const float3 reflected = sceneLitScreenReflection(environmentTexture, linearClampSampler,
+                payload, world, normalXY, material.xy, weight * payload.reflection.x);
+            radiance = min(float3(65504.0), radiance + reflected * coverage);
+        } else {
+            const SceneImageEnvironmentResponse response = sceneImageEnvironmentResponse(environmentTexture, linearClampSampler,
+                payload.sceneViewProjection, world, normal, view, payload.reflection.y,
+                material.y, color.rgb / color.a, material.x);
+            for (uint channel = 0; channel < 3; ++channel) {
+                const float contribution = sceneLitStoredTerm(response.fresnel[channel] * weight, payload.reflection.x,
+                    response.color[channel], 1.0, color.a, uniforms.tint[channel], uniforms.alpha);
+                radiance[channel] = min(65504.0, radiance[channel] + contribution);
+            }
         }
     }
 
@@ -408,5 +440,5 @@ fragment float4 sceneLitImageLayerFrag(
     }
 
     // Emission and lighting share coverage; neither changes alpha.
-    return float4(radiance, color.a * uniforms.tint.a * uniforms.alpha);
+    return float4(radiance, coverage);
 }

@@ -14,6 +14,7 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     var scalarMaterial: SIMD2<Float>? = nil
     /// Strength and project world-space sampling distance.
     var reflection: SIMD2<Float>? = nil
+    var usesScreenTangentReflection = false
     var reflectsFromPuppetGeometry = false
     var surfaceEnabled: Bool { lightingEnabled || reflection != nil }
     enum TextureSource: Equatable, Sendable {
@@ -93,6 +94,7 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
         let lightingEnabled = isBuiltin
             && (materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"]) == 1
         let builtinLighting = builtinSurface && lightingEnabled
+        let usesScreenTangentReflection = pass?.shaderPath?.lowercased() == "genericimage2"
         // This slice owns only the declared default environment. Empty/null
         // instance slots inherit; they cannot erase an authored provider.
         var reflection: SIMD2<Float>?
@@ -135,7 +137,8 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
             lightingFamily: builtinSurface && isBuiltin
                 && pass?.shaderPath?.lowercased() == "genericimage4"
                 ? .lightingV1 : .legacyImage,
-            reflection: reflection, reflectsFromPuppetGeometry: reflectsFromPuppetGeometry && reflection != nil,
+            reflection: reflection, usesScreenTangentReflection: usesScreenTangentReflection && reflection != nil,
+            reflectsFromPuppetGeometry: reflectsFromPuppetGeometry && reflection != nil,
             normalSource: normalSource
         )
         if builtinLighting || reflection != nil, let pass, let shader = pass.shaderPath {

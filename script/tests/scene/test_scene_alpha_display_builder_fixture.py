@@ -351,6 +351,7 @@ struct SceneScriptLayerMutation: Equatable, Sendable {
     let solid: Bool
     let size: SIMD2<Double>?
     let perspective: Bool?
+    var imageAlignment: String? = nil
     let alpha: Double
     let origin: SIMD3<Double>
     let scale: SIMD3<Double>

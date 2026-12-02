@@ -55,11 +55,12 @@ def fixture_entries(slot: int, shader_default: bool, with_f5: bool = False,
     ]
     if with_f5:
         scene["objects"].insert(1, {"id": 4, "name": "Shared default F5 receiver",
-            "image": "models/shared_f5.json", "origin": "40 48 0", "size": "20 20"})
-        f5 = json.loads(reflection.fixture_entries(1)["materials/receiver.json"])
-        f5["passes"][0]["constantshadervalues"]["reflectivitydistance"] = 120
+            "image": "models/shared_f5.json", "origin": "40 48 0", "size": "16 20"})
+        scene["objects"].append({"id": 5, "name": "Late screen-tangent source",
+            "image": "models/util/solidlayer.json", "origin": "54 48 0", "size": "11 20", "color": "1 0 0"})
+        f5 = reflection.fixture_entries(1, screen_probe=True)["materials/receiver.json"]
         entries["models/shared_f5.json"] = json.dumps({"material": "materials/shared_f5.json"}).encode()
-        entries["materials/shared_f5.json"] = json.dumps(f5).encode()
+        entries["materials/shared_f5.json"] = f5
     entries["effects/environment/effect.json"] = json.dumps({
         "passes": [{"material": "materials/environment.json"}]
     }).encode()
@@ -174,6 +175,7 @@ class SceneAuthoredEnvironmentIntegrationTests(unittest.TestCase):
         rois = dict(reflection.ROIS)
         if with_f5:
             rois["f5"] = (40, 48)
+            rois["f5Source"] = (54, 48)
         if reflection_quality is not None and not hdr_history:
             rois.update({name: point for name, (point, _) in STOCK_REFLECTION_PROBES.items()})
         measurements = {p.name: reflection.measure_capture(p, rois)
@@ -192,6 +194,8 @@ class SceneAuthoredEnvironmentIntegrationTests(unittest.TestCase):
                 self.assertAlmostEqual(actual, golden, delta=reflection.PIXEL_TOLERANCE,
                                        msg=f"{work}: {name} {after[name]}")
         if with_f5:
+            for actual, expected in zip(after["f5Source"]["mean"], (255, 0, 0), strict=True):
+                self.assertAlmostEqual(actual, expected, delta=reflection.PIXEL_TOLERANCE)
             oracle = reflection.reflection_oracle()["Ref0" if reflection_quality == "disabled" else "Ref1"]
             for actual, expected in zip(after["f5"]["mean"], oracle, strict=True):
                 self.assertAlmostEqual(actual, expected, delta=reflection.PIXEL_TOLERANCE)

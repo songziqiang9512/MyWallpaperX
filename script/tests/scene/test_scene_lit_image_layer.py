@@ -99,14 +99,14 @@ import simd
     }
     static func floats(_ v:[String:Any],_ key:String)->[Float] { (v[key] as! [NSNumber]).map(\.floatValue) }
     static func number(_ v:[String:Any],_ key:String)->Float { (v[key] as! NSNumber).floatValue }
-    static func pixels(_ t:MTLTexture)->[Float] {
+    static func pixels(_ t:MTLTexture, x:Int=0, y:Int=0)->[Float] {
         if t.pixelFormat == .rgba32Float {
             var data=[Float](repeating:0,count:4)
-            data.withUnsafeMutableBytes{t.getBytes($0.baseAddress!,bytesPerRow:16,from:MTLRegionMake2D(0,0,1,1),mipmapLevel:0)}
+            data.withUnsafeMutableBytes{t.getBytes($0.baseAddress!,bytesPerRow:16,from:MTLRegionMake2D(x,y,1,1),mipmapLevel:0)}
             return data
         }
         var data=[Float16](repeating:0,count:4)
-        data.withUnsafeMutableBytes{t.getBytes($0.baseAddress!,bytesPerRow:8,from:MTLRegionMake2D(0,0,1,1),mipmapLevel:0)}
+        data.withUnsafeMutableBytes{t.getBytes($0.baseAddress!,bytesPerRow:8,from:MTLRegionMake2D(x,y,1,1),mipmapLevel:0)}
         return data.map(Float.init)
     }
 
@@ -269,6 +269,54 @@ import simd
             spatial.append(["name":v["name"]!,"actual":pixels(target),"independentFilteredOracle":filtered,
                             "completed":cb.status == .completed && cb.error == nil])
         }
+        let screenEnvironment=texture(device,width:width,height:height,levels:4,values:gradient)
+        for level in 1..<4 {
+            let w=width >> level,h=height >> level
+            let tile=[Float16(0),Float16(0),Float16(Float(level)/8),Float16(1)]
+            let values=Array(repeating:tile,count:w*h).flatMap{$0}
+            values.withUnsafeBytes {screenEnvironment.replace(region:MTLRegionMake2D(0,0,w,h),mipmapLevel:level,
+                withBytes:$0.baseAddress!,bytesPerRow:w*8)}
+        }
+        let screenResource=SceneFrameTextureResource.sameFrameEnvironment(
+            frameEpoch:1,allocationGeneration:1,texture:screenEnvironment,source:sourceReceipt)!
+        let screenX=normal(device,["format":"bc5-rg-snorm","endpoints":[76,0]])
+        let screenY=normal(device,["format":"bc5-rg-snorm","endpoints":[0,76]])
+        let screenFlat=normal(device,["format":"bc5-rg-snorm","endpoints":[0,0]])
+        let flippedY=simd_float4x4(diagonal:SIMD4<Float>(1,-1,1,1))
+        let rotated=simd_float4x4(SIMD4<Float>(0,1,0,0),SIMD4<Float>(1,0,0,0),
+                                  SIMD4<Float>(0,0,1,0),SIMD4<Float>(0,0,0,1))
+        func screen(_ normal:Capture.TextureInput, axes:simd_float4x4=flippedY,
+                    localWidth:Int=1, localHeight:Int=1, x:Float=0, roughness:Float=0,
+                    metallic:Float=1, tint:SIMD4<Float>=SIMD4(repeating:1), opacity:Float=1,
+                    mapValue:Int=255, hasHistory:Bool=true)->[Float] {
+            let source=texture(device,values:[0,0,0,opacity])
+            let target=texture(device,width:localWidth,height:localHeight,format:.rgba32Float)
+            let cb=queue.makeCommandBuffer()!
+            var placement=matrix_identity_float4x4
+            placement.columns.3.x=x
+            var p=Capture.packLights(pointLights:[],spotLights:[],ambient:.zero,material:SIMD2(metallic,roughness),
+                view:SIMD4(0,0,1,0),layerModelMatrix:placement,normalModelMatrix:axes)!
+            p.material.w=1
+            p.reflection=SIMD4(2,4,0,0)
+            let payload=Capture(pipeline:lit32,lights:p,normal:normal,
+                materialMap:map(device,[0,0,mapValue,0]),mapAllowedComponents:4,
+                environmentSource:{ _ in hasHistory ? screenResource : nil })!
+            var uniforms=Harness.uniforms
+            uniforms.tint=tint
+            precondition(SceneOffscreenEffectRenderer.captureSource(sourceTexture:source,target:target,sourceUniforms:uniforms,
+                pipeline:base32,commandBuffer:cb,sourceLighting:payload))
+            cb.commit();cb.waitUntilCompleted()
+            precondition(cb.status == .completed && cb.error == nil)
+            return pixels(target,x:localWidth/2,y:localHeight/2)
+        }
+        let screenRows=["horizontal":screen(screenX),"vertical":screen(screenY),
+            "rotated":screen(screenX,axes:rotated),
+            "mirror":screen(screenX,axes:simd_float4x4(diagonal:SIMD4<Float>(-2,-0.5,1,1))),
+            "local":screen(screenX,localWidth:7,localHeight:3),"translated":screen(screenX,x:0.25),
+            "lod":screen(screenX,roughness:0.375),"flat":screen(screenFlat),"zeroMap":screen(screenX,mapValue:0),
+            "withoutHistory":screen(screenX,hasHistory:false),"transparent":screen(screenX,opacity:0),
+            "coverageMetal":screen(screenX,tint:SIMD4(1,0,0,0.5),opacity:0.5,mapValue:128),
+            "coverageDielectric":screen(screenX,metallic:0,tint:SIMD4(1,0,0,0.5),opacity:0.5,mapValue:128)]
         for row in rows {
             for field in ["actual", "original", "graphActual"] {
                 if let values = row[field] as? [Float], !values.allSatisfy({ $0.isFinite }) {
@@ -276,7 +324,7 @@ import simd
                 }
             }
         }
-        print(String(data:try JSONSerialization.data(withJSONObject:["numeric":rows,"spatial":spatial,"roughnessLOD":lodRows],options:.sortedKeys),encoding:.utf8)!)
+        print(String(data:try JSONSerialization.data(withJSONObject:["numeric":rows,"spatial":spatial,"roughnessLOD":lodRows,"screenReflection":screenRows],options:.sortedKeys),encoding:.utf8)!)
     }
 }
 '''
@@ -372,6 +420,27 @@ class SceneLitImageLayerTests(unittest.TestCase):
                 # this does not claim a direct measurement of internal UV.
                 expected=actual['independentFilteredOracle'][:2]
                 for channel in range(2):self.assertLessEqual(abs(recovered[channel]-expected[channel]),2e-6,(actual,e,recovered,expected))
+            screen = report['screenReflection']
+            # The probe's single-axis normal has local Z close to .8; the
+            # desktop shift is .12 horizontally, .24 vertically for this 2:1 card.
+            unmasked = 2 * (1 - math.sqrt(1 - (76/127)**2))
+            for name, coordinates in {'horizontal':(.620,.500), 'vertical':(.500,.260),
+                                      'rotated':(.500,.620), 'mirror':(.380,.500),
+                                      'translated':(.745,.500)}.items():
+                with self.subTest(screen_projection=name):
+                    self.assertEqual(screen[name][3], 1)
+                    for channel, expected in enumerate(coordinates):
+                        self.assertAlmostEqual(screen[name][channel], expected * unmasked, delta=.0005)
+            self.assertEqual(screen['local'], screen['horizontal'])
+            self.assertAlmostEqual(screen['lod'][2], .1875 * unmasked, delta=.00015)
+            for name in ('flat', 'zeroMap', 'withoutHistory'):
+                self.assertEqual(screen[name], [0, 0, 0, 1])
+            self.assertEqual(screen['transparent'], [0, 0, 0, 0])
+            for name, power in [('coverageMetal', 1), ('coverageDielectric', 2)]:
+                self.assertEqual(screen[name][3], .25)
+                for channel, value in enumerate((.620,.500,1)):
+                    expected = .25 * (value * unmasked * 128 / 255) ** power
+                    self.assertAlmostEqual(screen[name][channel], expected, delta=.00023)
             print(json.dumps(report,sort_keys=True))
 
     def test_world_space_capture_and_terminal_composition(self):

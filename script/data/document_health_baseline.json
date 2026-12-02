@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 30073
+      "bytes": 30338
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 40015
+      "bytes": 40156
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 217681
+      "bytes": 218890
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 205826
+      "bytes": 206988
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 77994
+      "bytes": 78270
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -679,47 +679,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "300d8ec02946059ed9acea822187e39094c565dd7127b14a3621068aa6e73400",
-      "after": "091c3833a5d965ab1ecd6127adb74f26c9495e25e871b29e995f3d80c602d672",
+      "before": "091c3833a5d965ab1ecd6127adb74f26c9495e25e871b29e995f3d80c602d672",
+      "after": "c6e0197d2453a38cf509ee2012cbf7bb1f492151eae6bb6e98436a3c55c23ddf",
       "owner": "scene-rendering",
-      "reason": "记录同一 Puppet 绘制的反射供货、原作终图和实际呈现边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "3735dc70aa69da9fdd983c40675b744d7b2c4a20ee94c529a96381715525893d",
-      "after": "1d8bc670bd76e0dae4474242d5b5bebb607f58ce0153ee0aaf4eb5043b7f0ccf",
+      "before": "1d8bc670bd76e0dae4474242d5b5bebb607f58ce0153ee0aaf4eb5043b7f0ccf",
+      "after": "1885f4d4b903786f011f38f7332beb3d7baae5642fc0cdef560dc0e20c62f26d",
       "owner": "scene-rendering",
-      "reason": "记录同一 Puppet 绘制的反射供货、原作终图和实际呈现边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "7f2daac6d03b1914dbacc8d8ae4b99ddf3f87bd3e2f2b5099340529fbd99aa43",
-      "after": "8a78d93251db7886c2b17feb37656dfc90d7348e5b6fb6958f4b5c0ebafc6742",
+      "before": "8a78d93251db7886c2b17feb37656dfc90d7348e5b6fb6958f4b5c0ebafc6742",
+      "after": "da1fbb5b8e9ff549dd6d9ef02d7dab99cf6779b050bb7749377cda472cdc3d25",
       "owner": "scene-rendering",
-      "reason": "记录同一 Puppet 绘制的反射供货、原作终图和实际呈现边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a6a41536c5580af58d8bd6e8dadee49eda2a73795d34167a58980757fd0bf755",
-      "after": "5d0164ada7ca62b21be5a3d4033bcb9404fd53bad91e89cb588f3e0a5d761d22",
+      "before": "5d0164ada7ca62b21be5a3d4033bcb9404fd53bad91e89cb588f3e0a5d761d22",
+      "after": "4b1cd70f105cbc24a3d874f2aaf9e844de22d4e0b384f33e41dd234918b03c4c",
       "owner": "scene-rendering",
-      "reason": "记录同一 Puppet 绘制的反射供货、原作终图和实际呈现边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "929acc187761ab8fdf89bc2c61b1f72b332b4b9525b2b8eb1751be1d4fa39e93",
-      "after": "e6c2e98a6263d27202d669e921976cee4a9b40321ede5fb804831612dd4aa7b3",
+      "before": "e6c2e98a6263d27202d669e921976cee4a9b40321ede5fb804831612dd4aa7b3",
+      "after": "090218dfe2b895139071bf93aee3a0e9b148f708e976bc8cb250490906bacf25",
       "owner": "scene-rendering",
-      "reason": "记录同一 Puppet 绘制的反射供货、原作终图和实际呈现边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-image-reflection"
+      "reason": "记录旧一代图像的屏幕投影与隔离原作验收，补足原质量消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-genericimage2-screen-reflection"
     },
     {
       "section": "bodies",

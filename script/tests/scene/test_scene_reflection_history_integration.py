@@ -27,7 +27,7 @@ from script.tests.support.scene_display_reconciliation_fixture import (
 )
 from script.tests.scene.test_scene_static_model_reader import build_model
 from script.tests.support.scene_reflection_fixture import (
-    CANVAS, MODEL_ROIS, PIXEL_TOLERANCE, ROIS, fixture_entries, measure_capture,
+    CANVAS, MODEL_ROIS, PIXEL_TOLERANCE, ROIS, SCREEN_REFLECTION_ROIS, fixture_entries, measure_capture,
     history_lifecycle_entries, model_reflection_entries, reflection_oracle, rgba_png,
 )
 
@@ -111,7 +111,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         cls.source_identity = {str(path): sha256(path) for path in sources}
         cls.oracle = reflection_oracle()
         protocol = {"app": cls.app_identity, "sources": cls.source_identity,
-                    "oracle": cls.oracle, "ROIs": ROIS,
+                    "oracle": cls.oracle, "ROIs": ROIS, "screenReflectionROIs": SCREEN_REFLECTION_ROIS,
                     "ROITransform": "viewportCenter + (world - canvasCenter) * max(W/160,H/96)",
                     "cases": ["Ref0-capture-on", "Ref1-capture-on", "Ref1-capture-off"],
                     "captureOffBoundary": "No evidence-dir flag; no forced readable drawable or pixel claim.",
@@ -371,8 +371,8 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                 self.run_history_lifecycle(phase)
 
     def test_late_suffix_enters_completed_default_reflection(self):
-        control = self.run_case(0, capture=True)
-        reflected = self.run_case(1, capture=True)
+        control, reflected = (self.run_case(flag, capture=True, rois=SCREEN_REFLECTION_ROIS,
+            entries=fixture_entries(flag, screen_probe=True)) for flag in (0, 1))
         self.assertFalse(control["completedSourceSubmissions"], control)
         self.assertGreaterEqual(len(set(reflected["completedSourceSubmissions"])), 2, reflected)
         for phase in ("scene-ready-window.png", "scene-after-window.png"):
@@ -401,7 +401,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         return event
 
     def run_image_reflection_quality_pair(self, *, with_effect=False):
-        entries = fixture_entries(1)
+        entries = fixture_entries(1, screen_probe=True)
         material = json.loads(entries["materials/receiver.json"])
         image_pass = material["passes"][0]
         image_pass["constantshadervalues"]["Alpha"] = 0.5
@@ -439,7 +439,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
             with self.subTest(quality=quality):
                 enabled = quality == "enabled"
                 name = f"image-reflection-{'base-capture' if with_effect else 'plain'}-{quality}"
-                result = self.run_case(1, capture=True, entries=entries, name=name,
+                result = self.run_case(1, capture=True, entries=entries, name=name, rois=SCREEN_REFLECTION_ROIS,
                     extra_arguments=("-mwx.playback.quality", f"{{ sceneReflectionQuality = {quality}; }}"))
                 work = self.evidence_root / name
                 identity = json.loads((work / "identity.json").read_text())

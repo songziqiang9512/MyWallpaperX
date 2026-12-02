@@ -128,6 +128,9 @@ enum SceneLayerColorBlendRenderer {
 }
 
 struct SceneBaseMaterialLitCapturePayload {
+    struct Lights { let material = SIMD4<Float>.zero }
+    let environmentTexture: MTLTexture? = nil
+    let lights = Lights()
     let requiresReflection = false
     let hasDirectLighting = true
     func resolvingEnvironment(for target: MTLTexture, commandBuffer: MTLCommandBuffer) -> Self? { self }

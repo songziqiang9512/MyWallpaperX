@@ -13,6 +13,7 @@ from script.web.web_benchmark_capture import png_rgb_pixels
 CANVAS = (160, 96)
 NORMAL_RGB = (230, 128, 204)
 ROIS = {"receiver": (80, 48), "lateRed": (140, 48), "greenPeer": (20, 80)}
+SCREEN_REFLECTION_ROIS = dict(ROIS, lateRed=(95, 48))
 MODEL_ROIS = {"grazing": (80, 34), "front": (80, 62), "unoccludedBlue": (80, 48),
               "historyRed": (119, 48), "opaquePeer": (45, 68), "exterior": (67, 48)}
 PIXEL_TOLERANCE = 4
@@ -27,7 +28,7 @@ def rgba_png(rgb: tuple[int, int, int]) -> bytes:
             + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
-def fixture_entries(reflection: int) -> dict[str, bytes]:
+def fixture_entries(reflection: int, *, screen_probe: bool = False) -> dict[str, bytes]:
     # Runtime/Frame/SceneRenderDescriptor preserves objects.map(id) as order.
     # The receiver precedes this red suffix and does not overlap it.
     scene = {
@@ -46,10 +47,16 @@ def fixture_entries(reflection: int) -> dict[str, bytes]:
              "origin": "20 16 0", "size": "12 12", "color": "0 1 0"},
         ],
     }
+    if screen_probe:
+        # At the center of the visible canvas the screen-tangent offset reaches
+        # the red stripe. The receiver and the old world-ray sample do not.
+        receiver, suffix, _ = scene["objects"]
+        receiver["size"] = "16 40"
+        suffix.update(origin="95 48 0", size="11 96")
     material = {"passes": [{
         "shader": "genericimage2", "textures": ["materials/albedo.png", "materials/normal.png"],
         "combos": {"LIGHTING": 0, "NORMALMAP": 1, "REFLECTION": reflection},
-        "constantshadervalues": {"reflectivity": 4, "reflectivitydistance": 80,
+        "constantshadervalues": {"reflectivity": 1.5 if screen_probe else 4, "reflectivitydistance": 80,
                                  "roughness": 0, "metallic": 0},
         "blending": "normal", "depthtest": "disabled", "depthwrite": "disabled",
         "cullmode": "nocull",
@@ -111,25 +118,14 @@ def model_reflection_entries(reflection: int, *, reflectivity: int = 1,
 
 
 def reflection_oracle() -> dict:
-    # Independent double calculation for the project's documented F5 profile.
-    # Y-down card orientation flips the decoded normal Y; orthographic view is
-    # (0,0,1). Reflection travels 80 world units, then uses the scene camera.
-    raw = (NORMAL_RGB[0] / 255 * 2 - 1, -(NORMAL_RGB[1] / 255 * 2 - 1),
-           NORMAL_RGB[2] / 255 * 2 - 1)
-    length = math.sqrt(sum(value * value for value in raw))
-    normal = tuple(value / length for value in raw)
-    direction = (2 * normal[2] * normal[0], 2 * normal[2] * normal[1],
-                 2 * normal[2] * normal[2] - 1)
-    sample = (80 + 80 * direction[0], 48 + 80 * direction[1])
-    fresnel = .04 + .96 * (1 - abs(normal[2])) ** 5
+    # For this opaque red probe, the RGB8 increment is the authored falloff squared.
+    x, y = (channel / 127.5 - 1 for channel in NORMAL_RGB[:2])
+    red = 255 * (1.5 * (1 - math.sqrt(1 - x*x - y*y))) ** 2
     return {
-        "normal": normal, "direction": direction, "sampleWorld": sample,
-        "Ref0": [128, 128, 128], "Ref1": [128 + 255 * 4 * fresnel, 128, 128],
+        "Ref0": [128, 128, 128], "Ref1": [128 + red, 128, 128],
         "lateRed": [255, 0, 0], "greenPeer": [0, 255, 0],
         "receiverHalfExtent": 3, "pixelTolerance": PIXEL_TOLERANCE,
-        "sourceRangeForReceiverROI": [sample[0] - 3, sample[0] + 3,
-                                       sample[1] - 3, sample[1] + 3],
-        "distinguishes": "Current first-consumer prefix is black at this UV; completed suffix is red.",
+        "distinguishes": "The authored screen-tangent band is present only in completed suffix color.",
     }
 
 
