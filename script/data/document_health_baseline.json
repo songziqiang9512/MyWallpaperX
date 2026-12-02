@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 439954
+      "bytes": 441083
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 9955
+      "bytes": 10053
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "18b2923036a76f09c3e3a5ec4a36251c52b488fcf254929b4d1d8d75481d799a",
-      "after": "880fc38417652d84f7da5a4ad17d7ea1138a2e3e2a6ebf8b0183e0ec6e083b42",
+      "before": "880fc38417652d84f7da5a4ad17d7ea1138a2e3e2a6ebf8b0183e0ec6e083b42",
+      "after": "d1d0378de44502a0bf32578b792f161e94fa2aefdc5e9489606074966a408640",
       "owner": "Scene particles",
-      "reason": "记录作者输入性能对照、失败候选和独立作品的结果边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch"
+      "reason": "收录同作者画幅下节律与深度对照，更新待修边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-cadence-depth-292"
     },
     {
       "section": "bodies",
@@ -760,11 +760,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "3de583bbeffd4d9c2e19bdf23045c487b1593066e84c5068b822da2804296a7b",
-      "after": "6c2cfb28f826d1e2d6a59bfdb84d4fb8cb830054f77cda63c02478f3f2e78bac",
+      "before": "6c2cfb28f826d1e2d6a59bfdb84d4fb8cb830054f77cda63c02478f3f2e78bac",
+      "after": "6fa30f296f1c07c845f8c927b7bd421b44efdf3530d20d7f448b474417d783ae",
       "owner": "Scene particles",
-      "reason": "记录作者输入性能对照、失败候选和独立作品的结果边界。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#performance"
+      "reason": "收录同作者画幅下节律与深度对照，更新待修边界。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#implementation-gaps"
     }
   ]
 }
