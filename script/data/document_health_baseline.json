@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 433982
+      "bytes": 434700
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 10063
+      "bytes": 10025
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "225ffc4159eb68b127da052b8b6e393e848146f19316c870965341c29845dd59",
-      "after": "71217dc551716b51908d4e562680983ac6cd95cdef8fb70dab9353606049f506",
+      "before": "71217dc551716b51908d4e562680983ac6cd95cdef8fb70dab9353606049f506",
+      "after": "b076601523218a35dba40578a1d55b866ccc6c68879a1290043ce0d1ba22bafe",
       "owner": "Scene particle runtime",
-      "reason": "记录原作者光束有雾与无雾的同画幅实机观察和重复启动的适用边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#author-light-population-131"
+      "reason": "保留真实缩时及独立尾迹耗时，避免重试已被否决的预热方向。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff"
     },
     {
       "section": "bodies",
