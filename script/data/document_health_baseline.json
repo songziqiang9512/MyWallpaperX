@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 432725
+      "bytes": 433982
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 10172
+      "bytes": 10063
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "8ccd3d1074a7daea30ce79a5e926f5a53152f87fbd4e01e78db2b42ab87d4170",
-      "after": "225ffc4159eb68b127da052b8b6e393e848146f19316c870965341c29845dd59",
-      "owner": "Scene runtime evidence",
-      "reason": "记录 ColorChange 双版本、实机热切与作者飞剑的执行证据。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-color-change-instance-oracle"
+      "before": "225ffc4159eb68b127da052b8b6e393e848146f19316c870965341c29845dd59",
+      "after": "71217dc551716b51908d4e562680983ac6cd95cdef8fb70dab9353606049f506",
+      "owner": "Scene particle runtime",
+      "reason": "记录原作者光束有雾与无雾的同画幅实机观察和重复启动的适用边界。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#author-light-population-131"
     },
     {
       "section": "bodies",
