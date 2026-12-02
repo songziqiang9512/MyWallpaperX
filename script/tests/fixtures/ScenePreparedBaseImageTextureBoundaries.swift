@@ -189,7 +189,7 @@ final class SceneTextureLoader {
         return nil
     }
     func prepareTexSource(from input: SceneResourceView.FileInput, source expectedSource: SourceKey? = nil,
-                          prepareNativeBC _: Bool = false,
+                          colorMipPreparation _: SceneTexContainerReader.ColorMipPreparation = .full,
                           checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
         guard input.pathExtension.lowercased() == "tex",
               let source = try sourceKey(for: input, checkCancellation: checkCancellation) else { return nil }

@@ -35,21 +35,29 @@ def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, 
     return model
 
 
-def bc3_image_model(entries, name, sizes, *, corrupt_level):
+def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None):
     model = image_model(entries, name, (0, 0, 0), sizes=((4, 4),))
     width, height = sizes[0]
     texture = bytearray(b"TEXV0005\0TEXI0001\0")
-    texture.extend(struct.pack("<7I", 4, 0, width, height, width, height, 0))
+    texture.extend(struct.pack("<7I", 0 if rgba else 4, 0, width, height, width, height, 0))
     texture.extend(b"TEXB0002\0" + struct.pack("<2I", 1, len(sizes)))
     blocks = [bytes.fromhex("ffff00000000000000f8000000000000"),
               bytes.fromhex("ffff000000000000e007000000000000")]
     for level, (w, h) in enumerate(sizes):
-        data = blocks[min(level, 1)] * (((w + 3) // 4) * ((h + 3) // 4))
-        extension, final = divmod(len(data) - 15, 255)
-        payload = b"\x10\x01" if level == corrupt_level else (
-            bytes([0xf0]) + bytes([255]) * extension + bytes([final]) + data
-        )
-        texture.extend(struct.pack("<5I", w, h, 1, len(data), len(payload)) + payload)
+        if rgba:
+            data = rgba * (w * h)
+        else:
+            data = blocks[min(level, 1)] * (((w + 3) // 4) * ((h + 3) // 4))
+        expected = len(data)
+        if level == corrupt_level:
+            # Raw RGBA still supplies a complete prefix before the length mismatch.
+            data = data[:16] if rgba else b"\x01"
+        if len(data) < 15:
+            payload = bytes([len(data) << 4]) + data
+        else:
+            extension, final = divmod(len(data) - 15, 255)
+            payload = b"\xf0" + bytes([255]) * extension + bytes([final]) + data
+        texture.extend(struct.pack("<5I", w, h, 1, expected, len(payload)) + payload)
     entries[f"materials/{name}.tex"] = bytes(texture)
     return model
 
@@ -99,35 +107,44 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         return rows, evidence / "scene-after-window.png", log
 
     def test_native_bc_only_decodes_mips_the_quality_setting_consumes(self):
-        project = {"title": "Owned native BC mip consumption", "type": "scene", "file": "scene.json"}
+        self.assert_lz4_mip_consumption(rgba=None)
+
+    def test_raw_rgba_only_decodes_mips_the_quality_setting_consumes(self):
+        self.assert_lz4_mip_consumption(rgba=bytes((15, 230, 35, 255)))
+
+    def assert_lz4_mip_consumption(self, *, rgba):
+        project = {"title": "Owned LZ4 mip consumption", "type": "scene", "file": "scene.json"}
         entries = {}
         objects = []
         sizes = ((4096, 16), (2048, 8), (1024, 4))
-        exact = {"id": 204, "parent": 200, "origin": "400 100 0", "size": "80 160"}
+        exact = {"id": 204, "parent": 200, "origin": "100 100 0", "size": "12 160"}
+        exact_healthy = {"id": 205, "parent": 200, "origin": "200 100 0", "size": "12 160"}
         group = {"id": 200, "group": True, "origin": "0 0 0"}
         for layer, name, corrupt, x in (
             (201, "unused-corrupt-level", 0, 50),
             (202, "consumed-corrupt-level", 1, 150),
             (203, "renamed-healthy", None, 250),
         ):
-            model = bc3_image_model(entries, name, sizes, corrupt_level=corrupt)
+            model = lz4_image_model(entries, name, sizes, corrupt_level=corrupt, rgba=rgba)
             if layer == 201:
                 exact["image"] = model
+            if layer == 203:
+                exact_healthy["image"] = model
             objects.append({"id": layer, "image": model, "origin": f"{x} 100 0", "size": "80 160"})
         for mode, early_exact, expected in (
-            ("performance", True, {201: 2048, 203: 2048}),
-            ("performance", False, {201: 2048, 203: 2048}),
-            ("quality", True, {203: 4096}),
+            ("performance", True, {201: 2048, 203: 2048, 205: 4096}),
+            ("performance", False, {201: 2048, 203: 2048, 205: 4096}),
+            ("quality", True, {203: 4096, 205: 4096}),
         ):
             scene = {"version": 3,
                 "general": {"orthogonalprojection": {"width": 300, "height": 200}, "parallax": False},
-                "objects": [group, exact, *objects] if early_exact else [*objects, group, exact]}
+                "objects": [group, exact, exact_healthy, *objects] if early_exact else [*objects, group, exact, exact_healthy]}
             entries["scene.json"] = json.dumps(scene).encode()
             with self.subTest(mode=mode, exactFirst=early_exact):
                 rows, rendered, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"]["width"] for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                         and row.get("layerID") in {201, 202, 203, 204}}
+                         and row.get("layerID") in {201, 202, 203, 204, 205}}
                 self.assertEqual(draws, expected)
                 with Image.open(rendered) as image:
                     rgb = image.convert("RGB")
@@ -137,6 +154,8 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                     self.assertLess(max(right[0], right[2]), 50)
                     self.assertEqual(max(middle), min(middle))
                     self.assertEqual(left, right if 201 in expected else middle)
+                    self.assertEqual(rgb.getpixel((rgb.width // 3, rgb.height // 2)), middle)
+                    self.assertEqual(rgb.getpixel((rgb.width * 2 // 3, rgb.height // 2)), right)
 
     def test_model_mip_keeps_shared_shadow_and_tint_inputs_at_l0(self):
         scene, entries = shadow_fixture()
@@ -192,7 +211,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         sizes = tuple((4096 >> level, 2048 >> level) for level in range(5))
         red = image_model(entries, "scalable-red", (230, 25, 15), sizes=sizes)
         blue = image_model(entries, "partial-blue-tail", (15, 50, 225), sizes=sizes, invalid_levels=(0, 1))
-        green = bc3_image_model(entries, "partial-native-bc", ((4096, 512), (2048, 256), (1024, 128)),
+        green = lz4_image_model(entries, "partial-native-bc", ((4096, 512), (2048, 256), (1024, 128)),
                                 corrupt_level=0)
         entries["scene.json"] = json.dumps({"version": 3,
             "general": {"orthogonalprojection": {"width": 4096, "height": 2048}, "parallax": False},

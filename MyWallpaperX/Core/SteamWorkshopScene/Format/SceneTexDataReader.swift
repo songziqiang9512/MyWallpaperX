@@ -56,7 +56,25 @@ nonisolated extension SceneTexContainerReader {
             // extra byte distinguishes an exact payload from an oversized block.
             let capacity = outputByteCount + 1
             var decoded = Data(count: capacity)
-            let actualSize = decoded.withUnsafeMutableBytes { destinationBuffer in
+            let actualSize = decodeLZ4(data: data, into: &decoded)
+            guard actualSize == outputByteCount else {
+                throw ReadError.decompressionFailed(expectedSize: outputByteCount, actualSize: actualSize)
+            }
+            decoded.count = outputByteCount
+            return decoded
+        }
+
+        func startsWithRawRGBA(data: Data) -> Bool {
+            // Use the same header identification as the full format-zero load.
+            var prefix = Data(count: 12)
+            return decodeLZ4(data: data, into: &prefix) == prefix.count
+                && !SceneTexContainer.isEmbeddedImagePayload(prefix)
+                && !SceneTexContainer.isVideoPayload(prefix)
+        }
+
+        private func decodeLZ4(data: Data, into decoded: inout Data) -> Int {
+            let capacity = decoded.count
+            return decoded.withUnsafeMutableBytes { destinationBuffer in
                 data.withUnsafeBytes { sourceBuffer in
                     compression_decode_buffer(
                         destinationBuffer.bindMemory(to: UInt8.self).baseAddress!,
@@ -68,11 +86,6 @@ nonisolated extension SceneTexContainerReader {
                     )
                 }
             }
-            guard actualSize == outputByteCount else {
-                throw ReadError.decompressionFailed(expectedSize: outputByteCount, actualSize: actualSize)
-            }
-            decoded.count = outputByteCount
-            return decoded
         }
     }
 

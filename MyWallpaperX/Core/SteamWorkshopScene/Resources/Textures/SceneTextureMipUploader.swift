@@ -266,6 +266,20 @@ nonisolated enum SceneTextureMipUploader {
         )
     }
 
+    static func uploadRawRGBA(
+        index: SceneTexContainerReader.ColorMipIndex,
+        baseMip: Int,
+        purpose: SceneTextureLoadPurpose,
+        device: MTLDevice
+    ) -> SceneTextureLoadOutcome {
+        guard !purpose.requiresVolumeTexture else {
+            return .decodeFailed("lookup-table consumer requires a 3D TEX")
+        }
+        return uploadVerifiedRaw(layouts: index.mips.map { ($0.width, $0.height) }, pixelFormat: .rgba8Unorm, bytesPerPixel: 4,
+            baseMip: baseMip, premultiply: !purpose.preservesSourceChannels,
+            device: device, decode: index.decodedMip(at:))
+    }
+
     private static func uploadRaw(
         container: SceneTexContainer,
         mips: [SceneTexContainer.Mip]? = nil,
@@ -276,9 +290,8 @@ nonisolated enum SceneTextureMipUploader {
         device: MTLDevice
     ) -> SceneTextureLoadOutcome {
         let mips = mips ?? container.mips
-        let uploadMips = mips.dropFirst(baseMip)
-        guard let first = uploadMips.first,
-              SceneTexContainer.valid2DMipDimensions(mips.map { ($0.width, $0.height) }) else {
+        let layouts = mips.map { (width: $0.width, height: $0.height) }
+        guard SceneTexContainer.valid2DMipDimensions(layouts) else {
             return .decodeFailed("TEX container has an invalid mip chain")
         }
         for mip in mips {
@@ -287,6 +300,24 @@ nonisolated enum SceneTextureMipUploader {
             ), mip.data.count == expected else {
                 return .decodeFailed("raw mip data does not match its stored pixel layout")
             }
+        }
+        return uploadVerifiedRaw(layouts: layouts,
+            pixelFormat: pixelFormat, bytesPerPixel: bytesPerPixel, baseMip: baseMip,
+            premultiply: premultiply, device: device) { mips[$0].data }
+    }
+
+    private static func uploadVerifiedRaw(
+        layouts: [(width: Int, height: Int)],
+        pixelFormat: MTLPixelFormat,
+        bytesPerPixel: Int,
+        baseMip: Int,
+        premultiply: Bool,
+        device: MTLDevice,
+        decode: (Int) throws -> Data
+    ) -> SceneTextureLoadOutcome {
+        let uploadMips = layouts.dropFirst(baseMip)
+        guard let first = uploadMips.first else {
+            return .decodeFailed("TEX container has an invalid mip chain")
         }
         guard SceneImageTextureUploader.supports2DExtent(width: first.width, height: first.height) else {
             return .decodeFailed("raw mip extent exceeds Metal 2D limits")
@@ -300,11 +331,16 @@ nonisolated enum SceneTextureMipUploader {
         guard let texture = device.makeSceneTexture(descriptor: textureDescriptor) else {
             return .textureAllocationFailed(width: first.width, height: first.height)
         }
-        for (level, mip) in uploadMips.enumerated() {
-            let bytesPerRow = mip.width * bytesPerPixel
-            let data = premultiply ? premultipliedRGBA(mip.data) : mip.data
-            replace(texture: texture, level: level, width: mip.width, height: mip.height,
-                    bytesPerRow: bytesPerRow, data: data)
+        do {
+            for level in uploadMips.indices {
+                let mip = uploadMips[level]
+                let decoded = try decode(level)
+                let data = premultiply ? premultipliedRGBA(decoded) : decoded
+                replace(texture: texture, level: level - baseMip, width: mip.width, height: mip.height,
+                        bytesPerRow: mip.width * bytesPerPixel, data: data)
+            }
+        } catch {
+            return .decodeFailed(error.localizedDescription)
         }
         return .loaded(texture)
     }

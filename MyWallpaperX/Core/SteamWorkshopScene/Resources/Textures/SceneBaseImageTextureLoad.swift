@@ -364,9 +364,15 @@ enum SceneBaseImageTextureLoad {
             if let preparedTexSource, preparedTexSource.input != url {
                 throw SceneResourceView.ReadError.invalidHandle
             }
+            let colorMipPreparation: SceneTexContainerReader.ColorMipPreparation
+            if !usesPuppet, let mipSelection {
+                let rgbaLongEdge: Int?
+                if case let .maximumLongEdge(limit) = mipSelection { rgbaLongEdge = limit } else { rgbaLongEdge = nil }
+                colorMipPreparation = .init(nativeBC: device.supportsBCTextureCompression, rgbaLongEdge: rgbaLongEdge)
+            } else { colorMipPreparation = .full }
             let preparedTexSource = try preparedTexSource ?? loader.prepareTexSource(
-                from: url, source: expectedSource, prepareNativeBC: mipSelection != nil && !usesPuppet
-                    && device.supportsBCTextureCompression, checkCancellation: checkCancellation)
+                from: url, source: expectedSource, colorMipPreparation: colorMipPreparation,
+                checkCancellation: checkCancellation)
             if url.pathExtension.lowercased() == "tex", preparedTexSource == nil {
                 return .failed(.decodeFailed("TEX source unavailable: \(url.lastPathComponent)"))
             }
@@ -407,7 +413,7 @@ enum SceneBaseImageTextureLoad {
                     preparedDirectImageSource: preparedDirectImageSource, checkCancellation: checkCancellation
                 )
             }
-            if preparedTexSource?.resource.nativeBC == nil, let specializedLoadReason = specializedLoadReason(
+            if preparedTexSource?.resource.indexedColor == nil, let specializedLoadReason = specializedLoadReason(
                 url: url,
                 container: container,
                 usesPuppet: usesPuppet

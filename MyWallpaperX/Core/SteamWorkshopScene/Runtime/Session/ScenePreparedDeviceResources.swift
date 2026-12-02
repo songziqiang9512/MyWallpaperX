@@ -197,7 +197,10 @@ final class ScenePreparedBaseImageResources {
                 direct: SceneTextureLoader.PreparedDirectImageSource?, videoPayload: Bool)] = [:]
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
-            let preparesMipTails = device.supportsBCTextureCompression
+            let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
+            let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
+                ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
+            let preparesNativeBC = device.supportsBCTextureCompression
                 && (ordinaryColorMipLongEdge != nil || automaticMipDensity != nil)
             for layer in descriptor.layers where layer.isImageRenderable {
                 try cancellationCheck()
@@ -205,9 +208,12 @@ final class ScenePreparedBaseImageResources {
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
+                let rgbaLimit = ordinaryColorMipLongEdge.flatMap { limit in
+                    Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs, highPerformance: true) ? limit : nil
+                }
                 let preparedTex = try textureLoader.prepareTexSource(from: url,
-                    prepareNativeBC: preparesMipTails && layer.scalableStaticColorSource == true,
-                    checkCancellation: cancellationCheck)
+                    colorMipPreparation: .init(nativeBC: preparesNativeBC && layer.scalableStaticColorSource == true,
+                        rgbaLongEdge: rgbaLimit), checkCancellation: cancellationCheck)
                 let direct = try textureLoader.prepareDirectImageSource(from: url, checkCancellation: cancellationCheck)
                 guard let source = preparedTex?.source ?? direct?.source else { continue }
                 let container = preparedTex?.container
@@ -270,9 +276,6 @@ final class ScenePreparedBaseImageResources {
                     failedCount += atlas.layerIDs.count
                 }
             }
-            let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
-            let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
-                ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
             let defaultMipReason: SceneTextureUse.Reason =
                 ordinaryColorMipLongEdge == nil && automaticMipDensity == nil ? .highQuality : .preservedPixels
             func loadInitialImage(_ layer: SceneRenderDescriptor.Layer, mipSelection: SceneOrdinaryImageMipSelection? = nil,
@@ -310,12 +313,10 @@ final class ScenePreparedBaseImageResources {
             var exactSources: Set<SceneTextureLoader.SourceKey> = []
             for layer in descriptor.layers {
                 var mipReason = defaultMipReason
-                let blend = layer.colorBlendMode ?? 0
-                let scalableBlend = blend == 0 || (blend == 31 && ordinaryColorMipLongEdge != nil && !layer.effects.isEmpty)
-                if layer.scalableStaticColorSource == true, scalableBlend, let entry = entries[layer.id],
+                if Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
+                   highPerformance: ordinaryColorMipLongEdge != nil), let entry = entries[layer.id],
                    imageRequests[layer.id] != nil || deferredLayerIDs.contains(layer.id),
-                   entry.input.pathExtension.lowercased() == "tex", let size = entry.naturalSizeWH,
-                   !fullResolutionLayerIDs.contains(layer.id) {
+                   entry.input.pathExtension.lowercased() == "tex", let size = entry.naturalSizeWH {
                     if let ordinaryColorMipLongEdge {
                         if size.contains(where: { $0 > Float(ordinaryColorMipLongEdge) }) {
                             mipTailLayers.append(layer)

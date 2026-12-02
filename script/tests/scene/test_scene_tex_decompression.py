@@ -17,6 +17,17 @@ def tex(payload: bytes, decoded_size: int) -> bytes:
     return header + table + struct.pack("<5I", 1, 1, 1, decoded_size, len(payload)) + payload
 
 
+def format_zero_chain(prefix: bytes, *, decoded_length: int, tail_width: int, tail_bytes: int) -> bytes:
+    header = b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 0, 0, 2, 2, 2, 2, 0)
+    table = b"TEXB0002\0" + struct.pack("<2I", 1, 2)
+    rgba = prefix.ljust(decoded_length, b"\x00")
+    literal = b"\xf0\x01" if decoded_length == 16 else bytes([decoded_length << 4])
+    lz4 = literal + rgba
+    first = struct.pack("<5I", 2, 2, 1, 16, len(lz4)) + lz4
+    tail = struct.pack("<5I", tail_width, 1, 0, 0, tail_bytes) + b"\x12\x34\x56\xff"[:tail_bytes]
+    return header + table + first + tail
+
+
 class SceneTexDecompressionTests(unittest.TestCase):
     def test_declared_length_requires_complete_decompression(self) -> None:
         with tempfile.TemporaryDirectory(prefix="mwx-tex-decompression-") as directory:
@@ -27,9 +38,33 @@ import Foundation
 @main enum Harness {
     static func main() throws {
         let results = try CommandLine.arguments.dropFirst().map { path -> String in
-            let data = try Data(contentsOf: URL(fileURLWithPath: path))
+            let url = URL(fileURLWithPath: path)
+            let data = try Data(contentsOf: url)
+            let reader = SceneTexContainerReader()
             do {
-                let container = try SceneTexContainerReader().read(data: data)
+                if url.pathExtension == "chain" {
+                    let limit = url.lastPathComponent.hasPrefix("fits") ? 2 : 1
+                    switch try reader.readPrepared(data: data,
+                        colorMipPreparation: .init(nativeBC: false, rgbaLongEdge: limit)) {
+                    case let .indexedColor(index):
+                        let tail = try index.decodedMip(at: 1).map { String(format: "%02x", $0) }.joined()
+                        let full: String
+                        do {
+                            _ = try index.materialize()
+                            full = "full"
+                        } catch SceneTexContainerReader.ReadError.decompressionFailed {
+                            full = "decompression-failed"
+                        }
+                        return "\\(index.imageWidth)x\\(index.imageHeight):\\(tail):\\(full)"
+                    case let .full(container):
+                        let base = container.mips[0].data
+                        if container.isVideoMp4 { return "mp4" }
+                        if SceneTexContainer.isVideoPayload(base) { return "webm" }
+                        if SceneTexContainer.isEmbeddedImagePayload(base) { return "image" }
+                        return "full-raw"
+                    }
+                }
+                let container = try reader.read(data: data)
                 return container.mips[0].data.map { String(format: "%02x", $0) }.joined()
             } catch SceneTexContainerReader.ReadError.decompressionFailed {
                 return "decompression-failed"
@@ -65,6 +100,25 @@ import Foundation
                 paths.append(str(path))
             trailing = root / "next-record.tex"
             trailing.write_bytes(tex(b"\x40AB", 4) + b"CD")
-            result = subprocess.run([str(binary), *paths, str(trailing)], check=True,
+            chain_cases = [
+                ("rgba", b"\x10\x20\x30\xff", 16, 1, 4, "2x2:123456ff:full"),
+                ("damaged-base", b"\x10\x20\x30\x00", 12, 1, 4, "2x2:123456ff:decompression-failed"),
+                ("fits", b"\x10\x20\x30\xff", 16, 1, 4, "full-raw"),
+                ("no-lower", b"\x10\x20\x30\xff", 16, 2, 4, "full-raw"),
+                ("bad-tail-layout", b"\x10\x20\x30\xff", 12, 1, 3, "decompression-failed"),
+                ("png", b"\x89PNG\r\n\x1a\n", 16, 1, 4, "image"),
+                ("jpeg", b"\xff\xd8\xff", 16, 1, 4, "image"),
+                ("mp4", b"\0\0\0\x10ftypisom", 16, 1, 4, "mp4"),
+                ("webm", b"\x1a\x45\xdf\xa3", 16, 1, 4, "webm"),
+                ("short", b"\x10\x20\x30\xff", 8, 1, 4, "decompression-failed"),
+            ]
+            chain_paths = []
+            for name, prefix, decoded_length, tail_width, tail_bytes, _ in chain_cases:
+                path = root / f"{name}.chain"
+                path.write_bytes(format_zero_chain(prefix, decoded_length=decoded_length,
+                                                   tail_width=tail_width, tail_bytes=tail_bytes))
+                chain_paths.append(str(path))
+            result = subprocess.run([str(binary), *paths, str(trailing), *chain_paths], check=True,
                                     capture_output=True, text=True)
-            self.assertEqual(json.loads(result.stdout), [case[2] for case in cases] + ["decompression-failed"])
+            self.assertEqual(json.loads(result.stdout), [case[2] for case in cases]
+                             + ["decompression-failed"] + [case[-1] for case in chain_cases])

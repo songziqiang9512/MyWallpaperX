@@ -144,9 +144,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6e520dd119d290c12bf83b39992fd26c8145bbf5cea059ad56f127f3bb69fc96",
+        "sourceSHA256": "ff4ce0a282145396949016894d07da758882da0e0ab8719d1ea27d8cc2819930",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -192,9 +192,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9b330fa25662cc4622be23f7edece1a09584832db46a7810b87313bef34254a2",
+        "sourceSHA256": "ba78785c762eb4eba9bb363fc1c8b3cad456d075fd2b3132800f796caf8161d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -378,9 +378,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b8a8b2270b14bc60c98ec3dd6d9b9ba80a8471896ccdb03ac787225167bb74e6",
+        "sourceSHA256": "da8a791918013a27903968c6b85c6d27b4b254372506a266107f919bd78f4e05",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -392,9 +392,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1e19421ada3197469b063b00bb0d6c1e17a703a2f87d310563b7166c551ededb",
+        "sourceSHA256": "61a2616176797d9d7ef160ff366c5fb47d9f45598ff7551cdb71844f227c5359",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },
@@ -893,9 +893,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "07c2c41fed3fb23ef8c1a95317aae0c8477f758c6837bf0a40235bcc4275d56a",
+        "sourceSHA256": "3cca15cf2d8de2922f3dea466ed9e56e43cd30900023915a121c2afdb95ec563",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通模型默认色共享、精确用途入口及现役签名实绘证据。",
+        "scope": "核对原始 RGBA 索引、精确解包边界和原作实绘验证入口。",
         "limitations": "导航与源码定位复核，运行证据绑定原构建及实际作品。"
       }
     },

@@ -42,6 +42,9 @@ def texture_atlas_declarations() -> str:
         swift_declaration(container, "    struct ConditionalVariant:"),
         "}",
         swift_declaration(catalog, "nonisolated struct SceneTextureAtlasConditions {"),
+        "enum SceneTexContainerReader {",
+        swift_declaration(container, "    struct ColorMipPreparation {"),
+        "}",
     ])
 
 

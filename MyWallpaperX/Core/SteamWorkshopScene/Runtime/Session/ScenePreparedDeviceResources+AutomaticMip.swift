@@ -34,6 +34,14 @@ extension ScenePreparedBaseImageResources {
         return fullResolutionLayerIDs
     }
 
+    static func permitsMipSelection(
+        _ layer: SceneRenderDescriptor.Layer, exactLayers: Set<Int>, highPerformance: Bool
+    ) -> Bool {
+        let blend = layer.colorBlendMode ?? 0
+        return layer.scalableStaticColorSource == true && !exactLayers.contains(layer.id)
+            && (blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty))
+    }
+
     static func automaticMipUse(
         _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float]
     ) -> (world: SIMD2<Double>, capture: SIMD2<Int>)? {
@@ -159,7 +167,7 @@ extension ScenePreparedBaseImageResources {
                 defer { loader.evictDecodedCaches() }
                 try checkCancellation()
                 guard let prepared = try loader.prepareTexSource(from: request.input,
-                        source: source, prepareNativeBC: device.supportsBCTextureCompression,
+                        source: source, colorMipPreparation: .init(nativeBC: device.supportsBCTextureCompression),
                         checkCancellation: checkCancellation),
                       case let .loaded(loaded) = try SceneBaseImageTextureLoad.loadOrdinaryCandidate(
                         from: request.input, loader: loader, device: device, preparedTexSource: prepared,

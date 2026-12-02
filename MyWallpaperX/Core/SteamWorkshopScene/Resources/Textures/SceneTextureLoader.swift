@@ -154,23 +154,23 @@ nonisolated final class SceneTextureLoader {
         var rawLayout: CandidateLayout?
     }
 
-    struct IndexedBCSource {
-        let index: SceneTexContainerReader.NativeBCMipIndex
+    struct IndexedColorSource {
+        let index: SceneTexContainerReader.ColorMipIndex
         fileprivate let lease: SceneTextureDecodeCacheLease
     }
 
     struct TexResource {
-        let nativeBC: IndexedBCSource?
+        let indexedColor: IndexedColorSource?
         let container: SceneTexContainer?
         let parseError: String?
-        let failedBeforeNativeBCIndex: Bool
+        let unindexedFormat: UInt32?
         let firstEmbeddedMipSize: CGSize?
         let hasValidTexb3EmbeddedMipChain: Bool
 
-        init(container: SceneTexContainer?, parseError: String?, nativeBC: IndexedBCSource? = nil,
-             failedBeforeNativeBCIndex: Bool = false) {
-            self.nativeBC = nativeBC
-            self.failedBeforeNativeBCIndex = failedBeforeNativeBCIndex
+        init(container: SceneTexContainer?, parseError: String?, indexedColor: IndexedColorSource? = nil,
+             unindexedFormat: UInt32? = nil) {
+            self.indexedColor = indexedColor
+            self.unindexedFormat = unindexedFormat
             self.container = container; self.parseError = parseError
             guard let container, container.format == 0 else {
                 firstEmbeddedMipSize = nil; hasValidTexb3EmbeddedMipChain = false
@@ -228,7 +228,7 @@ nonisolated final class SceneTextureLoader {
 
         var container: SceneTexContainer? { resource.container }
         var indexedColorSize: CGSize? {
-            resource.nativeBC.map { CGSize(width: $0.index.imageWidth, height: $0.index.imageHeight) }
+            resource.indexedColor.map { CGSize(width: $0.index.imageWidth, height: $0.index.imageHeight) }
         }
     }
 
@@ -478,19 +478,19 @@ nonisolated final class SceneTextureLoader {
     }
 
     func prepareTexSource(from input: Input, source expectedSource: SourceKey? = nil,
-                          prepareNativeBC: Bool = false, checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
+                          colorMipPreparation: SceneTexContainerReader.ColorMipPreparation = .full, checkCancellation: (() throws -> Void)? = nil) throws -> PreparedTexSource? {
         try checkCancellation?()
         guard input.pathExtension.lowercased() == Self.texExtension,
               let source = try sourceKey(for: input, checkCancellation: checkCancellation) else { return nil }
         if let expectedSource, expectedSource != source { throw SceneResourceView.ReadError.sourceChanged }
-        return try prepareTexSource(from: input, capturedSource: source, prepareNativeBC: prepareNativeBC,
+        return try prepareTexSource(from: input, capturedSource: source, colorMipPreparation: colorMipPreparation,
                                     checkCancellation: checkCancellation)
     }
 
     func prepareTexSource(from input: Input, capturedSource source: SourceKey,
-                          prepareNativeBC: Bool = false,
+                          colorMipPreparation: SceneTexContainerReader.ColorMipPreparation = .full,
                           checkCancellation: (() throws -> Void)?) throws -> PreparedTexSource? {
-        guard let resource = try texResource(from: input, source: source, prepareNativeBC: prepareNativeBC,
+        guard let resource = try texResource(from: input, source: source, colorMipPreparation: colorMipPreparation,
                                              checkCancellation: checkCancellation)
         else { return nil }
         return .init(input: input, source: source, resource: resource)
@@ -650,9 +650,13 @@ nonisolated final class SceneTextureLoader {
                                                                checkCancellation: checkCancellation) else {
             return (.decodeFailed("read failed: \(input.lastPathComponent)"), false)
         }
-        if let nativeBC = resource.nativeBC {
-            return (SceneCompressedTextureUploader.upload(index: nativeBC.index, baseMip: authoredBaseMip,
-                                                           device: device), false)
+        if let index = resource.indexedColor?.index {
+            if index.format == 0 {
+                return (SceneTextureMipUploader.uploadRawRGBA(index: index, baseMip: authoredBaseMip,
+                    purpose: purpose, device: device), false)
+            }
+            return (SceneCompressedTextureUploader.upload(index: index, baseMip: authoredBaseMip,
+                device: device), false)
         }
         guard let container = resource.container else {
             return (.decodeFailed("TEX parse failed: \(resource.parseError ?? "unknown error")"), false)
@@ -675,50 +679,53 @@ nonisolated final class SceneTextureLoader {
         return (.unsupportedTexFormat(code: container.format), false)
     }
 
-    private func texResource(from input: Input, source: SourceKey, prepareNativeBC: Bool = false,
+    private func texResource(from input: Input, source: SourceKey, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation = .full,
                              checkCancellation: (() throws -> Void)?) throws -> TexResource? {
         try checkCancellation?()
         let resource: TexResource
-        if let cached = texResources[source], !(prepareNativeBC && cached.failedBeforeNativeBCIndex) {
-            guard let nativeBC = cached.nativeBC, !prepareNativeBC else { return cached }
+        if let cached = texResources[source],
+           cached.unindexedFormat.map(colorMipPreparation.permitsIndex(format:)) != true {
+            guard let indexedColor = cached.indexedColor,
+                  !colorMipPreparation.permitsIndex(format: indexedColor.index.format) else { return cached }
             if let parseError = cached.parseError { return .init(container: nil, parseError: parseError) }
             do {
-                resource = .init(container: try nativeBC.index.materialize(), parseError: nil)
+                resource = .init(container: try indexedColor.index.materialize(), parseError: nil)
                 texResources[source] = nil
             } catch {
                 let message = error.localizedDescription
-                texResources[source] = .init(container: nil, parseError: message, nativeBC: nativeBC)
+                texResources[source] = .init(container: nil, parseError: message, indexedColor: indexedColor)
                 return .init(container: nil, parseError: message)
             }
         } else {
             guard let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation)
             else { return nil }
-            resource = prepareTexResource(snapshot.data, prepareNativeBC: prepareNativeBC)
+            resource = prepareTexResource(snapshot.data, colorMipPreparation: colorMipPreparation)
         }
         try checkCancellation?()
-        if resource.nativeBC != nil || resource.decodedByteCost.map(decodeCacheLease.reserve) == true {
+        if resource.indexedColor != nil || resource.decodedByteCost.map(decodeCacheLease.reserve) == true {
             texResources[source] = resource
         }
         return resource
     }
 
-    private func prepareTexResource(_ data: Data, prepareNativeBC: Bool) -> TexResource {
+    private func prepareTexResource(_ data: Data, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation) -> TexResource {
         do {
-            switch try SceneTexContainerReader().readPrepared(data: data, prepareNativeBC: prepareNativeBC) {
+            switch try SceneTexContainerReader().readPrepared(data: data, colorMipPreparation: colorMipPreparation) {
             case let .full(container):
                 return .init(container: container, parseError: nil)
-            case let .nativeBC(index):
+            case let .indexedColor(index):
                 let lease = SceneTextureDecodeCacheLease(budget: decodeCacheBudget)
                 if lease.reserve(index.snapshotByteCount) {
-                    return .init(container: nil, parseError: nil, nativeBC: .init(index: index, lease: lease))
+                    return .init(container: nil, parseError: nil, indexedColor: .init(index: index, lease: lease))
                 }
                 return .init(container: try index.materialize(), parseError: nil)
             }
         } catch SceneTexContainerReader.ReadError.decompressionFailed(let expected, let actual) {
-            let canTryIndex = !prepareNativeBC && SceneTexContainerReader.rawFormat(inHeader: data)
-                .map(SceneTexContainerReader.isNativeBCColorFormat) == true
+            let retryFormat = SceneTexContainerReader.rawFormat(inHeader: data).flatMap {
+                colorMipPreparation.permitsIndex(format: $0) ? nil : $0
+            }
             let error = SceneTexContainerReader.ReadError.decompressionFailed(expectedSize: expected, actualSize: actual)
-            return .init(container: nil, parseError: error.localizedDescription, failedBeforeNativeBCIndex: canTryIndex)
+            return .init(container: nil, parseError: error.localizedDescription, unindexedFormat: retryFormat)
         } catch {
             return .init(container: nil, parseError: error.localizedDescription)
         }

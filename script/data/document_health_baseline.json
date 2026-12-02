@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 29358
+      "bytes": 29388
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 176,
-      "bytes": 39165
+      "bytes": 39218
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 209506
+      "bytes": 209994
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 198168
+      "bytes": 199463
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 76625
+      "bytes": 76767
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -679,11 +679,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "143e0ccd58095e81ccf6356ca23b758cce980d8f0cfbce2b349a912c86f67c7b",
-      "after": "c2257c6c685bc5442a0f925266fda25cae63775a41f324d3e647f7410ab5c28a",
-      "owner": "Scene 画质与模型资源",
-      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
+      "before": "c2257c6c685bc5442a0f925266fda25cae63775a41f324d3e647f7410ab5c28a",
+      "after": "933eb65bc083ff6f205e56fe25e690c7f96a50b7722c4fed065e446f77737be6",
+      "owner": "Scene 画质与 TEX 准备",
+      "reason": "收录原始 RGBA 的实际尾链、精确消费规则和两部原作同档结算。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-selected-mip-decode"
     },
     {
       "section": "bodies",
@@ -724,38 +724,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "1cb429faf3d6e4210edf299ad8022c7bbc0dc02a30063a05d2b666424746b4ac",
-      "after": "59ea86174aca9b2d20362fd56c829be0c7b407874acf8701a7e8861c2469b16c",
-      "owner": "Scene 画质与模型资源",
-      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
+      "before": "59ea86174aca9b2d20362fd56c829be0c7b407874acf8701a7e8861c2469b16c",
+      "after": "c47797b8c782568d74d6755af0b7e56579f1f38c4720c7a47555b40895d3e312",
+      "owner": "Scene 画质与 TEX 准备",
+      "reason": "收录原始 RGBA 的实际尾链、精确消费规则和两部原作同档结算。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-selected-mip-decode"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "0159523616c61b258d06a9847e1697b3a271022b56e072a8674a66ac72b320c1",
-      "after": "e5e14910432a18018c0a0fa80a1be4ba9950b8650323097de455d8d1744f8f31",
-      "owner": "Scene 画质与资源准备",
-      "reason": "收录现役原级实绘复查及下一步模型别名职责的验收边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-l0-recheck"
+      "before": "daa685f70405170bbe9cbc3f7693378ab70ff0c8c02581a9db35cc0d95c33cfc",
+      "after": "745c3a287aa53cd17c5a42d936ff3f977e8f4014bca4ba506ce9f4ceba17cc26",
+      "owner": "Scene 画质与 TEX 准备",
+      "reason": "收录原始 RGBA 的实际尾链、精确消费规则和两部原作同档结算。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-selected-mip-decode"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c9a31c332b73bf6236a00f9e2b19dc612d214ff6a19c4ee6efb76b1ced8af109",
-      "after": "fdf4c0bcc894c4f2c33e7119d3d1381d7b442315331658e1daef250887adc6f1",
-      "owner": "Scene 画质与模型资源",
-      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
+      "before": "fdf4c0bcc894c4f2c33e7119d3d1381d7b442315331658e1daef250887adc6f1",
+      "after": "3bcf3bdfbc3611e87fd1f86c53d79a2fa121769ed97c68e50353f2f89d75adb0",
+      "owner": "Scene 画质与 TEX 准备",
+      "reason": "收录原始 RGBA 的实际尾链、精确消费规则和两部原作同档结算。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-selected-mip-decode"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "5b9ae4a5037c8ecde12410396657c4e8024c4aa0d7758896d0e4df59da002ac1",
-      "after": "ef47c7681bebe2f8a3567594d69b870ad12cd6d929016630ed17e7242dcb9411",
-      "owner": "Scene 画质与模型资源",
-      "reason": "记录普通模型别名实际共享小级、同步尺寸和两作恢复档的取样边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-alias-mip-result"
+      "before": "ef47c7681bebe2f8a3567594d69b870ad12cd6d929016630ed17e7242dcb9411",
+      "after": "eb98dbd1dc8fa73c09fb09017e61b9fc6fe6fc2630854c03a3fb004a5c88c500",
+      "owner": "Scene 画质与 TEX 准备",
+      "reason": "收录原始 RGBA 的实际尾链、精确消费规则和两部原作同档结算。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-rgba-selected-mip-decode"
     }
   ]
 }

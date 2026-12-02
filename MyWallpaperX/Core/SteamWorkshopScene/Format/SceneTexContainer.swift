@@ -202,12 +202,27 @@ nonisolated struct SceneTexContainer {
 }
 
 nonisolated struct SceneTexContainerReader {
-    enum Prepared {
-        case full(SceneTexContainer)
-        case nativeBC(NativeBCMipIndex)
+    struct ColorMipPreparation {
+        let nativeBC: Bool
+        var rgbaLongEdge: Int? = nil
+
+        static let full = Self(nativeBC: false)
+
+        func permitsIndex(format: UInt32) -> Bool {
+            switch format {
+            case 0: rgbaLongEdge != nil
+            case 4, 6, 7: nativeBC
+            default: false
+            }
+        }
     }
 
-    struct NativeBCMipIndex {
+    enum Prepared {
+        case full(SceneTexContainer)
+        case indexedColor(ColorMipIndex)
+    }
+
+    struct ColorMipIndex {
         let format: UInt32
         let flags: UInt32
         let textureWidth: Int
@@ -220,6 +235,9 @@ nonisolated struct SceneTexContainerReader {
         fileprivate let snapshot: Data
 
         var snapshotByteCount: Int { snapshot.count }
+        var layouts: [(width: Int, height: Int, byteCount: Int)] {
+            mips.map { ($0.width, $0.height, $0.outputByteCount) }
+        }
 
         func decodedMip(at index: Int) throws -> Data {
             try mips[index].decode(data: snapshot)
@@ -279,21 +297,17 @@ nonisolated struct SceneTexContainerReader {
         data: Data,
         maximumDecodedByteCount: Int = 1_024 * 1_024 * 1_024
     ) throws -> SceneTexContainer {
-        switch try readPrepared(data: data, prepareNativeBC: false, maximumDecodedByteCount: maximumDecodedByteCount) {
+        switch try readPrepared(data: data, colorMipPreparation: .full, maximumDecodedByteCount: maximumDecodedByteCount) {
         case let .full(container): return container
-        case let .nativeBC(index): return try index.materialize()
+        case let .indexedColor(index): return try index.materialize()
         }
     }
 
-    static func isNativeBCColorFormat(_ format: UInt32) -> Bool {
-        format == 4 || format == 6 || format == 7
+    func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation) throws -> Prepared {
+        try readPrepared(data: data, colorMipPreparation: colorMipPreparation, maximumDecodedByteCount: 1_024 * 1_024 * 1_024)
     }
 
-    func readPrepared(data: Data, prepareNativeBC: Bool) throws -> Prepared {
-        try readPrepared(data: data, prepareNativeBC: prepareNativeBC, maximumDecodedByteCount: 1_024 * 1_024 * 1_024)
-    }
-
-    private func readPrepared(data: Data, prepareNativeBC: Bool, maximumDecodedByteCount: Int) throws -> Prepared {
+    private func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, maximumDecodedByteCount: Int) throws -> Prepared {
         guard data.count >= 55,
               let format = Self.rawFormat(inHeader: data) else {
             throw ReadError.invalidHeader
@@ -380,8 +394,10 @@ nonisolated struct SceneTexContainerReader {
         var remainingDecodedBytes = max(0, maximumDecodedByteCount)
         var imageSizes: [SIMD2<Float>] = []
         var conditionalVariants: [SceneTexContainer.ConditionalVariant] = []
-        let canIndexNativeBC = prepareNativeBC && Self.isNativeBCColorFormat(format)
+        let canIndexColor = colorMipPreparation.permitsIndex(format: format)
             && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
+        let rawMipLimit = format == 0 && freeImageFormat == -1 && imageWidth == textureWidth
+            && imageHeight == textureHeight ? colorMipPreparation.rgbaLongEdge : nil
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -408,7 +424,13 @@ nonisolated struct SceneTexContainerReader {
                     )
                 }
                 let first = try nextRecord()
-                if canIndexNativeBC, mipCount > 1, first.isLZ4 {
+                if canIndexColor, mipCount > 1, first.isLZ4,
+                   format != 0 || rawMipLimit.map({ limit in
+                       max(first.width, first.height) > limit
+                           && first.width == textureWidth && first.height == textureHeight
+                           && first.outputByteCount == SceneTexContainer.byteCount2D(
+                               width: first.width, height: first.height, bytesPerElement: 4)
+                   }) == true {
                     guard first.width == textureWidth, first.height == textureHeight,
                           (1...first.width).contains(imageWidth), (1...first.height).contains(imageHeight) else {
                         throw ReadError.invalidMipTable
@@ -417,17 +439,27 @@ nonisolated struct SceneTexContainerReader {
                     records.reserveCapacity(mipCount)
                     records.append(first)
                     for _ in 1..<mipCount { records.append(try nextRecord()) }
-                    return .nativeBC(.init(format: format, flags: flags, textureWidth: textureWidth,
-                        textureHeight: textureHeight, imageWidth: imageWidth, imageHeight: imageHeight,
-                        mips: records, containerVersion: effectiveContainerVersion,
-                        freeImageFormat: freeImageFormat, snapshot: data))
+                    if format != 0 || rawMipLimit.map({ limit in
+                        records.dropFirst().contains { max($0.width, $0.height) <= limit }
+                            && SceneTexContainer.valid2DMipDimensions(records.map { ($0.width, $0.height) })
+                            && records.allSatisfy { $0.outputByteCount == SceneTexContainer.byteCount2D(
+                                width: $0.width, height: $0.height, bytesPerElement: 4) }
+                            && first.startsWithRawRGBA(data: data)
+                    }) == true {
+                        return .indexedColor(.init(format: format, flags: flags, textureWidth: textureWidth,
+                            textureHeight: textureHeight, imageWidth: imageWidth, imageHeight: imageHeight,
+                            mips: records, containerVersion: effectiveContainerVersion,
+                            freeImageFormat: freeImageFormat, snapshot: data))
+                    }
+                    images.append(.init(mips: try records.map { try $0.materialize(data: data) }))
+                } else {
+                    var parsedMips: [SceneTexContainer.Mip] = []
+                    parsedMips.reserveCapacity(mipCount)
+                    parsedMips.append(try first.materialize(data: data))
+                    for _ in 1..<mipCount { parsedMips.append(try nextRecord().materialize(data: data)) }
+                    images.append(.init(mips: parsedMips))
                 }
                 imageSizes.append(SIMD2(Float(first.width), Float(first.height)))
-                var parsedMips: [SceneTexContainer.Mip] = []
-                parsedMips.reserveCapacity(mipCount)
-                parsedMips.append(try first.materialize(data: data))
-                for _ in 1..<mipCount { parsedMips.append(try nextRecord().materialize(data: data)) }
-                images.append(.init(mips: parsedMips))
             }
         }
 

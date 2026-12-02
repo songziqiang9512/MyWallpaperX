@@ -302,12 +302,12 @@ nonisolated struct SceneCompressedTextureUploader {
             baseMip: baseMip, device: device) { mips[$0].data }
     }
 
-    static func upload(index: SceneTexContainerReader.NativeBCMipIndex, baseMip: Int,
+    static func upload(index: SceneTexContainerReader.ColorMipIndex, baseMip: Int,
                        device: MTLDevice) -> SceneTextureLoadOutcome {
         guard let pixelFormat = SceneTexContainer.metalPixelFormat(for: index.format) else {
             return .unsupportedTexFormat(code: index.format)
         }
-        return uploadDirect(layouts: index.mips.map { ($0.width, $0.height, $0.outputByteCount) },
+        return uploadDirect(layouts: index.layouts,
             pixelFormat: pixelFormat, baseMip: baseMip, device: device, decode: index.decodedMip(at:))
     }
 
