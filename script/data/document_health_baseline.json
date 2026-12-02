@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 210759
+      "bytes": 211495
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 200432
+      "bytes": 200997
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -723,24 +723,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "933eb65bc083ff6f205e56fe25e690c7f96a50b7722c4fed065e446f77737be6",
-      "after": "ad8707d3466a160d36a5fc46ecf9cbbc1c949c76ec4cfcf07ae17a1b251c2ff6",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "3bcf3bdfbc3611e87fd1f86c53d79a2fa121769ed97c68e50353f2f89d75adb0",
-      "after": "09f9ee5e838c7364a5d57154bdefc29e656d94e5187b4635faedff29a59828aa",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "eb98dbd1dc8fa73c09fb09017e61b9fc6fe6fc2630854c03a3fb004a5c88c500",
       "after": "412ff250f4a180a75ef845a9fb5e9f7f60218536e46fc77fca12d82ae15dda4c",
@@ -756,6 +738,24 @@
       "owner": "Scene 根域体积与资源池",
       "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "ad8707d3466a160d36a5fc46ecf9cbbc1c949c76ec4cfcf07ae17a1b251c2ff6",
+      "after": "ffd59c375f32fb9847189ac6d494742aad1ccb7d4f4bc1bd58f1158ca366920d",
+      "owner": "Scene 终端泛光",
+      "reason": "记录两个作者实际吞吐、同提交终图和退出裁决。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-even-extract"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "09f9ee5e838c7364a5d57154bdefc29e656d94e5187b4635faedff29a59828aa",
+      "after": "1866e9c5e2cf012855f044433ead8987153eb0634a800834fbaa075fb4c1bb9e",
+      "owner": "Scene 终端泛光",
+      "reason": "记录两个作者实际吞吐、同提交终图和退出裁决。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-even-extract"
     }
   ]
 }

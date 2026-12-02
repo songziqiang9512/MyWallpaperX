@@ -164,7 +164,7 @@ M4 同内屏 3024×1964 在同一签名诊断 Debug 的原库入口分别播放�
 
 <a id="scene-post-processing-feedback"></a>**实际回执。** 原终端在同一提交中确认 SDR／浮点工作域、最终输出是否实际含普通或 HDR Bloom、显示侧采用 SDR／扩展范围及其限制。禁用、作者关／零强度／空金字塔、不支持的 HDR 级数、准备或编码未完成各按实际回显。Bloom 使用原编码结果，图像是否确有高光或光晕用配对画面验证。持久 raw 只留原生产证明，暂停复用 raw 时按新提交的显示副本和实际映射确认；映射失败而实际回拷 raw 时不报告副本的 Bloom。丢帧保最近成功回执。沿既有逐屏完成和变更去重，不增加资源、检测 pass 或状态来源。设置按现行活跃请求、Surface 及实际显示意图标注旧结果。验收用普通作者、真实 HDR 作者、暂停热切及 SDR 反例，另以原 Metal 夹具核作者禁用／零强度、附件路径和原色回退。
 
-**实测验收。** 量亮点、细线、奇偶、超白、零强度的光晕、RGB 积分和 alpha，叠体积、反射及持久 raw，记录在途与 SDR／EDR。 <a id="scene-hdr-bloom-level-reuse"></a> **HDR 变级。** 首级同尺寸保角色前段，长链只补缺级。失败保旧链，在途保 GPU 引用。用阻塞提交和两原作 6→2→6 验附件与终图。 <a id="scene-hdr-bloom-downsample-pairs"></a> **HDR 四采样试验退出。** 双轴缩半将 tent 展为每轴 [1,3,3,1]/8，可用 ±0.75 源像素的四次双线性重建。实际终端的浮点峰差与同提交耗时未过门，沿原九采样。 [读回与计时](wallpaper-quality-work-card.md#scene-hdr-bloom-downsample-check)
+**实测验收。** 量亮点、细线、奇偶、超白、零强度的光晕、RGB 积分和 alpha，叠体积、反射及持久 raw，记录在途与 SDR／EDR。 <a id="scene-hdr-bloom-even-extract"></a> **HDR 首级等面积格已退出。** 偶数轴半尺寸每格覆盖四个源 texel。试验在原首级片元内按附件尺寸选固定四点，各点仍先做有限值处理和软阈值，再以四分之一累积；奇轴及单位轴保原面积权重。原生读回的偶轴 RGB 最大差 1 个半精度 ULP，奇轴及 alpha 逐值一致。两部作者普通超高的终图同输入复核通过，独立作品的实际首级收益未复现，保留通用面积算法。再次考虑该类替换时先取得两部原作可重复的端到端或阶段收益，且使用同相位、同尺寸与实际终端。 [现役取证](wallpaper-quality-work-card.md#scene-hdr-bloom-even-extract-result) <a id="scene-hdr-bloom-level-reuse"></a> **HDR 变级。** 首级同尺寸保角色前段，长链只补缺级。失败保旧链，在途保 GPU 引用。用阻塞提交和两原作 6→2→6 验附件与终图。 <a id="scene-hdr-bloom-downsample-pairs"></a> **HDR 四采样试验退出。** 双轴缩半将 tent 展为每轴 [1,3,3,1]/8，可用 ±0.75 源像素的四次双线性重建。实际终端的浮点峰差与同提交耗时未过门，沿原九采样。 [读回与计时](wallpaper-quality-work-card.md#scene-hdr-bloom-downsample-check)
 
 <a id="scene-texture-quality"></a>
 ### 纹理分辨率
