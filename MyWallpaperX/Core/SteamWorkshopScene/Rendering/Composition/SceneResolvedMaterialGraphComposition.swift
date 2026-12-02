@@ -132,8 +132,9 @@ enum SceneResolvedMaterialGraphComposition {
             // 诊断 trace 存在时执行；正常播放 trace 为 nil，整段跳过。
 #if DEBUG
             if let executionTrace {
-                for subject in runtime.executionEvidenceSubjects(for: claim)
-                where subject.key != ticket.placementTailEffect {
+                for subject in runtime.executionEvidenceSubjects(for: claim) {
+                    if let tail = ticket.placementTailEffect,
+                       subject.key.effectIndex >= tail.effectIndex { continue }
                     let outcome: SceneEffectCPUInvocationOutcome
                     switch runtime.executionEvidenceOutcome(
                         for: subject,

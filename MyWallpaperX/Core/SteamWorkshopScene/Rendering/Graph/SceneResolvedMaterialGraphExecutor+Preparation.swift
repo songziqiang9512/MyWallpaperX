@@ -348,7 +348,7 @@ extension SceneResolvedMaterialGraphExecutor {
                 }
                 let placementMVP = frameInputs.terminalReplayModelViewProjection
                     ?? frameInputs.effectOutputModelViewProjection
-                if let terminalReplayTarget, capability.placementTail != nil,
+                if let terminalReplayTarget, !capability.placementTails.isEmpty,
                    !capability.terminalReadsCurrentAttachment
                     || placementMVP == frameInputs.effectOutputModelViewProjection,
                    case let .success(replay) = materialEncoder.prepareTerminalReplay(
@@ -414,7 +414,7 @@ extension SceneResolvedMaterialGraphExecutor {
                 commands.append(captured.map { .capturedMaterial($0.0, observedPass) } ?? .material(observedPass))
                 // The executor selects the last successful material and keeps
                 // any input that later passthrough commands would overwrite.
-                if let terminalReplayTarget, capability.placementTail == nil,
+                if let terminalReplayTarget, capability.placementTails.isEmpty,
                    prepared.fragmentOutput == .opaque
                     || prepared.fragmentOutput == .premultipliedAlpha
                     || prepared.fragmentOutput == .straightAlpha {

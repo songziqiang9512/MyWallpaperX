@@ -161,8 +161,8 @@
       "bytes": 85541
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 507,
-      "bytes": 101727
+      "lines": 511,
+      "bytes": 103546
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
@@ -197,8 +197,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 64,
-      "bytes": 9451
+      "lines": 63,
+      "bytes": 10344
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -634,8 +634,8 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "d86f90b8a0f2eb9f80fb7a359353cc834c221628ac518fff260bb07ea96d07eb",
-      "after": "d3cf03c6973a8e3048c7bbc15ae59133f5a17d00787978bc698e23831a39610b",
+      "before": "b033bfa943826a624611d5f59c7e0dd6c0a9b352059c013b38853b4d8dd171e2",
+      "after": "34de135ca89dcb6a4cfa9ba5e6c7a73c573db9b528d19ac98342bce69956d129",
       "owner": "Scene open breakpoints",
       "reason": "同步已修样本与新实测的未解决复验项。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
@@ -661,11 +661,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "0cc1ee05741a24f49f4fb746630ba04ec749ea7701a830354522691dd7625ce3",
-      "after": "7d5de5f02024588cf092ced03640888d23c91e9772cd30710fcdbbd67546647e",
+      "before": "11dc0bad2ecd2d2907cc5c6539e2d99781e64b7314b19903f4c3b2702ab91f0f",
+      "after": "1998fb13797c0463865957b50550c92c91f6e504ba890d2bc74e298451ba5318",
       "owner": "Scene render graph and shader",
-      "reason": "记普通采样槽的媒体与具名供货选择、验证和失败边界。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#named-optional-media-sampler"
+      "reason": "补音频环同一条件输入及无后缀的官版固定线条测量。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#solid-background-same-pixel-tail"
     },
     {
       "section": "bodies",

@@ -24,10 +24,15 @@ TYPED_EFFECT_ACTIVATION_DECISION_RE = re.compile(
     r"decision=(?P<decision>active|inactive)"
 )
 
+PLACEMENT_EFFECT_ACTIVATION_DECISION_RE = re.compile(
+    r"MWX placement effect activation: layer=(?P<layer>\d+) effect=(?P<effect>\d+) "
+    r"descriptor=(?P<descriptor>\S+) decision=(?P<decision>active|inactive|rejected)"
+)
+
 def authored_deactivated_activation_identities(
     log_text: str,
 ) -> set[tuple[int, int, str]]:
-    """Effect subjects whose typed user-property activation stayed disabled.
+    """Effect subjects whose prepared authored activation stayed disabled.
 
     The product evaluates every authored effect activation per frame and
     publishes the decision with the full (layer, effect, descriptor)
@@ -37,15 +42,14 @@ def authored_deactivated_activation_identities(
     program execution subject.
     """
     decisions: dict[tuple[int, int, str], set[str]] = {}
-    for match in TYPED_EFFECT_ACTIVATION_DECISION_RE.finditer(log_text):
-        identity = (
-            int(match.group("layer")),
-            int(match.group("effect")),
-            unquote(match.group("descriptor")),
-        )
-        decisions.setdefault(identity, set()).add(
-            match.group("decision")
-        )
+    for pattern in (TYPED_EFFECT_ACTIVATION_DECISION_RE, PLACEMENT_EFFECT_ACTIVATION_DECISION_RE):
+        for match in pattern.finditer(log_text):
+            identity = (
+                int(match.group("layer")),
+                int(match.group("effect")),
+                unquote(match.group("descriptor")),
+            )
+            decisions.setdefault(identity, set()).add(match.group("decision"))
     return {
         identity
         for identity, values in decisions.items()

@@ -24,22 +24,15 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
     }
 
     struct SceneBackgroundRequirement: Equatable {
-        let layerID: Int
-        let effect: Graph.EffectKey
-        let nodeIndex: Int
-        let slot: Int
-        let bindingCount: Int
-        let capturesTextSourcePrefixRGB: Bool
-
-        init(layerID: Int, effect: Graph.EffectKey, nodeIndex: Int, slot: Int,
-             bindingCount: Int, capturesTextSourcePrefixRGB: Bool = false) {
-            self.layerID = layerID
-            self.effect = effect
-            self.nodeIndex = nodeIndex
-            self.slot = slot
-            self.bindingCount = bindingCount
-            self.capturesTextSourcePrefixRGB = capturesTextSourcePrefixRGB
+        struct Consumer: Equatable {
+            let key: MaterialKey
+            let slot: Int
         }
+
+        let layerID: Int
+        let consumers: [Consumer]
+        let textSourceCapture: Consumer?
+        var capturesTextSourcePrefixRGB: Bool { textSourceCapture != nil }
     }
 
     struct RuntimeDispositionOwnership {
@@ -98,7 +91,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         let supportsSourceSizedSolidEffects: Bool
         let supportsTerminalMaterialReplay: Bool
         let supportsPlacementSpaceTerminalReplay: Bool
-        let placementTail: MaterialKey?
+        let placementTails: [Graph.EffectKey: MaterialKey]
         let terminalReadsCurrentAttachment: Bool
         let terminalReplayBlendMode: Int
         let effectSubjectsAreConserved: Bool
@@ -123,7 +116,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
             supportsSourceSizedSolidEffects: Bool,
             supportsTerminalMaterialReplay: Bool,
             supportsPlacementSpaceTerminalReplay: Bool,
-            placementTail: MaterialKey? = nil,
+            placementTails: [Graph.EffectKey: MaterialKey] = [:],
             terminalReadsCurrentAttachment: Bool = false,
             terminalReplayBlendMode: Int,
             effectSubjectsAreConserved: Bool
@@ -145,7 +138,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
             self.supportsSourceSizedSolidEffects = supportsSourceSizedSolidEffects
             self.supportsTerminalMaterialReplay = supportsTerminalMaterialReplay
             self.supportsPlacementSpaceTerminalReplay = supportsPlacementSpaceTerminalReplay
-            self.placementTail = placementTail
+            self.placementTails = placementTails
             self.terminalReadsCurrentAttachment = terminalReadsCurrentAttachment
             self.terminalReplayBlendMode = terminalReplayBlendMode
             self.effectSubjectsAreConserved = effectSubjectsAreConserved

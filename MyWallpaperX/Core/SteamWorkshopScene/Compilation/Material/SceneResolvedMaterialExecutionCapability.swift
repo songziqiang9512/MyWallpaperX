@@ -459,14 +459,16 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
         }
         result += capabilitiesByLayerID.keys.sorted().compactMap { layerID in
             guard let requirement = capabilitiesByLayerID[layerID]?
-                .sceneBackgroundRequirement else { return nil }
+                .sceneBackgroundRequirement,
+                let consumer = requirement.consumers.first ?? requirement.textSourceCapture
+            else { return nil }
             return "resolved material scene background:"
                 + " schema=scene-background-provider-v1"
                 + " layer=\(layerID)"
-                + " effect=\(requirement.effect.effectIndex)"
-                + " node=\(requirement.nodeIndex)"
-                + " slot=\(requirement.slot)"
-                + " bindings=\(requirement.bindingCount)"
+                + " effect=\(consumer.key.effect.effectIndex)"
+                + " node=\(consumer.key.nodeIndex)"
+                + " slot=\(consumer.slot)"
+                + " bindings=\(requirement.consumers.count)"
                 + " mode=same-frame-main-target"
         }
         return result
@@ -548,11 +550,11 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
             dependencyOwnership: dependencyOwnership,
             sceneBackgroundRequirement: sceneBackgroundRequirement
         )
-        let placementTail = Self.placementTail(
+        let placementTails = Self.placementTails(
             admitted: admitted, stages: preparedStages, materials: materials,
             dependencyOwnership: dependencyOwnership, sceneBackgroundRequirement: sceneBackgroundRequirement,
             usesSourceSizedEffects: simpleColor.intermediates)
-        let terminalReadsCurrentAttachment = (placementTail != nil && sceneBackgroundRequirement != nil)
+        let terminalReadsCurrentAttachment = (!placementTails.isEmpty && sceneBackgroundRequirement != nil)
             || Self.backgroundAttachmentReplaySupported(
                 admitted: admitted, stages: preparedStages, materials: materials,
                 dependencyOwnership: dependencyOwnership,
@@ -573,9 +575,9 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
             isVisibleExecutionRoot: admitted.isVisibleExecutionRoot,
             isGraphOutputProvider: admitted.isGraphOutputProvider,
             supportsSourceSizedSolidEffects: simpleColor.intermediates,
-            supportsTerminalMaterialReplay: simpleColor.terminal || terminalReadsCurrentAttachment || placementTail != nil,
-            supportsPlacementSpaceTerminalReplay: simpleColor.placement || placementTail != nil,
-            placementTail: placementTail,
+            supportsTerminalMaterialReplay: simpleColor.terminal || terminalReadsCurrentAttachment || !placementTails.isEmpty,
+            supportsPlacementSpaceTerminalReplay: simpleColor.placement || !placementTails.isEmpty,
+            placementTails: placementTails,
             terminalReadsCurrentAttachment: terminalReadsCurrentAttachment,
             terminalReplayBlendMode: admitted.terminalReplayBlendMode,
             effectSubjectsAreConserved: effectSubjectsAreConserved

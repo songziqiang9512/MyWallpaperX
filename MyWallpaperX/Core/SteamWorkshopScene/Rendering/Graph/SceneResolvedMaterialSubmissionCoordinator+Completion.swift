@@ -311,11 +311,13 @@ extension SceneResolvedMaterialSubmissionCoordinator {
 #if DEBUG
         var emission = Emission()
         guard capturesExecutionObservations else { return emission }
+        let placementIndex = ledger.prepared.stages.count
         if ledger.prepared.placementTailEffect != nil, ledger.compositorConsumed,
-           let graph = capabilities.resolve(ledger.capabilityToken)?.stages.last?.product.graph {
+           let stages = capabilities.resolve(ledger.capabilityToken)?.stages,
+           stages.indices.contains(placementIndex) {
             do {
                 emission.observations.append(try SceneResolvedMaterialGraphObservationBuilder.makePlacementTail(
-                    ledger.prepared, graph: graph, runtimeInstanceIdentity: runtimeInstanceIdentity,
+                    ledger.prepared, graph: stages[placementIndex].product.graph, runtimeInstanceIdentity: runtimeInstanceIdentity,
                     frameIndex: ledger.frameIndex, transactionID: ledger.identity, executionEpoch: ledger.epoch
                 ))
             } catch {

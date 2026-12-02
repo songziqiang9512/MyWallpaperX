@@ -169,6 +169,49 @@ extension SceneResolvedMaterialGraphExecutor {
         return resource
     }
 
+    func activePlacementTail(
+        capability: SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability,
+        frameInputs: SceneResolvedMaterialRuntimeBridge.FrameInputs
+    ) -> SceneResolvedMaterialExecutionCapabilityCatalog.MaterialKey? {
+        guard !capability.placementTails.isEmpty else { return nil }
+        let decisions = frameInputs.stageActivationDecisions
+#if DEBUG
+        if capturesExecutionDiagnostics {
+            for stage in capability.stages where stage.supportsEffectEntryPassthrough {
+                let effect = stage.product.graph.effects[0].key
+                guard let decision = decisions[effect] else { continue }
+                let state: String
+                switch decision {
+                case .active: state = "active"
+                case .inactive: state = "inactive"
+                case .rejected: state = "rejected"
+                }
+                let identity = "placement:\(effect.layerID):\(effect.effectIndex):\(effect.descriptorID):\(state)"
+                typedUniformPublicationLock.lock()
+                let inserted = typedUniformPublicationIdentities.insert(identity).inserted
+                typedUniformPublicationLock.unlock()
+                if inserted {
+                    NSLog("MWX placement effect activation: layer=%d effect=%d descriptor=%@ decision=%@",
+                          effect.layerID, effect.effectIndex, effect.descriptorID, state)
+                }
+            }
+        }
+#endif
+        for stage in capability.stages.reversed() {
+            let effect = stage.product.graph.effects[0].key
+            if stage.supportsEffectEntryPassthrough,
+               case .inactive? = decisions[effect] { continue }
+            guard let tail = capability.placementTails[effect] else { return nil }
+            let otherBackgroundIsActive = capability.sceneBackgroundRequirement?.consumers.contains {
+                if $0.key == tail { return false }
+                if case .inactive? = decisions[$0.key.effect] { return false }
+                return true
+            } == true
+            return otherBackgroundIsActive ? nil : tail
+        }
+        return nil
+    }
+
     /// A stage that may bypass this frame (inactive/rejected activation or a
     /// visual-failure plan) can discard the split's frame state; keep the
     /// seed copy on that frame so the committed history survives.

@@ -272,7 +272,6 @@ final class SceneResolvedMaterialGraphExecutor {
             executionFrame = frame
         case let (requirement?, resource?):
             guard requirement.layerID == capability.layerID,
-                  requirement.effect.layerID == capability.layerID,
                   let replacement = frame.overlayingSceneBackground(
                       consumerLayerID: requirement.layerID,
                       resource: resource
@@ -357,6 +356,9 @@ final class SceneResolvedMaterialGraphExecutor {
         var terminalMaterialReplay: SceneResolvedMaterialPassEncoder.PreparedPass?
         var terminalStageIndex: Int?
         var placementTailEffect: Graph.EffectKey?
+        let placementTail = terminalReplayTarget.flatMap { _ in
+            activePlacementTail(capability: capability, frameInputs: frameInputs)
+        }
         let allowsHistorySplit = historySplitAllowed(capability: capability, frameInputs: frameInputs)
 
         stageLoop: for index in capability.stages.indices {
@@ -462,7 +464,7 @@ final class SceneResolvedMaterialGraphExecutor {
                 frame: executionFrame,
                 frameInputs: frameInputs,
                 terminalReplayTarget: capability.supportsTerminalMaterialReplay
-                    && (capability.placementTail.map { $0.effect == effect } ?? true)
+                    && (capability.placementTails.isEmpty || placementTail?.effect == effect)
                     ? terminalReplayTarget : nil,
                 terminalReplayBlendMode: terminalReplayBlendMode,
                 terminalReplayIsOptional: terminalReplayIsOptional,

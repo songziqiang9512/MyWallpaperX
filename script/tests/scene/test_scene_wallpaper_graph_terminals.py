@@ -26,6 +26,7 @@ DEBUG_ARGUMENTS_RUNNER_SOURCE = (
 
 from script.scene import scene_wallpaper_benchmark as benchmark
 from script.scene import scene_preview_visual_evidence as visual
+from script.scene.scene_wallpaper_effect_expectations import authored_deactivated_activation_identities
 from script.assets import generate_scene_full_matrix as matrix_generator
 from script.tests.support.scene_wallpaper_graph_output_test_support import (
     assert_named_graph_output_publication_has_one_terminal_owner,
@@ -54,6 +55,16 @@ from script.tests.support.scene_wallpaper_benchmark_test_support import (
 
 
 class SceneWallpaperGraphTerminalsTests(unittest.TestCase):
+    def test_placement_activation_excludes_only_effects_that_stayed_inactive(self) -> None:
+        log = "\n".join((
+            "MWX placement effect activation: layer=68 effect=1 descriptor=own%231 decision=inactive",
+            "MWX placement effect activation: layer=68 effect=2 descriptor=own%232 decision=inactive",
+            "MWX placement effect activation: layer=68 effect=2 descriptor=own%232 decision=active",
+            "MWX placement effect activation: layer=68 effect=3 descriptor=own%233 decision=inactive",
+            "MWX placement effect activation: layer=68 effect=3 descriptor=own%233 decision=rejected",
+        ))
+        self.assertEqual(authored_deactivated_activation_identities(log), {(68, 1, "own#1")})
+
     def test_resolved_material_graph_execution_gate_accepts_conserved_evidence(
         self,
     ) -> None:
