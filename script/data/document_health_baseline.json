@@ -158,7 +158,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
-      "bytes": 90135
+      "bytes": 90047
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 513,
@@ -166,7 +166,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 441083
+      "bytes": 442247
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -198,7 +198,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 61,
-      "bytes": 10053
+      "bytes": 9959
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -633,15 +633,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "3be85a6cfcbdcbc7f2fca656627b3c56714f0fc001fbe30b82ef6f9bd3b8969c",
-      "after": "07a107e889573f5d0ca23c4d0f5181b94ddd4b02f76af4581d087e0647d1b79d",
-      "owner": "Scene particles",
-      "reason": "记录算子下标分派的单一数据流与可执行验收。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#prewarm-work"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/technology-stack-boundaries.md",
       "before": "4fd92b65402ed26636527b70650e3f3c57a10ff06d217520e3b0be3e4db8bb1b",
       "after": "5e48e8654d4f4f377c9d15b7bdc81572048fdbec63a4f7c562368c04b40f22fb",
@@ -661,11 +652,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "880fc38417652d84f7da5a4ad17d7ea1138a2e3e2a6ebf8b0183e0ec6e083b42",
-      "after": "d1d0378de44502a0bf32578b792f161e94fa2aefdc5e9489606074966a408640",
+      "before": "d1d0378de44502a0bf32578b792f161e94fa2aefdc5e9489606074966a408640",
+      "after": "215440ad44397edf2f47a6a9167031265d9fa55bf48199d77b669fc7fd80bd1b",
       "owner": "Scene particles",
-      "reason": "收录同作者画幅下节律与深度对照，更新待修边界。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#particle-cadence-depth-292"
+      "reason": "记录普通加色 Sprite 的画布私有写入规则及实际输出。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#canvas-additive-sprite-depth"
     },
     {
       "section": "bodies",
@@ -756,15 +747,6 @@
       "owner": "Scene format",
       "reason": "补大纹理作者原包的出画验证。",
       "decision": "docs/scene/capabilities/scene-format-and-render-graph.md#author-large-texture-admission"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "6c2cfb28f826d1e2d6a59bfdb84d4fb8cb830054f77cda63c02478f3f2e78bac",
-      "after": "6fa30f296f1c07c845f8c927b7bd421b44efdf3530d20d7f448b474417d783ae",
-      "owner": "Scene particles",
-      "reason": "收录同作者画幅下节律与深度对照，更新待修边界。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#implementation-gaps"
     }
   ]
 }
