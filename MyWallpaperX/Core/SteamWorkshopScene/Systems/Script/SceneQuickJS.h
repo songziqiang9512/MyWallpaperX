@@ -6,6 +6,7 @@
 
 // Authored and dynamic records share the domain's stable slot catalog.
 #define MWX_SCENE_QUICKJS_MAX_LAYERS 4096
+#define MWX_SCENE_QUICKJS_MAX_LAYER_ASSET_PATH 1024
 
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_configure_puppet_animation(
     MWXSceneQuickJSOwner *owner, int64_t layer_id, uint32_t authored_index,

@@ -75,7 +75,11 @@ struct SceneRenderDescriptor {
         var authoredDependencies: [Dependency] = []
         var isImageRenderable: Bool { ["image", "solid"].contains(contentKind) }
     }
-    struct ModelMaterialLink { let modelPath: String; let materialPath: String? }
+    struct ModelMaterialLink {
+        let modelPath: String
+        let materialPath: String?
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
+    }
     struct MaterialPass {
         let materialPath: String
         let texturePaths: [String]

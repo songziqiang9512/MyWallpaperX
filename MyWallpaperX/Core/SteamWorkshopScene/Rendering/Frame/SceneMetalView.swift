@@ -477,7 +477,8 @@ class SceneMetalView: NSView {
 #endif
 
         dynamicImageTextures = SceneDynamicImageTextureProvider(
-            resources: preparedBaseImages.dynamicImageResources
+            resources: preparedBaseImages.dynamicImageResources,
+            proceduralSolidTexture: solidLayerTexture
         )
 #if DEBUG
         report.append(contentsOf: textLoadMessages)

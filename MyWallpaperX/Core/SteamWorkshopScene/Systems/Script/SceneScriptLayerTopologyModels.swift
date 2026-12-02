@@ -13,7 +13,7 @@ nonisolated struct SceneScriptLayerTopologySnapshot: Sendable {
 }
 
 nonisolated struct SceneScriptPreparedResourceLayerTemplate: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case image, composition }
+    enum Kind: String, Sendable { case image, solid, composition }
     let modelPath: String
     let renderSizeWH: [Float]
     var autosize: Bool = false

@@ -21,6 +21,7 @@ TOPOLOGY = SCENE / "Systems/Script/SceneScriptLayerTopologyModels.swift"
 IDENTITY = SCENE / "Resources/Assets/SceneModelResourceIdentity.swift"
 STATE = SCENE / "Runtime/Frame/SceneMaterialRenderState.swift"
 STATE_COMPILER = SCENE / "Compilation/Material/SceneMaterialRenderState+Compilation.swift"
+QUICKJS_HEADER = SCENE / "Systems/Script/SceneQuickJS.h"
 FIXTURE = ROOT / "script/tests/fixtures/ScenePreparedScriptResourceCatalogHarness.swift"
 
 
@@ -46,7 +47,11 @@ class ScenePreparedScriptResourceCatalogTests(unittest.TestCase):
         # Compile the complete real join method and real value carriers. The
         # remainder of frame schema, resource preparation and profile compilation
         # have independent owners/gates; they are deliberately outside this cut.
+        path_limit = re.search(r"^#define MWX_SCENE_QUICKJS_MAX_LAYER_ASSET_PATH (\d+)$",
+                               QUICKJS_HEADER.read_text(), re.MULTILINE)
+        self.assertIsNotNone(path_limit)
         production = "import Foundation\n" + "\n".join([
+            f"let MWX_SCENE_QUICKJS_MAX_LAYER_ASSET_PATH = {path_limit[1]}",
             "enum SceneDesktopWallpaperLaunchFrameSchema {\n"
             + swift_declaration(SCHEMA.read_text(), "    static func preparedResourceCatalog(")
             + "\n}",
@@ -75,6 +80,7 @@ class ScenePreparedScriptResourceCatalogTests(unittest.TestCase):
             "models/lowered.json", "models/autosize.json", "models/puppet.json",
             "models/composition.json", "models/video.json", "models/video-autosize.json",
             "models/video-source.json", "models/normal-depth.json",
+            "models/plain-fill.json", "models/alias-fill.json",
         })
         self.assertEqual(set(result["profiles"]), {
             "models/plain.json", "models/lit.json", "models/autosize.json", "models/puppet.json",
@@ -97,6 +103,9 @@ class ScenePreparedScriptResourceCatalogTests(unittest.TestCase):
         self.assertEqual(templates["models/full-source.json"]["modelPath"], "MODELS\\FULL-SOURCE.JSON")
         self.assertEqual(result["unprovedSourceTemplates"], [])
         self.assertTrue(result["normalDepthInherited"])
+        self.assertTrue(result["solidStateInherited"])
+        self.assertTrue(result["solidAliasRequiresScript"])
+        self.assertEqual(templates["models/alias-fill.json"]["kind"], "solid")
         for name, passed in result["rejected"].items():
             with self.subTest(rejected=name):
                 self.assertTrue(passed)
@@ -126,6 +135,10 @@ class ScenePreparedScriptResourceCatalogTests(unittest.TestCase):
         self.assertEqual(composition["kind"], "composition")
         self.assertEqual(composition["renderSizeWH"], [1, 1])
         self.assertIsNone(composition["puppetMeshPath"])
+        self.assertEqual(templates["models/plain-fill.json"], {
+            "modelPath": "Models/Plain-Fill.json", "kind": "solid", "autosize": False,
+            "renderSizeWH": [1, 1], "defaultRenderSizeWH": [1, 1], "puppetMeshPath": None,
+        })
         self.assertEqual(result["compositionOnlyProfiles"], [])
         self.assertTrue(result["compositionRequiresOrthographicHeight"])
         self.assertTrue(result["inputProfilesPreserved"])

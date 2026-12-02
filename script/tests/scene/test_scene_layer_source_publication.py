@@ -27,6 +27,8 @@ SWIFT_SOURCES = [
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneImageTextureUploader+Resample.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneFrameTextureRegistry.swift",
     SOURCE_ROOT / "Resources/Providers/SceneDynamicImageTextureProvider.swift",
+    SOURCE_ROOT / "Resources/Textures/SceneSolidLayerTexture.swift",
+    SOURCE_ROOT / "Runtime/Frame/SceneMaterialRenderState.swift",
 ]
 
 
@@ -53,6 +55,8 @@ struct SceneScriptLayerTopologySnapshot {
         let imagePath: String?
         let renderSizeWH: [Float]?
         var puppetMeshPath: String? = nil
+        var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
+        var isImageRenderable: Bool { contentKind == "image" || contentKind == "solid" }
     }
     let topologyRevision: UInt64
     let dynamicLayers: [Layer]
@@ -246,17 +250,21 @@ enum Harness {
             purpose: .premultipliedColor, content: .color(.resolved(.premultipliedAlpha)),
             physicalSize: CGSize(width: 4, height: 4), mappedSize: CGSize(width: 4, height: 4),
             uvTransform: .identity, sampling: .linearClamp)
+        let proceduralSolid = SceneSolidLayerTexture.make(device: device)!
         let imageProvider = SceneDynamicImageTextureProvider(resources: [
             "models/renamed.json": .init(modelPath: "models/renamed.json",
                 product: .image(imageCandidate)),
-            "models/movie.json": .init(modelPath: "models/movie.json", product: .video)])
+            "models/movie.json": .init(modelPath: "models/movie.json", product: .video)
+        ], proceduralSolidTexture: proceduralSolid)
         let imageTopology = SceneScriptLayerTopologySnapshot(topologyRevision: 1, dynamicLayers: [
             .init(id: -2, contentKind: "image", imagePath: "MODELS/RENAMED.JSON", renderSizeWH: [200, 100]),
             .init(id: -3, contentKind: "image", imagePath: "models/missing.json", renderSizeWH: [200, 100]),
             .init(id: -4, contentKind: "text", imagePath: nil, renderSizeWH: [200, 100]),
             .init(id: -5, contentKind: "image", imagePath: "models/renamed.json", renderSizeWH: [200, 100],
                   puppetMeshPath: "models/puppet.mdl"),
-            .init(id: -6, contentKind: "image", imagePath: "models/movie.json", renderSizeWH: [200, 100])])
+            .init(id: -6, contentKind: "image", imagePath: "models/movie.json", renderSizeWH: [200, 100]),
+            .init(id: -7, contentKind: "solid", imagePath: "models/renamed-fill.json", renderSizeWH: [31, 19],
+                  proceduralSolidSource: .neutral)])
         let createdImage = imageProvider.snapshot(topology: imageTopology)
         guard createdImage.layerSources[-2]?.renderSizeWH == [200, 100],
               createdImage.layerSources[-2]?.publication.texture === texture,
@@ -264,14 +272,17 @@ enum Harness {
               createdImage.layerSources[-4] == nil,
               createdImage.layerSources[-5] == nil,
               createdImage.layerSources[-6] == nil,
+              createdImage.layerSources[-7]?.isComplete(layerID: -7, matching: proceduralSolid) == true,
+              createdImage.layerSources[-7]?.renderSizeWH == [31, 19],
               createdImage.videoLayerRenderSizesWH == [-6: [200, 100]],
               createdImage.layerSources[-2]?.isComplete(layerID: -2, matching: texture) == true,
               imageProvider.snapshot(topology: imageTopology).layerSources[-2]?.renderSizeWH == [200, 100]
         else { fatalError("created image publication lost logical geometry or candidate identity") }
         let changedGeometry = imageProvider.snapshot(topology: .init(topologyRevision: 2, dynamicLayers: [
             .init(id: -2, contentKind: "image", imagePath: "models/renamed.json", renderSizeWH: [120, 60])]))
-        guard changedGeometry.layerSources[-2]?.renderSizeWH == [120, 60]
-        else { fatalError("new geometry revision retained stale logical dimensions") }
+        guard changedGeometry.layerSources[-2]?.renderSizeWH == [120, 60],
+              changedGeometry.layerSources[-7] == nil
+        else { fatalError("new topology revision retained stale geometry or retired solid source") }
         print("bounded")
     }
 }

@@ -1066,9 +1066,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d88de3fe96f3f1aed6c6bfb62d0b67620325e41dac989e6d6c5a67d85a5ab4a2",
+        "sourceSHA256": "b81e51b9fb61d6ef4c7ea56580a01f3f78389255ef90926e184770e679217a66",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对图片对齐脚本、图层快照及绘制入口。",
+        "scope": "核对动态固体构造目录、图层拓扑、白纹理发布与绘制。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },

@@ -334,6 +334,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
             renderOrderPolicy: "source-order",
             modelMaterialLinks: modelMaterialLinks(
                 from: assetCatalog,
+                proceduralSolids: imageMaterialFacts.compactMapValues { $0.procedural },
                 directStaticModelMaterialLinks: directStaticModelMaterialLinks
             ),
             materialPasses: try materialPassDescriptors(
@@ -440,6 +441,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
 
     nonisolated private func modelMaterialLinks(
         from assetCatalog: SceneAssetCatalog,
+        proceduralSolids: [String: SceneMaterialRenderState.ProceduralSolidSource],
         directStaticModelMaterialLinks: [
             SceneRenderDescriptor.ModelMaterialLink
         ]
@@ -448,7 +450,8 @@ nonisolated struct SceneRenderDescriptorBuilder {
         return (assetCatalog.models.map { model in
             SceneRenderDescriptor.ModelMaterialLink(
                 modelPath: model.relativePath,
-                materialPath: model.materialPath
+                materialPath: model.materialPath,
+                proceduralSolidSource: proceduralSolids[SceneModelResourceIdentity(model.relativePath).value]
             )
         } + directStaticModelMaterialLinks).filter { link in
             let identity = link.modelPath.replacingOccurrences(of: "\\", with: "/")

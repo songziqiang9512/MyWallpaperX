@@ -11,7 +11,8 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
     /// topology and the material consumer. A texture alone is insufficient.
     static func preparedResourceCatalog(
         descriptor: SceneRenderDescriptor, baseImages: ScenePreparedBaseImageResources,
-        models: [SceneAssetCatalog.ModelAsset], sourceMaterialModelPaths: Set<String>
+        models: [SceneAssetCatalog.ModelAsset], requestedImageModels: Set<String>,
+        retainsModelDefaultAliases: Bool, sourceMaterialModelPaths: Set<String>
     ) -> (templates: [String: SceneScriptPreparedResourceLayerTemplate],
           lightingProfiles: [String: SceneBaseMaterialLightingProfile]) {
         let autosizeByModel = Dictionary(uniqueKeysWithValues: models.map {
@@ -31,6 +32,21 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 imageMaterialRenderState: resource.imageMaterialRenderState,
                 isVideo: { if case .video = resource.product { return true }; return false }())
             profiles[resource.modelPath] = resource.lightingProfile
+        }
+        var solidRequests = Set(requestedImageModels.map { SceneModelResourceIdentity($0).value })
+        if retainsModelDefaultAliases {
+            solidRequests.formUnion(descriptor.layers.lazy.filter { $0.proceduralSolidSource == .neutral }
+                .compactMap { $0.imagePath.map { SceneModelResourceIdentity($0).value } })
+        }
+        if !solidRequests.isEmpty {
+            for link in descriptor.modelMaterialLinks where link.proceduralSolidSource == .neutral {
+                let identity = SceneModelResourceIdentity(link.modelPath).value
+                let key = link.modelPath.lowercased()
+                guard solidRequests.contains(identity), autosizeByModel[key] != true,
+                      link.modelPath.utf8.count <= MWX_SCENE_QUICKJS_MAX_LAYER_ASSET_PATH else { continue }
+                templates[key] = .init(modelPath: link.modelPath, renderSizeWH: [1, 1], kind: .solid,
+                    imageMaterialRenderState: descriptor.preparedImageMaterialStatesByModelPath?[identity])
+            }
         }
         // Empty clones carry no source effects, members, scripts or final texture.
         if (descriptor.camera.orthoHeight ?? 0) > 0 {

@@ -320,6 +320,8 @@ struct SceneImageLayerDrawRequest {
         case ("solid", .file), ("solid", .package),
              ("solid", .provider(.mediaThumbnailCurrent)):
             acceptsCandidate = true
+        case ("solid", .builtIn):
+            acceptsCandidate = layer.proceduralSolidSource == .neutral
         case let ("solid", .provider(.videoAsset(asset, _, epoch))):
             // This candidate remains the exact asset request admitted by the
             // base resolver; video assets never become a layer-source identity.
