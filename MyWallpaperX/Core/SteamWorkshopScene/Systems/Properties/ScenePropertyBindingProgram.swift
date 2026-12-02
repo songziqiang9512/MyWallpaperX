@@ -313,11 +313,14 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
             }
             return .success(.scalar(number))
         }
-        if case .layer(_, .scale) = target,
-           type == .vector3,
-           case let .number(component) = value {
-            guard component.isFinite else { return .failure(.nonFinite) }
-            return .success(.vector3(component, component, component))
+        if type == .vector3, case let .number(component) = value {
+            switch target {
+            case .layer(_, .origin), .layer(_, .scale):
+                guard component.isFinite else { return .failure(.nonFinite) }
+                return .success(.vector3(component, component, component))
+            default:
+                break
+            }
         }
         return convert(value, as: type)
     }
@@ -612,6 +615,7 @@ nonisolated struct ScenePropertyBindingCompiler {
                 )
             ))
             guard isValid else {
+                if case .scriptedLayerTransform = binding.target { continue }
                 switch mapped.target {
                 case .effectConstant:
                     // This defined fallback no longer consumes startup effective values.

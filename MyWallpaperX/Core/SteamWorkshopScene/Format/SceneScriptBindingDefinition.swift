@@ -290,6 +290,7 @@ nonisolated enum SceneScriptBindingIRParser {
                     owner: objectOwner,
                     path: [.key("objects"), .index(objectIndex), .key(key)],
                     isSoundObject: object["sound"] != nil,
+                    isCameraObject: object["camera"] != nil,
                     bindings: &bindings,
                     diagnostics: &diagnostics
                 )
@@ -391,6 +392,7 @@ nonisolated enum SceneScriptBindingIRParser {
         owner: SceneScriptBindingOwner,
         path: [SceneScriptBindingPathComponent],
         isSoundObject: Bool = false,
+        isCameraObject: Bool = false,
         bindings: inout [SceneScriptBindingIR],
         diagnostics: inout [SceneScriptBindingDiagnostic]
     ) {
@@ -418,6 +420,14 @@ nonisolated enum SceneScriptBindingIRParser {
             ] } == true
             && SceneScriptDynamicProviderHostContract
                 .namedSoundVolumeInput(wrapper) != nil
+        let directTransformPropertyOwner: Bool
+        if owner.kind == .object, path.count == 3, !isCameraObject,
+           case let .key(field)? = path.last {
+            directTransformPropertyOwner = SceneScriptDynamicProviderHostContract
+                .namedObjectTransformField(field, wrapper: wrapper) != nil
+        } else {
+            directTransformPropertyOwner = false
+        }
         let directPassPropertyOwner: Bool
         if owner.kind == .pass,
            let property = wrapper["user"] as? String,
@@ -441,7 +451,7 @@ nonisolated enum SceneScriptBindingIRParser {
         }
         if let userValue = wrapper["user"], !(userValue is NSNull),
            !directTextPropertyOwner && !directBooleanVisibilityOwner
-            && !directPassPropertyOwner && !directSoundVolumeOwner {
+            && !directPassPropertyOwner && !directSoundVolumeOwner && !directTransformPropertyOwner {
             diagnostics.append(.init(code: .conflictingSources, targetPath: path))
             return
         }

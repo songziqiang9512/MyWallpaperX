@@ -552,7 +552,7 @@ extension SteamWorkshopService {
             return renderDescriptor.layers.contains {
                 $0.id == layerID && $0.supportsUserPropertyImageSourceModulationConsumer
             }
-        case let .layerScale(layerID):
+        case let .layerScale(layerID), let .scriptedLayerTransform(layerID, _):
             return renderDescriptor.layers.contains { $0.id == layerID }
         case let .cameraPathZoom(layerID):
             return renderDescriptor.camera.default2DInputLayerID == layerID

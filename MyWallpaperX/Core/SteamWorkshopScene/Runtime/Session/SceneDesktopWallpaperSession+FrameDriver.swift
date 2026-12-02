@@ -273,8 +273,9 @@ extension SceneDesktopWallpaperSession {
         let vectorInputTargets = launchContext.propertyVectorScriptProgram.inputTargets
         for (target, committedMutation) in layerMutationSnapshot.authoredLayerValues {
             // A transform callback's previous return also lives in the layer
-            // journal. Its current timeline sample must seed the next callback.
-            if timelineValues[target] != nil, vectorInputTargets.contains(target),
+            // journal. Current timeline and user inputs seed the next callback.
+            if (timelineValues[target] != nil || frameUserValues[target] != nil),
+               vectorInputTargets.contains(target),
                case let .layer(_, field) = target,
                field == .origin || field == .scale || field == .angles { continue }
             commonSceneScriptValues[target] = committedMutation
