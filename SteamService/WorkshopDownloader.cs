@@ -19,7 +19,7 @@ namespace SteamService;
 //   code("public") → manifest → 有界 chunk 并行下载 → 逐 chunk Adler 校验 →
 //   文件内容完整性校验 → stagedComplete terminal。
 // - 路径合同：只写 App 下发的 stagingRoot 之内；绝对路径/逃逸/符号链接拒绝。
-// - 预算：manifest 总字节 ≤8 GiB、文件数 ≤200k；chunk 超时 60s 有界。
+// - 工作预算按实际磁盘余量；单个 chunk 的大小和超时有界。
 // - 进度：downloadProgress 事件 ≤4Hz 合并；总量/已验证字节/阶段分别上报，
 //   压缩字节不混入分母。
 // - 取消：cancelDownload 触发 CTS，写入终止，terminal=cancelled；每
@@ -30,9 +30,6 @@ internal sealed partial class SteamSession
     internal const int MaxActiveDownloadJobs = 2;
     internal const int MaxConcurrentDownloadChunks = 4;
     private const int DownloadWorkersPerJob = 4;
-    private const long MaxStagedBytes = 8L * 1024 * 1024 * 1024;
-    private const long DiskSafetyReserveBytes = 256L * 1024 * 1024;
-    private const int MaxStagedFiles = 200_000;
     /// Steam CDN 实际 chunk ≤1 MiB；这是恶意/异常 manifest 的 OOM 围栏（§3 硬拒绝最小 unsafe unit）。
     private const long MaxChunkBytes = 64L * 1024 * 1024;
     /// Manifest/chunk 各至多 3 次传输尝试，另允许一次 403 鉴权回放。
@@ -183,8 +180,7 @@ internal sealed partial class SteamSession
                 }, cancellation.Token).ConfigureAwait(false);
 
                 var files = manifest.Files ?? throw new InvalidDataException("manifest has no file list.");
-                var admitted = WorkshopManifestValidation.Validate(files,
-                    MaxStagedBytes, MaxStagedFiles, MaxChunkBytes, cancellation.Token);
+                var admitted = WorkshopManifestValidation.Validate(files, MaxChunkBytes, cancellation.Token);
                 var manifestTotalBytes = admitted.Bytes;
                 var totalChunks = admitted.Chunks;
 
@@ -451,11 +447,9 @@ internal sealed partial class SteamSession
 #endif
 
     internal static bool CanReserveDiskBytes(long requiredBytes, long availableBytes, long alreadyReservedBytes) =>
-        requiredBytes >= 0 && requiredBytes <= MaxStagedBytes
-            && availableBytes >= 0 && alreadyReservedBytes >= 0
+        requiredBytes >= 0 && alreadyReservedBytes >= 0
             && alreadyReservedBytes <= availableBytes
-            && requiredBytes <= availableBytes - alreadyReservedBytes
-            && DiskSafetyReserveBytes <= availableBytes - alreadyReservedBytes - requiredBytes;
+            && requiredBytes <= availableBytes - alreadyReservedBytes;
 
     private void FinishDownloadSuccess(ActiveDownload context, object receipt)
     {

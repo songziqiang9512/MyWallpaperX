@@ -43,8 +43,7 @@ import Foundation
         precondition(!publish(3, verified: 60), "duplicate sequence must be ignored")
         precondition(!publish(4, verified: 49), "verified bytes must be monotonic")
         precondition(!publish(4, verified: 101), "verified bytes cannot exceed total")
-        precondition(!publish(4, verified: 1, total: 8 * 1024 * 1024 * 1024 + 1),
-            "total must stay within the per-item admission cap")
+        precondition(!publish(4, verified: 50, total: 120), "total must not change during an attempt")
         precondition(publish(4, verified: 100))
         precondition(store.snapshot(for: "A")?.percent == 100)
 
@@ -70,6 +69,11 @@ import Foundation
         precondition(store.receiveHelperEvent(itemID: "A", jobKey: "job-2", attempt: 2,
             sequence: 1, stage: "preparing", totalBytes: nil, verifiedBytes: nil))
         precondition(store.snapshot(for: "A")?.statusText() == "Fetching file information")
+        let largeTotal: Int64 = 10 * 1024 * 1024 * 1024
+        store.begin(itemID: "large", jobKey: "large-job", attempt: 1)
+        precondition(store.receiveHelperEvent(itemID: "large", jobKey: "large-job", attempt: 1,
+            sequence: 1, stage: "chunks", totalBytes: largeTotal, verifiedBytes: largeTotal / 2))
+        precondition(store.snapshot(for: "large")?.percent == 50)
 
         let countBeforeRemoval = itemAEvents.count
         store.removeObserver(observerA)

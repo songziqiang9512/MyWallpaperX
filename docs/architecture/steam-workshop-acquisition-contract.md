@@ -58,7 +58,7 @@ Swift JobStore 决定排队、去重、attempt 与取消，helper 仅执行活�
 
 App 分配私有 staging 根，helper 只在其受控直接子目录创建/恢复租约。顺序为 `allocated → App 校验并原子持久化 → exact acknowledge → 创建/写内容`；path、manifest、device、inode、birth seconds/nanoseconds 及账号/job identity 必须一致。错误、迟到、重复 ack 或 30 秒超时不解除写门。显式 retry 重新核对持久 lease；失配先持久清空 recovery 再 fresh start，不对同名 replacement 操作。
 
-manifest 在写盘前整体校验路径、大小/文件数/chunk 预算、覆盖与 checksum；拒绝绝对路径、逃逸链接、多硬链接、大小写/Unicode 冲突及非普通文件。helper 当前每 job 上限 8 GiB/200,000 文件，并保有界 chunk、路径、重试及磁盘余量；App 复制另由现有串行 copy-capacity/reservation owner 计入旧内容、staging、在途发布及其他作业，不以独立 free-space 快照超卖。准入按真实剩余空间及在途预约，不设库/staging累计容量上限，也不为开始下载或复制反复遍历既有内容。写入与清理沿目录描述符、nofollow、完整创建身份复核；只清原 lease，不枚举删除未知兄弟目录。pathname unlink 不升级为对同用户任意时序替换的绝对原子保证。
+manifest 在写盘前校验路径、范围、连续覆盖与 checksum。路径冲突、逃逸和非普通内容类型沿原保护，单 chunk 仍有直接对应网络和解压缓冲的上界。整件作品按实际 manifest 计算可表示的 byte 和 chunk 总数，不设作品总字节、文件数或聚合路径长度的固定上限。helper 按当前卷余量和其他在写任务的真实剩余预约接纳；App 串行复制，由独占 copy owner 用已核实收据字节与目标卷余量预检，不为未完成的其他下载预扣一个虚构的作品大小。两阶段可并行，其他写入在预检后耗尽余量时按实际 I/O 失败收口，保留 staging 和旧版本供重试。写入与清理沿目录描述符、nofollow、完整创建身份复核；只清原 lease，不枚举删除未知兄弟目录。pathname unlink 不升级为对同用户任意时序替换的绝对原子保证。
 
 CDN 候选与 token 只属于当前账号 lease 的单个作业。manifest/chunk 使用原有有界循环、节点切换和同节点 403 鉴权回放，鉴权重试不冒充内容节点切换，刷新不重置暂态预算；永久拒绝、完整性失败不盲重试。typed 错误保阶段/HTTP 类别与有限尝试上下文，不泄露 token、完整 URL 或原始异常。具体实现与预算见 [WorkshopDownloader](../../SteamService/WorkshopDownloader.cs)、[WorkshopCdnTransfer](../../SteamService/WorkshopCdnTransfer.cs)、[WorkshopStagingLease](../../SteamService/WorkshopStagingLease.cs)。
 

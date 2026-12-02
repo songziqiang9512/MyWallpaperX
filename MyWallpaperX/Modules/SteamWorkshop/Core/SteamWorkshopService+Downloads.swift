@@ -89,7 +89,7 @@ extension SteamWorkshopService {
     /// 的 FIFO 推活），否则重启恢复的 queued 任务会永久堵死新下载。
     private var isDownloadWorkflowBusy: Bool {
         activeDownloadTasks.count >= maximumConcurrentDownloads
-            || !reservedLibraryCopyBytesByJobKey.isEmpty
+            || libraryCopyJobKey != nil
     }
 
     func startDownloadRequest(_ request: SteamWorkshopPendingDownloadRequest) {
@@ -255,7 +255,7 @@ extension SteamWorkshopService {
                 self.steamServiceClient.removeEventObserver(observer)
                 self.activeDownloadTasks[key] = nil
                 self.cancellationFeedbackByDownloadJobKey.removeValue(forKey: key)
-                self.reservedLibraryCopyBytesByJobKey[key] = nil
+                if self.libraryCopyJobKey == key { self.libraryCopyJobKey = nil }
                 if self.activeDownloadJobKeysByItemID[request.id] == key {
                     self.activeDownloadJobKeysByItemID[request.id] = nil
                     self.activeDownloadItemIDs.remove(request.id)
@@ -340,25 +340,20 @@ extension SteamWorkshopService {
                     throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "Couldn’t save the download receipt. Nothing was imported."))
                 }
                 self.downloadProgressStore.markSaving(itemID: request.id, jobKey: key)
-                try await self.claimLibraryCopyCapacity(jobKey: key)
+                try await self.claimLibraryCopy(jobKey: key)
                 try checkCurrent()
                 let library = self.steamDownloadLibraryRootURL
-                let capacity = Task.detached(priority: .utility) {
-                    (
-                        available: try SteamWorkshopLibraryTransaction.availableDiskBytes(at: library),
-                        sharesStagingVolume: try SteamWorkshopLibraryTransaction.areOnSameFileSystem(library, staging)
-                    )
-                }
-                let capacitySnapshot = try await capacity.value
-                try checkCurrent()
-                try self.reserveLibraryCopyCapacity(
-                    required: Int64(receipt.verifiedBytes),
-                    available: capacitySnapshot.available,
-                    sharesStagingVolume: capacitySnapshot.sharesStagingVolume,
-                    jobKey: key
-                )
                 let preparation = Task.detached(priority: .utility) {
-                    try SteamWorkshopLibraryTransaction.prepare(receipt: receipt, attempt: job.attempt, libraryRoot: library)
+                    try Task.checkCancellation()
+                    let available = try SteamWorkshopLibraryTransaction.availableDiskBytes(at: library)
+                    guard SteamWorkshopLibraryTransaction.hasDiskSpaceForCopy(
+                        required: Int64(receipt.verifiedBytes), available: available
+                    ) else {
+                        throw SteamWorkshopLibraryTransaction.Failure(
+                            message: String(localized: "Not enough disk space. The download staging data has been kept; free up space and try again.")
+                        )
+                    }
+                    return try SteamWorkshopLibraryTransaction.prepare(receipt: receipt, attempt: job.attempt, libraryRoot: library)
                 }
                 let commit = try await withTaskCancellationHandler {
                     try await preparation.value
@@ -570,41 +565,12 @@ extension SteamWorkshopService {
         return true
     }
 
-    func reserveLibraryCopyCapacity(
-        required: Int64,
-        available: Int64,
-        sharesStagingVolume: Bool,
-        jobKey: String
-    ) throws {
-        var reserved = reservedLibraryCopyBytesByJobKey
-            .filter { $0.key != jobKey }
-            .values.reduce(Int64(0), +)
-        if sharesStagingVolume {
-            let helperJobs = activeDownloadTasks.keys.filter {
-                $0 != jobKey && reservedLibraryCopyBytesByJobKey[$0] == nil
-            }.count
-            reserved += Int64(helperJobs) * Int64(SteamWorkshopLibraryTransaction.maxBytes)
-        }
-        guard SteamWorkshopLibraryTransaction.canReserveDiskBytes(
-            required: required,
-            available: available,
-            alreadyReserved: reserved
-        ) else {
-            throw SteamWorkshopLibraryTransaction.Failure(
-                message: String(localized: "Not enough disk space. The download staging data has been kept; free up space and try again.")
-            )
-        }
-        reservedLibraryCopyBytesByJobKey[jobKey] = required
-    }
-
-    func claimLibraryCopyCapacity(jobKey: String) async throws {
-        // Copying a version changes the observed free-space value. Serialize
-        // copies so an earlier reservation is never subtracted a second time
-        // after its bytes have already reached disk.
-        while reservedLibraryCopyBytesByJobKey.keys.contains(where: { $0 != jobKey }) {
+    private func claimLibraryCopy(jobKey: String) async throws {
+        // Each copy measures the volume after the preceding copy has finished writing.
+        while libraryCopyJobKey != nil {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
-        reservedLibraryCopyBytesByJobKey[jobKey] = 0
+        libraryCopyJobKey = jobKey
     }
 
     private func downloadFailureMessage(_ error: Error) -> String {
@@ -720,7 +686,7 @@ extension SteamWorkshopService {
     }
 
     func processNextQueuedDownloadIfPossible() {
-        guard reservedLibraryCopyBytesByJobKey.isEmpty else { return }
+        guard libraryCopyJobKey == nil else { return }
 
         // 恢复任务只按当前在线账号出队。无账号时保持队列原样，不制造匿名任务。
         // 用户暂停中的任务不参与自动出队（resumeDownload 显式接管）。

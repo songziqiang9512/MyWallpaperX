@@ -18,7 +18,7 @@
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
-      "bytes": 18923
+      "bytes": 19029
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -390,15 +390,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "0dd1289dc1cc82dd811bf392df9360b12ff095217bdab25742c7df9b83a4437f",
-      "after": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
-      "owner": "Steam Workshop acquisition",
-      "reason": "区分下载发布和播放识别，沿现有事务保留不能解析的作品。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/system-audio-spectrum-design.md",
       "before": "813d81425506a46e9a87619cb6d80fb420999b8a17da83ad09aff0ed1f1f28ba",
       "after": "b11b599db8bb18ae11fef06a649fa794979b399e180ef65849689030c1ae4bf9",
@@ -756,6 +747,15 @@
       "owner": "repository governance",
       "reason": "登记 label-only 槽 0 albedo 的有界兼容例外。",
       "decision": "docs/scene/development/development-workflow.md#compatibility-exceptions"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
+      "after": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
+      "owner": "Steam Workshop acquisition",
+      "reason": "移除静态作品容量门槛，保留实测磁盘余量和现有两个阶段的职责。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
     }
   ]
 }

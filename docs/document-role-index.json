@@ -158,9 +158,9 @@
       "lastReviewed": "2026-12-02",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "25d19303130a4329dbbf83b1bd1ed083d3166832e1431f027c77cf7b75f81ba8",
+        "sourceSHA256": "5d615b6a6dcd616f9756f610cb8126ce76d3cb430394409c2a5bd799ee30c65f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核下载与播放的准入边界、原事务、已保存目录分类及消费。",
+        "scope": "核作品容量、实际磁盘和事务失败。",
         "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
       }
     },

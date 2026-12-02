@@ -274,7 +274,7 @@ final class Transport: SteamServiceTransporting {
     var activeDownloadJobKeysByItemID: [String: String] = [:]
     var activeDownloadTasks: [String: Task<Void, Never>] = [:]
     var cancellationFeedbackByDownloadJobKey: [String: Bool] = [:]
-    var reservedLibraryCopyBytesByJobKey: [String: Int64] = [:]
+    var libraryCopyJobKey: String?
     var statusMessage = ""; var downloadError: String?
     var isAuthenticating = false; var isLoginSheetPresented = false
     enum Phase { case credentials, awaitingGuardCode }; var authPhase = Phase.credentials
@@ -396,7 +396,7 @@ final class Transport: SteamServiceTransporting {
             }
             let retainedInvalidBytes = try Data(contentsOf: invalidPointer)
             precondition(rejectedIncompleteIndex && retainedInvalidBytes == invalidBytes)
-            precondition(service.reservedLibraryCopyBytesByJobKey.isEmpty && service.reloads == 0)
+            precondition(service.libraryCopyJobKey == nil && service.reloads == 0)
             await service.steamServiceClient.stop(shutdownTimeout: 0)
             print("EXECUTION PASS: \(mode)")
             return
@@ -750,13 +750,13 @@ final class Transport: SteamServiceTransporting {
             }
             transport.startErrorCode = nil
             if mode == "busy-retry" {
-                service.reservedLibraryCopyBytesByJobKey["fixture-other"] = 0
+                service.libraryCopyJobKey = "fixture-other"
                 service.downloadWorkshopItem(id: "123456", pageTitle: "test")
                 let queued = service.downloadJobStore.job(id: failure.id)!
                 precondition(queued.state == .queued && queued.attempt == 1 && queued.stagingPath == failure.stagingPath)
                 precondition(service.downloadJobStore.jobs.count == 1
                     && transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
-                service.reservedLibraryCopyBytesByJobKey.removeAll()
+                service.libraryCopyJobKey = nil
             }
             service.downloadWorkshopItem(id: "123456", pageTitle: "test")
             while !service.activeDownloadTasks.isEmpty { await Task.yield() }
