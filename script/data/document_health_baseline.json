@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11111
+      "bytes": 10812
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 63,
-      "bytes": 10325
+      "lines": 65,
+      "bytes": 11088
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -727,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "d33b38920ce350ad02af8e2966336c3e8d136411873acf1041080229ee31a8fc",
-      "after": "311ad5a2e345017092daa48dfeee53514b814a78c0abbbe7260238d523b684eb",
-      "owner": "Scene inspector presentation calibration",
-      "reason": "补证主窗内实际详情打开与实呈记录，指明交错状态回执范围。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "0cae22da28621d6ce1357176cc6099ab694f385adcf83222b8df1a240e6978e6",
       "after": "e55ab641911d6aa55b4f073a9ea1f3fa00947bf9e5d0c0ad9a9994de46eba886",
@@ -778,6 +769,15 @@
       "owner": "Scene HDR Bloom and wallpaper quality owners",
       "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "698e23930fb0cdc7b9333aba4b78ac03a2ae9ff20618cfea479f28ac7007c6ba",
+      "after": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
+      "owner": "Scene authored component drag",
+      "reason": "记录已复现的作品位置复位断点和实际播放超时，回收修复后开放行。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#author-drag-reset"
     }
   ]
 }
