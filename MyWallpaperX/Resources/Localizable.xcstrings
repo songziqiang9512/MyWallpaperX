@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%@ Support QR Code": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Support QR Code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 赞助二维码"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-код для поддержки через %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code für Unterstützung per %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code QR de soutien via %@"
+          }
+        }
+      }
+    },
     "%@:": {
       "localizations": {
         "en": {
@@ -2533,6 +2567,40 @@
         }
       }
     },
+    "A native wallpaper manager for macOS that plays Video, Web, and Scene wallpapers.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A native wallpaper manager for macOS that plays Video, Web, and Scene wallpapers."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为 macOS 打造的原生壁纸管理应用，支持视频、网页和 Scene 壁纸。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нативный менеджер обоев для macOS с поддержкой видео, веб-обоев и сцен."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein nativer Wallpaper-Manager für macOS für Video-, Web- und Scene-Wallpaper."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un gestionnaire de fonds d’écran natif pour macOS prenant en charge les vidéos, les pages web et les scènes."
+          }
+        }
+      }
+    },
     "A sample from the previous version is playing. Stop playback before updating.": {
       "localizations": {
         "en": {
@@ -2665,6 +2733,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Œuvres IA"
+          }
+        }
+      }
+    },
+    "Alipay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alipay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付宝"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alipay"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alipay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alipay"
           }
         }
       }
@@ -6709,6 +6811,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cache"
+          }
+        }
+      }
+    },
+    "Check Now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即检查"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить сейчас"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt prüfen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier maintenant"
           }
         }
       }
@@ -15071,6 +15207,40 @@
         }
       }
     },
+    "Join QQ Group": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join QQ Group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加群反馈"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Группа QQ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ-Gruppe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groupe QQ"
+          }
+        }
+      }
+    },
     "Low": {
       "localizations": {
         "de": {
@@ -15101,6 +15271,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "低"
+          }
+        }
+      }
+    },
+    "Open QQ and search for group %@.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open QQ and search for group %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请打开 QQ，搜索群号 %@ 后申请加入。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте QQ и найдите группу %@."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne QQ und suche nach der Gruppe %@."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez QQ et recherchez le groupe %@."
+          }
+        }
+      }
+    },
+    "QQ Feedback Group": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ Feedback Group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ 反馈群"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Группа обратной связи в QQ"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ-Gruppe für Feedback"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groupe QQ de retours"
+          }
+        }
+      }
+    },
+    "QQ Group Number Copied": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ Group Number Copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 QQ 群号"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Номер группы QQ скопирован"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QQ-Gruppennummer kopiert"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Numéro de groupe QQ copié"
           }
         }
       }
@@ -38891,40 +39163,6 @@
         }
       }
     },
-    "Simple by intention, pure by design.\nA native wallpaper manager built for macOS.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simple by intention, pure by design.\nA native wallpaper manager built for macOS."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "初心至简，保持纯粹。\n为MacOS设计的原生壁纸管理应用。"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Простота по замыслу, чистота по дизайну.\nНативный менеджер обоев для macOS."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Einfach aus Absicht, pur im Design.\nEin nativer Wallpaper-Manager für macOS."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Simple par intention, pur par conception.\nUn gestionnaire de fonds d’écran natif pour macOS."
-          }
-        }
-      }
-    },
     "Single loop; click to switch to sequential playback": {
       "localizations": {
         "en": {
@@ -41101,6 +41339,74 @@
         }
       }
     },
+    "Support Development": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support Development"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "赞助支持"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поддержать"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterstützen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soutenir le projet"
+          }
+        }
+      }
+    },
+    "Support images are unavailable.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support images are unavailable."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "赞助图片暂不可用。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изображения для поддержки недоступны."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Bilder zur Unterstützung sind nicht verfügbar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les images de soutien sont indisponibles."
+          }
+        }
+      }
+    },
     "Suspicious Safari Baseline": {
       "localizations": {
         "en": {
@@ -41913,6 +42219,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "纹理分辨率"
+          }
+        }
+      }
+    },
+    "Thank you for supporting MyWallpaperX. Your support helps me keep developing and maintaining it. Supporters who wish to be named will be credited in the app.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thank you for supporting MyWallpaperX. Your support helps me keep developing and maintaining it. Supporters who wish to be named will be credited in the app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "感谢你支持 MyWallpaperX。你的支持让我能继续开发和维护这个项目。愿意留名的支持者将在 App 内获得署名致谢。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спасибо за поддержку MyWallpaperX. Она помогает мне развивать и поддерживать проект. Имена тех, кто захочет, будут указаны в приложении."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danke, dass du MyWallpaperX unterstützt. Deine Unterstützung hilft mir, die App weiterzuentwickeln und zu pflegen. Wer genannt werden möchte, wird in der App gewürdigt."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merci de soutenir MyWallpaperX. Votre soutien me permet de continuer à développer et à maintenir le projet. Les personnes qui le souhaitent seront remerciées dans l’app."
           }
         }
       }
@@ -54219,6 +54559,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Risque lié aux médias WebM"
+          }
+        }
+      }
+    },
+    "WeChat Pay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat Pay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信支付"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat Pay"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat Pay"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat Pay"
           }
         }
       }
