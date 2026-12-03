@@ -48,6 +48,13 @@ struct SceneRenderDescriptor: Codable {
         var parallaxDepthXY: [Float]? = nil
         var disablesParallaxPropagation = false
         var utilityLayer: Bool? = nil
+        var effects: [String] { [] }
+        var effectFiles: [String] { [] }
+        var dependencyLayerIDs: [Int] { [] }
+        var authoredDependencies: [Int] { [] }
+        struct ParticleTimeline { enum Field { case size }; let field: Field }
+        var particleTimelines: [ParticleTimeline] { [] }
+        var particleTimelineDiagnostics: [String] { [] }
         var hasPerspectiveGeometryConsumer: Bool { false }
         var hasFramebufferMaterialSource: Bool { false }
         var cameraPath: CameraPath? = nil

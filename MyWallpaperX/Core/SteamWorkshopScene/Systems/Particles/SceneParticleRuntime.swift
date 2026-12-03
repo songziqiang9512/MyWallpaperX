@@ -196,6 +196,7 @@ final class SceneParticleRuntime {
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
         colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
+        automaticColors: [Int: SceneParticleAutomaticColor] = [:],
         staticWorldSpaceFrames: [Int: SceneParticleWorldSpaceFrame]? = nil,
         staticWorldSpaceChains: [Int: Set<Int>]? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
@@ -416,6 +417,7 @@ final class SceneParticleRuntime {
                 path: path,
                 hasChildSystems: retainedChildRuntime != nil,
                 colorMipSelection: layer.parentID == nil ? colorMipSelection : nil,
+                automaticColor: layer.parentID == nil ? automaticColors[layer.id] : nil,
                 layerImageMap: layerImageMap,
                 worldSpaceFrame: worldSpaceFrame,
                 rootWorldTranslation: translation?.plan,
@@ -806,6 +808,19 @@ final class SceneParticleRuntime {
 #endif
     }
 
+    func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !updates.isEmpty else { return false }
+        var changed = false
+        for index in layers.indices {
+            let layerID = layers[index].layerID
+            guard let color = updates[layerID],
+                  layers[index].rootRender?.replaceAutomaticColor(color) == true else { continue }
+            recordOrdinaryColor(color.ordinaryTextureUse, layerID: layerID)
+            changed = true
+        }
+        return changed
+    }
+
     func teardown() {
         retire(layerIDs: Set(activeLayerIDs))
         layers.removeAll(keepingCapacity: false)
@@ -835,6 +850,7 @@ final class SceneParticleRuntime {
         asset: SceneParticleAsset, plans: [SceneParticleRendererPlan],
         layer: SceneRenderDescriptor.Layer, path: String, hasChildSystems: Bool,
         colorMipSelection: SceneOrdinaryImageMipSelection?,
+        automaticColor: SceneParticleAutomaticColor?,
         layerImageMap: SceneParticleLayerImageEmissionMap?,
         worldSpaceFrame: SceneParticleWorldSpaceFrame?,
         rootWorldTranslation: SceneParticleRootWorldTranslationPlan?,
@@ -852,7 +868,7 @@ final class SceneParticleRuntime {
             plans: plans, asset: asset, rootUsesWorldSpace: asset.definition.flags.isWorldSpace,
             textureLoader: textureLoader,
             builtInTextureRegistry: builtInTextureRegistry, device: device,
-            colorMipSelection: colorMipSelection
+            colorMipSelection: colorMipSelection, automaticColor: automaticColor
         ) { _, reason in
 #if DEBUG
             let kind: SceneParticleRuntimeDiagnosticKind
@@ -865,8 +881,7 @@ final class SceneParticleRuntime {
         }
         guard !prepared.isEmpty else { return nil }
         if let binding = prepared.first?.ordinaryTextureUse {
-            if binding.baseMip > 0 { reducedColorMipLayerIDs.insert(layer.id) }
-            else { retainedColorMipLayerIDs.insert(layer.id) }
+            recordOrdinaryColor(binding, layerID: layer.id)
         }
         let sceneIsOrthographic = descriptor.camera.authoredOrthographicProjectionActive == true
         if !hasChildSystems, layer.parentID == nil, let state = asset.pipelineState,
@@ -923,6 +938,16 @@ final class SceneParticleRuntime {
                 )
             }
         )
+    }
+
+    private func recordOrdinaryColor(_ binding: SceneTextureUse.Binding, layerID: Int) {
+        if binding.baseMip > 0 {
+            retainedColorMipLayerIDs.remove(layerID)
+            reducedColorMipLayerIDs.insert(layerID)
+        } else {
+            reducedColorMipLayerIDs.remove(layerID)
+            retainedColorMipLayerIDs.insert(layerID)
+        }
     }
 
     private var collisionBoundsExtent: SIMD2<Float>? {

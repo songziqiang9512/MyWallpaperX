@@ -44,6 +44,7 @@ final class SceneParticlePlaybackState {
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
         colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
+        automaticColors: [Int: SceneParticleAutomaticColor] = [:],
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
         initialDynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
         initialPlayback: [Int: SceneParticlePlaybackSnapshot] = [:],
@@ -64,6 +65,7 @@ final class SceneParticlePlaybackState {
             textureLoader: textureLoader,
             layerImage: layerImage,
             colorMipSelection: colorMipSelection,
+            automaticColors: automaticColors,
             staticWorldSpaceFrames: descriptor.staticParticleWorldSpaceFrames,
             preparedParticleVisibilityLayerIDs:
                 preparedParticleVisibilityLayerIDs,
@@ -86,6 +88,12 @@ final class SceneParticlePlaybackState {
 #if DEBUG
         stickyBatchLayerIDs.formUnion(self.batches.map(\.layerID))
 #endif
+    }
+
+    func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !didTeardown, runtime.replaceAutomaticColors(updates) else { return false }
+        _ = batches.replaceAutomaticColors(updates)
+        return true
     }
 
     func playbackLiveCount(charging: (UInt64) throws -> Void) throws -> Int {

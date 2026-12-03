@@ -232,6 +232,7 @@ extension SceneDesktopWallpaperSession {
             for: assetVideoSources, context: launchContext
         )
         let screensByID = Dictionary(uniqueKeysWithValues: surfaceScreens.map { ($0.1, $0.0) })
+        let automaticColors = launchContext.preparedDeviceResources.baseImages.automaticParticleColorBindings()
         for prepared in preparedSurfaces {
             let screenID = prepared.displayID
             guard let screen = screensByID[screenID] else {
@@ -371,6 +372,7 @@ extension SceneDesktopWallpaperSession {
                 playbackRuntime: launchContext.puppetAnimationPlaybackRuntime,
                 destroyedAuthoredLayerIDs: committedTopology.destroyedAuthoredLayerIDs)
             let candidateParticles = prepared.playback
+            if !automaticColors.isEmpty { _ = candidateParticles.replaceAutomaticColors(automaticColors) }
             if dynamicValues != nil {
                 candidateParticles.retire(layerIDs: committedTopology.destroyedAuthoredLayerIDs)
                 candidateParticles.adoptPlayback(committedTopology.particlePlayback)
@@ -513,6 +515,7 @@ extension SceneDesktopWallpaperSession {
                 }
                 continue
             }
+            if mutation.fields.contains(.particleSize) { layers.insert(mutation.layerID) }
             for (mask, field) in projectionFields where mutation.fields.contains(mask) {
                 let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
                 guard let value = admission.layerPlan.authoredLayerValues[target],
@@ -541,13 +544,23 @@ extension SceneDesktopWallpaperSession {
 
     private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
         -> ScenePreparedBaseImageResources.AutomaticMipPublication {
-        { [weak self, weak images] updates, resumesScriptFrame in
+        { [weak self, weak images] updates, spriteUpdates, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
+            let colors = spriteUpdates.compactMapValues(SceneParticleAutomaticColor.init(candidate:))
             var affectsOutput = false
             for surface in self.surfaces.values {
                 let view = surface.metalView
-                guard view.replacePreparedBaseImages(updates, ignoresMaskedChanges: true) else { continue }
+                let imagesChanged = !updates.isEmpty
+                    && view.replacePreparedBaseImages(updates, ignoresMaskedChanges: true)
+                var particlesChanged = false
+                if !colors.isEmpty {
+                    let playbackChanged = surface.particlePlayback?.replaceAutomaticColors(colors) == true
+                    let frameChanged = surface.simulationFrame?.particles.replaceAutomaticColors(colors) == true
+                    particlesChanged = playbackChanged || frameChanged
+                    if particlesChanged && !imagesChanged { view.didReplacePreparedParticleColors() }
+                }
+                guard imagesChanged || particlesChanged else { continue }
                 affectsOutput = true
                 if redrawFrozenColor, view.keepsSceneColorHistory {
                     view.invalidateResolvedMaterialRuntime(reason: .allocationReprepare, notifyRender: false)

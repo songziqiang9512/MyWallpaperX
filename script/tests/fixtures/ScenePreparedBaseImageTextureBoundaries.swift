@@ -27,6 +27,7 @@ struct SceneTextureCandidate {
     let texture: MTLTexture
     let loadOrdinal: Int
     var authoredBaseMip = 0
+    var originalMappedSize: CGSize?
     let content = Content.color(.resolved(.straightAlpha))
     var physicalSize: CGSize { CGSize(width: texture.width, height: texture.height) }
     var mappedSize: CGSize { physicalSize }
@@ -50,6 +51,9 @@ struct TestContainer {
     var isWebM = false
     var imageWidth = 20
     var imageHeight = 10
+    let imageCount = 1
+    var isAnimated: Bool { reason == "animation" }
+    let spriteFrames: [Int] = []
     var mips: [Int] = []
 }
 // Observe calls and lease identity at the external file boundary. This stub
@@ -202,7 +206,12 @@ final class SceneTextureLoader {
         guard input.pathExtension.lowercased() == "tex",
               let source = try sourceKey(for: input, checkCancellation: checkCancellation) else { return nil }
         if let expectedSource, expectedSource != source { throw SceneResourceView.ReadError.sourceChanged }
-        return .init(input: input, source: source,
+        return try prepareTexSource(from: input, capturedSource: source, checkCancellation: checkCancellation)
+    }
+    func prepareTexSource(from input: SceneResourceView.FileInput, capturedSource source: SourceKey,
+                          colorMipPreparation _: SceneTexContainerReader.ColorMipPreparation = .full,
+                          checkCancellation: (() throws -> Void)?) throws -> PreparedTexSource? {
+        .init(input: input, source: source,
             container: try texContainer(from: input, source: source, checkCancellation: checkCancellation) ?? .init())
     }
     func videoSourceDeclaration(from prepared: PreparedTexSource,
@@ -233,10 +242,11 @@ final class SceneTextureLoader {
     }
     enum CandidateOutcome { case loaded(SceneTextureCandidate), failed }
     func loadCandidate(from prepared: PreparedTexSource, purpose: SceneTextureLoadPurpose,
-                       device: MTLDevice, conditionalVariantIDs: Set<UInt32>?,
+                       device: MTLDevice, conditionalVariantIDs: Set<UInt32>? = nil,
+                       mipSelection: SceneOrdinaryImageMipSelection? = nil,
                        checkCancellation: (() throws -> Void)? = nil) throws -> CandidateOutcome {
         try checkCancellation?()
-        guard case let .loaded(loaded) = controlledLoad(url: prepared.input, device: device),
+        guard case let .loaded(loaded) = controlledLoad(url: prepared.input, device: device, mipSelection: mipSelection),
               let candidate = loaded.candidate else { return .failed }
         return .loaded(candidate)
     }

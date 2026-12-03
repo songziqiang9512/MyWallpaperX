@@ -249,3 +249,12 @@ extension ScenePreparedBaseImageResources {
         }
     }
 }
+
+extension ScenePreparedBaseImageResources {
+    func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
+        deferredLock.withLock {
+            guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }
+            return loaded.candidate
+        }
+    }
+}

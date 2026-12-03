@@ -116,7 +116,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         rows = [row for frame in frames if frame["gpuStatus"] == "completed" for row in frame["rows"]]
         return rows, evidence / "scene-after-window.png", log
 
-    def test_performance_reduces_root_sprite_color_without_redirecting_group_or_single_level(self):
+    def test_sprite_quality_reduces_only_admitted_color_sources(self):
         project = {"type": "scene", "file": "scene.json"}
         entries = {}
         color = (230, 28, 22)
@@ -153,19 +153,68 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         entries["scene.json"] = json.dumps({"version": 3, "objects": objects,
             "general": {"orthogonalprojection": {"width": 256, "height": 256}}}).encode()
 
-        for mode, width in (("performance", 1280), ("quality", 2560)):
+        for mode, root_width, independent_width in (
+            ("performance", 1280, 1280), ("quality", 2560, 2560), ("auto", 2560, 1280),
+        ):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"] for row in rows
                          if row["kind"] == "particle" and row["outcome"] == "draw-encoded" and row["slot"] == 0}
                 self.assertEqual({layer: source["width"] for layer, source in draws.items()},
-                                 {10: width, 11: width, 21: 2560, 30: 2560})
-                self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode == "quality")
+                                 {10: root_width, 11: independent_width, 21: 2560, 30: 2560})
+                self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(all(source["uv"] == [1, 1] for source in draws.values()))
                 with Image.open(picture) as image:
                     red, green, blue = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
                 self.assertGreater(red, 170, (red, green, blue))
                 self.assertLess(max(green, blue), 75, (red, green, blue))
+
+    def test_sprite_automatic_mip_handles_script_size_and_retirement(self):
+        project = {"type": "scene", "file": "scene.json"}
+        entries = {}
+        image_model(entries, "authored-sprite", (230, 28, 22), sizes=((1024, 1024), (512, 512)))
+        sprite_material = "materials/authored-sprite.json"
+        material_data = json.loads(entries[sprite_material])
+        material_data["passes"][0]["shader"] = "genericparticle"
+        entries[sprite_material] = json.dumps(material_data).encode()
+        entries["particles/root.json"] = json.dumps({
+            "material": sprite_material, "maxcount": 4, "starttime": .1,
+            "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1,
+                         "distancemin": 0, "distancemax": 0}],
+            "initializer": [{"name": "lifetimerandom", "min": 30, "max": 30},
+                            {"name": "sizerandom", "min": 8, "max": 8}],
+            "renderer": [{"name": "sprite"}],
+        }).encode()
+        peer = image_model(entries, "keeper", (22, 180, 60), sizes=((64, 64),))
+        for action, last_width in (
+            ("sprite.instance.size=3;sprite.emitParticles(1);", 1024),
+            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", None),
+        ):
+            with self.subTest(action=action):
+                origin = {"value": "20 20 0", "script": (
+                    "let done=false;export function update(v){if(!done&&engine.runtime>=2){done=true;"
+                    "let sprite=thisScene.getLayer('Sprite');" + action + "}return v;}")}
+                entries["scene.json"] = json.dumps({
+                    "version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
+                    "objects": [{"id": 10, "name": "Sprite", "particle": "particles/root.json", "origin": "128 128 0"},
+                                {"id": 11, "image": peer, "origin": origin, "size": "8 8"}],
+                }).encode()
+                rows, picture, log = self.run_sample(project, entries, mode="auto")
+                self.assertNotIn("failure=exception", log)
+                particles = [row for row in rows if row["kind"] == "particle" and row.get("layerID") == 10
+                             and row.get("slot") == 0 and row["outcome"] == "draw-encoded"]
+                widths = [row["source"]["width"] for row in particles]
+                self.assertEqual(widths[0], 512)
+                self.assertIn("phase=automatic-script-mip requested=1", log)
+                with Image.open(picture) as image:
+                    pixel = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
+                if last_width:
+                    self.assertEqual(widths[-1], last_width)
+                    self.assertEqual(int(particles[-1]["details"]["instanceCount"]), 2)
+                    self.assertGreater(pixel[0] - pixel[1], 120, pixel)
+                else:
+                    self.assertEqual(set(widths), {512})
+                    self.assertLess(pixel[0] - pixel[1], 40, pixel)
 
     def test_native_bc_only_decodes_mips_the_quality_setting_consumes(self):
         self.assert_lz4_mip_consumption(rgba=None)

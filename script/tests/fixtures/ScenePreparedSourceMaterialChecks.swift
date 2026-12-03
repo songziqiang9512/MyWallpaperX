@@ -21,11 +21,13 @@ enum SceneResolvedMaterialShaderSchema {
 enum SceneDynamicTarget: Hashable {
     enum CameraField { case zoom, generalZoom }
     enum LayerField { case scale, angles, perspective, size }
+    enum ParticleField { case size }
 
     case declaredLive
     case declaredInactive
     case camera(CameraField)
     case layer(Int, LayerField)
+    case particle(Int, ParticleField)
 
     var rawValue: String { String(describing: self) }
 }

@@ -42,9 +42,10 @@ nonisolated enum SceneDeferredBaseImageStatus: Equatable {
 final class ScenePreparedBaseImageResources {
     var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
     var automaticMipDemand: Double
+    var automaticParticleColors: [Int: SceneTextureCandidate] = [:]
     var preparingAutomaticMips = false
     var scriptMipPromotions: Set<SceneTextureLoader.SourceKey> = []
-    let watchesScriptMipProjection: Bool
+    private(set) var watchesScriptMipProjection: Bool
     var automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>]
 
     struct Entry {
@@ -383,8 +384,10 @@ final class ScenePreparedBaseImageResources {
                     constraints?.preservedLayerIDs.formUnion(deferredLayerIDs)
                 }
             }
+            let particleSources = try Self.resolveAutomaticParticleColors(constraints?.particleColorUses ?? [:],
+                loader: textureLoader, cancellationCheck: cancellationCheck)
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
-                exactSources: exactSources, constraints: constraints, groups: automaticGroups)
+                exactSources: exactSources.union(particleSources.keys), constraints: constraints, groups: automaticGroups)
             for layer in mipTailLayers {
                 let usesPropertyFallback = layer.colorMipSource == .userPropertyFallback
                 let canScale = !Self.requiresPlannedColorMip(layer)
@@ -571,7 +574,7 @@ final class ScenePreparedBaseImageResources {
                 cancellationCheck: cancellationCheck)
             // GPU publications no longer need the loader's decoded CPU copies.
             textureLoader.evictDecodedCaches()
-            return ScenePreparedBaseImageResources(
+            let resources = ScenePreparedBaseImageResources(
                 textureLoader: textureLoader,
                 puppets: puppets,
                 puppetClipping: puppetClipping,
@@ -591,22 +594,15 @@ final class ScenePreparedBaseImageResources {
                 loadedCount: loadedCount,
                 failedCount: failedCount
             )
-        }
-    }
-
-    func particleLayerImageCompilation(descriptor: SceneRenderDescriptor, destroyedIDs: Set<Int> = [])
-        -> SceneParticleLayerImageEmitterCompilation {
-        let snapshot = deferredLock.withLock { entries }
-        let loaded: [Int: SceneBaseImageTextureLoad.Loaded] = snapshot
-            .filter { !destroyedIDs.contains($0.key) }.compactMapValues { entry in
-                if let atlas = conditionalOutcome(for: entry.source) { return atlas }
-                guard case let .loaded(value)? = entry.outcome else { return nil }
-                return value
+            if let automaticCover, let constraints, !particleSources.isEmpty {
+                try resources.prepareAutomaticParticleColors(particleSources, cover: automaticCover,
+                    preserving: exactSources.union(constraints.exactSources).union(entries.values.map(\.source)),
+                    cancellationCheck: cancellationCheck)
+                resources.watchesScriptMipProjection = resources.watchesScriptMipProjection
+                    || resources.automaticMipTails.values.contains(where: \.isParticle)
             }
-        return SceneParticleLayerImageEmitterCompiler.compile(descriptor: descriptor,
-            texturesByLayerID: loaded.mapValues(\.texture),
-            animatedSourceLayerIDs: Set(loaded.compactMap { $0.value.animation == nil ? nil : $0.key }),
-            destroyedAuthoredLayerIDs: destroyedIDs)
+            return resources
+        }
     }
 
     func outcome(
@@ -622,11 +618,19 @@ final class ScenePreparedBaseImageResources {
         return entry.outcome
     }
 
-    func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
-        deferredLock.withLock {
-            guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }
-            return loaded.candidate
-        }
+    func particleLayerImageCompilation(descriptor: SceneRenderDescriptor, destroyedIDs: Set<Int> = [])
+        -> SceneParticleLayerImageEmitterCompilation {
+        let snapshot = deferredLock.withLock { entries }
+        let loaded: [Int: SceneBaseImageTextureLoad.Loaded] = snapshot
+            .filter { !destroyedIDs.contains($0.key) }.compactMapValues { entry in
+                if let atlas = conditionalOutcome(for: entry.source) { return atlas }
+                guard case let .loaded(value)? = entry.outcome else { return nil }
+                return value
+            }
+        return SceneParticleLayerImageEmitterCompiler.compile(descriptor: descriptor,
+            texturesByLayerID: loaded.mapValues(\.texture),
+            animatedSourceLayerIDs: Set(loaded.compactMap { $0.value.animation == nil ? nil : $0.key }),
+            destroyedAuthoredLayerIDs: destroyedIDs)
     }
 
     private func conditionalOutcome(for source: SceneTextureLoader.SourceKey) -> SceneBaseImageTextureLoad.Loaded? {

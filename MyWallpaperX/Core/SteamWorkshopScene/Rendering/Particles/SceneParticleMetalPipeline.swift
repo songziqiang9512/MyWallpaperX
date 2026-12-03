@@ -1,11 +1,31 @@
 import Metal
 import simd
 
+nonisolated struct SceneParticleAutomaticColor {
+    let texture: MTLTexture
+    let uvScale: SIMD2<Float>
+    let sampling: SceneParticleTextureSampling
+    let ordinaryTextureUse: SceneTextureUse.Binding
+    let authoredAspect: Float
+
+    init?(candidate: SceneTextureCandidate, authoredAspect: Float) {
+        guard !candidate.isSpriteSheet, authoredAspect.isFinite, authoredAspect > 0,
+              let uvScale = candidate.axisAlignedMappedUVScale(expectedPurpose: .straightAlbedo),
+              let texture = SceneParticleColorTextureAdapter.adapt(candidate.texture) else { return nil }
+        self.texture = texture
+        self.uvScale = uvScale
+        sampling = candidate.sampling
+        ordinaryTextureUse = candidate.ordinaryTextureUse ?? .init(width: texture.width, height: texture.height,
+            baseMip: candidate.authoredBaseMip, mipCount: texture.mipmapLevelCount, reason: .projection)
+        self.authoredAspect = authoredAspect
+    }
+}
+
 struct SceneParticleDrawBatch {
     let layerID: Int
     let particlePath: String
-    let texture: MTLTexture
-    let colorUVScale: SIMD2<Float>
+    var texture: MTLTexture
+    var colorUVScale: SIMD2<Float>
     let colorSampling: SceneParticleTextureSampling
     let refraction: SceneParticleRefractionBinding?
     var renderState: SceneParticlePipelineRenderState
@@ -24,6 +44,7 @@ struct SceneParticleDrawBatch {
     var spriteYScale: Float = 1
     var ignoresNativeSceneDepthWrite = false
     var ordinaryTextureUse: SceneTextureUse.Binding? = nil
+    var usesAutomaticColor = false
 
     var readsSceneDepth: Bool {
         childTemplateIndex == nil
@@ -34,6 +55,23 @@ struct SceneParticleDrawBatch {
     var debugRendererComponentIndex: Int? = nil
     var debugRendererKind: String? = nil
 #endif
+}
+
+extension Array where Element == SceneParticleDrawBatch {
+    @discardableResult
+    mutating func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !updates.isEmpty else { return false }
+        var changed = false
+        for index in indices where self[index].usesAutomaticColor {
+            guard let color = updates[self[index].layerID], self[index].texture !== color.texture
+                    || self[index].ordinaryTextureUse != color.ordinaryTextureUse else { continue }
+            self[index].texture = color.texture
+            self[index].colorUVScale = color.uvScale
+            self[index].ordinaryTextureUse = color.ordinaryTextureUse
+            changed = true
+        }
+        return changed
+    }
 }
 
 private struct SceneParticleQuadVertex {

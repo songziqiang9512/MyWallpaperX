@@ -125,6 +125,7 @@ struct SceneSurfacePreparationInput {
         let particleDescriptor = destroyedLayerIDs.isEmpty ? descriptor : descriptor.applying(topology)
         let layerImage = baseImages.particleLayerImageCompilation(
             descriptor: particleDescriptor, destroyedIDs: destroyedLayerIDs)
+        let automaticColors = baseImages.automaticParticleColorBindings()
         var prepared: [SceneDesktopWallpaperSession.PreparedSurface] = []
         do {
             for displayID in displayIDs {
@@ -133,7 +134,7 @@ struct SceneSurfacePreparationInput {
                     descriptor: particleDescriptor, preparedAssets: particleAssets,
                     device: device, textureLoader: baseImages.textureLoader,
                     layerImage: layerImage,
-                    colorMipSelection: particleColorMipSelection,
+                    colorMipSelection: particleColorMipSelection, automaticColors: automaticColors,
                     preparedParticleVisibilityLayerIDs: visibilityLayerIDs,
                     initialDynamicValues: dynamicValues, initialPlayback: topology.particlePlayback,
                     initialAudioInput: audioInput,
@@ -174,5 +175,45 @@ final class ScenePreparedFirstSurfaceRuntime {
         let value = runtime
         runtime = nil
         return value
+    }
+}
+
+extension ScenePreparedBaseImageResources {
+    static func automaticParticleColorUses(
+        _ assets: SceneParticleAssetGraph, descriptor: SceneRenderDescriptor,
+        potentiallyVisible: Set<Int>, preserving: Set<Int>
+    ) -> [SceneResourceView.FileInput: [Int: Double]] {
+        let widths = assets.automaticColorWorldWidths(in: descriptor, preserving: preserving)
+        let visible = SceneLayerVisibility.visibleLayerIDs(in: descriptor).union(potentiallyVisible)
+        let children = Set(assets.assetsByPath.values.flatMap(\.childPaths))
+        var uses: [SceneResourceView.FileInput: [Int: Double]] = [:]
+        var exact: Set<SceneResourceView.FileInput> = []
+        for asset in assets.assetsByPath.values {
+            if children.contains(asset.relativePath), case let .file(input)? = asset.textureSource { exact.insert(input) }
+            if case let .file(input)? = asset.refraction?.normalTextureSource { exact.insert(input) }
+        }
+        for layer in descriptor.layers where visible.contains(layer.id) {
+            guard let path = layer.particlePath.map(SceneParticleAssetGraphLoader.normalizedPath),
+                  case let .file(input)? = assets.assetsByPath[path]?.textureSource else { continue }
+            if let width = widths[layer.id] {
+                uses[input, default: [:]][layer.id] = width
+            } else {
+                exact.insert(input)
+            }
+        }
+        // Empty use identifies a consumer whose source must keep its existing representation.
+        for input in exact { uses[input] = [:] }
+        return uses
+    }
+
+    func automaticParticleColorBindings() -> [Int: SceneParticleAutomaticColor] {
+        deferredLock.withLock { automaticParticleColors }.compactMapValues(SceneParticleAutomaticColor.init(candidate:))
+    }
+}
+
+extension SceneParticleAutomaticColor {
+    init?(candidate: SceneTextureCandidate) {
+        guard let size = candidate.originalMappedSize else { return nil }
+        self.init(candidate: candidate, authoredAspect: Float(size.width / size.height))
     }
 }

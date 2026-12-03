@@ -655,6 +655,10 @@ class SceneMetalView: NSView {
         }
     }
 
+    func didReplacePreparedParticleColors() {
+        ordinaryTextureRevision &+= 1
+    }
+
     func registerFirstPresentation(_ registration: @escaping (CAMetalDrawable) -> Bool) {
         firstFramePresentationRegistration = registration
     }
@@ -664,7 +668,7 @@ class SceneMetalView: NSView {
         let context: SceneFrameContext
         let camera: SceneParticleCameraFrame
         let projection: SceneMetalRendererFrameWorldProjection
-        let particles: [SceneParticleDrawBatch]
+        var particles: [SceneParticleDrawBatch]
         let topology: SceneScriptLayerTopologySnapshot
         var mediaThumbnail: SceneMediaThumbnailTextureStore.Snapshot
         let mediaInputGeneration: UInt64

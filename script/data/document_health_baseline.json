@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 34273
+      "bytes": 34684
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45432
+      "bytes": 45638
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 257040
+      "bytes": 259095
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 247610
+      "bytes": 249190
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 83570
+      "bytes": 83923
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -709,51 +709,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "737a55d2dc3a9cdf1099703644ac410582b67b04a6caa97b5670ad3554b5dc6d",
-      "after": "d5e72c3fc635f11d9612c90830be961cdf033e37477cc79c893cd600891fce07",
-      "owner": "Scene MSAA",
-      "reason": "将普通末段实际裁区同步到统一画质合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "18c8cf51ad5b045c62dad515b8eb4ea0d42f8c4b8ec0d4348cf444adf81e4a57",
-      "after": "27d5291da51f6683e1d3014cd9b9e69a088c6d98141f8643ece151e2ef29c2bd",
-      "owner": "Scene MSAA",
-      "reason": "明确对齐范围与真实显示端共享约束。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "3766d4d6b809c5787d1e74e0b32e6b52260ca87aba2e45363dc559e6455adb4c",
-      "after": "a82ecf469364e51d5d80abbbec50128414b37b3d9a4e3bd4c0ec182613f5bc78",
-      "owner": "Scene MSAA",
-      "reason": "记录两作真实裁区与 ABBA 资源对照，修正抓图附件条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "35d5b9ca35716c31c3e400b24bcf52d87e854c6f0b41534b09a0c1af43dee566",
-      "after": "1c6a7a97bd513d1b826e8671644afc1a16d6856310b776b22fbfce7f5e1b28a9",
-      "owner": "Scene MSAA",
-      "reason": "核准同帧色裁区及共享全幅资源的现役职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "0af285a6bafae31e06fe8122bccef329e358a8180e066a864339d8e1508bd664",
-      "after": "2e127ad4a990239e5070ff112f4b9d0cb27355590ce285ca8310ba162632293b",
-      "owner": "AppKit 图库",
-      "reason": "合并主仓的网格范围选择导航，保留 Scene 裁区入口。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
       "before": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
       "after": "8d34e5d950044347137bcca11a4ba46fb07835a9092868d257f442ada3bf3641",
@@ -778,6 +733,51 @@
       "owner": "AppKit 图库",
       "reason": "纳入两个在线图片来源的范围选择设计和实窗证据。",
       "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "2e127ad4a990239e5070ff112f4b9d0cb27355590ce285ca8310ba162632293b",
+      "after": "da3ce84aaf913e5c1783f83796eb7818e986b0e0b484e20707b31b9a8e4e630a",
+      "owner": "Scene Auto 纹理",
+      "reason": "核对现役 Sprite 尺寸、资源准备和 Surface 发布的源码入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "d5e72c3fc635f11d9612c90830be961cdf033e37477cc79c893cd600891fce07",
+      "after": "b7888ba049aad172d8d73eee71e26811b54bce5cf77eb5dd6e42bd22b8393c9e",
+      "owner": "Scene Auto 纹理",
+      "reason": "核对普通 Sprite Auto、共享源及在手颜色换绑。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "27d5291da51f6683e1d3014cd9b9e69a088c6d98141f8643ece151e2ef29c2bd",
+      "after": "1a679853b970f5fa2eb514b2502fe8c11dd7e9c19874a44d755a1950e7166f78",
+      "owner": "Scene Auto 纹理",
+      "reason": "复核 Sprite 尺寸事实、同源级别和资源升档所用的原帧事务。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "a82ecf469364e51d5d80abbbec50128414b37b3d9a4e3bd4c0ec182613f5bc78",
+      "after": "a276b2e0a8bd9a8b71dd5561b8552a6ac48ceceb9ca0e348d98d7499569d7199",
+      "owner": "Scene Auto 纹理",
+      "reason": "核对两部原作的规格、终图、暂停热升和脚本退役。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "1c6a7a97bd513d1b826e8671644afc1a16d6856310b776b22fbfce7f5e1b28a9",
+      "after": "e1d76387a01410180813b6b9540fcab322ae56084db8f5f3865eb8b8dcee8abc",
+      "owner": "Scene Auto 纹理",
+      "reason": "核查 Sprite 冷态和热升资源经原 Scene 运行链实际发布。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
     }
   ]
 }

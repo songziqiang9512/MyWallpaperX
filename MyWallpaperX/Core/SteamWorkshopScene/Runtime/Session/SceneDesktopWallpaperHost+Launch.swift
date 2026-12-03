@@ -715,10 +715,14 @@ extension SceneDesktopWallpaperHost {
             targets.formUnion(timelineProgram.bindings.lazy.filter { $0.cameraZoomUpperBound == nil }.map(\.target))
             targets.formUnion(committedPrograms.vectorProgram.definitions.map(\.target))
             targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
-            return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
+            guard var constraints = ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
                 descriptor: runtimeInput.renderDescriptor, scalablePlannedColors: scalablePlannedColors,
                 lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
-                exactSources: materialAssetCatalog.preparedSourceIdentities)
+                exactSources: materialAssetCatalog.preparedSourceIdentities) else { return nil }
+            constraints.particleColorUses = ScenePreparedBaseImageResources.automaticParticleColorUses(
+                preparedParticleAssets, descriptor: runtimeInput.renderDescriptor,
+                potentiallyVisible: preparedParticleVisibilityLayerIDs, preserving: constraints.preservedLayerIDs)
+            return constraints
         }
         let assetLaunchStates = materialAssetCatalog.launchStates
         let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []
