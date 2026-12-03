@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7939a3fb62fdc9abcbb1830bf7a5e7b108ce71fb8d3e46d83e230aae1b94eb7a",
+        "sourceSHA256": "080a376f613fa49141e9a7463bdd5aa58601f767bbce53f49ee81b049ffd2515",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Puppet 局部作者效果的材质计划、帧准备与图集执行入口。",
-        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
+        "scope": "定位原作者终端 Program、原票据、局部采样及逐屏回执的源码。",
+        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9f0bb5eea15363fe1bd20650c0b57706cb618dbf430e4f3118d9d975a412e9d8",
+        "sourceSHA256": "9fbb1cbe7dff0be1b3a24f1fec4cf48fb6c5296421f93fa1dde37f79f99f5352",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对反射开关、同图集供货及多采样合成职责。",
-        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
+        "scope": "核对原生根段和独立局部作者采样的生效、并存和回显。",
+        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "883b8a008731149d38a6eb2555f4274c3604dd8d17b21f5398033acfbcf22564",
+        "sourceSHA256": "fc619bdb23192dfeaaee03f3e3c91d3f729c45202f4e85ac05e4f78f57494182",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对实际 1× 局部作者终端、原位独立取样和多局部图的回退方案。",
-        "limitations": "原作路由为签名 Debug，局部多采样为 M4 原生探针；产品接入及实呈成本待验。"
+        "scope": "核对实际选中变体、局部解析、原必需资源优先和像素预算。",
+        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "53ce6a631ffe3a4620dd4ec95730f634391d6b684fb0085e80cd3a7a4292c9ec",
+        "sourceSHA256": "23f825b65e621d5fe9d7766c8d94d3e27c5f59a5f6735b7c09e52d545afed56c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对实绘终端、共享纹理与 Auto 输入证据及 M4 局部取样探针。",
-        "limitations": "原作路由为签名 Debug，局部多采样为 M4 原生探针；产品接入及实呈成本待验。"
+        "scope": "两部独立原作的合并签名版画面、完成帧、实呈与采样资源。",
+        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c03b6a7a342cbc90a7fbb72b969025bd1d3465b130ec7a11a9303bb42d51737d",
+        "sourceSHA256": "4a5312ca75395584888e3729f41febba75b70348c5532fb9a1994a11b1637dcb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对图集 RGB 累加、alpha、环境帧与原作者效果的运行职责。",
-        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
+        "scope": "核对原合成、终端票据、资源优先顺序与完成回执。",
+        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
       }
     },
     {

@@ -98,14 +98,21 @@ extension AppKitSettingsContainerView {
         sceneRasterSamplesLabel.toolTip = nil
         guard !displays.isEmpty else { return }
 
-        let counts = Set(displays.compactMap(\.samples)).sorted()
-        let values = counts.map { "\($0.formatted())×" }
+        func sampleDescription(_ display: SceneRasterDisplayStatus) -> String? {
+            guard let root = display.samples else { return nil }
+            if let local = display.localSamples {
+                return String(localized: "Main \(root.formatted())× · Local \(local.formatted())×",
+                              table: "SceneQuality")
+            }
+            return "\(root.formatted())×"
+        }
+        let values = Set(displays.compactMap(sampleDescription)).sorted()
         let awaitingResult = displays.contains { $0.samples == nil }
         let summary = (values + (awaitingResult ? [waiting] : [])).joined(separator: " / ")
         sceneRasterSamplesLabel.stringValue = values.isEmpty ? waiting : sceneRenderReadoutTitle(summary, previous: pending)
 
         let details = zip(displays, names).map { display, name in
-            let detail = display.samples.map { "\($0.formatted())×" } ?? waiting
+            let detail = sampleDescription(display) ?? waiting
             let reason: String? = switch display.fallback {
             case .deviceUnsupported: String(localized: "Device limit for requested MSAA", table: "SceneQuality")
             case .compatiblePathUnavailable: String(localized: "Single-sample render path", table: "SceneQuality")

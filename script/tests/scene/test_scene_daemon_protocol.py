@@ -561,6 +561,16 @@ import Foundation
             SceneDaemonProtocol.rasterDisplayStatuses([["displayID": 7, "samples": 4, "shadow": shadow]])
                 == [.init(displayID: 7, samples: 4)]
         }
+        let localRasterStatus = SceneRasterDisplayStatus(displayID: 11, samples: 1, localSamples: 4)
+        let mixedRasterStatus = SceneRasterDisplayStatus(displayID: 12, samples: 4, localSamples: 2)
+        let localRasterRoundTrip = SceneDaemonProtocol.rasterDisplayStatuses(
+            [localRasterStatus.wireObject, mixedRasterStatus.wireObject]) == [localRasterStatus, mixedRasterStatus]
+        let invalidLocalRasterKeepsRoot = SceneDaemonProtocol.rasterDisplayStatuses([
+            ["displayID": 11, "samples": 1, "localSamples": true],
+            ["displayID": 12, "samples": 4, "localSamples": 8],
+            ["displayID": 13, "localSamples": 2]
+        ]) == [.init(displayID: 11, samples: 1), .init(displayID: 12, samples: 4),
+               .init(displayID: 13, samples: nil)]
         let volumeOutcomes: [SceneVolumeUse?] = [
             nil, .disabled, .rendered(.init()), .rendered(.init(spot: true)),
             .rendered(.init(point: .analytic)), .rendered(.init(point: .fourPoint)),
@@ -798,6 +808,8 @@ import Foundation
             "rasterSamplesValid": rasterSamplesValid,
             "malformedShadowPreservesRaster": malformedShadowPreservesRaster,
             "volumeRoundTrips": volumeRoundTrips,
+            "localRasterRoundTrip": localRasterRoundTrip,
+            "invalidLocalRasterKeepsRoot": invalidLocalRasterKeepsRoot,
             "reflectionRoundTrips": reflectionRoundTrips,
             "malformedReflectionKeepsRaster": malformedReflectionKeepsRaster,
             "texturesRoundTrip": texturesRoundTrip,

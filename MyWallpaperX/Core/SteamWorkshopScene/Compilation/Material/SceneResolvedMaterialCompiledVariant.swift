@@ -128,6 +128,7 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
     let neutralTextureResolution:
         SceneAuthoredShaderNeutralTextureResolutionFact?
     let preservesTargetPixelFootprint: Bool
+    let supportsLocalTerminalRaster: Bool
     let preservesGraphInputAlpha: Bool
 
     init(
@@ -175,6 +176,8 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
         self.activeUniforms = activeUniforms
         self.neutralTextureResolution = neutralTextureResolution
         self.preservesTargetPixelFootprint = preservesTargetPixelFootprint
+        supportsLocalTerminalRaster = preservesTargetPixelFootprint
+            && preparedAssembly.frontendProgram.supportsPlacementSpaceTerminalReplay
         self.preservesGraphInputAlpha = preservesGraphInputAlpha
     }
 

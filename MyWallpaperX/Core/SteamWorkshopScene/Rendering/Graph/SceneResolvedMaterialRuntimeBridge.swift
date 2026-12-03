@@ -337,6 +337,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int = 1,
         visibleExecutionRootLayerIDs: Set<Int> = [],
         capturesExecutionObservations: Bool = true,
         logSink: @escaping LogSink = {
@@ -355,6 +356,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         submissions = .init(
             device: device,
             capabilities: capabilities,
+            terminalSamples: terminalSamples,
             capturesExecutionObservations: capturesExecutionObservations,
             logSink: logSink
         )

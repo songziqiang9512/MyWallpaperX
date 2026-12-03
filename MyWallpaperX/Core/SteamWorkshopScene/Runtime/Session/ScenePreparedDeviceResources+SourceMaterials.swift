@@ -19,6 +19,7 @@ extension ScenePreparedDeviceResources {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int,
         visibleExecutionRootLayerIDs: Set<Int> = [],
         capturesExecutionObservations: Bool
     ) -> SceneResolvedMaterialRuntimeBridge {
@@ -26,7 +27,7 @@ extension ScenePreparedDeviceResources {
             userPropertyDemands: catalog.userPropertyDemands,
             systemProviderDemands: catalog.systemProviderDemands,
             capabilities: capabilities, assets: assets, device: device,
-            visibleExecutionRootLayerIDs: visibleExecutionRootLayerIDs,
+            terminalSamples: terminalSamples, visibleExecutionRootLayerIDs: visibleExecutionRootLayerIDs,
             capturesExecutionObservations: capturesExecutionObservations)
         runtime.sourceMaterials = prepareSourceMaterialPrograms(catalog: catalog,
             assets: assets, device: device,

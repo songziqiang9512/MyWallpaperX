@@ -88,3 +88,89 @@ extension SceneOffscreenTexturePool {
     }
 }
 
+extension Harness {
+    static func terminalResolveResidencyChecks(_ device: MTLDevice) -> [String: Bool] {
+        guard let buffer = device.makeCommandQueue()?.makeCommandBuffer() else {
+            return ["createsCommandBuffer": false]
+        }
+
+        func residency(_ pool: SceneOffscreenTexturePool) -> [Int] {
+            [pool.residentAllocationCount, pool.residentTextureCount, pool.residentByteCost]
+        }
+
+        let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: 2048)
+        func scratch(
+            _ width: Int, commandBuffer: MTLCommandBuffer? = nil
+        ) -> SceneOffscreenTexturePool.CompositionTarget? {
+            pool.compositionTarget(width: width, height: 8, commandBuffer: commandBuffer,
+                                   isTerminalResolve: true)
+        }
+
+        guard let initial = scratch(8), let reused = scratch(8) else {
+            return ["allocatesInitialScratch": false]
+        }
+        let reusesMatchingExtent = reused.texture === initial.texture && residency(pool) == [1, 1, 256]
+        guard let resized = scratch(16, commandBuffer: buffer), let firstPin = resized.pin,
+              let pinnedReuse = scratch(16, commandBuffer: buffer), let secondPin = pinnedReuse.pin else {
+            return ["allocatesResizedScratch": false]
+        }
+        let replacesIdleExtent = resized.texture !== initial.texture
+            && resized.texture.width == 16 && resized.texture.height == 8
+            && pinnedReuse.texture === resized.texture && residency(pool) == [1, 1, 512]
+        guard let replacement = scratch(24, commandBuffer: buffer), let replacementPin = replacement.pin else {
+            return ["replacesPinnedScratch": false]
+        }
+        let retainsPinnedExtent = replacement.texture !== resized.texture
+            && replacement.texture.width == 24 && replacement.texture.height == 8
+            && residency(pool) == [2, 2, 1280]
+        firstPin.release()
+        let retainsUntilLastPin = residency(pool) == [2, 2, 1280]
+        secondPin.release()
+        let removesRetiredExtent = residency(pool) == [1, 1, 768]
+        replacementPin.release()
+        let currentExtentSurvivesRelease = residency(pool) == [1, 1, 768]
+            && scratch(24)?.texture === replacement.texture
+
+        let constrained = SceneOffscreenTexturePool(device: device, residentByteBudget: 768)
+        guard let ordinary = constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil),
+              let optional = constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
+                                                            isTerminalResolve: true) else {
+            return ["allocatesOrdinaryAndOptionalScratch": false]
+        }
+        var factoryCalls = 0
+        let overBudget = constrained.compositionTarget(width: 16, height: 8, commandBuffer: nil,
+            textureFactory: { descriptor in
+                factoryCalls += 1
+                return device.makeTexture(descriptor: descriptor)
+            }, isTerminalResolve: true)
+        let optionalCannotEvictOrdinary = overBudget == nil && factoryCalls == 0
+            && residency(constrained) == [2, 2, 768]
+        let failed = constrained.compositionTarget(width: 4, height: 8, commandBuffer: nil,
+            textureFactory: { _ in
+                factoryCalls += 1
+                return nil
+            }, isTerminalResolve: true)
+        let failedAllocationDoesNotReclaim = failed == nil && factoryCalls == 1
+            && residency(constrained) == [2, 2, 768]
+            && constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil)?.texture === ordinary.texture
+            && constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
+                                             isTerminalResolve: true)?.texture === optional.texture
+
+        let required = constrained.reserveCompositionTargets(dimensions: [(width: 16, height: 4)],
+                                                              commandBuffer: buffer)
+        let requiredEvictsOptionalFirst = required?.count == 1
+            && residency(constrained) == [2, 2, 768]
+            && constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil)?.texture === ordinary.texture
+        return [
+            "reusesMatchingExtent": reusesMatchingExtent,
+            "replacesIdleExtent": replacesIdleExtent,
+            "retainsPinnedExtent": retainsPinnedExtent,
+            "retainsUntilLastPin": retainsUntilLastPin,
+            "removesRetiredExtent": removesRetiredExtent,
+            "currentExtentSurvivesRelease": currentExtentSurvivesRelease,
+            "optionalCannotEvictOrdinary": optionalCannotEvictOrdinary,
+            "failedAllocationDoesNotReclaim": failedAllocationDoesNotReclaim,
+            "requiredEvictsOptionalFirst": requiredEvictsOptionalFirst,
+        ]
+    }
+}

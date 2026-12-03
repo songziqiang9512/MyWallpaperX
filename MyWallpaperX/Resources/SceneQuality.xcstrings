@@ -443,6 +443,40 @@
         }
       }
     },
+    "Main %@× · Local %@×": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main %1$@× · Local %2$@×"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主画面 %1$@× · 局部 %2$@×"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauptbild %1$@× · Lokal %2$@×"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Image principale %1$@× · Local %2$@×"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Основное изображение %1$@× · Локально %2$@×"
+          }
+        }
+      }
+    },
     "Single-sample render path": {
       "localizations": {
         "de": {

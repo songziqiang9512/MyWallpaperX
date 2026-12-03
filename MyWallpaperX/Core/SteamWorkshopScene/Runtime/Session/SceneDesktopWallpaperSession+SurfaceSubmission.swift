@@ -20,6 +20,7 @@ extension SceneDesktopWallpaperSession {
             var textures: SceneTextureUseSample?
             let postProcessing: ScenePostProcessingUse?
             let reflection: SceneReflectionUse?
+            let localSamples: Int?
         }
 
         struct Observation {
@@ -35,13 +36,14 @@ extension SceneDesktopWallpaperSession {
         mutating func observe(
             _ samples: Int?, didFailPreparation: Bool = false, shadow: SceneShadowUse? = nil,
             volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
-            postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil
+            postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil,
+            localSamples: Int? = nil
         ) -> Observation? {
             guard samples != nil || shadow != nil || volume != nil || textures != nil
                     || postProcessing != nil || reflection != nil else { return nil }
             let use = Use(samples: samples, didFailPreparation: samples == 1 && didFailPreparation,
                           shadow: shadow, volume: volume, textures: textures, postProcessing: postProcessing,
-                          reflection: reflection)
+                          reflection: reflection, localSamples: localSamples)
             var comparison = use
             comparison.textures = textures ?? completed?.textures
             if comparison == completed, inFlight.isEmpty || (inFlight.count == 1 && inFlight[use] != nil) { return nil }
@@ -68,7 +70,8 @@ extension SceneDesktopWallpaperSession {
         return surfaces.sorted { $0.key < $1.key }.map { displayID, surface in
             let use = surface.qualityStatus.completed
             let fallback: SceneRasterDisplayStatus.Fallback?
-            if let use, let samples = use.samples, let rasterRequest, samples < rasterRequest.requested {
+            if let use, let samples = use.samples, let rasterRequest,
+               max(samples, use.localSamples ?? 1) < rasterRequest.requested {
                 if rasterRequest.device < rasterRequest.requested { fallback = .deviceUnsupported }
                 else if use.didFailPreparation { fallback = .preparationFailed }
                 else { fallback = .compatiblePathUnavailable }
@@ -77,7 +80,8 @@ extension SceneDesktopWallpaperSession {
             }
             return .init(displayID: displayID, samples: use?.samples, fallback: fallback,
                          shadow: use?.shadow, volume: use?.volume, textures: use?.textures?.bindings,
-                         postProcessing: use?.postProcessing, reflection: use?.reflection)
+                         postProcessing: use?.postProcessing, reflection: use?.reflection,
+                         localSamples: use?.localSamples)
         }
     }
 
@@ -269,7 +273,8 @@ extension SceneDesktopWallpaperSession {
                     didFailPreparation: use.didFailMultisamplePreparation,
                     shadow: use.shadow.map { shadowsDisabled ? .disabled : $0 },
                     volume: use.volume.map { allowsProjectedSpotVolume ? $0 : .disabled }, textures: use.textures,
-                    postProcessing: use.postProcessing, reflection: use.reflection)
+                    postProcessing: use.postProcessing, reflection: use.reflection,
+                    localSamples: use.terminalRasterSampleCount)
             }
             : nil
         guard awaitsInitialPresentation || sceneClock.isPaused

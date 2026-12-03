@@ -629,7 +629,7 @@ extension SceneDesktopWallpaperHost {
                 catalog: resolvedMaterialCatalog,
                 capabilities: resolvedMaterialExecutionCapabilities,
                 assets: materialAssetCatalog,
-                device: device,
+                device: device, terminalSamples: deviceSampleCount,
                 visibleExecutionRootLayerIDs:
                     resolvedMaterialVisibleExecutionRootLayerIDs,
                 capturesExecutionObservations: Self.usesExecutionObservationCapture,

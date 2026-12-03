@@ -38,6 +38,10 @@ final class SceneMainPassEncoder {
     private(set) var submittedRasterSampleCount: Int?
     private(set) var didFailMultisamplePreparation = false
     var textureUse: SceneTextureUseSample?
+    typealias DrawLocalTerminal = (MTLRenderCommandEncoder, MTLTexture) -> Void
+    var prepareLocalTerminal: ((simd_float4x4, Int, Int?, DrawLocalTerminal) -> ((MTLRenderCommandEncoder) -> Void)?)?
+    var localTerminalSampleCount: Int?
+    var colorTarget: MTLTexture { target }
 
     func recordOrdinaryTextureUse(_ resolve: @autoclosure () -> SceneTextureUse.Binding?) {
         guard textureUse != nil, let binding = resolve() else { return }

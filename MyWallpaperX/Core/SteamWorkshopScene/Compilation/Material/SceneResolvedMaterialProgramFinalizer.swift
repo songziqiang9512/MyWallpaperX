@@ -406,7 +406,8 @@ nonisolated enum SceneResolvedMaterialProgramFinalizer {
                 graphRole: graphRole,
                 outputStorage: outputStorage
             ), prepared: variant.preparedAssembly,
-                routeDecision: variant.routeDecision
+                routeDecision: variant.routeDecision,
+                supportsLocalTerminalRaster: variant.supportsLocalTerminalRaster
             ) else {
                 throw failure(.invariant, .programAssemblyIdentityInvariant)
             }

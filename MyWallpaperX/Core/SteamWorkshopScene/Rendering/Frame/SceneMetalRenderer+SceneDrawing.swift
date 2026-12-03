@@ -378,31 +378,9 @@ extension SceneMetalRenderer {
             activeStaticModelConsumerLayerIDs: activeStaticModelNamedAlbedoLayerIDs,
             topologyRevision: layerTopology?.topologyRevision ?? 0,
             sourceAfterLayerIDByLayerID: {
-                var points: [Int: Int] = [:]
-                var previousEligible = Set<Int>()
-                for layer in orderedLayers {
-                    guard let utility = layer.utilityLayer else { continue }
-                    if utility.copyBackground || utility.kind == .fullscreen
-                        || availableExecutionLayerIDs.contains(layer.id)
-                        || dependencyRuntime.requiresGraphOutputCapture(for: layer.id) {
-                        points[layer.id] = layer.id
-                    }
-                }
-                for plans in frameProjection.utilityExecution.plansByTriggerLayerID.values {
-                    for plan in plans where availableExecutionLayerIDs.contains(plan.layerID) {
-                        points[plan.layerID] = plan.triggerLayerID
-                        if plan.kind == .composition,
-                           dependencyRuntime.requiresGraphOutputCapture(for: plan.layerID),
-                           !frameVisibleLayerIDs.contains(plan.layerID),
-                           let layer = frameLayersByID[plan.layerID],
-                           layer.parentID == nil, layer.childLayerIDs.isEmpty,
-                           layer.utilityLayer?.framebufferSource == nil {
-                            previousEligible.insert(plan.layerID)
-                        }
-                    }
-                }
-                return (points, previousEligible, previousEligible.isEmpty ? []
-                    : Set(frameProjection.utilityExecution.memberRootsByLayerID.keys))
+                resolvedMaterialUtilitySourceCuts(orderedLayers: orderedLayers,
+                    availableExecutionLayerIDs: availableExecutionLayerIDs, visibleLayerIDs: frameVisibleLayerIDs,
+                    layersByID: frameLayersByID, utilityExecution: utilityExecution)
             }
         ) else {
             imageCompositor.recordResolvedMaterialFramePreflightFailure(
@@ -660,9 +638,8 @@ extension SceneMetalRenderer {
         let hasLiveReflectionDemand = !preparesNamedModelShadow
             && (hasReadyReflectiveModel || requiresLiveImageReflection())
         var optionalScratch: [SceneOffscreenTexturePool.PinnedTexture]?
-        if let pool = offscreenTexturePool,
-           let targets = reserveOptionalEffectScratch(requiresShadow: shadowCandidates != nil,
-            requiresReflection: { hasLiveReflectionDemand },
+        if shadowCandidates != nil || hasLiveReflectionDemand, let pool = offscreenTexturePool,
+           let targets = reserveCompositionScratch(
             pool: pool, imageTextures: imageTextures,
             frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
             visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
@@ -678,7 +655,7 @@ extension SceneMetalRenderer {
                     visible: frameVisibleLayerIDs, framePlans: resolvedMaterialFrameTargetPlans,
                     imageTextures: imageTextures, frameContext: frameContext,
                     batches: particleBatchesByID, particlePipeline: particlePipeline,
-                    mainPass: mainPass, groups: compositionGroupRuntime,
+                    mainPass: mainPass, groups: groups,
                     utilityExecution: frameProjection.utilityExecution)
         }
         if optionalScratch != nil, let shadowCandidates, let pool = offscreenTexturePool {
@@ -943,6 +920,34 @@ extension SceneMetalRenderer {
             mainPass.closeForOffscreen()
             return .deferred(reasonCode: reason)
         }
+        if multisampleTargets != nil, groups == nil, !resolvedMaterialFrameTargetPlans.isEmpty,
+           let pool = offscreenTexturePool, let imagePipeline,
+           modelFrame.hasSceneDepthDecision(for: mainPass)
+            || !frameVisibleLayerIDs.contains(where: { staticModelResources[$0] != nil }),
+           !particleBatches.contains(where: { $0.draw.renderState.depthWriteEnabled }) {
+            prepareLocalTerminalRaster(on: mainPass, pool: pool, pipeline: imagePipeline,
+                commandBuffer: commandBuffer) {
+                guard !utilityExecution.plansByTriggerLayerID.values.contains(where: { plans in
+                    plans.contains { $0.disposition == .projectColorBlend && frameVisibleLayerIDs.contains($0.layerID) }
+                }) else { return false }
+                if optionalScratch == nil {
+                    guard let required = reserveCompositionScratch(pool: pool, imageTextures: imageTextures,
+                        frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
+                        visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
+                        worldFrames: frameWorldFrames, cameraFrame: cameraFrame, parallax: parallaxConfiguration,
+                        terminalExtent: terminalExtent, commandBuffer: commandBuffer) else { return false }
+                    required.forEach { mainPass.retainCompositionPin($0.pin) }
+                }
+                guard hasRequiredCapacity || prepareTerminalAndFramebufferCapacity() else { return false }
+                if case .afterColor = rootMultisample {
+                    guard let seed = pool.reserveDisplayScratch(width: mainTarget.width,
+                        height: mainTarget.height, commandBuffer: commandBuffer) else { return false }
+                    mainPass.retainCompositionPin(seed.pin)
+                }
+                return true
+            }
+        }
+        defer { mainPass.prepareLocalTerminal = nil }
         return encodeOrderedLayers(
             orderedLayers: orderedLayers,
             initiallyStopped: stopsAfterClaimedFailure,

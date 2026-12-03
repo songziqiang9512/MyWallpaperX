@@ -268,6 +268,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
     private let capabilities: SceneResolvedMaterialExecutionCapabilityCatalog
     private let assets: SceneMaterialAssetTextureCatalog
     private let device: MTLDevice
+    private let terminalSamples: Int
     private let visibleExecutionRootLayerIDs: Set<Int>
     private let capturesExecutionObservations: Bool
     private let externalCancellationCheck: () throws -> Void
@@ -279,6 +280,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int,
         visibleExecutionRootLayerIDs: Set<Int>,
         capturesExecutionObservations: Bool,
         cancellationCheck: @escaping () throws -> Void
@@ -287,6 +289,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
         self.capabilities = capabilities
         self.assets = assets
         self.device = device
+        self.terminalSamples = terminalSamples
         self.visibleExecutionRootLayerIDs = visibleExecutionRootLayerIDs
         self.capturesExecutionObservations = capturesExecutionObservations
         externalCancellationCheck = cancellationCheck
@@ -301,6 +304,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
                     capabilities: capabilities,
                     assets: assets,
                     device: device,
+                    terminalSamples: terminalSamples,
                     visibleExecutionRootLayerIDs:
                         visibleExecutionRootLayerIDs,
                     capturesExecutionObservations:

@@ -89,6 +89,7 @@ struct SceneDesktopWallpaperLaunchContext {
             materialCapabilities: resolvedMaterialExecutionCapabilities,
             materialAssets: materialAssetCatalog,
             firstMaterialRuntime: preparedFirstSurfaceRuntime.take(),
+            terminalSamples: rasterSamples.device,
             capturesExecutionObservations: capturesExecutionObservations
         )
     }
@@ -109,6 +110,7 @@ struct SceneSurfacePreparationInput {
     let materialCapabilities: SceneResolvedMaterialExecutionCapabilityCatalog
     let materialAssets: SceneMaterialAssetTextureCatalog
     let firstMaterialRuntime: SceneResolvedMaterialRuntimeBridge?
+    let terminalSamples: Int
     let capturesExecutionObservations: Bool
 
     func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?)
@@ -136,7 +138,7 @@ struct SceneSurfacePreparationInput {
                 prepared.append(.init(displayID: displayID, playback: playback,
                     materialRuntime: material ?? ScenePreparedDeviceResources.makeMaterialRuntime(
                         catalog: materialCatalog, capabilities: materialCapabilities,
-                        assets: materialAssets, device: device,
+                        assets: materialAssets, device: device, terminalSamples: terminalSamples,
                         capturesExecutionObservations: capturesExecutionObservations)))
                 try cancellation?.check()
             }

@@ -185,6 +185,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     init(
         device: MTLDevice,
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
+        terminalSamples: Int = 1,
         capturesExecutionObservations: Bool = true,
         logSink: @escaping LogSink
     ) {
@@ -192,6 +193,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         executor = .init(
             device: device,
             capabilities: capabilities,
+            terminalSamples: terminalSamples,
             capturesExecutionDiagnostics: capturesExecutionObservations
         )
 #if DEBUG

@@ -122,6 +122,11 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
         for key, passed in self.result["reflectionResidency"].items():
             self.assertTrue(passed, key)
 
+    def test_terminal_resolve_replaces_scratch_and_yields_to_required_targets(self) -> None:
+        for name, passed in self.result["terminalResolveResidency"].items():
+            with self.subTest(check=name):
+                self.assertTrue(passed)
+
     def test_automatic_budget_admits_302_shape_without_weakening_explicit_cap(self) -> None:
         self.assertTrue(self.result["automaticBudgetBoundsAreStable"])
         self.assertTrue(self.result["defaultPoolUsesDeviceBudget"])

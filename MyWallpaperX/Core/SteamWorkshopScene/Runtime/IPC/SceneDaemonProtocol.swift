@@ -110,10 +110,12 @@ nonisolated struct SceneRasterDisplayStatus: Equatable, Sendable {
     var textures: SceneTextureUse? = nil
     var postProcessing: ScenePostProcessingUse? = nil
     var reflection: SceneReflectionUse? = nil
+    var localSamples: Int? = nil
 
     var wireObject: [String: Any] {
         var object: [String: Any] = ["displayID": displayID]
         object["samples"] = samples
+        object["localSamples"] = localSamples
         object["fallback"] = fallback?.rawValue
         object["reflection"] = reflection?.rawValue
         switch shadow {
@@ -182,10 +184,13 @@ nonisolated enum SceneDaemonProtocol {
             if object["samples"] != nil, samples != 1 && samples != 2 && samples != 4 { return nil }
             let fallback = (object["fallback"] as? String).flatMap(SceneRasterDisplayStatus.Fallback.init(rawValue:))
             if object["fallback"] != nil, (samples != 1 || fallback == nil) { return nil }
+            let local = unsignedInteger(object["localSamples"])
+            let localSamples = samples != nil && (local == 2 || local == 4) ? local.map(Int.init) : nil
             statuses.append(.init(displayID: id, samples: samples.map(Int.init), fallback: fallback,
                 shadow: shadowUse(object["shadow"]), volume: volumeUse(object["volume"]),
                 textures: textureUse(object["textures"]), postProcessing: postProcessingUse(object["postProcessing"]),
-                reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:))))
+                reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:)),
+                localSamples: localSamples))
         }
         return statuses
     }

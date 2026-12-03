@@ -251,7 +251,8 @@ struct SceneMetalRenderer {
             didFailMultisamplePreparation: mainPassForSubmission?.didFailMultisamplePreparation == true,
             shadow: modelFrame.shadowUse,
             volume: .rendered(volumeUse), textures: mainPassForSubmission?.textureUse,
-            reflection: reflectionFrame?.use)
+            reflection: reflectionFrame?.use,
+            terminalRasterSampleCount: mainPassForSubmission?.localTerminalSampleCount)
         var outputUse = renderUse ?? SceneFrameRenderUse(
             rasterSampleCount: nil, didFailMultisamplePreparation: false, shadow: nil)
         if let failure = encodeTerminalColor(

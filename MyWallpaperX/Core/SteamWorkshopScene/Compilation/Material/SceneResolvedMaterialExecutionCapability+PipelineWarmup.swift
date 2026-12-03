@@ -2,7 +2,7 @@ import Metal
 
 extension SceneResolvedMaterialExecutionCapabilityCatalog {
     func launchPipelineWarmupPlans(
-        device: MTLDevice
+        device: MTLDevice, terminalSamples: Int = 1
     ) -> [SceneResolvedMaterialPassEncoder.WarmupPlan] {
         launchPipelineWarmupCapabilities.flatMap { capability in
             let firstCapturedMaterial = capability.firstCapturedMaterial
@@ -21,11 +21,11 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                 }
                 return snapshot.variants.flatMap { variant in
                     func plan(_ format: MTLPixelFormat,
-                              _ role: SceneResolvedMaterialProgram.PassRole)
+                              _ role: SceneResolvedMaterialProgram.PassRole, samples: Int = 1)
                         -> SceneResolvedMaterialPassEncoder.WarmupPlan? {
                         .init(identity: identity(material.key),
                               prepared: variant.preparedAssembly,
-                              pixelFormat: format, writeMask: writeMask,
+                              pixelFormat: format, sampleCount: samples, writeMask: writeMask,
                               passRole: role, device: device)
                     }
                     var plans = [plan(material.targetFormat.metalPixelFormat,
@@ -64,7 +64,15 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                         }
                         plans += [MTLPixelFormat.bgra8Unorm, .rgba16Float]
                             .flatMap { format in
-                                roles.compactMap { plan(format, $0) }
+                                var projected = roles.compactMap { plan(format, $0) }
+                                if terminalSamples > 1, capability.sourceRoute == .capturedLayerTexture,
+                                   variant.supportsLocalTerminalRaster {
+                                    projected += roles.compactMap { role in
+                                        (role == .terminalSourceOver || role == .terminalStraightSourceOver)
+                                            ? plan(format, role, samples: terminalSamples) : nil
+                                    }
+                                }
+                                return projected
                             }
                     }
                     return plans

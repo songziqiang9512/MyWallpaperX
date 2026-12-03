@@ -127,6 +127,7 @@ nonisolated struct SceneFrameRenderUse: Equatable, Sendable {
     var textures: SceneTextureUseSample? = nil
     var postProcessing: ScenePostProcessingUse? = nil
     var reflection: SceneReflectionUse? = nil
+    var terminalRasterSampleCount: Int? = nil
 }
 
 nonisolated enum SceneVolumeLightingQuality: String, Sendable {

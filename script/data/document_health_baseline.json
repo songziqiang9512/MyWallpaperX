@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31545
+      "bytes": 31726
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42055
+      "bytes": 42152
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 237594
+      "bytes": 237808
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 223310
+      "bytes": 223222
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -121,8 +121,8 @@
       "bytes": 5047
     },
     "docs/scene/architecture/runtime-architecture.md": {
-      "lines": 337,
-      "bytes": 79950
+      "lines": 339,
+      "bytes": 80530
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -718,48 +718,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
-      "after": "a3adf28c892bf4c198efc68f8d5fdaddfdd49cdab976f0328d28717083dd17bf",
-      "owner": "Scene Puppet captured-layer reflection",
-      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "74102e6ab4271d576b350bdedbe363f1f9d00273ec16f481835c6c8055826444",
-      "after": "ef7d10d0a2a5a190f4702cc3fe448ac1982476918c7cf8bd8597989e67f64ad5",
-      "owner": "Scene Puppet captured-layer reflection",
-      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "0ee3645c9cfffdb6fe116d605dc1c97b683bbf99aaf991a798a21763243f8c56",
-      "after": "20b8a72e48cb9f2e42900aa6eaacffcd0c7c335e5987ce42c9e7ecd497388a9b",
-      "owner": "Scene quality native raster preparation",
-      "reason": "两作者的实际局部终端回放及原生像素对照，保留共享纹理预检与回退门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
       "before": "e585d314b217cfd4dad33580f62c384742081bb8161862bdb6f5c6d0dc251add",
       "after": "50df85d8f4016a365a21ecb7f5bcfcf392551c5027f763cfa143b4e1273f63c2",
       "owner": "Scene quality native raster preparation",
       "reason": "两作者的实际局部终端回放及原生像素对照，保留共享纹理预检与回退门。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
-      "after": "36fb33e6d0ba9cde0b5b6dcbdd2eefc65d635334c4f68ce3c26b590b814deea2",
-      "owner": "Scene Puppet captured-layer reflection",
-      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     },
     {
       "section": "bodies",
@@ -778,6 +742,42 @@
       "owner": "Scene inspector presentation calibration",
       "reason": "补证主窗内实际详情打开与实呈记录，指明交错状态回执范围。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "a3adf28c892bf4c198efc68f8d5fdaddfdd49cdab976f0328d28717083dd17bf",
+      "after": "6a71120fa2a94b9ac859a9202ca7fe1b86ce9ac77bb10f96671309e8caf6cf81",
+      "owner": "Wallpaper quality",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage",
+      "reason": "记录有界终端解析及必需资源预约，回显根与局部采样，记录两部独立原作质效。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "ef7d10d0a2a5a190f4702cc3fe448ac1982476918c7cf8bd8597989e67f64ad5",
+      "after": "dde14d78c64fbad9f63a0f01cb057a1f4ec8c16ffead212bd1ec03cf4d4c1482",
+      "owner": "Wallpaper quality",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage",
+      "reason": "记录有界终端解析及必需资源预约，回显根与局部采样，记录两部独立原作质效。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "20b8a72e48cb9f2e42900aa6eaacffcd0c7c335e5987ce42c9e7ecd497388a9b",
+      "after": "3f5d53ce0f87d92da21c92a15041121ff0fd3bd71edfc10d41beb98d2b220a0f",
+      "owner": "Wallpaper quality",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage",
+      "reason": "记录有界终端解析及必需资源预约，回显根与局部采样，记录两部独立原作质效。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "36fb33e6d0ba9cde0b5b6dcbdd2eefc65d635334c4f68ce3c26b590b814deea2",
+      "after": "2fbcd18190daa2e0e584e965303e0d7561bdfc99d50bc70a9a0a9b270579685b",
+      "owner": "Wallpaper quality",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage",
+      "reason": "记录有界终端解析及必需资源预约，回显根与局部采样，记录两部独立原作质效。"
     }
   ]
 }
