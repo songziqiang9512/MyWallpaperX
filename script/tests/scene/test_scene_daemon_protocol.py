@@ -195,7 +195,7 @@ import Foundation
         }
         let presentation = ScenePlaybackPresentation(alignment: .free, position: 0, zoom: 150, listensToAudio: false,
             horizontalPosition: 10, verticalPosition: 90, flippedHorizontally: true, allowsMouseParallax: false,
-            volume: 25, rate: 200)
+            volume: 25, rate: 200, freeBackdropRGB: 0x14_48_8C)
         let presentationID = UUID()
         let presentationFields = SceneDaemonProtocol.presentationObject(presentation)
         var presentationLoadPayload = hdrLoadPayload
@@ -222,7 +222,8 @@ import Foundation
         } else { legacyPresentation = false }
         let invalidPresentation: [String: Any] = ["alignment": "unknown", "position": 101, "zoom": 0,
             "listensToAudio": 0, "volume": -1, "rate": 201, "horizontalPosition": 120,
-            "verticalPosition": -1, "flippedHorizontally": 1, "allowsMouseParallax": 1]
+            "verticalPosition": -1, "flippedHorizontally": 1, "allowsMouseParallax": 1,
+            "freeBackdropRGB": 0x100_00_00]
         let presentationRejectsInvalid = invalidPresentation.allSatisfy { key, value in
             var fields = presentationFields
             fields[key] = value

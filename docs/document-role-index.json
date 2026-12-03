@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4ad7a8b982cff21ed98b79af65303551bd347478e51d99f97c15f74de2dc9c31",
+        "sourceSHA256": "07ac35cef32829bfcf77974d628fd96b40ac99ff17f9932b55040c86522ae4b3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核作品级完整显示的内接矩形、指针及新位置控制。",
-        "limitations": "原生实呈核同屏异向留边，多显示器仍属计算与原目标集合。"
+        "scope": "作品画幅、留边定位、现有根清色与自由模式色井的职责。",
+        "limitations": "实机覆盖单屏横纵原包及留边色。多屏、纯模型颜色前缀仍为源码和相邻 GPU 门。"
       }
     },
     {

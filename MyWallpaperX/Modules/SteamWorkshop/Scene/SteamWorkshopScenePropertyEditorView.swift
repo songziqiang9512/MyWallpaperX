@@ -84,6 +84,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
 
     override func viewDidHide() {
         super.viewDidHide()
+        commonRows.cancelBackdropEditing()
         cancelTextureSelection()
         cancelShortcutSelection()
         invalidateTextureFeedback()
@@ -167,7 +168,8 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             }
         }
         let layoutChanged = commonRows.configure(value, hasCanvas: context.canvasAspect != nil, showsCrop: showsCrop,
-            fittedPositionAxes: fittedAxes, hasParallax: context.supportsMouseParallax, hasAudio: context.supportsAudioProcessing,
+            fittedPositionAxes: fittedAxes, freeBackdropBase: context.freeBackdropBase,
+            hasParallax: context.supportsMouseParallax, hasAudio: context.supportsAudioProcessing,
             hasSound: context.hasSound)
         if layoutChanged { updateHeaderHeight() }
     }
@@ -458,6 +460,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     }
 
     private func cancelEditing() {
+        commonRows.cancelBackdropEditing()
         for row in 0..<visibleRows.count {
             ((list.item(at: IndexPath(item: row, section: 0)) as? PropertyItem)?.cell)?.cancelEditing()
         }

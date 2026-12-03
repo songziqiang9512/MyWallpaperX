@@ -29,7 +29,8 @@ import Combine
         let screen = NSScreen.screens.first!.frame
         let context = SteamWorkshopScenePropertyContext(
             catalog: catalog, actionableKeys: ["schemecolor", "toneGate"], effectiveValues: catalog.defaultValues,
-            canvasAspect: screen.width / screen.height * 0.7, supportsAudioProcessing: true,
+            canvasAspect: screen.width / screen.height * 0.7, freeBackdropBase: [0.7, 0.7, 0.7],
+            supportsAudioProcessing: true,
             hasSound: true, supportsMouseParallax: true)
         let editor = SteamWorkshopScenePropertyEditorView(record: record, context: context)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 420, height: 620),
@@ -122,6 +123,10 @@ import Combine
         let vertical = control(editor, title: String(localized: "Vertical Position"), type: NSSlider.self)!
         precondition(horizontal.integerValue == 30 && vertical.integerValue == 50,
             "complete framing and free framing must read the same saved position")
+        let backdrop = control(editor, title: String(localized: "Margin Color"), type: NSColorWell.self)!
+        backdrop.color = NSColor(srgbRed: 20.0 / 255, green: 72.0 / 255, blue: 140.0 / 255, alpha: 1)
+        backdrop.sendAction(backdrop.action, to: backdrop.target)
+        precondition(service.scenePresentation(for: record).freeBackdropRGB == 0x14_48_8C)
         change(horizontal, to: 25)
         change(vertical, to: 65)
         alignment.selectItem(withTitle: String(localized: "Cover Screen"))
@@ -129,6 +134,7 @@ import Combine
         settle()
         precondition(control(editor, title: String(localized: "Horizontal Position"), type: NSSlider.self) == nil
             && control(editor, title: String(localized: "Vertical Position"), type: NSSlider.self) == nil)
+        precondition(control(editor, title: String(localized: "Margin Color"), type: NSColorWell.self) == nil)
         var expected = ScenePlaybackPresentation(alignment: .cover, position: 75, zoom: 125, listensToAudio: false)
         expected.flippedHorizontally = true
         expected.allowsMouseParallax = false
@@ -136,6 +142,7 @@ import Combine
         expected.rate = 150
         expected.horizontalPosition = 25
         expected.verticalPosition = 65
+        expected.freeBackdropRGB = 0x14_48_8C
         precondition(service.scenePresentation(for: record) == expected)
         precondition(authorUpdates == 0, "common controls must not broadcast an authored-property refresh")
         common.performClick(nil)

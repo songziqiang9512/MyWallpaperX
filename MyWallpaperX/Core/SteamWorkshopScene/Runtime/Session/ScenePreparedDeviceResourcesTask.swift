@@ -102,11 +102,15 @@ final class ScenePreparedDeviceResourcesTask {
                     || (preparesOrdinaryMultisampling && descriptor.camera.clearEnabled && descriptor.layers.contains {
                         !$0.effects.isEmpty || $0.utilityLayer?.framebufferSource != nil || ($0.colorBlendMode ?? 0) != 0
                     })
-                let imageRasterSampleCount = preparesOrdinaryMultisampling ? rasterSampleCount : 1
+                let preparesModelCanvasClear = !preparedStaticModels.isEmpty && descriptor.camera.clearEnabled
+                    && descriptor.camera.orthoWidth != nil && descriptor.camera.orthoHeight != nil
+                let imageRasterSampleCount = preparesOrdinaryMultisampling
+                    || (preparesModelCanvasClear && preparesModelMultisampling) ? rasterSampleCount : 1
                 guard let imageLayerPipeline = SceneImageLayerPipeline(
                     device: device,
                     pixelFormat: descriptor.colorTargetFormat.metalPixelFormat,
                     preparesDepth: descriptor.requiresImageDepthAttachment,
+                    preparesReadOnlyDepth: preparesModelCanvasClear,
                     preparesAdditive: descriptor.requiresImageAdditiveRGB,
                     preparesNormalDepth: descriptor.requiresImageNormalDepth,
                     rasterSampleCount: imageRasterSampleCount,

@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11147
+      "bytes": 11145
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79965
+      "bytes": 80373
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -728,11 +728,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
-      "after": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
-      "owner": "Scene fitted-canvas placement",
+      "before": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
+      "after": "636c541536ee40dbd408d7f50782a40976c40d89e73927405746548027aa7918",
+      "owner": "Scene free-canvas backdrop",
       "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation",
-      "reason": "记述现有内接 Surface 的作品位置、目标屏轴与实际边界验收。"
+      "reason": "记录可清色画幅内外的初始颜色、原附件规格和原生选色生命周期。"
     },
     {
       "section": "bodies",

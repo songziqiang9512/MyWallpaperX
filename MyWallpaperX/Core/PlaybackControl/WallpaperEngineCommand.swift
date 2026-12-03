@@ -47,11 +47,13 @@ nonisolated struct ScenePlaybackPresentation: Codable, Equatable, Sendable {
     var allowsMouseParallax = true
     var volume = 100
     var rate = 100
+    var freeBackdropRGB: UInt32? = nil
 
     var isValid: Bool {
         (0...100).contains(position) && (50...200).contains(zoom) && (0...100).contains(volume)
             && (0...100).contains(horizontalPosition) && (0...100).contains(verticalPosition)
             && (10...200).contains(rate)
+            && (freeBackdropRGB.map { $0 <= 0xFF_FF_FF } ?? true)
     }
 
     func resolvedAlignment(systemFit: Bool) -> Alignment {
@@ -76,6 +78,7 @@ extension ScenePlaybackPresentation {
         allowsMouseParallax = try values.decodeIfPresent(Bool.self, forKey: .allowsMouseParallax) ?? true
         volume = try values.decodeIfPresent(Int.self, forKey: .volume) ?? 100
         rate = try values.decodeIfPresent(Int.self, forKey: .rate) ?? 100
+        freeBackdropRGB = try values.decodeIfPresent(UInt32.self, forKey: .freeBackdropRGB)
     }
 }
 

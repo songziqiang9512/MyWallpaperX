@@ -22,6 +22,7 @@ extension SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         cameraFrame: SceneParticleCameraFrame,
+        freeBackdrop: (rgb: UInt32, texture: MTLTexture)?,
         encodeSourceUpdates: ((MTLCommandBuffer, SceneSourceUpdateTransaction, StaticModelFrame) -> Void)?,
         performanceTelemetry: SceneFramePerformanceTelemetry?,
         drawable: CAMetalDrawable,
@@ -123,6 +124,15 @@ extension SceneMetalRenderer {
                     worldMVP: cameraFrame.orthographicViewProjection * model
                 ).map { (rootID, $0) }
             })
+        let canvasBackdrop: SceneMainPassEncoder.CanvasBackdrop?
+        if let freeBackdrop, let imagePipeline, imagePipeline.pixelFormat == mainTarget.pixelFormat,
+           frameDescriptor.camera.clearEnabled,
+           let width = frameDescriptor.camera.orthoWidth, let height = frameDescriptor.camera.orthoHeight {
+            canvasBackdrop = makeCanvasBackdrop(rgb: freeBackdrop.rgb, texture: freeBackdrop.texture, pipeline: imagePipeline,
+                projection: cameraFrame.orthographicViewProjection, width: width, height: height)
+        } else {
+            canvasBackdrop = nil
+        }
         let (mainPass, groups) = makeScenePass(target: mainTarget,
             clearEnabled: frameDescriptor.camera.clearEnabled || (sceneColor != nil && sceneColor?.previous == nil),
             dynamicValues: frameContext.dynamicValues,
@@ -130,7 +140,7 @@ extension SceneMetalRenderer {
             viewportSize: viewportSize, commandBuffer: commandBuffer,
             utilityExecution: frameProjection.utilityExecution,
             sourceGeometriesByRootID: sourceGeometriesByRootID,
-            imagePipeline: imagePipeline)
+            imagePipeline: imagePipeline, canvasBackdrop: canvasBackdrop)
 #if DEBUG
         mainPass.compositionTrace = effectExecutionTrace
 #endif

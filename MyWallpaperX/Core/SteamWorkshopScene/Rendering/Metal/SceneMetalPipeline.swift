@@ -124,6 +124,7 @@ struct SceneImageLayerPipeline {
         blendMode: SceneLayerBlendMode = .sourceOver,
         library injectedLibrary: MTLLibrary? = nil,
         preparesDepth: Bool = false,
+        preparesReadOnlyDepth: Bool = false,
         preparesAdditive: Bool = false,
         preparesNormalDepth: Bool = false,
         rasterSampleCount: Int = 1,
@@ -193,7 +194,7 @@ struct SceneImageLayerPipeline {
         } else {
             additiveMaterialState = nil
         }
-        if preparesDepth && blendMode == .sourceOver {
+        if (preparesDepth || preparesReadOnlyDepth) && blendMode == .sourceOver {
             descriptor.depthAttachmentPixelFormat = .depth32Float
             func makeDepthPipeline(samples: Int) -> MTLRenderPipelineState? {
                 descriptor.rasterSampleCount = samples
@@ -204,7 +205,7 @@ struct SceneImageLayerPipeline {
             var discardsEmptyDepthWrites = true
             constants.setConstantValue(&discardsEmptyDepthWrites, type: .bool, index: 1)
             let writingPipeline: MTLRenderPipelineState?
-            if let writer = try? library.makeFunction(
+            if preparesDepth, let writer = try? library.makeFunction(
                 name: "sceneImageLayerFrag", constantValues: constants
             ) {
                 descriptor.fragmentFunction = writer
@@ -216,7 +217,7 @@ struct SceneImageLayerPipeline {
             }
             descriptor.rasterSampleCount = 1
             var bindings: [DepthMode: (MTLRenderPipelineState, MTLDepthStencilState)] = [:]
-            for mode in [DepthMode.readOnly, .readWrite, .writeOnly] {
+            for mode in preparesDepth ? [DepthMode.readOnly, .readWrite, .writeOnly] : [.readOnly] {
                 guard let pipeline = mode == .readOnly ? readOnlyPipeline : writingPipeline else { continue }
                 let depthDescriptor = MTLDepthStencilDescriptor()
                 depthDescriptor.depthCompareFunction = mode == .writeOnly ? .always : .greaterEqual

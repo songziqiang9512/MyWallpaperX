@@ -11,6 +11,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
     private let listen = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let flip = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let parallax = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    private let backdrop = NSColorWell()
     private lazy var alignmentRow = WorkshopPropertyRowView(
         style: .choice, title: String(localized: "Scene Framing"), control: alignmentMenu)
     private lazy var crop = SliderRow(String(localized: "Crop Position"), range: 0...100,
@@ -19,6 +20,8 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         target: self, action: #selector(changeHorizontal))
     private lazy var vertical = SliderRow(String(localized: "Vertical Position"), range: 0...100,
         target: self, action: #selector(changeVertical))
+    private lazy var backdropRow = WorkshopPropertyRowView(
+        style: .inline, title: String(localized: "Margin Color"), control: backdrop)
     private lazy var zoom = SliderRow(String(localized: "Camera Zoom"), range: 50...200,
         target: self, action: #selector(changeZoom), displaysPercentage: true)
     private lazy var rate = SliderRow(String(localized: "Playback Speed"), range: 10...200,
@@ -43,7 +46,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         let disclosureRow = WorkshopPropertyRowView(
             style: .inline, title: String(localized: "Show Common Adjustments"), control: disclosure)
         for row in [WorkshopPropertyPanelLayout.resetRow(reset), disclosureRow, alignmentRow, crop,
-                    horizontal, vertical, zoom, rate, flipRow, parallaxRow, listenRow, volume] {
+                    horizontal, vertical, backdropRow, zoom, rate, flipRow, parallaxRow, listenRow, volume] {
             addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         }
@@ -61,10 +64,12 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         }
         alignmentMenu.lineBreakMode = .byTruncatingTail
         alignmentMenu.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        backdrop.supportsAlpha = false
+        backdrop.setAccessibilityLabel(String(localized: "Margin Color"))
         for (control, action) in [(disclosure as NSControl, #selector(changeDisclosure)),
                                   (alignmentMenu, #selector(changeAlignment)),
                                   (flip, #selector(changeFlip)), (parallax, #selector(changeParallax)),
-                                  (listen, #selector(changeListen))] {
+                                  (listen, #selector(changeListen)), (backdrop, #selector(changeBackdrop))] {
             control.target = self
             control.action = action
         }
@@ -74,6 +79,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
 
     func configure(_ value: ScenePlaybackPresentation, hasCanvas: Bool, showsCrop: Bool,
                    fittedPositionAxes: (horizontal: Bool, vertical: Bool),
+                   freeBackdropBase: [Float]?,
                    hasParallax: Bool, hasAudio: Bool, hasSound: Bool) -> Bool {
         let mode = ScenePlaybackPresentation.Alignment.allCases.firstIndex(of: value.alignment)!
         if alignmentMenu.indexOfSelectedItem != mode { alignmentMenu.selectItem(at: mode) }
@@ -89,6 +95,19 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
 
         let expanded = isExpanded
         let showsFree = expanded && hasCanvas && value.alignment == .free
+        let showsBackdrop = showsFree && freeBackdropBase != nil
+        if showsFree, let base = freeBackdropBase {
+            if let rgb = value.freeBackdropRGB {
+                backdrop.color = NSColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255,
+                    green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
+            } else {
+                backdrop.color = NSColor(srgbRed: CGFloat(base.count > 0 ? base[0] : 0.7),
+                    green: CGFloat(base.count > 1 ? base[1] : 0.7), blue: CGFloat(base.count > 2 ? base[2] : 0.7),
+                    alpha: 1)
+            }
+        } else {
+            cancelBackdropEditing()
+        }
         var layoutChanged = false
         func show(_ row: NSView, when visible: Bool) {
             guard row.isHidden == visible else { return }
@@ -99,6 +118,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         show(crop, when: expanded && showsCrop)
         show(horizontal, when: expanded && (showsFree || fittedPositionAxes.horizontal))
         show(vertical, when: expanded && (showsFree || fittedPositionAxes.vertical))
+        show(backdropRow, when: showsBackdrop)
         show(zoom, when: expanded)
         show(rate, when: expanded)
         show(flipRow, when: expanded)
@@ -121,9 +141,13 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         arrangedSubviews.filter { !$0.isHidden }.flatMap { row in
             let views = (row as? WorkshopPropertyRowView)?.content.arrangedSubviews ?? row.subviews
             return views.compactMap { $0 as? NSControl }.filter {
-                ($0 is NSButton || $0 is NSSlider) && $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor
+                ($0 is NSButton || $0 is NSSlider || $0 is NSColorWell) && $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor
             }
         }
+    }
+
+    func cancelBackdropEditing() {
+        if backdrop.isActive { backdrop.deactivate() }
     }
 
     @objc private func changeDisclosure() { onDisclosureChanged?() }
@@ -133,6 +157,13 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
     @objc private func changeCrop(_ slider: NSSlider) { edit(\.position, slider.integerValue) }
     @objc private func changeHorizontal(_ slider: NSSlider) { edit(\.horizontalPosition, slider.integerValue) }
     @objc private func changeVertical(_ slider: NSSlider) { edit(\.verticalPosition, slider.integerValue) }
+    @objc private func changeBackdrop(_ sender: NSColorWell) {
+        guard let color = sender.color.usingColorSpace(.sRGB) else { return }
+        let red = UInt32((min(1, max(0, color.redComponent)) * 255).rounded())
+        let green = UInt32((min(1, max(0, color.greenComponent)) * 255).rounded())
+        let blue = UInt32((min(1, max(0, color.blueComponent)) * 255).rounded())
+        edit(\.freeBackdropRGB, (red << 16) | (green << 8) | blue)
+    }
     @objc private func changeZoom(_ slider: NSSlider) { edit(\.zoom, slider.integerValue) }
     @objc private func changeRate(_ slider: NSSlider) { edit(\.rate, slider.integerValue) }
     @objc private func changeVolume(_ slider: NSSlider) { edit(\.volume, slider.integerValue) }
