@@ -183,9 +183,14 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     }
 
     private func toggleCommon() {
+        let focused = window?.firstResponder as? NSView
+        let collapsed = !commonRows.isExpanded
+        var returnFocus = collapsed && focused !== reset && focused?.isDescendant(of: commonRows) == true
         if let schemeIndex {
-            if !commonRows.isExpanded, let row = visibleRows.firstIndex(of: schemeIndex) {
-                ((list.item(at: IndexPath(item: row, section: 0)) as? PropertyItem)?.cell)?.cancelEditing()
+            if collapsed, let row = visibleRows.firstIndex(of: schemeIndex),
+               let cell = (list.item(at: IndexPath(item: row, section: 0)) as? PropertyItem)?.cell {
+                returnFocus = returnFocus || focused?.isDescendant(of: cell) == true
+                cell.cancelEditing()
             }
             project(indices: [schemeIndex])
             list.reloadData()
@@ -193,6 +198,10 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         refreshPresentation()
         scrollView.contentView.scroll(to: .zero)
         scrollView.reflectScrolledClipView(scrollView.contentView)
+        if returnFocus {
+            list.layoutSubtreeIfNeeded()
+            window?.makeFirstResponder(commonRows.disclosure)
+        }
     }
 
     private func prepareRows() {

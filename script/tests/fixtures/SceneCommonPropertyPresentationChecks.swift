@@ -71,7 +71,8 @@ import Combine
         }
         settle()
         let list = descendants(editor, NSCollectionView.self).first!
-        let common = control(editor, title: String(localized: "Show Common Adjustments"), type: NSButton.self)!
+        let common = control(editor, title: String(localized: "Common Adjustments"), type: NSButton.self)!
+        precondition(common.bezelStyle == .disclosure, "common and author groups must use the native disclosure")
         precondition(common.state == .off && descendants(editor, NSSlider.self).isEmpty && list.numberOfItems(inSection: 0) == 1,
             "opening the panel must collapse common controls and leave authored controls visible")
         common.performClick(nil)
@@ -145,19 +146,24 @@ import Combine
         expected.freeBackdropRGB = 0x14_48_8C
         precondition(service.scenePresentation(for: record) == expected)
         precondition(authorUpdates == 0, "common controls must not broadcast an authored-property refresh")
+        precondition(window.makeFirstResponder(rate) && window.firstResponder === rate)
         common.performClick(nil)
         settle()
         precondition(descendants(editor, NSSlider.self).isEmpty && list.numberOfItems(inSection: 0) == 1
             && service.scenePresentation(for: record) == expected,
             "collapsing must hide the controls and preserve the complete work value")
+        precondition(window.firstResponder === common, "collapsing a focused row must return focus to the disclosure")
         common.performClick(nil)
         settle()
         precondition(crop.integerValue == 75 && zoom.integerValue == 125 && listen.state == .off
             && flip.state == .on && parallax.state == .off && volume.integerValue == 35 && rate.integerValue == 150)
         window.setContentSize(NSSize(width: 324, height: 620))
         settle()
+        let reset = descendants(editor, NSButton.self).first { $0.title == String(localized: "Restore Defaults") }!
+        precondition(reset.borderShape == .capsule && abs(reset.frame.midX - reset.superview!.bounds.midX) < 1
+            && reset.frame.minX >= 4, "the native reset button must stay centered in the narrow Scene panel")
         precondition(control(editor, title: String(localized: "Scene Framing"), type: NSPopUpButton.self) === alignment
-            && control(editor, title: String(localized: "Show Common Adjustments"), type: NSButton.self) === common
+            && control(editor, title: String(localized: "Common Adjustments"), type: NSButton.self) === common
             && control(editor, title: String(localized: "Playback Speed"), type: NSSlider.self) === rate
             && control(editor, title: String(localized: "Volume"), type: NSSlider.self) === volume
             && control(editor, title: String(localized: "Flip Horizontally"), type: NSButton.self) === flip,
@@ -180,7 +186,7 @@ import Combine
         let otherEditor = SteamWorkshopScenePropertyEditorView(record: other, context: empty)
         window.contentView = otherEditor
         settle()
-        let otherDisclosure = control(otherEditor, title: String(localized: "Show Common Adjustments"), type: NSButton.self)!
+        let otherDisclosure = control(otherEditor, title: String(localized: "Common Adjustments"), type: NSButton.self)!
         precondition(descendants(otherEditor, NSButton.self).contains { $0.title == String(localized: "Restore Defaults") }
             && otherDisclosure.state == .off, "a work without author controls still opens a collapsed common section with reset")
         otherDisclosure.performClick(nil)
@@ -196,7 +202,7 @@ import Combine
         settle()
         list.enclosingScrollView!.contentView.scroll(to: .zero)
         settle()
-        descendants(editor, NSButton.self).first { $0.title == String(localized: "Restore Defaults") }!.performClick(nil)
+        reset.performClick(nil)
         service.finishReset(.applied)
         settle()
         precondition(service.scenePresentation(for: record) == .init() && rate.integerValue == 100

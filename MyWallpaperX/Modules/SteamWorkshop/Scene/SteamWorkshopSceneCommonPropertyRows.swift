@@ -6,7 +6,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
     var onEdit: (((inout ScenePlaybackPresentation) -> Void) -> Void)?
     var isExpanded: Bool { disclosure.state == .on }
 
-    private let disclosure = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    let disclosure = NSButton(title: "", target: nil, action: nil)
     private let alignmentMenu = NSPopUpButton()
     private let listen = NSButton(checkboxWithTitle: "", target: nil, action: nil)
     private let flip = NSButton(checkboxWithTitle: "", target: nil, action: nil)
@@ -43,9 +43,11 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         detachesHiddenViews = true
         translatesAutoresizingMaskIntoConstraints = false
 
+        disclosure.bezelStyle = .disclosure
+        disclosure.setButtonType(.onOff)
         let disclosureRow = WorkshopPropertyRowView(
-            style: .inline, title: String(localized: "Show Common Adjustments"), control: disclosure)
-        for row in [WorkshopPropertyPanelLayout.resetRow(reset), disclosureRow, alignmentRow, crop,
+            style: .groupDisclosure, title: String(localized: "Common Adjustments"), control: disclosure)
+        for row in [WorkshopPropertyPanelLayout.resetRow(reset, centered: true), disclosureRow, alignmentRow, crop,
                     horizontal, vertical, backdropRow, zoom, rate, flipRow, parallaxRow, listenRow, volume] {
             addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true

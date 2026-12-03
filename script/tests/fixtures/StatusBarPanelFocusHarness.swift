@@ -7,7 +7,6 @@ final class SystemMonitor {
 
 final class FocusPanelView: NSView {
     override var acceptsFirstResponder: Bool { true }
-    func prepareForPresentation() {}
 }
 
 final class FocusPanelController: NSViewController {

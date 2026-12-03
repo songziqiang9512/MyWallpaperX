@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c83eae87775e37474276f736041ab5eee743e9d211a7ecfe49109fd762cf1ae3",
+        "sourceSHA256": "9595ac341d56d5bd245a0f48c0a46c90d8eae7937cf159b024bb842354dbb8f5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
-        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
+        "scope": "核对作品画幅、原生折叠与重置，以及实际可读主色末段的采样与回写。",
+        "limitations": "M4 单屏原作取景与同档画质实绘，辅助功能和键盘夹具。多屏、长窗功耗和 VoiceOver 语音未测。"
       }
     },
     {

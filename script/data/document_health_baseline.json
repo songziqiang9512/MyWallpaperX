@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11145
+      "bytes": 11212
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -82,7 +82,7 @@
     },
     "docs/development/status-bar-panel-redesign.md": {
       "lines": 111,
-      "bytes": 17968
+      "bytes": 17770
     },
     "docs/development/thumbnail-delivery-design.md": {
       "lines": 180,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 82446
+      "bytes": 82530
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -719,11 +719,11 @@
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "418d53d4172cb5491009162c9a1e75b6aa47d9521e86325c423a14cd5df903ba",
-      "after": "e7f240b9c2504263078a4d56f8972c6ceb11917e302ed20e2efc99604b8f3f34",
-      "owner": "Library window retention baseline",
+      "before": "09813320f4447b8d343f5ba21e7ee152b4bfd64f0fe7ddc1134dc0c64fc4c5ec",
+      "after": "6a228c5b3fb783f0f1f0fec446d518ab6795664972b22e3e4632d485490d9ae1",
+      "owner": "Menu bar panel title",
       "decision": "docs/development/product-refinement-plan.md",
-      "reason": "记录活动 Scene 下主进程关窗物理占用和缓存归因入口。"
+      "reason": "记录签名 App 的标题编辑、关窗、持久化和清空行为。"
     },
     {
       "section": "bodies",
@@ -773,11 +773,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "a12f2c5a2757ccc73efbbb95ba73f6831d5e33bb068481d85cbab56f11dc0def",
-      "after": "9c4ae0a5709410048353fc60cfa4d516dfaa3832341c9da6aae8fb26950c6fbd",
-      "owner": "Scene 主合成",
-      "reason": "登记有实测收益的末段裁区、唯一回写边界与回退条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+      "before": "9c4ae0a5709410048353fc60cfa4d516dfaa3832341c9da6aae8fb26950c6fbd",
+      "after": "6d3c962fa21871173d71cd7351288b2ea5e96c4b4040ad5f9665c54291a8beb4",
+      "owner": "Scene 主合成与属性面板",
+      "reason": "合并原生分组、恢复默认与局部抗锯齿回写，各自沿原责任入口。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation"
     }
   ]
 }
