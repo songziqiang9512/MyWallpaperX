@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 63,
-      "bytes": 10192
+      "bytes": 10477
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -769,6 +769,15 @@
       "owner": "Steam Workshop download publication",
       "reason": "记录单作品复用发布指针和原记录构造器、保存回显到已下载的接力语义，并收回计划中的旧状态说明。",
       "decision": "docs/architecture/steam-workshop-acquisition-contract.md#published-download-feedback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "d33b38920ce350ad02af8e2966336c3e8d136411873acf1041080229ee31a8fc",
+      "after": "311ad5a2e345017092daa48dfeee53514b814a78c0abbbe7260238d523b684eb",
+      "owner": "Scene inspector presentation calibration",
+      "reason": "补证主窗内实际详情打开与实呈记录，指明交错状态回执范围。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
     }
   ]
 }
