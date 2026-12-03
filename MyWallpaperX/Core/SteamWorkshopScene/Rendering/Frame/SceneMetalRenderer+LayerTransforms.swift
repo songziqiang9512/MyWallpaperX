@@ -11,7 +11,8 @@ extension SceneMetalRenderer {
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
         imageTextures: SceneBaseImageTextureSnapshot, cameraFrame: SceneParticleCameraFrame,
         didPrepareOutput: Set<Int>, utility: SceneUtilityLayerRuntimePlanner.Execution,
-        target: MTLTexture, project: (SceneRenderDescriptor.Layer) -> OrdinaryRasterProjection
+        target: MTLTexture, hasSharedTerminalScratch: Bool,
+        project: (SceneRenderDescriptor.Layer) -> OrdinaryRasterProjection
     ) -> BoundedColorSuffix? {
         guard case let .afterColor(start, _) = afterColorPlan, let witness, witness.layerID == start,
               target.usage.contains(.shaderRead),
@@ -43,7 +44,10 @@ extension SceneMetalRenderer {
         let region = MTLRegionMake2D(left, top, right - left, bottom - top)
         let width = min(target.width, (region.size.width + 31) / 32 * 32)
         let height = min(target.height, (region.size.height + 31) / 32 * 32)
-        guard width * height <= target.width * target.height / 4 else { return nil }
+        // A texture-source terminal can reuse the full seed's shared allocation.
+        guard width < target.width || height < target.height,
+              !hasSharedTerminalScratch || width * height <= target.width * target.height / 4
+        else { return nil }
         return (region, MTLSizeMake(width, height, 1), projections)
     }
 

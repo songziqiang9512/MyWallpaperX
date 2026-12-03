@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9a82f4d9c5363dcf556049bfd4c3610fefca7ebb83c450f32ab5c235ac2a9fda",
+        "sourceSHA256": "118f20f62249a412132f123b7202e1ed87c0f4df25c5a0a8b3ffe45cf8cefe83",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
-        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
+        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
+        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "68cda779ca976b4837c3127a4298b399ca7aff1448e727147367df18d75b0c2e",
+        "sourceSHA256": "70b7ab06b75d3c5aee8fa125236a9b260ee9dc7e28f40b20d73ee907d6eb1df4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
-        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
+        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
+        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d2e4d626003d92425e8f88af2c6e67e2a35425058164171cc715c41d0f57abd8",
+        "sourceSHA256": "d56fc3196b33884c82dac7550a9577a26e61fb5b6683e6a752ef8b0b4f28f8b6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
-        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
+        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
+        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f2eb9d0d012f7941374223189b2bdefcf17af7fa8fa346b6aa5c70c9b9e95be5",
+        "sourceSHA256": "e49e9db8248adbb8e30e4ad6aa670d85f947eeda7f703d969f5ca1ee2638b20b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
-        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
+        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
+        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d1ed6bdba06c4415873111089a1d91150765b3a67c8cde33ec6402085b027cca",
+        "sourceSHA256": "c799fb2859c11679176882d60ccaca985ecb1886dc359eaf4e16369789dd7833",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
-        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
+        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
+        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
       }
     },
     {

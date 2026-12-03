@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 33686
+      "bytes": 33737
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45369
+      "bytes": 45432
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 256878
+      "bytes": 257040
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 246629
+      "bytes": 247610
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 83456
+      "bytes": 83570
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -727,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "1b10696690a6c06011f78c934880324f75f89b0410cdb746a9914b15b580ba2a",
-      "after": "b72e15ba92005a9d4e26fafc96c8caaf385932f5ba5224cac284ca948d1074f8",
-      "decision": "docs/development/wallpaper-quality-work-card.md#quality-product-probe-isolation",
-      "owner": "wallpaper-quality",
-      "reason": "增加真实产品签名隔离入口导航。"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
       "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
       "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
@@ -745,39 +736,48 @@
     },
     {
       "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "b72e15ba92005a9d4e26fafc96c8caaf385932f5ba5224cac284ca948d1074f8",
+      "after": "0af285a6bafae31e06fe8122bccef329e358a8180e066a864339d8e1508bd664",
+      "owner": "Scene MSAA",
+      "reason": "定位现役裁区选择和原色回写。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+    },
+    {
+      "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "2be8a3806630567a419d68bef79f6781244fec215b9d766b95452cfd5274289a",
-      "after": "737a55d2dc3a9cdf1099703644ac410582b67b04a6caa97b5670ad3554b5dc6d",
-      "owner": "Scene Bloom",
-      "reason": "补普通纯黑零贡献的现役行为。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-black-tint"
+      "before": "737a55d2dc3a9cdf1099703644ac410582b67b04a6caa97b5670ad3554b5dc6d",
+      "after": "d5e72c3fc635f11d9612c90830be961cdf033e37477cc79c893cd600891fce07",
+      "owner": "Scene MSAA",
+      "reason": "将普通末段实际裁区同步到统一画质合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fd118c416297981b4c0e2e6c0c3ff905cc037e3aba0ccd0b4753c00b72cf29a4",
-      "after": "18c8cf51ad5b045c62dad515b8eb4ea0d42f8c4b8ec0d4348cf444adf81e4a57",
-      "owner": "Scene Bloom",
-      "reason": "限定纯黑零贡献的归一格式、判定及实际验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-black-tint"
+      "before": "18c8cf51ad5b045c62dad515b8eb4ea0d42f8c4b8ec0d4348cf444adf81e4a57",
+      "after": "27d5291da51f6683e1d3014cd9b9e69a088c6d98141f8643ece151e2ef29c2bd",
+      "owner": "Scene MSAA",
+      "reason": "明确对齐范围与真实显示端共享约束。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "627a2e190a069846bf24eea254514da17e2cec96a41f6faa1d9f9e4068f5ad08",
-      "after": "3766d4d6b809c5787d1e74e0b32e6b52260ca87aba2e45363dc559e6455adb4c",
-      "owner": "Scene Bloom",
-      "reason": "登记两部原作同帧与实际 pass 证据及真实热切对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-black-tint"
+      "before": "3766d4d6b809c5787d1e74e0b32e6b52260ca87aba2e45363dc559e6455adb4c",
+      "after": "a82ecf469364e51d5d80abbbec50128414b37b3d9a4e3bd4c0ec182613f5bc78",
+      "owner": "Scene MSAA",
+      "reason": "记录两作真实裁区与 ABBA 资源对照，修正抓图附件条件。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "ce1e3eae2d6a7428d4c5efd15602a3b403fec8748767a2cbbfeb4ccd911751e3",
-      "after": "35d5b9ca35716c31c3e400b24bcf52d87e854c6f0b41534b09a0c1af43dee566",
-      "owner": "Scene Bloom",
-      "reason": "同步普通 BGRA8 泛光的零贡献预约、编码和回显。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-black-tint"
+      "before": "35d5b9ca35716c31c3e400b24bcf52d87e854c6f0b41534b09a0c1af43dee566",
+      "after": "1c6a7a97bd513d1b826e8671644afc1a16d6856310b776b22fbfce7f5e1b28a9",
+      "owner": "Scene MSAA",
+      "reason": "核准同帧色裁区及共享全幅资源的现役职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
     }
   ]
 }

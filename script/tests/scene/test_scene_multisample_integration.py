@@ -47,12 +47,17 @@ BACKGROUND_LAYER, ALPHA_LAYER, TEXT_LAYER, UNPREPARED_SPOT_LAYER = 29, 30, 31, 3
 
 
 def model_input(variant):
-    if variant in ("ordinary-color-tail", "ordinary-late-reader", "ordinary-clear-prefix"):
+    if variant in ("ordinary-color-tail", "ordinary-broad-tail", "ordinary-near-full-tail",
+                   "ordinary-late-reader", "ordinary-clear-prefix"):
         entries, _ = model_input("color-prefix")
         scene = json.loads(entries["scene.json"])
         background, consumer, *_ = scene["objects"]
         edge = {"id": 89, "image": "models/util/solidlayer.json", "origin": "80 48 0",
                 "size": "34 12", "angles": "0 0 .22", "color": "1 0.8 0", "perspective": False}
+        if variant == "ordinary-broad-tail":
+            edge.update(size="106 62")
+        elif variant == "ordinary-near-full-tail":
+            edge.update(size="159.9 95.75", angles="0 0 0")
         scene["objects"] = [background, edge, consumer] if variant == "ordinary-clear-prefix" else [
             background, consumer, edge]
         if variant == "ordinary-late-reader":
@@ -516,7 +521,8 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                 self.assertEqual(native["details"]["depthClear"], "0.0")
 
     def test_ordinary_tail_preserves_earlier_color_and_respects_late_reader(self):
-        for variant in ("ordinary-color-tail", "ordinary-late-reader"):
+        for variant in ("ordinary-color-tail", "ordinary-broad-tail", "ordinary-near-full-tail",
+                        "ordinary-late-reader"):
             arms, _ = self.comparison(variant)
             baseline = arms[0][1][0]
             for samples, (image, rows) in arms:
@@ -549,20 +555,34 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                             self.assertLess(rows.index(edge), rows.index(late_read))
                             self.assertLess(rows.index(late_read), rows.index(reader))
                         continue
+                    if variant == "ordinary-near-full-tail":
+                        copy, = copies
+                        native_pass, = native
+                        self.assertEqual(writebacks, [])
+                        self.assertEqual(copy["source"]["textureToken"], root)
+                        self.assertEqual(native_pass["target"]["textureToken"], root)
+                        self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
+                        continue
                     self.assertEqual(copies, [])
                     writeback, = writebacks
                     native_pass, = native
                     self.assertEqual(writeback["target"]["textureToken"], root)
                     self.assertEqual(native_pass["target"]["textureToken"], writeback["source"]["textureToken"])
                     self.assertEqual(edge["target"]["textureToken"], writeback["source"]["textureToken"])
-                    self.assertLess(writeback["source"]["width"] * writeback["source"]["height"],
-                                    writeback["target"]["width"] * writeback["target"]["height"] // 4)
+                    cropped_pixels = writeback["source"]["width"] * writeback["source"]["height"]
+                    full_pixels = writeback["target"]["width"] * writeback["target"]["height"]
+                    self.assertLess(cropped_pixels, full_pixels)
+                    if variant == "ordinary-broad-tail":
+                        self.assertGreater(cropped_pixels, full_pixels // 4)
+                    else:
+                        self.assertLess(cropped_pixels, full_pixels // 4)
                     self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
                     self.assertLess(rows.index(writer), rows.index(native_pass))
                     self.assertLess(rows.index(native_pass), rows.index(edge))
                     self.assertLess(rows.index(edge), rows.index(writeback))
                     self.assertIsNotNone(difference)
-                    left, top, right, bottom = canvas_box(image, 59, 36, 101, 60)
+                    bounds = (19, 4, 141, 92) if variant == "ordinary-broad-tail" else (59, 36, 101, 60)
+                    left, top, right, bottom = canvas_box(image, *bounds)
                     self.assertGreaterEqual(difference[0], left)
                     self.assertGreaterEqual(difference[1], top)
                     self.assertLessEqual(difference[2], right)

@@ -916,7 +916,7 @@ extension SceneMetalRenderer {
         let boundedSuffix = boundedColorSuffix(afterColorPlan: rootMultisample, witness: ordinaryRasterProjection,
             orderedLayers: orderedLayers, visible: frameVisibleLayerIDs, imageTextures: imageTextures,
             cameraFrame: cameraFrame, didPrepareOutput: preparedGraphOutputLayerIDs,
-            utility: utilityExecution, target: mainTarget) { layer in
+            utility: utilityExecution, target: mainTarget, hasSharedTerminalScratch: terminalExtent != nil) { layer in
             let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
                 worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
                 configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: false,
