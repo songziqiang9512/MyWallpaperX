@@ -48,8 +48,7 @@ nonisolated struct SceneProjectLoader {
         return try load(data: data, from: rootURL)
     }
 
-    /// Playback supplies the bytes read by its existing loose Root. The URL
-    /// convenience entry remains for lightweight record classification/tools.
+    /// Playback supplies the bytes read by its existing loose Root.
     func load(data: Data, from rootURL: URL,
               packageExists: ((String) throws -> Bool)? = nil) throws -> SceneProject {
         let projectFileURL = rootURL.appendingPathComponent("project.json")
@@ -64,11 +63,8 @@ nonisolated struct SceneProjectLoader {
             throw LoadError.notSceneProject
         }
 
-        let entryPath = (root["file"] as? String)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .replacingOccurrences(of: "\\", with: "/")
         let general = root["general"] as? [String: Any]
-        let resolvedEntryPath = entryPath.flatMap { $0.isEmpty ? nil : $0 } ?? "scene.json"
+        let resolvedEntryPath = Self.entryPath(for: root["file"] as? String)
 
         return SceneProject(
             rootURL: rootURL,
@@ -89,6 +85,12 @@ nonisolated struct SceneProjectLoader {
             sourceWitness: SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
             propertyDisplayLocalization: .init(projectRoot: root)
         )
+    }
+
+    static func entryPath(for declaredFile: String?) -> String {
+        let path = declaredFile?.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "\\", with: "/")
+        return path.flatMap { $0.isEmpty ? nil : $0 } ?? "scene.json"
     }
 
     static func scenePackageURL(in rootURL: URL, entryPath: String,

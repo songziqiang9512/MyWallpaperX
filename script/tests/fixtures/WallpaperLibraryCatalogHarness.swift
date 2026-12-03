@@ -155,10 +155,6 @@ final class SteamWorkshopService {
     }
 }
 
-// Scene rendering/preparation is outside this catalog fixture. The product
-// consumes its existing launch predicate; these cases exercise video and Web.
-extension SteamWorkshopDownloadRecord { var isSceneLaunchable: Bool { false } }
-
 nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> [OnlineImageSource: WallpaperSourceScanStatus] {
     Dictionary(uniqueKeysWithValues: OnlineImageSource.allCases.map { ($0, status) })
 }
@@ -723,9 +719,7 @@ nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> 
         steam.downloads = [accountIntent, publishedSameID]
         checks["synchronous-revocation-preserves-same-id-untagged-publication"] = controller.catalog.downloads.first?.title == "shared published"
 
-        // Source revision alone never proves that its first full scan worked.
-        // The actual Combine subscription consumes each supplied snapshot even
-        // though @Published delivers it before the source getter is replaced.
+        // @Published emits each snapshot before the source getter is replaced.
         let statusSource = PixabayService()
         statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: .initial)
         let statusCatalog = WallpaperLibraryCatalogController(manager: WallpaperManager(), images: SILService(),
@@ -870,17 +864,24 @@ nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> 
             let source = SteamWorkshopService()
             var videoRow = record(id: "warm-video", video: warmVideo)
             videoRow.isStartupSnapshot = true
-            source.downloads = [videoRow, record(id: "warm-web", video: entry, type: .web, entry: entry),
-                record(id: "warm-scene", video: warmRoot.appendingPathComponent("scene.json"), type: .scene),
+            var webRow = record(id: "warm-web", video: entry, type: .web, entry: entry)
+            webRow.isStartupSnapshot = true
+            var sceneRow = record(id: "warm-scene", video: warmRoot.appendingPathComponent("scene.json"), type: .scene)
+            sceneRow.isStartupSnapshot = true
+            let publishedScene = record(id: "published-scene", video: warmRoot.appendingPathComponent("scene.json"), type: .scene)
+            source.downloads = [videoRow, webRow, sceneRow, publishedScene,
                 record(id: "42", video: warmVideo, status: .downloading, owner: "account-A"),
                 record(id: "foreign", video: warmVideo, status: .downloading, owner: "account-B")]
             source.downloadJobStore.jobs = [job(state: .running)]
             CatalogSteamIOProbe.shared.reset()
             let warm = WallpaperLibraryCatalogController(manager: WallpaperManager(), images: SILService(), steam: source, pixabay: PixabayService())
-            let local = warm.catalog.downloads.filter { $0.acquisition == .idle }
+            let local = warm.catalog.downloads.filter { $0.reference.sourceID.hasPrefix("warm-") }
             checks["steam-stored-video-web-scene-publish-synchronously-with-inspect-only"] = local.count == 3
                 && Set(local.map(\.kind)) == [.video, .web, .scene] && local.allSatisfy { $0.capabilities == [.inspect] }
-            checks["steam-warm-source-retains-real-current-account-transfer-cancel"] = warm.catalog.downloads.count == 4
+            checks["steam-new-publication-can-play-before-full-library-scan"] =
+                warm.catalog.downloads.first { $0.reference.sourceID == "published-scene" }?.capabilities.contains(.play) == true
+                && !warm.catalog.loadedProviders.contains(.steamWorkshop)
+            checks["steam-warm-source-retains-real-current-account-transfer-cancel"] = warm.catalog.downloads.count == 5
                 && warm.catalog.downloads.first { $0.reference.sourceID == "42" }?.capabilities.contains(.cancelDownload) == true
                 && warm.catalog.downloads.first { $0.reference.sourceID == "42" }?.acquisition.phase == .transferring
             source.steamAuth.steamId = "account-B"
@@ -897,8 +898,9 @@ nonisolated private func onlineStatuses(_ status: WallpaperSourceScanStatus) -> 
             source.hasCompletedInstalledLibraryLoad = true
             await warm.steamTask?.value
             let reads = CatalogSteamIOProbe.shared.snapshot
-            checks["steam-fresh-enters-original-video-web-and-scene-consumers"] = reads["video:warm-video", default: 0] > 0
-                && reads["web:warm-web", default: 0] > 0 && reads["launch:warm-scene", default: 0] > 0
+            checks["steam-fresh-checks-video-web-without-reloading-the-scene-project"] = reads["video:warm-video", default: 0] > 0
+                && reads["web:warm-web", default: 0] > 0 && reads["launch:warm-scene", default: 0] == 0
+                && warm.catalog.downloads.first { $0.reference.sourceID == "warm-scene" }?.capabilities.contains(.play) == true
             checks["steam-fresh-does-not-reuse-unchecked-warm-availability"] = warm.catalog.loadedProviders.contains(.steamWorkshop)
                 && warm.publishedRevisions[.steamWorkshop] == warm.revisions[.steamWorkshop]
                 && warm.catalog.downloads.first { $0.reference.sourceID == "warm-video" }?.publishedAvailability == .unavailable

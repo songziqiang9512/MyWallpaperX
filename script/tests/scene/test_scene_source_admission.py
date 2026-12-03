@@ -196,7 +196,9 @@ struct SteamWorkshopDownloadMetadataSnapshot:Codable {
     let steamLibraryVersionLeaseRegistry=SteamWorkshopLibraryVersionLeaseRegistry()
     init(_ root:URL){steamDownloadLibraryRootURL=root}
 ''' + '\n'.join(method(reclamation, signature) for signature in (
-            '    struct SceneSourceAdmission {', '    func sceneSourceAdmission(')) + '\n' + method(metadata, '    func loadManagedDownloadSnapshots(') + r'''
+            '    struct SceneSourceAdmission {', '    func sceneSourceAdmission(')) + '\n' + '\n'.join(
+                method(metadata, signature) for signature in (
+                    '    func loadManagedDownloadSnapshots(', '    nonisolated static func scanManagedDownloadSnapshots(')) + r'''
 }
 @main enum Probe {
     @MainActor static func main() throws {
@@ -231,7 +233,7 @@ struct SteamWorkshopDownloadMetadataSnapshot:Codable {
         checks["announcedDeletionRejectsBeforeLease"]=(try? service.sceneSourceAdmission(for:record)) == nil
         service.removingDownloadIDs=[]
         var dependent=record;dependent.dependencyItemID="456";service.removingDownloadIDs=["456"]
-        checks["actualDependencyDeletionRejects"]=(try? service.sceneSourceAdmission(for:dependent)) == nil
+        checks["unusedDependencyDeletionKeepsSceneSource"]=try service.sceneSourceAdmission(for:dependent).source.managed == admitted?.source.managed
         service.removingDownloadIDs=[]
         var b=a;b.generation="22222222-2222-4222-8222-222222222222"
         try publish(b)

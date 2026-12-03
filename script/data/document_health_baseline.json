@@ -14,11 +14,11 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 33618
+      "bytes": 33560
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
-      "bytes": 21456
+      "bytes": 21841
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 10812
+      "bytes": 10762
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -682,15 +682,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "08bd085fad635a3109999881ffe80baf946a5d55c73d1dd5411115c3276b575f",
-      "after": "b0c9f52f39b7a1c82667c2cb4726454da28cd15611aa6f7ca23bba2f080a8f30",
-      "owner": "Steam Workshop keyword browsing",
-      "reason": "以同一查询键记录公开关键词的相关度、工具栏草稿接力和匿名分页验证。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#keyword-search-order"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/scene-format-and-render-graph.md",
       "before": "2de004aa70687ae5bd05760e4419d87082ac7ec691fcc3fcae4f73b461f75cfe",
       "after": "d8f483017f3410a786e76dbba98fe9ef3a4ecb20fbe9c82bac9c9de1e3c8c661",
@@ -736,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "adb315bd42f63d8dbbb9e7fed563d18c948d73e0276c8654718caa094e6ba8e6",
-      "after": "cbd153339ba0f7f14945dfc09b4ad2b7a09412d71620cfb3fc6797221a6118f7",
-      "owner": "Scene user texture and wallpaper quality owners",
-      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
       "before": "47fc664d7eb91d5c966e1491bf3201eb3cf062bf5fb7ad341cbb23d126efeee4",
       "after": "bef531d4c756d3ccd9ed88225b5bb75be980e727a4c1137ee1674a071560f54b",
@@ -777,6 +759,24 @@
       "after": "ce1e3eae2d6a7428d4c5efd15602a3b403fec8748767a2cbbfeb4ccd911751e3",
       "owner": "Scene user texture and wallpaper quality owners",
       "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "b0c9f52f39b7a1c82667c2cb4726454da28cd15611aa6f7ca23bba2f080a8f30",
+      "after": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
+      "owner": "Published Scene playback entry",
+      "reason": "收敛实际 Scene 入口和发布身份，记录带包与无包实机、失败和相邻反例。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "fe1ca769f482de4832763f140b2a1fc56bfe90acb09b1e33fc13b80c23150f50",
+      "after": "1b10696690a6c06011f78c934880324f75f89b0410cdb746a9914b15b580ba2a",
+      "owner": "Workshop source and wallpaper quality owners",
+      "reason": "在同一地图保留来源入口和质量运行路径，合并上游发布职责和 Auto 纹理职责。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
     }
   ]

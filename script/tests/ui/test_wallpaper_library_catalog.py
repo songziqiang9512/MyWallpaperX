@@ -78,12 +78,14 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             content = (owner / "SteamWorkshopService+LibraryContent.swift").read_text()
             access = (owner / "SteamWorkshopService+DownloadAccessors.swift").read_text()
             validation = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift"
-            read = declaration(sync, "    func loadManagedDownloadSnapshots(")
+            read = declaration(sync, "    nonisolated static func scanManagedDownloadSnapshots(")
             marker = "        for (itemID, data) in entries {"
             self.assertEqual(read.count(marker), 1)
             read = read.replace(marker, marker + '\n            LegacyDiscoveryObservation.shared.entered("metadata-decode", directory: libraryRoot, preferred: itemID)', 1)
-            members = [read, declaration(sync, "    func managedDownloadSnapshots() ->"),
+            members = [declaration(sync, "    func loadManagedDownloadSnapshots("),
+                declaration(sync, "    func managedDownloadSnapshots() ->"),
                 declaration(app_service, "    func installedRecordForLaunchReplay("),
+                declaration(app_service, "    func upsertInstalledDownloadRecord("),
                 declaration(records, "    func buildInstalledRecord(from metadata:"),
                 declaration(records, "    func installedLibraryScanContext("),
                 declaration(records, "    func downloadMetadataIndexDirectoryURL("),
@@ -105,6 +107,9 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
 """ + "\n".join(members) + "\n}"
             generated = next(path for path in sources if path.name == "InstalledRecordBuilder.swift")
             builder = generated.read_text()
+            scanner = declaration(sync, "    nonisolated static func scanManagedDownloadSnapshots(")
+            self.assertEqual(builder.count(scanner), 1)
+            builder = builder.replace(scanner, read, 1)
             self.assertEqual(builder.count("@MainActor final class SteamWorkshopService {}"), 1)
             generated.write_text(builder.replace("@MainActor final class SteamWorkshopService {}", fields, 1))
             rating = owner / "SteamWorkshopAgeRatingSupport.swift"
@@ -122,20 +127,21 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             catalog_fixture = ROOT / "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift"
             browser = declaration(catalog_fixture.read_text(), "    static func browser(")
             harness.write_text(prefix + r"""
-extension SteamWorkshopDownloadRecord { var isSceneLaunchable: Bool { false } }
 @main struct CatalogReplayChecks {
     @MainActor static func main() throws {
         let base = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let library = try SteamWorkshopLibraryTransaction.configuredRoot(base.appendingPathComponent("library"))
         let id = "99101", date = Date(timeIntervalSince1970: 1_700_000_000)
-        let commit = SteamWorkshopLibraryCommit(version: 1, workshopId: id, jobId: "owned", attempt: 1,
-            directoryName: "11111111-2222-4333-8444-555555555555", manifestId: "77", contentDigest: String(repeating: "a", count: 64),
-            contentType: "video", entryPath: "clip.mp4", committedAt: date)
+        let commit = SteamWorkshopLibraryCommit(version: 3, workshopId: id, jobId: "owned", attempt: 1,
+            directoryName: id, manifestId: "77", contentDigest: String(repeating: "a", count: 64),
+            contentType: "video", entryPath: "clip.mp4", committedAt: date,
+            generation: "11111111-2222-4333-8444-555555555555")
         let folder = try SteamWorkshopLibraryTransaction.contentURL(for: commit, libraryRoot: library)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let clip = folder.appendingPathComponent("clip.mp4")
         try Data([1, 2, 3]).write(to: clip)
         try Data(#"{"type":"video","file":"clip.mp4"}"#.utf8).write(to: folder.appendingPathComponent("project.json"))
+        try JSONEncoder().encode(commit).write(to: folder.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
         var metadata = SteamWorkshopDownloadMetadataSnapshot(fetchedAt: date, item: try browser(id), sourceVideoRelativePath: "clip.mp4",
             previewRelativePath: nil, exportedVideoURL: clip, legacyFolderURL: folder, commit: commit, firstDownloadedAt: date)
         try SteamWorkshopLibraryTransaction.publish(metadata: JSONEncoder().encode(metadata), itemID: id, libraryRoot: library)
@@ -178,7 +184,6 @@ extension SteamWorkshopDownloadRecord { var isSceneLaunchable: Bool { false } }
 """ + browser + "\n}\n")
             extra = [ROOT / "MyWallpaperX" / path for path in (
                 "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",
-                "Modules/SteamWorkshop/Core/SteamWorkshopDownloadRecord+Launchability.swift",
                 "Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift")]
             watched = [owner / name for name in ("SteamWorkshopService.swift", "SteamWorkshopService+DownloadLibrarySync.swift",
                 "SteamWorkshopService+LibraryRecords.swift", "SteamWorkshopService+LibraryContent.swift", "SteamWorkshopService+DownloadAccessors.swift")]

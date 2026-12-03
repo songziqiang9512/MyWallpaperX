@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4e640ac12d8ba56b89df651627bca31d5ff01d82b5d06979e83d6898b8096ed5",
+        "sourceSHA256": "7cbcb5eeb71cdc5f751d23da11f55ded7081c45a34363505588288fd1c59a915",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
-        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
+        "scope": "标出工坊已发布 Scene 的播放来源租约，以及运行时的 Auto 投影与用户纹理升档。",
+        "limitations": "来源入口及显示证据各见现役合同和工作卡。"
       }
     },
     {
@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4b2e25c4083d080a5c8b305e6fac74678fe404cfef30cf308c8f3a76398b84a4",
+        "sourceSHA256": "e4d0789737fa1e095f611bce8474324cb422cf0b809a0cee4329ad2cc778fcd2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对存储分类、下载发布回显和公开关键词排序的职责及本轮匿名查询证据。",
-        "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
+        "scope": "收敛实际 Scene 入口和发布身份，记录带包与无包实机、失败和相邻反例。",
+        "limitations": "本次只复核工坊 Scene 入口和其现有文件事务。"
       }
     },
     {

@@ -23,9 +23,13 @@ class SteamLibraryInteractionTests(unittest.TestCase):
         pages = (ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift').read_text()
         records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
         downloads = (CORE / 'SteamWorkshopService+Downloads.swift').read_text()
+        scene_project = (ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Format/SceneProject.swift').read_text()
         harness = r'''
 import AppKit
 import Combine
+nonisolated enum SceneProjectLoader {
+''' + method(scene_project, '    static func scenePackageURL(') + r'''
+}
 @MainActor final class Auth { var steamId: String? = "A"; var isOnline = true }
 enum Source { case featured, mySubscriptions; var isPersonal: Bool { self == .mySubscriptions } }
 enum Choice { case all, none }
@@ -70,7 +74,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     struct Entry { let id: Int; let localURL: URL; let isAvailable: Bool }
     struct Content { var entries: [Entry] = [] }
     var downloadedContent = Content()
-    func retryDownload(id: Int) {}
+    func retryDownload(id: Int, tierCode: String?, replacedRevision: String? = nil) {}
     func cancelDownload(id: Int, attemptID: UUID) {}
 }
 @MainActor final class ImageActions {
@@ -81,6 +85,12 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     func localURL(for record: OnlineImageLocalRecord) -> URL? { nil }
 }
 @MainActor final class HistoryActions {
+    struct Entry {
+        let id: DownloadTaskIdentity
+        let pixabayTier: String?
+        var pixabayReplacedRevision: String? = nil
+    }
+    let entries: [Entry] = []
     func remove(_ id: DownloadTaskIdentity) throws {}
     func clear() throws {}
 }

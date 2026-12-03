@@ -654,7 +654,7 @@ extension SteamWorkshopService {
         }
         let effectiveVideoURL = exportedVideoURL ?? sourceVideoURL
         let browserItem = metadata?.item ?? context.fallbackItemsByID[identifier] ?? Self.loadDetailCache(id: identifier)
-        let contentType = resolveContentType(
+        let declaredType = resolveContentType(
             project: resolvedProject,
             directory: resolvedLegacyDirectory,
             videoURL: effectiveVideoURL,
@@ -662,11 +662,17 @@ extension SteamWorkshopService {
             dependencyItemID: dependencyItemID,
             browserItem: browserItem
         )
-        let hasLocalContent = Self.hasLocalWorkshopContent(directory: resolvedLegacyDirectory,
-            sceneEntry: contentType == .scene ? resolvedProject?.file : nil,
+        let sceneEntry: String? = if declaredType == .scene {
+            SceneProjectLoader.entryPath(for: resolvedProject?.file)
+        } else if declaredType == .unknown, resolvedProject == nil, let projectFileURL,
+                  FileManager.default.fileExists(atPath: projectFileURL.path) {
+            SceneProjectLoader.entryPath(for: nil)
+        } else { nil }
+        let hasLocalContent = Self.hasLocalWorkshopContent(directory: resolvedLegacyDirectory, sceneEntry: sceneEntry,
             videoURL: effectiveVideoURL, htmlURL: entryHTMLURL,
             hasDependency: dependencyItemID != nil)
         guard hasLocalContent || (metadata?.commit != nil && resolvedLegacyDirectory != nil) else { return nil }
+        let contentType = hasLocalContent ? (sceneEntry == nil ? declaredType : .scene) : .unknown
 
         return SteamWorkshopInstalledRecordPreparation(
             identifier: identifier, metadata: metadata, directory: resolvedLegacyDirectory,
@@ -675,7 +681,7 @@ extension SteamWorkshopService {
             sourceVideoURL: sourceVideoURL, exportedVideoURL: exportedVideoURL,
             ownEntryHTMLURL: directEntryHTMLURL, dependencyHostEntryHTMLURL: dependencyEntryHTMLURL,
             dependencyHostFolderURL: dependencyHostFolderURL, entryHTMLURL: entryHTMLURL,
-            resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: hasLocalContent ? contentType : .unknown,
+            resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: contentType,
             dependencyItemID: dependencyItemID, dependencyStatus: dependencyStatus
         )
     }
@@ -765,7 +771,8 @@ extension SteamWorkshopService {
         if isFile(videoURL) || isFile(htmlURL) { return true }
         guard let directory else { return false }
         let root = directory.resolvingSymlinksInPath().standardizedFileURL
-        if isFile(root.appendingPathComponent("scene.pkg")) { return true }
+        if SceneProjectLoader.scenePackageURL(in: root, entryPath: sceneEntry ?? "scene.json",
+            packageExists: { isFile(root.appendingPathComponent($0)) }) != nil { return true }
         if hasDependency && isFile(root.appendingPathComponent("project.json")) { return true }
         guard let sceneEntry else { return false }
         let entry = root.appendingPathComponent(sceneEntry).resolvingSymlinksInPath().standardizedFileURL

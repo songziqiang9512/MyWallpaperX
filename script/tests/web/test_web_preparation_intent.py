@@ -202,7 +202,7 @@ class WebPreparationIntentTests(unittest.TestCase):
 
     def test_real_selection_task_and_callback_generation(self):
         source = harness_source().removesuffix(CHECKS)
-        source = source.replace('    var webEntryURL: URL?', '    var title: String { id }\n    var videoURL: URL? { nil }\n    var webEntryURL: URL?', 1)
+        source = source.replace('    var webEntryURL: URL?', '    var title: String { id }\n    var webEntryURL: URL?', 1)
         fields = r'''
     var webLaunchIntentGeneration: UInt64 = 0
     var webLaunchPreparationTask: Task<Void, Never>?

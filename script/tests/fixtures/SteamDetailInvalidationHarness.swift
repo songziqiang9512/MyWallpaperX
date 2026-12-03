@@ -123,14 +123,23 @@ import Foundation
 
         checks["rawReadyRecordSizeInvalidates"] = changes { service.record = makeRecord(size: "9 MB") } && labels(detail).contains("9 MB")
         qualify()
-        checks["rawDependencyRecordInvalidates"] = changes { service.record = makeRecord(dependency: .missing(itemID: "dependency-probe")) }
-            && labels(detail).contains { $0.contains("dependency-probe") }
+        service.record = makeRecord(dependency: .missing(itemID: "dependency-probe")); pulse()
+        checks["sceneIgnoresUnconsumedDependency"] = !labels(detail).contains { $0.contains("dependency-probe") }
+            && !changes { service.downloadingIDs.insert("dependency-probe") }
+        service.downloadingIDs = []
+        SceneDaemonClient.shared.activeRecordID = nil
+        checks["rawDependencyRecordInvalidates"] = changes {
+            service.record = makeRecord(kind: .web, dependency: .missing(itemID: "dependency-probe"))
+        } && labels(detail).contains { $0.contains("dependency-probe") }
         checks["missingDependencyRunningTaskInvalidates"] = changes { service.downloadingIDs.insert("dependency-probe") }
-        let beforeEquivalentTask = roots(detail)
+        let cancelDependency = String(localized: "Cancel Dependency Download")
+        let canCancelRunning = views(detail).compactMap { $0 as? InspectorFooterButton }.contains { $0.accessibilityLabel() == cancelDependency }
         service.downloadingIDs = []; service.queuedIDs.insert("dependency-probe"); pulse()
-        checks["missingDependencyRunningAndQueuedHaveEquivalentDisplay"] = same(beforeEquivalentTask, roots(detail))
+        checks["missingDependencyRunningAndQueuedOfferCancellation"] = canCancelRunning
+            && views(detail).compactMap { $0 as? InspectorFooterButton }.contains { $0.accessibilityLabel() == cancelDependency }
         checks["missingDependencyTaskCompletionInvalidates"] = changes { service.queuedIDs = [] }
         checks["missingDependencyQueuedTaskInvalidates"] = changes { service.queuedIDs.insert("dependency-probe") }
+        qualify()
         checks["refreshStateInvalidates"] = changes { service.isRefreshingSelectedDownloadDetailItem = true }
             && labels(detail).contains { $0.contains(String(localized: "Completing details for this item…")) }
         checks["detailErrorInvalidates"] = changes { service.selectedDownloadDetailError = "Fixture detail error" }

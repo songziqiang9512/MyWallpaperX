@@ -2,8 +2,8 @@ import Foundation
 
 extension SteamWorkshopService {
     /// A user action can precede the asynchronous catalog projection by one
-    /// turn. Resolve that exact published record through its existing launch
-    /// validator; ordinary queries and cells never use this action-time path.
+    /// turn. Resolve that exact publication; an old snapshot must be replayed
+    /// against the current storage entry before it can be selected.
     func libraryContentItemForExplicitPlayback(id: String) -> WallpaperContentItem? {
         let current = latestDownloadRecord(for: id)
         let record = current?.isStartupSnapshot == true
@@ -28,7 +28,7 @@ extension SteamWorkshopService {
             guard let item = SteamWorkshopLibraryContentProjection.project(record: record, facts: facts,
                 acquisition: facts.isPublishedLocally ? nil : transfer,
                 update: facts.isPublishedLocally ? transfer : nil) else { return nil }
-            guard record.status == .ready else { return item }
+            guard record.isStartupSnapshot == true else { return item }
             return WallpaperContentItem(reference: item.reference, providerReference: item.providerReference,
                 locator: item.locator, title: item.title, kind: item.kind,
                 publishedAvailability: item.publishedAvailability, capabilities: [.inspect], metadata: item.metadata,
@@ -57,16 +57,11 @@ extension SteamWorkshopService {
                 return Self.libraryContentFacts(record: record, available: item.publishedAvailability.isAvailable,
                                                 localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
             }
-            // Scene's existing loader is actor-isolated. Keep that admission
-            // owner intact and call it only for changed/explicitly refreshed
-            // Scene publications, never for metadata or progress ticks.
-            let sceneAvailable = reused == nil && record.contentType == .scene && record.status == .ready
-                ? canLaunchDownloadRecord(record) : false
-            return (record, reused, sceneAvailable)
+            return (record, reused)
         }
         let worker = Task.detached(priority: .utility) { [self] in
             var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]
-            for (record, reuse, sceneAvailable) in inputs {
+            for (record, reuse) in inputs {
                 guard !Task.isCancelled else { return facts }
                 let reference = Self.libraryContentReference(record.id)
                 if let reuse { facts[reference] = reuse; continue }
@@ -81,7 +76,7 @@ extension SteamWorkshopService {
                     case .web:
                         launchable = record.isWebPlayableOrLaunchable && webLaunchEntryIsValid(for: record)
                     case .scene:
-                        launchable = sceneAvailable
+                        launchable = true
                     case .unknown: break
                     }
                 }
