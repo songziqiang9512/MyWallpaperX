@@ -18,6 +18,7 @@
       "docs/development/lock-screen-screensaver-design.md",
       "docs/development/main-window-playlists-redesign.md",
       "docs/development/pixiv-online-browser-design.md",
+      "docs/development/product-refinement-plan.md",
       "docs/development/repository-workflow.md",
       "docs/development/status-bar-panel-redesign.md",
       "docs/development/thumbnail-delivery-design.md",
@@ -99,12 +100,12 @@
       "role": "navigation",
       "entrypoint": "AGENTS.md",
       "purpose": "按需链接所属专题的事实、合同与路线，不拥有当前能力结论。",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "748d148660441e85eec0aff15fd5cdd069b8577109ef73dc9f4fe406f03a0a20",
+        "sourceSHA256": "1b75134f68278184c0207005430fb91c0d44afb8de0a2a0b5eb89c5ccea3977e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
+        "scope": "核产品后续改造的导航链接及现役设计、队列权威的入口。",
         "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
       }
     },
@@ -313,6 +314,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "来源接入完成且真实操作/独立审查通过后，长期共享职责移交既有合同，来源事实保留专题文档，本专项执行顺序退役。"
+    },
+    {
+      "path": "docs/development/product-refinement-plan.md",
+      "role": "active-plan",
+      "entrypoint": "docs/README.md",
+      "retirementCondition": "分项验收并把稳定职责合入所属合同后删除。未解决的 Scene 反馈只在原开放队列排序。"
     },
     {
       "path": "docs/development/repository-improvement.md",

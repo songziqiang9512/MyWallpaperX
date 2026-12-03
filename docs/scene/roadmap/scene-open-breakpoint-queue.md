@@ -13,6 +13,10 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
+| 3847276426、3847242475、3453144799 | 启动后无画面 | 三个包的 Scene 入口与已发布代际匹配。3847242475 已有[实呈与交接](../capabilities/runtime-evidence-current.md#other-folder-scene-admission)，还要检查画面内容。其余按接纳、准备、合成、实呈逐段定位。 |
+| 3768724269、3766387484 | 指针视差与角度、光束粗细与大小 | [对照方案](../../development/product-refinement-plan.md)分别隔离作者交叉绑定、深度材质及 `lightshafts`，再用独立样本复验。 |
+| 3025906564、3244900931、3815236471 | 摩托尾焰样式、拖后回弹、按钮点击 | [对照方案](../../development/product-refinement-plan.md)分别控制尾部粒子、实际拖动与作者弹跳、组件命中与脚本写回。 |
+| 主窗口打开其他壁纸详情 | 正在播放的 Scene 掉帧 | [测量方案](../../development/product-refinement-plan.md)区分窗口合成、预览解码和详情全量重建，使用同一 Scene 的实呈间隔。 |
 | 3749463715 | 飞剑红柄阶段的烟焰形态与剑光样式 | [560/617 末级显色](../capabilities/runtime-evidence-current.md#sword-fluid-opacity-374)的同相位开关响应差异已观测。待固定反馈初态及帧距序列，分开回读 Dye2 与末级合成；其余剑光差异待分层。 |
 | 1315486372 | 光效样式差异 | [同画幅分层](../capabilities/runtime-evidence-current.md#author-light-population-131)中，官版本机均可见宽束重叠，也各自出现较窄或较弱的光束群。固定单粒与淡出已核。待多次冷启跨 20 秒的完整同画幅对照，仅在出生位置、尺寸或年龄差异稳定复现后改算法。 |
 | 3846691949 | 鼠标尾迹的实时对照 | [缺省出生尺寸](../capabilities/particle-component-coverage.md#particle-birth-size-default)已修正原包过宽的尾迹。待官版接收可校准指针输入后核连续运动与颜色。 |

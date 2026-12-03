@@ -72,6 +72,10 @@
       "lines": 166,
       "bytes": 23241
     },
+    "docs/development/product-refinement-plan.md": {
+      "lines": 51,
+      "bytes": 12875
+    },
     "docs/development/repository-workflow.md": {
       "lines": 110,
       "bytes": 15110
@@ -165,8 +169,8 @@
       "bytes": 104076
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
-      "lines": 601,
-      "bytes": 448732
+      "lines": 600,
+      "bytes": 448734
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -197,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 60,
-      "bytes": 9493
+      "lines": 64,
+      "bytes": 10504
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -696,15 +700,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "ef8326410223028588a6d159b2843e9cfcba5f00cb7e7e20fc951293671f568d",
-      "after": "6e7aef446ec14b871c9f9310587791c3d298d67e60516841647706c8793b4d76",
-      "owner": "Scene effect runtime",
-      "reason": "记录同相位关末级显色的可见差值及尚未归因的范围。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#sword-fluid-opacity-374"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "6a738bd4580d6e89f91107afb0879a6e0bf55b62637b39828c243676c9a988b4",
       "after": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
@@ -759,11 +754,29 @@
     },
     {
       "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+      "after": "fb08894af43bb0d9475fd6abf8a9c21db61f74f89e2b975b809e81b36d29a245",
+      "owner": "Product refinements",
+      "decision": "docs/development/product-refinement-plan.md",
+      "reason": "逐项记录用户 20 项设计并将其已报告的 Scene 画面和交互缺口接入原队列。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "6e7aef446ec14b871c9f9310587791c3d298d67e60516841647706c8793b4d76",
+      "after": "02d282c92db2756654830efff5320e3ab049126a8ef85fb28b48dad18710131a",
+      "owner": "Product refinements",
+      "decision": "docs/development/product-refinement-plan.md",
+      "reason": "逐项记录用户 20 项设计并将其已报告的 Scene 画面和交互缺口接入原队列。"
+    },
+    {
+      "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "441b907542e775a318d0c06bf2a4ab37a493c3c20fbb1d6f5b2a6dfc49b558ed",
-      "after": "6a7ba8e821ee61dbadf675e2d8f603213e21481015721d39ef6a09f1ad0342ce",
-      "owner": "Steam Workshop Scene launch",
-      "reason": "记录目录分类与播放边界及真实发布代际的首帧验收。",
+      "before": "6a7ba8e821ee61dbadf675e2d8f603213e21481015721d39ef6a09f1ad0342ce",
+      "after": "984294035e6aaf2658ef8559e7ee5d3d04e953cf1d4c47362df0a16e4f99450b",
+      "owner": "Scene runtime evidence",
+      "reason": "合并已发布输入的首帧证据至全库输入行。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#other-folder-scene-admission"
     }
   ]
