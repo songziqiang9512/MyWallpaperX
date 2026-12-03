@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "550f74f32b77691fb8684ef5f592575242963f5e2fab322f647fc2d61e080313",
+        "sourceSHA256": "7bc6dd93bb7582273582fba45f6d685edd8a970bf17e51ada35e943f49d2874e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
-        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
+        "scope": "核对作品内接位置、目标屏指针及 Auto 作者候补的同源选级和热升。",
+        "limitations": "M4 单屏保留两批各自的画面证据，物理多屏与长稳功耗未测。"
       }
     },
     {

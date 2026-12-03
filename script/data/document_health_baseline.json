@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11433
+      "bytes": 11147
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 81403
+      "bytes": 81289
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -773,11 +773,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "b07ce7afddd7289e7e4898373e07ae0d5e06d73cd434765efa0ac88ff6814ca2",
-      "after": "ec9432b297fb208929927f1db5a48f0f32a20911b612d5544b31d621c2c63047",
-      "owner": "Scene 基础图像准备、Surface 和原纹理注册表",
-      "reason": "记录用户属性的作者候补 Auto 实际选级、热升与旧登记退役。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-user-property-fallback"
+      "before": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
+      "after": "5709f4feeed2d1989126e7dadf3d49f8c36894653dc62b9f8561b33acbba03a5",
+      "owner": "Scene quality synchronization",
+      "reason": "保留主仓内接位置及独立树 Auto 作者候补的当前正文。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation"
     }
   ]
 }
