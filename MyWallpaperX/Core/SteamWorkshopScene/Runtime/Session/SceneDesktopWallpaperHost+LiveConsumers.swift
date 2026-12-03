@@ -1,6 +1,77 @@
 import Foundation
 
 extension SceneDesktopWallpaperHost {
+    static func prepareUserTextures(
+        urls: [String: URL], requiredKeys: Set<String>, runtimeDescriptor: SceneRenderDescriptor,
+        instances: [Int: SceneDocument.SceneLayerMaterialInstance],
+        bindings: SceneBaseMaterialProviderBindingProgram, graphDemands: Set<SceneUserPropertyTextureIdentity>,
+        resources: ScenePreparedDeviceResources, performanceLimit: Int?,
+        videoCacheDirectory: URL, cancellation: SceneWallpaperLaunchCancellation?
+    ) throws -> (load: SceneUserPropertyTextureLoadResult, demands: Set<SceneUserPropertyTextureIdentity>,
+                 budget: SceneUserPropertyTextureLoader.ColorBudget?) {
+        let exact = graphDemands.union(resources.staticModels.userPropertyDemands)
+        let demands = exact.union(bindings.userPropertyDemands)
+            .union(runtimeDescriptor.texturePropertyKeys.compactMap {
+                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
+            })
+        let budget = performanceLimit.map {
+            SceneUserPropertyTextureLoader.ColorBudget(propertyKeys: boundedUserColorKeys(
+                descriptor: runtimeDescriptor, instances: instances, bindings: bindings, exactDemands: exact), maxDimension: $0)
+        }
+        let scopedURLs = urls.values.filter { $0.startAccessingSecurityScopedResource() }
+        defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
+        let loader = resources.baseImages.textureLoader
+        let load = SceneUserPropertyTextureLoader().load(
+            urlsByPropertyKey: urls,
+            requestedIdentities: demands.union(requiredKeys.compactMap {
+                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
+            }),
+            textureUploadCommandQueue: loader.uploadCommandQueue, textureDecodeCacheBudget: loader.decodeCacheBudget,
+            device: resources.device, colorBudget: budget, videoCacheDirectory: videoCacheDirectory,
+            isCancelled: { cancellation?.isCancelled == true })
+        try cancellation?.check()
+        guard load.satisfiesPreparedProperties(requiredKeys, selectedKeys: Set(urls.keys), demands: demands),
+              urls.allSatisfy({ key, url in
+                  !SceneUserPropertyTextureLoader.isVideo(url: url) || load.videoDeclarations[key] != nil
+              }) else { throw SceneDesktopWallpaperHostLaunchError.requiredUserTextureUnavailable }
+        return (load, demands, budget)
+    }
+
+    /// Lower a shared property only when its authored uses agree with the
+    /// prepared ordinary bindings. An inactive layer can become a consumer.
+    private static func boundedUserColorKeys(
+        descriptor: SceneRenderDescriptor,
+        instances: [Int: SceneDocument.SceneLayerMaterialInstance],
+        bindings: SceneBaseMaterialProviderBindingProgram,
+        exactDemands: Set<SceneUserPropertyTextureIdentity>
+    ) -> Set<String> {
+        guard !bindings.userPropertyDemands.isEmpty else { return [] }
+        let exactLayers = ScenePreparedBaseImageResources.fullResolutionMipLayerIDs(in: descriptor)
+        let passesByLayer = SceneMaterialPropertyBindingCompiler.imageMaterialPasses(descriptor: descriptor)
+        var exact = Set(exactDemands.map(\.propertyKey))
+        var ordinary: Set<String> = []
+        func propertyKeys(_ inputs: [SceneEffectTextureInput?]) -> [String] {
+            inputs.compactMap { $0?.kind == .property ? $0?.value : nil }
+        }
+        for layer in descriptor.layers {
+            let material = passesByLayer[layer.id, default: []].flatMap { propertyKeys($0.userTextureInputs) }
+            if let binding = bindings.baseMaterialBindings[layer.id], binding.source == .materialPass,
+               binding.slotIndex == 0, let identity = binding.provider.userPropertyIdentity,
+               material == [identity.propertyKey], layer.colorMipSource == .userPropertyFallback,
+               (layer.colorBlendMode ?? 0) == 0, bindings.lightingProfileByLayerID[layer.id]?.surfaceEnabled != true,
+               !exactLayers.contains(layer.id) {
+                ordinary.insert(identity.propertyKey)
+            } else {
+                exact.formUnion(material)
+            }
+            if let instance = instances[layer.id] { exact.formUnion(propertyKeys(instance.userTextureInputs)) }
+            for effect in layer.effects {
+                for pass in effect.passes { exact.formUnion(propertyKeys(pass.userTextureInputs)) }
+            }
+        }
+        return ordinary.subtracting(exact)
+    }
+
     /// Shared preparation facts for user-property and scalar-script inputs.
     /// This projection never constructs a VM or waits for surface resources.
     static func imageLayerModulationConsumerTargets(

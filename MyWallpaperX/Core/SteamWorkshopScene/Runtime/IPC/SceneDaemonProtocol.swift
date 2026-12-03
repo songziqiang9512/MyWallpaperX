@@ -207,8 +207,8 @@ nonisolated enum SceneDaemonProtocol {
         guard let row = raw as? [String: Any] else { return nil }
         let reduced = textureBinding(row["reduced"])
         let retained = textureBinding(row["retained"])
-        guard row["reduced"] == nil || (reduced?.baseMip ?? 0) > 0,
-              row["retained"] == nil || retained?.baseMip == 0 else { return nil }
+        guard row["reduced"] == nil || reduced?.isReduced == true,
+              row["retained"] == nil || retained?.isReduced == false else { return nil }
         return .init(reduced: reduced, retained: retained)
     }
 

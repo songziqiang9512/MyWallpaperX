@@ -489,9 +489,16 @@ enum Harness {
                 .init(propertyKey: key, purpose: .straightAlbedo)!]
             let loaded = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
                 requestedIdentities: identities, device: device)
+            let budget = SceneUserPropertyTextureLoader.ColorBudget(propertyKeys: [key], maxDimension: 24)
+            let bounded = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                device: device, colorBudget: budget)
+            let sharedExact = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                requestedIdentities: identities, device: device, colorBudget: budget)
             let headerLoader = SceneTextureLoader()
             guard let color = loaded.textures[key], let straight = loaded.straightAlbedoTextures[key],
                   let candidate = loaded.textureCandidates[key], let identity = try headerLoader.sourceKey(for: url),
+                  let reduced = bounded.textureCandidates[key], let use = reduced.ordinaryTextureUse,
+                  let kept = sharedExact.textureCandidates[key],
                   let natural = try headerLoader.preparedNaturalImageSize(from: url, source: identity),
                   let dataExtent = SceneImageTextureUploader.sourceImageSize(data),
                   let embeddedExtent = SceneTextureMipUploader.embeddedImagePixelSize(data),
@@ -514,6 +521,11 @@ enum Harness {
                     candidate.mappedSize.width, candidate.mappedSize.height],
                 "colorCorners": try corners(color), "straightCorners": try corners(straight),
                 "embeddedCorners": try corners(embedded), "complete": loaded.hasCompletePublications(for: identities),
+                "budgetedSize": [use.width, use.height], "budgetedCorners": try corners(reduced.texture),
+                "budgetedGeometry": [reduced.mappedSize.width, reduced.mappedSize.height],
+                "budgetedRealBase": use.baseMip == 0 && use.mipCount == 5
+                    && use.reason == .resampledColor && use.isReduced,
+                "sharedExactUnchanged": kept.ordinaryTextureUse == nil && kept.mappedSize == candidate.mappedSize,
                 "strictRejectsNonidentity": strictRejectsNonidentity])
         }
         // Truncated EXIF APP1, with no pixel extent/header. Qualify the actual
@@ -526,6 +538,21 @@ enum Harness {
         let invalidURL = directory.appendingPathComponent("invalid-header.jpg")
         try invalid.write(to: invalidURL)
         let rejected = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["invalid": invalidURL], device: device)
+        let transparentURL = directory.appendingPathComponent("bounded-transparent.png")
+        try writeStraightPNG(transparentURL)
+        let transparent = SceneUserPropertyTextureLoader().load(
+            urlsByPropertyKey: ["png": transparentURL],
+            device: device, colorBudget: .init(propertyKeys: ["png"], maxDimension: 1))
+        let wideURL = directory.appendingPathComponent("wide-gamut.jpg")
+        let wide = CGImage(width: width, height: height, bitsPerComponent: 8,
+            bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.displayP3)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
+            shouldInterpolate: false, intent: .defaultIntent)!
+        let wideData = try encodedImage(orientation: nil, type: "public.jpeg", sourceImage: wide)
+        try wideData.write(to: wideURL)
+        let wideLoad = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["wide": wideURL], device: device,
+            colorBudget: .init(propertyKeys: ["wide"], maxDimension: 24))
         let truncated = Data([0xFF, 0xD8, 0xFF])
         return ["rows": rows, "invalidMetadataRejected": rejected.textures.isEmpty && rejected.textureCandidates.isEmpty
             && SceneImageTextureUploader.sourceImageSize(from: invalidURL) == nil
@@ -533,6 +560,11 @@ enum Harness {
             && SceneImageTextureUploader.decodeSourceImage(invalid) == nil
             && SceneTextureMipUploader.embeddedImagePixelSize(invalid) == nil
             && SceneTextureMipUploader.decodeEmbeddedImages([invalid]) == nil,
+            "transparentKeepsOriginal": transparent.textures["png"]?.width == 2
+                && transparent.textureCandidates["png"]?.ordinaryTextureUse == nil,
+            "wideGamutKeepsOriginal": SceneImageTextureUploader.decodeSourceImage(wideData)?.colorSpace?.isWideGamutRGB == true
+                && wideLoad.textures["wide"]?.width == width
+                && wideLoad.textureCandidates["wide"]?.ordinaryTextureUse == nil,
             "truncatedMetadataRejected": SceneImageTextureUploader.sourceImageSize(truncated) == nil
                 && SceneImageTextureUploader.decodeSourceImage(truncated) == nil]
     }

@@ -117,6 +117,11 @@ nonisolated struct SceneUserPropertyTextureLoadResult {
 }
 
 nonisolated struct SceneUserPropertyTextureLoader {
+    struct ColorBudget: Sendable {
+        let propertyKeys: Set<String>
+        let maxDimension: Int
+    }
+
     private static let supportedFileExtensions: Set<String> = ["png", "jpg", "jpeg"]
 
     static func isVideo(url: URL) -> Bool {
@@ -136,6 +141,7 @@ nonisolated struct SceneUserPropertyTextureLoader {
         ),
         device: MTLDevice,
         contentGeneration: UInt64 = 1,
+        colorBudget: ColorBudget? = nil,
         videoCacheDirectory: URL? = nil,
         isCancelled: () -> Bool = { false }
     ) -> SceneUserPropertyTextureLoadResult {
@@ -201,8 +207,10 @@ nonisolated struct SceneUserPropertyTextureLoader {
                     continue
                 }
                 do {
+                    let maxDimension = colorBudget.flatMap { $0.propertyKeys.contains(key) ? $0.maxDimension : nil }
                     let outcomes = try loader.loadDirectImageCandidates(
                         from: .externalFile(url), purposes: purposes, device: device,
+                        opaqueColorMaxDimension: maxDimension,
                         isCancelled: isCancelled, checkCancellation: checkCancellation)
                     for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {
                         guard !isCancelled(), let outcome = outcomes[purpose] else { break }
@@ -215,7 +223,8 @@ nonisolated struct SceneUserPropertyTextureLoader {
                             publish(candidate, propertyKey: key, contentGeneration: contentGeneration,
                                     into: &providerStates)
                             reportLines.append("scene user texture \(key) \(purpose.reportToken): OK "
-                                + "\(url.lastPathComponent) -> \(candidate.texture.width)x\(candidate.texture.height)")
+                                + "\(url.lastPathComponent) -> \(candidate.texture.width)x\(candidate.texture.height)"
+                                + " bytes=\(candidate.texture.allocatedSize)")
                         case let .failed(outcome):
                             reportLines.append("scene user texture \(key) \(purpose.reportToken): "
                                 + failureDescription(outcome))

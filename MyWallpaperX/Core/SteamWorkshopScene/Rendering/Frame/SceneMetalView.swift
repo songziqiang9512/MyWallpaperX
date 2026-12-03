@@ -640,10 +640,15 @@ class SceneMetalView: NSView {
     private func refreshOrdinaryTextureObservations() {
         hasPreparedOrdinaryTexture = false
         hasPreparedSmallerTexture = false
-        for (layerID, candidate) in imageTextures.candidates where candidate.ordinaryMipReason != nil {
-            if hasReadyUserTexture(for: layerID) { continue }
+        for candidate in userPropertyTextureLoad.textureCandidates.values {
+            guard let use = candidate.ordinaryTextureUse else { continue }
             hasPreparedOrdinaryTexture = true
-            if candidate.authoredBaseMip > 0 {
+            hasPreparedSmallerTexture = hasPreparedSmallerTexture || use.isReduced
+        }
+        for (layerID, candidate) in imageTextures.candidates {
+            guard let use = candidate.ordinaryTextureUse, !hasReadyUserTexture(for: layerID) else { continue }
+            hasPreparedOrdinaryTexture = true
+            if use.isReduced {
                 hasPreparedSmallerTexture = true
                 break
             }

@@ -816,40 +816,13 @@ extension SceneDesktopWallpaperHost {
         )
         let preparedDeviceResources = try deviceResourcesPreparation.value()
         preparedDeviceResources.baseImages.addConditionalAssets(materialAssetCatalog.takeConditionalAssets())
-        let userTextureDemands = resolvedMaterialCatalog.userPropertyDemands
-            .union(baseMaterialProviderBindings.userPropertyDemands)
-            .union(preparedDeviceResources.staticModels.userPropertyDemands)
-            .union(runtimeInput.renderDescriptor.texturePropertyKeys.compactMap {
-                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-            })
-        let userPropertyTextureLoad: SceneUserPropertyTextureLoadResult = {
-            let scopedURLs = userPropertyTextureURLs.values.filter {
-                $0.startAccessingSecurityScopedResource()
-            }
-            defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return SceneUserPropertyTextureLoader().load(
-                urlsByPropertyKey: userPropertyTextureURLs,
-                requestedIdentities: userTextureDemands.union(requiredUserTextureKeys.compactMap {
-                    SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-                }),
-                textureUploadCommandQueue: textureUploadCommandQueue,
-                textureDecodeCacheBudget: textureDecodeCacheBudget,
-                device: device,
-                videoCacheDirectory: privateMediaCacheDirectory,
-                isCancelled: {
-                    do { try cancellation?.check(); return false }
-                    catch { return true }
-                }
-            )
-        }()
-        try cancellation?.check()
-        guard userPropertyTextureLoad.satisfiesPreparedProperties(
-            requiredUserTextureKeys, selectedKeys: Set(userPropertyTextureURLs.keys),
-            demands: userTextureDemands
-        ), userPropertyTextureURLs.allSatisfy({ key, url in
-            !SceneUserPropertyTextureLoader.isVideo(url: url)
-                || userPropertyTextureLoad.videoDeclarations[key] != nil
-        }) else { throw SceneDesktopWallpaperHostLaunchError.requiredUserTextureUnavailable }
+        let userTextures = try Self.prepareUserTextures(
+            urls: userPropertyTextureURLs, requiredKeys: requiredUserTextureKeys,
+            runtimeDescriptor: runtimeInput.renderDescriptor, instances: model.sceneDocument.materialInstancesByLayerID,
+            bindings: baseMaterialProviderBindings, graphDemands: resolvedMaterialCatalog.userPropertyDemands,
+            resources: preparedDeviceResources, performanceLimit: sceneRenderQuality.textures.ordinaryColorMipLongEdge,
+            videoCacheDirectory: privateMediaCacheDirectory, cancellation: cancellation
+        )
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=device-join elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
@@ -956,7 +929,8 @@ extension SceneDesktopWallpaperHost {
             resourceView: model.resourceView,
             logURL: logURL,
             recordID: recordID,
-            capturesExecutionObservations: Self.usesExecutionObservationCapture
+            capturesExecutionObservations: Self.usesExecutionObservationCapture,
+            userTextureDemands: userTextures.demands, userTextureColorBudget: userTextures.budget
         )
         try context.configurePreparedPuppetBones()
 #if DEBUG
@@ -985,7 +959,7 @@ extension SceneDesktopWallpaperHost {
         NSLog("MWX LAUNCH-STAGE: stage=prepare-end elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
         return PreparedLaunch(model: model, sceneRenderQuality: sceneRenderQuality, context: context,
-                              userPropertyTextureLoad: userPropertyTextureLoad,
+                              userPropertyTextureLoad: userTextures.load,
                               preparedSurfaces: preparedSurfaces)
     }
 

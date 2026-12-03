@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d98bc94118f5650a14e71255284ad1aa00b2b4ce2741be6335c34c8ebd0fa087",
+        "sourceSHA256": "d23f57cf9d8d2cf7bcb998e440e1773fa73950bc424465b28a0291e4e8f90846",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
-        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
+        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
+        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a0216f90eda15c87439810ec2a0b45a87614abac8c78d2b9db297938cdd07b44",
+        "sourceSHA256": "91d44614081ca398d4729f2069e188cd923fa91ec2502ab003945b220a5a0e3d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
-        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
+        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
+        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "543b0c898f06ac2f5df2d68865dc2d3c4376133977326d06e64acb3353d28e2c",
+        "sourceSHA256": "bc060d75b868987e50889bd5c460154af0d2b80a09b90ad7996ea108e2d0111e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
-        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
+        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
+        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "153abc45eae38d16bdecabfef33aec917814add0b53b8b268715389d9c5310cf",
+        "sourceSHA256": "a8b0e7e7a58a889717f7169397a5fa8a899894ebf94674ce30d90ae710c78e07",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
-        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
+        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
+        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9595ac341d56d5bd245a0f48c0a46c90d8eae7937cf159b024bb842354dbb8f5",
+        "sourceSHA256": "899abc3c7fc3d46204ce19046fae6f0b241715dce99c351e715092c69758b70d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作品画幅、原生折叠与重置，以及实际可读主色末段的采样与回写。",
-        "limitations": "M4 单屏原作取景与同档画质实绘，辅助功能和键盘夹具。多屏、长窗功耗和 VoiceOver 语音未测。"
+        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
+        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
       }
     },
     {

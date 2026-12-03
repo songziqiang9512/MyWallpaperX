@@ -31,6 +31,7 @@ nonisolated extension SceneTextureLoader {
     /// until the source snapshot and all requested candidates are complete.
     func loadDirectImageCandidates(
         from input: Input, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
+        opaqueColorMaxDimension: Int? = nil,
         isCancelled: () -> Bool = { false },
         checkCancellation: (() throws -> Void)? = nil
     ) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
@@ -40,6 +41,27 @@ nonisolated extension SceneTextureLoader {
             return Dictionary(uniqueKeysWithValues: purposes.map {
                 ($0, .failed(.decodeFailed("image source unavailable")))
             })
+        }
+        func upload(_ image: CGImage, purpose: SceneTextureLoadPurpose) throws -> SceneTextureCandidateLoadOutcome {
+            let outcome = SceneImageTextureUploader.upload(
+                image: image, purpose: purpose, maxDimension: Self.maxTextureDimension,
+                uploadCommandQueue: uploadCommandQueue, device: device
+            )
+            guard case let .loaded(texture) = outcome else { return .failed(outcome) }
+            return try makeCandidate(texture: texture, resource: nil, source: source,
+                purpose: purpose, decodedSourceImage: image, checkCancellation: checkCancellation)
+        }
+        if purposes == [.premultipliedColor], let limit = opaqueColorMaxDimension,
+           let boundedImage = SceneImageTextureUploader.decodeBoundedOpaqueColor(snapshot.data, maxDimension: limit) {
+            try checkCancellation?()
+            if isCancelled() { return [:] }
+            recordDirectImageDecodeAttempt()
+            if case var .loaded(candidate) = try upload(boundedImage, purpose: .premultipliedColor) {
+                candidate.ordinaryMipReason = .resampledColor
+                return [.premultipliedColor: .loaded(candidate)]
+            }
+            try checkCancellation?()
+            if isCancelled() { return [:] }
         }
         let image = SceneImageTextureUploader.decodeSourceImage(snapshot.data)
         try checkCancellation?()
@@ -53,17 +75,7 @@ nonisolated extension SceneTextureLoader {
         for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {
             try checkCancellation?()
             guard !isCancelled() else { break }
-            let outcome = SceneImageTextureUploader.upload(
-                image: image, purpose: purpose, maxDimension: Self.maxTextureDimension,
-                uploadCommandQueue: uploadCommandQueue, device: device
-            )
-            if case let .loaded(texture) = outcome {
-                results[purpose] = try makeCandidate(
-                    texture: texture, resource: nil, source: source,
-                    purpose: purpose, decodedSourceImage: image,
-                    checkCancellation: checkCancellation
-                )
-            } else { results[purpose] = .failed(outcome) }
+            results[purpose] = try upload(image, purpose: purpose)
         }
         try checkCancellation?()
         return results

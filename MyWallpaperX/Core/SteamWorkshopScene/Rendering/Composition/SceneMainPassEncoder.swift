@@ -55,7 +55,7 @@ final class SceneMainPassEncoder {
 
     func recordOrdinaryTextureUse(_ resolve: @autoclosure () -> SceneTextureUse.Binding?) {
         guard textureUse != nil, let binding = resolve() else { return }
-        let keyPath = binding.baseMip > 0 ? \SceneTextureUse.reduced : \SceneTextureUse.retained
+        let keyPath = binding.isReduced ? \SceneTextureUse.reduced : \SceneTextureUse.retained
         if let previous = textureUse?.bindings[keyPath: keyPath],
            previous.width * previous.height >= binding.width * binding.height { return }
         textureUse?.bindings[keyPath: keyPath] = binding

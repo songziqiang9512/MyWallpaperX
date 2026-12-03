@@ -100,6 +100,7 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
         case preservedPixels
         case noEligibleMip
         case smallerMipUnavailable
+        case resampledColor
     }
 
     struct Binding: Hashable, Sendable {
@@ -108,6 +109,8 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
         let baseMip: Int
         let mipCount: Int
         let reason: Reason
+
+        var isReduced: Bool { baseMip > 0 || reason == .resampledColor }
     }
 
     var reduced: Binding?

@@ -113,6 +113,14 @@ class SceneUserPropertyTextureTests(unittest.TestCase):
                     self.assertEqual(row[key], expected_corners[orientation])
                 self.assertTrue(row["complete"])
                 self.assertTrue(row["strictRejectsNonidentity"])
+                reduced = [value // 2 for value in extent]
+                self.assertEqual(row["budgetedSize"], reduced)
+                self.assertEqual(row["budgetedGeometry"], reduced)
+                self.assertEqual(row["budgetedCorners"], expected_corners[orientation])
+                self.assertTrue(row["budgetedRealBase"])
+                self.assertTrue(row["sharedExactUnchanged"])
+        self.assertTrue(self.result["jpegLayout"]["transparentKeepsOriginal"])
+        self.assertTrue(self.result["jpegLayout"]["wideGamutKeepsOriginal"])
 
     def test_invalid_jpeg_metadata_does_not_publish(self) -> None:
         self.assertTrue(self.result["jpegLayout"]["invalidMetadataRejected"])

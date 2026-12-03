@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32873
+      "bytes": 33187
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 43828
+      "bytes": 44308
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 250494
+      "bytes": 251773
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 236693
+      "bytes": 238021
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 82530
+      "bytes": 82854
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "a417ceaabe56dd2fe00a8185c792e4e5229904811555d3b4a30169072267a6b0",
-      "after": "7310fcc1cad6f6cc8c11934868be8c3a3ecce900ed375141f0575d528d975eb8",
-      "owner": "Scene 主合成",
-      "reason": "登记有实测收益的末段裁区、唯一回写边界与回退条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+      "before": "7310fcc1cad6f6cc8c11934868be8c3a3ecce900ed375141f0575d528d975eb8",
+      "after": "9a310f1562d78fd72230efc8d40874ca0ca26a55ca6a00a11b80e59c954f1551",
+      "owner": "wallpaper quality and Scene user-texture owners",
+      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "c25582cf81c92326615e8c0bbd876314e10db50b091ce720b8e661e8ef054b44",
-      "after": "2d94662a8d41304caf79fc46c25c2a8ecdf3f167f83c2b0f0d60a43e1b7c5a9f",
-      "owner": "Scene 主合成",
-      "reason": "登记有实测收益的末段裁区、唯一回写边界与回退条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+      "before": "2d94662a8d41304caf79fc46c25c2a8ecdf3f167f83c2b0f0d60a43e1b7c5a9f",
+      "after": "64fe7b81925b262b748368ffb130224a27b73de70d8edb3d628080e3845c3c41",
+      "owner": "wallpaper quality and Scene user-texture owners",
+      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "ead702619310f336fc35cc42fd93239bcbb54e4e22adcd1d067324e28652fbef",
-      "after": "258a87615b99efbeaf4a399398443f84a9bc3a3e58ed3920a78fd7a934b644b0",
-      "owner": "Scene 主合成",
-      "reason": "登记有实测收益的末段裁区、唯一回写边界与回退条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+      "before": "258a87615b99efbeaf4a399398443f84a9bc3a3e58ed3920a78fd7a934b644b0",
+      "after": "59860853594d03b27acf77aa34ca7a68378cabaf1b1024fe6b3ea703f150359f",
+      "owner": "wallpaper quality and Scene user-texture owners",
+      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "41599e58152fc9411ca53df9f2790f72ce90a0e917a79fd35a4953d1928c0b7d",
-      "after": "0361fdebd7628ec727c21d19d3df4b08079f6cd31dc041aab61fce87893b3867",
-      "owner": "Scene 主合成",
-      "reason": "登记有实测收益的末段裁区、唯一回写边界与回退条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+      "before": "0361fdebd7628ec727c21d19d3df4b08079f6cd31dc041aab61fce87893b3867",
+      "after": "f84c3a370c0078281906586803e11eeff901c57d6e84a67df69b88556b44b214",
+      "owner": "wallpaper quality and Scene user-texture owners",
+      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "9c4ae0a5709410048353fc60cfa4d516dfaa3832341c9da6aae8fb26950c6fbd",
-      "after": "6d3c962fa21871173d71cd7351288b2ea5e96c4b4040ad5f9665c54291a8beb4",
-      "owner": "Scene 主合成与属性面板",
-      "reason": "合并原生分组、恢复默认与局部抗锯齿回写，各自沿原责任入口。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation"
+      "before": "6d3c962fa21871173d71cd7351288b2ea5e96c4b4040ad5f9665c54291a8beb4",
+      "after": "07d742b178cd6ff5b4a385b5256dece1221c1db5d2aeef0cc05933471d8b6811",
+      "owner": "wallpaper quality and Scene user-texture owners",
+      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
     }
   ]
 }

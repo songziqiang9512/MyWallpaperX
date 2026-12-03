@@ -188,6 +188,7 @@ extension AppKitSettingsContainerView {
             case .preservedPixels: String(localized: "Original sampling kept", table: "SceneQuality")
             case .noEligibleMip: String(localized: "No eligible smaller mip", table: "SceneQuality")
             case .smallerMipUnavailable: String(localized: "Smaller mip unavailable", table: "SceneQuality")
+            case .resampledColor: String(localized: "Smaller replacement image", table: "SceneQuality")
             }
             return "\(dimensions) – \(reason)"
         }.joined(separator: " / ")

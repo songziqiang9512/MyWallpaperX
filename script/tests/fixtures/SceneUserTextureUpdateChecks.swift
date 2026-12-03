@@ -8,6 +8,7 @@ nonisolated final class MTLTexture {
     let name: String
     let width = 9
     let height = 5
+    let allocatedSize = 180
     init(_ name: String) { self.name = name }
 }
 nonisolated final class MTLDevice { let registryID: UInt64; init(_ id: UInt64 = 1) { registryID = id } }
@@ -63,6 +64,7 @@ nonisolated final class SceneTextureLoader {
         return try Self.currentSourceKey(for: input)
     }
     func loadDirectImageCandidates(from input: SceneResourceView.FileInput, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
+                                   opaqueColorMaxDimension: Int? = nil,
                                    isCancelled: () -> Bool, checkCancellation: (() throws -> Void)? = nil) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
         try checkCancellation?()
         let url = URL(fileURLWithPath: input.diagnosticPath)
@@ -245,6 +247,14 @@ struct SceneDesktopWallpaperLaunchContext {
     let baseMaterialProviderBindings: DemandCatalog
     let runtimeInput = RuntimeInput(renderDescriptor: .init(texturePropertyKeys: ["photo", "other"]))
     var preparedDeviceResources = DeviceResources()
+    var userTextureDemands: Set<SceneUserPropertyTextureIdentity> {
+        resolvedMaterialCatalog.userPropertyDemands.union(baseMaterialProviderBindings.userPropertyDemands)
+            .union(preparedDeviceResources.staticModels.userPropertyDemands)
+            .union(runtimeInput.renderDescriptor.texturePropertyKeys.compactMap {
+                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
+            })
+    }
+    let userTextureColorBudget: SceneUserPropertyTextureLoader.ColorBudget? = nil
     var propertyVectorScriptProgram = ScriptProgram()
     let cacheDirectory = URL(fileURLWithPath: "/fixture/cache")
     let privateMediaCacheDirectory = URL(fileURLWithPath: "/fixture/private-media")

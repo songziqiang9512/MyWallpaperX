@@ -234,6 +234,7 @@ nonisolated enum SceneImageTextureUploader {
         let width: Int
         let height: Int
         let orientation: Int
+        let isRGB: Bool
 
         var displaySize: CGSize {
             let swapsAxes = orientation >= 5
@@ -256,7 +257,8 @@ nonisolated enum SceneImageTextureUploader {
         } else {
             orientation = 1
         }
-        return SourceImageLayout(width: width, height: height, orientation: orientation)
+        return SourceImageLayout(width: width, height: height, orientation: orientation,
+            isRGB: (properties[kCGImagePropertyColorModel] as? String) == (kCGImagePropertyColorModelRGB as String))
     }
 
     /// Read the source pixel extent without creating a decoded image or GPU resource.
@@ -270,6 +272,26 @@ nonisolated enum SceneImageTextureUploader {
         guard let source = CGImageSourceCreateWithData(data as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
         return sourceImageLayout(source, requiringSupported2DExtent: requiringSupported2DExtent)?.displaySize
+    }
+
+    /// Create the smaller opaque base directly from the encoded snapshot.
+    static func decodeBoundedOpaqueColor(_ data: Data, maxDimension: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData,
+                [kCGImageSourceShouldCache: false] as CFDictionary),
+              (CGImageSourceGetType(source) as String?) == "public.jpeg",
+              CGImageSourceGetCount(source) == 1,
+              let layout = sourceImageLayout(source), layout.isRGB,
+              max(layout.width, layout.height) > maxDimension else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxDimension,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              imageHasNoAlpha(image), let space = image.colorSpace,
+              space.model == .rgb, !space.isWideGamutRGB,
+              max(image.width, image.height) <= maxDimension else { return nil }
+        return image
     }
 
     /// ImageIO may erase RGB at zero alpha even when it reports straight RGBA.

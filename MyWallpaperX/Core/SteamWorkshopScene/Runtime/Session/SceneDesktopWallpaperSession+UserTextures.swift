@@ -51,12 +51,7 @@ extension SceneDesktopWallpaperSession {
             completion(.failed("texture-update-invalid-payload"))
             return
         }
-        let demands = context.resolvedMaterialCatalog.userPropertyDemands
-            .union(context.baseMaterialProviderBindings.userPropertyDemands)
-            .union(context.preparedDeviceResources.staticModels.userPropertyDemands)
-            .union(context.runtimeInput.renderDescriptor.texturePropertyKeys.compactMap {
-                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-            })
+        let demands = context.userTextureDemands
         let admittedKeys = Set(demands.map(\.propertyKey))
         var candidateState = context.liveState
         guard keys.isSubset(of: admittedKeys), candidateState.apply(
@@ -90,6 +85,7 @@ extension SceneDesktopWallpaperSession {
         let queue = context.preparedDeviceResources.baseImages.textureLoader.uploadCommandQueue
         let budget = context.preparedDeviceResources.baseImages.textureLoader.decodeCacheBudget
         let privateMediaCacheDirectory = context.privateMediaCacheDirectory
+        let colorBudget = context.userTextureColorBudget
         let identities = Set(demands.filter { keys.contains($0.propertyKey) })
         // DispatchQueue executes synchronous nonisolated resource APIs. No
         // Task/MainActor hop can move decoding back onto the frame thread.
@@ -98,6 +94,7 @@ extension SceneDesktopWallpaperSession {
                 urlsByPropertyKey: resolvedURLs, requestedIdentities: identities,
                 textureUploadCommandQueue: queue, textureDecodeCacheBudget: budget,
                 device: device, contentGeneration: generation,
+                colorBudget: colorBudget,
                 videoCacheDirectory: privateMediaCacheDirectory,
                 isCancelled: {
                     do { try token.check(); return false }

@@ -56,6 +56,8 @@ struct SceneDesktopWallpaperLaunchContext {
     let capturesExecutionObservations: Bool
     var userShortcuts: ScenePlaybackShortcutConfiguration = .empty
     var userShortcutKeys: Set<String> = []
+    var userTextureDemands: Set<SceneUserPropertyTextureIdentity> = []
+    var userTextureColorBudget: SceneUserPropertyTextureLoader.ColorBudget? = nil
 
     func requiresSystemMedia(excludingLayerIDs: Set<Int>) -> Bool {
         !propertyVectorScriptProgram.mediaOwnerRegistrations.isEmpty
