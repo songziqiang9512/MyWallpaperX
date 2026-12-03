@@ -37361,36 +37361,36 @@
         }
       }
     },
-    "Sets the frame rate cap for Scene wallpapers": {
+    "Limits the Scene frame rate. Web can follow this value as a suggestion.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sets the frame rate cap for Scene wallpapers"
+            "value": "Limits the Scene frame rate. Web can follow this value as a suggestion."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "限制场景壁纸的最高帧率"
+            "value": "限制场景壁纸的帧率，网页壁纸选择跟随时也使用此值作为建议"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ограничивает частоту кадров обоев Scene"
+            "value": "Ограничивает частоту кадров Scene и задаёт рекомендуемую частоту для веб-обоев в режиме следования"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Begrenzt die Bildrate von Scene-Hintergrundbildern"
+            "value": "Begrenzt die Bildrate für Scene und gibt sie im Folgemodus als Empfehlung für Web-Hintergrundbilder vor"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Limite la fréquence des fonds d’écran Scene"
+            "value": "Limite la fréquence d’animation des fonds d’écran Scene et suggère cette valeur aux fonds d’écran Web qui suivent ce réglage"
           }
         }
       }

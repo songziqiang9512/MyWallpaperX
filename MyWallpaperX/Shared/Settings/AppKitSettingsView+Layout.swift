@@ -337,7 +337,7 @@ extension AppKitSettingsContainerView {
         sceneFPSControl.widthAnchor.constraint(equalToConstant: 120).isActive = true
         sceneFPSControl.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
         form.addGroup(String(localized: "Animation Frame Rate"), controls: [
-            sceneFPSControls, SettingsFormView.detail(String(localized: "Sets the frame rate cap for Scene wallpapers"))
+            sceneFPSControls, SettingsFormView.detail(String(localized: "Limits the Scene frame rate. Web can follow this value as a suggestion."))
         ])
         for mode in SceneAntiAliasingMode.allCases {
             let title = switch mode {

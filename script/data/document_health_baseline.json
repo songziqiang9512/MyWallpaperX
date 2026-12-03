@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 44425
+      "bytes": 44603
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 253293
+      "bytes": 253693
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 240362
+      "bytes": 241534
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "9a310f1562d78fd72230efc8d40874ca0ca26a55ca6a00a11b80e59c954f1551",
-      "after": "0cae22da28621d6ce1357176cc6099ab694f385adcf83222b8df1a240e6978e6",
-      "owner": "Scene HDR Bloom and wallpaper quality owners",
-      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
+      "before": "0cae22da28621d6ce1357176cc6099ab694f385adcf83222b8df1a240e6978e6",
+      "after": "e55ab641911d6aa55b4f073a9ea1f3fa00947bf9e5d0c0ad9a9994de46eba886",
+      "owner": "Web frame rate and wallpaper quality owners",
+      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
+      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
     },
     {
       "section": "bodies",
@@ -755,20 +755,20 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "59860853594d03b27acf77aa34ca7a68378cabaf1b1024fe6b3ea703f150359f",
-      "after": "9511eaa560487a0352d78bf34fac2a2a2e4000078e314af49523410fbf1807c2",
-      "owner": "Scene HDR Bloom and wallpaper quality owners",
-      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
+      "before": "9511eaa560487a0352d78bf34fac2a2a2e4000078e314af49523410fbf1807c2",
+      "after": "47fc664d7eb91d5c966e1491bf3201eb3cf062bf5fb7ad341cbb23d126efeee4",
+      "owner": "Web frame rate and wallpaper quality owners",
+      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
+      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a8d36ad77b939f95bbb742277ef8b0d7dbb21ab3805160458a7fb3f4b72abc38",
-      "after": "c07acb753867cf98085ad3fcd9df66673b11eda48323d0210f190a0305195221",
-      "owner": "Scene wallpaper quality and MSAA owners",
-      "reason": "Record the measured original-work coverage decision and native surface timing boundary.",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-disjoint-solid-trial"
+      "before": "c07acb753867cf98085ad3fcd9df66673b11eda48323d0210f190a0305195221",
+      "after": "e496a360b7ad3cc453e7e6690d79c953c935de4400ab9a7893c0b1d82565943b",
+      "owner": "Web frame rate and wallpaper quality owners",
+      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
+      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
     },
     {
       "section": "bodies",

@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e9ee20d89e0fcc9f4f255af6c7b3aaaca50894cccb43c1d44614239be3ef2a3a",
+        "sourceSHA256": "8cde487548da296f630ce4b8de6f5faa7b69ffd2779dd7037687d2ba952632ab",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
-        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
+        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
+        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eb0c8a0a0cc297d15c67c08f27f65ee1dc844a2da1c7becd91e181b91c2f9a25",
+        "sourceSHA256": "6c2709203f471a94cd0262b2d5d111eae5dc92d7deb67a6835d1c44a4895a2d8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
-        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
+        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
+        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a10cd53a6cb11ffe82e8b020cb967f80557672d47d5257360cad56a83e13bd3c",
+        "sourceSHA256": "bfa82e52e3b9d452215f7cc14eccb5db6e6131b4023ea4294a2307fd10a2b34b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对实色尾段 AA 的实际根段、作者动画和可见新增覆盖。",
-        "limitations": "M4 单屏，两部独立原作；仅一部新增覆盖，未提交候选源码。"
+        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
+        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
       }
     },
     {
