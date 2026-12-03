@@ -2533,40 +2533,6 @@
         }
       }
     },
-    "A fresh look for today": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A fresh look for today"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给今天一点新鲜感"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Немного новизны на сегодня"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein bisschen Abwechslung für heute"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un peu de nouveauté pour aujourd’hui"
-          }
-        }
-      }
-    },
     "A native wallpaper manager for macOS that plays Video, Web, and Scene wallpapers.": {
       "localizations": {
         "en": {
@@ -6573,40 +6539,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Amplifiée"
-          }
-        }
-      }
-    },
-    "Bring the morning light to your desktop": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bring the morning light to your desktop"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把晨光带进桌面"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Впустите утренний свет на рабочий стол"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das Morgenlicht kommt auf den Schreibtisch"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faites entrer la lumière du matin sur votre bureau"
           }
         }
       }
@@ -14901,40 +14833,6 @@
         }
       }
     },
-    "Drifting off now and then is nice, too.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drifting off now and then is nice, too."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "偶尔走神也不错"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Иногда отвлечься тоже полезно."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ab und zu abzuschweifen ist auch schön."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "S’égarer de temps en temps, c’est bien aussi."
-          }
-        }
-      }
-    },
     "Duplicate Identity Declaration": {
       "localizations": {
         "en": {
@@ -18979,40 +18877,6 @@
         }
       }
     },
-    "Give the author a star": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Give the author a star"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给作者点个星标吧"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поставьте автору звезду"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geben Sie dem Autor einen Stern"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Donnez une étoile à l’auteur"
-          }
-        }
-      }
-    },
     "Go": {
       "localizations": {
         "en": {
@@ -19043,74 +18907,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aller à"
-          }
-        }
-      }
-    },
-    "Good morning, a new day begins": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Good morning, a new day begins"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "早安，又是新一天"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Доброе утро, новый день"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Guten Morgen, ein neuer Tag"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bonjour, une nouvelle journée"
-          }
-        }
-      }
-    },
-    "Good views today, too.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Good views today, too."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今天也有好风景"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сегодня тоже отличные виды."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auch heute gibt es schöne Aussichten."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De beaux paysages aujourd’hui aussi."
           }
         }
       }
@@ -21391,40 +21187,6 @@
         }
       }
     },
-    "Keep the evening breeze on your desktop": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep the evening breeze on your desktop"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "把晚风留在桌面"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оставьте вечерний бриз на рабочем столе"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Abendwind bleibt auf dem Schreibtisch"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gardez la brise du soir sur votre bureau"
-          }
-        }
-      }
-    },
     "Keyboard Shortcuts": {
       "localizations": {
         "en": {
@@ -22169,74 +21931,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lancer l’app à l’ouverture de session"
-          }
-        }
-      }
-    },
-    "Leave a gentle light on": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leave a gentle light on"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "留一盏温柔的光"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оставьте мягкий свет"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein sanftes Licht für den Moment"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laissez une douce lumière"
-          }
-        }
-      }
-    },
-    "Let the views you love keep you company": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Let the views you love keep you company"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "让喜欢的画面陪你"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пусть любимые кадры будут рядом"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ihre Lieblingsmotive begleiten Sie"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Que vos images préférées vous accompagnent"
           }
         }
       }
@@ -23903,40 +23597,6 @@
         }
       }
     },
-    "Make room for a good mood": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Make room for a good mood"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "留片刻给好心情"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Оставьте минуту для хорошего настроения"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Moment für gute Laune"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un instant pour la bonne humeur"
-          }
-        }
-      }
-    },
     "Maintenance": {
       "localizations": {
         "en": {
@@ -24205,6 +23865,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mémoire"
+          }
+        }
+      }
+    },
+    "Menu Bar Panel Title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu Bar Panel Title"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏面板标题"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заголовок панели меню"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel des Menüleistenfensters"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titre du panneau de la barre des menus"
           }
         }
       }
@@ -42087,40 +41781,6 @@
         }
       }
     },
-    "Take a moment to enjoy the view": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Take a moment to enjoy the view"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "歇一会儿，看看风景"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Передохните и полюбуйтесь видом"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Moment für den Ausblick"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prenez un instant pour admirer la vue"
-          }
-        }
-      }
-    },
     "Technology": {
       "localizations": {
         "en": {
@@ -43375,40 +43035,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "La session du compte a changé. Fermez les détails et rouvrez-les."
-          }
-        }
-      }
-    },
-    "The afternoon is a good time for a change of scenery.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The afternoon is a good time for a change of scenery."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "午后适合换个风景"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "После обеда хорошо сменить обстановку."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Am Nachmittag passt eine neue Aussicht gut."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "L’après-midi, c’est le moment de changer de paysage."
           }
         }
       }
@@ -50853,40 +50479,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Basculer la sélection multiple"
-          }
-        }
-      }
-    },
-    "Tonight, take it slow.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tonight, take it slow."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今晚，就慢一点吧"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сегодня вечером — не спеша."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heute Abend einfach mal langsamer."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce soir, ralentissons un peu."
           }
         }
       }

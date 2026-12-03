@@ -14,6 +14,15 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class StatusBarPanelTests(unittest.TestCase):
+    def compile_chinese_resources(self, binary):
+        resources = binary.parents[1] / "Resources"
+        resources.mkdir()
+        catalog = ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"
+        compiled = subprocess.run(["xcrun", "xcstringstool", "compile", str(catalog),
+                                   "--language", "zh-Hans", "--output-directory", str(resources)],
+                                  capture_output=True, text=True, timeout=30)
+        self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
+
     def test_quit_confirmed_without_main_window_can_finish_async_termination(self):
         controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
         fixture = (ROOT / "script/tests/fixtures/StatusBarQuitHarness.swift").read_text()
@@ -24,6 +33,7 @@ class StatusBarPanelTests(unittest.TestCase):
             source = work / "Checks.swift"
             source.write_text(fixture)
             binary = prepare_native_app(work, "StatusBarQuit")
+            self.compile_chinese_resources(binary)
             sources = [ROOT / name for name in (
                 "MyWallpaperX/Shared/UI/ModalPresentation.swift",
                 "MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift",
@@ -35,7 +45,7 @@ class StatusBarPanelTests(unittest.TestCase):
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             for mode in ("closed", "open", "closed-cancel"):
                 with self.subTest(mode=mode):
-                    ran = run_native_app(binary, [mode], timeout=15)
+                    ran = run_native_app(binary, [mode, "-AppleLanguages", "(zh-Hans)"], timeout=15)
                     output = ran.stdout + ran.stderr
                     print(f"status-quit-{mode}: {ran.stdout.strip()}")
                     self.assertEqual(ran.launch_returncode, 0, output)
@@ -50,7 +60,8 @@ class StatusBarPanelTests(unittest.TestCase):
     def test_native_layout_state_actions_and_preview_lifetime(self):
         with tempfile.TemporaryDirectory(prefix="mwx-status-panel-", dir="/private/tmp") as folder:
             work = Path(folder)
-            binary = work / "checks"
+            binary = prepare_native_app(work, "StatusBarPanel")
+            self.compile_chinese_resources(binary)
             harness = work / "Checks.swift"
             controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
             template = (ROOT / "script/tests/fixtures/StatusBarPanelHarness.swift").read_text()
@@ -68,6 +79,7 @@ class StatusBarPanelTests(unittest.TestCase):
             sources = [ROOT / "MyWallpaperX/App" / name for name in [
                 "StatusBarPanelPresentation.swift", "StatusBarPanelControls.swift",
                 "StatusBarPanelView.swift", "StatusBarPanelViewController.swift"]]
+            sources.append(ROOT / "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift")
             build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
                                     "-module-cache-path", str(work / "modules"),
                                     *map(str, sources),
@@ -76,7 +88,8 @@ class StatusBarPanelTests(unittest.TestCase):
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             home = work / "home"
             home.mkdir()
-            run = subprocess.run([str(binary)], env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
+            run = subprocess.run([str(binary), "-AppleLanguages", "(zh-Hans)"],
+                                 env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
                                  capture_output=True, text=True, timeout=60)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn("status-panel-checks-passed", run.stdout)

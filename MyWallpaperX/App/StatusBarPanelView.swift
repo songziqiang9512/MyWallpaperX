@@ -20,7 +20,7 @@ final class StatusBarPanelView: NSView {
     let volume = NSSlider(value: 50, minValue: 0, maxValue: 100, target: nil, action: nil)
     let titleLabel = NSTextField(labelWithString: "")
     let statusLabel = NSTextField(labelWithString: "")
-    private let appLabel = NSTextField(labelWithString: "MyWallpaperX")
+    private let appLabel = NSTextField(labelWithString: "")
     private let volumeLabel = NSTextField(labelWithString: "50%")
     private let metricTitles = ["CPU", "GPU", String(localized: "Memory")].map { NSTextField(labelWithString: $0) }
     private let metricValues = (0..<3).map { _ in NSTextField(labelWithString: "—") }
@@ -33,7 +33,6 @@ final class StatusBarPanelView: NSView {
     private var hasVolumeControls = true
     private var hasProperties = false
     private var emptyContent = false
-    private var greetingSelectedAt: ContinuousClock.Instant?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -41,7 +40,7 @@ final class StatusBarPanelView: NSView {
         favorite.setAccessibilityIdentifier("status-panel-favorite")
         appLabel.font = .systemFont(ofSize: 16 * scale, weight: .semibold)
         appLabel.lineBreakMode = .byTruncatingTail
-        appLabel.setAccessibilityIdentifier("status-panel-greeting")
+        appLabel.setAccessibilityIdentifier("status-panel-app-title")
         titleLabel.font = .systemFont(ofSize: 15 * scale, weight: .semibold)
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setAccessibilityIdentifier("status-panel-title")
@@ -94,30 +93,9 @@ final class StatusBarPanelView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    /// Refresh only when opening, at most once an hour. Metrics and playback
-    /// updates never change this greeting, and a closed panel does no work.
-    func prepareForPresentation(at date: Date = Date(), calendar: Calendar = .current,
-                                instant: ContinuousClock.Instant = .now) {
-        if let selectedAt = greetingSelectedAt,
-           instant < selectedAt.advanced(by: .seconds(3600)) { return }
-        let messages: [String]
-        switch calendar.component(.hour, from: date) {
-        case 5..<8: messages = [String(localized: "Good morning, a new day begins"), String(localized: "Bring the morning light to your desktop")]
-        case 8..<12: messages = [String(localized: "Good views today, too."), String(localized: "A fresh look for today")]
-        case 12..<14: messages = [String(localized: "Take a moment to enjoy the view"), String(localized: "Make room for a good mood")]
-        case 14..<18: messages = [String(localized: "The afternoon is a good time for a change of scenery."), String(localized: "Drifting off now and then is nice, too.")]
-        case 18..<23: messages = [String(localized: "Keep the evening breeze on your desktop"), String(localized: "Tonight, take it slow.")]
-        default: messages = [String(localized: "Leave a gentle light on"), String(localized: "Let the views you love keep you company")]
-        }
-        let authorPrompt = String(localized: "Give the author a star")
-        if appLabel.stringValue != authorPrompt && Int.random(in: 0..<10) == 0 {
-            appLabel.stringValue = authorPrompt
-        } else {
-            let candidates = messages.filter { $0 != appLabel.stringValue }
-            appLabel.stringValue = candidates.randomElement() ?? messages[0]
-        }
-        appLabel.toolTip = appLabel.stringValue
-        greetingSelectedAt = instant
+    func applyTitle(_ title: String) {
+        appLabel.stringValue = title
+        appLabel.toolTip = title
     }
 
     func apply(_ presentation: StatusBarPanelPresentation) {

@@ -28,6 +28,7 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
     var appearance: Appearance = .system
     private var fixedIconAppearance: Appearance?
     var statusIcon: StatusIcon = .gpuUsage
+    var statusPanelTitle: String?
     var hiddenSources: Set<Source> = []
 
     var iconAppearance: Appearance {
@@ -40,6 +41,9 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
 /// native surfaces that consume them.
 @MainActor final class WallpaperInterfaceSettings {
     static let shared = WallpaperInterfaceSettings()
+    static let defaultStatusPanelTitle = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+        ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+        ?? "MyWallpaperX"
     private static let key = "MyWallpaperX.InterfacePreferences"
     private let defaults: UserDefaults
     private let changes = PassthroughSubject<WallpaperInterfacePreferences, Never>()

@@ -67,6 +67,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         return anchor
     }
 
+    func windowWillClose(_ notification: Notification) {
+        guard let window, let editor = window.firstResponder as? NSTextView, editor.isFieldEditor else { return }
+        window.makeFirstResponder(nil)
+    }
+
     /// The App supplies the same recovery owner used during startup/reset.
     func configurePersonalSettings(_ coordinator: PersonalSettingsImportCoordinator,
                                   reset: @escaping @MainActor () -> Void) {

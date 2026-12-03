@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11192
+      "bytes": 11212
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -82,7 +82,7 @@
     },
     "docs/development/status-bar-panel-redesign.md": {
       "lines": 111,
-      "bytes": 17968
+      "bytes": 17770
     },
     "docs/development/thumbnail-delivery-design.md": {
       "lines": 180,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "09813320f4447b8d343f5ba21e7ee152b4bfd64f0fe7ddc1134dc0c64fc4c5ec",
-      "after": "073620366601e6b85a5ac789fa1516b348a2753cd94857ebf36a95fddad70f66",
-      "owner": "Scene panel disclosure and reset",
+      "before": "073620366601e6b85a5ac789fa1516b348a2753cd94857ebf36a95fddad70f66",
+      "after": "6a228c5b3fb783f0f1f0fec446d518ab6795664972b22e3e4632d485490d9ae1",
+      "owner": "Menu bar panel title",
       "decision": "docs/development/product-refinement-plan.md",
-      "reason": "合并原生分组、键盘焦点边界、复位与最小实测结果。"
+      "reason": "记录签名 App 的标题编辑、关窗、持久化和清空行为。"
     },
     {
       "section": "bodies",

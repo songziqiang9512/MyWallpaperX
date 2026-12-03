@@ -419,44 +419,33 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
             precondition(panel.titleLabel.frame.maxX <= 288.64 && panel.quit.frame.maxY <= panel.bounds.height)
         }
         layout(snapshot(), appearance: .darkAqua)
-        let greeting = panel.subviews.compactMap { $0 as? NSTextField }
-            .first { $0.accessibilityIdentifier() == "status-panel-greeting" }!
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let selectedAt = Date(timeIntervalSince1970: 14 * 3600 + 30 * 60)
-        let selectedInstant = ContinuousClock.now
-        panel.prepareForPresentation(at: selectedAt, calendar: calendar, instant: selectedInstant)
-        let firstGreeting = greeting.stringValue
-        for elapsed in [1.0, 1800, 3599] {
-            panel.prepareForPresentation(at: selectedAt.addingTimeInterval(elapsed), calendar: calendar,
-                                         instant: selectedInstant.advanced(by: .seconds(elapsed)))
-            controller.apply(snapshot(), refreshToken: 0)
-            panel.applyMetrics(SystemStats())
-            precondition(greeting.stringValue == firstGreeting, "opening, metrics and playback updates retain the greeting for a full hour")
+        let appTitle = panel.subviews.compactMap { $0 as? NSTextField }
+            .first { $0.accessibilityIdentifier() == "status-panel-app-title" }!
+        let suite = "MyWallpaperX.StatusPanelTitle.\(UUID())"
+        let defaults = UserDefaults(suiteName: suite)!
+        let preferences = WallpaperInterfaceSettings(defaults: defaults)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        preferences.update { $0.statusIcon = .icon }
+        let legacy = WallpaperInterfaceSettings(defaults: defaults)
+        precondition(legacy.values.statusIcon == .icon && legacy.values.statusPanelTitle == nil,
+            "an existing snapshot without a custom title must keep its other values")
+        let changes = preferences.publisher(for: \.statusPanelTitle).sink {
+            panel.applyTitle($0 ?? WallpaperInterfaceSettings.defaultStatusPanelTitle)
         }
-        panel.prepareForPresentation(at: selectedAt.addingTimeInterval(-86400), calendar: calendar,
-                                     instant: selectedInstant.advanced(by: .seconds(3599)))
-        precondition(greeting.stringValue == firstGreeting, "wall-clock changes cannot shorten the retention period")
-        panel.prepareForPresentation(at: selectedAt.addingTimeInterval(3600), calendar: calendar,
-                                     instant: selectedInstant.advanced(by: .seconds(3600)))
-        precondition(greeting.stringValue != firstGreeting, "an expired greeting is replaced without an immediate repeat")
-        let timeMessages = [
-            (0..<5, ["留一盏温柔的光", "让喜欢的画面陪你"]),
-            (5..<8, ["早安，又是新一天", "把晨光带进桌面"]),
-            (8..<12, ["今天也有好风景", "给今天一点新鲜感"]),
-            (12..<14, ["歇一会儿，看看风景", "留片刻给好心情"]),
-            (14..<18, ["午后适合换个风景", "偶尔走神也不错"]),
-            (18..<23, ["把晚风留在桌面", "今晚，就慢一点吧"]),
-            (23..<24, ["留一盏温柔的光", "让喜欢的画面陪你"])
-        ]
-        for hour in 0..<24 {
-            let probe = StatusBarPanelView(frame: panel.frame)
-            probe.prepareForPresentation(at: Date(timeIntervalSince1970: Double(hour * 3600)), calendar: calendar)
-            let label = probe.subviews.compactMap { $0 as? NSTextField }
-                .first { $0.accessibilityIdentifier() == "status-panel-greeting" }!
-            let allowed = timeMessages.first { $0.0.contains(hour) }!.1 + ["给作者点个星标吧"]
-            precondition(allowed.contains(label.stringValue), "local hour \(hour) uses only the approved copy: \(label.stringValue)")
-        }
+        defer { changes.cancel() }
+        precondition(appTitle.stringValue == WallpaperInterfaceSettings.defaultStatusPanelTitle)
+        let fullTitle = String(repeating: "A long personalized title ", count: 6).trimmingCharacters(in: .whitespaces)
+        preferences.update { $0.statusPanelTitle = fullTitle }
+        controller.apply(snapshot(), refreshToken: 0)
+        panel.applyMetrics(SystemStats())
+        panel.layoutSubtreeIfNeeded()
+        precondition(appTitle.stringValue == fullTitle && appTitle.toolTip == fullTitle
+            && appTitle.accessibilityValue() as? String == fullTitle
+            && appTitle.lineBreakMode == .byTruncatingTail && appTitle.frame.maxX < panel.openMain.frame.minX)
+        precondition(WallpaperInterfaceSettings(defaults: defaults).values.statusPanelTitle == fullTitle)
+        preferences.update { $0.statusPanelTitle = nil }
+        precondition(appTitle.stringValue == WallpaperInterfaceSettings.defaultStatusPanelTitle
+            && WallpaperInterfaceSettings(defaults: defaults).values.statusPanelTitle == nil)
         precondition(abs(panel.cover.frame.width - 274.84) < 0.001
             && abs(panel.cover.frame.height - 155.2) < 0.001,
                      "cover retains its 88% insets and control budget in the native 303 by 472 point panel")

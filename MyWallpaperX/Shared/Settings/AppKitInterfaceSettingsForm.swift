@@ -26,6 +26,23 @@ final class AppKitInterfaceSettingsForm: NSObject {
         addPopup(String(localized: "Menu Bar Icon"), to: form, key: \.statusIcon, symbol: "menubar.rectangle", titles: [
             String(localized: "GPU Percentage"), String(localized: "Wallpaper Icon")
         ])
+        let panelTitle = String(localized: "Menu Bar Panel Title")
+        let titleField = NSTextField(string: "")
+        titleField.placeholderString = WallpaperInterfaceSettings.defaultStatusPanelTitle
+        titleField.setAccessibilityLabel(panelTitle)
+        titleField.cell?.usesSingleLineMode = true
+        titleField.cell?.sendsActionOnEndEditing = true
+        titleField.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        bind(titleField) { [weak self, weak titleField] in
+            guard let self, let titleField else { return }
+            let value = titleField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            titleField.stringValue = value
+            self.settings.update { $0.statusPanelTitle = value.isEmpty ? nil : value }
+        }
+        settings.publisher(for: \.statusPanelTitle).sink { [weak titleField] value in
+            if let titleField, titleField.stringValue != (value ?? "") { titleField.stringValue = value ?? "" }
+        }.store(in: &subscriptions)
+        form.addGroup(panelTitle, controls: [titleField], symbol: "textformat")
 
         form.addSection(String(localized: "Workshop"))
         addPopup(String(localized: "Workshop Preview"), to: form, key: \.workshopPreview, symbol: "play.rectangle", titles: [

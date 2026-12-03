@@ -116,7 +116,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     @objc private func togglePanel() {
         if popover.isShown { popover.performClose(nil); return }
         guard let button = statusItem?.button else { return }
-        panelController.panel.prepareForPresentation()
         startObserving()
         SystemMonitor.shared.refreshRuntimeStats(includeNetwork: true)
         refreshApplicationStats()
@@ -137,6 +136,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private func startObserving() {
         guard !observing else { return }
         observing = true
+        WallpaperInterfaceSettings.shared.publisher(for: \.statusPanelTitle)
+            .sink { [weak self] title in
+                self?.panelController.panel.applyTitle(title ?? WallpaperInterfaceSettings.defaultStatusPanelTitle)
+            }.store(in: &cancellables)
         // objectWillChange precedes mutation, including transaction finalize.
         // Coalesce and read only on the next main turn, after commit completes.
         wallpaperManager.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &cancellables)
