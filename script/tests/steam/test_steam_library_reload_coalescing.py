@@ -46,6 +46,7 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
             '    @discardableResult\n    func reloadInstalledItems() -> Task<Void, Never> {',
             '    func managedDownloadSnapshots() ->',
             '    func loadManagedDownloadSnapshots(',
+            '    nonisolated static func scanManagedDownloadSnapshots(',
             '    private func applyInstalledLibraryRecords(',
         ):
             members.append(extract(source, signature))

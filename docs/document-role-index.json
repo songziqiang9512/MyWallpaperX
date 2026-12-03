@@ -159,9 +159,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4494aa0f05ad1494474e83242d0b636ef872a51245c46646081ebadb2b67e93b",
+        "sourceSHA256": "212d5c80017e75bb558ee52adb1aecd15366c667291f7d67bf3d1a8816344b23",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核存储分类、Scene 路由和发布代际在 App 与 daemon 中的独立职责。",
+        "scope": "核对正式存储分类、Scene 播放路由和下载发布后按作品回显的职责与测试。",
         "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
       }
     },

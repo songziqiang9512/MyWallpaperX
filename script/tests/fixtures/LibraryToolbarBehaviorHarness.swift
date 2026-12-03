@@ -37,6 +37,8 @@ struct SteamWorkshopDownloadRecord: Equatable {
 }
 enum SteamDownloadJobState { case failed, queued, running, staged, committing, cancelled, completed }
 struct SteamDownloadJob {
+    var id = "job"
+    var attempt = 1
     let accountSteamId: String
     let workshopItemId: String
     var state: SteamDownloadJobState
@@ -59,6 +61,7 @@ final class IntentAuth { @Published var steamId: String? = "A" }
     // DOWNLOADS_PROPERTY
     var mergeCalls = 0
     let downloadJobStore = IntentStore()
+    let downloadProgressStore = SteamWorkshopDownloadProgressStore()
     let steamAuth = IntentAuth()
     let libraryRootURL = URL(fileURLWithPath: "/private/tmp/source-facts")
     var requestedBrowserItems: [String: BrowserMetadata] = [:]
@@ -239,6 +242,15 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
             && synthesizedRetries.first { $0.id == "retry-two" }?.status == .downloading
             && synthesizedRetries.first { $0.id == "failed-then-success" }?.status == .downloading
         checks["intentSynthesisReadsHistoryAtMostOnce"] = historyReadMetrics["synthesisManyRetries"] == 1
+
+        let saving = SteamWorkshopService()
+        let savingRecord = SteamWorkshopDownloadRecord(id: "retry", status: .downloading, intentAccountSteamID: "A")
+        saving.downloadJobStore.jobs = [.init(accountSteamId: "A", workshopItemId: "retry", state: .completed)]
+        saving.downloadProgressStore.begin(itemID: "retry", jobKey: "job-1", attempt: 1)
+        saving.downloadProgressStore.markSaving(itemID: "retry", jobKey: "job-1")
+        checks["publishedRetryRetainsItsCardWhileSaving"] = saving.downloadsWithFailedIntents(from: [savingRecord]) == [savingRecord]
+        saving.downloadProgressStore.clear(itemID: "retry", jobKey: "job-1")
+        checks["publishedRetryRetiresItsTransientCardAfterSaving"] = saving.downloadsWithFailedIntents(from: [savingRecord]).isEmpty
 
         let retryMissProbe = SteamWorkshopService()
         retryMissProbe.downloadJobStore.jobs = [

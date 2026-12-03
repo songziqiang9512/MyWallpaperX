@@ -31,7 +31,8 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
                    ROOT / 'script/tests/fixtures/LibraryToolbarBehaviorHarness.swift',
                    ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                    ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
-                   core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift']
+                   core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift',
+                   core / 'SteamWorkshopDownloadProgress.swift']
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in watched}
         service = (core / 'SteamWorkshopService.swift').read_text()
         filtering = (core / 'SteamWorkshopService+DownloadFiltering.swift').read_text()
@@ -68,6 +69,7 @@ class LibraryToolbarBehaviorTests(unittest.TestCase):
             sources = [source, ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
                        core / 'SteamWorkshopBrowseFilters.swift', core / 'SteamWorkshopAgeRatingSupport.swift',
+                       core / 'SteamWorkshopDownloadProgress.swift',
                        *[ROOT / p for p in ['MyWallpaperX/Models/WallpaperReference.swift',
                           'MyWallpaperX/Models/WallpaperContent.swift', 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
                           'MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift']]]

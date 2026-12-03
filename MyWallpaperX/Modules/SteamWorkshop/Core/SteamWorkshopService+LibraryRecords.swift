@@ -239,10 +239,10 @@ extension SteamWorkshopService {
     }
 
     private nonisolated static func scanPrepareInstalledRecord(at directory: URL, resolvingIDs: Set<String>,
-                              managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot],
+                              managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]?,
                               context: SteamWorkshopInstalledLibraryScanContext) -> SteamWorkshopInstalledRecordPreparation? {
         let managed = managedSnapshots
-        if let snapshot = managed[directory.lastPathComponent] {
+        if let snapshot = managed?[directory.lastPathComponent] {
             guard let commit = snapshot.commit,
                   SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: context.libraryRoot) else { return nil }
             return scanPrepareInstalledRecord(from: snapshot, legacyDirectory: snapshot.legacyFolderURL,
@@ -528,13 +528,13 @@ extension SteamWorkshopService {
         from metadata: SteamWorkshopDownloadMetadataSnapshot?,
         legacyDirectory: URL?, fallbackProject: SteamWorkshopProject?, fallbackIdentifier: String,
         resolvingIDs: Set<String> = [],
-        managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot],
-        context: SteamWorkshopInstalledLibraryScanContext
+        managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]?,
+        context: SteamWorkshopInstalledLibraryScanContext, knownDirectoryBytes: Int64? = nil
     ) -> SteamWorkshopDownloadRecord? {
         scanPrepareInstalledRecord(from: metadata, legacyDirectory: legacyDirectory,
             fallbackProject: fallbackProject, fallbackIdentifier: fallbackIdentifier,
             resolvingIDs: resolvingIDs, managedSnapshots: managedSnapshots, context: context)
-            .map { scanProjectInstalledRecord($0) }
+            .map { scanProjectInstalledRecord($0, knownDirectoryBytes: knownDirectoryBytes) }
     }
 
     private nonisolated static func scanPrepareInstalledRecord(
@@ -543,7 +543,7 @@ extension SteamWorkshopService {
         fallbackProject: SteamWorkshopProject?,
         fallbackIdentifier: String,
         resolvingIDs: Set<String> = [],
-        managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot],
+        managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]?,
         context: SteamWorkshopInstalledLibraryScanContext
     ) -> SteamWorkshopInstalledRecordPreparation? {
         let identifier = metadata?.item.id ?? fallbackIdentifier
@@ -605,7 +605,10 @@ extension SteamWorkshopService {
         let dependency: SteamWorkshopInstalledRecordPreparation? = {
             guard let dependencyItemID,
                   dependencyItemID != identifier else { return nil }
-            if let snapshot = managed[dependencyItemID] {
+            // A single-item projection only reads the declared dependency's index entry.
+            let dependencies = managed ?? (try? scanManagedDownloadSnapshots(requireComplete: false,
+                matchingItemID: dependencyItemID, libraryRoot: context.libraryRoot))
+            if let snapshot = dependencies?[dependencyItemID] {
                 guard let commit = snapshot.commit,
                       SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: context.libraryRoot) else { return nil }
                 return scanPrepareInstalledRecord(from: snapshot, legacyDirectory: snapshot.legacyFolderURL,
@@ -678,7 +681,7 @@ extension SteamWorkshopService {
     }
 
     private nonisolated static func scanProjectInstalledRecord(
-        _ source: SteamWorkshopInstalledRecordPreparation
+        _ source: SteamWorkshopInstalledRecordPreparation, knownDirectoryBytes: Int64? = nil
     ) -> SteamWorkshopDownloadRecord {
         let identifier = source.identifier
         let metadata = source.metadata
@@ -722,7 +725,8 @@ extension SteamWorkshopService {
         let description = resolvedProject?.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let tags = resolvedProject?.tags ?? []
         let statistics = Self.localDownloadStatistics(metadata: metadata,
-            sampleDirectory: resolvedLegacyDirectory, standaloneFile: effectiveVideoURL ?? source.entryHTMLURL)
+            sampleDirectory: resolvedLegacyDirectory, standaloneFile: effectiveVideoURL ?? source.entryHTMLURL,
+            knownDirectoryBytes: knownDirectoryBytes)
 
         let browserTitle = browserItem?.title.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return SteamWorkshopDownloadRecord(
@@ -830,11 +834,12 @@ extension SteamWorkshopService {
     /// Prepared once by the background scan; both the detail text and sort keys
     /// consume this same local sample total and first-download date.
     nonisolated static func localDownloadStatistics(
-        metadata: SteamWorkshopDownloadMetadataSnapshot?, sampleDirectory: URL?, standaloneFile: URL?
+        metadata: SteamWorkshopDownloadMetadataSnapshot?, sampleDirectory: URL?, standaloneFile: URL?,
+        knownDirectoryBytes: Int64? = nil
     ) -> (createdAt: Date?, bytes: Int64?, sizeText: String) {
         let bytes: Int64?
         if let sampleDirectory {
-            bytes = Self.directoryTotalBytes(at: sampleDirectory)
+            bytes = knownDirectoryBytes ?? Self.directoryTotalBytes(at: sampleDirectory)
         } else {
             bytes = standaloneFile.flatMap(Self.localFileSizeBytes(at:))
         }

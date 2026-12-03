@@ -226,8 +226,9 @@ class SteamLibraryIndexGCTests(unittest.TestCase):
             reclamation, '    func removeOrphanedMetadataEntries(')
         cls.schedule = method(
             reclamation, '    func scheduleLibraryVersionReclamation(')
-        cls.load = method((CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text(),
-                          '    func loadManagedDownloadSnapshots(')
+        sync = (CORE / 'SteamWorkshopService+DownloadLibrarySync.swift').read_text()
+        cls.load = method(sync, '    func loadManagedDownloadSnapshots(') + '\n' + method(
+            sync, '    nonisolated static func scanManagedDownloadSnapshots(')
         cls.build = tempfile.TemporaryDirectory(prefix='mwx-steam-index-gc-', dir='/private/tmp')
         folder = pathlib.Path(cls.build.name)
         source = folder / 'Harness.swift'

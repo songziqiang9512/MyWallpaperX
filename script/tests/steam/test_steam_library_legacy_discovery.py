@@ -54,6 +54,7 @@ PREPARATION_MEMBERS = (
     '    private nonisolated static func scanProjectInstalledRecord(',
 )
 SCAN_MEMBERS = (
+    '    nonisolated static func scanManagedDownloadSnapshots(',
     '    nonisolated static func scanInstalledLibraryRecords(',
     '    nonisolated static private func scanDirectChildDirectories(',
     '    nonisolated static private func scanDirectVideoFiles(',
@@ -87,6 +88,7 @@ CHECKS = {
     'metadataSelectedHostRootOutranksAlias',
     'browserClassificationStillAdmitsLooseSceneHost',
     'managedDependencyKeepsCommitAndNoAliasRules',
+    'singlePublishedItemFindsManagedDependencyOutsideTypeRoots',
     'ghostAndSelfDependencyDoNotInventHosts',
     'directMetadataBuilderKeepsSelectedRootAndFields', 'oldSidecarCannotCreateRecordAndRemainsUntouched',
 }

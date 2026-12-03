@@ -5,14 +5,18 @@ extension Notification.Name {
     static let steamWorkshopSceneDownloadCompleted = Notification.Name("SteamWorkshopSceneDownloadCompleted")
 }
 struct SteamWorkshopBrowserItem: Codable { let id: String; let title: String; var fileSizeText: String? { nil } }
-struct SteamWorkshopDownloadRecord: Codable {
-    enum Dependency: Codable { case none, missing(String) }
+struct SteamWorkshopDownloadRecord: Codable, Equatable {
+    enum Dependency: Codable, Equatable { case none, missing(String) }
     enum Status: Equatable, Codable { case queued, downloading, ready, failed(String) }
     let id: String; let title: String; let sizeText: String; var dependencyStatus = Dependency.none
     let status: Status
     var createdAt: Date? = nil
     var intentAccountSteamID: String? = nil
+    var updatedAt: Date = .distantPast
+    var sizeBytes: Int64? = nil
 }
+struct SteamWorkshopInstalledLibraryScanContext { let libraryRoot: URL }
+struct SteamWorkshopProject {}
 // Data-only stand-ins isolate the real executor/publication methods from unrelated AppKit rendering.
 struct SteamWorkshopDownloadMetadataSnapshot: Codable {
     let fetchedAt: Date; let item: SteamWorkshopBrowserItem; let sourceVideoRelativePath: String?
@@ -319,6 +323,19 @@ final class Transport: SteamServiceTransporting {
         }
     }
     func reloadInstalledItems() { reloads += 1 }
+    func installedLibraryScanContext() -> SteamWorkshopInstalledLibraryScanContext {
+        .init(libraryRoot: steamDownloadLibraryRootURL)
+    }
+    nonisolated static func scanBuildInstalledRecord(from snapshot: SteamWorkshopDownloadMetadataSnapshot?,
+        legacyDirectory: URL?, fallbackProject: SteamWorkshopProject?, fallbackIdentifier: String,
+        managedSnapshots: [String: SteamWorkshopDownloadMetadataSnapshot]?, context: SteamWorkshopInstalledLibraryScanContext,
+        knownDirectoryBytes: Int64?) -> SteamWorkshopDownloadRecord? {
+        guard let snapshot, let commit = snapshot.commit,
+              SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: context.libraryRoot),
+              let knownDirectoryBytes else { return nil }
+        return .init(id: fallbackIdentifier, title: snapshot.item.title, sizeText: "", status: .ready,
+            createdAt: snapshot.firstDownloadedAt, updatedAt: commit.committedAt, sizeBytes: knownDirectoryBytes)
+    }
     static func itemByMergingAuthorMetadata(into: SteamWorkshopBrowserItem?, id: String, title: String?,
         author: String, authorProfileURL: URL?, authorWorkshopURL: URL?) -> SteamWorkshopBrowserItem {
         SteamWorkshopBrowserItem(id: id, title: title ?? "test")
@@ -449,6 +466,33 @@ final class Transport: SteamServiceTransporting {
                 let loaded = try service.loadManagedDownloadSnapshots(requireComplete: true)["123456"]
                 precondition(loaded?.commit == old.commit && loaded?.commit?.version == 3,
                     "the regression must start from a valid published managed v3 version")
+            }
+        }
+        var sawSaving = false
+        var readyAtProgressClear: SteamWorkshopDownloadRecord?
+        var scansAtProgressClear: Int?
+        service.downloadProgressStore.addObserver(for: "123456") { [weak service] snapshot in
+            if snapshot?.phase == .saving { sawSaving = true }
+            if snapshot == nil, sawSaving, scansAtProgressClear == nil {
+                readyAtProgressClear = service?.latestDownloadRecord(for: "123456")
+                scansAtProgressClear = service?.reloads
+            }
+        }
+        if mode == "published-account-switch" {
+            service.prepareExplicitLibraryRestoration = { [weak service] _ in
+                {
+                    guard let service else { return }
+                    precondition(service.downloadJobStore.jobs.last?.state == .completed,
+                        "the durable publication must complete before another account can cancel it")
+                    precondition(!service.canRequestDownload(id: "123456"),
+                        "a newly committed job must finish its saving handoff before accepting a replacement")
+                    service.cancelDownloadImmediately(showFeedback: false)
+                    for id in service.downloadJobStore.cancelAll() { service.removeTransientRecord(id: id) }
+                    service.steamServiceClient.accountEpoch += 1
+                    service.steamAuth.steamId = "76561198000000001"
+                    service.installedLibraryScanGeneration += 1
+                    service.statusMessage = "signed out"
+                }
             }
         }
         service.downloadWorkshopItem(id: "123456", pageTitle: "test")
@@ -612,7 +656,7 @@ final class Transport: SteamServiceTransporting {
             precondition(service.downloadJobStore.jobs.allSatisfy { $0.state == .completed })
             precondition(!FileManager.default.fileExists(atPath: transport.receipt["stagingPath"] as! String))
             precondition(!FileManager.default.fileExists(atPath: transport.receipt["secondStagingPath"] as! String))
-        } else if mode == "success" || mode == "staging-ack" || mode.hasPrefix("preserve-") {
+        } else if mode == "success" || mode == "staging-ack" || mode == "published-account-switch" || mode.hasPrefix("preserve-") {
             precondition(service.downloadError == nil, service.downloadError ?? service.statusMessage)
             let result = try JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: Data(contentsOf: marker))
             precondition(result.commit?.jobId == key && result.commit?.attempt == 1)
@@ -620,6 +664,14 @@ final class Transport: SteamServiceTransporting {
                 precondition(result.firstDownloadedAt == expectedFirstDownload, "updating must retain the existing first-download date: expected \(expectedFirstDownload), got \(String(describing: result.firstDownloadedAt))")
             }
             precondition(service.downloadJobStore.jobs.last?.state == .completed && service.reloads == 1)
+            if mode == "published-account-switch" {
+                precondition(service.statusMessage == "signed out", "completed content must not post feedback into a new account")
+            }
+            precondition(readyAtProgressClear?.status == .ready && scansAtProgressClear == 0,
+                "the published row must reach the card before progress is cleared or the whole library refresh starts")
+            let installedMarker = result.legacyFolderURL!.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName)
+            let downloadedBytes = Int64(String(describing: transport.receipt["verifiedBytes"]!))!
+            precondition(readyAtProgressClear?.sizeBytes == downloadedBytes + SteamWorkshopService.localFileSizeBytes(at: installedMarker)!)
             precondition(transport.commands.filter { $0["command"] as? String == "startDownload" }.count == 1)
             if mode == "staging-ack" {
                 precondition(transport.observedPersistedIdentityBeforeAcknowledgement)

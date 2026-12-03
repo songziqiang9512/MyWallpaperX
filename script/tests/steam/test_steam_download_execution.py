@@ -34,6 +34,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
         methods = []
         for name in (
             'publishDownloadedVersion',
+            'preparePublishedDownloadRecord',
             'managedDownloadSnapshots',
             'loadManagedDownloadSnapshots',
             'loadLegacyVideoDownloadSnapshot',
@@ -48,6 +49,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
                 method = method.replace(line, observation + '\n' + line, 1)
             methods.append(method)
         methods.append(extract_function(source, '    nonisolated static func scanLoadDownloadMetadataEntry('))
+        methods.append(extract_function(source, '    nonisolated static func scanManagedDownloadSnapshots('))
         methods.append(extract_function(
             source, '    func downloadMetadataFileURL(forVideoURL videoURL:'
         ))
@@ -73,6 +75,9 @@ class SteamDownloadExecutionTests(unittest.TestCase):
         accessors = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
         methods.append(extract_function(accessors, '    func latestDownloadRecord('))
         methods.append(extract_function(records, '    nonisolated static func localCreationDate('))
+        methods.append(extract_function(records, '    nonisolated static func localFileSizeBytes('))
+        service = (CORE / 'SteamWorkshopService.swift').read_text()
+        methods.append(extract_function(service, '    func upsertInstalledDownloadRecord('))
         metadata = (CORE / 'SteamWorkshopAPIModels.swift').read_text()
         date_resolution = extract_function(metadata, '    func resolvedFirstDownloadDate(')
         publisher = folder / 'Publisher.swift'
@@ -190,6 +195,9 @@ class SteamDownloadExecutionTests(unittest.TestCase):
 
     def test_success_preserves_a_download_without_a_project_or_playable_entry(self):
         self.run_case('success', files={'payload.txt': b'preserved'}, expected_type='unknown')
+
+    def test_published_content_becomes_ready_after_an_account_switch_and_scan_invalidation(self):
+        self.run_case('published-account-switch')
 
     def test_success_cleans_a_wide_owned_staging_directory(self):
         files = {f'item-{index}.bin': b'' for index in range(1025)}
