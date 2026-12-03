@@ -117,10 +117,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "67d0d9aac1d8373ba4b42b941805fca153d18e94bac4c4f1cba44d8ecfe91d56",
+        "sourceSHA256": "86d64bd12423e6480c1da9e4d29ae24abfa0980aeec29728494060226cacd050",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已合入的本地网格范围选择及点击与拖放入口。",
-        "limitations": "限合并后导航，实际运行事实沿各自的签名构建证据。"
+        "scope": "复核在线图库范围选择及查询、命令和搜索框职责的合并导航。",
+        "limitations": "限合并后导航，实际在线交互证据沿原构建。"
       }
     },
     {

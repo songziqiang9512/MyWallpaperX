@@ -216,13 +216,15 @@ import AppKit
         let headerChanged = headerContent?.view !== header?.view
         let footerChanged = footerLabel.stringValue.isEmpty != (footerText?.isEmpty != false)
         let entering = self.page != page || resetScroll || !acceptsScrollReceipts
-        if entering {
+        if self.page != page || !acceptsScrollReceipts {
             rangeAnchor = nil
         } else if let anchor = rangeAnchor, self.selection.sessionID != selection.sessionID {
             let reconciled = orderChanged && selection.isSelecting && selection.references.contains(anchor)
-                && selection.focusedReference == self.selection.focusedReference
                 && selection.references.isSubset(of: self.selection.references)
-            if !reconciled { rangeAnchor = nil }
+            let changedFocus = selection.focusedReference != self.selection.focusedReference
+            if !reconciled || (changedFocus && items.contains { $0.reference == self.selection.focusedReference }) {
+                rangeAnchor = nil
+            }
         }
         if gestureSessionID != nil, entering || orderChanged || zoomChanged || gestureSessionID != selection.sessionID
             || self.selection.isSelecting != selection.isSelecting {

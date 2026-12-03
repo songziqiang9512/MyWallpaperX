@@ -149,7 +149,11 @@ import Combine
         if page == .pixabay {
             return prefix + pixabay.pixabayIdentifiers.filter { $0 != .sidebarTrackingSeparator && $0 != Action.title.id && $0 != .flexibleSpace }
         }
-        if page == .wallhaven || page == .pixiv { return prefix + imageTools.identifiers }
+        if page == .wallhaven || page == .pixiv {
+            let selection: [[Action]] = workspace.presentation.selectionState.isSelecting
+                ? [[.select], [.favorite, .addToPlaylist]] : [[.select]]
+            return prefix + grouped(selection) + [.space] + imageTools.identifiers
+        }
         let groups: [[Action]]
         switch page {
         case .videos, .images: groups = [[.importFiles, .select], [.remove, .favorite, .more], [.sort], [.zoom], [.search]]
@@ -181,8 +185,12 @@ import Combine
         let state = workspace.presentation.selectionState
         let requested = identifiers
         if requested != lastIdentifiers {
-            for index in toolbar.items.indices.reversed() { toolbar.removeItem(at: index) }
-            for (index, id) in requested.enumerated() { toolbar.insertItem(withItemIdentifier: id, at: index) }
+            for change in requested.difference(from: toolbar.items.map(\.itemIdentifier)) {
+                switch change {
+                case .remove(let index, _, _): toolbar.removeItem(at: index)
+                case .insert(let index, let id, _): toolbar.insertItem(withItemIdentifier: id, at: index)
+                }
+            }
             lastIdentifiers = requested
         }
         updateTitle(state.isSelecting ? String(localized: "\(title) · \(state.references.count) selected") : title)
@@ -190,8 +198,13 @@ import Combine
         if searchField.stringValue != model.queryState.search { searchField.stringValue = model.queryState.search }
         searchField.placeholderString = String(localized: "Search in \(title)")
         searchField.setAccessibilityLabel(searchField.placeholderString)
-        items[.select]?.label = model.selectionState.isSelecting ? String(localized: "Done") : String(localized: "Select")
-        items[.select]?.image = NSImage(systemSymbolName: model.selectionState.isSelecting ? "checkmark.circle.fill" : "checkmark.circle", accessibilityDescription: nil)
+        if let select = items[.select] {
+            let title = label(.select)
+            select.label = title
+            select.paletteLabel = title
+            select.toolTip = title
+            select.image = NSImage(systemSymbolName: symbol(.select), accessibilityDescription: nil)
+        }
         items[.remove]?.label = commands.removalTitle
         items[.remove]?.toolTip = commands.removalTitle
         items[.remove]?.image = NSImage(systemSymbolName: symbol(.remove), accessibilityDescription: commands.removalTitle)
@@ -363,7 +376,7 @@ import Combine
         case .title: return title
         case .back: return String(localized: "Back to All Playlists")
         case .importFiles: return String(localized: "Import")
-        case .select: return String(localized: "Select")
+        case .select: return workspace.presentation.selectionState.isSelecting ? String(localized: "Done") : String(localized: "Select")
         case .remove: return commands.removalTitle
         case .favorite: return commands.favoriteActionState.title
         case .addToPlaylist: return String(localized: "Add to Playlist")
@@ -382,7 +395,7 @@ import Combine
         switch action {
         case .back: return "chevron.backward"
         case .importFiles: return "plus"
-        case .select: return "checkmark.circle"
+        case .select: return workspace.presentation.selectionState.isSelecting ? "checkmark.circle.fill" : "checkmark.circle"
         case .remove: return "trash"
         case .favorite: return commands.favoriteActionState.isRemoving ? "heart.fill" : "heart"
         case .addToPlaylist: return "text.badge.plus"

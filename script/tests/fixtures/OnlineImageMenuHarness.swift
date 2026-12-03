@@ -234,6 +234,11 @@ private typealias PixabayService = MenuOnline
             perform(idle, "下载原图")
             checks["\(source)-owned-modal-input-domain-revokes-held-download"] = value.library.downloads.count == 2
             WallpaperLibrarySheetPresentation.allowsInput = true
+            value.workspace.presentation.selectionState.sessionID = UUID()
+            perform(idle, "下载原图")
+            perform(idle, "临时预览")
+            checks["\(source)-held-image-menu-cannot-act-after-same-page-selection-replacement"] =
+                value.library.downloads.count == 2 && value.inspector.previews == [content]
 
             let record = OnlineImageLocalRecord(assetID: artwork.firstAssetID, title: artwork.title,
                 sourceURL: artwork.sourceURL, author: artwork.author, authorID: artwork.authorID, tags: [],

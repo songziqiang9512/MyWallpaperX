@@ -65,7 +65,7 @@ import AppKit
             if textView != nil { item.title = String(localized: "Delete"); return editableText != nil }
             if page == .playlists { item.title = String(localized: "Delete Playlist…"); return controller?.canDeleteSelectedPlaylist == true }
             item.title = commands?.removalTitle ?? String(localized: "Remove Selected")
-            guard let commands, commands.canOrganize else { return false }
+            guard page?.isRemoteBrowse != true, let commands, commands.canOrganize else { return false }
             let selection = commands.selection
             guard !selection.isEmpty else { return false }
             item.representedObject = localAction(for: selection.map(\.reference)) { [weak commands] in commands?.remove() }
@@ -99,25 +99,25 @@ import AppKit
         case .favorite:
             item.representedObject = nil
             item.title = String(localized: "Favorite")
-            if page?.isRemoteBrowse == true {
+            if page?.isRemoteBrowse == true, controller?.libraryPresentation.selectionState.isSelecting != true {
                 guard let actions = controller?.selectedBrowserOrganizationActions(), actions.state.canFavorite else { return false }
                 item.title = actions.state.isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite")
                 item.representedObject = actions.onToggleFavorite
                 return true
             }
-            guard page?.isRemoteBrowse != true, let commands else { return false }
+            guard let commands else { return false }
             item.title = commands.favoriteActionState.title
             guard let action = commands.makeFavoriteAction() else { return false }
             item.representedObject = action
             return true
         case .addToPlaylist:
             item.representedObject = nil
-            if page?.isRemoteBrowse == true {
+            if page?.isRemoteBrowse == true, controller?.libraryPresentation.selectionState.isSelecting != true {
                 guard let actions = controller?.selectedBrowserOrganizationActions(), actions.state.canOrganize else { return false }
                 item.representedObject = { actions.onChoosePlaylist(nil) }
                 return true
             }
-            guard page?.isRemoteBrowse != true, let commands, commands.canOrganize else { return false }
+            guard let commands, commands.canOrganize else { return false }
             let selection = commands.selection
             guard !selection.isEmpty, selection.allSatisfy({ $0.capabilities.contains(.organize) }) else { return false }
             item.representedObject = localAction(for: selection.map(\.reference)) { [weak commands] in commands?.choosePlaylist() }

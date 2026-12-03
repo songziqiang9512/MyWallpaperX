@@ -5,8 +5,8 @@
   "maxReviewAgeDays": 60,
   "bodies": {
     "docs/architecture/appkit-migration.md": {
-      "lines": 228,
-      "bytes": 29488
+      "lines": 229,
+      "bytes": 29864
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
@@ -73,8 +73,8 @@
       "bytes": 23241
     },
     "docs/development/product-refinement-plan.md": {
-      "lines": 53,
-      "bytes": 11825
+      "lines": 57,
+      "bytes": 13082
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -745,29 +745,11 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "5797d76fe9cbc9d50055266d25cdb0176a92668036ec96fff4704e2cd416224a",
-      "after": "2597e7d0416fa484a110271e96ef7d584e05192ed3dcce66c03246b0e44eeaba",
-      "owner": "AppKit 图库",
-      "reason": "同步本地网格范围选择、焦点与点击提交职责。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "0af285a6bafae31e06fe8122bccef329e358a8180e066a864339d8e1508bd664",
       "after": "2e127ad4a990239e5070ff112f4b9d0cb27355590ce285ca8310ba162632293b",
       "owner": "AppKit 图库",
       "reason": "合并主仓的网格范围选择导航，保留 Scene 裁区入口。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/product-refinement-plan.md",
-      "before": "5e8d83b495fe864a72ae437ded6223929bc34a322bd42a27f8b48a8c622e4e31",
-      "after": "2551edd67b3b01517ae9bfe9d918629d0c2ebcf4050c004614bd88f9e4a29ad3",
-      "owner": "AppKit 图库",
-      "reason": "纳入主仓的 Shift 交互设计和签名实窗证据。",
       "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     },
     {
@@ -778,6 +760,24 @@
       "owner": "Scene 开放问题",
       "reason": "纳入主仓的视差和光束对照证据及截图缺口。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "2597e7d0416fa484a110271e96ef7d584e05192ed3dcce66c03246b0e44eeaba",
+      "after": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
+      "owner": "AppKit 图库",
+      "reason": "纳入主仓的在线范围选择、查询作用域和原生工具栏职责。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "2551edd67b3b01517ae9bfe9d918629d0c2ebcf4050c004614bd88f9e4a29ad3",
+      "after": "6275f80e059b03416d5ce60a14f6fc54179cc914fdf913718e99c3b6569c1c53",
+      "owner": "AppKit 图库",
+      "reason": "纳入两个在线图片来源的范围选择设计和实窗证据。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     }
   ]
 }

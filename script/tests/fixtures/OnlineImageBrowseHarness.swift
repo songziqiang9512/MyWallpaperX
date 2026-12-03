@@ -210,6 +210,8 @@ private struct BrowseFixtureFailure: LocalizedError {
 
 @MainActor private func refreshFailure(_ checks: inout [String: Bool]) async throws {
     let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: .wallhaven, library: library)
+    var replacements = 0
+    session.onBrowseContextChange = { replacements += 1 }
     let next = OnlineImagePageRequest(page: 2, seed: "refresh-seed")
     session.enter()
     let first = try await request(library, count: 1)
@@ -237,6 +239,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("refresh retry") { !session.state.isLoading }
     checks["successful-explicit-refresh-replaces-old-pages-once"] = session.state.items.map(\.artworkID) == ["33"]
         && session.state.next == next && session.state.error == nil
+    checks["pagination-and-same-query-refresh-keep-the-selection-scope"] = replacements == 0
     session.leave()
 }
 
@@ -371,6 +374,8 @@ private struct BrowseFixtureFailure: LocalizedError {
     let library = OnlineImageLibrary()
     library.pixivScope = "account-a"
     let session = OnlineImageBrowserSession(source: .pixiv, library: library)
+    var replacements = 0
+    session.onBrowseContextChange = { replacements += 1 }
     session.enter()
     let old = try await request(library, count: 1)
     library.pixivScope = "account-b"; session.enter()
@@ -395,6 +400,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await respond(library, index: latest, result: .success(.init(items: [artwork(.pixiv, "63")], next: nil)))
     try await waitFor("latest scope") { !session.state.isLoading }
     checks["only-current-scope-work-remains-visible"] = session.state.items.map(\.artworkID) == ["63"]
+    checks["account-scope-change-and-author-navigation-replace-the-selection-scope"] = replacements == 3
     session.leave()
 }
 
