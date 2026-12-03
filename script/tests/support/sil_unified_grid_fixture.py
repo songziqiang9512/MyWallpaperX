@@ -19,6 +19,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     provider_path = app / "Modules/StaticImageLibrary/UI/SILThumbnailProvider.swift"
     adapter_path = app / "App/WallpaperLibraryCellAdapter.swift"
     grid_path = app / "Shell/WallpaperLibraryGridController.swift"
+    collection_path = grid_path.with_name("WallpaperLibraryCollectionView.swift")
     leaves_path = ROOT / "script/tests/fixtures/WallpaperLibraryCellAdapterHarness.swift"
     online_card_path = app / "Shared/UI/OnlineImageGridItem.swift"
     online_library_stub = ROOT / "script/tests/fixtures/OnlineImageLibraryAppStub.swift"
@@ -92,13 +93,13 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     other = other.replace(marker, declaration(online_card_path.read_text(), "    private func updateControls("))
     assert "// ACTUAL_" not in other
     generated = {"SILModel.swift": model, "SILCard.swift": card, "SILProvider.swift": provider,
-                 "Adapter.swift": adapter, "Grid.swift": grid, "OtherProviderLeaves.swift": other}
+                 "Adapter.swift": adapter, "Grid.swift": grid, "Collection.swift": collection_path.read_text(), "OtherProviderLeaves.swift": other}
     sources = []
     for name, value in generated.items():
         path = work / name
         path.write_text(value)
         sources.append(path)
-    original = [model_path, card_path, provider_path, adapter_path, grid_path, leaves_path,
+    original = [model_path, card_path, provider_path, adapter_path, grid_path, collection_path, leaves_path,
                 online_card_path, Path(__file__).resolve()]
     dependencies = [app / name for name in (
         "Models/VideoWallpaper.swift", "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",

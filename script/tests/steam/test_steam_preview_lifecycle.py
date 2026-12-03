@@ -33,7 +33,7 @@ class SteamPreviewLifecycleTests(unittest.TestCase):
             sources += [ROOT / "MyWallpaperX" / name for name in (
                 "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
                 "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/UI/BoxSelectionState.swift",
-                "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shell/WallpaperLibraryGridController.swift")]
+                "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]
             # Visible preview preservation is exercised after decoded-memory
             # eviction; clearing disk here would change that original oracle.
             cache_source = ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift"

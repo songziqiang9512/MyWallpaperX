@@ -503,7 +503,7 @@ enum MainWindowCoordinator { static func mainWindow() -> NSWindow? { nil } }
             collection.register(SidebarGridDragCell.self, forItemWithIdentifier: id)
             return collection.makeItem(withIdentifier: id, for: path)
         }
-        grid.onSelection = { _, _ in UUID() }
+        grid.onSelection = { _ in UUID() }
         let reference = WallpaperReference(provider: .videoLibrary, sourceID: "drag-local")
         let content = WallpaperContentItem(reference: reference, providerReference: reference, locator: .init(path: "/drag-local"), title: "Drag",
             kind: .video, publishedAvailability: .available, capabilities: [.inspect, .organize], metadata: .init(), acquisition: .idle, update: .idle, aliases: [])

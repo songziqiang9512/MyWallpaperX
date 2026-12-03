@@ -32,7 +32,7 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             'Shared/Components/WallpaperLibraryZoomControl.swift', 'Shared/Components/WallpaperCardInteractionView.swift',
             'Shared/ThumbnailRequest.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift',
             'Shared/UI/GridThumbnailPrefetchDemand.swift', 'Shared/UI/WallpaperInspectorActions.swift',
-            'Shell/WallpaperLibraryGridController.swift', 'App/WallpaperPlaylistPickerController.swift',
+            'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift', 'App/WallpaperPlaylistPickerController.swift',
             'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]

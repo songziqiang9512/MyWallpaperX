@@ -40,6 +40,7 @@
 - 左侧为 `WallpaperLibrarySidebarController`，使用 `NSOutlineView` source list 样式。
 - `WallpaperLibraryWindowComposition` 装配统一 Grid、列表目录与原远端浏览；`AppKitDetailHostViewController` 仅挂载子控制器。 共享Inspector在既有Shell内先布局起点，再以`NSAnimationContext.allowsImplicitAnimation`提交层承载的布局过渡，避免Main逐帧插值约束与来源刷新竞争；原时长/曲线、token/取消、命中和重挂载协议保持。
 - `WallpaperLibraryPresentation` 持有页面/query/selection；App Commands、InspectorCoordinator 分别处理固定引用命令、QL/详情；旧 `SelectedItem` 及源选择槽已退役。
+- 本地壁纸网格和多选添加面板的 Shift 点击与 Shift 加方向键共享当前可见顺序和稳定引用锚点。网格通过同一回执提交范围、焦点和模式，主工具栏直接从 Presentation 显示数量与动作。点击结束才提交范围。原生拖放按原单卡来源与会话准入，取消后照常更新滚动位置。屏保选择器保持单选。 [范围选择设计与验收](../development/product-refinement-plan.md#工坊筛选和选择)
 - 同值选择先验证session，再复用现状态，不重建页内引用Set或发布；Grid仍请求准入、保拒绝恢复及焦点，完整selection未变才省原生选择/可见卡片投影。共用工具栏标题前导8pt，换值仅标签短淡化，减少动态效果/不可见时即时；Pixabay排序在筛选前。
 - Shell 不持有 SwiftUI `Binding`、`@State`、`@EnvironmentObject`。
 

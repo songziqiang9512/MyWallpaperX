@@ -85,16 +85,11 @@ final class OnlineImageInspectorView: NSView {
     func updateLibraryActions(_ value: WallpaperInspectorActions) { actions = value }
 }
 private final class ImageSelectionGridLeaf {
-    var onSelection: ((Set<WallpaperReference>, WallpaperReference?) -> UUID?)?
+    var onSelection: ((WallpaperLibrarySelectionState) -> UUID?)?
     var onEscape: (() -> Void)?
 }
 private final class ImageSelectionBrowserLeaf {
-    private struct Selection {
-        var references = Set<WallpaperReference>()
-        var focusedReference: WallpaperReference?
-        var sessionID = UUID()
-    }
-    private var selection = Selection()
+    private var selection = WallpaperLibrarySelectionState()
     var acceptsInput = true
     let grid = ImageSelectionGridLeaf()
     var contents: [WallpaperReference: WallpaperContentItem] = [:]
@@ -108,8 +103,13 @@ private final class ImageSelectionBrowserLeaf {
         // ACTUAL_IMAGE_BROWSER_ESCAPE
     }
     func select(_ reference: WallpaperReference?) {
-        let references = reference.map { Set([$0]) } ?? []
-        _ = grid.onSelection?(references, reference)
+        _ = select(reference.map { [$0] } ?? [], focus: reference)
+    }
+    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?) -> UUID? {
+        var next = selection
+        next.references = references
+        next.focusedReference = focus
+        return grid.onSelection?(next)
     }
 }
 private final class ImageSelectionSessionLeaf {
@@ -490,10 +490,10 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         checks["empty-image-selection-callback-closes-inspector-and-quicklook"] = coordinator.previewURL == nil && coordinator.inspectorToken == nil
             && panel.dataSource !== coordinator
         let stableSelection = Set([imageIDs[0].reference])
-        let initialSelectionToken = browser.grid.onSelection?(stableSelection, imageIDs[0].reference)
-        let repeatedSelectionToken = browser.grid.onSelection?(stableSelection, imageIDs[0].reference)
-        let changedFocusToken = browser.grid.onSelection?(stableSelection, nil)
-        let changedReferencesToken = browser.grid.onSelection?(Set([imageIDs[2].reference]), nil)
+        let initialSelectionToken = browser.select(stableSelection, focus: imageIDs[0].reference)
+        let repeatedSelectionToken = browser.select(stableSelection, focus: imageIDs[0].reference)
+        let changedFocusToken = browser.select(stableSelection, focus: nil)
+        let changedReferencesToken = browser.select([imageIDs[2].reference], focus: nil)
         checks["image-selection-session-token-is-stable-for-identical-references-and-focus"] = initialSelectionToken != nil
             && repeatedSelectionToken == initialSelectionToken
         checks["image-selection-session-token-revokes-old-focus-only-actions"] = changedFocusToken != nil

@@ -48,7 +48,7 @@ private final class KeyboardCell: NSCollectionViewItem {
         defer { window.orderOut(nil); window.close() }
         var selections: [(Set<WallpaperReference>, WallpaperReference?)] = []
         var inspections: [WallpaperReference] = [], plays: [WallpaperReference] = [], previews: [WallpaperReference] = []
-        grid.onSelection = { refs, focus in selections.append((refs, focus)); return UUID() }
+        grid.onSelection = { next in selections.append((next.references, next.focusedReference)); return UUID() }
         grid.onInspect = { inspections.append($0.reference) }
         grid.onPrimaryAction = { plays.append($0.reference) }
         grid.onQuickLook = { previews.append($0.reference) }
@@ -139,7 +139,7 @@ private final class KeyboardCell: NSCollectionViewItem {
             let originalSelection = grid.onSelection, originalUpdate = grid.updateCell
             defer { grid.onSelection = originalSelection; grid.updateCell = originalUpdate }
             var admissions = 0, updates = 0
-            grid.onSelection = { _, _ in admissions += 1; return grid.selection.sessionID }
+            grid.onSelection = { _ in admissions += 1; return grid.selection.sessionID }
             grid.updateCell = { cell, content, state in updates += 1; originalUpdate?(cell, content, state) }
             update(single)
             let before = updates, hasCells = !grid.collection.visibleItems().isEmpty
@@ -147,7 +147,7 @@ private final class KeyboardCell: NSCollectionViewItem {
             let accepted = (0..<100).allSatisfy { _ in grid.select(single.references, focus: single.focusedReference) }
             checks["unchangedAcceptedSelectionKeepsAdmissionWithoutReprojectingCells"] = hasCells && accepted && admissions == 100 && updates == before
                 && window.firstResponder === grid.collection && grid.selection == single
-            grid.onSelection = { _, _ in nil }
+            grid.onSelection = { _ in nil }
             checks["rejectedSelectionStillRestoresNativeSelectionAndCells"] = !grid.select([values[3].reference], focus: values[3].reference)
                 && grid.selection == single && updates > before
         }

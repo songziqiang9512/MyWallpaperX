@@ -1,5 +1,59 @@
 import AppKit
 
+@MainActor func checkGridRangeSelection(
+    _ grid: WallpaperLibraryGridController,
+    click: (Int) -> Void,
+    key: (UInt16) -> Void
+) -> [String: Bool] {
+    let originalCallback = grid.onSelection
+    let originalSelection = grid.selection
+    let values = grid.items
+    defer {
+        grid.onSelection = originalCallback
+        grid.update(page: .videos, items: values, selection: originalSelection, preferredColumns: 5,
+            permitsDragging: true, scrollAnchor: nil)
+    }
+    var changes: [WallpaperLibrarySelectionState] = []
+    grid.onSelection = { next in changes.append(next); return UUID() }
+    click(3)
+    let firstRange = grid.selection.isSelecting && grid.selection.references == Set(values[0...3].map(\.reference))
+        && changes.count == 1 && changes.first?.isSelecting == true
+        && grid.collection.selectionIndexPaths == Set((0...3).map { IndexPath(item: $0, section: 0) })
+    key(123)
+    let reducedRange = grid.selection.references == Set(values[0...2].map(\.reference))
+        && grid.selection.focusedReference == values[2].reference
+    var removed = grid.selection
+    removed.sessionID = UUID()
+    removed.references.remove(values[1].reference)
+    grid.update(page: .videos, items: [values[0]] + values.dropFirst(2), selection: removed, preferredColumns: 5,
+        permitsDragging: true, scrollAnchor: nil)
+    WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
+    key(124)
+    let survivesRemoval = grid.selection.references == [values[0].reference, values[2].reference, values[3].reference]
+    var filtered = grid.selection
+    filtered.sessionID = UUID()
+    filtered.references.remove(values[0].reference)
+    grid.update(page: .videos, items: Array(values.dropFirst(2)), selection: filtered, preferredColumns: 5,
+        permitsDragging: true, scrollAnchor: nil)
+    WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
+    key(123)
+    let fallback = grid.selection.references == Set(values[2...3].map(\.reference))
+    grid.allowsRangeSelection = false
+    let single = WallpaperLibrarySelectionState(references: [values[0].reference], focusedReference: values[0].reference)
+    grid.update(page: .videos, items: values, selection: single, preferredColumns: 5, permitsDragging: false, scrollAnchor: nil)
+    WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
+    key(124)
+    let singleItemPicker = single == grid.selection && !grid.collection.allowsMultipleSelection
+    grid.allowsRangeSelection = true
+    return [
+        "shift-mouse-click-publishes-the-range-and-mode-exactly-once": firstRange,
+        "shift-arrow-shrinks-the-current-range-from-the-original-anchor": reducedRange,
+        "removing-a-range-member-keeps-a-still-valid-anchor": survivesRemoval,
+        "filtered-anchor-falls-back-to-current-focus": fallback,
+        "single-item-picker-ignores-shift-range-navigation": singleItemPicker
+    ]
+}
+
 /// The real native source callback always reaches the production owner before
 /// its session/selection is observed by the continuous and legacy checks.
 @MainActor final class GridNativeDragDelegate: NSObject, NSCollectionViewDelegate {
@@ -46,7 +100,7 @@ private final class SelectionDragCard: NSCollectionViewItem {
         defer { withExtendedLifetime(dragDelegate) {} }
         controller.collection.register(SelectionDragCard.self, forItemWithIdentifier: .init("selection-drag-card"))
         var inspections = 0, plays = 0, selectionEvents: [[String]] = []
-        controller.onSelection = { refs, _ in selectionEvents.append(refs.map(\.storageKey).sorted()); return UUID() }
+        controller.onSelection = { next in selectionEvents.append(next.references.map(\.storageKey).sorted()); return UUID() }
         controller.onInspect = { _ in inspections += 1 }
         controller.onPrimaryAction = { _ in plays += 1 }
         let window = NSWindow(contentRect: NSRect(x: 160, y: 160, width: 1000, height: 650),
@@ -145,11 +199,11 @@ private final class SelectionDragCard: NSCollectionViewItem {
         checks["a-new-click-on-the-selected-card-still-requests-a-new-receipt-and-inspects-once"] = selectionEvents.count == beforeOptInSelection + 2
             && inspections == beforeOptIn + 2 && plays == 0
         let beforeRejection = controller.selection
-        controller.onSelection = { _, _ in nil }
+        controller.onSelection = { _ in nil }
         input(0, drag: false)
         checks["selected-card-cannot-reuse-the-previous-click-receipt-after-current-admission-rejects"] = controller.selection == beforeRejection
             && selectionEvents.count == beforeOptInSelection + 2 && inspections == beforeOptIn + 2 && plays == 0
-        controller.onSelection = { refs, _ in selectionEvents.append(refs.map(\.storageKey).sorted()); return UUID() }
+        controller.onSelection = { next in selectionEvents.append(next.references.map(\.storageKey).sorted()); return UUID() }
         var multi = WallpaperLibrarySelectionState()
         multi.isSelecting = true; multi.references = [values[0].reference, values[1].reference]
         stage("before-explicit-mode-update")
@@ -165,6 +219,16 @@ private final class SelectionDragCard: NSCollectionViewItem {
         stage("after-second-explicit-toggle")
         checks["explicit-second-toggle-retains-the-other-selected-targets"] = controller.selection.references == [values[0].reference, values[1].reference]
             && inspections == beforeMultiInspect && plays == 0
+        let anchored = WallpaperLibrarySelectionState(references: [values[0].reference], focusedReference: values[0].reference)
+        controller.update(page: .videos, items: values, selection: anchored, preferredColumns: 5,
+            permitsDragging: false, scrollAnchor: nil)
+        var anchors = 0
+        controller.onScrollAnchor = { _, _, _, _ in anchors += 1 }
+        let beforeCancelledShift = receipts.count
+        input(2, drag: true, flags: .shift)
+        controller.scrollView.onScrollSettled?()
+        checks["shift-motion-without-a-drag-source-preserves-selection-and-scroll-receipts"] =
+            controller.selection == anchored && anchors > 0 && receipts.count == beforeCancelledShift
         update(WallpaperLibrarySelectionState())
         stage("after-return-to-ordinary-mode")
         let foreign = WallpaperLibrarySelectionState(references: [values[3].reference], focusedReference: values[3].reference)

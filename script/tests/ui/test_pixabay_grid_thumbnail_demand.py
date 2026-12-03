@@ -29,7 +29,8 @@ GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Core/OnlineImages/OnlineImageModels.swift', 'Core/OnlineImages/OnlineImageContentProjection.swift',
     'Shared/Components/WallpaperLibraryGridMetrics.swift', 'Shared/Components/WallpaperCardInteractionView.swift',
     'Shared/ThumbnailRequest.swift', 'Shared/UI/GridThumbnailDecoder.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift')]
-GRID_SOURCES.append(ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift')
+GRID_SOURCES.extend([GRID.with_name('WallpaperLibraryCollectionView.swift'),
+                     ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift'])
 SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, HELPER, FIXTURE, *GRID_SOURCES]
 
 

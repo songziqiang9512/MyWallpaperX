@@ -259,7 +259,7 @@ import QuartzCore
     thumbnail.image = image
     let owner = WallpaperLibraryGridController { _, _, _, _ in item }
     owner.loadViewIfNeeded()
-    owner.onSelection = { _, _ in UUID() }
+    owner.onSelection = { _ in UUID() }
     let collection = owner.collection
     let probe = CardNativeDragImageProbe(owner: owner, card: item, thumbnail: thumbnail, image: image)
     collection.delegate = probe

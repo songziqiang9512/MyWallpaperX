@@ -18,10 +18,13 @@ import QuartzCore
         }
         result.loadViewIfNeeded()
         result.collection.register(AppKitPixabayDownloadsItem.self, forItemWithIdentifier: AppKitPixabayDownloadsItem.reuseIdentifier)
-        result.onSelection = { [weak self] refs, focus in
+        result.onSelection = { [weak self] next in
             guard let self else { return nil }
-            if self.selection.references != refs || self.selection.focusedReference != focus { self.selection.sessionID = UUID() }
-            self.selection.references = refs; self.selection.focusedReference = focus; self.selectionEvents += 1
+            if self.selection != next {
+                self.selection = next
+                self.selection.sessionID = UUID()
+            }
+            self.selectionEvents += 1
             return self.selection.sessionID
         }
         result.onInspect = { [weak self] in self?.inspected.append($0.reference) }

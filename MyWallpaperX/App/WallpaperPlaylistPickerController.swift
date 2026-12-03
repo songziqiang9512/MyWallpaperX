@@ -74,9 +74,11 @@ import Combine
             self.adapter.updateViewport(visible: visible, prefetch: prefetch, request: request)
             self.workspace.catalog.setVisibleReferences(Set(visible.map(\.providerReference)), sourceToken: self.gridDemand)
         }
-        grid.onSelection = { [weak self] refs, focus in
+        grid.allowsRangeSelection = !isVideoSelection
+        grid.onSelection = { [weak self] selection in
             guard let self, !self.isApplying, self.ownsInput else { return nil }
-            self.selection.references = refs; self.selection.focusedReference = focus; self.selection.sessionID = UUID()
+            self.selection = selection
+            self.selection.sessionID = UUID()
             self.refreshCount()
             return self.selection.sessionID
         }
