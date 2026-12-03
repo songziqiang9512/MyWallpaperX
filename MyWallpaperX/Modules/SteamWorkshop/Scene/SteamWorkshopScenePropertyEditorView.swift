@@ -150,12 +150,24 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         let settings = WallpaperManager.shared.settings
         let screens = settings.multiDisplayEnabled ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
         reset.isEnabled = context.hasEditorControls || value != ScenePlaybackPresentation()
-        let hasCrop = context.canvasAspect.map { aspect in
-            screens.contains { abs($0.frame.width - $0.frame.height * aspect) > 1 }
-        } ?? false
-        let showsCrop = hasCrop && value.resolvedAlignment(systemFit: settings.videoFillMode == .aspectFit) == .cover
+        let layout = value.resolvedAlignment(systemFit: settings.videoFillMode == .aspectFit)
+        var showsCrop = false
+        var fittedAxes = (horizontal: false, vertical: false)
+        if let aspect = context.canvasAspect {
+            switch layout {
+            case .cover:
+                showsCrop = screens.contains { abs($0.frame.width - $0.frame.height * aspect) > 1 }
+            case .fit:
+                for screen in screens {
+                    let widthDifference = screen.frame.width - screen.frame.height * aspect
+                    fittedAxes.horizontal = fittedAxes.horizontal || widthDifference > 1
+                    fittedAxes.vertical = fittedAxes.vertical || widthDifference < -aspect
+                }
+            default: break
+            }
+        }
         let layoutChanged = commonRows.configure(value, hasCanvas: context.canvasAspect != nil, showsCrop: showsCrop,
-            hasParallax: context.supportsMouseParallax, hasAudio: context.supportsAudioProcessing,
+            fittedPositionAxes: fittedAxes, hasParallax: context.supportsMouseParallax, hasAudio: context.supportsAudioProcessing,
             hasSound: context.hasSound)
         if layoutChanged { updateHeaderHeight() }
     }

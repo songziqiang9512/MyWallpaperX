@@ -897,13 +897,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "38e7614a61d0a9a99bf8cc9c8d5c8a8c7b24d2fc3773f7585e72cf5483b6fc27",
+        "sourceSHA256": "4ad7a8b982cff21ed98b79af65303551bd347478e51d99f97c15f74de2dc9c31",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "复核作品级完整显示的内接矩形、指针及新位置控制。",
+        "limitations": "原生实呈核同屏异向留边，多显示器仍属计算与原目标集合。"
       }
     },
     {

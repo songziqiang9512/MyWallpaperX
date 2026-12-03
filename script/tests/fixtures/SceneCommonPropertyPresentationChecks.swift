@@ -93,9 +93,15 @@ import Combine
         precondition(alignment.numberOfItems == 6 && flip.state == .off && parallax.state == .on && volume.integerValue == 100)
         precondition(rate.minValue == 10 && rate.maxValue == 200 && rate.integerValue == 100)
         WallpaperManager.shared.settings.videoFillMode = .aspectFit
+        WallpaperManager.shared.settings.multiDisplayEnabled = false
         settle()
         precondition(control(editor, title: String(localized: "Crop Position"), type: NSSlider.self) == nil,
             "inheriting full-canvas mode must hide the crop position")
+        let fittedPosition = control(editor, title: String(localized: "Horizontal Position"), type: NSSlider.self)!
+        precondition(control(editor, title: String(localized: "Vertical Position"), type: NSSlider.self) == nil,
+            "a narrow canvas on this screen has only horizontal slack")
+        change(fittedPosition, to: 30)
+        precondition(service.scenePresentation(for: record).horizontalPosition == 30)
         alignment.selectItem(withTitle: String(localized: "Cover Screen"))
         alignment.sendAction(alignment.action, to: alignment.target)
         settle()
@@ -114,7 +120,8 @@ import Combine
         precondition(control(editor, title: String(localized: "Crop Position"), type: NSSlider.self) == nil)
         let horizontal = control(editor, title: String(localized: "Horizontal Position"), type: NSSlider.self)!
         let vertical = control(editor, title: String(localized: "Vertical Position"), type: NSSlider.self)!
-        precondition(horizontal.integerValue == 50 && vertical.integerValue == 50)
+        precondition(horizontal.integerValue == 30 && vertical.integerValue == 50,
+            "complete framing and free framing must read the same saved position")
         change(horizontal, to: 25)
         change(vertical, to: 65)
         alignment.selectItem(withTitle: String(localized: "Cover Screen"))

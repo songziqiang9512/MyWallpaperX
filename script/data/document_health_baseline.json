@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11433
+      "bytes": 11147
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79675
+      "bytes": 79965
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -728,11 +728,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "e894101dbfdb0c70cccd4b19e9c764a2a809f73edbd6fa1f8ce15f92dc432c08",
-      "after": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
+      "after": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
+      "owner": "Scene fitted-canvas placement",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation",
+      "reason": "记述现有内接 Surface 的作品位置、目标屏轴与实际边界验收。"
     },
     {
       "section": "bodies",

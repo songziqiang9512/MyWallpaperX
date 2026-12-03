@@ -143,7 +143,11 @@ enum Harness {
             "sixteenTen": margins(width: 1_920, height: 1_200),
             "ultrawide": margins(width: 2_560, height: 1_080),
             "fitNarrow": fitted(width: 1_200, height: 900),
+            "fitNarrowTop": fitted(width: 1_200, height: 900, horizontal: 100, vertical: 0),
+            "fitNarrowBottom": fitted(width: 1_200, height: 900, horizontal: 0, vertical: 100),
             "fitWide": fitted(width: 2_100, height: 900),
+            "fitWideLeft": fitted(width: 2_100, height: 900, horizontal: 0, vertical: 100),
+            "fitWideRight": fitted(width: 2_100, height: 900, horizontal: 100, vertical: 0),
             "fitMatching": fitted(width: 1_600, height: 900),
             "fitNativeCamera": fitted(width: 1_200, height: 900, orthoWidth: nil),
             "gpu": gpu
@@ -159,11 +163,13 @@ enum Harness {
         return [extent.width, extent.height]
     }
 
-    static func fitted(width: Int, height: Int, orthoWidth: Float? = 1_600)
+    static func fitted(width: Int, height: Int, orthoWidth: Float? = 1_600,
+                       horizontal: Int = 50, vertical: Int = 50)
         -> [String: [Double]] {
         let rect = SceneCameraProjection.fittedCanvasRect(
             in: CGRect(x: 10, y: 20, width: width, height: height),
-            orthoWidth: orthoWidth, orthoHeight: 900
+            orthoWidth: orthoWidth, orthoHeight: 900,
+            horizontalPosition: horizontal, verticalPosition: vertical
         )
         let visible = SceneCameraProjection.coverHalfExtents(
             orthoWidth: 1_600, orthoHeight: 900, viewportSize: rect.size)
@@ -472,6 +478,17 @@ class SceneLayerScreenAnchorTests(unittest.TestCase):
         self.assertEqual(len(actual), len(expected))
         for result, density in zip(actual, expected, strict=True):
             self.assertAlmostEqual(result, density, places=10)
+
+    def test_fitted_positions_travel_only_within_the_letterbox_axis(self) -> None:
+        for name, rect in (
+            ("fitNarrowTop", [10, 245, 1200, 675]),
+            ("fitNarrowBottom", [10, 20, 1200, 675]),
+            ("fitWideLeft", [10, 20, 1600, 900]),
+            ("fitWideRight", [510, 20, 1600, 900]),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.result[name]["rect"], rect)
+                self.assert_close(self.result[name]["shift"], (0, 0))
 
     def test_cold_extent_fits_each_screen_before_combining_pixel_dimensions(self) -> None:
         self.assertEqual(self.result["mixedFit"], [1920, 1080])

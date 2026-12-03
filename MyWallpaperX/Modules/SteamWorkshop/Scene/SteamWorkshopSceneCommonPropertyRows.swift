@@ -73,6 +73,7 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
     required init?(coder: NSCoder) { nil }
 
     func configure(_ value: ScenePlaybackPresentation, hasCanvas: Bool, showsCrop: Bool,
+                   fittedPositionAxes: (horizontal: Bool, vertical: Bool),
                    hasParallax: Bool, hasAudio: Bool, hasSound: Bool) -> Bool {
         let mode = ScenePlaybackPresentation.Alignment.allCases.firstIndex(of: value.alignment)!
         if alignmentMenu.indexOfSelectedItem != mode { alignmentMenu.selectItem(at: mode) }
@@ -96,8 +97,8 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         }
         show(alignmentRow, when: expanded && hasCanvas)
         show(crop, when: expanded && showsCrop)
-        show(horizontal, when: showsFree)
-        show(vertical, when: showsFree)
+        show(horizontal, when: expanded && (showsFree || fittedPositionAxes.horizontal))
+        show(vertical, when: expanded && (showsFree || fittedPositionAxes.vertical))
         show(zoom, when: expanded)
         show(rate, when: expanded)
         show(flipRow, when: expanded)

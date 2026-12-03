@@ -58,7 +58,9 @@ extension SceneMetalView {
         let camera = renderer.renderDescriptor.camera
         let contentRect = fitsCanvas
             ? SceneCameraProjection.fittedCanvasRect(
-                in: bounds, orthoWidth: camera.orthoWidth, orthoHeight: camera.orthoHeight)
+                in: bounds, orthoWidth: camera.orthoWidth, orthoHeight: camera.orthoHeight,
+                horizontalPosition: cameraAdjustment.horizontalPosition,
+                verticalPosition: cameraAdjustment.verticalPosition)
             : bounds
         CATransaction.begin()
         CATransaction.setDisableActions(true)

@@ -66,7 +66,8 @@ nonisolated enum SceneCameraProjection {
     }
 
     static func fittedCanvasRect(
-        in bounds: CGRect, orthoWidth: Float?, orthoHeight: Float?
+        in bounds: CGRect, orthoWidth: Float?, orthoHeight: Float?,
+        horizontalPosition: Int = 50, verticalPosition: Int = 50
     ) -> CGRect {
         guard let orthoWidth, let orthoHeight,
               orthoWidth.isFinite, orthoHeight.isFinite, orthoWidth > 0, orthoHeight > 0
@@ -74,7 +75,8 @@ nonisolated enum SceneCameraProjection {
         let aspect = CGFloat(orthoWidth) / CGFloat(orthoHeight)
         let width = min(bounds.width, bounds.height * aspect)
         let height = min(bounds.height, bounds.width / aspect)
-        return CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2,
+        return CGRect(x: bounds.minX + (bounds.width - width) * CGFloat(horizontalPosition) / 100,
+                      y: bounds.minY + (bounds.height - height) * CGFloat(100 - verticalPosition) / 100,
                       width: width, height: height)
     }
 

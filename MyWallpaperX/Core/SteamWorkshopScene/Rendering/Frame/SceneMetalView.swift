@@ -73,20 +73,33 @@ class SceneMetalView: NSView {
     func applyPresentation(adjustment: SceneCameraProjection.Adjustment,
                            flipped: Bool, allowsMouseParallax: Bool) {
         let oldSize = metalLayer.drawableSize
-        let projectionChanged = adjustment != cameraAdjustment || self.allowsMouseParallax != allowsMouseParallax
-        let fitChanged = (adjustment.layout == .fit) != fitsCanvas
+        let oldPosition = metalLayer.position
+        let oldAdjustment = cameraAdjustment
+        let placementChanged = adjustment.horizontalPosition != oldAdjustment.horizontalPosition
+            || adjustment.verticalPosition != oldAdjustment.verticalPosition
+        let fitChanged = (adjustment.layout == .fit) != (oldAdjustment.layout == .fit)
+        let fitPlacementChanged = adjustment.layout == .fit && placementChanged
+        let projectionChanged = adjustment.layout != oldAdjustment.layout || adjustment.zoom != oldAdjustment.zoom
+            || (adjustment.layout == .cover && adjustment.position != oldAdjustment.position)
+            || (adjustment.layout == .free && placementChanged)
+            || self.allowsMouseParallax != allowsMouseParallax
+        let flipChanged = flippedHorizontally != flipped
         cameraAdjustment = adjustment
         self.allowsMouseParallax = allowsMouseParallax
-        if fitChanged { updateDrawableSize() }
-        if flippedHorizontally != flipped {
+        if fitChanged || fitPlacementChanged { updateDrawableSize() }
+        if flipChanged {
             flippedHorizontally = flipped
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             metalLayer.setAffineTransform(CGAffineTransform(scaleX: flipped ? -1 : 1, y: 1))
             CATransaction.commit()
-            updateMouseLocationInScreen(NSEvent.mouseLocation)
         }
-        if projectionChanged, oldSize == metalLayer.drawableSize { invalidateFramingOutput() }
+        let fittedOriginChanged = fitPlacementChanged && metalLayer.position != oldPosition
+        if fitChanged || fittedOriginChanged || flipChanged { updateMouseLocationInScreen(NSEvent.mouseLocation) }
+        if oldSize == metalLayer.drawableSize {
+            if projectionChanged { invalidateFramingOutput() }
+            else if fittedOriginChanged { onRenderInvalidated?() }
+        }
     }
     init?(
         renderDescriptor: SceneRenderDescriptor,
