@@ -716,7 +716,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             grid.onSelectAll = nil
             var pickerSelection = WallpaperLibrarySelectionState(); pickerSelection.isSelecting = true
             var pickerSelections: [Set<WallpaperReference>] = []
-            grid.onSelection = { refs, _ in pickerSelections.append(refs); return UUID() }
+            grid.onSelection = { next in pickerSelections.append(next.references); return UUID() }
             show(.playlist(UUID()), values, pickerSelection)
             settle(); precondition(window.makeFirstResponder(grid.collection)); editMenu.update()
             if !menu.performKeyEquivalent(with: selectAllKey) { NSApp.sendEvent(selectAllKey) }

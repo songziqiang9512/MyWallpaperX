@@ -102,10 +102,13 @@ import Combine
             guard self?.acceptsInput == true else { return }
             self?.onEscape?()
         }
-        grid.onSelection = { [weak self] references, focus in
+        grid.allowsRangeSelection = false
+        grid.onSelection = { [weak self] next in
             guard let self, acceptsInput else { return nil }
-            if selection.references != references || selection.focusedReference != focus { selection.sessionID = UUID() }
-            selection.references = references; selection.focusedReference = focus
+            if selection != next {
+                selection = next
+                selection.sessionID = UUID()
+            }
             onSelectionChange?(selectedContent)
             return selection.sessionID
         }

@@ -22,7 +22,7 @@ PRODUCTION = ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"
 FIXTURE = ROOT / "script/tests/fixtures/GridScrollInteractionChecks.swift"
 MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuHoverChecks.swift"
 NATIVE_MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuNativeInputChecks.swift"
-COLLECTION = ROOT / "MyWallpaperX/Shell/WallpaperLibraryGridController.swift"
+COLLECTION = ROOT / "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift"
 CARD_INTERACTION = ROOT / "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift"
 
 

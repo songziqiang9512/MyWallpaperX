@@ -106,7 +106,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
             controller.onViewport = { visible, nearby, _ in
                 visibleDemand = visible.map(\.reference); nearbyDemand = nearby.map(\.reference)
             }
-            controller.onSelection = { _, _ in actions += 1; return UUID() }
+            controller.onSelection = { _ in actions += 1; return UUID() }
             controller.onInspect = { _ in actions += 1 }
             controller.onPrimaryAction = { _ in actions += 1 }
             let window = NSWindow(contentRect: NSRect(x: 160, y: 160, width: 1000, height: 650),
@@ -252,7 +252,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         defer { withExtendedLifetime(dragDelegate) {} }
         controller.collection.register(GridProbeCell.self, forItemWithIdentifier: reuse)
         controller.collection.register(GridUnavailableProbeCell.self, forItemWithIdentifier: unavailableReuse)
-        controller.onSelection = { _, _ in UUID() }
+        controller.onSelection = { _ in UUID() }
         controller.onInspect = { inspected.append($0.reference) }
         controller.onPrimaryAction = { played.append($0.reference) }
         controller.onDelete = { deleted.append($0.map(\.reference)) }
@@ -381,6 +381,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         click(0, flags: .command)
         checks["command-click-retains-single-selection-and-native-selection-mirror"] = controller.selection.references == [values[0].reference]
             && collection.selectionIndexPaths == [IndexPath(item: 0, section: 0)]
+        checks.merge(checkGridRangeSelection(controller, click: { click($0, flags: .shift) }, key: { key($0, flags: .shift) })) { _, new in new }
         opensDetailsOnClick = false
         let beforeSelectionOnly = inspected.count
         click(1)
@@ -436,7 +437,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["real-selection-mode-cover-click-takes-native-keyboard-responder-from-search"] = window.firstResponder === collection
         let hiddenBeforePan = hiddenCells, factoriesBeforePan = factoryCalls
         var sameSessionMetadataEchoes = 0
-        controller.onSelection = { _, _ in
+        controller.onSelection = { _ in
             sameSessionMetadataEchoes += 1
             // An unrelated metadata publication can synchronously echo this
             // same session while a native gesture is delivering its selection.
@@ -453,7 +454,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["same-session-metadata-echo-does-not-reset-native-pan-or-reload-cells"] = sameSessionMetadataEchoes > 0
             && !collection.cancelSelectionTracking && hiddenCells == hiddenBeforePan && factoryCalls == factoriesBeforePan
             && presentedTitles[values[0].reference] == metadataChange.title
-        controller.onSelection = { _, _ in UUID() }
+        controller.onSelection = { _ in UUID() }
         key(36)
         checks["multi-selection-return-never-batch-plays"] = played.count == 2
         let defaultProbe = GridDefaultButtonProbe()
@@ -510,7 +511,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let newFrame = flow.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))!.frame
         controller.collection.onBoxSelection?(IndexPath(item: 0, section: 0), newFrame, true)
         checks["cancelled-tracking-does-not-select-the-new-item-at-an-old-index"] = controller.selection.references.isEmpty
-        controller.onSelection = { _, _ in nil }
+        controller.onSelection = { _ in nil }
         update(.videos, selection: WallpaperLibrarySelectionState(), items: Array(values.prefix(4)))
         let beforeRejected = controller.selection
         let inspectionsBeforeRejected = inspected.count
@@ -520,7 +521,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["rejected-selection-command-preserves-the-prior-session"] = controller.selection == beforeRejected
             && inspected.count == inspectionsBeforeRejected && collection.selectionIndexPaths.isEmpty
         let foreignReset = WallpaperLibrarySelectionState()
-        controller.onSelection = { _, _ in
+        controller.onSelection = { _ in
             controller.update(page: .images, items: Array(values.suffix(4)), selection: foreignReset,
                 preferredColumns: 5, permitsDragging: false, scrollAnchor: nil)
             return nil
@@ -529,7 +530,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["rejected-old-selection-cannot-roll-back-a-synchronous-foreign-reset"] = controller.selection == foreignReset
             && controller.items == Array(values.suffix(4)) && collection.selectionIndexPaths.isEmpty
             && inspected.count == inspectionsBeforeRejected
-        controller.onSelection = { _, _ in UUID() }
+        controller.onSelection = { _ in UUID() }
         let dragPage = WallpaperLibraryPage.playlist(UUID())
         update(dragPage, selection: WallpaperLibrarySelectionState(), items: Array(values.prefix(4)))
         let board = NSPasteboard.withUniqueName()
@@ -688,7 +689,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["hidden-grid-revokes-both-current-and-held-accessibility-actions"] = !beforeHide()
             && accessibilityRoot().onAccessibilityActivate?() == false && controller.selection.references.isEmpty
         controller.viewDidAppear(); pump()
-        controller.onSelection = { _, _ in nil }
+        controller.onSelection = { _ in nil }
         let beforeAXRejection = controller.selection
         checks["rejected-accessibility-selection-reports-false-without-inspecting"] = !accessibilityRoot().accessibilityPerformPress()
             && controller.selection == beforeAXRejection && inspected.count == beforeAXInspections + 1 && played.count == beforeAXPlays
@@ -894,7 +895,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         FileHandle.standardError.write(Data("grid-stage unified-keyboard-start checks=\(checks.count)\n".utf8))
         var keyboardSelections: [(Set<WallpaperReference>, WallpaperReference?)] = []
         var keyboardInspections: [WallpaperReference] = [], keyboardPlays: [WallpaperReference] = []
-        unified.onSelection = { refs, focus in keyboardSelections.append((refs, focus)); return UUID() }
+        unified.onSelection = { next in keyboardSelections.append((next.references, next.focusedReference)); return UUID() }
         unified.onInspect = { keyboardInspections.append($0.reference) }
         unified.onPrimaryAction = { keyboardPlays.append($0.reference) }
         func keyboardReveal(_ name: String, target: Int, up: Bool, header: NSView? = nil) {
@@ -992,8 +993,7 @@ private final class GridUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         let output = try! JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
         print(String(data: output, encoding: .utf8)!)
     }
-}
-
+    }
 enum GridNativeDragProbe {
     static var started = false
     static var onBegin: ((NSDraggingSession, Set<IndexPath>) -> Void)?

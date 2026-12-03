@@ -23,7 +23,7 @@ import AppKit
     }
     controller.loadViewIfNeeded()
     controller.collection.register(AppKitWallpaperItem.self, forItemWithIdentifier: AppKitWallpaperItem.reuseIdentifier)
-    controller.onSelection = { _, _ in selections += 1; return UUID() }
+    controller.onSelection = { _ in selections += 1; return UUID() }
     controller.onInspect = { inspections.append($0.reference) }
     // This gate exercises native hit routing under the explicit open-detail preference.
     controller.opensDetailsOnSingleClick = { true }

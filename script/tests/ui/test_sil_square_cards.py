@@ -33,7 +33,7 @@ class SILSquareCardTests(unittest.TestCase):
         sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
         sources += [ROOT / "MyWallpaperX" / name for name in (
                     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
-                    "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shell/WallpaperLibraryGridController.swift")]
+                    "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]
         sources += [ROOT / "MyWallpaperX/Core/PlaybackControl" / name for name in (
             "WallpaperRuntimeSwitch.swift", "PlaybackSwitchTransaction.swift", "WallpaperPlaybackSequence.swift")]
         sources += [shared / "Components/WallpaperLibraryControlStyle.swift", shared / "Components/WallpaperCardInteractionView.swift",

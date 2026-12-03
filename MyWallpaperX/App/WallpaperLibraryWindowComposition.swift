@@ -298,10 +298,11 @@ import Combine
             self.adapter.updateViewport(visible: visible, prefetch: prefetch, request: request)
             self.workspace.catalog.setVisibleReferences(Set(visible.map(\.providerReference)), sourceToken: self.gridDemand)
         }
-        grid.onSelection = { [weak self] refs, focus in
+        grid.onSelection = { [weak self] selection in
             guard let self, self.permitsInput else { return nil }
             let model = self.workspace.presentation
-            guard model.setSelection(refs, focused: focus, isSelecting: model.selectionState.isSelecting) else { return nil }
+            guard model.setSelection(selection.references, focused: selection.focusedReference,
+                isSelecting: selection.isSelecting, expectedSessionID: selection.sessionID) else { return nil }
             return model.selectionState.sessionID
         }
         grid.onSelectAll = { [weak self] in

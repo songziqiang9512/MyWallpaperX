@@ -427,7 +427,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
                            'BoxSelectionState.swift', 'GridThumbnailPrefetchDemand.swift']]]
             sources += [ROOT / 'MyWallpaperX' / path for path in [
                 'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
-                'Shared/Components/WallpaperLibraryGridMetrics.swift', 'Shell/WallpaperLibraryGridController.swift']]
+                'Shared/Components/WallpaperLibraryGridMetrics.swift', 'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift']]
             sources.append(fixtures / 'WallpaperLibraryGridCardReflowChecks.swift')
             binary = prepare_native_app(work, 'VideoCardInteractionChecks')
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',

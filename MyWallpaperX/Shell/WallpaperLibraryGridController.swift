@@ -23,7 +23,8 @@ import AppKit
     var onViewport: (([WallpaperContentItem], [WallpaperContentItem], ThumbnailRequest) -> Void)?
     /// Returns the presentation's accepted session receipt. Its asynchronous
     /// view echo can then be distinguished from a reset or a later page visit.
-    var onSelection: ((Set<WallpaperReference>, WallpaperReference?) -> UUID?)?
+    var onSelection: ((WallpaperLibrarySelectionState) -> UUID?)?
+    var allowsRangeSelection = true
     var onSelectAll: (() -> Void)?
     var onInspect: ((WallpaperContentItem) -> Void)?
     var opensDetailsOnSingleClick: () -> Bool = { false }
@@ -49,6 +50,7 @@ import AppKit
     private static let headerID = NSUserInterfaceItemIdentifier("WallpaperLibraryPageHeader")
     private(set) var items: [WallpaperContentItem] = []
     private(set) var selection = WallpaperLibrarySelectionState()
+    private var rangeAnchor: WallpaperReference?
     private var preferredColumns = 5
     private var lastClipWidth: CGFloat = 0
     private var acceptsScrollReceipts = true
@@ -63,6 +65,7 @@ import AppKit
     private var boxSelection: BoxSelectionState?
     private var gestureSessionID: UUID?
     private var mouseDownSelectionReceipt: (reference: WallpaperReference, page: WallpaperLibraryPage, sessionID: UUID)?
+    private var pendingRangeClick = false
     private var selectionOrigin: NSPoint?
     private var scrollObserver: NSObjectProtocol?
     private var viewportWork: DispatchWorkItem?
@@ -123,14 +126,10 @@ import AppKit
             guard let self else { return false }
             return self.inputLeaseIsCurrent && (self.onSelectAll != nil || self.selection.isSelecting)
         }
-        collection.onMouseDownSelection = { [weak self] path in
-            guard let self, !self.applying, self.inputLeaseIsCurrent else { return false }
-            self.mouseDownSelectionReceipt = nil
-            guard !self.selection.isSelecting, let value = self.item(at: path), let page = self.page else { return true }
-            if self.selection.references == [value.reference], self.selection.focusedReference == value.reference { return true }
-            guard self.select([value.reference], focus: value.reference) else { return false }
-            self.mouseDownSelectionReceipt = (value.reference, page, self.selection.sessionID)
-            return true
+        collection.onMouseDownSelection = { [weak self] path, event in self?.selectOnMouseDown(at: path, event: event) ?? false }
+        collection.onSelectionTrackingEnded = { [weak self] in
+            guard let self, self.pendingRangeClick, !self.selection.isSelecting, self.permitsDragging else { return }
+            self.applyNativeSelection()
         }
         collection.contextMenuProvider = { [weak self] path in self?.menu(at: path) }
         scrollView.documentView = collection
@@ -217,11 +216,20 @@ import AppKit
         let headerChanged = headerContent?.view !== header?.view
         let footerChanged = footerLabel.stringValue.isEmpty != (footerText?.isEmpty != false)
         let entering = self.page != page || resetScroll || !acceptsScrollReceipts
+        if entering {
+            rangeAnchor = nil
+        } else if let anchor = rangeAnchor, self.selection.sessionID != selection.sessionID {
+            let reconciled = orderChanged && selection.isSelecting && selection.references.contains(anchor)
+                && selection.focusedReference == self.selection.focusedReference
+                && selection.references.isSubset(of: self.selection.references)
+            if !reconciled { rangeAnchor = nil }
+        }
         if gestureSessionID != nil, entering || orderChanged || zoomChanged || gestureSessionID != selection.sessionID
             || self.selection.isSelecting != selection.isSelecting {
             boxSelection = nil
             gestureSessionID = nil
             mouseDownSelectionReceipt = nil
+            pendingRangeClick = false
             selectionOrigin = nil
             collection.cancelSelectionTracking = true
             coverClick.isEnabled = false
@@ -252,7 +260,6 @@ import AppKit
                         return next
                     }
                     self.selection = selection
-                    collection.allowsMultipleSelection = selection.isSelecting
                     applyNativeSelection()
                 } else { cancelViewport() }
                 return
@@ -360,13 +367,9 @@ import AppKit
         } else if !replacedCells.isEmpty {
             collection.reloadItems(at: replacedCells)
         }
-        collection.allowsMultipleSelection = selection.isSelecting
         scrollView.layoutSubtreeIfNeeded()
         let geometryChanged = updateLayout(measureHeader: true)
-        collection.selectionIndexPaths = Set(items.indices.compactMap {
-            selection.references.contains(items[$0].reference) ? IndexPath(item: $0, section: 0) : nil
-        })
-        refreshVisibleCells()
+        applyNativeSelection()
         collection.layoutSubtreeIfNeeded()
         scrollView.layoutSubtreeIfNeeded()
         if !isAnimatingChanges, orderChanged || entering || zoomChanged || headerChanged || footerChanged || geometryChanged {
@@ -455,7 +458,7 @@ import AppKit
 
     private func reportScrollAnchor() {
         guard acceptsScrollReceipts, !applying, isPageDisplayed, let page, !items.isEmpty, pendingScroll == nil,
-              gestureSessionID == nil, boxSelection == nil else { return }
+              boxSelection == nil else { return }
         let anchor = visibleAnchor()
         onScrollAnchor?(page, anchor?.reference, Double(anchor?.offset ?? 0), scrollView.isGridAtTop)
     }
@@ -654,14 +657,15 @@ import AppKit
     }
 
     @discardableResult
-    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?) -> Bool {
+    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?, extendingFrom anchor: WallpaperReference? = nil) -> Bool {
         guard inputLeaseIsCurrent else { return false }
         let previous = selection
         let previousPage = page
         selection.references = references
         selection.focusedReference = focus
+        if anchor != nil { selection.isSelecting = true }
         if let onSelection {
-            let receipt = onSelection(references, focus)
+            let receipt = onSelection(selection)
             // A callback may synchronously install a reset or another page.
             // Rejection must not roll that newer input back to this gesture.
             guard inputLeaseIsCurrent, selection.sessionID == previous.sessionID, page == previousPage else {
@@ -676,14 +680,46 @@ import AppKit
             selection.sessionID = receipt
             if gestureSessionID != nil { gestureSessionID = receipt }
         }
+        rangeAnchor = anchor
         if selection != previous { applyNativeSelection() }
         if let window = collection.window, window.firstResponder !== collection { window.makeFirstResponder(collection) }
+        return true
+    }
+
+    private func extendSelection(to index: Int) -> Bool {
+        let anchor = rangeAnchor.flatMap { ref in items.firstIndex { $0.reference == ref } }
+            ?? selection.focusedReference.flatMap { ref in items.firstIndex { $0.reference == ref } }
+            ?? items.firstIndex { selection.references.contains($0.reference) }
+            ?? index
+        let range = min(anchor, index)...max(anchor, index)
+        return select(Set(items[range].map(\.reference)), focus: items[index].reference, extendingFrom: items[anchor].reference)
+    }
+
+    private func selectOnMouseDown(at path: IndexPath?, event: NSEvent) -> Bool {
+        guard !applying, inputLeaseIsCurrent else { return false }
+        mouseDownSelectionReceipt = nil
+        pendingRangeClick = allowsRangeSelection && event.wallpaperSelectionModifiers == .shift
+        if pendingRangeClick {
+            if !selection.isSelecting, permitsDragging, let path, item(at: path) != nil {
+                // AppKit snapshots the drag index on press. Admit the real
+                // source only if it later asks for its pasteboard payload.
+                applying = true
+                collection.selectionIndexPaths = [path]
+                applying = false
+            }
+            return true
+        }
+        guard !selection.isSelecting, let value = item(at: path), let page else { return true }
+        if selection.references == [value.reference], selection.focusedReference == value.reference { return true }
+        guard select([value.reference], focus: value.reference) else { return false }
+        mouseDownSelectionReceipt = (value.reference, page, selection.sessionID)
         return true
     }
 
     private func applyNativeSelection() {
         let previousApplying = applying
         applying = true
+        collection.allowsMultipleSelection = selection.isSelecting
         collection.selectionIndexPaths = Set(items.indices.compactMap {
             selection.references.contains(items[$0].reference) ? IndexPath(item: $0, section: 0) : nil
         })
@@ -693,6 +729,8 @@ import AppKit
 
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
         guard inputLeaseIsCurrent else { return false }
+        if gestureRecognizer === selectionPan, event.type == .leftMouseDown,
+           allowsRangeSelection, event.wallpaperSelectionModifiers == .shift { return false }
         guard gestureRecognizer !== selectionPan || selection.isSelecting else { return false }
         guard let parent = collection.superview else { return false }
         var hit = collection.hitTest(parent.convert(event.locationInWindow, from: nil))
@@ -715,11 +753,16 @@ import AppKit
 
     @objc private func clickCover(_ sender: NSClickGestureRecognizer) {
         guard sender.state == .ended else { return }
-        defer { gestureSessionID = nil; mouseDownSelectionReceipt = nil; selectionOrigin = nil }
+        defer { gestureSessionID = nil; mouseDownSelectionReceipt = nil; selectionOrigin = nil; pendingRangeClick = false }
         if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 { return }
         guard !collection.cancelSelectionTracking, gestureSessionID == selection.sessionID else { return }
         let point = sender.location(in: collection)
         let index = collection.indexPathForItem(at: point)
+        if pendingRangeClick {
+            guard collection.window?.isKeyWindow == true else { applyNativeSelection(); return }
+            if let index, item(at: index) != nil { _ = extendSelection(to: index.item) }
+            return
+        }
         if selection.isSelecting {
             collection.window?.makeFirstResponder(collection)
             if let value = item(at: index) { _ = activateCover(value) }
@@ -770,7 +813,7 @@ import AppKit
     }
 
     func collectionView(_ collectionView: NSCollectionView, shouldSelectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
-        !applying && selection.isSelecting ? [] : indexPaths
+        !applying && (selection.isSelecting || trackingShiftRange) ? [] : indexPaths
     }
 
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
@@ -782,7 +825,7 @@ import AppKit
 
     func collectionView(_ collectionView: NSCollectionView, shouldDeselectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
         guard !applying else { return indexPaths }
-        if selection.isSelecting { return [] }
+        if selection.isSelecting || trackingShiftRange { return [] }
         // mouseDown already admitted the sole target before native tracking.
         // Its programmatic update clears the previous item while applying is
         // true; keep the new focused cover selected during Command tracking too.
@@ -833,14 +876,17 @@ import AppKit
         select(Set(items.map(\.reference)), focus: selection.focusedReference)
     }
 
+    private var trackingShiftRange: Bool { pendingRangeClick && collection.isTrackingShiftPress }
+
     private func handleKey(_ event: NSEvent) -> Bool {
         guard inputLeaseIsCurrent else { return true }
-        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let modifiers = event.wallpaperSelectionModifiers
         if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "a", selection.isSelecting {
             selectAllInSelectionMode()
             return true
         }
-        guard modifiers.isEmpty else { return false }
+        let extending = allowsRangeSelection && modifiers == .shift && (123...126).contains(event.keyCode)
+        guard modifiers.isEmpty || extending else { return false }
         switch event.keyCode {
         case 123, 124, 125, 126:
             guard !items.isEmpty else { return true }
@@ -849,7 +895,9 @@ import AppKit
             let delta = event.keyCode == 123 ? -1 : event.keyCode == 124 ? 1 : event.keyCode == 125 ? metrics.columns : -metrics.columns
             let index = current.map { min(items.count - 1, max(0, $0 + delta)) } ?? 0
             let value = items[index]
-            guard select(selection.isSelecting ? selection.references : [value.reference], focus: value.reference) else { return true }
+            let accepted = extending ? extendSelection(to: index)
+                : select(selection.isSelecting ? selection.references : [value.reference], focus: value.reference)
+            guard accepted else { return true }
             if let frame = layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0))?.frame {
                 collection.scrollToVisible(frame)
             }
@@ -884,6 +932,10 @@ import AppKit
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
         guard inputLeaseIsCurrent, permitsDragging, let page, !page.isRemoteBrowse, page != .playlists,
               !selection.isSelecting, let value = item(at: indexPath), value.capabilities.contains(.organize) else { return nil }
+        if pendingRangeClick {
+            guard select([value.reference], focus: value.reference) else { return nil }
+            pendingRangeClick = false
+        }
         let pasteboard = NSPasteboardItem()
         pasteboard.setString(value.reference.storageKey, forType: Self.referencesType)
         pasteboard.setString(selection.sessionID.uuidString, forType: Self.playlistSessionType)
@@ -930,71 +982,4 @@ import AppKit
         (draggingInfo.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
     }
 
-}
-
-/// Preserve native item hit testing and dragging. The controller's native click
-/// and selection-only pan recognizers own the product's explicit selection mode.
-@MainActor final class WallpaperLibraryCollectionView: NSCollectionView, NSMenuItemValidation {
-    var onBoxSelection: ((IndexPath?, NSRect, Bool) -> Void)?
-    var onKey: ((NSEvent) -> Bool)?
-    var onSelectAll: (() -> Void)?
-    var permitsSelectAll: (() -> Bool)?
-    var onMouseDownSelection: ((IndexPath?) -> Bool)?
-    var contextMenuProvider: ((IndexPath?) -> NSMenu?)?
-    var cancelSelectionTracking = false
-
-    override func mouseDown(with event: NSEvent) {
-        // Admit the ordinary single target before AppKit snapshots selection
-        // for a drag, including its Command/Shift tracking paths. Inspection
-        // remains with the click recognizer after a completed non-drag click.
-        let path = indexPathForItem(at: convert(event.locationInWindow, from: nil))
-        guard onMouseDownSelection?(path) != false else { return }
-        super.mouseDown(with: event)
-    }
-
-    override func menu(for event: NSEvent) -> NSMenu? {
-        contextMenuProvider?(indexPathForItem(at: convert(event.locationInWindow, from: nil)))
-    }
-    override func rightMouseDown(with event: NSEvent) {
-        let scroll = enclosingScrollView as? WallpaperGridScrollView
-        scroll?.beginContextMenu(at: event.locationInWindow)
-        defer { scroll?.endContextMenu() }
-        super.rightMouseDown(with: event)
-    }
-    override func keyDown(with event: NSEvent) {
-        if onKey?(event) != true { super.keyDown(with: event) }
-    }
-    private var canSelectAll: Bool {
-        isSelectable && onSelectAll != nil && permitsSelectAll?() != false
-            && numberOfSections > 0 && numberOfItems(inSection: 0) > 0
-            && window?.isKeyWindow == true && window?.attachedSheet == nil
-    }
-    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.action == #selector(selectAll(_:)) { return canSelectAll }
-        return menuItem.action == #selector(deselectAll(_:)) && isSelectable
-    }
-    override func selectAll(_ sender: Any?) { if canSelectAll { onSelectAll?() } }
-}
-
-private final class WallpaperLibraryGridHeader: NSView, NSCollectionViewElement {
-    func setContent(_ content: NSView?) {
-        guard subviews.first !== content else { return }
-        subviews.forEach { $0.removeFromSuperview() }
-        guard let content else { return }
-        content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(content)
-        NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: leadingAnchor), content.trailingAnchor.constraint(equalTo: trailingAnchor),
-            content.topAnchor.constraint(equalTo: topAnchor), content.bottomAnchor.constraint(equalTo: bottomAnchor)
-        ])
-    }
-}
-
-/// Native visibility callbacks include ancestor hiding and reparenting; they
-/// revoke viewport consumers even when no collection display event occurs.
-private final class WallpaperLibraryGridRootView: NSView {
-    var onVisibilityChanged: (() -> Void)?
-    override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); onVisibilityChanged?() }
-    override func viewDidHide() { super.viewDidHide(); onVisibilityChanged?() }
-    override func viewDidUnhide() { super.viewDidUnhide(); onVisibilityChanged?() }
 }

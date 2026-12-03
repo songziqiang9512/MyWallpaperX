@@ -5,16 +5,16 @@
   "maxReviewAgeDays": 60,
   "bodies": {
     "docs/architecture/appkit-migration.md": {
-      "lines": 227,
-      "bytes": 29005
+      "lines": 228,
+      "bytes": 29488
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
       "bytes": 10079
     },
     "docs/architecture/repository-map.md": {
-      "lines": 70,
-      "bytes": 33737
+      "lines": 71,
+      "bytes": 34273
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -73,8 +73,8 @@
       "bytes": 23241
     },
     "docs/development/product-refinement-plan.md": {
-      "lines": 51,
-      "bytes": 10735
+      "lines": 53,
+      "bytes": 11825
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 65,
-      "bytes": 11088
+      "bytes": 11393
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -374,15 +374,6 @@
   ],
   "snapshots": [],
   "adjustments": [
-    {
-      "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "a82eb04deb4d9e33d81767258216ab623d873ed56bc5eb0eca2b894909e2097c",
-      "after": "5797d76fe9cbc9d50055266d25cdb0176a92668036ec96fff4704e2cd416224a",
-      "owner": "AppKit About and Sparkle settings",
-      "reason": "确立项目支持入口、原生赞助 sheet 与更新操作的设置职责。",
-      "decision": "docs/architecture/appkit-migration.md"
-    },
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
@@ -709,39 +700,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/product-refinement-plan.md",
-      "before": "09813320f4447b8d343f5ba21e7ee152b4bfd64f0fe7ddc1134dc0c64fc4c5ec",
-      "after": "6a228c5b3fb783f0f1f0fec446d518ab6795664972b22e3e4632d485490d9ae1",
-      "owner": "Menu bar panel title",
-      "decision": "docs/development/product-refinement-plan.md",
-      "reason": "记录签名 App 的标题编辑、关窗、持久化和清空行为。"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "698e23930fb0cdc7b9333aba4b78ac03a2ae9ff20618cfea479f28ac7007c6ba",
-      "after": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
-      "owner": "Scene authored component drag",
-      "reason": "记录已复现的作品位置复位断点和实际播放超时，回收修复后开放行。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#author-drag-reset"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
       "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
       "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
       "owner": "Workshop direct playback entries",
       "reason": "补齐由实际文件决定 Web、Video 入口和所租版本的边界及独立正反实机。",
       "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "b72e15ba92005a9d4e26fafc96c8caaf385932f5ba5224cac284ca948d1074f8",
-      "after": "0af285a6bafae31e06fe8122bccef329e358a8180e066a864339d8e1508bd664",
-      "owner": "Scene MSAA",
-      "reason": "定位现役裁区选择和原色回写。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
     },
     {
       "section": "bodies",
@@ -778,6 +742,42 @@
       "owner": "Scene MSAA",
       "reason": "核准同帧色裁区及共享全幅资源的现役职责。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-bounded-color-seed"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "5797d76fe9cbc9d50055266d25cdb0176a92668036ec96fff4704e2cd416224a",
+      "after": "2597e7d0416fa484a110271e96ef7d584e05192ed3dcce66c03246b0e44eeaba",
+      "owner": "AppKit 图库",
+      "reason": "同步本地网格范围选择、焦点与点击提交职责。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "0af285a6bafae31e06fe8122bccef329e358a8180e066a864339d8e1508bd664",
+      "after": "2e127ad4a990239e5070ff112f4b9d0cb27355590ce285ca8310ba162632293b",
+      "owner": "AppKit 图库",
+      "reason": "合并主仓的网格范围选择导航，保留 Scene 裁区入口。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "5e8d83b495fe864a72ae437ded6223929bc34a322bd42a27f8b48a8c622e4e31",
+      "after": "2551edd67b3b01517ae9bfe9d918629d0c2ebcf4050c004614bd88f9e4a29ad3",
+      "owner": "AppKit 图库",
+      "reason": "纳入主仓的 Shift 交互设计和签名实窗证据。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
+      "after": "8d34e5d950044347137bcca11a4ba46fb07835a9092868d257f442ada3bf3641",
+      "owner": "Scene 开放问题",
+      "reason": "纳入主仓的视差和光束对照证据及截图缺口。",
+      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md"
     }
   ]
 }

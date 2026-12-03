@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "195e8bfe79b8bbb134ffd6554cd47257038a532103e63efd11a570f7c6d55ab8",
+        "sourceSHA256": "67d0d9aac1d8373ba4b42b941805fca153d18e94bac4c4f1cba44d8ecfe91d56",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核设置关于页的原生控件、项目入口和更新控件职责。",
-        "limitations": "运行验证覆盖五语最窄窗口和签名 Release 的自动检查持久、手动检查启动。"
+        "scope": "核对已合入的本地网格范围选择及点击与拖放入口。",
+        "limitations": "限合并后导航，实际运行事实沿各自的签名构建证据。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "118f20f62249a412132f123b7202e1ed87c0f4df25c5a0a8b3ffe45cf8cefe83",
+        "sourceSHA256": "a2b5ca7fccb672f60b68369a558f2a1ba835b61a14fe3d90a77b44dfeb3fcc3a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核两部作者原作的可读根色裁区、真实 2×／4×、资源与正常呈现。",
-        "limitations": "M4 单内屏签名 Debug。整机功耗、其他物理显示与设备沿各自证据。"
+        "scope": "核对本地范围选择和 Scene MSAA 裁区的现役源码入口。",
+        "limitations": "限合并后导航，实际运行事实沿各自的签名构建证据。"
       }
     },
     {
