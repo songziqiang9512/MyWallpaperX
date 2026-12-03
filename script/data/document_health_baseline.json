@@ -6,7 +6,7 @@
   "bodies": {
     "docs/architecture/appkit-migration.md": {
       "lines": 227,
-      "bytes": 28805
+      "bytes": 29005
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 12126
+      "bytes": 11624
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -377,10 +377,10 @@
     {
       "section": "bodies",
       "path": "docs/architecture/appkit-migration.md",
-      "before": "1ac4047e65bfb88f6b949d7457185a8a0edfbb2a746b6e725457242a31fcd66d",
-      "after": "93ebe0a6125b7fae17ed82612b5b630376e08a2d179f8c7f45609abfb3f6bdee",
-      "owner": "repository governance",
-      "reason": "合并主仓紧凑设置、Dock 和网格职责及独立工作树的质量页、Video 详情职责。",
+      "before": "a82eb04deb4d9e33d81767258216ab623d873ed56bc5eb0eca2b894909e2097c",
+      "after": "5797d76fe9cbc9d50055266d25cdb0176a92668036ec96fff4704e2cd416224a",
+      "owner": "AppKit About and Sparkle settings",
+      "reason": "确立项目支持入口、原生赞助 sheet 与更新操作的设置职责。",
       "decision": "docs/architecture/appkit-migration.md"
     },
     {

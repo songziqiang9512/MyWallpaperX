@@ -26,6 +26,8 @@
 		F80000012F810001005688A8 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = F80000112F810001005688A8 /* LICENSE */; };
 		F80000022F810001005688A8 /* NOTICE.md in Resources */ = {isa = PBXBuildFile; fileRef = F80000122F810001005688A8 /* NOTICE.md */; };
 		F80000032F810001005688A8 /* QuickJSNG LICENSE in Embed QuickJS license */ = {isa = PBXBuildFile; fileRef = F80000132F810001005688A8 /* QuickJSNG LICENSE */; };
+		B8E180010000000000000001 /* support-1.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B8E180010000000000000003 /* support-1.jpg */; };
+		B8E180010000000000000002 /* support-2.jpg in Resources */ = {isa = PBXBuildFile; fileRef = B8E180010000000000000004 /* support-2.jpg */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -92,6 +94,8 @@
 		F80000112F810001005688A8 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = SOURCE_ROOT; };
 		F80000122F810001005688A8 /* NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = NOTICE.md; sourceTree = SOURCE_ROOT; };
 		F80000132F810001005688A8 /* QuickJSNG LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = "QuickJSNG LICENSE"; path = MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/QuickJSNG/LICENSE; sourceTree = SOURCE_ROOT; };
+		B8E180010000000000000003 /* support-1.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "support-1.jpg"; path = "Screenshot/support-1.jpg"; sourceTree = SOURCE_ROOT; };
+		B8E180010000000000000004 /* support-2.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = "support-2.jpg"; path = "Screenshot/support-2.jpg"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -210,6 +214,8 @@
 				F80000112F810001005688A8 /* LICENSE */,
 				F80000122F810001005688A8 /* NOTICE.md */,
 				F80000132F810001005688A8 /* QuickJSNG LICENSE */,
+				B8E180010000000000000003 /* support-1.jpg */,
+				B8E180010000000000000004 /* support-2.jpg */,
 				98E9DA272F786FCC00C96FC7 /* MyWallpaperXHelp */,
 				98CED63B2F6AF877005688A8 /* MyWallpaperX */,
 				A10000212F6B0001005688A8 /* WallpaperDaemonSources */,
@@ -389,6 +395,8 @@
 				A10000062F6B0001005688A8 /* MyWallpaperXHelp in Resources */,
 				A10000072F6B0001005688A8 /* MyWallpaperXIconLight.png in Resources */,
 				A10000082F6B0001005688A8 /* MyWallpaperXIconDark.png in Resources */,
+				B8E180010000000000000001 /* support-1.jpg in Resources */,
+				B8E180010000000000000002 /* support-2.jpg in Resources */,
 				F70000012F810001005688A8 /* MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneDistanceFog.metalh in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

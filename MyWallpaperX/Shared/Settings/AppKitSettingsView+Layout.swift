@@ -248,19 +248,42 @@ extension AppKitSettingsContainerView {
     }
 
     private func setupAboutSection(_ form: SettingsFormView) {
+        let icon = NSImageView(image: NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
+        icon.imageScaling = .scaleProportionallyUpOrDown
+        icon.setAccessibilityElement(false)
+        let name = NSTextField(labelWithString: "MyWallpaperX")
+        name.font = .systemFont(ofSize: 20, weight: .semibold)
+        let description = NSTextField(wrappingLabelWithString: String(localized:
+            "A native wallpaper manager for macOS that plays Video, Web, and Scene wallpapers."))
+        description.alignment = .center
+        description.textColor = .secondaryLabelColor
+        let support = NSButton(title: String(localized: "Support Development"), target: self, action: #selector(showDevelopmentSupport))
+        let group = NSButton(title: String(localized: "Join QQ Group"), target: self, action: #selector(copyFeedbackGroup))
         let github = NSButton(title: "GitHub", target: self, action: #selector(openProjectWebsite))
         github.toolTip = String(localized: "View the project, report issues, or star it on GitHub")
-        form.addGroup("MyWallpaperX", controls: [
-            github, SettingsFormView.detail(String(localized: "Simple by intention, pure by design.\nA native wallpaper manager built for macOS."))
-        ], symbol: "info.circle")
+        let links = SettingsFormView.controls([support, group, github], horizontal: true)
+        links.setHuggingPriority(.required, for: .horizontal)
+        let header = SettingsFormView.controls([icon, name, description, links])
+        header.alignment = .centerX
+        header.spacing = 8
+        header.setCustomSpacing(14, after: description)
+        header.edgeInsets.top = 8
+        form.addArrangedSubview(header)
+        NSLayoutConstraint.activate([
+            header.widthAnchor.constraint(equalTo: form.widthAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 72),
+            icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
+            description.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -2 * SettingsPanelLayout.rowInset),
+            links.widthAnchor.constraint(lessThanOrEqualTo: header.widthAnchor)
+        ])
         form.addSection(String(localized: "Software Update"))
-        let update = NSButton(title: String(localized: "Check for Updates"), target: self, action: #selector(checkForUpdates(_:)))
         if dependency.actions.automaticUpdateChecksEnabled() != nil {
             let checks = SettingsToggle()
             checks.title = String(localized: "Automatically Check for Updates")
-            checks.symbolName = "arrow.up.circle"
+            checks.controlSize = .mini
             checks.target = self
             checks.action = #selector(changeAutomaticUpdateChecks(_:))
+            let update = NSButton(title: String(localized: "Check Now"), target: self, action: #selector(checkForUpdates(_:)))
             let downloads = SettingsToggle()
             downloads.title = String(localized: "Automatically Download and Install Updates")
             downloads.symbolName = "arrow.down.circle"
@@ -269,9 +292,12 @@ extension AppKitSettingsContainerView {
             automaticUpdateChecksButton = checks
             automaticUpdateDownloadsButton = downloads
             refreshUpdaterControls()
-            form.addGroup(String(localized: "Software Update"), controls: [checks, downloads])
+            let controls = SettingsFormView.controls([update, checks], horizontal: true)
+            form.addGroup(checks.title, controls: [controls, downloads], symbol: "arrow.up.circle")
+        } else {
+            let update = NSButton(title: String(localized: "Check for Updates"), target: self, action: #selector(checkForUpdates(_:)))
+            form.addGroup(String(localized: "Software Update"), controls: [update], symbol: "arrow.clockwise")
         }
-        form.addGroup(String(localized: "Software Update"), controls: [update], symbol: "arrow.clockwise")
     }
 
     private func setupQualitySection(_ form: SettingsFormView) {
@@ -591,6 +617,48 @@ extension AppKitSettingsContainerView {
     }
 
     @objc private func openScreenSaverSettings() { dependency.actions.openScreenSaverSettings() }
+
+    @objc private func showDevelopmentSupport() {
+        let title = String(localized: "Support Development")
+        let payments = [(String(localized: "WeChat Pay"), "support-1"), (String(localized: "Alipay"), "support-2")]
+        let artwork = payments.compactMap { payment, resource -> NSStackView? in
+            guard let url = Bundle.main.url(forResource: resource, withExtension: "jpg"),
+                  let image = NSImage(contentsOf: url) else { return nil }
+            let view = NSImageView(image: image)
+            view.imageScaling = .scaleProportionallyUpOrDown
+            view.setAccessibilityLabel(String(localized: "\(payment) Support QR Code"))
+            let width: CGFloat = 168
+            NSLayoutConstraint.activate([
+                view.widthAnchor.constraint(equalToConstant: width),
+                view.heightAnchor.constraint(equalToConstant: width * image.size.height / image.size.width)
+            ])
+            let label = NSTextField(labelWithString: payment)
+            label.textColor = .secondaryLabelColor
+            label.setAccessibilityElement(false)
+            let column = SettingsFormView.controls([view, label])
+            column.alignment = .centerX
+            return column
+        }
+        guard artwork.count == payments.count else {
+            presentAppAlert(makeAppAlert(title: title, message: String(localized: "Support images are unavailable.")), in: window)
+            return
+        }
+        let accessory = SettingsFormView.controls(artwork, horizontal: true)
+        accessory.frame.size = accessory.fittingSize
+        let message = String(localized: "Thank you for supporting MyWallpaperX. Your support helps me keep developing and maintaining it. Supporters who wish to be named will be credited in the app.")
+        presentAppAlert(makeAppAlert(title: title, message: message, accessoryView: accessory), in: window)
+    }
+
+    @objc private func copyFeedbackGroup() {
+        let number = "569399751"
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        let copied = pasteboard.setString(number, forType: .string)
+        let title = copied ? String(localized: "QQ Group Number Copied") : String(localized: "QQ Feedback Group")
+        let message = String(localized: "Open QQ and search for group \(number).")
+        presentAppAlert(makeAppAlert(title: title, message: message), in: window)
+    }
+
     @objc private func openProjectWebsite() { dependency.actions.openProjectWebsite() }
     @objc private func checkForUpdates(_ sender: NSButton) { dependency.actions.checkForUpdates(sender) }
     func refreshUpdaterControls() {
