@@ -239,7 +239,7 @@
       "owner": "Steam Workshop acquisition and library publication",
       "status": "approved",
       "designDoc": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "design_notes": "接纳已完整下载的作者文件。元数据和可播放入口只用于分类及后续消费，沿原事务和目录租约保留完整性。",
+      "design_notes": "接纳已完整下载的作者文件。元数据和可播放入口只用于分类及后续消费，沿原事务和目录租约保留完整性。 Scene 按资料库路由，版本租约保原存储分类，包括 Other。见 designDoc#storage-class-and-playback。",
       "matchPatterns": [
         "SteamService/WorkshopManifestValidation.cs",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift"

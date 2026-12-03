@@ -26,10 +26,12 @@ nonisolated struct ScenePlaybackSource: Codable, Equatable, Sendable {
         if managed.storageIdentity.hasPrefix("v1:") {
             guard managed.storageIdentity == "v1:" + managed.generation else { return false }
         } else {
-            let prefix = "v2:scene:"
+            // The namespace describes where Steam stored the files. Other can contain a playable Scene.
+            let identity = managed.storageIdentity.split(separator: ":", omittingEmptySubsequences: false)
             let suffix = "-" + managed.generation
-            guard managed.storageIdentity.hasPrefix(prefix), managed.storageIdentity.hasSuffix(suffix) else { return false }
-            let item = managed.storageIdentity.dropFirst(prefix.count).dropLast(suffix.count)
+            guard identity.count == 3, identity[0] == "v2", !identity[1].isEmpty,
+                  identity[2].hasSuffix(suffix) else { return false }
+            let item = identity[2].dropLast(suffix.count)
             guard !item.isEmpty, item.utf8.allSatisfy({ (48...57).contains($0) }),
                   (UInt64(item) ?? 0) > 0 else { return false }
         }
