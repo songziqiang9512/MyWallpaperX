@@ -123,10 +123,22 @@ class SceneUserPropertyTextureTests(unittest.TestCase):
                 self.assertTrue(row["projectedActualResample"])
                 self.assertTrue(row["fullAxisUnchanged"])
                 self.assertTrue(row["sharedExactUnchanged"])
-        self.assertTrue(self.result["jpegLayout"]["transparentKeepsOriginal"])
         self.assertTrue(self.result["jpegLayout"]["wideGamutKeepsOriginal"])
         self.assertTrue(self.result["jpegLayout"]["matchingRevisionPromotes"])
         self.assertTrue(self.result["jpegLayout"]["replacementRevisionRejected"])
+
+    def test_png_color_budget_preserves_mapping_and_premultiplied_edges(self) -> None:
+        budget = self.result["pngColorBudget"]
+        self.assertEqual(budget["actualBounded"], [25, 16])
+        self.assertEqual(budget["actualProjected"], [30, 20])
+        self.assertEqual(budget["hiddenColor"], [0, 0, 0, 0])
+        self.assertEqual(budget["interpolatedRed"], 0)
+        self.assertGreater(budget["interpolatedAlpha"], 0)
+        self.assertLess(budget["interpolatedAlpha"], 128)
+        for key in ("resampledBase", "reloadsOriginal", "decodedDirection", "opaqueUsesSameBudget",
+                    "exactKeepsOriginal", "fullAxisKeepsOriginal", "wideGamutKeepsOriginal",
+                    "damagedRemainsUnavailable"):
+            self.assertTrue(budget[key], key)
 
     def test_invalid_jpeg_metadata_does_not_publish(self) -> None:
         self.assertTrue(self.result["jpegLayout"]["invalidMetadataRejected"])

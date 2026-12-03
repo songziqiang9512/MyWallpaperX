@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 34696
+      "bytes": 34882
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45683
+      "bytes": 45769
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 260078
+      "bytes": 261546
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 250302
+      "bytes": 251846
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 83964
+      "bytes": 84030
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -718,51 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "da3ce84aaf913e5c1783f83796eb7818e986b0e0b484e20707b31b9a8e4e630a",
-      "after": "df0ac22d8aec349882f2bbf544cbe77bd500705991e32fe95c7e755197e70017",
-      "owner": "Scene 普通泛光",
-      "reason": "复核 Scene Bloom 的预约、编码与终端回显源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "b7888ba049aad172d8d73eee71e26811b54bce5cf77eb5dd6e42bd22b8393c9e",
-      "after": "2ac89d08640dfbc947cff38cce76f7415c0a1f8f25f2124b3e970e53944f8586",
-      "owner": "Scene 普通泛光",
-      "reason": "复核普通 BGRA8 满阈值的零贡献及浮点域例外。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1a679853b970f5fa2eb514b2502fe8c11dd7e9c19874a44d755a1950e7166f78",
-      "after": "ba6209386c7c1e50c9baa086bc273df5ad02144df6d76fe124e82240cd64513e",
-      "owner": "Scene 普通泛光",
-      "reason": "核查普通泛光阈值、实际源与快速浮点增益边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a276b2e0a8bd9a8b71dd5561b8552a6ac48ceceb9ca0e348d98d7499569d7199",
-      "after": "438e823d668bf26a6cd524521860014306101119790aa176bef288e4a2929a7d",
-      "owner": "Scene 普通泛光",
-      "reason": "核对两部原作的同帧终图、冷中间资源及作者滑杆往返。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "e1d76387a01410180813b6b9540fcab322ae56084db8f5f3865eb8b8dcee8abc",
-      "after": "3ce41463b75c57c513f56da6b178904b85a36e873aa6a811e806108ee2303a26",
-      "owner": "Scene 普通泛光",
-      "reason": "核查普通泛光按实际源的共同贡献判定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/appkit-migration.md",
       "before": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
       "after": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
@@ -778,6 +733,51 @@
       "owner": "AppKit 在线图库",
       "reason": "同步主仓 95c9ef6be 的 Steam Workshop 与 Pixabay 范围选择文档。",
       "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "df0ac22d8aec349882f2bbf544cbe77bd500705991e32fe95c7e755197e70017",
+      "after": "d418c23c7283c57baee6195ea1232a0f5e29afcf67120ac4c6ca57684d43be11",
+      "owner": "Scene 用户输入纹理",
+      "reason": "核查用户 JPEG／PNG 的资源准备、目标格及属性发布源码入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "2ac89d08640dfbc947cff38cce76f7415c0a1f8f25f2124b3e970e53944f8586",
+      "after": "92ca50edf5a183e9e5ac08a130194337b422bee375a54e1e85ad333399fb6056",
+      "owner": "Scene 用户输入纹理",
+      "reason": "核查 PNG 普通预乘色的两个有效档位和原精确用途。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "ba6209386c7c1e50c9baa086bc273df5ad02144df6d76fe124e82240cd64513e",
+      "after": "08eac2866fb3979a83056ebce94ccf0457f6900ed6782cd16b4b771aa7e16af3",
+      "owner": "Scene 用户输入纹理",
+      "reason": "复核 PNG 原解码、直接目标栅格、逐轴实配与失败复用。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "438e823d668bf26a6cd524521860014306101119790aa176bef288e4a2929a7d",
+      "after": "1c853a8114cb6712aafd5d9d1fd9c868ff5d61120881ec87c1299eb99fbf2f41",
+      "owner": "Scene 用户输入纹理",
+      "reason": "核查两部独立原作的实绑、分配、终图及同窗热更新。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "3ce41463b75c57c513f56da6b178904b85a36e873aa6a811e806108ee2303a26",
+      "after": "733d4f054f6e508a21ac3d17c9df2a1a74bdcc0e41d0b5bc4acdf3ea7eaae715",
+      "owner": "Scene 用户输入纹理",
+      "reason": "核查用户 PNG 由原上传器按目标格产生完整颜色尾链。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
     }
   ]
 }

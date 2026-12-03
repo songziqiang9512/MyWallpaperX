@@ -224,7 +224,7 @@ nonisolated struct SceneUserPropertyTextureLoader {
                 do {
                     let outcomes = try loader.loadDirectImageCandidates(
                         from: .externalFile(url), purposes: purposes, device: device,
-                        opaqueColorSelection: colorBudget?[key],
+                        colorSelection: colorBudget?[key],
                         replacingGeneration: replacingGeneration,
                         isCancelled: isCancelled, checkCancellation: checkCancellation)
                     for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {

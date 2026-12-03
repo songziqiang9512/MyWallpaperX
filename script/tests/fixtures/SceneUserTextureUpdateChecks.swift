@@ -75,7 +75,7 @@ nonisolated final class SceneTextureLoader {
         return try Self.currentSourceKey(for: input)
     }
     func loadDirectImageCandidates(from input: SceneResourceView.FileInput, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
-                                   opaqueColorSelection: SceneOrdinaryImageMipSelection? = nil,
+                                   colorSelection: SceneOrdinaryImageMipSelection? = nil,
                                    replacingGeneration: SceneTextureResourceGeneration? = nil,
                                    isCancelled: () -> Bool, checkCancellation: (() throws -> Void)? = nil) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
         try checkCancellation?()
@@ -89,7 +89,7 @@ nonisolated final class SceneTextureLoader {
             } else {
                 var candidate = SceneTextureCandidate(
                     texture: MTLTexture(url.lastPathComponent + ":" + purpose.rawValue), purpose: purpose)
-                if case .minimumExtent? = opaqueColorSelection { candidate.ordinaryMipReason = .resampledColor }
+                if case .minimumExtent? = colorSelection { candidate.ordinaryMipReason = .resampledColor }
                 outcome = .loaded(candidate)
             }
             return (purpose, outcome)

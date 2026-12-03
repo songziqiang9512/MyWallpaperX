@@ -365,6 +365,7 @@ enum Harness {
         }.sorted()
         let jpegLayout = try jpegDisplayLayoutChecks(directory: directory, device: device)
         let payload: [String: Any] = [
+            "pngColorBudget": try pngColorBudgetChecks(directory: directory, device: device),
             "jpegLayout": jpegLayout,
             "loadedKeys": result.textures.keys.sorted(),
             "candidateKeys": result.textureCandidates.keys.sorted(),
@@ -445,6 +446,73 @@ enum Harness {
         ]
         let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
+    }
+
+    private static func pngColorBudgetChecks(directory: URL, device: MTLDevice) throws -> [String: Any] {
+        let width = 48, height = 32
+        let hidden: [UInt8] = [255, 0, 255, 0]
+        let translucent: [UInt8] = [0, 220, 80, 128]
+        let pixels = Data((0..<(width * height)).flatMap {
+            $0 % width < width / 2 ? translucent : hidden
+        })
+        let provider = CGDataProvider(data: pixels as CFData)!
+        let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
+        let gamut = CGColorSpace(name: CGColorSpace.displayP3)!
+        func encode(_ colorSpace: CGColorSpace, _ alpha: CGImageAlphaInfo) throws -> Data {
+            let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: width * 4, space: colorSpace,
+                bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+            return try encodedImage(orientation: 6, sourceImage: image)
+        }
+        let loader = SceneUserPropertyTextureLoader()
+        let url = directory.appendingPathComponent("renamed-color.jpeg")
+        let oriented = try encode(rgb, .last)
+        try oriented.write(to: url)
+        let orientation = CGImageSourceCreateWithData(oriented as CFData, nil)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyOrientation] as? NSNumber
+        let key = "cover"
+        let bounds: SceneUserPropertyTextureLoader.ColorBudget = [key: .maximumLongEdge(25)]
+        let reduced = loader.load(urlsByPropertyKey: [key: url], device: device, colorBudget: bounds)
+        let automatic = loader.load(urlsByPropertyKey: [key: url], device: device,
+            colorBudget: [key: .minimumExtent(SIMD2(30, 18))])
+        let exact = loader.load(urlsByPropertyKey: [key: url],
+            requestedIdentities: [.init(propertyKey: key, purpose: .preservedChannels)!],
+            device: device, colorBudget: bounds)
+        let retained = loader.load(urlsByPropertyKey: [key: url], device: device,
+            colorBudget: [key: .minimumExtent(SIMD2(1, height))])
+        guard let texture = reduced.textures[key], let projected = automatic.textures[key]
+        else { throw HarnessError.textureRead }
+        let rendered = try self.pixels(texture)
+        let opaqueURL = directory.appendingPathComponent("user-rgb.png")
+        try encode(rgb, .noneSkipLast).write(to: opaqueURL)
+        let opaque = loader.load(urlsByPropertyKey: [key: opaqueURL], device: device, colorBudget: bounds)
+        let gamutURL = directory.appendingPathComponent("user-p3.png")
+        try encode(gamut, .last).write(to: gamutURL)
+        let wide = loader.load(urlsByPropertyKey: [key: gamutURL], device: device, colorBudget: bounds)
+        let brokenURL = directory.appendingPathComponent("broken-color.png")
+        var broken = try encode(rgb, .last)
+        broken[broken.count - 1] ^= 1
+        try broken.write(to: brokenURL)
+        let failure = loader.load(urlsByPropertyKey: [key: brokenURL], device: device, colorBudget: bounds)
+        let edge = (texture.height / 2 * texture.width + texture.width / 2) * 4
+        return [
+            "actualBounded": [texture.width, texture.height],
+            "actualProjected": [projected.width, projected.height],
+            "resampledBase": reduced.textureCandidates[key]?.ordinaryTextureUse?.reason == .resampledColor
+                && reduced.textureCandidates[key]?.ordinaryTextureUse?.baseMip == 0,
+            "reloadsOriginal": automatic.projectionReloadURLs[key] == url,
+            "decodedDirection": orientation?.intValue == 6
+                && SceneImageTextureUploader.sourceImageSize(from: url) == CGSize(width: width, height: height),
+            "hiddenColor": Array(rendered.suffix(4)),
+            "interpolatedAlpha": Int(rendered[edge + 3]),
+            "interpolatedRed": Int(rendered[edge]),
+            "exactKeepsOriginal": exact.textures[key]?.width == width && exact.preservedTextures[key]?.width == width,
+            "fullAxisKeepsOriginal": retained.textures[key]?.height == height,
+            "opaqueUsesSameBudget": opaque.textures[key]?.width == 25,
+            "wideGamutKeepsOriginal": wide.textures[key]?.width == width,
+            "damagedRemainsUnavailable": failure.textures.isEmpty
+        ]
     }
 
     private static func jpegDisplayLayoutChecks(directory: URL, device: MTLDevice) throws -> [String: Any] {
@@ -553,11 +621,6 @@ enum Harness {
         let invalidURL = directory.appendingPathComponent("invalid-header.jpg")
         try invalid.write(to: invalidURL)
         let rejected = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["invalid": invalidURL], device: device)
-        let transparentURL = directory.appendingPathComponent("bounded-transparent.png")
-        try writeStraightPNG(transparentURL)
-        let transparent = SceneUserPropertyTextureLoader().load(
-            urlsByPropertyKey: ["png": transparentURL],
-            device: device, colorBudget: ["png": .maximumLongEdge(1)])
         let wideURL = directory.appendingPathComponent("wide-gamut.jpg")
         let wide = CGImage(width: width, height: height, bitsPerComponent: 8,
             bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.displayP3)!,
@@ -586,8 +649,6 @@ enum Harness {
             && SceneImageTextureUploader.decodeSourceImage(invalid) == nil
             && SceneTextureMipUploader.embeddedImagePixelSize(invalid) == nil
             && SceneTextureMipUploader.decodeEmbeddedImages([invalid]) == nil,
-            "transparentKeepsOriginal": transparent.textures["png"]?.width == 2
-                && transparent.textureCandidates["png"]?.ordinaryTextureUse == nil,
             "wideGamutKeepsOriginal": SceneImageTextureUploader.decodeSourceImage(wideData)?.colorSpace?.isWideGamutRGB == true
                 && wideLoad.textures["wide"]?.width == width
                 && wideLoad.textureCandidates["wide"]?.ordinaryTextureUse == nil,

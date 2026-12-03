@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1a44f9978639cbf7b362697843f10793dd6ee6c667b8e0435b85e5621086dfd9",
+        "sourceSHA256": "e3b8e47517ef5f7940c123c4e6e567e7a6724fc063f88911d24c38a978fe7f9e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene Bloom 的预约、编码与终端回显源码入口。",
-        "limitations": "导航对应实现，实测范围由执行卡维护。"
+        "scope": "核查用户 JPEG／PNG 的资源准备、目标格及属性发布源码入口。",
+        "limitations": "导航对应当前实现，实测范围由执行卡维护。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ed8e0827e049fdaebc57e5b550650ba6008c4064365cdc413b111da4ff2dbb77",
+        "sourceSHA256": "4cdae7535b6e40117719da42febe74a89d1b73b96a31cd6f6a8296c70b4c66ac",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 BGRA8 满阈值的零贡献及浮点域例外。",
-        "limitations": "M4 单内屏签名运行和原生 Metal 边界验证。"
+        "scope": "核查 PNG 普通预乘色的两个有效档位和原精确用途。",
+        "limitations": "物理多屏和广色域选级未扩展。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e5efedaed6c03357112fa67c75d09fa0f16da94c1c5baae029f805106acabf87",
+        "sourceSHA256": "75181603e84afea4411115e43771716cf43adf3515c17850b717e99dabeedfc9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查普通泛光阈值、实际源与快速浮点增益边界。",
-        "limitations": "保留浮点源与超界输入的实绘路径。"
+        "scope": "复核 PNG 原解码、直接目标栅格、逐轴实配与失败复用。",
+        "limitations": "性能证据限本机同一采样配置。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9c1dabe721eab2f5d510f452af68e81acc7df04414ae252e6cf817eeae0f80d8",
+        "sourceSHA256": "0ace4ed77d130c18f0319b165ff11018c268ef9db8761ba86732f21947b93b92",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部原作的同帧终图、冷中间资源及作者滑杆往返。",
-        "limitations": "整机场时和功耗待实测。"
+        "scope": "核查两部独立原作的实绑、分配、终图及同窗热更新。",
+        "limitations": "M4 单内屏签名 Debug，用户 PNG 输入为受控替换。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0b69f56dc9bfaf94c039d9319b5b444f2f06bffa61b946c281252a85cc2d04a9",
+        "sourceSHA256": "43cf6aee86f821b627bd7a032c9ff0715d7aa80d7b1ecdf161fe0a91bf393d96",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查普通泛光按实际源的共同贡献判定。",
-        "limitations": "架构范围内保双目标暖复用和浮点链。"
+        "scope": "核查用户 PNG 由原上传器按目标格产生完整颜色尾链。",
+        "limitations": "冷、热及发布使用现有 owner。"
       }
     },
     {

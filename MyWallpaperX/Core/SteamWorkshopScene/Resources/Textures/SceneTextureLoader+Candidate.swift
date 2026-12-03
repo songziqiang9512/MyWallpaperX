@@ -31,7 +31,7 @@ nonisolated extension SceneTextureLoader {
     /// until the source snapshot and all requested candidates are complete.
     func loadDirectImageCandidates(
         from input: Input, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
-        opaqueColorSelection: SceneOrdinaryImageMipSelection? = nil,
+        colorSelection: SceneOrdinaryImageMipSelection? = nil,
         replacingGeneration: SceneTextureResourceGeneration? = nil,
         isCancelled: () -> Bool = { false },
         checkCancellation: (() throws -> Void)? = nil
@@ -44,31 +44,31 @@ nonisolated extension SceneTextureLoader {
                 ($0, .failed(.decodeFailed("image source unavailable")))
             })
         }
-        func upload(_ image: CGImage, purpose: SceneTextureLoadPurpose) throws -> SceneTextureCandidateLoadOutcome {
+        func upload(_ image: CGImage, purpose: SceneTextureLoadPurpose,
+                    maxDimension: Int = SceneTextureLoader.maxTextureDimension) throws -> SceneTextureCandidateLoadOutcome {
             let outcome = SceneImageTextureUploader.upload(
-                image: image, purpose: purpose, maxDimension: Self.maxTextureDimension,
+                image: image, purpose: purpose, maxDimension: maxDimension,
                 uploadCommandQueue: uploadCommandQueue, device: device
             )
             guard case let .loaded(texture) = outcome else { return .failed(outcome) }
             return try makeCandidate(texture: texture, resource: nil, source: source,
                 purpose: purpose, decodedSourceImage: image, checkCancellation: checkCancellation)
         }
-        let boundedColor: CGImage?
-        switch (purposes == [.premultipliedColor] ? opaqueColorSelection : nil) {
-        case let .maximumLongEdge(limit):
-            boundedColor = SceneImageTextureUploader.decodeBoundedOpaqueColor(
-                snapshot.data, maxDimension: limit, maximumUploadDimension: Self.maxTextureDimension)
-        case let .minimumExtent(extent):
-            boundedColor = SceneImageTextureUploader.decodeBoundedOpaqueColor(
-                snapshot.data, minimumExtent: extent, maximumUploadDimension: Self.maxTextureDimension)
-        case .modelAlbedo, nil:
-            boundedColor = nil
+        let budget: (longEdge: Int?, extent: SIMD2<Int>?)?
+        switch purposes == [.premultipliedColor] ? colorSelection : nil {
+        case let .maximumLongEdge(limit): budget = (limit, nil)
+        case let .minimumExtent(extent): budget = (nil, extent)
+        case .modelAlbedo, nil: budget = nil
         }
-        if let boundedImage = boundedColor {
+        let png = budget != nil && snapshot.data.starts(with: SceneImageTextureUploader.pngSignature)
+        if let budget, !png,
+           let image = SceneImageTextureUploader.decodeBoundedOpaqueColor(snapshot.data,
+            maxDimension: budget.longEdge, minimumExtent: budget.extent,
+            maximumUploadDimension: Self.maxTextureDimension) {
             try checkCancellation?()
             if isCancelled() { return [:] }
             recordDirectImageDecodeAttempt()
-            if case var .loaded(candidate) = try upload(boundedImage, purpose: .premultipliedColor) {
+            if case var .loaded(candidate) = try upload(image, purpose: .premultipliedColor) {
                 candidate.ordinaryMipReason = .resampledColor
                 return [.premultipliedColor: .loaded(candidate)]
             }
@@ -83,6 +83,20 @@ nonisolated extension SceneTextureLoader {
             })
         }
         recordDirectImageDecodeAttempt()
+        if png, let budget, image.bitsPerComponent == 8,
+           let space = image.colorSpace, space.model == .rgb, !space.isWideGamutRGB,
+           let limit = SceneImageTextureUploader.boundedColorLongEdge(
+               CGSize(width: image.width, height: image.height), maxDimension: budget.longEdge,
+               minimumExtent: budget.extent, maximumUploadDimension: Self.maxTextureDimension) {
+            let extent = SceneImageTextureUploader.uploadExtent(image, maxDimension: limit)
+            if budget.extent.map({ extent.x >= $0.x && extent.y >= $0.y }) != false {
+                if isCancelled() { return [:] }
+                if case var .loaded(candidate) = try upload(image, purpose: .premultipliedColor, maxDimension: limit) {
+                    candidate.ordinaryMipReason = .resampledColor
+                    return [.premultipliedColor: .loaded(candidate)]
+                }
+            }
+        }
         var results: [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] = [:]
         for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {
             try checkCancellation?()
