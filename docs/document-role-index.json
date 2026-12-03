@@ -155,12 +155,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5d615b6a6dcd616f9756f610cb8126ce76d3cb430394409c2a5bd799ee30c65f",
+        "sourceSHA256": "4494aa0f05ad1494474e83242d0b636ef872a51245c46646081ebadb2b67e93b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核作品容量、实际磁盘和事务失败。",
+        "scope": "核存储分类、Scene 路由和发布代际在 App 与 daemon 中的独立职责。",
         "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
       }
     },

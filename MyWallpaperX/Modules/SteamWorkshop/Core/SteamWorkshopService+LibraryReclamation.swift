@@ -51,7 +51,7 @@ extension SteamWorkshopService {
         } else { snapshot = nil }
         if let commit = snapshot?.commit {
             let expectedRoot = try Transaction.contentURL(for: commit, libraryRoot: library)
-            guard !commit.removed, commit.workshopId == record.id, commit.contentType == "scene",
+            guard !commit.removed, commit.workshopId == record.id,
                   let storageIdentity = Transaction.storageIdentity(for: commit),
                   expectedRoot.resolvingSymlinksInPath().standardizedFileURL.path ==
                     root.resolvingSymlinksInPath().standardizedFileURL.path,

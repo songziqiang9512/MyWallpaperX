@@ -41,9 +41,11 @@ class SceneSourceAdmissionTests(unittest.TestCase):
         manager = (ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift').read_text()
         app = (ROOT / 'MyWallpaperX/App/MyWallpaperXApplication.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopSceneService+ScenePlayback.swift'
+        command = (ROOT / 'MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift').read_text()
         text = r'''
 import Foundation
 import QuartzCore
+''' + method(command, 'nonisolated struct ScenePlaybackPresentation:') + r'''
 protocol PlaybackResourceLifetime:AnyObject {}
 final class Lease:PlaybackResourceLifetime {}
 struct SceneUserPropertyValue {}
@@ -103,6 +105,7 @@ enum StoredSelection {case scene(String?)}
     }
     func scenePropertyOverrides(for record:SteamWorkshopDownloadRecord)->[String:SceneUserPropertyValue]{[:]}
     func sceneShortcutConfiguration(for record:SteamWorkshopDownloadRecord)->ScenePlaybackShortcutConfiguration{.empty}
+    func scenePresentation(for record:SteamWorkshopDownloadRecord)->ScenePlaybackPresentation{.init()}
     func withResolvedSceneTexturePropertyReferences(for record:SteamWorkshopDownloadRecord,
         perform:([String:ScenePlaybackTextureReference])->Void) {beforeReferences?();perform([:])}
     func clearLaunchPending(matching id:String){cleared.append(id)}
@@ -266,12 +269,26 @@ struct SteamWorkshopDownloadMetadataSnapshot:Codable {
         try fm.removeItem(at:alias);try fm.createSymbolicLink(at:alias,withDestinationURL:unmanaged)
         checks["aliasRetargetCannotChangeCapturedSource"]=aliasCapture.source.rootURL.path == folder.path
             && (try? service.sceneSourceAdmission(for:.init(id:"123",folderURL:alias))) == nil
+        let other=SteamWorkshopLibraryCommit(version:3,workshopId:"456",jobId:"job",attempt:1,
+            directoryName:"456",manifestId:"m",contentDigest:String(repeating:"b",count:64),
+            contentType:"unknown",entryPath:nil,committedAt:Date(),generation:generation)
+        let otherFolder=try T.contentURL(for:other,libraryRoot:root)
+        try fm.createDirectory(at:otherFolder,withIntermediateDirectories:true)
+        try JSONEncoder().encode(other).write(to:otherFolder.appendingPathComponent(T.ownershipMarkerName))
+        let otherMetadata=try JSONEncoder().encode(SteamWorkshopDownloadMetadataSnapshot(
+            item:.init(id:"456"),commit:other,legacyFolderURL:otherFolder))
+        try T.publish(metadata:otherMetadata,itemID:"456",libraryRoot:root)
+        let otherSelection=SteamWorkshopDownloadRecord(id:"456",folderURL:otherFolder)
+        let otherSource=try service.sceneSourceAdmission(for:otherSelection)
+        checks["classifiedOtherUsesItsPublishedIdentityAndLease"]=otherSource.source.rootURL.path == otherFolder.path
+            && otherSource.source.managed?.storageIdentity == T.storageIdentity(for:other)
+            && otherSource.resourceLifetime != nil
         print(String(decoding:try JSONSerialization.data(withJSONObject:checks),as:UTF8.self))
     }
 }
 '''
         sources = list(dict.fromkeys([*SOURCES, SOURCE]))
-        self.assertEqual(len(compile_run(self, text, sources)), 17)
+        self.assertEqual(len(compile_run(self, text, sources)), 18)
 
     def test_real_client_generation_matching_hello_and_wire(self):
         client = (IPC / 'SceneDaemonClient.swift').read_text()
@@ -284,7 +301,8 @@ import CoreFoundation
 struct SceneUserPropertyValue:Equatable {let foundationValue:Bool}
 struct ScenePlaybackTextureReference:Equatable {let url:URL;var bookmarkData:Data?=nil}
 struct ScenePlaybackShortcutConfiguration:Equatable {static let empty=Self()}
-''' + method(command, 'nonisolated struct ScenePlaybackLoadRequest:') + '\n' + method(
+''' + method(command, 'nonisolated struct ScenePlaybackPresentation:') + '\n' + method(
+            command, 'nonisolated struct ScenePlaybackLoadRequest:') + '\n' + method(
             protocol, 'nonisolated struct SceneRasterDisplayStatus:') + r'''
 protocol PlaybackResourceLifetime:AnyObject {}
 final class Lease:PlaybackResourceLifetime {}
@@ -302,7 +320,7 @@ enum SceneDaemonProtocol {
             '    private static func unsignedInteger(', '    static func rasterDisplayStatuses(',
             '    private static func shadowUse(', '    private static func volumeUse(',
             '    private static func textureUse(', '    private static func textureBinding(_ raw:',
-            '    private static func postProcessingUse(',
+            '    private static func postProcessingUse(', '    static func presentationObject(',
             '    static func writeRenderQuality(')) + r'''
 }
 struct DaemonPlaybackProcessRegistry {static let shared=Self();let acceptsNewProcesses=true}
@@ -337,7 +355,7 @@ struct Execution {let presented:Bool}
     var restartWorkItem:DispatchWorkItem?,handshakeWorkItem:DispatchWorkItem?
     var animationFrameRate: AnimationFrameRate = .standard
     var sceneRenderQuality = SceneRenderQuality()
-    var isPaused=false
+    var isPaused=false,fitsCanvas=false
     var outputFrames=FrameBuffer()
     var sessionGeneration:UInt64=1
     var activeEventAdmission:Admission{.init(generation:sessionGeneration)}
@@ -350,6 +368,7 @@ struct Execution {let presented:Bool}
     func finishPendingShortcutUpdates(_ value:Outcome){}
     func finishPendingTextureUpdates(_ value:Outcome){}
     func sendDisplayConfiguration(){}
+    func setCanvasFit(_ value:Bool){}
     func send(_ value:[String:Any]){sent.append(value)}
     func sendSimpleCommand(_ value:String){}
     func handleLaunchState(_ value:[String:Any]){failures.append(value);pendingIntent=nil;pendingResourceLifetime=nil;pendingRequestID=nil}
@@ -378,8 +397,8 @@ struct PlaybackMuteState {static let shared=Self();var isMuted:Bool{false}}
 @main enum Probe {
     @MainActor static func main() throws {
         let root=URL(fileURLWithPath:"/approved")
-        func source(_ generation:String)->ScenePlaybackSource{.init(rootURL:root,managed:.init(
-            storageIdentity:"v2:scene:123-"+generation,generation:generation))}
+        func source(_ generation:String, storageClass:String="scene")->ScenePlaybackSource{.init(rootURL:root,managed:.init(
+            storageIdentity:"v2:"+storageClass+":123-"+generation,generation:generation))}
         let a=source("11111111-1111-4111-8111-111111111111"),b=source("22222222-2222-4222-8222-222222222222")
         let lease=Lease();var checks:[String:Bool]=[:]
         func request(_ source:ScenePlaybackSource?)->ScenePlaybackLoadRequest{
@@ -396,16 +415,17 @@ struct PlaybackMuteState {static let shared=Self();var isMuted:Bool{false}}
         let old=SceneDaemonClient();old.retainResourceLifetime(lease,rootURL:root,recordID:"123",source:a)
         old.startLaunch(request(a),ticket:nil);old.consumeOutput(oldHello,generation:1)
         checks["oldHelloCannotDowngradeManaged"]=old.failures.count == 1 && old.sent.isEmpty
-        let current=SceneDaemonClient();current.retainResourceLifetime(lease,rootURL:root,recordID:"123",source:a)
-        current.startLaunch(request(a),ticket:nil)
+        let other=source("11111111-1111-4111-8111-111111111111",storageClass:"unknown")
+        let current=SceneDaemonClient();current.retainResourceLifetime(lease,rootURL:root,recordID:"123",source:other)
+        current.startLaunch(request(other),ticket:nil)
         let hello=try JSONSerialization.data(withJSONObject:["v":2,"role":"scene-daemon","sourceSchemaVersion":1])
         current.consumeOutput(hello,generation:0)
         checks["staleTransportHelloCannotGrantCapability"]=current.sourceSchemaVersion == nil && current.sent.isEmpty
         current.consumeOutput(hello,generation:1)
         let load=current.sent.first{$0["cmd"] as? String == "loadScene"}!
         let transported=try JSONDecoder().decode(ScenePlaybackSource.self,from:JSONSerialization.data(withJSONObject:load["source"]!))
-        checks["actualWirePreservesApprovedSource"]=transported == a && current.requestResourceLifetimes.values.contains{$0 === lease}
-        checks["sameGenerationRebuildRetainsLifetime"]=current.pendingResourceLifetime?.source == a
+        checks["actualWirePreservesOtherStorageIdentity"]=transported == other && current.requestResourceLifetimes.values.contains{$0 === lease}
+        checks["sameGenerationRebuildRetainsLifetime"]=current.pendingResourceLifetime?.source == other
         var invalid=request(a);invalid.source=source("invalid")
         let bad=SceneDaemonClient();bad.sourceSchemaVersion=1;bad.endpointReady=true
         bad.retainResourceLifetime(lease,rootURL:root,recordID:"123",source:invalid.source)

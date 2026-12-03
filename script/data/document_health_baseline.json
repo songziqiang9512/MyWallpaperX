@@ -17,8 +17,8 @@
       "bytes": 31545
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
-      "lines": 85,
-      "bytes": 19029
+      "lines": 88,
+      "bytes": 19722
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -165,8 +165,8 @@
       "bytes": 104076
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
-      "lines": 600,
-      "bytes": 448058
+      "lines": 601,
+      "bytes": 448732
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -679,11 +679,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "a48886eef9fd8d7bed17363eb54e6b2a67f0d597adff9a5fc5799e3dcd5b6362",
-      "after": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
-      "owner": "Steam Workshop acquisition",
-      "reason": "移除静态作品容量门槛，保留实测磁盘余量和现有两个阶段的职责。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md"
+      "before": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
+      "after": "4d84a081e0d7bfc90f1678f624e8b2290d05930f7d14585f8e62ba474c636025",
+      "owner": "Steam Workshop Scene launch",
+      "reason": "记录目录分类与播放边界及真实发布代际的首帧验收。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
     },
     {
       "section": "bodies",
@@ -715,11 +715,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "2a1636c3467eb769b672963f7621b6fe4f27a178a9854129c9f9a6bd995a1bb4",
-      "after": "441b907542e775a318d0c06bf2a4ab37a493c3c20fbb1d6f5b2a6dfc49b558ed",
-      "owner": "Scene effect runtime",
-      "reason": "记录同相位关末级显色的可见差值及尚未归因的范围。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#sword-fluid-opacity-374"
+      "before": "441b907542e775a318d0c06bf2a4ab37a493c3c20fbb1d6f5b2a6dfc49b558ed",
+      "after": "6a7ba8e821ee61dbadf675e2d8f603213e21481015721d39ef6a09f1ad0342ce",
+      "owner": "Steam Workshop Scene launch",
+      "reason": "记录目录分类与播放边界及真实发布代际的首帧验收。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#other-folder-scene-admission"
     },
     {
       "section": "bodies",
