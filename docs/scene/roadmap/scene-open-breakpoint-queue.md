@@ -35,6 +35,7 @@
 
 | 定位 | 已确认的差异与下一步 |
 |---|---|
+| <a id="author-drag-reset"></a>恢复作者组件位置 | 3601964477 的 Day 层实拖后按「恢复默认」，该作品的 SceneScript 位置条目仍在。[官方存储合同](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/ILocalStorage.html)要求恢复默认清除作品自身存储。先设计在原存储及播放事务中仅重置该作品，再核活动会话、重开和另一作品。证据见[作者拖动](../../development/product-refinement-plan.md)。 |
 | 3463406101 · 前景回亮 | [原音及扫频复验](../capabilities/runtime-evidence-current.md#forefront-pilot-capture-346)中原低臂早亮不稳定，高臂本机仍偏暗。高带时标未锁早期分析尾。先固定扫频组分母，分开核分析窗和历史时序。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |
 | 粒子高阻尼和侧转 | [实时阻尼](../capabilities/runtime-evidence-current.md#particle-drag-step-drive)已核普通范围。旧同龄板 drag40 曾差约 15 px，待在极端阻尼与帧率下复核。[正交 Sprite](../capabilities/runtime-evidence-current.md#particle-around-phase-frame)的精确 90° 仍有投影差。 |
@@ -45,6 +46,7 @@
 
 | 样本 | 剩余瓶颈 |
 |---|---|
+| 3786330502 | 隔离签名 Debug 两次从详情播放均达到 30 秒切换期限，第二次已复用材质缓存。两次均未实呈，下一步定位 Surface 准备后到首帧的等待。记录见[作者拖动](../../development/product-refinement-plan.md)。 |
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
