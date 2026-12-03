@@ -44,6 +44,7 @@
 - [播放进程生命周期与统一切换事务](architecture/playback-lifecycle-transaction-design.md)：三引擎退出、可见确认、取消和退休边界。
 - [三引擎壁纸质量工作卡](development/wallpaper-quality-work-card.md#execution)维护当前执行顺序。[执行合同](architecture/wallpaper-quality-execution-contract.md#quality-option-semantics)规定逐档影响、纹理用途和组合。[技术评估](development/wallpaper-quality-settings-plan.md#decision)记录算法、官版对照和性能门。
 - [状态栏控制面板专项](development/status-bar-panel-redesign.md)：原生封面、播放控制、监控与窗口交接设计及验收。
+- [Scene 与主界面后续改造](development/product-refinement-plan.md)：用户 20 项需求的设计、职责和验收边界。
 - [视频屏保与锁定显示接入设计](development/lock-screen-screensaver-design.md)：macOS 26 系统原生Video扩展、唯一媒体发布、UI与分阶段验收；私有宿主边界和真机证据分别说明。
 - [Wallhaven在线浏览接入](development/wallhaven-online-browser-design.md)：来源接口预检、两图片来源共享的获取/发布合同及Wallhaven实施步骤。
 - [Pixiv在线浏览接入](development/pixiv-online-browser-design.md)：隔离登录会话、排行/搜索/作者、多页图片及共享库接入步骤。
