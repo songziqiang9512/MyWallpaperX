@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31857
+      "bytes": 31869
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42233
+      "bytes": 42271
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 239343
+      "bytes": 240160
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 224849
+      "bytes": 225743
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 80792
+      "bytes": 80856
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "6a71120fa2a94b9ac859a9202ca7fe1b86ce9ac77bb10f96671309e8caf6cf81",
-      "after": "594c37fed274f278709ca8712d1766e780ec789b3e311a4be20764abe01300cf",
+      "before": "594c37fed274f278709ca8712d1766e780ec789b3e311a4be20764abe01300cf",
+      "after": "5c70e5e9b59cd05c23a5beed98b10080d7d07731713b09a1d9b82292679d26b8",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-terminal-required-capacity",
-      "reason": "记录真实终端 HDR 无复制的容量边界、源顺序及实测判定。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
+      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "dde14d78c64fbad9f63a0f01cb057a1f4ec8c16ffead212bd1ec03cf4d4c1482",
-      "after": "5d367cd3bf1e504b9fffbaa18780e7c793e0d30be681bcf10905c261c666b41b",
+      "before": "5d367cd3bf1e504b9fffbaa18780e7c793e0d30be681bcf10905c261c666b41b",
+      "after": "60b46e8bab4d7211033f08b3ed5bb180bafbed42530a9a11a6da0d7b1f2cb629",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-terminal-required-capacity",
-      "reason": "记录真实终端 HDR 无复制的容量边界、源顺序及实测判定。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
+      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "3f5d53ce0f87d92da21c92a15041121ff0fd3bd71edfc10d41beb98d2b220a0f",
-      "after": "8562d860350eb52ff68b9b619d8b81e34d3079237b6d9496cde810bcf7800308",
+      "before": "8562d860350eb52ff68b9b619d8b81e34d3079237b6d9496cde810bcf7800308",
+      "after": "177ac0e50c5cc518927bc1cd7af8536ed1e2cea43c5b02d98ebb1ce28be773ba",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-terminal-required-capacity",
-      "reason": "记录真实终端 HDR 无复制的容量边界、源顺序及实测判定。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
+      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "922b772c9fbcec8b491db9d0bfb032cb17c26e92fc919a9a26bfdd22cb8085f9",
-      "after": "cfb21438c1a9f57c09faf079ddea546146d673e5df055b1b9675e9fa210106f2",
+      "before": "cfb21438c1a9f57c09faf079ddea546146d673e5df055b1b9675e9fa210106f2",
+      "after": "448ca7c3775b9f002aeb2983a97141c4b1dc0316d23a2bda89dcb3b953bbc9ea",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-terminal-required-capacity",
-      "reason": "记录真实终端 HDR 无复制的容量边界、源顺序及实测判定。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
+      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "2fbcd18190daa2e0e584e965303e0d7561bdfc99d50bc70a9a0a9b270579685b",
-      "after": "73cb3391721eccca8c3c38ade3605c9ea6dcdd53167c7237b8b32c11542319b3",
+      "before": "73cb3391721eccca8c3c38ade3605c9ea6dcdd53167c7237b8b32c11542319b3",
+      "after": "e4a3340b11fa04c298e4dda07b8339320da7ddacf1fde3905905cd297021ed98",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-terminal-required-capacity",
-      "reason": "记录真实终端 HDR 无复制的容量边界、源顺序及实测判定。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
+      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
     }
   ]
 }

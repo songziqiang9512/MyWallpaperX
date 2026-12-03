@@ -536,7 +536,17 @@ nonisolated extension SceneTextureLoader {
         let index = selection.baseIndex(in: dimensions,
             maximumSingleLevelDimension: Self.maxTextureDimension)
         if index > 0 {
-            if let mappedMipSize { return (1, .authoredMip, mappedMipSize) }
+            if let mappedMipSize {
+                if index >= 2, case let .minimumExtent(minimum) = selection {
+                    let first = dimensions[1], second = dimensions[2]
+                    let mappedSecond = CGSize(width: mappedMipSize.width / 2, height: mappedMipSize.height / 2)
+                    if first.width == second.width * 2, first.height == second.height * 2,
+                       mappedSecond.width >= CGFloat(minimum.x), mappedSecond.height >= CGFloat(minimum.y) {
+                        return (2, .authoredMip, mappedSecond)
+                    }
+                }
+                return (1, .authoredMip, mappedMipSize)
+            }
             if usesNativeBC, case .maximumLongEdge = selection { return (1, .authoredMip, nil) }
             return (index, .authoredMip, nil)
         }

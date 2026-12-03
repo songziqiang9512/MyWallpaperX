@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e216a4a899066d525b3fe90299a416d3fba86acf17d99d43ae92e8fc64586d9a",
+        "sourceSHA256": "89f56feb99f8c2ca6ac0f18b0650a3d34665ca78272f51e5e1b360eb8f728bfd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位原效果局部终端、HDR 终端和颜色类资源 owner。",
-        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
+        "scope": "定位普通纹理选级职责。",
+        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7405cd166f4af6e82cddde4ac8886a326d3d7286d634629617bf4c8d28240100",
+        "sourceSHA256": "0a6b0c2e4cc2410ed4e04120730098387cf39f61389b28287faa07195057d0a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "将独立作者局部 MSAA 的回显职责同步至选项表。",
-        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
+        "scope": "带填充 Auto 第二级逐轴资格。",
+        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "187178f9741db0b34dc0975becdd76446208d4cf3884baf416a1726e44f74e6f",
+        "sourceSHA256": "b58513c2f226d30b90c0abc23f416b984e5025d952b93e7c0b186969e87c97d4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对无拷贝清屏 HDR 的实际 drawable、源容量和已知竞争路径。",
-        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
+        "scope": "核对有边距 Auto 第二级相邻档和验收。",
+        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "797b498dae9741f36b01bd2115843ee7021f8f02065aa4fe4b54cc9963b8c9ae",
+        "sourceSHA256": "13b7635324ab40edaa6806802b8a3c8ce422f034234f4b6d88fdfffa5e4aaa55",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部原作阶段、画面、同提交反射、实呈与原池驻留。",
-        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
+        "scope": "核对两部独立作者实绑、释放和终图。",
+        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d7b9d7e8335356e160640f815fb16de670f61a0b8a189ecf13fb6c91721c5893",
+        "sourceSHA256": "a32b4df987f15ea69e1a06ef7857b7b33f99ee45ea6f13fe4c38cf7b40dc28dc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对终端颜色附件与原反射快照顺序、提前源预约的预算。",
-        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
+        "scope": "带填充 BC 的实际资源、映射格与热升。",
+        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
       }
     },
     {
