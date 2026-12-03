@@ -223,6 +223,11 @@ enum SceneGPUCensus {
       results[name + "Threshold"] = render(w, h, strength: 1, threshold: 1)
       results[name + "Disabled"] = render(w, h, strength: 1, threshold: 0.3, enabled: false)
     }
+    results["aboveCeiling"] = render(400, 240, strength: 1, threshold: 1.5)
+    results["belowCeiling"] = render(400, 240, strength: 16_777_216, threshold: Float(1).nextDown,
+      flatBlock: (255, SIMD4(120, 70, 280, 170)))
+    results["unsafeGain"] = render(400, 240, strength: 1, threshold: 1,
+      configuration: .init(enabled: true, strength: 1e20, threshold: 1, tint: SIMD3(1, 1e20, 1)))
     results["positive"] = render(400, 240, strength: 1, threshold: 0.3)
     results["reuseZero"] = render(400, 240, strength: 0, threshold: 0, phase: 13)
     results["reusePositive"] = render(400, 240, strength: 1, threshold: 0.3, phase: 13)
@@ -924,7 +929,8 @@ class SceneBloomPostProcessTests(unittest.TestCase):
             self.assertEqual(self.result["dynamic" + suffix]["changedAlpha"], 0)
         self.assertFalse(self.result["dynamicTint"]["encoded"])
         self.assertEqual(self.result["dynamicTint"]["encoderAttempts"], 0)
-        self.assertTrue(self.result["dynamicThreshold"]["encoded"])
+        self.assertFalse(self.result["dynamicThreshold"]["encoded"])
+        self.assertEqual(self.result["dynamicThreshold"]["encoderAttempts"], 0)
         self.assertEqual(self.result["dynamicExtremeTint"]["encoderAttempts"], 4)
 
     def test_optional_native_clear_failure_keeps_original_single_sample_clear_and_reader(self):
@@ -1052,11 +1058,17 @@ class SceneBloomPostProcessTests(unittest.TestCase):
         for name, values in self.result.items():
             if name.endswith(("Zero", "Threshold", "Disabled")):
                 with self.subTest(case=name):
-                    self.assertEqual(values["encoded"], name.endswith("Threshold"))
-                    if name.endswith(("Zero", "Disabled")):
-                        self.assertEqual(values["encoderAttempts"], 0)
+                    self.assertFalse(values["encoded"])
+                    self.assertEqual(values["encoderAttempts"], 0)
                     self.assertEqual(values["changedRGB"], 0)
                     self.assertEqual(values["changedAlpha"], 0)
+
+        self.assertFalse(self.result["aboveCeiling"]["encoded"])
+        self.assertEqual(self.result["aboveCeiling"]["changedRGB"], 0)
+        self.assertEqual(self.result["aboveCeiling"]["changedAlpha"], 0)
+        self.assertEqual(self.result["unsafeGain"]["encoderAttempts"], 4)
+        self.assertEqual(self.result["belowCeiling"]["encoderAttempts"], 4)
+        self.assertGreater(self.result["belowCeiling"]["changedRGB"], 0)
 
     def test_positive_bloom_and_reuse_add_light_without_changing_alpha(self):
         resize = self.result["standardResize"]

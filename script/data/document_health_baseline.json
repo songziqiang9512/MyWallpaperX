@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 34684
+      "bytes": 34696
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45638
+      "bytes": 45683
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 259095
+      "bytes": 260078
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 249190
+      "bytes": 250302
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 83923
+      "bytes": 83964
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2e127ad4a990239e5070ff112f4b9d0cb27355590ce285ca8310ba162632293b",
-      "after": "da3ce84aaf913e5c1783f83796eb7818e986b0e0b484e20707b31b9a8e4e630a",
-      "owner": "Scene Auto 纹理",
-      "reason": "核对现役 Sprite 尺寸、资源准备和 Surface 发布的源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+      "before": "da3ce84aaf913e5c1783f83796eb7818e986b0e0b484e20707b31b9a8e4e630a",
+      "after": "df0ac22d8aec349882f2bbf544cbe77bd500705991e32fe95c7e755197e70017",
+      "owner": "Scene 普通泛光",
+      "reason": "复核 Scene Bloom 的预约、编码与终端回显源码入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "d5e72c3fc635f11d9612c90830be961cdf033e37477cc79c893cd600891fce07",
-      "after": "b7888ba049aad172d8d73eee71e26811b54bce5cf77eb5dd6e42bd22b8393c9e",
-      "owner": "Scene Auto 纹理",
-      "reason": "核对普通 Sprite Auto、共享源及在手颜色换绑。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+      "before": "b7888ba049aad172d8d73eee71e26811b54bce5cf77eb5dd6e42bd22b8393c9e",
+      "after": "2ac89d08640dfbc947cff38cce76f7415c0a1f8f25f2124b3e970e53944f8586",
+      "owner": "Scene 普通泛光",
+      "reason": "复核普通 BGRA8 满阈值的零贡献及浮点域例外。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "27d5291da51f6683e1d3014cd9b9e69a088c6d98141f8643ece151e2ef29c2bd",
-      "after": "1a679853b970f5fa2eb514b2502fe8c11dd7e9c19874a44d755a1950e7166f78",
-      "owner": "Scene Auto 纹理",
-      "reason": "复核 Sprite 尺寸事实、同源级别和资源升档所用的原帧事务。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+      "before": "1a679853b970f5fa2eb514b2502fe8c11dd7e9c19874a44d755a1950e7166f78",
+      "after": "ba6209386c7c1e50c9baa086bc273df5ad02144df6d76fe124e82240cd64513e",
+      "owner": "Scene 普通泛光",
+      "reason": "核查普通泛光阈值、实际源与快速浮点增益边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a82ecf469364e51d5d80abbbec50128414b37b3d9a4e3bd4c0ec182613f5bc78",
-      "after": "a276b2e0a8bd9a8b71dd5561b8552a6ac48ceceb9ca0e348d98d7499569d7199",
-      "owner": "Scene Auto 纹理",
-      "reason": "核对两部原作的规格、终图、暂停热升和脚本退役。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+      "before": "a276b2e0a8bd9a8b71dd5561b8552a6ac48ceceb9ca0e348d98d7499569d7199",
+      "after": "438e823d668bf26a6cd524521860014306101119790aa176bef288e4a2929a7d",
+      "owner": "Scene 普通泛光",
+      "reason": "核对两部原作的同帧终图、冷中间资源及作者滑杆往返。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "1c6a7a97bd513d1b826e8671644afc1a16d6856310b776b22fbfce7f5e1b28a9",
-      "after": "e1d76387a01410180813b6b9540fcab322ae56084db8f5f3865eb8b8dcee8abc",
-      "owner": "Scene Auto 纹理",
-      "reason": "核查 Sprite 冷态和热升资源经原 Scene 运行链实际发布。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-mip"
+      "before": "e1d76387a01410180813b6b9540fcab322ae56084db8f5f3865eb8b8dcee8abc",
+      "after": "3ce41463b75c57c513f56da6b178904b85a36e873aa6a811e806108ee2303a26",
+      "owner": "Scene 普通泛光",
+      "reason": "核查普通泛光按实际源的共同贡献判定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
     }
   ]
 }

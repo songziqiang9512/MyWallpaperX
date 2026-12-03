@@ -23,9 +23,16 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 
     func standardContributes(to pixelFormat: MTLPixelFormat) -> Bool {
         guard strength != 0 else { return false }
+        guard pixelFormat == .bgra8Unorm, threshold.isFinite else { return true }
+        let gainLimit = Float.greatestFiniteMagnitude / 2
+        if threshold >= 1 && strength.isFinite && tint.x.isFinite && tint.y.isFinite && tint.z.isFinite {
+            // The normalized extraction is zero. Keep any reassociation of the 2× saturation gain finite.
+            let strengthMagnitude = max(1, Double(strength.magnitude))
+            let tintMagnitude = max(1, Double(tint.x.magnitude), Double(tint.y.magnitude), Double(tint.z.magnitude))
+            if strengthMagnitude * tintMagnitude <= Double(gainLimit) { return false }
+        }
         // Saturation boost can double a normalized sample before multiplying by tint.
-        return pixelFormat != .bgra8Unorm || tint != .zero || !threshold.isFinite
-            || !(strength.magnitude <= Float.greatestFiniteMagnitude / 2)
+        return tint != .zero || !(strength.magnitude <= gainLimit)
     }
 
     func consumes(_ field: SceneDynamicSceneField) -> Bool {

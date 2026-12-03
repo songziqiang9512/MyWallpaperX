@@ -126,19 +126,23 @@ enum SceneStandardBloomResizeChecks {
             autoreleasepool { draw(input, bloom: SceneBloomPostProcess(device: device)!) }
         }
 
-        autoreleasepool {
-            let owner = SceneBloomPostProcess(device: device)!
-            let black = SceneBloomConfiguration(enabled: true, strength: 2, threshold: 0.1, tint: .zero)
-            let initialBudget = budget.snapshot.residentBytes
-            let command = queue.makeCommandBuffer()!
-            let work = encode(small, bloom: owner, command: command, configuration: black)
-            command.commit()
-            let output = readback(work, command: command)
-            check(work.prepared && !work.encoded && output.completed && work.attachments.isEmpty,
-                  "cold black tint reserves successfully with no encoded attachments")
-            check(output.output == small.bgra && budget.snapshot.residentBytes == initialBudget,
-                  "cold black tint preserves BGRA and admits no intermediate leases")
-            confirm(draw(small, bloom: owner), small, "live color after cold black tint")
+        for (label, config) in [
+            ("black tint", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 0.1, tint: .zero)),
+            ("brightness ceiling", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 1, tint: SIMD3(1, 0.25, 0.5))),
+        ] {
+            autoreleasepool {
+                let owner = SceneBloomPostProcess(device: device)!
+                let initialBudget = budget.snapshot.residentBytes
+                let command = queue.makeCommandBuffer()!
+                let work = encode(small, bloom: owner, command: command, configuration: config)
+                command.commit()
+                let output = readback(work, command: command)
+                check(work.prepared && !work.encoded && output.completed && work.attachments.isEmpty,
+                      "cold \(label) reserves successfully with no encoded attachments")
+                check(output.output == small.bgra && budget.snapshot.residentBytes == initialBudget,
+                      "cold \(label) preserves BGRA and admits no intermediate leases")
+                confirm(draw(small, bloom: owner), small, "live color after cold \(label)")
+            }
         }
 
         let smallControl = fresh(small)

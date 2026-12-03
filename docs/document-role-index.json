@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "94c9195a3f433347dd4293f0aaa8284270c8573bcfe01f461cae3a879e696297",
+        "sourceSHA256": "1a44f9978639cbf7b362697843f10793dd6ee6c667b8e0435b85e5621086dfd9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对现役 Sprite 尺寸、资源准备和 Surface 发布的源码入口。",
-        "limitations": "导航对应当前实现，真实运行范围归执行卡。"
+        "scope": "复核 Scene Bloom 的预约、编码与终端回显源码入口。",
+        "limitations": "导航对应实现，实测范围由执行卡维护。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e8a27e6ec973162fb00f93f63256e88fcd52cc7581de49ac4de5bc1435099649",
+        "sourceSHA256": "ed8e0827e049fdaebc57e5b550650ba6008c4064365cdc413b111da4ff2dbb77",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通 Sprite Auto、共享源及在手颜色换绑。",
-        "limitations": "运行验证限定两部独立原作、同源反例和签名夹具。"
+        "scope": "复核普通 BGRA8 满阈值的零贡献及浮点域例外。",
+        "limitations": "M4 单内屏签名运行和原生 Metal 边界验证。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4d70c83957f5aa8488773cba9938cf67c7a0d1db5187e8429847a44351efa695",
+        "sourceSHA256": "e5efedaed6c03357112fa67c75d09fa0f16da94c1c5baae029f805106acabf87",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Sprite 尺寸事实、同源级别和资源升档所用的原帧事务。",
-        "limitations": "只对已能确定尺寸上界的 Sprite 做自动选级。"
+        "scope": "核查普通泛光阈值、实际源与快速浮点增益边界。",
+        "limitations": "保留浮点源与超界输入的实绘路径。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6be1b8f7518a626c29bbac89035713a4d5b3efce61dc8c7aeaf582bdb804b6fc",
+        "sourceSHA256": "9c1dabe721eab2f5d510f452af68e81acc7df04414ae252e6cf817eeae0f80d8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部原作的规格、终图、暂停热升和脚本退役。",
-        "limitations": "M4 单内屏签名 Debug，动态原作和固定预热变体各有证据边界。"
+        "scope": "核对两部原作的同帧终图、冷中间资源及作者滑杆往返。",
+        "limitations": "整机场时和功耗待实测。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7b7df62d304a82372c253403d14f14f90d05e4790c23ad423fe6ebb12f954b80",
+        "sourceSHA256": "0b69f56dc9bfaf94c039d9319b5b444f2f06bffa61b946c281252a85cc2d04a9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查 Sprite 冷态和热升资源经原 Scene 运行链实际发布。",
-        "limitations": "物理多屏与全量粒子尺寸算子未验证。"
+        "scope": "核查普通泛光按实际源的共同贡献判定。",
+        "limitations": "架构范围内保双目标暖复用和浮点链。"
       }
     },
     {
