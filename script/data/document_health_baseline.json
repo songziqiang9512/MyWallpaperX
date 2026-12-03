@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32024
+      "bytes": 32090
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42466
+      "bytes": 42634
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 242328
+      "bytes": 243509
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 227786
+      "bytes": 228483
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -737,38 +737,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "1e8956b25f4a30efd9ca71e968e0d06b90a8e08cffae8ba5b9513f4fafbbeea4",
-      "after": "7b404bcfdc3d815846a3be74be4f5170b76dd29513015b449df24f6380fd569e",
+      "before": "7b404bcfdc3d815846a3be74be4f5170b76dd29513015b449df24f6380fd569e",
+      "after": "fcdcbeecd3cc3faec23319ef147e64bcb3a6ab3760ee55d667540a045dff3b3b",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web",
-      "reason": "记录 Web 作者重载的当前文档种子与真实设置端点证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
+      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "1e62101a8e991fb86ec832c078568338712155be936d8ce3899a4a70a9927d41",
-      "after": "6aa6a2aacb0fa17b54e488b744a3c770acd009d37f7e9243b760d122d55bd5e6",
+      "before": "6aa6a2aacb0fa17b54e488b744a3c770acd009d37f7e9243b760d122d55bd5e6",
+      "after": "1420ae652cf978a984f646cd109c19ba4fddb3a25beebec5e516a75486df0025",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web",
-      "reason": "记录 Web 作者重载的当前文档种子与真实设置端点证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
+      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b61ca67c5d907fad1df4caac7a0ca02a238a260378b06456077046a1193a21d6",
-      "after": "ee401f1e7e419e653765ae24d83db069cf4c71d82319ec43f82199d2d12adf3f",
+      "before": "ee401f1e7e419e653765ae24d83db069cf4c71d82319ec43f82199d2d12adf3f",
+      "after": "fbd5f54cc7b10af671b174e9f0ee583be23497c1d48bd5848fee53e93523a3a7",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web",
-      "reason": "记录 Web 作者重载的当前文档种子与真实设置端点证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
+      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0ab7dbf0a3670e3337e24a2320fc5dac5a16c99bf7ed58cff643279cbc323b71",
-      "after": "1886904d4c2f998f2a51bd5187385e5f9f83d52d923029054b49361bfbe4a73c",
+      "before": "1886904d4c2f998f2a51bd5187385e5f9f83d52d923029054b49361bfbe4a73c",
+      "after": "803807b3aad33b97a06c6711a0b3e140645bea15d999a3a8fa97bdcdc129a2ae",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web",
-      "reason": "记录 Web 作者重载的当前文档种子与真实设置端点证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
+      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
     },
     {
       "section": "bodies",

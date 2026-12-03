@@ -52,8 +52,7 @@ nonisolated struct PixabayDownloadedAssetMetadata: Sendable {
     let displaySize: CGSize?
     let nominalFrameRateText: String?
 
-    static func load(from url: URL) async -> Self {
-        let asset = AVURLAsset(url: url)
+    static func load(from asset: AVURLAsset) async -> Self {
         let duration = await durationSeconds(for: asset)
         let track = try? await WallpaperVideoTrackDetails.load(from: asset, includesCodec: false)
         return Self(durationSeconds: duration, displaySize: track?.displaySize, nominalFrameRateText: track?.nominalFrameRateText)
@@ -100,6 +99,20 @@ nonisolated enum PixabayDownloadedFileIdentity {
         guard let file = try? observe(path: path) else { return "ol-downloaded-preview:\(path):missing" }
         return key(path: path, file: file)
     }
+
+    static func replacementRevision(at url: URL) throws -> String? {
+        let path = url.standardizedFileURL.path
+        var file = stat()
+        if lstat(path, &file) != 0 {
+            let code = errno
+            if code == ENOENT { return nil }
+            throw POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
+        }
+        guard file.st_mode & S_IFMT == S_IFREG, FileManager.default.isReadableFile(atPath: path) else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        return key(path: path, file: file)
+    }
 }
 
 nonisolated enum PixabayDownloadedContent {
@@ -134,7 +147,7 @@ nonisolated enum PixabayDownloadedContent {
             // Restoring read permission can preserve size/mtime even though the
             // unavailable prior publication never had its AV metadata read.
             if available, prior[id]?.thumbnailSourceKey != key || prior[id]?.isAvailable != true {
-                metadata = await PixabayDownloadedAssetMetadata.load(from: url)
+                metadata = await PixabayDownloadedAssetMetadata.load(from: AVURLAsset(url: url))
             }
             else { metadata = nil }
             try Task.checkCancellation()
@@ -142,15 +155,22 @@ nonisolated enum PixabayDownloadedContent {
                 throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "The file changed while its metadata was being read. Refresh and try again.")])
             }
             let reused = prior[id].flatMap { $0.thumbnailSourceKey == key ? $0 : nil }
-            let birth = file.st_birthtimespec
-            let creationDate = birth.tv_sec == 0 && birth.tv_nsec == 0 ? nil : date(from: birth)
-            entries.append(PixabayDownloadedEntry(id: id, localURL: url, fileSize: Int(file.st_size),
-                duration: metadata.map { $0.durationSeconds > 0 ? $0.durationSeconds : nil } ?? reused?.duration,
-                displaySize: metadata?.displaySize ?? reused?.displaySize,
-                nominalFrameRateText: metadata?.nominalFrameRateText ?? reused?.nominalFrameRateText, thumbnailSourceKey: key,
-                creationDate: creationDate, modificationDate: date(from: file.st_mtimespec), isAvailable: available))
+            entries.append(entry(id: id, url: url, file: file, key: key, metadata: metadata,
+                                 reusing: reused, available: available))
         }
         return entries
+    }
+
+    static func entry(id: Int, url: URL, file: stat, key: String,
+                      metadata: PixabayDownloadedAssetMetadata?, reusing prior: PixabayDownloadedEntry? = nil,
+                      available: Bool = true) -> PixabayDownloadedEntry {
+        let birth = file.st_birthtimespec
+        let creationDate = birth.tv_sec == 0 && birth.tv_nsec == 0 ? nil : date(from: birth)
+        return PixabayDownloadedEntry(id: id, localURL: url, fileSize: Int(file.st_size),
+            duration: metadata.map { $0.durationSeconds > 0 ? $0.durationSeconds : nil } ?? prior?.duration,
+            displaySize: metadata?.displaySize ?? prior?.displaySize,
+            nominalFrameRateText: metadata?.nominalFrameRateText ?? prior?.nominalFrameRateText, thumbnailSourceKey: key,
+            creationDate: creationDate, modificationDate: date(from: file.st_mtimespec), isAvailable: available)
     }
 
     private static func date(from time: timespec) -> Date {

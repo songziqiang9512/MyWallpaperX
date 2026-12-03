@@ -82,12 +82,13 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Self("source-
     var networkStarts = 0
     var completesFetch = false
     func resolveDownloadItem(id: Int) async throws -> PixabayVideoItem { throw CocoaError(.fileReadUnknown) }
-    func fetchAndMove(from url: URL, expectedBytes: Int64?, name: String, itemID: Int, attemptID: UUID) async throws -> URL {
+    func fetchAndMove(from url: URL, expectedBytes: Int64?, name: String, itemID: Int, attemptID: UUID,
+                      replacedRevision: String?, restoringMissing: Bool) async throws -> PixabayDownloadedEntry? {
         networkStarts += 1
         if completesFetch {
             let destination = Self.downloadDirectory.appendingPathComponent(name)
             try Data([7, 7]).write(to: destination)
-            return destination
+            return nil
         }
         throw CocoaError(.fileReadUnknown)
     }

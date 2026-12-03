@@ -10,6 +10,7 @@
 import Foundation
 import Combine
 import Darwin
+import AVFoundation
 
 // MARK: - API 响应解码（私有）
 
@@ -234,6 +235,10 @@ final class PixabayService: ObservableObject {
         var previewURL: URL?
         let createdAt: Date
     }
+    private enum DownloadReplacement {
+        case selected
+        case retry(String)
+    }
     private var downloadSlots: [Int: DownloadSlot] = [:]
     var activeDownloadCount: Int { downloadSlots.count }
     var downloadActivities: [DownloadActivity] {
@@ -255,8 +260,8 @@ final class PixabayService: ObservableObject {
     @Published var lastDownloadedItemID: Int? = nil
 
     /// 仅下载到本地，不触发播放
-    func download(item: PixabayVideoItem, tier: PixabayDownloadTier? = nil) {
-        startDownload(id: item.id, item: item, tierCode: tier?.rawValue)
+    func download(item: PixabayVideoItem, tier: PixabayDownloadTier? = nil, replacingLocal: Bool = false) {
+        startDownload(id: item.id, item: item, tierCode: tier?.rawValue, replacement: replacingLocal ? .selected : nil)
     }
 
     /// 设为壁纸：文件已在本地时立即播放（OL-05 直接用户意图）；未下载时
@@ -297,8 +302,8 @@ final class PixabayService: ObservableObject {
         return true
     }
 
-    func retryDownload(id: Int, tierCode: String? = nil) {
-        startDownload(id: id, item: nil, tierCode: tierCode)
+    func retryDownload(id: Int, tierCode: String? = nil, replacedRevision: String? = nil) {
+        startDownload(id: id, item: nil, tierCode: tierCode, replacement: replacedRevision.map(DownloadReplacement.retry))
     }
 
     func cancelDownload(id: Int, attemptID: UUID) {
@@ -306,13 +311,37 @@ final class PixabayService: ObservableObject {
         slot.task.cancel()
     }
 
-    private func startDownload(id: Int, item: PixabayVideoItem?, tierCode: String?) {
+    private func startDownload(id: Int, item: PixabayVideoItem?, tierCode: String?, replacement: DownloadReplacement?) {
         guard downloadSlots[id] == nil else { return }
         let restoration = prepareExplicitLibraryRestoration?(.init(provider: .pixabay, sourceID: String(id)))
-        if existingDownloadedURL(id: id) != nil {
+        let filename = "online_\(id).mp4"
+        let replacedRevision: String?
+        let restoringMissing: Bool
+        if let replacement {
+            let destination = Self.downloadDirectory.appendingPathComponent(filename)
+            do {
+                let current = try PixabayDownloadedFileIdentity.replacementRevision(at: destination)
+                switch replacement {
+                case .selected:
+                    guard let current, tierCode != nil else { throw CocoaError(.fileReadNoSuchFile) }
+                    replacedRevision = current
+                case let .retry(expected):
+                    guard (current == nil || current == expected), tierCode != nil else { throw CocoaError(.fileReadUnknown) }
+                    replacedRevision = expected
+                }
+                restoringMissing = current == nil
+            } catch {
+                downloadError = replacementSourceChanged().localizedDescription
+                refreshDownloadedContent()
+                return
+            }
+        } else if existingDownloadedURL(id: id) != nil {
             restoration?()
             refreshDownloadedContent()
             return
+        } else {
+            replacedRevision = nil
+            restoringMissing = false
         }
         let attempt = UUID()
         let title = item?.displayTitle ?? "Pixabay #\(id)"
@@ -327,13 +356,14 @@ final class PixabayService: ObservableObject {
                 if let terminal {
                     downloadTerminals.send(.init(id: .init(reference: .init(provider: .pixabay, sourceID: String(id)),
                         attemptID: attempt.uuidString), title: terminalTitle, outcome: terminal,
-                        recordedAt: Date(), failureMessage: failure, pixabayTier: tierCode))
+                        recordedAt: Date(), failureMessage: failure, pixabayTier: tierCode,
+                        pixabayReplacedRevision: replacedRevision))
                 }
                 downloadTasksDidChange.send()
             }
             do {
                 try Task.checkCancellation()
-                if existingDownloadedURL(id: id) != nil { restoration?(); return }
+                if replacedRevision == nil, existingDownloadedURL(id: id) != nil { restoration?(); return }
                 let resolved: PixabayVideoItem
                 if let item { resolved = item }
                 else { resolved = try await resolveDownloadItem(id: id) }
@@ -353,15 +383,20 @@ final class PixabayService: ObservableObject {
                 downloadSlots[id]?.previewURL = resolved.previewThumbnailURL
                 downloadSlots[id]?.phase = .transferring
                 downloadTasksDidChange.send()
-                _ = try await fetchAndMove(
+                let replacement = try await fetchAndMove(
                     from: source.url,
                     expectedBytes: source.expectedBytes,
-                    name: "online_\(id).mp4",
-                    itemID: id, attemptID: attempt
+                    name: filename, itemID: id, attemptID: attempt,
+                    replacedRevision: replacedRevision, restoringMissing: restoringMissing
                 )
                 // rename is the publication point. A later cancel cannot
                 // turn these committed bytes into a cancelled history row.
                 terminal = .completed
+                if let replacement {
+                    var entries = downloadedContent.entries.filter { $0.id != id }
+                    entries.append(replacement)
+                    publishDownloadedContent(entries.sorted { $0.id < $1.id })
+                }
                 restoration?()
                 refreshDownloadedContent()
                 lastDownloadedItemID = id
@@ -405,7 +440,12 @@ final class PixabayService: ObservableObject {
         NSError(domain: "PixabayDownload", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
     }
 
-    private func fetchAndMove(from url: URL, expectedBytes: Int64?, name: String, itemID: Int, attemptID: UUID) async throws -> URL {
+    private func replacementSourceChanged() -> NSError {
+        downloadFailure(String(localized: "The downloaded video changed. Check the file and try again."))
+    }
+
+    private func fetchAndMove(from url: URL, expectedBytes: Int64?, name: String, itemID: Int, attemptID: UUID,
+                              replacedRevision: String? = nil, restoringMissing: Bool = false) async throws -> PixabayDownloadedEntry? {
         if let expectedBytes, expectedBytes > 0 {
             downloadProgressByID[itemID] = max(downloadProgressByID[itemID] ?? 0, 0.01)
         }
@@ -415,17 +455,40 @@ final class PixabayService: ObservableObject {
             at: directory,
             withIntermediateDirectories: true
         )
-        let staging = directory.appendingPathComponent(".online-\(UUID().uuidString).pending")
+        let staging = directory.appendingPathComponent(".online-\(UUID().uuidString).pending.mp4")
         defer { try? FileManager.default.removeItem(at: staging) }
         let tmp = try await downloadFile(from: url, itemID: itemID, attemptID: attemptID,
                                          expectedBytes: expectedBytes, stagingURL: staging)
-        try Task.checkCancellation()
+        let replacement: PixabayDownloadedEntry?
+        if replacedRevision != nil {
+            let asset = AVURLAsset(url: tmp)
+            let metadata: PixabayDownloadedAssetMetadata? = if (try? await asset.load(.isPlayable)) == true {
+                await PixabayDownloadedAssetMetadata.load(from: asset)
+            } else {
+                nil
+            }
+            try Task.checkCancellation()
+            guard let metadata, metadata.displaySize != nil else {
+                throw downloadFailure(String(localized: "The selected file cannot be played as a video."))
+            }
+            let file = try PixabayDownloadedFileIdentity.observe(path: tmp.path)
+            let key = PixabayDownloadedFileIdentity.key(path: dest.standardizedFileURL.path, file: file)
+            replacement = PixabayDownloadedContent.entry(id: itemID, url: dest, file: file, key: key, metadata: metadata)
+        } else {
+            replacement = nil
+        }
         downloadSlots[itemID]?.phase = .saving
         downloadTasksDidChange.send()
-        guard rename(tmp.path, dest.path) == 0 else {
+        try Task.checkCancellation()
+        if let replacedRevision, !restoringMissing,
+           (try? PixabayDownloadedFileIdentity.replacementRevision(at: dest)) != replacedRevision {
+            throw replacementSourceChanged()
+        }
+        let status = restoringMissing ? renamex_np(tmp.path, dest.path, UInt32(RENAME_EXCL)) : rename(tmp.path, dest.path)
+        guard status == 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        return dest
+        return replacement
     }
 
     private func downloadFile(from url: URL, itemID: Int, attemptID: UUID, expectedBytes: Int64?, stagingURL: URL) async throws -> URL {

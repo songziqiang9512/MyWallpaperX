@@ -513,7 +513,7 @@ Pixabay 以空 URL 和零字节表示缺失 Large。浏览卡、远程详情和�
 
 原生详情在空或畸形 Large 反例显示 Medium 的 1280×720／30.0 MB，接受默认项发出 Medium，取消和选择 Small 仍通过。缺字节或缺尺寸只影响各自一项，已发布轨道未知时保持空。挂载中的真实 AppKit 浏览卡同条目换版后显示 `5.00MB  1m25s  1728×1080`，无障碍读数相同。修正原浏览卡门误将临时目录传给 LaunchServices 的入口，现运行实际夹具 App。
 
-实际 URLSession 在可控 HTTP 门只取选定 Medium，落盘 3239 字节逐字节相同，低档与重试邻例通过。公开作品 125 的 Medium 由 CDN 实收 3562083 字节，现役 AVFoundation 与 ffprobe 同为 1280×720、H.264、25 FPS。把该作品的 Medium 和 Small 规格放入官方空 Large 形态验证回退，真实条目自身的 Large 可用。原生、HTTP 与 Debug 收据归 `.artifacts/wallpaper-quality-pixabay-default`。 [Pixabay 公开示例](https://pixabay.com/api/docs/#api_search_videos)
+实际 URLSession 在可控 HTTP 门只取选定 Medium，落盘 3239 字节逐字节相同，低档与重试邻例通过。公开作品 125 的 Medium 由 CDN 实收 3562083 字节，现役 AVFoundation 与 ffprobe 同为 1280×720、H.264、25 FPS。把该作品的 Medium 和 Small 规格放入官方空 Large 形态验证回退，真实条目自身的 Large 可用。原生、HTTP 与 Debug 收据归 `.artifacts/wallpaper-quality-pixabay-default`。 [Pixabay 公开示例](https://pixabay.com/api/docs/#api_search_videos) <a id="pixabay-replace-downloaded-quality-result"></a> **已下载作品换规格。** 在原生选档菜单确认替换后沿原下载发布。公开作品 125 的两个 CDN 响应为 6,615,235／3,562,083 B，实际 H.264 1080p25／720p25，低档文件少约 46.2%。本机真实 Video daemon 在同一文件路径分别做大→中和中→大，换入后旧请求各继续解码原规格并跨两次循环。每次正式准备下一请求，实际可见层接管新规格。证据限该作品、当前 M4、源文件量和实际解码尺寸。收据归 `.artifacts/wallpaper-quality-pixabay-replace-20261203`。 [设计](wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality)
 
 ### Video 原片规格的实施片
 

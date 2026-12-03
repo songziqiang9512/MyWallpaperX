@@ -57,6 +57,7 @@ nonisolated final class TransferProbe: @unchecked Sendable {
 nonisolated final class FixedIDProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var base = ""
     nonisolated(unsafe) static var smallBytes = 0
+    nonisolated(unsafe) static var invalidSmallRetry = false
     private static let lock = NSLock()
     nonisolated(unsafe) private static var IDs: [String] = []
     static var requestedIDs: [String] { lock.lock(); defer { lock.unlock() }; return IDs }
@@ -69,7 +70,8 @@ nonisolated final class FixedIDProtocol: URLProtocol, @unchecked Sendable {
         let file: [String: Any] = ["url": Self.base + largePath, "width": 640, "height": 360, "size": 524288, "thumbnail": ""]
         var videos = ["large": file]
         if id == "51" {
-            videos["small"] = ["url": Self.base + "/quality-small-refreshed", "width": 160, "height": 90,
+            let smallPath = Self.invalidSmallRetry ? "/known" : "/quality-small-refreshed"
+            videos["small"] = ["url": Self.base + smallPath, "width": 160, "height": 90,
                                "size": Self.smallBytes, "thumbnail": ""]
         }
         let body: [String: Any] = ["totalHits": 1, "hits": [["id": Int(id)!, "pageURL": "", "tags": "fixed id", "duration": 1, "user": "fixture", "videos": videos]]]
@@ -92,8 +94,7 @@ nonisolated final class FixedIDProtocol: URLProtocol, @unchecked Sendable {
 extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.Name("owned-online-play") }
 
 @MainActor final class PixabayService {
-    struct DownloadedEntry { let id: Int; let localURL: URL; var isAvailable = true }
-    struct DownloadedContent { var entries: [DownloadedEntry] = [] }
+    struct DownloadedContent { var entries: [PixabayDownloadedEntry] = [] }
     static var playRequests: [URL] = []
     @Published var downloadingIDs = Set<Int>()
     @Published var downloadProgressByID: [Int: Double] = [:]
@@ -127,17 +128,18 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
     func refreshDownloadedContent() {
         let files = (try? FileManager.default.contentsOfDirectory(at: Self.downloadDirectory,
             includingPropertiesForKeys: [.isRegularFileKey])) ?? []
-        let entries: [DownloadedEntry] = files.compactMap { url in
+        let entries: [PixabayDownloadedEntry] = files.compactMap { url in
             let name = url.deletingPathExtension().lastPathComponent
             guard url.pathExtension == "mp4", name.hasPrefix("online_"),
                   let id = Int(name.dropFirst("online_".count)),
                   (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
-            return .init(id: id, localURL: url)
+            return downloadedContent.entries.first { $0.id == id }
+                ?? .init(id: id, localURL: url, fileSize: 0)
         }
         publishDownloadedContent(entries)
     }
 
-    func publishDownloadedContent(_ entries: [DownloadedEntry]) {
+    func publishDownloadedContent(_ entries: [PixabayDownloadedEntry]) {
         downloadedContent.entries = entries
         downloadedIDs = Set(entries.filter(\.isAvailable).map(\.id))
     }
@@ -148,7 +150,8 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
         downloadSlots[itemID] = DownloadSlot(attemptID: attempt, task: task, title: name,
             phase: .transferring, previewURL: nil, createdAt: Date())
         defer { downloadSlots.removeValue(forKey: itemID) }
-        return try await fetchAndMove(from: url, expectedBytes: expectedBytes, name: name, itemID: itemID, attemptID: attempt)
+        _ = try await fetchAndMove(from: url, expectedBytes: expectedBytes, name: name, itemID: itemID, attemptID: attempt)
+        return Self.downloadDirectory.appendingPathComponent(name)
     }
     // SERVICE_METHODS
 }
@@ -409,6 +412,76 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
             && !FileManager.default.fileExists(atPath: destination.appendingPathComponent("online_52.mp4").path))
         precondition(FixedIDProtocol.requestedIDs == ["40", "51", "52"])
 
+        let smallRevision = PixabayDownloadedFileIdentity.key(for: selectedURL)
+        let largeReplacement = item(51, path: "/quality-replace-large", size: largeBytes.count)
+        service.download(item: largeReplacement, tier: .large, replacingLocal: true)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let replacedLarge = try Data(contentsOf: selectedURL)
+        let publication = service.downloadedContent.entries.first { $0.id == 51 }
+        precondition(replacedLarge == largeBytes && terminals.last?.outcome == .completed
+            && terminals.last?.pixabayReplacedRevision == smallRevision && terminals.last?.pixabayTier == "large")
+        precondition(publication?.displaySize == CGSize(width: 320, height: 180) && publication?.fileSize == largeBytes.count
+            && publication?.thumbnailSourceKey == PixabayDownloadedFileIdentity.key(for: selectedURL))
+        precondition(PixabayService.playRequests.count == 1, "replacing a downloaded file must not acquire playback")
+
+        let conflict = item(51, path: "/quality-replace-conflict", size: smallBytes.count)
+        service.download(item: conflict, tier: .large, replacingLocal: true)
+        try largeBytes.write(to: selectedURL, options: .atomic)
+        let newerRevision = PixabayDownloadedFileIdentity.key(for: selectedURL)
+        try await until { service.downloadActivity(for: 51) == nil }
+        precondition(terminals.last?.outcome == .failed
+            && PixabayDownloadedFileIdentity.key(for: selectedURL) == newerRevision,
+            "a pending replacement must not overwrite a newer revision")
+
+        let invalidVideo = PixabayVideoFile(url: base + "/known", width: 160, height: 90, size: 524_288, thumbnail: "")
+        let unusable = PixabayVideoItem(id: 51, pageURL: "", tags: "Invalid replacement", duration: 2, user: "",
+            videos: .init(large: large, medium: nil, small: invalidVideo, tiny: nil))
+        service.download(item: unusable, tier: .small, replacingLocal: true)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let failedReplacement = terminals.last!
+        let protectedBytes = try Data(contentsOf: selectedURL)
+        precondition(failedReplacement.outcome == .failed && failedReplacement.pixabayReplacedRevision == newerRevision
+            && protectedBytes == largeBytes && PixabayDownloadedFileIdentity.key(for: selectedURL) == newerRevision)
+        service.retryDownload(id: 51, tierCode: failedReplacement.pixabayTier, replacedRevision: failedReplacement.pixabayReplacedRevision)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let completedReplacement = terminals.last!
+        let replacedSmall = try Data(contentsOf: selectedURL)
+        precondition(completedReplacement.outcome == .completed && completedReplacement.pixabayReplacedRevision == newerRevision
+            && replacedSmall == smallBytes && service.downloadedContent.entries.first { $0.id == 51 }?.fileSize == smallBytes.count)
+        service.retryDownload(id: 51, tierCode: failedReplacement.pixabayTier, replacedRevision: failedReplacement.pixabayReplacedRevision)
+        precondition(service.downloadActivity(for: 51) == nil && terminals.last?.id == completedReplacement.id,
+            "a historical replacement must not change a later local revision")
+
+        try FileManager.default.removeItem(at: selectedURL)
+        service.retryDownload(id: 51, tierCode: completedReplacement.pixabayTier, replacedRevision: completedReplacement.pixabayReplacedRevision)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let downloadedAgain = try Data(contentsOf: selectedURL)
+        precondition(downloadedAgain == smallBytes && terminals.last?.outcome == .completed
+            && terminals.last?.pixabayReplacedRevision == completedReplacement.pixabayReplacedRevision,
+            "missing source retry must download the exact original tier")
+
+        let remove = PixabayVideoFile(url: base + "/quality-replace-removed", width: 320, height: 180,
+            size: largeBytes.count, thumbnail: "")
+        let removedChoice = PixabayVideoItem(id: 51, pageURL: "", tags: "Removed replacement", duration: 2, user: "",
+            videos: .init(large: large, medium: nil, small: remove, tiny: nil))
+        service.download(item: removedChoice, tier: .small, replacingLocal: true)
+        try FileManager.default.removeItem(at: selectedURL)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let removedReplacement = terminals.last!
+        precondition(removedReplacement.outcome == .failed && removedReplacement.pixabayReplacedRevision != nil
+            && !FileManager.default.fileExists(atPath: selectedURL.path), "an in-flight replacement must not resurrect a removed file")
+        FixedIDProtocol.invalidSmallRetry = true
+        service.retryDownload(id: 51, tierCode: removedReplacement.pixabayTier, replacedRevision: removedReplacement.pixabayReplacedRevision)
+        try await until { service.downloadActivity(for: 51) == nil }
+        precondition(terminals.last?.outcome == .failed
+            && !FileManager.default.fileExists(atPath: selectedURL.path),
+            "a missing-file replacement retry still has to validate the staged video")
+        FixedIDProtocol.invalidSmallRetry = false
+        service.retryDownload(id: 51, tierCode: removedReplacement.pixabayTier, replacedRevision: removedReplacement.pixabayReplacedRevision)
+        try await until { service.downloadActivity(for: 51) == nil }
+        let recoveredSmall = try Data(contentsOf: selectedURL)
+        precondition(recoveredSmall == smallBytes && terminals.last?.outcome == .completed)
+
         let defaultChoice = PixabayVideoItem(id: 53, pageURL: "", tags: "Default quality", duration: 2, user: "", videos: options)
         service.download(item: defaultChoice)
         try await until { service.downloadActivity(for: 53) == nil }
@@ -436,7 +509,7 @@ extension Notification.Name { static let pixabayVideoReadyToPlay = Notification.
         }
         precondition(TransferProbe.shared.snapshot.count >= 5)
         let leftovers = try FileManager.default.contentsOfDirectory(at: destination, includingPropertiesForKeys: nil)
-            .filter { $0.lastPathComponent.hasPrefix(".online-") && $0.pathExtension == "pending" }
+            .filter { $0.lastPathComponent.hasPrefix(".online-") && $0.lastPathComponent.hasSuffix(".pending.mp4") }
         precondition(leftovers.isEmpty, "owned transfer files leaked on failure/cancellation")
         print("online-download-transfer-pass")
     }

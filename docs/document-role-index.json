@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e309e577f2515a31bce3a868d49bbb8cca0742fa371445f3036be80a96be8000",
+        "sourceSHA256": "2948c540200f1522a4868ffadd0126e4e103c7d88dc1c063254b6b5be00e94f2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 主文档重载由现有导航准入与宿主准备承接。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "核对原规格选择、文件发布与历史重试入口。",
+        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9ef53d395736eb9ca6c023d1838cf2a23dd79fd3b21bfa2db2ea353ea50d38d6",
+        "sourceSHA256": "5bef8f993d9058d1a5cee1e5897199964be68bfc4e017b0215dde2f369f6afa9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对新文档已生效建议、暂停种子与恢复顺序。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "核对同一库项的下载版本、换入与下一次播放合同。",
+        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "db89c97ce0a5c2f508a87d5656ebf026bbb8e7778f4b68ef9835454529ce6ae9",
+        "sourceSHA256": "8fce68fff72d3d2472c8aa3dd58a9f500e19b8f35f42d19bb49aded38156aac2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作者重载、宿主恢复及文档种子职责。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "核对已下来源换档的实轨验证、文件版本和恢复边界。",
+        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "067f0ce370c9898b4bee2f21dc1283d5031b5ec46ee482cb736f12a144816974",
+        "sourceSHA256": "6d8c871f68b33e203f14ad9644e9a214f2bf88de83f28ec4675291fc5420bad0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生设置端点、作者窗口与晚握手像素回归。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "核对独立原片两档的真实字节和原 Video daemon 正反向切档。",
+        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
       }
     },
     {

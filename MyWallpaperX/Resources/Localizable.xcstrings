@@ -6815,6 +6815,40 @@
         }
       }
     },
+    "Change Download Quality": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Download Quality"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改下载规格"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить качество загрузки"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloadqualität ändern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier la qualité du téléchargement"
+          }
+        }
+      }
+    },
     "Check Now": {
       "localizations": {
         "en": {
@@ -33963,6 +33997,40 @@
         }
       }
     },
+    "Replace Download": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace Download"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换下载"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменить загруженное видео"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download ersetzen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplacer le téléchargement"
+          }
+        }
+      }
+    },
     "Reset": {
       "localizations": {
         "en": {
@@ -42767,6 +42835,74 @@
         }
       }
     },
+    "The downloaded video changed. Check the file and try again.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The downloaded video changed. Check the file and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下载的视频发生变化。请检查文件后重试。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загруженное видео изменилось. Проверьте файл и повторите попытку."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das heruntergeladene Video wurde geändert. Prüfe die Datei und versuche es erneut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vidéo téléchargée a changé. Vérifiez le fichier et réessayez."
+          }
+        }
+      }
+    },
+    "The selected file cannot be played as a video.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected file cannot be played as a video."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选文件无法作为视频播放。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранный файл не воспроизводится как видео."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die ausgewählte Datei kann nicht als Video abgespielt werden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fichier sélectionné ne peut pas être lu en tant que vidéo."
+          }
+        }
+      }
+    },
     "The selected video quality is no longer available. Choose another quality in Pixabay.": {
       "localizations": {
         "en": {
@@ -48269,6 +48405,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "La vidéo sélectionnée n’est pas un fichier lisible ; l’économiseur d’écran précédent est conservé."
+          }
+        }
+      }
+    },
+    "The selected video will replace the current download.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The selected video will replace the current download."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选片源将替换当前已下载的视频。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбранное видео заменит текущую загрузку."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ausgewählte Video ersetzt den aktuellen Download."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La vidéo sélectionnée remplacera le téléchargement actuel."
           }
         }
       }
