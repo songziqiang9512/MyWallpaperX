@@ -40,23 +40,14 @@ nonisolated extension SteamWorkshopDownloadRecord {
 
 
     var isDependencyBackedWeb: Bool {
-        contentType == .web && dependencyItemID != nil
+        guard contentType == .web, dependencyItemID != nil else { return false }
+        if case .missing = dependencyStatus { return entryHTMLURL == nil }
+        return true
     }
 
-    var isStandaloneWebPlayable: Bool {
-        status == .ready && webEntryURL != nil && dependencyItemID == nil
-    }
-
-    var hasPlayableDependencyWebHost: Bool {
-        if case .available = dependencyStatus {
-            return true
-        }
-        return false
-    }
-
-    var isWebPlayableOrLaunchable: Bool {
-        isPlayable
-            || isStandaloneWebPlayable
-            || (isDependencyBackedWeb && hasPlayableDependencyWebHost && webEntryURL != nil)
+    var requiredWebDependencyID: String? {
+        guard contentType == .web, entryHTMLURL == nil,
+              case let .missing(id) = dependencyStatus else { return nil }
+        return id
     }
 }

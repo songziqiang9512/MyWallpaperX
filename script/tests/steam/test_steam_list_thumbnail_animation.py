@@ -47,6 +47,7 @@ SOURCES = [
     CORE / "SteamWorkshopPreviewRequestCoordinator.swift",
     ROOT / "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
     CORE / "SteamWorkshopModels.swift",
+    ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
     CORE / "SteamWorkshopDownloadProgress.swift",
     CORE / "SteamWorkshopDownloadThumbnailPipeline.swift",

@@ -76,6 +76,8 @@ class SteamDetailLayoutTests(unittest.TestCase):
             validation = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift')
             fragments += [declaration(validation, prefix) for prefix in [
                 'nonisolated enum SteamWorkshopWebDependencyStatus']]
+            web_record = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift')
+            fragments.append('extension SteamWorkshopDownloadRecord {\n' + declaration(web_record, '    var requiredWebDependencyID:') + '\n}')
             fragments.append(declaration(read(core / 'SteamWorkshopPreviewImageSupport.swift'),
                 'nonisolated func steamWorkshopLocalPreviewCacheKey('))
             fragments.append(declaration(read(ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift'), 'enum WallpaperCardProgressPalette'))

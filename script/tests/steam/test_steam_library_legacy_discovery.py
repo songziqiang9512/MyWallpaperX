@@ -75,6 +75,7 @@ CHECKS = {
     'emptyDirectoryStaysAbsent', 'projectGhostStaysAbsent', 'metadataGhostStaysAbsent',
     'directoryNamedPackageStaysAbsent', 'malformedProjectStillFindsActualHTML',
     'preferredVideoOutranksLargerAlternative', 'missingPreferredFallsBackToCurrentIndex',
+    'declaredVideoKeepsActualVideoBesideMissingWebDependency',
     'dependencyShellKeepsHostAndStatus', 'missingDependencyKeepsLocalShell',
     'dependencyCycleStopsWithoutInventingEntry', 'managedSnapshotReturnsBeforeLegacyProbe',
     'removedManagedSnapshotDoesNotReviveAlias', 'managedWithoutCommitDoesNotReviveAlias',

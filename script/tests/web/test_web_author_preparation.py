@@ -46,9 +46,7 @@ nonisolated struct SteamWorkshopDownloadRecord: Sendable {
     var dependencyStatus: DependencyStatus = .none
     var contentType: ContentType = .web
     var status: RecordStatus = .ready
-    var isWebPlayableOrLaunchable: Bool { entryURL != nil }
     var videoURL: URL? { exportedVideoURL ?? sourceVideoURL }
-    var isDependencyBackedWeb: Bool = false
     var dependencyItemID: String? { if let explicitDependencyID { return explicitDependencyID }; if case let .available(id) = dependencyStatus { return id }; return nil }
     var webEntryURL: URL? { entryURL }
     var webHostRootURL: URL? { hostRoot ?? folderURL }
@@ -200,7 +198,7 @@ CHECKS = r'''
         // Dependency-host definitions and shell presets remain distinct.
         try write(#"{"file":"index.html","general":{"properties":{"hostValue":{"type":"textinput","value":"host"}}}}"#, "project.json", host)
         try write("<html>host</html>", "index.html", host)
-        var shell = record; shell.isDependencyBackedWeb = true; shell.dependencyStatus = .available("host-id")
+        var shell = record; shell.dependencyStatus = .available("host-id")
         shell.dependencyHostFolderURL = host; shell.entryURL = host.appendingPathComponent("index.html"); shell.hostRoot = host
         let pinned = await service.prepareWebPlaybackContext(for: shell)!
         check(pinned.descriptor.propertyDefinitions.map(\.key) == ["hostValue"] && pinned.descriptor.presetOverrideMap["speed"] == .number(7), "host definitions plus shell preset")
@@ -208,6 +206,19 @@ CHECKS = r'''
         check(service.webPropertyDefinitionSource(for: shell)?.folderURL == host && service.builds.isEmpty, "pinned source does not rescan installed libraries")
         service.removingDownloadIDs = ["host-id"]
         check(service.admitWebAuthorPreparation(for: shell) == nil, "deleting host cannot admit a new reader")
+        var ownWithoutHost = record
+        ownWithoutHost.explicitDependencyID = "host-id"
+        ownWithoutHost.dependencyStatus = .missing("host-id")
+        check(service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredWebDependencyID == nil,
+            "declared missing dependency leaves an own entry playable")
+        let ownPreparation = await service.prepareWebPlaybackContext(for: ownWithoutHost)
+        check(ownPreparation?.context.effectiveEntryURL == ownWithoutHost.entryURL
+            && ownPreparation?.descriptor.propertySource == .ownProject
+            && ownPreparation?.descriptor.sourceKind == .ownProject,
+            "a deletion unrelated to the own entry cannot revoke its prepared projection")
+        ownWithoutHost.entryURL = nil
+        check(!service.canLaunchDownloadRecord(ownWithoutHost) && ownWithoutHost.requiredWebDependencyID == "host-id",
+            "a shell with no entry remains dependent on the missing host")
         service.removingDownloadIDs = []
 
         // Language identity participates in both the parsed input and cache key.
@@ -413,13 +424,16 @@ def harness_source() -> str:
     pieces += [source_block(validation, 'nonisolated enum SteamWorkshopWebSampleStructure'), source_block(grant, 'nonisolated struct WebWallpaperResourceGrant')]
     reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
     front = (WEB / 'SteamWorkshopService+WebValidation.swift').read_text()
+    record = (WEB / 'SteamWorkshopDownloadRecord+Web.swift').read_text()
     access = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
+    pieces += ['nonisolated extension SteamWorkshopDownloadRecord {\n' + '\n'.join(
+        method(record, name) for name in ('var requiredWebDependencyID:', 'var isDependencyBackedWeb:')) + '\n}']
     pieces += ['extension SteamWorkshopService {\n' + method(front, 'func webLaunchEntryIsValid(') + '\n' + method(access, 'func canLaunchDownloadRecord(') + '\n' + method(access, 'func cachedCanLaunchDownloadRecord(') + '\n}']
     visible_options = method(props, 'nonisolated func visibleWebPropertyOptions(')
     assert visible_options.count('        definition.options.filter') == 1
     visible_options = visible_options.replace('        definition.options.filter',
         '        trace.options(definition.key)\n        return definition.options.filter', 1)
-    pieces += ['extension SteamWorkshopService {\n' + method(reclamation, 'func libraryVersionLifetime(recordID:') + '\n' + method(reclamation, 'func libraryVersionLifetime(for record:') + '\n' + visible_options + '\n' + method(props, 'nonisolated func shouldDisplayWebProperty(') + '\n' + '\n'.join(method(risk, name) for name in ('nonisolated static func resolvedWebStructuralRiskFlags(', 'nonisolated static func webHasKnownSafariIncompatibility(', 'nonisolated func resolvedWebStaticContentRiskFlags(')) + '\n}']
+    pieces += ['extension SteamWorkshopService {\n' + method(reclamation, 'func libraryVersionLifetime(recordID:') + '\n' + visible_options + '\n' + method(props, 'nonisolated func shouldDisplayWebProperty(') + '\n' + '\n'.join(method(risk, name) for name in ('nonisolated static func resolvedWebStructuralRiskFlags(', 'nonisolated static func webHasKnownSafariIncompatibility(', 'nonisolated func resolvedWebStaticContentRiskFlags(')) + '\n}']
     for name in FILES:
         text = (WEB / name).read_text()
         if name == 'SteamWorkshopService+WebAuthorInput.swift':

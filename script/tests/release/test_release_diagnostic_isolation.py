@@ -778,7 +778,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
             var id = "wallpaper"
             var dependencyStatus = Dependency.none
             var dependencyItemID: String?
-            var webEntryURL: URL?
+            var entryHTMLURL: URL?
             var folderURL: URL
         }
         final class SteamWorkshopService {
@@ -788,7 +788,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 let folder = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
                 let entry = folder.appendingPathComponent("index.html")
                 try Data("<html></html>".utf8).write(to: entry)
-                var record = SteamWorkshopDownloadRecord(webEntryURL: entry, folderURL: folder)
+                var record = SteamWorkshopDownloadRecord(entryHTMLURL: entry, folderURL: folder)
                 let service = SteamWorkshopService()
                 precondition(service.webLaunchEntryIsValid(for: record))
                 precondition(service.webLaunchEntryIsValid(for: record))
@@ -798,11 +798,11 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 precondition(service.webLaunchEntryIsValid(for: record), "readable selected entry rejected by unrelated declaration")
                 record.dependencyItemID = "host"; record.dependencyStatus = .missing("host")
                 precondition(service.webLaunchEntryIsValid(for: record), "readable selected entry rejected by dependency metadata")
-                record.webEntryURL = nil
+                record.entryHTMLURL = nil
                 precondition(!service.webLaunchEntryIsValid(for: record), "dependency metadata invented a missing selected entry")
-                record.webEntryURL = folder
+                record.entryHTMLURL = folder
                 precondition(!service.webLaunchEntryIsValid(for: record), "directory admitted as entry")
-                record.webEntryURL = entry; try FileManager.default.removeItem(at: entry)
+                record.entryHTMLURL = entry; try FileManager.default.removeItem(at: entry)
                 precondition(!service.webLaunchEntryIsValid(for: record), "deleted file admitted")
                 try Data("<html>restored</html>".utf8).write(to: entry)
                 precondition(service.webLaunchEntryIsValid(for: record), "restored selected entry retained a stale refusal")

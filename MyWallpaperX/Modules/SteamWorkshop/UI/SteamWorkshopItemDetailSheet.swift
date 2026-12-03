@@ -424,13 +424,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             stack.addArrangedSubview(notice(icon: "arrow.triangle.2.circlepath", text: String(localized: "Completing details for this item…")))
         }
 
-        if let record = latestDownloadRecord, record.contentType != .scene,
-           case let .missing(itemID) = record.dependencyStatus {
+        if let itemID = latestDownloadRecord?.requiredWebDependencyID {
             stack.addArrangedSubview(notice(
                 icon: "shippingbox",
-                text: record.isDependencyBackedWeb
-                    ? String(localized: "This is a dependent Web preset shell. Its base dependency host \(itemID) is missing, so it can’t play right now.")
-                    : String(localized: "The current WEB project declares the dependency \(itemID), which isn’t satisfied locally yet.")
+                text: String(localized: "This is a dependent Web preset shell. Its base dependency host \(itemID) is missing, so it can’t play right now.")
             ))
         }
 
@@ -581,8 +578,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             button.isEnabled = false
             return button
         }
-        if let record, record.contentType != .scene,
-           case let .missing(itemID) = record.dependencyStatus {
+        if let itemID = record?.requiredWebDependencyID {
             if service.isDownloading(itemID: itemID) || service.isQueuedForDownload(itemID: itemID) {
                 return footerButton(
                     title: String(localized: "Cancel Dependency Download"),
@@ -654,9 +650,9 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     }
 
     @objc private func cancelRequiredDependencyDownload() {
-        guard service.hasCompletedInstalledLibraryLoad else { return }
         guard let record = latestDownloadRecord ?? downloadRecord,
-              case let .missing(itemID) = record.dependencyStatus else {
+              record.isStartupSnapshot != true || service.hasCompletedInstalledLibraryLoad,
+              let itemID = record.requiredWebDependencyID else {
             return
         }
         service.cancelDownload(itemID: itemID)

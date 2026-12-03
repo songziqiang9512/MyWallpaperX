@@ -113,6 +113,9 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             try json("library/Web/preferred-video/project.json", ["type": "video", "file": "clips/wanted.mov"])
             try text("library/Web/preferred-video/clips/wanted.mov", "picked")
             try text("library/Web/preferred-video/big.mp4", String(repeating: "b", count: 100))
+            try json("library/Web/video-with-dependency/project.json", ["type": "video", "file": "clip.mp4",
+                "dependency": "49999", "general": ["properties": ["volume": ["type": "slider", "value": 40]]]])
+            try text("library/Web/video-with-dependency/clip.mp4", "owned video path")
             try json("library/Web/missing-preferred/project.json", ["type": "web", "file": "missing.htm"])
             try text("library/Web/missing-preferred/index.html", "<html>current fallback</html>")
             try json("library/Web/\(hostID)/project.json", ["type": "web", "file": "index.html"])
@@ -333,6 +336,9 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         checks["malformedProjectStillFindsActualHTML"] = try build("malformed-project")?.contentType == .web
         let video = try build("preferred-video")
         checks["preferredVideoOutranksLargerAlternative"] = samePath(video?.sourceVideoURL, directory("preferred-video").appendingPathComponent("clips/wanted.mov"))
+        let videoWithDependency = try build("video-with-dependency")
+        checks["declaredVideoKeepsActualVideoBesideMissingWebDependency"] = videoWithDependency?.contentType == .video
+            && samePath(videoWithDependency?.videoURL, directory("video-with-dependency").appendingPathComponent("clip.mp4"))
         let missingPreferred = try build("missing-preferred")
         checks["missingPreferredFallsBackToCurrentIndex"] = samePath(missingPreferred?.entryHTMLURL, directory("missing-preferred").appendingPathComponent("index.html"))
         let shell = try build("shell")

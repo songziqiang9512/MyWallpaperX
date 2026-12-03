@@ -600,6 +600,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             return { [weak self] in self?.onDownload(item) }
         }
         if let record = service.downloadRecord(for: id) {
+            if record.requiredWebDependencyID != nil { return { [weak self] in self?.onOpen(item) } }
             if let organization { return organization.canPlay ? organization.onPrimary : nil }
             return { [weak self] in self?.onSetAsWallpaper(record) }
         }

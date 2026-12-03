@@ -32,7 +32,7 @@ class SteamKeyboardNavigationTests(unittest.TestCase):
 import AppKit
 
 struct SteamWorkshopBrowserItem { let id: String }
-struct SteamWorkshopDownloadRecord { let id: String }
+struct SteamWorkshopDownloadRecord { let id: String; var requiredWebDependencyID: String? = nil }
 enum TestProgressPhase { case transferring, saving, failed }
 struct TestProgress { let phase: TestProgressPhase }
 @MainActor final class TestProgressStore {
@@ -159,6 +159,11 @@ enum AppKitSteamWorkshopBrowserItem {
         grid.service.records["second"] = .init(id: "second")
         precondition(grid.performSelectedPrimaryAction() && grid.applied == ["second"],
             "the same selected primary applies its published local record")
+        grid.service.records["second"]?.requiredWebDependencyID = "host"
+        precondition(grid.performSelectedPrimaryAction() && grid.opened.last == "second" && grid.applied == ["second"],
+            "a downloaded Web shell opens dependency details from the same keyboard action as its card")
+        grid.opened.removeLast()
+        grid.service.records["second"]?.requiredWebDependencyID = nil
         grid.makeOrganization = { [weak grid] item in
             .init(isPlaying: true, onPrimary: { grid?.stopped.append(item.id) })
         }

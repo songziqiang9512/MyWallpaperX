@@ -140,10 +140,6 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
         return message
     }
 
-    var isPlayable: Bool {
-        status == .ready && videoURL != nil
-    }
-
     var displayItem: SteamWorkshopBrowserItem? {
         guard let browserItem else { return nil }
         return SteamWorkshopBrowserItem(

@@ -7,7 +7,7 @@ extension SteamWorkshopService {
     /// Author declarations and fallback selection belong to capture's original
     /// resolver; this front door never discovers a source or reads project JSON.
     nonisolated func webLaunchEntryIsValid(for record: SteamWorkshopDownloadRecord) -> Bool {
-        let entry = record.webEntryURL?.resolvingSymlinksInPath().standardizedFileURL
+        let entry = record.entryHTMLURL?.resolvingSymlinksInPath().standardizedFileURL
         return entry.flatMap { try? $0.resourceValues(forKeys: [.isRegularFileKey]) }?.isRegularFile == true
     }
 }
