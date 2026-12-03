@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "75b10c6fe688b125d17c61f4e9a3e7b133eeb20acc11782e90b9044288f9527b",
+        "sourceSHA256": "e9e1536c28ac851f289fe702ad0844b667361c4ac32610ef0b57759d9f2bf7a0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
-        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
+        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
+        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9596107b01bd7dc0f5489982931b5afe1799e67b425f8cd50b056fe06d75dbdf",
+        "sourceSHA256": "db62537745c74b95b2b00fa19fbdfc4ec76f1f1a6cc3e1eb30f471c52e0afc2a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
-        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
+        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
+        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9c2d983d9363984accc16c3f335a20438b343cd329a5660c1aeceade7770b47b",
+        "sourceSHA256": "19393c146d0f9959353822f2c0b68d8305470b7440ce1b591e7c2ab8dfc573be",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
-        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
+        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
+        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "47bd2c67708b81844ffaa6d6a4bd41def04e46e35ccae6fdcfbe99c7780e93bc",
+        "sourceSHA256": "f160b28c95b277edf80f8c5f7273cdaa5f99cea841d98cff75166650554100e0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
-        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
+        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
+        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3d604206b74e2454606cae6d3616ea8bf5ce2edb259baebaa8f66176b65c2d09",
+        "sourceSHA256": "79fd389a378296d464eb21f3c2c898d779c2aa66a936ae3067e4202977115fc9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
-        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
+        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
+        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
       }
     },
     {

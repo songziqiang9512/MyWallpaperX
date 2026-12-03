@@ -460,12 +460,11 @@ nonisolated struct SceneRenderDescriptorBuilder {
                         || ($0.key == "LIGHTING" && $0.value == 0)
                 }
             var colorMipSource: SceneRenderDescriptor.ColorMipSource?
-            if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment {
-                if state.alphaWriting == .unspecified, plainImageInput,
-                   pass.combos.allSatisfy({ $0.key == "VERSION" || $0.value == 0 }) {
+            if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment,
+               state.alphaWriting == .unspecified || state.alphaWriting == .default {
+                if plainImageInput, pass.combos.allSatisfy({ $0.key == "VERSION" || $0.value == 0 }) {
                     colorMipSource = .ordinary
-                } else if state.alphaWriting == .default || state.alphaWriting == .unspecified,
-                          pass.combos["LIGHTING"] == 1 || pass.combos["REFLECTION"] == 1,
+                } else if pass.combos["LIGHTING"] == 1 || pass.combos["REFLECTION"] == 1,
                           pass.textureSlots.dropFirst().enumerated().allSatisfy({ index, path in
                               guard let path, !path.isEmpty else { return true }
                               let identity = SceneModelResourceIdentity(path).value

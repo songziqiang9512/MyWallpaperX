@@ -20,7 +20,7 @@ from script.tests.support.scene_reflection_fixture import rgba_png
 from script.web.web_debug_defaults import delete_debug_defaults_suite, make_debug_defaults_suite
 
 
-def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, invalid_levels=()):
+def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, alpha=255, invalid_levels=()):
     model = f"models/{name}.json"
     material = f"materials/{name}.json"
     texture = f"materials/{name}.tex"
@@ -29,7 +29,7 @@ def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, 
         "blending": "translucent", "depthtest": "disabled", "depthwrite": "disabled",
         "cullmode": "nocull"}]}).encode()
     mips = [
-        (width, height, _png(width, height, bytes((*rgb, 255)) * (width * height),
+        (width, height, _png(width, height, bytes((*rgb, alpha)) * (width * height),
                             invalid_filter=level in invalid_levels))
         for level, (width, height) in enumerate(sizes)
     ]
@@ -439,39 +439,54 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         entries = {}
         sizes = ((2560, 128), (1280, 64))
         child = image_model(entries, "renamed-child", (235, 25, 15), sizes=sizes)
-        direct = image_model(entries, "direct-control", (15, 225, 45), sizes=sizes)
+        direct = image_model(entries, "direct-control", (15, 225, 45), sizes=sizes, alpha=128)
         fit = image_model(entries, "covered-in-group", (25, 40, 225), sizes=sizes)
         mapped = image_model(entries, "bound-parent-child", (50, 210, 140), sizes=sizes)
+        explicit = image_model(entries, "explicit-alpha", (60, 140, 200), sizes=sizes)
+        for name, alpha_writing in (("direct-control", "default"), ("explicit-alpha", "enabled")):
+            path = f"materials/{name}.json"
+            material = json.loads(entries[path])
+            material["passes"][0]["alphawriting"] = alpha_writing
+            entries[path] = json.dumps(material).encode()
         scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
                  "objects": [
                      {"id": 20, "origin": "128 128 0", "angles": "0 0 31", "scale": "-1.5 0.8 1"},
                      {"id": 21, "parent": 20, "image": child, "origin": "0 0 0", "size": "30 8"},
-                     {"id": 22, "image": direct, "origin": "64 64 0", "size": "30 4"},
+                     {"id": 22, "image": direct, "origin": "64 128 0", "size": "30 4"},
                      {"id": 23, "parent": 20, "image": fit, "origin": "28 0 0", "size": "30 4"},
                      {"id": 24, "image": fit, "origin": "204 148 0", "size": "25 4"},
                      {"id": 25, "origin": "200 126 0", "scale": {"value": "1 1 1",
                         "script": "export function update(value) { return value; }"}},
                      {"id": 26, "parent": 25, "image": mapped, "origin": "0 0 0", "size": "30 4"},
+                     {"id": 27, "image": explicit, "origin": "202 80 0", "size": "30 4"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
-        for mode, expected in (("quality", {21: 2560, 22: 2560, 23: 2560, 24: 2560, 26: 2560}),
-                               ("performance", {21: 1280, 22: 1280, 23: 1280, 24: 1280, 26: 1280}),
-                               ("auto", {21: 2560, 22: 1280, 23: 1280, 24: 1280, 26: 2560})):
+        alpha_pixels = []
+        for mode, expected in (("quality", {21: 2560, 22: 2560, 23: 2560, 24: 2560, 26: 2560, 27: 2560}),
+                               ("performance", {21: 1280, 22: 1280, 23: 1280, 24: 1280, 26: 1280, 27: 2560}),
+                               ("auto", {21: 2560, 22: 1280, 23: 1280, 24: 1280, 26: 2560, 27: 2560})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
-                draws = {row["layerID"]: row["source"]["width"] for row in rows
+                draws = {(row["layerID"], row["source"]["width"]) for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
                          and row.get("layerID") in expected}
-                self.assertEqual(draws, expected)
+                self.assertEqual(draws, set(expected.items()))
                 if mode == "auto":
                     tokens = {row["source"]["textureToken"] for row in rows
                               if row["kind"] == "ordinary" and row["access"] == "texture-bind"
                               and row.get("layerID") in (23, 24)}
                     self.assertEqual(len(tokens), 1, tokens)
                 with Image.open(picture) as opened:
-                    red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
+                    rgb = opened.convert("RGB")
+                    red, green, blue = rgb.getpixel((opened.width // 2, opened.height // 2))
+                    alpha_pixels.append(rgb.getpixel((opened.width // 4, opened.height // 2)))
                 self.assertGreater(red, 170, (red, green, blue))
                 self.assertLess(max(green, blue), 70, (red, green, blue))
+
+        self.assertEqual(len(set(alpha_pixels)), 1)
+        red, green, blue = alpha_pixels[0]
+        self.assertGreater(green, max(red, blue) + 30)
+        self.assertLess(green, 220)
 
     def test_prepared_model_default_keeps_script_size_and_shares_selected_texture(self):
         project = {"title": "Owned texture quality alias", "type": "scene", "file": "scene.json"}

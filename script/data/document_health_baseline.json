@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32123
+      "bytes": 32150
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42805
+      "bytes": 42965
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 244840
+      "bytes": 245719
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 230111
+      "bytes": 230986
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 81050
+      "bytes": 81163
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "fcdcbeecd3cc3faec23319ef147e64bcb3a6ab3760ee55d667540a045dff3b3b",
-      "after": "f9b987d552220521f81c14a5889bfbea2c3f4bf11c45c4c70199310466a72ab1",
-      "owner": "Scene 基础图像准备与质量合同",
-      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
+      "before": "f9b987d552220521f81c14a5889bfbea2c3f4bf11c45c4c70199310466a72ab1",
+      "after": "5deba2d0993ca75b2127b27681fbb05f0bb81b583b55d85a519a86de27dce261",
+      "owner": "Scene 渲染描述与质量合同",
+      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "1420ae652cf978a984f646cd109c19ba4fddb3a25beebec5e516a75486df0025",
-      "after": "5d724dce7ad3d1d94bb63954723924d65d435eca8e834d39a6d8557cfc7208be",
-      "owner": "Scene 基础图像准备与质量合同",
-      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
+      "before": "5d724dce7ad3d1d94bb63954723924d65d435eca8e834d39a6d8557cfc7208be",
+      "after": "a3ea469d892cbe994ff40892f492ea4bd38144b162e790022df9b9ad6a9348dd",
+      "owner": "Scene 渲染描述与质量合同",
+      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fbd5f54cc7b10af671b174e9f0ee583be23497c1d48bd5848fee53e93523a3a7",
-      "after": "1762b77908c0282c3c1e8c7d47c7c602dcff3b802b2924b40bdd30a92e35bcb3",
-      "owner": "Scene 基础图像准备与质量合同",
-      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
+      "before": "1762b77908c0282c3c1e8c7d47c7c602dcff3b802b2924b40bdd30a92e35bcb3",
+      "after": "f8438a317201c411b0df62db272cf71979365e49fb18b4bdf1a436b0368f3f62",
+      "owner": "Scene 渲染描述与质量合同",
+      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "803807b3aad33b97a06c6711a0b3e140645bea15d999a3a8fa97bdcdc129a2ae",
-      "after": "b4a265c9d4f4019b8e0868b9a6571d239f4f4e669f9f92c44dcaadd0572a8a64",
-      "owner": "Scene 基础图像准备与质量合同",
-      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
+      "before": "b4a265c9d4f4019b8e0868b9a6571d239f4f4e669f9f92c44dcaadd0572a8a64",
+      "after": "64abc2df13bda857821dc3e922ef9e74c4e7275fce71b12f08f20230511b42d5",
+      "owner": "Scene 渲染描述与质量合同",
+      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "21917f1b22df1d422b8e29a5d56ffbc310b6071038ed75ba0be44caa1ff6f9d1",
-      "after": "14dda4df7caf23f249c4a4aea55469c76743516b9d3a669901a90e9e9c1cd438",
-      "owner": "Scene 基础图像准备与质量合同",
-      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
+      "before": "14dda4df7caf23f249c4a4aea55469c76743516b9d3a669901a90e9e9c1cd438",
+      "after": "96a69254438c95a465c06784f8beebfebb9c697b22e4738664cfaf4a8e6ed611",
+      "owner": "Scene 渲染描述与质量合同",
+      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
     }
   ]
 }
