@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31382
+      "bytes": 31545
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 85,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 41828
+      "bytes": 42055
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -98,11 +98,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 232596
+      "bytes": 234350
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 218782
+      "bytes": 220315
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -118,7 +118,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 79675
+      "bytes": 79950
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -724,47 +724,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "6a738bd4580d6e89f91107afb0879a6e0bf55b62637b39828c243676c9a988b4",
-      "after": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
+      "after": "a3adf28c892bf4c198efc68f8d5fdaddfdd49cdab976f0328d28717083dd17bf",
+      "owner": "Scene Puppet captured-layer reflection",
+      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "bb498ca0ed8e22fea4f322647eebbe3f300dbd4ccc54fce06ff4b6e2e8e5e0f0",
-      "after": "74102e6ab4271d576b350bdedbe363f1f9d00273ec16f481835c6c8055826444",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "74102e6ab4271d576b350bdedbe363f1f9d00273ec16f481835c6c8055826444",
+      "after": "ef7d10d0a2a5a190f4702cc3fe448ac1982476918c7cf8bd8597989e67f64ad5",
+      "owner": "Scene Puppet captured-layer reflection",
+      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e401f27b1ce2007c8bc8312d38e22f9870bdc13ab9f2a6ca0f7753398d50be1b",
-      "after": "80b32594346759bd5232d70ee2169745b23560ea404b2b0fc81b8dbfe41fe212",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "80b32594346759bd5232d70ee2169745b23560ea404b2b0fc81b8dbfe41fe212",
+      "after": "0ee3645c9cfffdb6fe116d605dc1c97b683bbf99aaf991a798a21763243f8c56",
+      "owner": "Scene Puppet captured-layer reflection",
+      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0fcef5157414d1d0ed0ec6da8cb598a21d3bfd6392482104fac66828d55dd41b",
-      "after": "92ddef141ee5e155f737a538106c9ee430dcc9f4b73cbbf6a76bd769d1fbc619",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "92ddef141ee5e155f737a538106c9ee430dcc9f4b73cbbf6a76bd769d1fbc619",
+      "after": "e585d314b217cfd4dad33580f62c384742081bb8161862bdb6f5c6d0dc251add",
+      "owner": "Scene Puppet captured-layer reflection",
+      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "e894101dbfdb0c70cccd4b19e9c764a2a809f73edbd6fa1f8ce15f92dc432c08",
-      "after": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
+      "before": "216a126216b841a4d10b1f3143e344c00a25363f645cde5718eda502f323e197",
+      "after": "36fb33e6d0ba9cde0b5b6dcbdd2eefc65d635334c4f68ce3c26b590b814deea2",
+      "owner": "Scene Puppet captured-layer reflection",
+      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
     }
   ]
 }

@@ -57,6 +57,14 @@ struct ScenePuppetReflectionBinding {
         let sampling: SIMD4<UInt32>
     }
 
+    struct Material {
+        let pipeline: MTLRenderPipelineState
+        let normal: MTLTexture
+        let map: MTLTexture?
+        let uniforms: Uniforms
+
+    }
+
     let pipeline: MTLRenderPipelineState
     let normal: MTLTexture
     let materialMap: MTLTexture?
@@ -312,20 +320,31 @@ struct SceneImageLayerPipeline {
         return bindDepth(encoder: encoder, mode: .readOnly, cullMode: .none)
     }
 
-    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat) -> MTLRenderPipelineState? {
+    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat,
+                                        atlas: Bool = false) -> MTLRenderPipelineState? {
         guard pixelFormat == .bgra8Unorm, let library = device.makeDefaultLibrary(),
-              let vertex = library.makeFunction(name: "sceneImageLayerVert") else { return nil }
-        guard let fragment = try? library.makeFunction(name: "scenePuppetReflectionFrag",
-            constantValues: MTLFunctionConstantValues()) else { return nil }
+              let vertex = library.makeFunction(name: atlas
+                ? "scenePuppetAtlasReflectionVert" : "sceneImageLayerVert") else { return nil }
+        let fragment = if atlas {
+            library.makeFunction(name: "scenePuppetAtlasReflectionFrag")
+        } else {
+            try? library.makeFunction(name: "scenePuppetReflectionFrag", constantValues: MTLFunctionConstantValues())
+        }
+        guard let fragment else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = vertex
         descriptor.fragmentFunction = fragment
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         descriptor.colorAttachments[0].isBlendingEnabled = true
         descriptor.colorAttachments[0].sourceRGBBlendFactor = .one
-        descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
-        descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
-        descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        if atlas {
+            descriptor.colorAttachments[0].destinationRGBBlendFactor = .one
+            descriptor.colorAttachments[0].writeMask = [.red, .green, .blue]
+        } else {
+            descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+            descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
+            descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        }
         return try? device.makeRenderPipelineState(descriptor: descriptor)
     }
 

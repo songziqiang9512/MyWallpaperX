@@ -177,6 +177,7 @@ VFS_SUPPORT = (
 
 SUBMISSION_COORDINATOR_FIXTURE = r'''
 import Metal
+typealias ScenePuppetAtlasReflection = Never
 #if DEBUG
 enum SceneGPUStageTimestampHook {
     static func surface(_ buffer: MTLCommandBuffer, frameIndex: UInt64, surfaceID: UInt32) {}

@@ -51,6 +51,7 @@ final class SceneImageEffectPipelineRepository {
     private let directDrawSlot: ScenePipelineSlot<SceneImageLayerPipeline>
     private let litImageLayerSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
     private let puppetReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
+    private let puppetAtlasReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
     private let puppetClippingSlot: ScenePipelineSlot<MTLRenderPipelineState>
 
     init(device: MTLDevice, pixelFormat: MTLPixelFormat = .bgra8Unorm, usesSixPointQuadrature: Bool = false) {
@@ -76,6 +77,9 @@ final class SceneImageEffectPipelineRepository {
         puppetReflectionSlot = .init {
             SceneImageLayerPipeline.preparePuppetReflection(device: device, pixelFormat: pixelFormat)
         }
+        puppetAtlasReflectionSlot = .init {
+            SceneImageLayerPipeline.preparePuppetReflection(device: device, pixelFormat: pixelFormat, atlas: true)
+        }
         puppetClippingSlot = .init { ScenePuppetClipping.makePipeline(device: device) }
     }
 
@@ -92,6 +96,9 @@ final class SceneImageEffectPipelineRepository {
 
     func preparePuppetReflection() { _ = puppetReflectionSlot.resolve() }
     var puppetReflection: MTLRenderPipelineState? { puppetReflectionSlot.resolvedValue() }
+
+    func preparePuppetAtlasReflection() { _ = puppetAtlasReflectionSlot.resolve() }
+    var puppetAtlasReflection: MTLRenderPipelineState? { puppetAtlasReflectionSlot.resolvedValue() }
 
     func preparePuppetClipping() -> Bool { puppetClippingSlot.resolve() != nil }
     var puppetClipping: MTLRenderPipelineState? { puppetClippingSlot.resolvedValue() }

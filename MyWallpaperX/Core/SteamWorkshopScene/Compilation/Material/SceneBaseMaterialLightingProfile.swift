@@ -65,7 +65,7 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
               materialPasses.count <= 1 else { return .disabled }
         let pass = materialPasses.first
         let reflectsFromPuppetGeometry = allowsPuppetReflection && layer.puppetMeshPath != nil
-            && layer.parentID == nil && layer.effects.isEmpty && layer.utilityLayer == nil
+            && layer.parentID == nil && layer.utilityLayer == nil
             && layer.dependencyLayerIDs.isEmpty && layer.authoredDependencies.isEmpty
             && (layer.colorBlendMode ?? 0) == 0 && layer.usesPerspective != true
             && (materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0) == 0

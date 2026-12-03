@@ -80,3 +80,39 @@ fragment float4 scenePuppetReflectionFrag(
         normalMap, materialMap, environment);
     return sceneImageLayerCompose(input, color, source, clipMask, uniforms, clipTransform, true, contribution);
 }
+
+vertex SceneImageLayerVaryings scenePuppetAtlasReflectionVert(
+    uint vertexID [[vertex_id]],
+    constant SceneImageLayerQuadVertex *vertices [[buffer(0)]]
+) {
+    const SceneImageLayerQuadVertex v = vertices[vertexID];
+    SceneImageLayerVaryings result;
+    // Logical UV places the reflection in the atlas; the pose still locates the receiver.
+    result.position = float4(v.texcoord * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
+    result.texcoord = v.texcoord;
+    result.vertexCoverage = 1.0;
+    result.modelPosition = v.position;
+    return result;
+}
+
+fragment float4 scenePuppetAtlasReflectionFrag(
+    SceneImageLayerVaryings input [[stage_in]],
+    texture2d<float> source [[texture(0)]],
+    texture2d<float> normalMap [[texture(3)]],
+    texture2d<float> materialMap [[texture(4)]],
+    texture2d<float> environment [[texture(5)]],
+    constant SceneImageLayerFragmentUniforms &uniforms [[buffer(0)]],
+    constant ScenePuppetReflectionUniforms &reflection [[buffer(2)]]
+) {
+    const float2 uv = sceneImageLayerTextureFrameUV(clamp(input.texcoord, 0.0, 1.0), uniforms);
+    float4 associated = sceneImageLayerSample(source, uv, uniforms.sourceSampling.x);
+    if ((uniforms.sourceSampling.y & 1u) != 0u) associated.rgb *= associated.a;
+    float3 contribution = scenePuppetReflection(input, associated, reflection,
+        normalMap, materialMap, environment);
+    if ((uniforms.sourceSampling.y & 2u) == 0u) {
+        contribution *= uniforms.alpha;
+    } else if (associated.a > 0.0) {
+        contribution /= associated.a;
+    }
+    return float4(contribution * uniforms.tint.rgb, 0.0);
+}

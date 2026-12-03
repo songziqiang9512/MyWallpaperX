@@ -488,6 +488,12 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         self.run_image_reflection_quality_pair(with_effect=True)
 
     def test_puppet_reflection_uses_map_channel_and_preserves_ordinary_msaa(self):
+        self.run_puppet_reflection_pair(with_effect=False)
+
+    def test_puppet_atlas_reflection_precedes_authored_color_effect(self):
+        self.run_puppet_reflection_pair(with_effect=True)
+
+    def run_puppet_reflection_pair(self, *, with_effect):
         from script.tests.scene import test_scene_puppet_mesh
 
         sources = (Path(test_scene_puppet_mesh.__file__), REPO /
@@ -502,6 +508,22 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
              "size": "16 14", "angles": "0 0 23"},
             first, dict(first, id=5, image="models/masked.json", origin="80 67 0"), red, green,
         ]
+        if with_effect:
+            from script.tests.scene.test_scene_authored_environment_integration import fixture_entries as authored_environment
+
+            effect = authored_environment(slot=0, shader_default=False)
+            effects = json.loads(effect["scene.json"])["objects"][0]["effects"]
+            scene["objects"][1]["effects"] = effects
+            scene["objects"][2]["effects"] = effects
+            for path in ("effects/environment/effect.json", "shaders/own_environment.vert"):
+                entries[path] = effect[path]
+            material = json.loads(effect["materials/environment.json"])
+            material["passes"][0]["textures"] = [None]
+            entries["materials/environment.json"] = json.dumps(material).encode()
+            entries["shaders/own_environment.frag"] = (
+                b"uniform sampler2D g_Texture0;\n"
+                b"varying vec2 v_TexCoord;\n"
+                b"void main() { gl_FragColor = texSample2D(g_Texture0, v_TexCoord).bgra; }\n")
         entries["scene.json"] = json.dumps(scene).encode()
         entries["models/edge.json"] = b'{"material":"materials/edge.json"}'
         entries["materials/edge.json"] = b'{"passes":[{"shader":"genericimage2","textures":["materials/albedo.png"]}]}'
@@ -523,7 +545,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         entries["materials/masked.json"] = json.dumps(materials).encode()
         terminal = {}
         for quality in ("disabled", "enabled"):
-            name = f"puppet-reflection-{quality}"
+            name = f"puppet-reflection-{'atlas' if with_effect else 'direct'}-{quality}"
             self.run_case(1, capture=True, entries=entries, name=name, rois={
                 "receiver": (80, 66), "masked": (80, 29), "edge": (30, 28), "unchanged": (140, 48)
             }, extra_arguments=("-mwx.playback.quality",
@@ -533,13 +555,22 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
             frame = self.settled_composition(work, log)
             draws = [row for row in frame["rows"] if row["kind"] == "geometry" and row["outcome"] == "draw-encoded"]
             self.assertEqual({row["layerID"] for row in draws}, {1, 5})
-            self.assertTrue(any(row["kind"] == "main-raster-open"
-                and row.get("details", {}).get("sampleCount") == "4" for row in frame["rows"]), frame["rows"])
-            environment = [row for row in frame["rows"] if row["kind"] == "geometry-reflection"]
+            if not with_effect:
+                self.assertTrue(any(row["kind"] == "main-raster-open"
+                    and row.get("details", {}).get("sampleCount") == "4" for row in frame["rows"]), frame["rows"])
+            stage = "geometry-atlas-reflection" if with_effect else "geometry-reflection"
+            environment = [row for row in frame["rows"] if row["kind"] == stage]
             maps = [row for row in frame["rows"] if row["kind"] == "geometry-reflection-map"]
             if quality == "enabled":
                 self.assertEqual({row["layerID"] for row in environment}, {1, 5})
-                self.assertEqual({(row["layerID"], row["details"]["components"]) for row in maps}, {(1, "4"), (5, "4")})
+                if with_effect:
+                    for layer in (1, 5):
+                        rows = [row["kind"] for row in frame["rows"] if row.get("layerID") == layer]
+                        self.assertLess(rows.index("sourceCapture"), rows.index(stage), rows)
+                        self.assertLess(rows.index(stage), rows.index("material"), rows)
+                    self.assertEqual(maps, [])
+                else:
+                    self.assertEqual({(row["layerID"], row["details"]["components"]) for row in maps}, {(1, "4"), (5, "4")})
                 self.assertEqual(len({row["source"]["textureToken"] for row in environment}), 1)
                 for row in environment:
                     producer = row["details"]
@@ -550,7 +581,10 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                 self.assertEqual(environment + maps, [])
             terminal[quality] = json.loads((work / "pixels.json").read_text())["scene-after-window.png"]
         off, on = terminal["disabled"], terminal["enabled"]
-        self.assertGreater(on["receiver"]["mean"][0] - off["receiver"]["mean"][0], 15)
+        reflected_channel = 2 if with_effect else 0
+        self.assertGreater(on["receiver"]["mean"][reflected_channel] - off["receiver"]["mean"][reflected_channel], 15)
+        if with_effect:
+            self.assertAlmostEqual(on["receiver"]["mean"][0], off["receiver"]["mean"][0], delta=2)
         for stable in ("masked", "edge", "unchanged"):
             self.assertEqual(on[stable], off[stable], stable)
 

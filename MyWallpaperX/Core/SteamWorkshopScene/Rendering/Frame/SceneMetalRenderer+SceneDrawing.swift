@@ -525,6 +525,9 @@ extension SceneMetalRenderer {
             var demand = imageReflectionDemand(imageTextures: imageTextures,
                 framePlans: resolvedMaterialFrameTargetPlans, visibleLayerIDs: frameVisibleLayerIDs,
                 orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers)
+            if !demand.puppet {
+                demand.puppet = preparationRequests.contains { $0.frameInputs.puppetAtlasReflection != nil }
+            }
             if !demand.material, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
                 demand.material = demandedSourceMaterials(in: runtime).contains { consumer in
                     runtime.sourceMaterials[consumer.prototypeLayerID]?.requiresSceneEnvironment == true

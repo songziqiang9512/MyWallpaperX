@@ -285,7 +285,8 @@ extension SceneMetalRenderer {
                   profile.reflection != nil else { continue }
             let geometry = imageTextures.geometryProducts[layer.id]
             if profile.reflectsFromPuppetGeometry {
-                if preparesPuppet, !demand.puppet, framePlans[layer.id] == nil, groupMembers[layer.id] == nil,
+                if preparesPuppet, !demand.puppet, layer.effects.isEmpty,
+                   framePlans[layer.id] == nil, groupMembers[layer.id] == nil,
                    !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layer.id),
                    let geometry, geometry.prepare == nil, geometry.samplingTexture === imageTextures.textures[layer.id],
                    puppetReflectionMaterial(profile) != nil {

@@ -34,6 +34,7 @@ struct SceneGeometryProduct {
     /// Local XY min/max of the vertices selected by the current publication.
     let backgroundBounds: (() -> SIMD4<Float>?)?
     let authoredSize: SIMD2<Float>
+    let encodeAtlasMesh: ((MTLRenderCommandEncoder) -> Bool)?
     /// Fixed when this source product is prepared. Effects process the atlas
     /// before the mesh samples it, so changing its extent changes the product.
     let effectSourceExtentContract: SceneEffectSourceExtentContract
@@ -45,6 +46,7 @@ struct SceneGeometryProduct {
         prepare: ((MTLCommandBuffer, SIMD2<Int>, simd_float4x4, AuxiliaryRetainer) -> Void)? = nil,
         isPreparedForPublication: @escaping (MTLCommandBuffer) -> Bool = { _ in true },
         backgroundBounds: (() -> SIMD4<Float>?)? = nil,
+        encodeAtlasMesh: ((MTLRenderCommandEncoder) -> Bool)? = nil,
         encode: @escaping (
             MTLRenderCommandEncoder,
             MTLTexture,
@@ -62,6 +64,7 @@ struct SceneGeometryProduct {
         self.resourceGeneration = resourceGeneration
         self.isPreparedForPublication = isPreparedForPublication
         self.backgroundBounds = backgroundBounds
+        self.encodeAtlasMesh = encodeAtlasMesh
         self.encode = encode
         self.authoredSize = authoredSize
         self.effectSourceExtentContract = effectSourceExtentContract
@@ -75,6 +78,7 @@ struct SceneGeometryProduct {
             prepare: prepare,
             isPreparedForPublication: isPreparedForPublication,
             backgroundBounds: backgroundBounds,
+            encodeAtlasMesh: encodeAtlasMesh,
             encode: encode,
             authoredSize: authoredSize,
             effectSourceExtentContract: effectSourceExtentContract

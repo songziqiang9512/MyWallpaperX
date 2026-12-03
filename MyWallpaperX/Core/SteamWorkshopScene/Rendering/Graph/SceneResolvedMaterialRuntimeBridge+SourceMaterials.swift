@@ -23,13 +23,15 @@ extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
             uniforms?.sourceSampling = sampling
         }
         uniforms?.consumeCompletedMaterialSource(candidate.identity)
+        var inputs = frameInputs
+        inputs.puppetAtlasReflection = nil
         return .init(claim: claim, targetPlan: targetPlan,
             materialFunctionInvocations: materialFunctionInvocations,
             sceneBackgroundResource: sceneBackgroundResource, sourceTexture: texture,
             sourceUniforms: uniforms, sourcePipeline: sourcePipeline,
             terminalReplayTarget: terminalReplayTarget, terminalReplayBlendMode: terminalReplayBlendMode,
             terminalReplayIsOptional: terminalReplayIsOptional,
-            frameInputs: frameInputs)
+            frameInputs: inputs)
     }
 }
 

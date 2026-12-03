@@ -554,7 +554,7 @@ class SceneSourceColorNamedAndLitTests(unittest.TestCase):
             "Rendering/Metal/SceneMetalPipeline.swift", "Rendering/Metal/SceneLitImageLayerPipeline.swift",
             "Rendering/Composition/SceneOffscreenEffectRenderer+Capture.swift",
             "Rendering/Graph/SceneGraphResourcePassEncoder.swift", "Diagnostics/ScenePerformanceCounterHub.swift",
-            "Diagnostics/SceneGPUCensus.swift")]]))
+            "Diagnostics/SceneGPUCensus.swift", "Diagnostics/SceneEffectExecutionFrameTrace.swift")]]))
         support = textures.HARNESS_SUPPORT_SOURCE + r'''
 import simd
 struct SceneGraphRenderTargetPlan { struct ClearColor { let red: Double; let green: Double; let blue: Double; let alpha: Double } }

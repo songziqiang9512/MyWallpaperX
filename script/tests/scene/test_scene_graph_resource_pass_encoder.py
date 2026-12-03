@@ -318,13 +318,18 @@ private enum Harness {
             fill: sentinel
         )
         let sourcePipeline = capturePipeline(device)
+        var missingHistoryResolves = 0
         let preparedCapture = encoder.prepareSourceCapture(
             source: captureSource,
             target: captureTarget,
             uniforms: .init(color: .init(0, 1, 0, 1)),
-            pipeline: sourcePipeline
+            pipeline: sourcePipeline,
+            puppetAtlasReflection: .init { _ in
+                missingHistoryResolves += 1
+                return nil
+            }
         )
-        let capturePrepareHasNoSideEffect = pixels(captureTarget) == sentinel
+        let capturePrepareHasNoSideEffect = pixels(captureTarget) == sentinel && missingHistoryResolves == 0
         var captureCommandsAppended = false
         var captureGPUCompleted = false
         if let preparedCapture, let command = queue.makeCommandBuffer() {
@@ -699,9 +704,14 @@ private enum Harness {
 
         let floatTarget = target(device: device, format: .rgba16Float)
         let floatPipeline = capturePipeline(device, format: .rgba16Float)
+        var floatAtlasResolves = 0
         let floatCapture = encoder.prepareSourceCapture(
             source: captureSource, target: floatTarget,
-            uniforms: .init(color: .init(0.1001, 0.5001, 0.9001, 1)), pipeline: floatPipeline
+            uniforms: .init(color: .init(0.1001, 0.5001, 0.9001, 1)), pipeline: floatPipeline,
+            puppetAtlasReflection: .init { _ in
+                floatAtlasResolves += 1
+                return nil
+            }
         )
         var floatCaptureCompleted = false
         if let floatCapture, let command = queue.makeCommandBuffer() {
@@ -717,6 +727,8 @@ private enum Harness {
         let results: [String: Bool] = [
             "floatCaptureCompleted": floatCaptureCompleted,
             "floatCapturePreservesFraction": floatCapturePreservesFraction,
+            "floatCaptureSkipsAtlasReflection": floatAtlasResolves == 0,
+            "atlasMissingHistoryKeepsBaseCapture": missingHistoryResolves == 1 && captureFullTargetDrawMatches,
             "mismatchedCapturePipelineRejected": mismatchedCapturePipelineRejected,
             "metalAvailable": true,
             "sourceCapturePrepared": preparedCapture?.kind == .sourceCapture,
@@ -840,6 +852,7 @@ class SceneGraphResourcePassEncoderTests(unittest.TestCase):
                         / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneLitImageLayerPipeline.swift"
                     ),
                     str(ENCODER_SOURCE),
+                    str(ENCODER_SOURCE.parents[2] / "Diagnostics/SceneEffectExecutionFrameTrace.swift"),
                     str(harness),
                     "-framework",
                     "Metal",

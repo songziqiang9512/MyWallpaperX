@@ -68,7 +68,15 @@ extension SceneMetalRenderer {
             _ = pipelineRepository.prepareLitImageLayer()
         }
         if baseMaterialProviderBindings.hasPuppetReflectionConsumers {
-            pipelineRepository.preparePuppetReflection()
+            let receivers = renderDescriptor.layers.lazy.filter {
+                baseMaterialProviderBindings.lightingProfile(for: $0)?.reflectsFromPuppetGeometry == true
+            }
+            if receivers.contains(where: { $0.effects.isEmpty }) {
+                pipelineRepository.preparePuppetReflection()
+            }
+            if receivers.contains(where: { !$0.effects.isEmpty }) {
+                pipelineRepository.preparePuppetAtlasReflection()
+            }
         }
         self.imageCompositor = SceneImageLayerCompositor(
             pipelineRepository: pipelineRepository,

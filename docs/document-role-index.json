@@ -144,10 +144,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fdd620fafbc60163901b45c9e798bf44617b0d1443b5add609037dc012474860",
+        "sourceSHA256": "7939a3fb62fdc9abcbb1830bf7a5e7b108ce71fb8d3e46d83e230aae1b94eb7a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "核对 Puppet 局部作者效果的材质计划、帧准备与图集执行入口。",
+        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
       }
     },
     {
@@ -192,10 +192,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3468ee313bb20174428ae9a39896acdf94c2655a1678727211280ed1006bd197",
+        "sourceSHA256": "9f0bb5eea15363fe1bd20650c0b57706cb618dbf430e4f3118d9d975a412e9d8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "核对反射开关、同图集供货及多采样合成职责。",
+        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
       }
     },
     {
@@ -378,10 +378,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e65e068b16ee98dde815d9e16fbafa539b843f15028cf7d939390978d3c9ccd2",
+        "sourceSHA256": "064c0310eea64c75a655cbfb63c56e1798928c39985a5f5f5e94ad996dbad78b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "核对 Puppet 反射图集设计、回退和两原作的执行证据入口。",
+        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
       }
     },
     {
@@ -392,10 +392,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8b017b1f882b35b7c8c2f6f4ab7cf9e41c62c954b2ab06c056a95998db7c815e",
+        "sourceSHA256": "6cd831d9638420f7c20b1f01ec2bd8c32377672aec7761f87d93987f182696cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "核对两部独立 Puppet 作品的终图、关闭档对照和资源收据。",
+        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
       }
     },
     {
@@ -893,10 +893,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "38e7614a61d0a9a99bf8cc9c8d5c8a8c7b24d2fc3773f7585e72cf5483b6fc27",
+        "sourceSHA256": "c03b6a7a342cbc90a7fbb72b969025bd1d3465b130ec7a11a9303bb42d51737d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "核对图集 RGB 累加、alpha、环境帧与原作者效果的运行职责。",
+        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
       }
     },
     {

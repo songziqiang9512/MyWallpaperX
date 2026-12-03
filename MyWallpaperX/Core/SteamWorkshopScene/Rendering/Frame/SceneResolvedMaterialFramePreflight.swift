@@ -473,6 +473,7 @@ extension SceneMetalRenderer {
             let textureFrame: SceneTextureUVTransform
             let capturesMainTarget: Bool
             var sourceUniforms: SceneLayerFragmentUniforms? = nil
+            var atlasPlacement: (geometry: SceneGeometryProduct, model: simd_float4x4)?
             switch claim.sourceRoute {
             case .capturedLayerTexture:
                 guard let source = capturedLayerSource else {
@@ -484,6 +485,7 @@ extension SceneMetalRenderer {
                     // uniforms; the final mesh draw still consumes raw vertex
                     // positions with the unscaled geometry MVP exactly once.
                     let model = geometryModel(layer, geometry)
+                    atlasPlacement = (geometry, model)
                     let size = SceneMatrix.scale(SIMD3(
                             geometry.authoredSize.x,
                             geometry.authoredSize.y,
@@ -655,7 +657,7 @@ extension SceneMetalRenderer {
             } else {
                 sceneBackgroundResource = nil
             }
-            let frameInputs = SceneResolvedMaterialRuntimeBridge.FrameInputs(
+            var frameInputs = SceneResolvedMaterialRuntimeBridge.FrameInputs(
                 dynamicValues: frameContext.dynamicValues,
                 cursorUV: cursor ?? .zero,
                 previousCursorUV: previousCursor ?? cursor ?? .zero,
@@ -701,9 +703,15 @@ extension SceneMetalRenderer {
                 sourceRouteCapturesTexture = false
             }
             let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
-            if lightingProfile?.surfaceEnabled == true,
-               sourceRouteCapturesTexture,
-               sourceTexture != nil {
+            if let lightingProfile, lightingProfile.reflectsFromPuppetGeometry,
+               let atlasPlacement, atlasPlacement.geometry.samplingTexture === sourceTexture,
+               utilityExecution.memberRootsByLayerID[layerID] == nil,
+               !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layerID),
+               let environmentSource {
+                frameInputs.puppetAtlasReflection = preparePuppetAtlasReflection(profile: lightingProfile,
+                    geometry: atlasPlacement.geometry, model: atlasPlacement.model, camera: cameraFrame,
+                    layer: layer, environmentSource: environmentSource)
+            } else if lightingProfile?.surfaceEnabled == true, sourceRouteCapturesTexture, sourceTexture != nil {
                 switch makeLitCapturePayload(
                     profile: lightingProfile,
                     snapshot: frameLightSnapshot,
