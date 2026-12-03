@@ -188,6 +188,30 @@ def model_input(variant):
     return entries, [layer["id"] for layer in scene["objects"] if "model" in layer]
 
 
+def color_only_solid_fixture(variant):
+    project, entries = composition_fixture(copy_background=False, renamed=True)
+    scene = json.loads(entries["scene.json"])
+    background, _, source, _ = scene["objects"]
+    background["effects"] = source["effects"]
+    edge = {"id": 118, "image": background["image"], "origin": "129 124 0",
+            "size": "160 150" if variant == "wide" else "52 12", "angles": "0 0 .26",
+            "color": "0.2 0.4 0.8", "alpha": .4}
+    if variant == "effect":
+        edge["effects"] = [dict(source["effects"][0], id=1180)]
+    if variant == "textured":
+        path = "materials/patterned-edge.png"
+        edge["instance"] = {"id": 119, "textures": [path]}
+        with BytesIO() as encoded:
+            texture = Image.new("RGBA", (2, 2))
+            texture.putdata([(255, 0, 0, 255), (0, 0, 255, 128),
+                             (0, 255, 0, 192), (255, 255, 255, 64)])
+            texture.save(encoded, format="PNG")
+            entries[path] = encoded.getvalue()
+    scene["objects"] = [background, edge]
+    entries["scene.json"] = json.dumps(scene).encode()
+    return project, entries
+
+
 def canvas_box(image, left, top, right, bottom):
     width, height = image.size
     scale = max(width / CANVAS[0], height / CANVAS[1])
@@ -225,7 +249,7 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
         if any(sha256(Path(path)) != digest for path, digest in cls.identity.items()):
             raise AssertionError("signed App changed between the paired observations")
 
-    def run_arm(self, folder, content, samples, *, requires_presentation):
+    def run_arm(self, folder, content, samples, *, requires_presentation, framebuffer_only=False):
         home = folder / "home"
         home.mkdir(parents=True)
         evidence = folder / "evidence"
@@ -239,13 +263,19 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                            MYWALLPAPERX_SCENE_DEBUG_SCENE_TIME="3.25",
                            MYWALLPAPERX_SCENE_DEBUG_WALL_DATE="2026-11-25T10:00:00Z")
         mode = {1: "none", 2: "msaa2", 4: "msaa4"}[samples]
-        command = [str(self.exe), "--mwx-debug-scene-root", str(content),
-                   "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "7",
+        command = [str(self.exe), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-duration", "7",
                    "--mwx-debug-scene-after-snapshot-delay", "3.25", "--mwx-debug-scene-audio-silence-fixture",
                    "--mwx-debug-scene-performance-warmup", "1",
                    "--mwx-debug-scene-presentation-diagnostics",
                    "-mwx.playback.quality",
                    f"{{ sceneAntiAliasingMode = {mode}; }}"]
+        if framebuffer_only:
+            stage_report = folder / "stages.json"
+            environment.update(MWX_SCENE_GPU_STAGE_TIMESTAMPS_OUTPUT=str(stage_report),
+                               MWX_SCENE_GPU_STAGE_TIMESTAMPS_DELAY_SECONDS="2")
+            command.append("--mwx-debug-scene-log-only")
+        else:
+            command += ["--mwx-debug-scene-evidence-dir", str(evidence)]
         log_file = folder / "app.log"
         with log_file.open("w") as sink:
             process = subprocess.run(command, env=environment, stdout=sink, stderr=subprocess.STDOUT, timeout=90)
@@ -257,6 +287,10 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
         self.assertTrue(presented, log[-4500:])
         if requires_presentation:
             self.assertGreater(int(presented[-1]), 0, log[-4500:])
+        if framebuffer_only:
+            report = json.loads(stage_report.read_text())
+            self.assertEqual(report["status"], "qualified-stage-timing", report.get("failures"))
+            return report["passes"]
         observation = structured_runtime_observations(log, "MWX SCENE COMPOSITION OBSERVATION: ")
         self.assertEqual(observation["parse_errors"], 0)
         capture = terminal_snapshot_metrics(evidence, log)
@@ -528,6 +562,34 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                     self.assertGreaterEqual(difference[1], top)
                     self.assertLessEqual(difference[2], right)
                     self.assertLessEqual(difference[3], bottom)
+
+    def test_color_only_solid_keeps_an_unsampleable_main_attachment(self):
+        for variant, modes in (("narrow", (1, 2, 4)), ("textured", (4,)), ("wide", (4,)), ("effect", (4,))):
+            folder = self.work / variant
+            content = folder / "input"
+            content.mkdir(parents=True)
+            project, entries = color_only_solid_fixture(variant)
+            (content / "project.json").write_text(json.dumps(project))
+            (content / "scene.pkg").write_bytes(make_package(list(entries.items())))
+            for samples in modes:
+                with self.subTest(variant=variant, samples=samples):
+                    stages = self.run_arm(folder / str(samples), content, samples,
+                                          requires_presentation=True, framebuffer_only=True)
+                    main = [row for row in stages if row["role"] == "main-composite"]
+                    self.assertTrue(main)
+                    self.assertTrue(all(row["facts"]["framebufferOnly"] == 1
+                                        and row["target"]["sampleCount"] == 1 for row in main))
+                    self.assertFalse(any(row["role"] == "scene-color-copy" for row in stages))
+                    local = [row for row in stages if row["role"] == "local-solid-msaa"]
+                    if variant in ("wide", "effect") or samples == 1:
+                        self.assertFalse(local)
+                    else:
+                        draw, = local
+                        self.assertEqual(draw["facts"]["layerID"], 118)
+                        self.assertEqual(draw["target"]["sampleCount"], samples)
+                        self.assertEqual(draw["attachments"]["colorStore"], 2)
+                        self.assertEqual(draw["drawPresence"], "yes")
+                        self.assertLess(draw["ordinal"], main[-1]["ordinal"])
 
     def test_ordinary_clear_prefix_resolves_before_root_reader_without_copy(self):
         arms, _ = self.comparison("ordinary-clear-prefix")

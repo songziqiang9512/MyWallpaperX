@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "93256425058ea92ef372e1a94ea2a19f42ea002182e97c6307cc66b66a89677e",
+        "sourceSHA256": "73d9d6bbdcef276e5b4be903e34d0977b136f76503bc0a8c79041bc38d702984",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
-        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
+        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
+        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6f7d8209af50c0adde0b85fd2091d3d584b965cf153c581a91526fa3b09048ce",
+        "sourceSHA256": "ae4ce52c5f6c5b2d18fb9325407246e8b04237a10f4fa82376ba7093cbe029e0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
-        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
+        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
+        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b087c47cf099b0de8d88a89341a50234c38fc8202060d6dc218a2a0721633019",
+        "sourceSHA256": "55cf595c425e1eafb4989dceaa5f7b2970e6e7bd5aa025d27c3ec0c858b80e74",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
-        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
+        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
+        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6269a5188e99ad4ce8277ed5dbc38bfd71ade1506e4fca4aeda5598e2d7606b5",
+        "sourceSHA256": "9e635d26a7eadca0a679a0ca027d34aebe1500ce50ab3c6a175f2334b0f71580",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
-        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
+        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
+        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7bc6dd93bb7582273582fba45f6d685edd8a970bf17e51ada35e943f49d2874e",
+        "sourceSHA256": "96f611f8043f00d4c4ab454a18c05c255c775afbba340a792cec6ff89db007bf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作品内接位置、目标屏指针及 Auto 作者候补的同源选级和热升。",
-        "limitations": "M4 单屏保留两批各自的画面证据，物理多屏与长稳功耗未测。"
+        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
+        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
       }
     },
     {

@@ -168,7 +168,9 @@ extension SceneMetalRenderer {
         descriptor.renderTargetHeight = region.size.height
         mainPass.closeForOffscreen()
 #if DEBUG
-        let local = SceneGPUStageTimestampHook.render(commandBuffer, descriptor, role: "terminal-msaa")
+        let solidID = layerID == mainPass.localSolidMultisampleLayerID ? layerID : nil
+        let local = SceneGPUStageTimestampHook.render(commandBuffer, descriptor,
+            role: solidID == nil ? "terminal-msaa" : "local-solid-msaa", layerID: solidID)
 #else
         let local = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
 #endif
@@ -177,7 +179,7 @@ extension SceneMetalRenderer {
         scratch = resolved
         mainPass.retainCompositionPin(pin)
 #if DEBUG
-        SceneGPUCensus.recordOffscreenRender(.resolvedMaterial)
+        SceneGPUCensus.recordOffscreenRender(solidID == nil ? .resolvedMaterial : .offscreenEffectCapture)
 #endif
         local.setViewport(.init(originX: -Double(region.origin.x), originY: -Double(region.origin.y),
             width: Double(target.width), height: Double(target.height), znear: 0, zfar: 1))

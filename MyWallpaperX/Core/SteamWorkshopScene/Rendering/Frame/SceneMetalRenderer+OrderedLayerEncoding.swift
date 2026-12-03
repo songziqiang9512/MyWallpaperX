@@ -224,6 +224,22 @@ extension SceneMetalRenderer {
         var readyGraphOutputLayerIDs = preparedGraphOutputLayerIDs
         var stopsAfterClaimedFailure = initiallyStopped
         var lastLayerPass: SceneMainPassEncoder?
+        if rootMultisample == nil, mainPass.colorTarget.isFramebufferOnly,
+           mainPass.prepareLocalTerminal != nil,
+           let last = orderedLayers.last(where: { layer in
+               frameVisibleLayerIDs.contains(layer.id)
+                   || frameProjection.utilityExecution.plansByTriggerLayerID[layer.id] != nil
+                   || preparationSchedule.providersBeforeLayerID[layer.id] != nil
+           }),
+           last.contentKind == "solid", last.utilityLayer == nil,
+           !hasWorldOrderDependency(last.id, utility: frameProjection.utilityExecution),
+           !cameraFrame.resolvesPerspective(for: last),
+           resolvedMaterialFrameTargetPlans[last.id] == nil,
+           baseMaterialProviderBindings.baseMaterialBindings[last.id] == nil,
+           baseMaterialProviderBindings.lightingProfile(for: last)?.surfaceEnabled != true,
+           !last.effects.contains(where: { $0.visible != false }) {
+            mainPass.localSolidMultisampleLayerID = last.id
+        }
 #if DEBUG
         performanceTelemetry?.beginStage("layer-loop")
 #endif

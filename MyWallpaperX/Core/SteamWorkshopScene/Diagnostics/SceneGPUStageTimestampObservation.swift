@@ -340,6 +340,9 @@ nonisolated final class SceneGPUStageTimestampRecord: @unchecked Sendable {
         let target = color.texture ?? descriptor.depthAttachment.texture
         var facts = graphFacts
         if let layerID { facts["layerID"] = layerID }
+        if role == "main-composite", let target {
+            facts["framebufferOnly"] = target.isFramebufferOnly ? 1 : 0
+        }
         var row = SceneGPUStageTimestampRow(
             ordinal: rows.count, kind: "render", role: role, base: base, count: 4,
             drawPresence: knownNoDraw ? "no" : "unknown", facts: facts,

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32497
+      "bytes": 32681
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 43541
+      "bytes": 43736
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 247692
+      "bytes": 248770
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 234126
+      "bytes": 235320
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 81289
+      "bytes": 81854
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "00ac69d0809f31608a904b85ef4057a32ab39c1de1e5504b45b6cc5ef53d18c6",
-      "after": "edf2ee704e2e902e03fcf9777175a0723a6f030bb03aff55b4a4d366941caced",
-      "owner": "Scene 基础图像准备、Surface 和原纹理注册表",
-      "reason": "记录用户属性的作者候补 Auto 实际选级、热升与旧登记退役。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-user-property-fallback"
+      "before": "6e9e5e43090b580d2d6c69d7a935d2b4f7a7143d9307d2b8db0c7ae4d4db436e",
+      "after": "a417ceaabe56dd2fe00a8185c792e4e5229904811555d3b4a30169072267a6b0",
+      "owner": "画质执行与 Scene 渲染",
+      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
-      "after": "5709f4feeed2d1989126e7dadf3d49f8c36894653dc62b9f8561b33acbba03a5",
-      "owner": "Scene quality synchronization",
-      "reason": "保留主仓内接位置及独立树 Auto 作者候补的当前正文。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation"
+      "before": "5709f4feeed2d1989126e7dadf3d49f8c36894653dc62b9f8561b33acbba03a5",
+      "after": "c4ce2c77a191562a330e45a1d645036d64b7806ec57721c0809a6866f4740d14",
+      "owner": "画质执行与 Scene 渲染",
+      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "4571d94baef18e902938d318e248ead1ebb94c33f8a46ca53e4c15c82cb9e50d",
-      "after": "50f833188554d0c269f2ad240098f60c56583e42dd1751c54972d6d36b5c142b",
-      "owner": "Scene particle texture quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-color-mip",
-      "reason": "补普通根粒子实际选级、完成帧回执和可复核的两原作实测。"
+      "before": "50f833188554d0c269f2ad240098f60c56583e42dd1751c54972d6d36b5c142b",
+      "after": "c25582cf81c92326615e8c0bbd876314e10db50b091ce720b8e661e8ef054b44",
+      "owner": "画质执行与 Scene 渲染",
+      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "4f78930ad04b1fb0d33de6b7e6183c77a75f534fdc31d41f91f2ca29480a5e55",
-      "after": "2d4b027a7d9eb7d63216fdd257ba422088a42b6d4bfcf8f092864fa757182a7d",
-      "owner": "Scene particle texture quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-color-mip",
-      "reason": "补普通根粒子实际选级、完成帧回执和可复核的两原作实测。"
+      "before": "2d4b027a7d9eb7d63216fdd257ba422088a42b6d4bfcf8f092864fa757182a7d",
+      "after": "ead702619310f336fc35cc42fd93239bcbb54e4e22adcd1d067324e28652fbef",
+      "owner": "画质执行与 Scene 渲染",
+      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "5954b12d63c384926af9bb7fefeea0fddcb86c71315c49a7487b59e807003529",
-      "after": "85034ea682300305672e5f55cd8268a8a033291e636b6c1ff4413f1f8cd44644",
-      "owner": "Scene particle texture quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-color-mip",
-      "reason": "补普通根粒子实际选级、完成帧回执和可复核的两原作实测。"
+      "before": "85034ea682300305672e5f55cd8268a8a033291e636b6c1ff4413f1f8cd44644",
+      "after": "41599e58152fc9411ca53df9f2790f72ce90a0e917a79fd35a4953d1928c0b7d",
+      "owner": "画质执行与 Scene 渲染",
+      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
     }
   ]
 }

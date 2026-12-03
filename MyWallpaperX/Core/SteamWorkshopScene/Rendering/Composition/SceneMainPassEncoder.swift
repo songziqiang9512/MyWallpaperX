@@ -40,6 +40,7 @@ final class SceneMainPassEncoder {
     var textureUse: SceneTextureUseSample?
     typealias DrawLocalTerminal = (MTLRenderCommandEncoder, MTLTexture) -> Void
     var prepareLocalTerminal: ((simd_float4x4, Int, Int?, DrawLocalTerminal) -> ((MTLRenderCommandEncoder) -> Void)?)?
+    var localSolidMultisampleLayerID: Int?
     var localTerminalSampleCount: Int?
     var colorTarget: MTLTexture { target }
 

@@ -98,6 +98,7 @@ struct SceneImageLayerPipeline {
     let pixelFormat: MTLPixelFormat
     let state: MTLRenderPipelineState
     private let multisampleState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
+    private let multisampleColorOnlyState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
     private let multisampleSeedState: MTLRenderPipelineState?
     private enum DepthMode: Hashable {
         case readOnly, readWrite, writeOnly
@@ -135,7 +136,8 @@ struct SceneImageLayerPipeline {
         preparesAdditive: Bool = false,
         preparesNormalDepth: Bool = false,
         rasterSampleCount: Int = 1,
-        preparesMultisampleSeed: Bool = true
+        preparesMultisampleSeed: Bool = true,
+        preparesMultisampleColorOnly: Bool = false
     ) {
         guard let library = injectedLibrary ?? device.makeDefaultLibrary(),
               let vertFn = library.makeFunction(name: "sceneImageLayerVert") else { return nil }
@@ -184,11 +186,15 @@ struct SceneImageLayerPipeline {
                 descriptor.fragmentFunction = fragFn
                 descriptor.colorAttachments[0].isBlendingEnabled = true
             } else { multisampleSeedState = nil }
-            descriptor.rasterSampleCount = 1
             descriptor.depthAttachmentPixelFormat = .invalid
+            multisampleColorOnlyState = preparesMultisampleColorOnly
+                ? (try? device.makeRenderPipelineState(descriptor: descriptor)).map { (rasterSampleCount, $0) }
+                : nil
+            descriptor.rasterSampleCount = 1
         } else {
             multisampleState = nil
             multisampleSeedState = nil
+            multisampleColorOnlyState = nil
         }
         if preparesAdditive && blendMode == .sourceOver {
             // This uses the ordinary fragment: straight input is associated
@@ -290,6 +296,11 @@ struct SceneImageLayerPipeline {
             bind(multisampleState.pipeline, encoder: encoder)
         }
         return true
+    }
+
+    var multisampleColorOnlyBinding: (samples: Int, bind: (MTLRenderCommandEncoder) -> Void)? {
+        guard let multisampleColorOnlyState else { return nil }
+        return (multisampleColorOnlyState.sampleCount, { bind(multisampleColorOnlyState.pipeline, encoder: $0) })
     }
 
     private func bind(_ pipelineState: MTLRenderPipelineState, encoder: MTLRenderCommandEncoder) {

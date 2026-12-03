@@ -110,7 +110,10 @@ final class ScenePreparedDeviceResourcesTask {
                     preparesAdditive: descriptor.requiresImageAdditiveRGB,
                     preparesNormalDepth: descriptor.requiresImageNormalDepth,
                     rasterSampleCount: imageRasterSampleCount,
-                    preparesMultisampleSeed: preparesColorSeed
+                    preparesMultisampleSeed: preparesColorSeed,
+                    preparesMultisampleColorOnly: preparesColorSeed && !descriptor.persistsSceneColor
+                        && descriptor.colorTargetFormat.metalPixelFormat == .bgra8Unorm
+                        && descriptor.layers.contains { $0.contentKind == "solid" }
                 ) else {
                     throw SceneDesktopWallpaperHostLaunchError
                         .requiredImagePipelineUnavailable
