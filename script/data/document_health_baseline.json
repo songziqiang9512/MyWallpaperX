@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 450954
+      "bytes": 451340
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 63,
-      "bytes": 10402
+      "bytes": 10354
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -755,11 +755,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "fc7339c7c72ad5896af8b8b7e5e1001fc33bac31a57c5933e67649f97792dc23",
-      "after": "ae10b01462b5bcc169bbc2915a24ed6661c21e09ce2bf4665173ac46db475200",
-      "owner": "Scene inspector presentation timeline",
-      "reason": "记录同一播放中原生详情开关的实呈间隔，并替换队列中的未配对校准状态。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-presentation"
+      "before": "ae10b01462b5bcc169bbc2915a24ed6661c21e09ce2bf4665173ac46db475200",
+      "after": "b4aec21bc4306bc3e3dd78a194e8b8d6487adb17554bb9468a7f0fd02c80893e",
+      "owner": "Scene inspector slide ablation",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-presentation",
+      "reason": "补同内容下真实滑入与即时入场的实呈复验，以有无重现限制归因。"
     },
     {
       "section": "bodies",
