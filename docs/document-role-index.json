@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "73d9d6bbdcef276e5b4be903e34d0977b136f76503bc0a8c79041bc38d702984",
+        "sourceSHA256": "d98bc94118f5650a14e71255284ad1aa00b2b4ce2741be6335c34c8ebd0fa087",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
-        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
+        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
+        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ae4ce52c5f6c5b2d18fb9325407246e8b04237a10f4fa82376ba7093cbe029e0",
+        "sourceSHA256": "a0216f90eda15c87439810ec2a0b45a87614abac8c78d2b9db297938cdd07b44",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
-        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
+        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
+        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "55cf595c425e1eafb4989dceaa5f7b2970e6e7bd5aa025d27c3ec0c858b80e74",
+        "sourceSHA256": "543b0c898f06ac2f5df2d68865dc2d3c4376133977326d06e64acb3353d28e2c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
-        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
+        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
+        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9e635d26a7eadca0a679a0ca027d34aebe1500ce50ab3c6a175f2334b0f71580",
+        "sourceSHA256": "153abc45eae38d16bdecabfef33aec917814add0b53b8b268715389d9c5310cf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
-        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
+        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
+        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c25b5a7e6a0ba3a4169dfcde7e92a40ae9c492f6cce0c823079e113e800c0f4f",
+        "sourceSHA256": "c83eae87775e37474276f736041ab5eee743e9d211a7ecfe49109fd762cf1ae3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对自由模式留边底色与原根清色，以及不可采样主色的普通末层局部解析。",
-        "limitations": "M4 单屏实机与相关 GPU 门，物理多屏和长窗功耗仍待覆盖。"
+        "scope": "核对可读主色普通末段的同帧裁区、同格式解析、回写及实际样本。",
+        "limitations": "M4 单屏，两个独立原作的固定终图及短窗同档对照。多屏和功耗未测。"
       }
     },
     {

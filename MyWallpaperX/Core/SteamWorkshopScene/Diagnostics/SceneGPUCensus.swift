@@ -39,9 +39,9 @@ enum SceneGPUCensus {
         )
     }
 
-    static func recordTextureCopy(texture: MTLTexture) {
+    static func recordTextureCopy(texture: MTLTexture, size: MTLSize? = nil) {
         ScenePerformanceCounterHub.shared.recordTextureCopy(
-            byteCount: byteCost(texture)
+            byteCount: byteCost(texture, size: size)
         )
     }
 

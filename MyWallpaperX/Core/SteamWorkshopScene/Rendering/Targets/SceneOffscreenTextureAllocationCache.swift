@@ -186,8 +186,8 @@ final class SceneOffscreenTextureAllocationCache {
             }
             return (key, entry.lastAccess)
         }.sorted { lhs, rhs in
-            let leftOptional = lhs.0 == .current(.terminalResolve)
-            let rightOptional = rhs.0 == .current(.terminalResolve)
+            let leftOptional = lhs.0 == .current(.terminalResolve) || lhs.0 == .current(.colorSuffix)
+            let rightOptional = rhs.0 == .current(.terminalResolve) || rhs.0 == .current(.colorSuffix)
             return leftOptional != rightOptional ? leftOptional : lhs.1 < rhs.1
         }.map { $0.0 }
     }
@@ -271,7 +271,7 @@ extension SceneOffscreenTextureAllocationCache {
             case .current(.layerGraph), .current(.sharedGraphPair), .current(.sceneColor),
                  .current(.composition), .current(.compositionGroup), .current(.environment),
                  .current(.modelShadow), .current(.modelCameraDepth), .current(.puppetClipping),
-                 .current(.sourceMaterial), .current(.terminalInput), .current(.terminalResolve):
+                 .current(.sourceMaterial), .current(.terminalInput), .current(.terminalResolve), .current(.colorSuffix):
                 values[key] = entry
             case .history(let graphKey, _):
                 if let history = entry.historyOnlyEntry() {
@@ -323,15 +323,18 @@ extension SceneOffscreenTextureAllocationCache {
         case sourceMaterial(layerID: Int, width: Int, height: Int)
         case terminalInput(layerID: Int, slot: Int, width: Int, height: Int)
         case terminalResolve
+        case colorSuffix
         case environment(width: Int, height: Int, cleared: Bool = false)
         case modelShadow(slot: Int, width: Int, height: Int)
         case modelCameraDepth(width: Int, height: Int)
         case puppetClipping(layerID: Int, clipID: Int, domain: UUID, width: Int, height: Int)
 
+        var isOptionalResolve: Bool { self == .terminalResolve || self == .colorSuffix }
+
         var retainsReplacedSubmission: Bool {
             switch self {
             case .composition, .compositionGroup, .environment, .modelShadow, .modelCameraDepth,
-                 .puppetClipping, .sourceMaterial, .terminalInput, .terminalResolve: true
+                 .puppetClipping, .sourceMaterial, .terminalInput, .terminalResolve, .colorSuffix: true
             default: false
             }
         }

@@ -22,7 +22,7 @@ struct SceneOffscreenTextureAllocationCandidate {
              let (.sourceMaterial(_, width, height), .composition(texture, _)),
              let (.terminalInput(_, _, width, height), .composition(texture, _)):
             texture.width == width && texture.height == height && texture.mipmapLevelCount == 1
-        case (.terminalResolve, .composition(let texture, _)):
+        case (.terminalResolve, .composition(let texture, _)), (.colorSuffix, .composition(let texture, _)):
             texture.mipmapLevelCount == 1
         case let (.modelShadow(_, width, height), .composition(texture, _)),
              let (.modelCameraDepth(width, height), .composition(texture, _)):

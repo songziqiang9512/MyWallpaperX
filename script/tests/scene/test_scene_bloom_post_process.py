@@ -18,6 +18,7 @@ FAULT_HEADER = r'''
 #import <Metal/Metal.h>
 NS_ASSUME_NONNULL_BEGIN
 void MWXArmEncoderFault(id<MTLCommandBuffer> buffer, NSUInteger index);
+void MWXArmBlitFault(id<MTLCommandBuffer> buffer);
 NSUInteger MWXEncoderAttempts(void);
 NSArray<NSArray<NSNumber *> *> *MWXEncoderAttachmentTrace(void);
 void MWXArmPipelineFault(id<MTLDevice> device, NSUInteger index);
@@ -57,6 +58,18 @@ void MWXArmEncoderFault(id<MTLCommandBuffer> buffer, NSUInteger index) {
 }
 NSUInteger MWXEncoderAttempts(void) { return attempts; }
 NSArray<NSArray<NSNumber *> *> *MWXEncoderAttachmentTrace(void) { return encoderAttachments; }
+static __weak id blitFaultBuffer;
+static IMP blitOriginal;
+static id faultBlit(id receiver, SEL selector) {
+    return receiver == blitFaultBuffer ? nil : ((id (*)(id, SEL))blitOriginal)(receiver, selector);
+}
+void MWXArmBlitFault(id<MTLCommandBuffer> buffer) {
+    if (!blitOriginal) {
+        Method method = class_getInstanceMethod(object_getClass(buffer), @selector(blitCommandEncoder));
+        blitOriginal = method_setImplementation(method, (IMP)faultBlit);
+    }
+    blitFaultBuffer = buffer;
+}
 static id faultDevice;
 static NSUInteger pipelineIndex, pipelineAttempts;
 static IMP pipelineOriginal;
@@ -105,6 +118,7 @@ NSUInteger MWXMissingFunctionAttempts(void) { return missingFunctionAttempts; }
 HARNESS = r'''
 import Foundation
 import Metal
+import simd
 
 // This fixture never reserves composition groups; history tests use real pins.
 final class SceneGraphRenderTargetResidencyPin {
@@ -757,6 +771,59 @@ enum SceneGPUCensus {
           && MWXEncoderAttempts() == 2 && readFloat16(source.texture, 4, 4) == originalClear)
       }
       results["clearNativeOpenFallback"] = successful
+      let library = device.makeDefaultLibrary()!
+      let descriptor = MTLRenderPipelineDescriptor()
+      descriptor.vertexFunction = library.makeFunction(name: "sceneImageLayerVert")
+      descriptor.fragmentFunction = library.makeFunction(name: "sceneMainColorSeed")
+      descriptor.colorAttachments[0].pixelFormat = .rgba16Float
+      descriptor.depthAttachmentPixelFormat = .depth32Float
+      descriptor.rasterSampleCount = 4
+      let seed = try device.makeRenderPipelineState(descriptor: descriptor)
+      struct Vertex {
+        let position: SIMD2<Float>
+        let uv: SIMD2<Float> = .zero
+        let coverage: Float = 1
+      }
+      let quad = [Vertex(position: [-1, -1]), Vertex(position: [1, -1]),
+                  Vertex(position: [-1, 1]), Vertex(position: [1, 1])]
+      let values = (0..<90).map { index -> [Float16] in
+        [Float16(index) * 0.25, -Float16(index) * 0.03125, 0.5, Float16(index % 7) * 0.125]
+      }
+      var crops: [Bool] = []
+      for failsWriteback in [false, true] {
+        let root = float16Texture(10, 9, values)
+        let local = float16Texture(4, 4, Array(repeating: [2, 2, 2, 1], count: 16)).texture
+        let region = MTLRegionMake2D(3, 4, 3, 3)
+        let buffer = queue.makeCommandBuffer()!
+        let pass = SceneMainPassEncoder(commandBuffer: buffer, target: root.texture,
+          clearColor: MTLClearColorMake(0, 0, 0, 1), clearEnabled: false)
+        guard pass.encoder() != nil else { fatalError("no prefix encoder") }
+        let opened = pass.beginMultisamplingAfterColorPrefix(attachmentsForTarget: { _ in attachments },
+          prepareCrop: { (local, region) }, seedCrop: { source, origin, encoder in
+            encoder.setRenderPipelineState(seed)
+            quad.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
+            var model = matrix_identity_float4x4
+            encoder.setVertexBytes(&model, length: MemoryLayout<simd_float4x4>.stride, index: 1)
+            var offset = SIMD2(UInt32(origin.x), UInt32(origin.y))
+            encoder.setFragmentBytes(&offset, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 0)
+            encoder.setFragmentTexture(source, index: 0)
+            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+          }) { _, _ in nil }
+        if failsWriteback { MWXArmBlitFault(buffer) }
+        let written = pass.finishCroppedColorSuffix()
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let resolved = readFloat16(local, 4, 4)
+        let regionMatches = (0..<3).allSatisfy { y in
+          (0..<3).allSatisfy { x in
+            let start = (y * 4 + x) * 4
+            return resolved[start..<(start + 4)].elementsEqual(values[(y + 4) * 10 + x + 3])
+          }
+        }
+        crops.append(opened && written != failsWriteback && buffer.status == .completed
+          && readFloat16(root.texture, 10, 9) == root.bytes && regionMatches)
+      }
+      results["croppedColorSeed"] = crops
     }
     results["standardResize"] = SceneStandardBloomResizeChecks.run(device: device, queue: queue)
     print(String(data: try JSONSerialization.data(withJSONObject: results), encoding: .utf8)!)
@@ -772,7 +839,8 @@ class SceneBloomPostProcessTests(unittest.TestCase):
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift",
             ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift",
             *(SCENE / name for name in ("SceneBloomPostProcess.swift", "SceneBloomPostProcess.metal",
-                "SceneDisplayMappingPostProcess.swift", "SceneDisplayMappingPostProcess.metal", "SceneMainPassEncoder.swift"))]
+                "SceneDisplayMappingPostProcess.swift", "SceneDisplayMappingPostProcess.metal",
+                "SceneImageLayer.metal", "SceneDistanceFog.metalh", "SceneMainPassEncoder.swift"))]
         identity = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in identity_paths}
         evidence = Path(os.environ["MWX_BLOOM_GPU_EVIDENCE"]) if os.environ.get("MWX_BLOOM_GPU_EVIDENCE") else None
         if evidence:
@@ -790,8 +858,10 @@ class SceneBloomPostProcessTests(unittest.TestCase):
                 ["xcrun", "-sdk", "macosx", "metal", "-c",
                  str(SCENE / "SceneDisplayMappingPostProcess.metal"),
                  "-o", str(folder / "display-mapping.air")],
+                ["xcrun", "-sdk", "macosx", "metal", "-c",
+                 str(SCENE / "SceneImageLayer.metal"), "-o", str(folder / "image-layer.air")],
                 ["xcrun", "-sdk", "macosx", "metallib", str(folder / "bloom.air"),
-                 str(folder / "display-mapping.air"),
+                 str(folder / "display-mapping.air"), str(folder / "image-layer.air"),
                  "-o", str(folder / "default.metallib")],
                 ["swiftc","-import-objc-header",str(folder / "Fault.h"),str(folder / "fault.o"),*map(str, SWIFT_SOURCES),str(ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyDefinitionParser.swift"),str(SCENE / "SceneBloomPostProcess.swift"),str(SCENE / "SceneDisplayMappingPostProcess.swift"),str(SCENE / "SceneMainPassEncoder.swift"), str(ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"),str(folder / "Main.swift"),*map(str, BLOOM_CHECKS),"-module-cache-path",str(folder / "module-cache"),"-o",str(folder / "run"),Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneResourceBudget.swift"],
             ]
@@ -848,6 +918,11 @@ class SceneBloomPostProcessTests(unittest.TestCase):
         if "clearNativeOpenFallback" not in self.result:
             self.skipTest("requires Metal memoryless color and depth with 4× MSAA")
         self.assertEqual(self.result["clearNativeOpenFallback"], [True, True])
+
+    def test_cropped_seed_preserves_signed_hdr_alpha_and_reports_writeback_failure(self):
+        if "croppedColorSeed" not in self.result:
+            self.skipTest("requires Metal memoryless color and depth with 4× MSAA")
+        self.assertEqual(self.result["croppedColorSeed"], [True, True])
 
     def test_hdr_authored_fields_compile_to_typed_scene_targets(self):
         self.assertTrue(self.result["hdrFieldsAdmitted"])

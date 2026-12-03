@@ -199,6 +199,7 @@ extension SceneMetalRenderer {
         mainPass: SceneMainPassEncoder,
         rootMultisample: RootMultisamplePlan?,
         ordinaryRasterProjection: OrdinaryRasterProjection? = nil,
+        boundedSuffix: BoundedColorSuffix? = nil,
         compositionGroupRuntime: SceneCompositionGroupFrameRuntime?,
         commandBuffer: MTLCommandBuffer,
         effectExecutionTrace: SceneEffectExecutionFrameTrace?,
@@ -251,20 +252,30 @@ extension SceneMetalRenderer {
             guard case let .afterColor(start, targets) = rootMultisample, start == layerID,
                   let imagePipeline, let offscreenTexturePool else { return }
             _ = mainPass.beginMultisamplingAfterColorPrefix(
-                attachmentsForTarget: targets.forTarget
+                attachmentsForTarget: targets.forTarget, prepareCrop: {
+                    guard let suffix = boundedSuffix,
+                          let texture = mainPass.reserveColorSeed(width: suffix.attachment.width,
+                            height: suffix.attachment.height, { width, height, buffer in
+                                offscreenTexturePool.reserveDisplayScratch(width: width, height: height,
+                                    commandBuffer: buffer, use: .colorSuffix)
+                            })
+                    else { return nil }
+                    return (texture, suffix.region)
+                },
+                seedCrop: { imagePipeline.seedMultisampleColor(from: $0, origin: $1, encoder: $2) }
             ) { target, buffer in
-                guard let snapshot = offscreenTexturePool.reserveDisplayScratch(width: target.width,
-                    height: target.height, commandBuffer: buffer),
-                      copySceneColor(target, to: snapshot.texture, commandBuffer: buffer) else { return nil }
-                mainPass.retainCompositionPin(snapshot.pin)
+                guard let snapshot = mainPass.reserveColorSeed(width: target.width, height: target.height,
+                    { offscreenTexturePool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2) }),
+                      copySceneColor(target, to: snapshot, commandBuffer: buffer) else { return nil }
+                mainPass.consumeColorSeed()
 #if DEBUG
                 if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
                     trace.recordComposition(.init(kind: "msaa-prefix-snapshot", layerID: layerID,
-                        source: mainPass.compositionTarget, target: .init(snapshot.texture, role: "msaa-prefix"),
+                        source: mainPass.compositionTarget, target: .init(snapshot, role: "msaa-prefix"),
                         access: "color-copy", outcome: "encoded"))
                 }
 #endif
-                return { imagePipeline.seedMultisampleColor(from: snapshot.texture, encoder: $0) }
+                return { imagePipeline.seedMultisampleColor(from: snapshot, encoder: $0) }
             }
         }
         let resolvesBeforeLayer: Int?
@@ -480,8 +491,9 @@ extension SceneMetalRenderer {
                     layer: layer, snapshot: frameContext.dynamicValues
                 )
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
-                let preparedProjection = ordinaryRasterProjection?.layerID == layer.id ? ordinaryRasterProjection : nil
-                if preparedProjection != nil, baseSource != nil { beginRasterSuffix(at: layer.id) }
+                let isWitness = ordinaryRasterProjection?.layerID == layer.id
+                let preparedProjection = isWitness ? ordinaryRasterProjection : boundedSuffix?.projections[layer.id]
+                if isWitness, baseSource != nil { beginRasterSuffix(at: layer.id) }
                 let model = preparedProjection?.model ?? imageTextures.geometryProducts[layer.id].map {
                     geometryModelMatrix(
                         for: layer, worldFramesByLayerID: frameWorldFrames,
@@ -707,6 +719,9 @@ extension SceneMetalRenderer {
             return .deferred(reasonCode: reason)
         }
 
+        guard mainPass.finishCroppedColorSuffix() else {
+            return .dropped(reasonCode: "scene-color-suffix-writeback-unavailable")
+        }
         if !stopsAfterClaimedFailure, let pointVolumePipeline, let farPlane = cameraFrame.nativeFarPlane,
            !modelFrame.volumeOccluders.isEmpty,
            let volume = pointVolumePipeline.prepare(

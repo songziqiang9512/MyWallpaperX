@@ -42,6 +42,8 @@ final class SceneMainPassEncoder {
     private var activeEncoder: MTLRenderCommandEncoder?
     private var activeDepthTexture: MTLTexture?
     private var openedSingleSampleDepth = false
+    private var croppedResolve: (texture: MTLTexture, region: MTLRegion)?
+    private var colorSeedLease: (texture: MTLTexture, pin: SceneGraphRenderTargetResidencyPin)?
     private(set) var submittedRasterSampleCount: Int?
     private(set) var didFailMultisamplePreparation = false
     var textureUse: SceneTextureUseSample?
@@ -76,7 +78,8 @@ final class SceneMainPassEncoder {
 #if DEBUG
     var compositionTrace: SceneEffectExecutionFrameTrace?
     var compositionTarget: SceneCompositionTextureObservation {
-        .init(target, role: submissionOwner == nil ? "main-color" : "group-color")
+        if let crop = croppedResolve { return .init(crop.texture, role: "msaa-color-suffix") }
+        return .init(target, role: submissionOwner == nil ? "main-color" : "group-color")
     }
 #endif
 
@@ -174,34 +177,100 @@ final class SceneMainPassEncoder {
 
     func beginMultisamplingAfterColorPrefix(
         attachmentsForTarget: (MTLTexture) -> MultisampleAttachments?,
+        prepareCrop: () -> (texture: MTLTexture, region: MTLRegion)? = { nil },
+        seedCrop: ((MTLTexture, MTLOrigin, MTLRenderCommandEncoder) -> Void)? = nil,
         prepareSeed: (MTLTexture, MTLCommandBuffer) -> ((MTLRenderCommandEncoder) -> Void)?
     ) -> Bool {
         guard isSceneRoot, worldClipToTargetClip == nil, !isFinished, !encodingFailed,
               multisampleAttachments == nil else { return false }
         if initialLoadAction == .clear {
+            colorSeedLease = nil
             return beginMultisamplingFromClear(attachmentsForTarget: attachmentsForTarget)
         }
         // The original root color stays readable until the native encoder opens.
         guard initialLoadAction == nil, !openedSingleSampleDepth, !target.isFramebufferOnly else { return false }
-        guard let attachments = attachmentsForTarget(target), attachments.resolves(to: target) else {
-            didFailMultisamplePreparation = true
-            return false
-        }
         closeForOffscreen()
-        guard let seed = prepareSeed(target, commandBuffer) else {
+        if let seedCrop, let crop = prepareCrop() {
+            if beginSeededMultisampling(target: crop.texture, crop: crop,
+                attachmentsForTarget: attachmentsForTarget,
+                prepareSeed: { { seedCrop(self.target, crop.region.origin, $0) } }) {
+                consumeColorSeed()
+                return true
+            }
+            colorSeedLease = nil
+        }
+        guard beginSeededMultisampling(target: target, crop: nil, attachmentsForTarget: attachmentsForTarget,
+                  prepareSeed: { prepareSeed(target, commandBuffer) }) else {
             didFailMultisamplePreparation = true
             return false
         }
+        return true
+    }
+
+    private func beginSeededMultisampling(
+        target output: MTLTexture, crop: (texture: MTLTexture, region: MTLRegion)?,
+        attachmentsForTarget: (MTLTexture) -> MultisampleAttachments?,
+        prepareSeed: () -> ((MTLRenderCommandEncoder) -> Void)?
+    ) -> Bool {
+        guard let attachments = attachmentsForTarget(output), attachments.resolves(to: output),
+              let seed = prepareSeed() else { return false }
         multisampleAttachments = attachments
+        croppedResolve = crop
         initialLoadAction = .dontCare
         guard let native = encoder(required: false) else {
             multisampleAttachments = nil
+            croppedResolve = nil
             initialLoadAction = nil
-            didFailMultisamplePreparation = true
             return false
         }
         seed(native)
+        if let region = crop?.region {
+            native.setViewport(.init(originX: -Double(region.origin.x), originY: -Double(region.origin.y),
+                width: Double(target.width), height: Double(target.height), znear: 0, zfar: 1))
+        }
         return true
+    }
+
+    func finishCroppedColorSuffix() -> Bool {
+        guard let crop = croppedResolve else { return true }
+        guard resolveForSingleSampleTail() else { return false }
+        croppedResolve = nil
+#if DEBUG
+        let blit = SceneGPUStageTimestampHook.blit(commandBuffer, role: "msaa-color-suffix-writeback")
+#else
+        let blit = commandBuffer.makeBlitCommandEncoder()
+#endif
+        guard let blit else { return false }
+        blit.copy(from: crop.texture, sourceSlice: 0, sourceLevel: 0,
+            sourceOrigin: .init(), sourceSize: crop.region.size, to: target, destinationSlice: 0,
+            destinationLevel: 0, destinationOrigin: crop.region.origin)
+#if DEBUG
+        SceneGPUCensus.recordTextureCopy(texture: target, size: crop.region.size)
+        if let trace = compositionTrace, trace.isCompositionSelected {
+            trace.recordComposition(.init(kind: "msaa-color-suffix-writeback",
+                source: .init(crop.texture, role: "msaa-color-suffix"), target: compositionTarget,
+                access: "color-copy", outcome: "encoded"))
+        }
+#endif
+        blit.endEncoding()
+        return true
+    }
+
+    func reserveColorSeed(width: Int, height: Int,
+        _ reserve: (Int, Int, MTLCommandBuffer) -> (texture: MTLTexture, pin: SceneGraphRenderTargetResidencyPin)?
+    ) -> MTLTexture? {
+        if let lease = colorSeedLease {
+            if lease.texture.width == width, lease.texture.height == height { return lease.texture }
+            if lease.texture.width == target.width, lease.texture.height == target.height { return nil }
+        }
+        colorSeedLease = nil
+        colorSeedLease = reserve(width, height, commandBuffer)
+        return colorSeedLease?.texture
+    }
+
+    func consumeColorSeed() {
+        retainCompositionPin(colorSeedLease?.pin)
+        colorSeedLease = nil
     }
 
     /// Group passes share their root submission's lifetime. A source capture
@@ -264,8 +333,12 @@ final class SceneMainPassEncoder {
         if let multisampleAttachments {
             color.texture = multisampleAttachments.color
             color.loadAction = initialLoadAction!
-            color.resolveTexture = target
+            color.resolveTexture = croppedResolve?.texture ?? target
             color.storeAction = .multisampleResolve
+            if let region = croppedResolve?.region {
+                descriptor.renderTargetWidth = region.size.width
+                descriptor.renderTargetHeight = region.size.height
+            }
             descriptor.depthAttachment.texture = multisampleAttachments.depth
             descriptor.depthAttachment.loadAction = .clear
             descriptor.depthAttachment.clearDepth = 0

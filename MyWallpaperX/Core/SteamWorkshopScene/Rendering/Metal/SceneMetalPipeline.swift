@@ -315,12 +315,15 @@ struct SceneImageLayerPipeline {
         Self.bindQuad(encoder: encoder)
     }
 
-    func seedMultisampleColor(from source: MTLTexture, encoder: MTLRenderCommandEncoder) {
+    func seedMultisampleColor(from source: MTLTexture, origin: MTLOrigin = .init(),
+                              encoder: MTLRenderCommandEncoder) {
         guard let multisampleSeedState else { return }
         bind(multisampleSeedState, encoder: encoder)
         var clipQuad = simd_float4x4(diagonal: SIMD4<Float>(2, 2, 1, 1))
         encoder.setVertexBytes(&clipQuad, length: MemoryLayout<simd_float4x4>.size, index: 1)
         encoder.setFragmentTexture(source, index: 0)
+        var pixelOffset = SIMD2(UInt32(origin.x), UInt32(origin.y))
+        encoder.setFragmentBytes(&pixelOffset, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
 #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)

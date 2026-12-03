@@ -171,9 +171,10 @@ vertex SceneImageLayerVaryings sceneImageLayerVert(
 
 fragment float4 sceneMainColorSeed(
     float4 position [[position]],
-    texture2d<float, access::read> prefix [[texture(0)]]
+    texture2d<float, access::read> prefix [[texture(0)]],
+    constant uint2 &origin [[buffer(0)]]
 ) {
-    return prefix.read(uint2(position.xy));
+    return prefix.read(uint2(position.xy) + origin);
 }
 
 fragment float4 sceneImageLayerFrag(

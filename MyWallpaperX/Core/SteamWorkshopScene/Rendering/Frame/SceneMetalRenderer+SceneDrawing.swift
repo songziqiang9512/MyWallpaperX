@@ -276,31 +276,9 @@ extension SceneMetalRenderer {
             } ?? true
         }
         func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]? = nil) -> Int? {
-            guard let pipeline = staticModelResources.pipeline,
-                  let draws = modelFrame.prepared ?? precomputed ?? shadowDrawCandidates(orderedLayers: orderedLayers,
-                visible: frameVisibleLayerIDs, worldFrames: frameWorldFrames,
-                snapshot: frameContext.dynamicValues, groups: nil, state: modelFrame),
-                  let first = orderedLayers.firstIndex(where: {
-                      draws[$0.id]?.isEmpty == false
-                  }) else { return nil }
-            modelFrame.prepared = draws
-            let missingAdditive = pipeline.hasMissingMultisampleAdditive
-            let missingReflection = pipeline.hasMissingMultisampleReflection
-            if missingAdditive || missingReflection {
-                let incompatible = draws.contains { id, parts in
-                    let checksReflection = missingReflection
-                        && staticModelResources.reflectiveLayerIDs.contains(id)
-                        && frameLayersByID[id].map { cameraFrame.resolvesPerspective(for: $0) } == true
-                    return parts.contains { draw in
-                        let additive = draw.entry.materialBlending == .additive
-                        return additive && missingAdditive
-                            || checksReflection && (draw.material.surfaceProfile?.reflectivity ?? 0) > 0
-                                && !pipeline.preservesReflectionInMultisample(additiveRGB: additive)
-                    }
-                }
-                if incompatible { return nil }
-            }
-            return first
+            self.firstNativeModelLayer(precomputed, orderedLayers: orderedLayers, visible: frameVisibleLayerIDs,
+                worldFrames: frameWorldFrames, snapshot: frameContext.dynamicValues, layerByID: frameLayersByID,
+                cameraFrame: cameraFrame, modelFrame: modelFrame)
         }
         var rootMultisample: RootMultisamplePlan?
         if let targets = nativeRootTargets, !staticModelResources.isEmpty,
@@ -935,6 +913,16 @@ extension SceneMetalRenderer {
             mainPass.closeForOffscreen()
             return .deferred(reasonCode: reason)
         }
+        let boundedSuffix = boundedColorSuffix(afterColorPlan: rootMultisample, witness: ordinaryRasterProjection,
+            orderedLayers: orderedLayers, visible: frameVisibleLayerIDs, imageTextures: imageTextures,
+            cameraFrame: cameraFrame, didPrepareOutput: preparedGraphOutputLayerIDs,
+            utility: utilityExecution, target: mainTarget) { layer in
+            let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
+                worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
+                configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: false,
+                dynamicValues: frameContext.dynamicValues)
+            return (layer.id, model, cameraFrame.viewProjection(for: layer) * model)
+        }
         if multisampleTargets != nil, groups == nil, !resolvedMaterialFrameTargetPlans.isEmpty,
            let pool = offscreenTexturePool, let imagePipeline,
            modelFrame.hasSceneDepthDecision(for: mainPass)
@@ -953,9 +941,13 @@ extension SceneMetalRenderer {
                 }
                 guard hasRequiredCapacity || prepareTerminalAndFramebufferCapacity() else { return false }
                 if case .afterColor = rootMultisample {
-                    guard let seed = pool.reserveDisplayScratch(width: mainTarget.width,
-                        height: mainTarget.height, commandBuffer: commandBuffer) else { return false }
-                    mainPass.retainCompositionPin(seed.pin)
+                    if let extent = boundedSuffix?.attachment,
+                       mainPass.reserveColorSeed(width: extent.width, height: extent.height, {
+                           pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2, use: .colorSuffix)
+                       }) != nil { return true }
+                    return mainPass.reserveColorSeed(width: mainTarget.width, height: mainTarget.height, {
+                        pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2)
+                    }) != nil
                 }
                 return true
             }
@@ -989,7 +981,7 @@ extension SceneMetalRenderer {
             volumeUse: &volumeUse,
             mainPass: mainPass,
             rootMultisample: rootMultisample,
-            ordinaryRasterProjection: ordinaryRasterProjection,
+            ordinaryRasterProjection: ordinaryRasterProjection, boundedSuffix: boundedSuffix,
             compositionGroupRuntime: compositionGroupRuntime,
             commandBuffer: commandBuffer,
             effectExecutionTrace: effectExecutionTrace,

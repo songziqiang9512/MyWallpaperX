@@ -44,11 +44,12 @@ extension SceneOffscreenTexturePool {
 
     /// Cleared scenes need one exact scratch surface, held through the same
     /// completion pin domain. This reuses composition storage, not raw history.
-    func reserveDisplayScratch(width: Int, height: Int, commandBuffer: MTLCommandBuffer)
+    func reserveDisplayScratch(width: Int, height: Int, commandBuffer: MTLCommandBuffer,
+                               use: CompositionUse = .shared)
         -> (texture: MTLTexture, pin: SceneGraphRenderTargetResidencyPin)? {
         guard let target = compositionTarget(width: width, height: height, commandBuffer: commandBuffer,
             extentPolicy: .init(maximumDimensionClass: .poolLimit,
-                                requiresExactInputExtent: true)) else { return nil }
+                                requiresExactInputExtent: true), use: use) else { return nil }
         guard let pin = target.pin else { return nil }
         return (target.texture, pin)
     }

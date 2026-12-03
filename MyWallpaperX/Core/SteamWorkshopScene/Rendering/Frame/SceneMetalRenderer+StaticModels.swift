@@ -3,6 +3,39 @@ import Metal
 import simd
 
 extension SceneMetalRenderer {
+    func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]?,
+        orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
+        worldFrames: [Int: simd_float4x4], snapshot: SceneDynamicSnapshot,
+        layerByID: [Int: SceneRenderDescriptor.Layer], cameraFrame: SceneParticleCameraFrame,
+        modelFrame: StaticModelFrame
+    ) -> Int? {
+        guard let pipeline = staticModelResources.pipeline,
+              let draws = modelFrame.prepared ?? precomputed ?? shadowDrawCandidates(orderedLayers: orderedLayers,
+            visible: visible, worldFrames: worldFrames,
+            snapshot: snapshot, groups: nil, state: modelFrame),
+              let first = orderedLayers.firstIndex(where: {
+                  draws[$0.id]?.isEmpty == false
+              }) else { return nil }
+        modelFrame.prepared = draws
+        let missingAdditive = pipeline.hasMissingMultisampleAdditive
+        let missingReflection = pipeline.hasMissingMultisampleReflection
+        if missingAdditive || missingReflection {
+            let incompatible = draws.contains { id, parts in
+                let checksReflection = missingReflection
+                    && staticModelResources.reflectiveLayerIDs.contains(id)
+                    && layerByID[id].map { cameraFrame.resolvesPerspective(for: $0) } == true
+                return parts.contains { draw in
+                    let additive = draw.entry.materialBlending == .additive
+                    return additive && missingAdditive
+                        || checksReflection && (draw.material.surfaceProfile?.reflectivity ?? 0) > 0
+                            && !pipeline.preservesReflectionInMultisample(additiveRGB: additive)
+                }
+            }
+            if incompatible { return nil }
+        }
+        return first
+    }
+
     struct StaticModelDraw {
         let entry: ScenePreparedStaticModelResources.Entry
         let mesh: SceneStaticModelMesh

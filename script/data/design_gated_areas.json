@@ -1006,7 +1006,8 @@
         "prepareScriptMips",
         "requireOriginalAutomaticMips",
         "preparedOrdinaryAlias",
-        "localSolidMultisample"
+        "localSolidMultisample",
+        "boundedColorSuffix"
       ]
     },
     {

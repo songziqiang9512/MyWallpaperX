@@ -103,7 +103,7 @@ extension Harness {
             _ width: Int, commandBuffer: MTLCommandBuffer? = nil
         ) -> SceneOffscreenTexturePool.CompositionTarget? {
             pool.compositionTarget(width: width, height: 8, commandBuffer: commandBuffer,
-                                   isTerminalResolve: true)
+                                   use: .terminalResolve)
         }
 
         guard let initial = scratch(8), let reused = scratch(8) else {
@@ -130,11 +130,16 @@ extension Harness {
         replacementPin.release()
         let currentExtentSurvivesRelease = residency(pool) == [1, 1, 768]
             && scratch(24)?.texture === replacement.texture
+        let suffix = pool.compositionTarget(width: 24, height: 8, commandBuffer: nil, use: .colorSuffix)
+        let smallerSuffix = pool.compositionTarget(width: 12, height: 8, commandBuffer: nil, use: .colorSuffix)
+        let suffixKeepsIndependentSlot = suffix != nil && smallerSuffix != nil
+            && suffix?.texture !== replacement.texture && suffix?.texture !== smallerSuffix?.texture
+            && scratch(24)?.texture === replacement.texture && residency(pool) == [2, 2, 1152]
 
         let constrained = SceneOffscreenTexturePool(device: device, residentByteBudget: 768)
         guard let ordinary = constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil),
               let optional = constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
-                                                            isTerminalResolve: true) else {
+                                                            use: .terminalResolve) else {
             return ["allocatesOrdinaryAndOptionalScratch": false]
         }
         var factoryCalls = 0
@@ -142,19 +147,21 @@ extension Harness {
             textureFactory: { descriptor in
                 factoryCalls += 1
                 return device.makeTexture(descriptor: descriptor)
-            }, isTerminalResolve: true)
+            }, use: .terminalResolve)
         let optionalCannotEvictOrdinary = overBudget == nil && factoryCalls == 0
             && residency(constrained) == [2, 2, 768]
+        let suffixCannotEvictRequired = constrained.compositionTarget(width: 8, height: 8,
+            commandBuffer: nil, use: .colorSuffix) == nil && residency(constrained) == [2, 2, 768]
         let failed = constrained.compositionTarget(width: 4, height: 8, commandBuffer: nil,
             textureFactory: { _ in
                 factoryCalls += 1
                 return nil
-            }, isTerminalResolve: true)
+            }, use: .terminalResolve)
         let failedAllocationDoesNotReclaim = failed == nil && factoryCalls == 1
             && residency(constrained) == [2, 2, 768]
             && constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil)?.texture === ordinary.texture
             && constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
-                                             isTerminalResolve: true)?.texture === optional.texture
+                                             use: .terminalResolve)?.texture === optional.texture
 
         let required = constrained.reserveCompositionTargets(dimensions: [(width: 16, height: 4)],
                                                               commandBuffer: buffer)
@@ -168,6 +175,8 @@ extension Harness {
             "retainsUntilLastPin": retainsUntilLastPin,
             "removesRetiredExtent": removesRetiredExtent,
             "currentExtentSurvivesRelease": currentExtentSurvivesRelease,
+            "suffixKeepsIndependentSlot": suffixKeepsIndependentSlot,
+            "suffixCannotEvictRequired": suffixCannotEvictRequired,
             "optionalCannotEvictOrdinary": optionalCannotEvictOrdinary,
             "failedAllocationDoesNotReclaim": failedAllocationDoesNotReclaim,
             "requiredEvictsOptionalFirst": requiredEvictsOptionalFirst,

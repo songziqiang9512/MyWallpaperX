@@ -94,24 +94,30 @@ final class SceneOffscreenTexturePool {
         )
     }
 
+    enum CompositionUse { case shared, terminalResolve, colorSuffix }
+
     func compositionTarget(
         width requestedWidth: Int,
         height requestedHeight: Int,
         commandBuffer: MTLCommandBuffer?,
         extentPolicy: SceneFullFrameExtentPolicy = .standard,
         textureFactory: ((MTLTextureDescriptor) -> MTLTexture?)? = nil,
-        isTerminalResolve: Bool = false
+        use: CompositionUse = .shared
     ) -> CompositionTarget? {
         guard let (width, height) = SceneOffscreenResolutionPolicy.resolvedDimensions(
             width: requestedWidth, height: requestedHeight,
             hardLimit: maxDimension, policy: extentPolicy) else { return nil }
-        let key: CacheKey = isTerminalResolve ? .terminalResolve : .composition(width: width, height: height)
+        let key: CacheKey = switch use {
+        case .shared: .composition(width: width, height: height)
+        case .terminalResolve: .terminalResolve
+        case .colorSuffix: .colorSuffix
+        }
         func pinCurrent() -> CompositionTarget? {
             allocationCache.locked {
                 guard var entry = allocationCache.residents[.current(key)],
                       entry.permitsFrameTextureReuse(on: commandBuffer),
                       case .composition(let texture, let identity) = entry.allocation,
-                      !isTerminalResolve || (texture.width == width && texture.height == height) else { return nil }
+                      texture.width == width, texture.height == height else { return nil }
                 var pin: SceneGraphRenderTargetResidencyPin?
                 if let commandBuffer {
                     let pinID = UUID()
@@ -406,7 +412,7 @@ final class SceneOffscreenTexturePool {
     ) -> MTLTexture? {
         guard let byteCost = byteCost(width: width, height: height, textureCount: 1),
               byteCost <= residentByteBudget else { return nil }
-        let mayEvict = key != .terminalResolve
+        let mayEvict = !key.isOptionalResolve
         let protected: Set<CacheKey> = [key]
         guard let original = allocationCache.locked({
             () -> (revision: UUID, epoch: UUID, generation: UInt64?)? in

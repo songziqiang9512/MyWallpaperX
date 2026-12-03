@@ -152,7 +152,7 @@ extension SceneMetalRenderer {
         } else {
             guard let reserved = pool.compositionTarget(width: width, height: height, commandBuffer: commandBuffer,
                 extentPolicy: .init(maximumDimensionClass: .poolLimit, requiresExactInputExtent: true),
-                isTerminalResolve: true) else { return nil }
+                use: .terminalResolve) else { return nil }
             resolved = reserved.texture
             pin = reserved.pin
         }

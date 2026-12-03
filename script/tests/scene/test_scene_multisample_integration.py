@@ -533,10 +533,12 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                                 and row.get("layerID") == 89 and row["outcome"] == "draw-encoded")
                     self.assertLess(rows.index(writer), rows.index(edge))
                     copies = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                    writebacks = [row for row in rows if row["kind"] == "msaa-color-suffix-writeback"]
                     native = [row for row in openings if row["details"]["sampleCount"] != "1"]
                     difference = ImageChops.difference(image, baseline).getbbox()
                     if variant == "ordinary-late-reader" or samples == 1:
                         self.assertEqual(copies, [])
+                        self.assertEqual(writebacks, [])
                         self.assertEqual(native, [])
                         self.assertIsNone(difference)
                         if variant == "ordinary-late-reader":
@@ -547,15 +549,18 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                             self.assertLess(rows.index(edge), rows.index(late_read))
                             self.assertLess(rows.index(late_read), rows.index(reader))
                         continue
-                    copied, = copies
+                    self.assertEqual(copies, [])
+                    writeback, = writebacks
                     native_pass, = native
-                    self.assertEqual(copied["layerID"], 89)
-                    self.assertEqual(copied["source"]["textureToken"], root)
-                    self.assertEqual(native_pass["target"]["textureToken"], root)
+                    self.assertEqual(writeback["target"]["textureToken"], root)
+                    self.assertEqual(native_pass["target"]["textureToken"], writeback["source"]["textureToken"])
+                    self.assertEqual(edge["target"]["textureToken"], writeback["source"]["textureToken"])
+                    self.assertLess(writeback["source"]["width"] * writeback["source"]["height"],
+                                    writeback["target"]["width"] * writeback["target"]["height"] // 4)
                     self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
-                    self.assertLess(rows.index(writer), rows.index(copied))
-                    self.assertLess(rows.index(copied), rows.index(native_pass))
+                    self.assertLess(rows.index(writer), rows.index(native_pass))
                     self.assertLess(rows.index(native_pass), rows.index(edge))
+                    self.assertLess(rows.index(edge), rows.index(writeback))
                     self.assertIsNotNone(difference)
                     left, top, right, bottom = canvas_box(image, 59, 36, 101, 60)
                     self.assertGreaterEqual(difference[0], left)
