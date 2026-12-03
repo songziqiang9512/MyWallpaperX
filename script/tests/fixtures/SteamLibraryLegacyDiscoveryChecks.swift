@@ -85,8 +85,15 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             try text("library/Web/project-web/nested/preferred.htm", "<html>preferred</html>")
             try text("library/Web/project-web/index.html", "<html>index fallback</html>")
             try text("library/Web/project-web/preview.png", "owned preview path; no image-decode claim")
-            try json("library/Web/project-scene/project.json", ["type": "scene", "file": "scene.json"])
+            try json("library/Web/project-scene/project.json", ["type": "scene"])
             try text("library/Web/project-scene/scene.json", "{}")
+            try json("library/Web/nested-loose-scene/project.json", ["type": "scene", "file": "  content\\main.json  "])
+            try text("library/Web/nested-loose-scene/content/main.json", "{}")
+            try json("library/Web/declared-package-scene/project.json", ["type": "scene", "file": "authored.json"])
+            try text("library/Web/declared-package-scene/authored.pkg", "named author package presence")
+            try json("library/Web/declared-package-directory/project.json", ["type": "scene", "file": "not-a-file.json"])
+            try fm.createDirectory(at: directory("declared-package-directory").appendingPathComponent("not-a-file.pkg"),
+                withIntermediateDirectories: true)
             try text("library/Web/metadata-video/clips/picked.mov", "small owned movie path")
             try text("library/Web/metadata-video/big.mp4", String(repeating: "v", count: 100))
             let local = snapshot("metadata-video", folder: directory("metadata-video"), source: "clips/picked.mov")
@@ -303,6 +310,11 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             && authored?.contentType == .web
         let loose = try build("project-scene")
         checks["projectSceneKeepsLooseEntry"] = loose?.contentType == .scene && loose?.status == .ready
+        let nestedScene = try build("nested-loose-scene")
+        checks["projectSceneKeepsExplicitNestedLooseEntry"] = nestedScene?.contentType == .scene && nestedScene?.status == .ready
+        let namedPackage = try build("declared-package-scene")
+        checks["projectSceneKeepsDeclaredPackageEntry"] = namedPackage?.contentType == .scene && namedPackage?.status == .ready
+        checks["packageDirectoryIsNotAFile"] = try build("declared-package-directory") == nil
         let metadata = try build("metadata-video")
         checks["metadataKeepsSourceAndBrowserFields"] = metadata?.title == "Browser metadata-video"
             && metadata?.browserItem == item("metadata-video") && metadata?.createdAt == fixedDate
@@ -360,6 +372,20 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         let oversized = try build("oversized-managed-project", folder: opaqueID,
             managed: [opaqueID: opaqueMetadata], root: opaque)
         checks["oversizedManagedMetadataIsOptional"] = oversized?.status == .ready && oversized?.contentType == .unknown
+        let looseOtherEntry = opaque.appendingPathComponent("scene.json")
+        try Data("{}".utf8).write(to: looseOtherEntry)
+        let looseOther = try build("oversized-managed-project", folder: opaqueID,
+            managed: [opaqueID: opaqueMetadata], root: opaque)
+        checks["oversizedProjectKeepsLooseSceneInOther"] = looseOther?.contentType == .scene && looseOther?.status == .ready
+            && samePath(looseOther?.folderURL, opaque)
+        let html = opaque.appendingPathComponent("index.html")
+        try Data("<html>scene.json is Web data</html>".utf8).write(to: html)
+        let webOther = try build("oversized-managed-project", folder: opaqueID,
+            managed: [opaqueID: opaqueMetadata], root: opaque)
+        checks["untypedWebKeepsHTMLEntryBesideLooseSceneData"] = webOther?.contentType == .web
+            && samePath(webOther?.entryHTMLURL, html)
+        try fm.removeItem(at: html)
+        try fm.removeItem(at: looseOtherEntry)
 
         try Data(#"{"type":"web","dependency":"../Web/99101"}"#.utf8)
             .write(to: opaque.appendingPathComponent("project.json"))

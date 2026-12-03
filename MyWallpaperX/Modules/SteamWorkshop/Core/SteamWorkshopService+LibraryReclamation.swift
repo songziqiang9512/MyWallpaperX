@@ -38,8 +38,7 @@ extension SteamWorkshopService {
     func sceneSourceAdmission(for record: SteamWorkshopDownloadRecord) throws -> SceneSourceAdmission {
         typealias Transaction = SteamWorkshopLibraryTransaction
         let rejected = Transaction.Failure(message: String(localized: "The Scene source changed or is being deleted. Refresh and try again."))
-        guard !removingDownloadIDs.contains(record.id),
-              record.dependencyItemID.map({ !removingDownloadIDs.contains($0) }) ?? true else { throw rejected }
+        guard !removingDownloadIDs.contains(record.id) else { throw rejected }
         // Foundation may abbreviate /private/tmp to its /tmp symlink for an
         // existing URL. Keep the original FD owner's physical spelling.
         let root = try Transaction.configuredRoot(record.folderURL)

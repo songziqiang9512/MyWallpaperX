@@ -30,6 +30,13 @@ extension SteamWorkshopService {
         // 见 web 分支的代际校验。
         advanceWebLaunchIntentGeneration()
         markLaunchPending(recordID: record.id)
+        if record.contentType == .scene {
+            guard record.status == .ready else {
+                clearLaunchPending(matching: record.id)
+                return false
+            }
+            return requestSceneRender(record, libraryPending: libraryPending)
+        }
         if case let .missing(itemID) = record.dependencyStatus {
             clearLaunchPending(matching: record.id)
             let alert = makeAppAlert(
@@ -69,10 +76,6 @@ extension SteamWorkshopService {
                 ? String(localized: "The current WEB sample still has a runtime blocker, so it can’t be played directly yet.")
                 : String(localized: "This item can’t be played right now.")
             return false
-        }
-
-        if record.contentType == .scene {
-            return requestSceneRender(record, libraryPending: libraryPending)
         }
 
         if record.contentType == .web {

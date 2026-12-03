@@ -61,7 +61,6 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadProgress.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadRecord+Launchability.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebValidationModels.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift",

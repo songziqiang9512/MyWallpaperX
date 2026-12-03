@@ -68,7 +68,8 @@ SCAN_CHECKS = {
     'typeFile-Scene', 'unreadableRootThrowsPermission',
 }
 CHECKS = {
-    'projectPreferredHTMLAndPreviewSurvive', 'projectSceneKeepsLooseEntry',
+    'projectPreferredHTMLAndPreviewSurvive', 'projectSceneKeepsLooseEntry', 'projectSceneKeepsExplicitNestedLooseEntry',
+    'projectSceneKeepsDeclaredPackageEntry', 'packageDirectoryIsNotAFile',
     'metadataKeepsSourceAndBrowserFields', 'packageOnlyRemainsScene',
     'HTMLOnlyDirectoryStillDiscovered', 'videoOnlyDirectoryStillDiscovered',
     'emptyDirectoryStaysAbsent', 'projectGhostStaysAbsent', 'metadataGhostStaysAbsent',
@@ -78,7 +79,7 @@ CHECKS = {
     'dependencyCycleStopsWithoutInventingEntry', 'managedSnapshotReturnsBeforeLegacyProbe',
     'removedManagedSnapshotDoesNotReviveAlias', 'managedWithoutCommitDoesNotReviveAlias',
     'managedOpaqueDownloadRemainsReadyWithoutPlayback', 'unsafeDependencyDoesNotEscapeLibraryType',
-    'oversizedManagedMetadataIsOptional',
+    'oversizedManagedMetadataIsOptional', 'oversizedProjectKeepsLooseSceneInOther', 'untypedWebKeepsHTMLEntryBesideLooseSceneData',
     'outsideHTMLSymlinkRemainsUnavailable', 'exportedVideoUsesCurrentExistingFile',
     'recordBytesAndDatesArePreparedFromRealInputs',
     'sharedHostRowsAndTransitiveEntryStayIdentical',
@@ -108,7 +109,9 @@ def digest(path):
 
 def prepare_legacy_discovery_sources(tree, work, fixture_tree=None):
     """Use the complete two builder overloads and their real transitive leaves, not guard stand-ins."""
+    project_loader = Path('MyWallpaperX/Core/SteamWorkshopScene/Format/SceneProject.swift')
     paths = list(dict.fromkeys([OWNER, SYNC, API, PARSING, FIXTURE, TEST, *PRODUCT_SOURCES,
+        project_loader,
         Path('script/tests/steam/test_steam_library_transaction.py'),
         Path('script/tests/ui/test_thumbnail_return_reuse.py'),
         Path('script/tests/ui/test_ui_library_algorithms.py')]))
@@ -116,6 +119,10 @@ def prepare_legacy_discovery_sources(tree, work, fixture_tree=None):
     hashes = {str(path): digest((fixture_tree if path in (FIXTURE, TEST) else tree) / path) for path in paths}
     source = (tree / OWNER).read_text()
     fragments = [declaration(source, 'nonisolated struct SteamWorkshopInstalledLibraryScanContext:')]
+    loader = (tree / project_loader).read_text()
+    loader_members = [declaration(loader, signature) for signature in
+        ('    static func entryPath(for declaredFile:', '    static func scenePackageURL(') if signature in loader]
+    fragments.append('nonisolated enum SceneProjectLoader {\n' + '\n'.join(loader_members) + '\n}')
     signatures = MEMBERS
     if 'private nonisolated struct SteamWorkshopInstalledRecordPreparation {' in source:
         fragments.append(declaration(source, 'private nonisolated struct SteamWorkshopInstalledRecordPreparation {'))

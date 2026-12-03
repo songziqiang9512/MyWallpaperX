@@ -50,7 +50,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let isDownloading: Bool
         let isQueued: Bool
         let isLaunchPending: Bool
-        let dependencyTaskActive: Bool
         let progressPhase: SteamWorkshopDownloadProgressSnapshot.Phase?
         let isOnline: Bool
         let subscriptionState: SteamWorkshopSubscriptionStore.State
@@ -221,13 +220,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
               record.status == .ready, record.contentType == .scene,
               SceneDaemonClient.shared.activeRecordID == record.id,
               record.sourceVideoURL == nil, record.exportedVideoURL == nil else { return nil }
-        let dependencyTaskActive: Bool
-        if case let .missing(itemID) = record.dependencyStatus {
-            dependencyTaskActive = service.isDownloading(itemID: itemID)
-                || service.isQueuedForDownload(itemID: itemID)
-        } else {
-            dependencyTaskActive = false
-        }
         return DisplayState(
             item: currentItem, record: record,
             isLocalDownloadInspector: service.selectedDownloadInspectorItem?.id == currentItem.id,
@@ -237,7 +229,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             isDownloading: service.isDownloading(itemID: currentItem.id),
             isQueued: service.isQueuedForDownload(itemID: currentItem.id),
             isLaunchPending: service.isLaunchPending(record.id),
-            dependencyTaskActive: dependencyTaskActive,
             progressPhase: downloadProgressSnapshot?.phase,
             isOnline: service.steamAuth.isOnline,
             subscriptionState: service.steamSubscriptions.state(for: currentItem.id),
@@ -433,7 +424,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             stack.addArrangedSubview(notice(icon: "arrow.triangle.2.circlepath", text: String(localized: "Completing details for this item…")))
         }
 
-        if let record = latestDownloadRecord,
+        if let record = latestDownloadRecord, record.contentType != .scene,
            case let .missing(itemID) = record.dependencyStatus {
             stack.addArrangedSubview(notice(
                 icon: "shippingbox",
@@ -584,13 +575,13 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         }
 
         let record = latestDownloadRecord.flatMap { $0.status == .ready ? $0 : nil } ?? downloadRecord
-        if record?.status == .ready, !service.hasCompletedInstalledLibraryLoad {
+        if record?.isStartupSnapshot == true, !service.hasCompletedInstalledLibraryLoad {
             let button = footerButton(title: String(localized: "Loading local wallpaper…"), symbolName: "hourglass.circle", kind: .secondary,
                 target: nil, action: nil)
             button.isEnabled = false
             return button
         }
-        if let record,
+        if let record, record.contentType != .scene,
            case let .missing(itemID) = record.dependencyStatus {
             if service.isDownloading(itemID: itemID) || service.isQueuedForDownload(itemID: itemID) {
                 return footerButton(

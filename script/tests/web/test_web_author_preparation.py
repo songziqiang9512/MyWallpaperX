@@ -30,7 +30,7 @@ import Darwin
 nonisolated enum SteamServiceClient { enum RequestError: Error { case helperError(code: String, message: String) } }
 
 nonisolated enum RecordStatus { case ready, queued }
-nonisolated enum ContentType { case web, scene, other }
+nonisolated enum ContentType { case web, scene, video, unknown }
 nonisolated enum DependencyStatus: Equatable { case none, available(String), missing(String) }
 nonisolated struct SteamWorkshopDownloadRecord: Sendable {
     let id: String
@@ -46,7 +46,8 @@ nonisolated struct SteamWorkshopDownloadRecord: Sendable {
     var dependencyStatus: DependencyStatus = .none
     var contentType: ContentType = .web
     var status: RecordStatus = .ready
-    var isPlayableOrLaunchable: Bool { entryURL != nil }
+    var isWebPlayableOrLaunchable: Bool { entryURL != nil }
+    var videoURL: URL? { exportedVideoURL ?? sourceVideoURL }
     var isDependencyBackedWeb: Bool = false
     var dependencyItemID: String? { if let explicitDependencyID { return explicitDependencyID }; if case let .available(id) = dependencyStatus { return id }; return nil }
     var webEntryURL: URL? { entryURL }

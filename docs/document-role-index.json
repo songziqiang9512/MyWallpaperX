@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fdd620fafbc60163901b45c9e798bf44617b0d1443b5add609037dc012474860",
+        "sourceSHA256": "1d88d358ab20219f5bcc2eae5d52dfd2a2c1cb4e227c32f2bd1b19c72ae9b141",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "标出工坊入库识别、播放分发与 Scene 来源租约的各自入口。",
+        "limitations": "本次只复核工坊 Scene 入口和其现有文件事务。"
       }
     },
     {
@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4b2e25c4083d080a5c8b305e6fac74678fe404cfef30cf308c8f3a76398b84a4",
+        "sourceSHA256": "e4d0789737fa1e095f611bce8474324cb422cf0b809a0cee4329ad2cc778fcd2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对存储分类、下载发布回显和公开关键词排序的职责及本轮匿名查询证据。",
-        "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
+        "scope": "收敛实际 Scene 入口和发布身份，记录带包与无包实机、失败和相邻反例。",
+        "limitations": "本次只复核工坊 Scene 入口和其现有文件事务。"
       }
     },
     {

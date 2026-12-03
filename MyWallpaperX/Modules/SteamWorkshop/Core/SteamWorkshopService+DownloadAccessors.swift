@@ -9,17 +9,17 @@ import Foundation
 extension SteamWorkshopService {
     func canLaunchDownloadRecord(_ record: SteamWorkshopDownloadRecord) -> Bool {
         guard record.status == .ready else { return false }
-        if record.contentType == .web {
-            guard record.isPlayableOrLaunchable else { return false }
-            return webLaunchEntryIsValid(for: record)
+        switch record.contentType {
+        case .scene: return true
+        case .web: return record.isWebPlayableOrLaunchable && webLaunchEntryIsValid(for: record)
+        case .video, .unknown: return record.videoURL != nil
         }
-        return record.isPlayableOrLaunchable
     }
 
     func cachedCanLaunchDownloadRecord(_ record: SteamWorkshopDownloadRecord) -> Bool {
         guard record.status == .ready else { return false }
-        // Cards project the published record. The selected target's current
-        // files are checked by canLaunchDownloadRecord and runtime preparation.
+        // Cards project the published record. Current files belong to the
+        // selected engine and its action-time entry checks.
         let hasVideo = record.exportedVideoURL != nil || record.sourceVideoURL != nil
         if record.contentType == .web {
             guard record.entryHTMLURL != nil else { return false }
