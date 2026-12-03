@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 31869
+      "bytes": 31877
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42271
+      "bytes": 42391
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 240160
+      "bytes": 241296
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 225743
+      "bytes": 226055
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 80856
+      "bytes": 80882
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "594c37fed274f278709ca8712d1766e780ec789b3e311a4be20764abe01300cf",
-      "after": "5c70e5e9b59cd05c23a5beed98b10080d7d07731713b09a1d9b82292679d26b8",
+      "before": "5c70e5e9b59cd05c23a5beed98b10080d7d07731713b09a1d9b82292679d26b8",
+      "after": "1e8956b25f4a30efd9ca71e968e0d06b90a8e08cffae8ba5b9513f4fafbbeea4",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
-      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
+      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "5d367cd3bf1e504b9fffbaa18780e7c793e0d30be681bcf10905c261c666b41b",
-      "after": "60b46e8bab4d7211033f08b3ed5bb180bafbed42530a9a11a6da0d7b1f2cb629",
+      "before": "60b46e8bab4d7211033f08b3ed5bb180bafbed42530a9a11a6da0d7b1f2cb629",
+      "after": "1e62101a8e991fb86ec832c078568338712155be936d8ce3899a4a70a9927d41",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
-      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
+      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "8562d860350eb52ff68b9b619d8b81e34d3079237b6d9496cde810bcf7800308",
-      "after": "177ac0e50c5cc518927bc1cd7af8536ed1e2cea43c5b02d98ebb1ce28be773ba",
+      "before": "177ac0e50c5cc518927bc1cd7af8536ed1e2cea43c5b02d98ebb1ce28be773ba",
+      "after": "4d820a5c605e9815d1fbf6d741cbd807a239132e6125b477ac15599736bc06ef",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
-      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
+      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "cfb21438c1a9f57c09faf079ddea546146d673e5df055b1b9675e9fa210106f2",
-      "after": "448ca7c3775b9f002aeb2983a97141c4b1dc0316d23a2bda89dcb3b953bbc9ea",
+      "before": "448ca7c3775b9f002aeb2983a97141c4b1dc0316d23a2bda89dcb3b953bbc9ea",
+      "after": "42b6598d5c75e23f9b989796811b18b2169b25b845d75c73e3e2707c111f0397",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
-      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
+      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "73cb3391721eccca8c3c38ade3605c9ea6dcdd53167c7237b8b32c11542319b3",
-      "after": "e4a3340b11fa04c298e4dda07b8339320da7ddacf1fde3905905cd297021ed98",
+      "before": "e4a3340b11fa04c298e4dda07b8339320da7ddacf1fde3905905cd297021ed98",
+      "after": "21917f1b22df1d422b8e29a5d56ffbc310b6071038ed75ba0be44caa1ff6f9d1",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-padded-bc-second-mip",
-      "reason": "记录 Auto 带边距作者第二级的真实选级、画面与资源证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
+      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
     }
   ]
 }

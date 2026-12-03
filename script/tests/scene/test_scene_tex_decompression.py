@@ -43,9 +43,16 @@ import Foundation
             let reader = SceneTexContainerReader()
             do {
                 if url.pathExtension == "chain" {
-                    let limit = url.lastPathComponent.hasPrefix("fits") ? 2 : 1
+                    let name = url.lastPathComponent
+                    typealias RawRGBA = SceneTexContainerReader.ColorMipPreparation.RawRGBA
+                    let raw: RawRGBA
+                    if name.hasPrefix("auto-x") { raw = .projection(minimumExtent: SIMD2(2, 1)) }
+                    else if name.hasPrefix("auto-y") { raw = .projection(minimumExtent: SIMD2(1, 2)) }
+                    else if name.hasPrefix("auto-known") { raw = .projection(minimumExtent: SIMD2(1, 1)) }
+                    else if name.hasPrefix("auto-") { raw = .projection(minimumExtent: nil) }
+                    else { raw = .maximumLongEdge(name.hasPrefix("fits") ? 2 : 1) }
                     switch try reader.readPrepared(data: data,
-                        colorMipPreparation: .init(nativeBC: false, rgbaLongEdge: limit)) {
+                        colorMipPreparation: .init(nativeBC: false, rawRGBA: raw)) {
                     case let .indexedColor(index):
                         let tail = try index.decodedMip(at: 1).map { String(format: "%02x", $0) }.joined()
                         let full: String
@@ -111,6 +118,11 @@ import Foundation
                 ("mp4", b"\0\0\0\x10ftypisom", 16, 1, 4, "mp4"),
                 ("webm", b"\x1a\x45\xdf\xa3", 16, 1, 4, "webm"),
                 ("short", b"\x10\x20\x30\xff", 8, 1, 4, "decompression-failed"),
+                ("auto-cold", b"\x10\x20\x30\xff", 16, 1, 4, "2x2:123456ff:full"),
+                ("auto-known-damaged-base", b"\x10\x20\x30\x00", 12, 1, 4, "2x2:123456ff:decompression-failed"),
+                ("auto-x-needed", b"\x10\x20\x30\x00", 12, 1, 4, "decompression-failed"),
+                ("auto-y-needed", b"\x10\x20\x30\x00", 12, 1, 4, "decompression-failed"),
+                ("auto-png", b"\x89PNG\r\n\x1a\n", 16, 1, 4, "image"),
             ]
             chain_paths = []
             for name, prefix, decoded_length, tail_width, tail_bytes, _ in chain_cases:

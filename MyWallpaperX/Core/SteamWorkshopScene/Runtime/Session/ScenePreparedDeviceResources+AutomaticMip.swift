@@ -361,8 +361,12 @@ extension ScenePreparedBaseImageResources {
             do {
                 defer { loader.evictDecodedCaches() }
                 try checkCancellation()
+                let nativeBC = device.supportsBCTextureCompression
+                let mipPreparation = selection.map {
+                    SceneBaseImageTextureLoad.colorMipPreparation(for: $0, nativeBC: nativeBC)
+                } ?? .init(nativeBC: nativeBC)
                 guard let prepared = try loader.prepareTexSource(from: request.input,
-                        source: source, colorMipPreparation: .init(nativeBC: device.supportsBCTextureCompression),
+                        source: source, colorMipPreparation: mipPreparation,
                         checkCancellation: checkCancellation),
                       case let .loaded(loaded) = try SceneBaseImageTextureLoad.loadOrdinaryCandidate(
                         from: request.input, loader: loader, device: device, preparedTexSource: prepared,

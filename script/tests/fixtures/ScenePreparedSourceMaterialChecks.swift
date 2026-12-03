@@ -201,7 +201,7 @@ final class SceneResolvedMaterialRuntimeBridge {
     init(userPropertyDemands: Set<Never>, systemProviderDemands: Set<Never>,
          capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
          assets: SceneMaterialAssetTextureCatalog, device: MTLDevice,
-         visibleExecutionRootLayerIDs: Set<Int>, capturesExecutionObservations: Bool) {}
+         terminalSamples: Int, visibleExecutionRootLayerIDs: Set<Int>, capturesExecutionObservations: Bool) {}
 }
 
 enum ScenePreparedSourceMaterialChecks {

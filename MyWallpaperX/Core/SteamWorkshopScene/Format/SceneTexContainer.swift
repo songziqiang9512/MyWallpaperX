@@ -203,14 +203,35 @@ nonisolated struct SceneTexContainer {
 
 nonisolated struct SceneTexContainerReader {
     struct ColorMipPreparation {
+        enum RawRGBA {
+            case maximumLongEdge(Int)
+            case projection(minimumExtent: SIMD2<Int>?)
+
+            func maySkipBase(width: Int, height: Int) -> Bool {
+                switch self {
+                case let .maximumLongEdge(limit): max(width, height) > limit
+                case .projection:
+                    selectsTail(width: max(1, width / 2), height: max(1, height / 2))
+                }
+            }
+
+            func selectsTail(width: Int, height: Int) -> Bool {
+                switch self {
+                case let .maximumLongEdge(limit): max(width, height) <= limit
+                case let .projection(minimum):
+                    minimum.map { width >= $0.x && height >= $0.y } ?? true
+                }
+            }
+        }
+
         let nativeBC: Bool
-        var rgbaLongEdge: Int? = nil
+        var rawRGBA: RawRGBA? = nil
 
         static let full = Self(nativeBC: false)
 
         func permitsIndex(format: UInt32) -> Bool {
             switch format {
-            case 0: rgbaLongEdge != nil
+            case 0: rawRGBA != nil
             case 4, 6, 7: nativeBC
             default: false
             }
@@ -396,8 +417,8 @@ nonisolated struct SceneTexContainerReader {
         var conditionalVariants: [SceneTexContainer.ConditionalVariant] = []
         let canIndexColor = colorMipPreparation.permitsIndex(format: format)
             && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
-        let rawMipLimit = format == 0 && freeImageFormat == -1 && imageWidth == textureWidth
-            && imageHeight == textureHeight ? colorMipPreparation.rgbaLongEdge : nil
+        let rawMip = format == 0 && freeImageFormat == -1 && imageWidth == textureWidth
+            && imageHeight == textureHeight ? colorMipPreparation.rawRGBA : nil
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -425,8 +446,8 @@ nonisolated struct SceneTexContainerReader {
                 }
                 let first = try nextRecord()
                 if canIndexColor, mipCount > 1, first.isLZ4,
-                   format != 0 || rawMipLimit.map({ limit in
-                       max(first.width, first.height) > limit
+                   format != 0 || rawMip.map({ policy in
+                       policy.maySkipBase(width: first.width, height: first.height)
                            && first.width == textureWidth && first.height == textureHeight
                            && first.outputByteCount == SceneTexContainer.byteCount2D(
                                width: first.width, height: first.height, bytesPerElement: 4)
@@ -439,8 +460,8 @@ nonisolated struct SceneTexContainerReader {
                     records.reserveCapacity(mipCount)
                     records.append(first)
                     for _ in 1..<mipCount { records.append(try nextRecord()) }
-                    if format != 0 || rawMipLimit.map({ limit in
-                        records.dropFirst().contains { max($0.width, $0.height) <= limit }
+                    if format != 0 || rawMip.map({ policy in
+                        records.dropFirst().contains { policy.selectsTail(width: $0.width, height: $0.height) }
                             && SceneTexContainer.valid2DMipDimensions(records.map { ($0.width, $0.height) })
                             && records.allSatisfy { $0.outputByteCount == SceneTexContainer.byteCount2D(
                                 width: $0.width, height: $0.height, bytesPerElement: 4) }

@@ -35,6 +35,7 @@ PARTICLE_INPUTS = FIXTURE.with_name("ScenePreparedBaseImageParticleInputsChecks.
 def texture_atlas_declarations() -> str:
     container = (SCENE / "Format/SceneTexContainer.swift").read_text()
     catalog = (SCENE / "Resources/Textures/SceneMaterialAssetTextureCatalog.swift").read_text()
+    ordinary = (SCENE / "Resources/Textures/SceneBaseImageTextureLoad+Ordinary.swift").read_text()
     return "import Foundation\n" + "\n".join([
         "enum SceneTexContainer {",
         swift_declaration(container, "    enum Condition:"),
@@ -44,6 +45,9 @@ def texture_atlas_declarations() -> str:
         swift_declaration(catalog, "nonisolated struct SceneTextureAtlasConditions {"),
         "enum SceneTexContainerReader {",
         swift_declaration(container, "    struct ColorMipPreparation {"),
+        "}",
+        "extension SceneBaseImageTextureLoad {",
+        swift_declaration(ordinary, "    static func colorMipPreparation("),
         "}",
     ])
 

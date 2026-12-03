@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "89f56feb99f8c2ca6ac0f18b0650a3d34665ca78272f51e5e1b360eb8f728bfd",
+        "sourceSHA256": "effeb319cfff40d655479d0d0cc7f4e44333f4b84898af74eab17c586672f031",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通纹理选级职责。",
-        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
+        "scope": "核对 Auto 纹理源索引与上传职责入口。",
+        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0a6b0c2e4cc2410ed4e04120730098387cf39f61389b28287faa07195057d0a2",
+        "sourceSHA256": "d805ace8666016251423041147bf27a7ecd4bebd833f8edef8929e77a4d9602e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "带填充 Auto 第二级逐轴资格。",
-        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
+        "scope": "核对原始 RGBA 合格条件、选级与精确回退。",
+        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b58513c2f226d30b90c0abc23f416b984e5025d952b93e7c0b186969e87c97d4",
+        "sourceSHA256": "864d3b5e27f64d78586d1c677fb3e1e7cdfb0072a2c5a212560702b1992e1373",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有边距 Auto 第二级相邻档和验收。",
-        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
+        "scope": "核对冷投影、热升共用的原始 RGBA 索引设计。",
+        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "13b7635324ab40edaa6806802b8a3c8ce422f034234f4b6d88fdfffa5e4aaa55",
+        "sourceSHA256": "782b3a995f3988a60911f8a45234f95c340cf0610f1bfba5697d9c2d83163f55",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部独立作者实绑、释放和终图。",
-        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
+        "scope": "核对三部原作、选中级输出量、终图、热升及原规格反例。",
+        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a32b4df987f15ea69e1a06ef7857b7b33f99ee45ea6f13fe4c38cf7b40dc28dc",
+        "sourceSHA256": "ada0da49e1a46bbb5026bf0164d903c23c52d228c8c0b385e101988286ab9df8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "带填充 BC 的实际资源、映射格与热升。",
-        "limitations": "签名 M4 单屏，原作比对及原生 BC1／2／3 实际采样。仅 M4 小预览的两部原作证明更低选级；原屏大小验证保持原规格。"
+        "scope": "核对 TEX 索引、同源加载与普通帧边界。",
+        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
       }
     },
     {

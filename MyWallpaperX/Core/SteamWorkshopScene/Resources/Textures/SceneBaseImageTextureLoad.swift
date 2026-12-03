@@ -364,12 +364,8 @@ enum SceneBaseImageTextureLoad {
             if let preparedTexSource, preparedTexSource.input != url {
                 throw SceneResourceView.ReadError.invalidHandle
             }
-            let colorMipPreparation: SceneTexContainerReader.ColorMipPreparation
-            if !usesPuppet, let mipSelection {
-                let rgbaLongEdge: Int?
-                if case let .maximumLongEdge(limit) = mipSelection { rgbaLongEdge = limit } else { rgbaLongEdge = nil }
-                colorMipPreparation = .init(nativeBC: device.supportsBCTextureCompression, rgbaLongEdge: rgbaLongEdge)
-            } else { colorMipPreparation = .full }
+            let colorMipPreparation = usesPuppet ? .full
+                : mipSelection.map { Self.colorMipPreparation(for: $0, nativeBC: device.supportsBCTextureCompression) } ?? .full
             let preparedTexSource = try preparedTexSource ?? loader.prepareTexSource(
                 from: url, source: expectedSource, colorMipPreparation: colorMipPreparation,
                 checkCancellation: checkCancellation)
