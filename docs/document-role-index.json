@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "effeb319cfff40d655479d0d0cc7f4e44333f4b84898af74eab17c586672f031",
+        "sourceSHA256": "e309e577f2515a31bce3a868d49bbb8cca0742fa371445f3036be80a96be8000",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Auto 纹理源索引与上传职责入口。",
-        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
+        "scope": "核对 Web 主文档重载由现有导航准入与宿主准备承接。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d805ace8666016251423041147bf27a7ecd4bebd833f8edef8929e77a4d9602e",
+        "sourceSHA256": "9ef53d395736eb9ca6c023d1838cf2a23dd79fd3b21bfa2db2ea353ea50d38d6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原始 RGBA 合格条件、选级与精确回退。",
-        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
+        "scope": "核对新文档已生效建议、暂停种子与恢复顺序。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "137e666059802a924c9d85a2223bd6d3c7b05bd89560088e6b84b376dc16116f",
+        "sourceSHA256": "db89c97ce0a5c2f508a87d5656ebf026bbb8e7778f4b68ef9835454529ce6ae9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对相邻聚光锥合批的边界及继续条件。",
-        "limitations": "M4 原生 Metal 小幅同靶读回与编码筛选，未接入真实主链。"
+        "scope": "核对作者重载、宿主恢复及文档种子职责。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4e772e5adb649377231ea6b143d0bae06fdacc75e5b3f9efbaac97bd1cf03ee9",
+        "sourceSHA256": "067f0ce370c9898b4bee2f21dc1283d5031b5ec46ee482cb736f12a144816974",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两种原生附件格式的顺序读回与 CPU 编码中位。",
-        "limitations": "M4 原生 Metal 小幅同靶读回与编码筛选，未接入真实主链。"
+        "scope": "核对原生设置端点、作者窗口与晚握手像素回归。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fb99b65d338e0a24b68240f8d580b0da4d2b9d3b122c48ea04f68cf795ce5160",
+        "sourceSHA256": "f69746b1fc4617acf7f6fc6893a0f7c9c079af95267e7b07c555780955e49e79",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
-        "limitations": "单屏主文档，受控延迟握手与独立作者及时握手。作者自主导航、跨屏和媒体时序另验。"
+        "scope": "核对普通主文档重载、WebContent 恢复与实际建议相同的读法。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     },
     {
@@ -1241,12 +1241,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-10-01",
+      "lastReviewed": "2026-12-03",
       "reviewBasis": {
-        "kind": "git-document-change",
-        "revision": "afe8f8c5eefaaecad84e01e33ca98b042d582eec",
-        "scope": "可审计的最近文档维护事件；原合同含义与证据仍由正文自身界定",
-        "limitations": "不是本轮全文或产品运行复验；陈旧门衡量文档维护年龄"
+        "kind": "navigation-audit",
+        "sourceSHA256": "fbb3a3e9b309c820c836b5a7c56f38c147d1d39687a3078fbe2d5629c8be4017",
+        "method": "document_registry --audit + document_health --check",
+        "scope": "复核签名 App 复核、真实来源图像、分项评分入口及实际覆盖解释。",
+        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
       }
     }
   ],

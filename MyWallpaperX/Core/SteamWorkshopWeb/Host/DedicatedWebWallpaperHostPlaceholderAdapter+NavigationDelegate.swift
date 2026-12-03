@@ -90,6 +90,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     }
 
     func navigationPolicy(for navigationAction: WKNavigationAction, webView: WKWebView) -> WKNavigationActionPolicy {
+        let isReload = navigationAction.navigationType == .reload
         let decision = Self.navigationDecision(
             targetURL: navigationAction.request.url,
             currentURL: webView.url,
@@ -97,12 +98,16 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // `isMainFrame == false`；nil（新窗口导航）与主框架同走取消判定，
             // 不允许在桌面另开外部网页窗口。
             isMainFrame: navigationAction.targetFrame?.isMainFrame != false,
-            isReload: navigationAction.navigationType == .reload,
+            isReload: isReload,
             isLinkActivated: navigationAction.navigationType == .linkActivated
         )
         publishNavigationDecision(decision, targetURL: navigationAction.request.url, webView: webView)
         switch decision {
         case .allow:
+            if isReload, navigationAction.targetFrame?.isMainFrame == true, let screenID = screenID(for: webView),
+               !recoveringWebContentScreenIDs.contains(screenID) {
+                installDocumentStartScripts(in: webView.configuration.userContentController, screenID: screenID)
+            }
             return .allow
         case .cancel, .handoffExternal:
             return .cancel

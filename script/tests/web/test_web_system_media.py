@@ -34,11 +34,12 @@ SERVICE = r'''
 '''
 ADAPTER = r'''
 let testPlaybackScript = webWallpaperPlaybackScript
-@MainActor final class Adapter {
+@MainActor final class Adapter: NSObject, WKNavigationDelegate {
     struct Surface { let webView: WKWebView }
     struct MediaGate { func setSuspended(_ suspended: Bool) {} }
     enum Severity { case warning, info }
     var surfaces: [CGDirectDisplayID: Surface] = [:]
+    let recoveringWebContentScreenIDs: Set<CGDirectDisplayID> = []
     var currentRequest: WallpaperEngine.WebWallpaperLaunchRequest? = .init()
     var paused = false
     var effectiveMediaSuspended: Bool { paused }
@@ -62,6 +63,7 @@ let testPlaybackScript = webWallpaperPlaybackScript
     func ensureFrameEndpointLeaseRenewalTimer() {}
     func refreshAudioSpectrumDemand() {}
     func applyCompatibilitySnapshot(to endpoint: WebWallpaperFrameEndpointRegistry.Endpoint, webView: WKWebView) {}
+    private func publishNavigationDecision(_ decision: NavigationDecision, targetURL: URL?, webView: WKWebView) {}
     static func webWallpaperPlaybackScript(paused: Bool) -> String {
         testPlaybackScript.replacingOccurrences(of: "__MWX_INITIAL_PAUSED__", with: paused ? "true" : "false")
     }
@@ -166,7 +168,9 @@ SCENARIOS = r'''
             try await generalFPSWithoutHello(initiallyPaused: false, lateFPS: 60)
             try await generalFPSWithoutHello(initiallyPaused: true, lateFPS: 60)
             try await generalFPSWithoutHello(initiallyPaused: false, lateFPS: 25)
-        case "general-fps-reload-seed": try await generalFPSReloadSeed()
+        case "general-fps-reload-seed":
+            try await generalFPSReloadSeed(authorReload: true)
+            try await generalFPSReloadSeed(authorReload: false)
         case "backpressure": try await backpressureAndRevocation()
         default: fatalError("unknown scenario")
         }
@@ -570,7 +574,7 @@ SCENARIOS = r'''
         try await host.waitUntil("JSON.stringify(suggestions) === '[\(finalFPS)]'", label: "live state applies after hello recovers")
     }
 
-    static func generalFPSReloadSeed() async throws {
+    static func generalFPSReloadSeed(authorReload: Bool) async throws {
         let page = """
         <canvas id="mark" width="1" height="1"></canvas>
         <script>
@@ -598,11 +602,17 @@ SCENARIOS = r'''
         adapter.applyFrameRateSuggestion(43)
         adapter.frameEndpointRegistry.revokeAll(in: host.view)
         adapter.defersFrameHello = true
-        adapter.installDocumentStartScripts(in: host.view.configuration.userContentController, screenID: 1)
-        expect(host.view.reload() != nil, "real same-view reload")
+        host.view.navigationDelegate = adapter
+        if authorReload {
+            _ = try await host.script("location.reload(); true")
+        } else {
+            expect(host.view.reload() != nil, "host requests real same-view reload")
+        }
         let nonce = WebWallpaperHostSupport.javaScriptQuotedString(originalNonce)
-        try await host.waitUntil("__myWallpaperHostFrameDocumentNonce !== \(nonce) && window.__myWallpaperHostFrameEndpointAck !== true && JSON.stringify(receipts) === '[[37,true]]'",
-                                 label: "replacement starts paused using 37 with no hello")
+        try await host.waitUntil("__myWallpaperHostFrameDocumentNonce !== \(nonce) && window.__myWallpaperHostFrameEndpointAck !== true && receipts.length > 0",
+                                 label: "replacement document renders before delayed hello")
+        let initialReceipts = try await host.script("JSON.stringify(receipts)") as? String
+        expect(initialReceipts == "[[37,true]]", "reload must seed applied FPS and pause, got \(initialReceipts ?? "missing")")
         let pixel = try await host.script("document.getElementById('mark').getContext('2d').getImageData(0,0,1,1).data[0]") as? Int
         expect(pixel == 37, "fallback draws the current effective suggestion")
         host.endpointStub.releaseHellos()
@@ -729,6 +739,11 @@ class WebSystemMediaTests(unittest.TestCase):
                                   "func installDocumentStartScripts(")
         methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text(),
                                   "func handleFrameEndpointHello(")
+        navigation = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift").read_text()
+        methods += "\n" + source_block(navigation, "enum NavigationDecision")
+        methods += "\n" + "\n".join(method(navigation, name) for name in (
+            "func webView(\n        _ webView: WKWebView,\n        decidePolicyFor", "static func navigationDecision(",
+            "static func isLoopbackHost(", "func navigationPolicy(", "static func isSameDocumentNavigation("))
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         methods += "\n" + "\n".join(method(runtime, name) for name in (
             "func currentGeneralProperties(", "func resolvedGeneralFPSValue(", "func currentGeneralPropertiesJSON(",
