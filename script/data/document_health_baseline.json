@@ -165,12 +165,12 @@
       "bytes": 90495
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 513,
-      "bytes": 104076
+      "lines": 515,
+      "bytes": 104659
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 448734
+      "bytes": 449557
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 64,
-      "bytes": 10504
+      "bytes": 10410
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -646,15 +646,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "1998fb13797c0463865957b50550c92c91f6e504ba890d2bc74e298451ba5318",
-      "after": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
-      "owner": "Scene render graph and shader",
-      "reason": "记录两路信号合成中间颜色写入和现终端职责。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#straight-signal-combine"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/scene-runtime-daemon-contract.md",
       "before": "5667574dda7f7bf6dbd8521ea577103c4667ce44250df691aa51fc8ab8bcd994",
       "after": "bdc6b924eb3f81ec8f9c1738def66354b29970852f1cfcef4ea9d25400c0452b",
@@ -763,21 +754,21 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "6e7aef446ec14b871c9f9310587791c3d298d67e60516841647706c8793b4d76",
-      "after": "02d282c92db2756654830efff5320e3ab049126a8ef85fb28b48dad18710131a",
-      "owner": "Product refinements",
-      "decision": "docs/development/product-refinement-plan.md",
-      "reason": "逐项记录用户 20 项设计并将其已报告的 Scene 画面和交互缺口接入原队列。"
+      "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
+      "before": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
+      "after": "e0386f31433fb6d405288e3b85b63ab4d97b3961a431ce1922c3179f50bda028",
+      "owner": "Scene prepared effect projection",
+      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#effect-texture-plane-projection"
     },
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "6a7ba8e821ee61dbadf675e2d8f603213e21481015721d39ef6a09f1ad0342ce",
-      "after": "984294035e6aaf2658ef8559e7ee5d3d04e953cf1d4c47362df0a16e4f99450b",
-      "owner": "Scene runtime evidence",
-      "reason": "合并已发布输入的首帧证据至全库输入行。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#other-folder-scene-admission"
+      "before": "984294035e6aaf2658ef8559e7ee5d3d04e953cf1d4c47362df0a16e4f99450b",
+      "after": "967a17f58cce22416a8841a19a2712af300499255c02060b6a9daf135178a193",
+      "owner": "Scene prepared effect projection",
+      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#flat-depth-scene-playback"
     }
   ]
 }

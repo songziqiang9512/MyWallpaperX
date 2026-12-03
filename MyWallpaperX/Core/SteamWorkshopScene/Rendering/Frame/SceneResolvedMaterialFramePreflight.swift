@@ -472,13 +472,14 @@ extension SceneMetalRenderer {
             let sourceUsesAuthoredLayerColor: Bool
             let textureFrame: SceneTextureUVTransform
             let capturesMainTarget: Bool
+            let capturedGeometry = claim.sourceRoute == .capturedLayerTexture ? imageTextures.geometryProducts[layerID] : nil
             var sourceUniforms: SceneLayerFragmentUniforms? = nil
             switch claim.sourceRoute {
             case .capturedLayerTexture:
                 guard let source = capturedLayerSource else {
                     return invalid("layer-\(layerID)-source-texture-missing")
                 }
-                if let geometry = imageTextures.geometryProducts[layerID] {
+                if let geometry = capturedGeometry {
                     // Effects operate on normalized atlas UV. Scale the unit
                     // effect card to authored pixels for pointer/projection
                     // uniforms; the final mesh draw still consumes raw vertex
@@ -559,7 +560,7 @@ extension SceneMetalRenderer {
                 outputMVP
             }
             let cursorInverse = SceneLayerCursorGeometry
-                .preciseInverseModelViewProjection(effectProjectionMVP)
+                .preciseInverseModelViewProjection(effectProjectionMVP, allowingFlatDepth: capturedGeometry == nil)
             let requiresEffectProjection = claim.frameInputContract.requiresInvertibleEffectTextureProjection
             let canvasReference = requiresEffectProjection && claim.sourceRoute == .capturedLayerTexture
                 ? cameraFrame.effectTextureCanvasReference(usesPerspective: cameraFrame.resolvesPerspective(for: layer))

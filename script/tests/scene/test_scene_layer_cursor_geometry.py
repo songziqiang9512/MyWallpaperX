@@ -47,6 +47,7 @@ struct SceneFrameContext {
     let screenSize = SIMD2<Float>(1280, 720)
     var cameraParallaxPosition = SIMD2<Float>.zero
     let dynamicValues = 0
+    let allowsMouseParallax = true
 }
 struct SceneParticleCameraFrame { let orthographicViewProjection: simd_float4x4 }
 struct SceneMetalRendererFrameWorldProjection {
@@ -65,7 +66,7 @@ struct SceneMetalRenderer {
     var configuration = SceneLayerParallax.Configuration(enabled: false, amount: 0, mouseInfluence: 0,
         orthoSize: SIMD2(1280, 720), cameraPosition: .zero, worldYDown: true)
     func parallaxConfiguration(cameraFrame: SceneParticleCameraFrame,
-        viewportSize: SIMD2<Float>, dynamicValues: Int) -> SceneLayerParallax.Configuration { configuration }
+        viewportSize: SIMD2<Float>, dynamicValues: Int, allowsMouseParallax: Bool) -> SceneLayerParallax.Configuration { configuration }
 }
 // PRODUCTION_PARTICLE_MODEL_METHODS
 
@@ -386,7 +387,30 @@ enum Harness {
             ]
         }
 
+        let flatPlaneQueries = [effectCardMVP, transformedMVP,
+            pointDependentW * transformedMVP * SceneMatrix.scale(SIMD3(-1, 1, 1))].map { original in
+            var flat = original
+            flat.columns.2 = .zero
+            let clip = flat * local
+            let ndc = SIMD2(clip.x, clip.y) / clip.w
+            let inverse = SceneLayerCursorGeometry.preciseInverseModelViewProjection(flat, allowingFlatDepth: true)
+            guard let uv = SceneLayerCursorGeometry.layerUV(mouseNormalized: ndc, inverseModelViewProjection: inverse),
+                  let inverse else { return false }
+            let restored = inverse * SIMD4<Double>(clip)
+            return simd_distance(uv, SIMD2(local.x + 0.5, 0.5 - local.y)) < 0.00001
+                && abs(restored.z) < 0.00001
+                && SceneLayerCursorGeometry.preciseInverseModelViewProjection(flat) == nil
+                && SceneLayerCursorGeometry.preciseInverseModelViewProjection(original, allowingFlatDepth: true)
+                    == SceneLayerCursorGeometry.preciseInverseModelViewProjection(original)
+        }
+        var edgeOn = parallelRay
+        edgeOn.columns.2 = .zero
+        let unprojectablePlanes = [SceneMatrix.scale(SIMD3(0, 1, 0)), edgeOn]
         let result: [String: Any] = [
+            "flatPlaneQueries": flatPlaneQueries,
+            "unprojectablePlanesRejected": unprojectablePlanes.allSatisfy {
+                SceneLayerCursorGeometry.preciseInverseModelViewProjection($0, allowingFlatDepth: true) == nil
+            },
             "sharedInverseQueries": sharedInverseQueries,
             "hostFirst": triple(hostFirst[7]),
             "hostNextError": screenError(hostNext[7], model: movedFrame),
@@ -627,6 +651,10 @@ class SceneLayerCursorGeometryTests(unittest.TestCase):
     def test_singular_transform_is_rejected(self) -> None:
         self.assertTrue(self.result["singularRejected"])
         self.assertTrue(self.result["singularInverseRejected"])
+        self.assertTrue(self.result["unprojectablePlanesRejected"])
+
+    def test_flat_depth_preserves_visible_plane(self) -> None:
+        self.assertEqual(self.result["flatPlaneQueries"], [True, True, True])
 
     def test_nonfinite_and_float_abi_overflow_are_rejected(self) -> None:
         for key in ("nonfiniteInverseRejected", "nonfiniteHitRejected",
