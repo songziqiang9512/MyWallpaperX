@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d23f57cf9d8d2cf7bcb998e440e1773fa73950bc424465b28a0291e4e8f90846",
+        "sourceSHA256": "119deb8a015b1956660c88e0ad1a2528dcf7a1087fa00aa47709e0820fbda9d3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
-        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
+        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
+        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "91d44614081ca398d4729f2069e188cd923fa91ec2502ab003945b220a5a0e3d",
+        "sourceSHA256": "e9ee20d89e0fcc9f4f255af6c7b3aaaca50894cccb43c1d44614239be3ef2a3a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
-        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
+        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
+        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bc060d75b868987e50889bd5c460154af0d2b80a09b90ad7996ea108e2d0111e",
+        "sourceSHA256": "eb0c8a0a0cc297d15c67c08f27f65ee1dc844a2da1c7becd91e181b91c2f9a25",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
-        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
+        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
+        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a8b0e7e7a58a889717f7169397a5fa8a899894ebf94674ce30d90ae710c78e07",
+        "sourceSHA256": "dc87b555d25e74a4ed370c3be93d881b7fd6a9831a38e106f86f5fd4a24f04f3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
-        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
+        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
+        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "899abc3c7fc3d46204ce19046fae6f0b241715dce99c351e715092c69758b70d",
+        "sourceSHA256": "eb74f0c99ebeb98ab63da21f8ac69411538aab7ed254525564a1363e3c8ce774",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 大幅替换图用途、档位事务、已呈现物理绑定与资源实测。",
-        "limitations": "单屏 M4，两个独立原包使用同一测试 JPEG；Auto 用户图投影、多屏和能耗未实测。"
+        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
+        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
       }
     },
     {

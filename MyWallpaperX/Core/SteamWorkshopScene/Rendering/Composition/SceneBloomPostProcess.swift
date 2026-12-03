@@ -166,8 +166,8 @@ final class SceneBloomPostProcess {
         guard source.pixelFormat == pixelFormat, source.device === device else { return false }
         if usesHDR {
             guard let hdr = configuration.hdr, hdr.strength != 0 else { return true }
-            guard let dimensions = hdrDimensions(hdr, source: source) else { return true }
-            return prepareHDRTargets(dimensions) != nil
+            guard let plan = hdrPlan(hdr, source: source) else { return true }
+            return prepareHDRTargets(plan.dimensions) != nil
         }
         guard configuration.strength != 0 else { return true }
         return intermediateTargets(matching: source) != nil
@@ -331,21 +331,25 @@ final class SceneBloomPostProcess {
         let up: [MTLTexture]
     }
 
-    /// Bound GPU work by the source's physical mip chain before converting the
-    /// authored Float to Int. The same plan is used for capacity and encoding.
-    /// Authored counts below two have no spatial Bloom. The terminal owns SDR transfer.
-    /// Keep allocation and encoding on the same empty-pyramid boundary.
-    private func hdrDimensions(_ hdr: SceneBloomConfiguration.HDR, source: MTLTexture) -> [SIMD2<Int>]? {
+    /// The logical level count still determines energy when zero scatter
+    /// makes the fine attachment an exact reconstruction of the pyramid.
+    private func hdrPlan(
+        _ hdr: SceneBloomConfiguration.HDR, source: MTLTexture
+    ) -> (dimensions: [SIMD2<Int>], logicalLevelCount: Int)? {
         guard [hdr.strength, hdr.threshold, hdr.scatter, hdr.feather, hdr.iterations].allSatisfy(\.isFinite),
               hdr.strength > 0, hdr.iterations >= 2 else { return nil }
-        var available: [SIMD2<Int>] = []
         var size = SIMD2(source.width, source.height)
-        repeat {
+        let maximumEdge = max(size.x, size.y)
+        let maximumLevelCount = max(1, Int.bitWidth - maximumEdge.leadingZeroBitCount - 1)
+        let logicalLevelCount = Int(min(Float(maximumLevelCount), hdr.iterations))
+        let encodedLevelCount = hdr.scatter <= 0 && hdrUpsample?.readsAttachment == true ? 1 : logicalLevelCount
+        var dimensions: [SIMD2<Int>] = []
+        dimensions.reserveCapacity(encodedLevelCount)
+        for _ in 0..<encodedLevelCount {
             size = SIMD2(max(1, size.x / 2), max(1, size.y / 2))
-            available.append(size)
-        } while size.x > 1 || size.y > 1
-        let count = max(1, Int(min(Float(available.count), hdr.iterations)))
-        return Array(available.prefix(count))
+            dimensions.append(size)
+        }
+        return (dimensions, logicalLevelCount)
     }
 
     private func prepareHDRTargets(_ dimensions: [SIMD2<Int>]) -> HDRTargets? {
@@ -397,7 +401,6 @@ final class SceneBloomPostProcess {
     /// observations. Log-space evaluation avoids computing an overflowing
     /// scatter power and dividing it back down after half storage.
     private func hdrScaleWeights(scatter: Float, count: Int) -> (weights: [Float], scale: Float) {
-        guard count > 1 else { return ([1], 0.5) }
         let value = Double(max(0, scatter))
         if value == 0 {
             return ([1] + Array(repeating: 0, count: count - 1), count == 2 ? 0.5 : 1)
@@ -429,8 +432,8 @@ final class SceneBloomPostProcess {
         guard configuration.enabled, let hdr = configuration.hdr,
               source.pixelFormat == pixelFormat, source.device === device,
               let upsample = hdrUpsample,
-              let dimensions = hdrDimensions(hdr, source: source),
-              let targets = prepareHDRTargets(dimensions) else { return false }
+              let plan = hdrPlan(hdr, source: source),
+              let targets = prepareHDRTargets(plan.dimensions) else { return false }
         var uniforms = HDRUniforms(threshold: hdr.threshold, feather: hdr.feather,
             reconstructionScale: 1, strength: hdr.strength, tint: configuration.tint)
         guard encodeQuad(brightPipeline, target: targets.down[0], commandBuffer: commandBuffer, bind: {
@@ -442,7 +445,9 @@ final class SceneBloomPostProcess {
                 $0.setFragmentTexture(targets.down[index - 1], index: 0)
             }) else { return false }
         }
-        let reconstruction = hdrScaleWeights(scatter: hdr.scatter, count: targets.down.count)
+        let reconstruction: (weights: [Float], scale: Float) = targets.down.count == 1
+            ? ([], plan.logicalLevelCount <= 2 ? 0.5 : 1)
+            : hdrScaleWeights(scatter: hdr.scatter, count: plan.logicalLevelCount)
         let weights = reconstruction.weights
         uniforms.reconstructionScale = reconstruction.scale
         var reconstructed = targets.down[targets.down.count - 1]

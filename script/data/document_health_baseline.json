@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 33187
+      "bytes": 33286
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 44308
+      "bytes": 44425
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 251773
+      "bytes": 253293
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 238021
+      "bytes": 239281
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 82854
+      "bytes": 83025
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "7310fcc1cad6f6cc8c11934868be8c3a3ecce900ed375141f0575d528d975eb8",
-      "after": "9a310f1562d78fd72230efc8d40874ca0ca26a55ca6a00a11b80e59c954f1551",
-      "owner": "wallpaper quality and Scene user-texture owners",
-      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
+      "before": "9a310f1562d78fd72230efc8d40874ca0ca26a55ca6a00a11b80e59c954f1551",
+      "after": "0cae22da28621d6ce1357176cc6099ab694f385adcf83222b8df1a240e6978e6",
+      "owner": "Scene HDR Bloom and wallpaper quality owners",
+      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2d94662a8d41304caf79fc46c25c2a8ecdf3f167f83c2b0f0d60a43e1b7c5a9f",
-      "after": "64fe7b81925b262b748368ffb130224a27b73de70d8edb3d628080e3845c3c41",
-      "owner": "wallpaper quality and Scene user-texture owners",
-      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
+      "before": "64fe7b81925b262b748368ffb130224a27b73de70d8edb3d628080e3845c3c41",
+      "after": "adb315bd42f63d8dbbb9e7fed563d18c948d73e0276c8654718caa094e6ba8e6",
+      "owner": "Scene HDR Bloom and wallpaper quality owners",
+      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "258a87615b99efbeaf4a399398443f84a9bc3a3e58ed3920a78fd7a934b644b0",
-      "after": "59860853594d03b27acf77aa34ca7a68378cabaf1b1024fe6b3ea703f150359f",
-      "owner": "wallpaper quality and Scene user-texture owners",
-      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
+      "before": "59860853594d03b27acf77aa34ca7a68378cabaf1b1024fe6b3ea703f150359f",
+      "after": "9511eaa560487a0352d78bf34fac2a2a2e4000078e314af49523410fbf1807c2",
+      "owner": "Scene HDR Bloom and wallpaper quality owners",
+      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0361fdebd7628ec727c21d19d3df4b08079f6cd31dc041aab61fce87893b3867",
-      "after": "f84c3a370c0078281906586803e11eeff901c57d6e84a67df69b88556b44b214",
-      "owner": "wallpaper quality and Scene user-texture owners",
-      "reason": "Record bounded replacement JPEG admission, existing provider handoff and two author render receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
+      "before": "f84c3a370c0078281906586803e11eeff901c57d6e84a67df69b88556b44b214",
+      "after": "a8d36ad77b939f95bbb742277ef8b0d7dbb21ab3805160458a7fb3f4b72abc38",
+      "owner": "Scene HDR Bloom and wallpaper quality owners",
+      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "cc702b24f24a37cafc9400fc3d3866bee380ed49e96ad4eac97c3796f426138d",
-      "after": "07d742b178cd6ff5b4a385b5256dece1221c1db5d2aeef0cc05933471d8b6811",
-      "owner": "wallpaper quality and Scene user-texture owners",
-      "reason": "Reconcile the primary runtime-authority budget with the Scene JPEG quality contract after merging its latest source ancestry.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-opaque-color-budget"
+      "before": "07d742b178cd6ff5b4a385b5256dece1221c1db5d2aeef0cc05933471d8b6811",
+      "after": "5d53dbf4356cf61b0dd37dbdc796e75b555431059113bdcd1133c45b9ad57df0",
+      "owner": "Scene HDR Bloom and wallpaper quality owners",
+      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
     }
   ]
 }
