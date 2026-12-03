@@ -43,7 +43,7 @@ import Combine
     var onEscape: (() -> Void)?
     var onRestoreColumns: ((Int) -> Void)?
     var makePrimary: ((WallpaperContentItem) -> (() -> Void)?)?
-    var makeMenu: (([WallpaperContentItem]) -> NSMenu?)?
+    var makeMenu: ((WallpaperContentItem?) -> NSMenu?)?
     var isPlaying: ((WallpaperReference) -> Bool)?
     var isSwitching: ((WallpaperReference) -> Bool)?
     var onClipWidthChange: ((CGFloat) -> Void)?
@@ -63,17 +63,14 @@ import Combine
         guard !state.isSelecting, state.references.count == 1, let reference = state.references.first else { return nil }
         return contentByReference[reference]
     }
-    var selectedItems: [WallpaperContentItem] {
+    var orderedSelection: [WallpaperReference] {
         let references = currentSelection().references
-        guard !references.isEmpty else { return [] }
-        return projectedItems.filter { references.contains($0.reference) }
+        return Array(projectedItems.lazy.map(\.providerReference).filter(references.contains))
     }
-
     init(session: OnlineImageBrowserSession, library: OnlineImageLibrary,
-         currentSelection: @escaping () -> WallpaperLibrarySelectionState,
-         commitSelection: @escaping (WallpaperLibrarySelectionState) -> UUID?) {
+         selection: WallpaperLibrarySelectionBinding) {
         self.session = session; self.library = library
-        self.currentSelection = currentSelection; self.commitSelection = commitSelection
+        currentSelection = selection.current; commitSelection = selection.commit
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { nil }
@@ -131,7 +128,7 @@ import Combine
         grid.onViewport = { [weak self] visible, prefetch, request in self?.viewport(visible, prefetch, request: request) }
         grid.menuProvider = { [weak self] values in
             guard let self, acceptsInput else { return nil }
-            return makeMenu?(values)
+            return makeMenu?(values.first)
         }
         session.onBrowseContextChange = { [weak self] in
             guard let self else { return }

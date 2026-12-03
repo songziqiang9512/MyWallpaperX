@@ -124,7 +124,7 @@ extension AppKitSteamWorkshopBrowserItem {
         layer.shadowOffset = CGSize(width: 0, height: -1)
         hoverOutlineView.layer?.borderWidth = isSelectionHighlighted ? WallpaperLibraryControlStyle.cardSelectionBorderWidth : 1
 
-        let showsSelectionBadge = currentDisplayContext == .downloads && isMultiSelectMode
+        let showsSelectionBadge = isMultiSelectMode
         multiSelectBadgeView.isHidden = !showsSelectionBadge
         if showsSelectionBadge {
             multiSelectBadgeIcon.isHidden = !isSelectionHighlighted
@@ -187,8 +187,7 @@ extension AppKitSteamWorkshopBrowserItem {
     func applyHoverStyle(animated: Bool) {
         view.clipsToBounds = false
         cardView.applyGridHoverScale(isHovering, animated: animated)
-        let suppressDownloadsBar = currentDisplayContext == .downloads && isMultiSelectMode
-        let shouldRevealBar = !suppressDownloadsBar && (isHovering || shouldPersistBarVisibility)
+        let shouldRevealBar = shouldPersistBarVisibility || (isHovering && !isMultiSelectMode)
         let shouldShowOutline = isHovering || isSelectionHighlighted
         barPresentationGeneration &+= 1
         let presentation = barPresentationGeneration

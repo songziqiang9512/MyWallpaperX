@@ -32,12 +32,14 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     }
 
     private let service: PixabayService
+    private let selection: WallpaperLibrarySelectionBinding
     var onDownload:       (PixabayVideoItem) -> Void
     var onSetAsWallpaper: (PixabayVideoItem) -> Void
     var onInspect: ((PixabayVideoItem) -> Void)? {
         didSet { reloadVisibleItems() }
     }
     var onSelectionChange: ((PixabayVideoItem?) -> Void)?
+    var makeSelectionMenu: (() -> NSMenu?)?
     var opensDetailsOnSingleClick: () -> Bool = { false }
     var makeOrganization: ((PixabayVideoItem) -> WallpaperInspectorActions?)? {
         didSet { refreshOrganization() }
@@ -51,8 +53,11 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
 
     private var cancellables = Set<AnyCancellable>()
     private var orderedIDs: [Int] = []
-    private var keyboardFocusedID: Int?
-    var selectedItem: PixabayVideoItem? { keyboardFocusedID.flatMap { itemsByID[$0] } }
+    private var keyboardFocusedID: Int? { selection.current().focusedReference.flatMap { Int($0.sourceID) } }
+    var selectedItem: PixabayVideoItem? {
+        selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
+    }
+    var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
     var selectedPrimaryAction: (() -> Void)? { selectedItem.flatMap { primaryAction(for: $0.id) } }
     private var currentColumnCount = 1
     private var itemsByID:  [Int: PixabayVideoItem] = [:]
@@ -76,11 +81,19 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     }()
 
     private lazy var collectionView: SteamWorkshopKeyboardCollectionView = {
-        let cv = SteamWorkshopKeyboardCollectionView()
+        let cv = SteamWorkshopKeyboardCollectionView(selection: selection)
         cv.isSelectable = false
         cv.backgroundColors = [.clear]
         cv.translatesAutoresizingMaskIntoConstraints = false
         cv.keyboardDelegate = self
+        cv.referenceAt = { [weak self] path in
+            self?.dataSource.itemIdentifier(for: path).map(Self.reference)
+        }
+        cv.onSelectionChanged = { [weak self] in
+            guard let self else { return }
+            refreshSelection()
+            onSelectionChange?(selectedItem)
+        }
         cv.accessibleItemsProvider = { [weak self] in
             guard let self else { return [] }
             return self.collectionView.indexPathsForVisibleItems().sorted().compactMap { self.collectionView.item(at: $0)?.view }
@@ -88,20 +101,19 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         cv.contextMenuProvider = { [weak self] path in
             guard let self, let path,
                   let cell = collectionView.item(at: path) as? AppKitPixabayBrowserItem else { return nil }
-            return cell.buildContextMenu()
+            if selection.current().isSelecting { return makeSelectionMenu?() }
+            let receipt = selection.current().sessionID
+            let menu = cell.buildContextMenu()
+            menu?.requireAppActionPermission { [weak self] in self?.selection.current().sessionID == receipt }
+            return menu
         }
-        cv.primaryClickHandler = { [weak self] path, clickCount in
-            guard let self, let id = dataSource.itemIdentifier(for: path) else { return false }
+        cv.primaryClickHandler = { [weak self] reference, clickCount, modifiers in
+            guard let self, let id = Int(reference.sourceID) else { return false }
             guard clickCount == 1 else { return true }
-            return selectItem(withID: id, opensDetails: opensDetailsOnSingleClick())
+            let extending = modifiers.intersection([.shift, .command, .control, .option]) == .shift
+            return selectItem(withID: id, opensDetails: opensDetailsOnSingleClick(), action: extending ? .extend : nil)
         }
-        cv.onBackgroundLeftClick = { [weak self] in
-            guard let self else { return }
-            let previous = keyboardFocusedID
-            keyboardFocusedID = nil
-            updateKeyboardFocus(previous)
-            onSelectionChange?(nil)
-        }
+        cv.onBackgroundLeftClick = { [weak self] in self?.collectionView.clearSelection(keepingMode: true) }
         return cv
     }()
 
@@ -141,7 +153,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
                     self.onSetAsWallpaper(current)
                 }
             )
-            cell.setKeyboardFocus(self.keyboardFocusedID == id)
+            self.applySelection(to: cell, id: id, state: self.selection.current())
             return cell
         }
     }()
@@ -153,10 +165,12 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
 
     init(
         service: PixabayService,
+        selection: WallpaperLibrarySelectionBinding,
         onDownload: @escaping (PixabayVideoItem) -> Void,
         onSetAsWallpaper: @escaping (PixabayVideoItem) -> Void
     ) {
         self.service = service
+        self.selection = selection
         self.onDownload = onDownload
         self.onSetAsWallpaper = onSetAsWallpaper
         super.init(frame: .zero)
@@ -254,7 +268,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     // MARK: - 数据
 
     private func applyItems(_ items: [PixabayVideoItem]) {
-        let previousSelection = keyboardFocusedID.flatMap { itemsByID[$0] }
+        let previousSelection = selectedItem
         var byID: [Int: PixabayVideoItem] = [:]
         byID.reserveCapacity(items.count)
         for item in items { byID[item.id] = item }
@@ -267,10 +281,8 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         guard topologyChanged || !changedIDs.isEmpty else { return }
 
         itemsByID = byID
-        if let id = keyboardFocusedID {
-            if byID[id] == nil { keyboardFocusedID = nil }
-            if previousSelection != byID[id] { onSelectionChange?(byID[id]) }
-        }
+        collectionView.reconcileSelection(contains: { Int($0.sourceID).flatMap { byID[$0] } != nil })
+        if let current = selectedItem, previousSelection != current { onSelectionChange?(current) }
         lastPrioritizedVisibleIDs = nil
         guard topologyChanged else {
             publishListThumbnailTint()
@@ -329,17 +341,19 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
                     self.onSetAsWallpaper(current)
                 }
             )
-            cell.setKeyboardFocus(keyboardFocusedID == id)
+            applySelection(to: cell, id: id, state: selection.current())
         }
     }
 
     /// Relationship publications change only the existing visible card's
     /// injected actions. Thumbnail identity and demand remain source-owned.
     func refreshOrganization() {
+        let state = selection.current()
         for path in collectionView.indexPathsForVisibleItems() {
             guard path.item < orderedIDs.count, let item = itemsByID[orderedIDs[path.item]],
                   let cell = collectionView.item(at: path) as? AppKitPixabayBrowserItem else { continue }
             cell.updateOrganization(makeOrganization?(item), for: item.id)
+            applySelection(to: cell, id: item.id, state: state)
         }
     }
 
@@ -384,22 +398,34 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     }
 
     @discardableResult
-    private func selectItem(withID id: Int, opensDetails: Bool) -> Bool {
-        guard let item = itemsByID[id] else { return false }
-        let previous = keyboardFocusedID
-        keyboardFocusedID = id
-        if previous != id { updateKeyboardFocus(previous) }
-        updateKeyboardFocus(id)
+    private func selectItem(withID id: Int, opensDetails: Bool, action: SteamWorkshopKeyboardCollectionView.SelectionAction? = nil) -> Bool {
+        guard let item = itemsByID[id], let index = orderedIDs.firstIndex(of: id),
+              WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
+        let selecting = selection.current().isSelecting
+        guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference),
+            action: action ?? (selecting ? .toggle : .single)) else { return false }
         window?.makeFirstResponder(collectionView)
-        onSelectionChange?(item)
-        if opensDetails { onInspect?(item) }
+        if opensDetails, !selection.current().isSelecting { onInspect?(item) }
         return true
     }
 
-    private func updateKeyboardFocus(_ id: Int?) {
-        guard let id, let path = dataSource.indexPath(for: id),
-              let cell = collectionView.item(at: path) as? AppKitPixabayBrowserItem else { return }
-        cell.setKeyboardFocus(keyboardFocusedID == id)
+    func resetSelection() { collectionView.clearSelection() }
+
+    private static func reference(_ id: Int) -> WallpaperReference { .init(provider: .pixabay, sourceID: String(id)) }
+
+    private func applySelection(to card: AppKitPixabayBrowserItem, id: Int, state: WallpaperLibrarySelectionState) {
+        let reference = Self.reference(id)
+        let highlighted = state.isSelecting ? state.references.contains(reference) : state.focusedReference == reference
+        card.updateBrowseSelection(highlighted: highlighted, selecting: state.isSelecting)
+    }
+
+    private func refreshSelection() {
+        let state = selection.current()
+        for path in collectionView.indexPathsForVisibleItems() {
+            guard let id = dataSource.itemIdentifier(for: path),
+                  let card = collectionView.item(at: path) as? AppKitPixabayBrowserItem else { continue }
+            applySelection(to: card, id: id, state: state)
+        }
     }
 
     // MARK: - 无限加载
@@ -556,7 +582,9 @@ extension AppKitPixabayBrowserContainerView: NSCollectionViewDelegate {
         forRepresentedObjectAt indexPath: IndexPath) {
         if canLoadThumbnails { (item as? AppKitPixabayBrowserItem)?.beginDisplayingThumbnail(request: thumbnailRequest) }
         else { (item as? AppKitPixabayBrowserItem)?.endDisplayingThumbnail() }
-        (item as? AppKitPixabayBrowserItem)?.setKeyboardFocus(dataSource.itemIdentifier(for: indexPath) == keyboardFocusedID)
+        if let card = item as? AppKitPixabayBrowserItem, let id = dataSource.itemIdentifier(for: indexPath) {
+            applySelection(to: card, id: id, state: selection.current())
+        }
         updateVisibleThumbnailPriorities()
     }
 
@@ -570,15 +598,18 @@ extension AppKitPixabayBrowserContainerView: NSCollectionViewDelegate {
 extension AppKitPixabayBrowserContainerView: SteamWorkshopKeyboardDelegate {
     func steamWorkshopCollectionView(_ collectionView: SteamWorkshopKeyboardCollectionView, handleKey event: NSEvent) -> Bool {
         guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return false }
+        if event.keyCode == 53, selection.current().isSelecting { resetSelection(); return true }
         if event.keyCode == 36 || event.keyCode == 76 {
-            guard !event.isARepeat else { return true }
+            guard !event.isARepeat, !selection.current().isSelecting else { return true }
             return performSelectedPrimaryAction()
         }
         guard let destination = SteamWorkshopGridKeyboardNavigation.destinationIndex(keyCode: event.keyCode,
             currentIndex: keyboardFocusedID.flatMap { orderedIDs.firstIndex(of: $0) },
             itemCount: orderedIDs.count, columnCount: currentColumnCount) else { return false }
         let id = orderedIDs[destination]
-        _ = selectItem(withID: id, opensDetails: false)
+        let action: SteamWorkshopKeyboardCollectionView.SelectionAction = event.modifierFlags.contains(.shift)
+            ? .extend : selection.current().isSelecting ? .focus : .single
+        _ = selectItem(withID: id, opensDetails: false, action: action)
         if let path = dataSource.indexPath(for: id), let attributes = flowLayout.layoutAttributesForItem(at: path) {
             collectionView.scrollToVisible(attributes.frame)
         }

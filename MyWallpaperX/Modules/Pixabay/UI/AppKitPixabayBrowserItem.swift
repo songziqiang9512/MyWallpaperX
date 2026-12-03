@@ -29,6 +29,8 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     private let placeholderLabel = NSTextField(labelWithString: String(localized: "Loading"))
     private let hoverOutlineView   = NSView()
     private let durationBadgeView  = NSView()
+    private let selectionBadgeView = NSView()
+    private let selectionCheckmark = WallpaperLibraryControlStyle.selectionCheckmark()
     private let durationBadgeTextLayer = CATextLayer()
     private var currentTitle = ""
     private var currentMetadata = ""
@@ -42,6 +44,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     private var isHovering        = false
     private var isHoverOutlineVis = false
     private var isDownloadingState = false
+    private var isSelecting = false
     private var isDownloadedState = false
     private var presentedItem: PixabayVideoItem?
     private var currentItemID     = -1
@@ -84,6 +87,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
         setDownloadState(isDownloading: false, isDownloaded: false, downloadProgress: nil)
         isHovering = false; hoverVisible = false
         isDownloadedState = false
+        updateBrowseSelection(highlighted: false, selecting: false)
         hoverOutlineView.alphaValue = 0
         isHoverOutlineVis = false
         onInspect = nil; onDownload = nil; onSetAsWallpaper = nil
@@ -171,6 +175,17 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
         applyHoverOutline(isHovering, duration: 0, timing: UIInteractionAnimation.cardEnterTiming)
     }
 
+    func updateBrowseSelection(highlighted: Bool, selecting: Bool) {
+        guard isSelected != highlighted || isSelecting != selecting else { return }
+        if isSelecting != selecting { contextMenuBindingID = UUID() }
+        isSelecting = selecting
+        selectionBadgeView.isHidden = !selecting
+        selectionCheckmark.isHidden = !selecting || !highlighted
+        setKeyboardFocus(highlighted)
+        updateControlBarContent()
+        applyHoverVisibility(hoverVisible, animated: false)
+    }
+
     private static func formatDuration(_ seconds: Int) -> String {
         let minutes = seconds / 60
         let remain = seconds % 60
@@ -199,8 +214,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
             : controlBar.primaryState == .download ? String(localized: "Download to Mac") : nil
         let canPerformPrimary = isDownloadedState || isPlaying
             ? (organization?.state.canPerformPrimary ?? (onSetAsWallpaper != nil)) : onDownload != nil
-        controlBar.playButton.isEnabled = canPerformPrimary && !isSwitching && (isPlaying || !isDownloadingState)
-        controlBar.detailButton.isEnabled = onInspect != nil
+        controlBar.playButton.isEnabled = !isSelecting && canPerformPrimary && !isSwitching && (isPlaying || !isDownloadingState)
         let id = currentItemID, binding = contextMenuBindingID
         let primary = isPlaying ? organization?.onPrimary : isDownloadedState ? onSetAsWallpaper : onDownload
         controlBar.onPlay = primary.map { action in { [weak self] in
@@ -208,7 +222,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
                   self.controlBar.playButton.isEnabled else { return }
             action()
         } }
-        controlBar.onInspect = onInspect.map { action in { [weak self] in
+        controlBar.onInspect = isSelecting ? nil : onInspect.map { action in { [weak self] in
             guard let self, self.currentItemID == id, id >= 0, self.contextMenuBindingID == binding,
                   self.controlBar.detailButton.isEnabled else { return }
             action()
@@ -312,7 +326,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     }
 
     func buildContextMenu() -> NSMenu? {
-        guard currentItemID != -1 else { return nil }
+        guard currentItemID != -1, !isSelecting else { return nil }
         let menu = NSMenu()
         menu.autoenablesItems = false
 
@@ -443,6 +457,10 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
         imageContainer.addSubview(hoverOutlineView)
         view.addSubview(controlBar)
         imageContainer.addSubview(durationBadgeView)
+        selectionBadgeView.wantsLayer = true
+        selectionBadgeView.isHidden = true
+        selectionBadgeView.addSubview(selectionCheckmark)
+        imageContainer.addSubview(selectionBadgeView)
 
         hoverTracking.update(in: imageContainer, owner: self)
         imageContainer.appearanceDidChangeHandler = { [weak self] in self?.refreshTheme() }
@@ -488,6 +506,10 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
         placeholderView.frame = imageContainer.bounds
         placeholderLabel.frame = NSRect(x: 12, y: (h - 16) / 2, width: max(0, w - 24), height: 16)
         hoverOutlineView.frame = NSRect(x: 1, y: 1, width: w-2, height: h-2)
+        let checkSize = max(22, min(28, w * 0.12))
+        selectionBadgeView.frame = NSRect(x: w - checkSize - 10, y: h - checkSize - 10, width: checkSize, height: checkSize)
+        selectionBadgeView.layer?.cornerRadius = checkSize / 2
+        selectionCheckmark.frame = selectionBadgeView.bounds.insetBy(dx: 5, dy: 5)
 
         let (_, _, badgeSz) = fontSizeForWidth(w)
         let pad = max(6, w * 0.05)
@@ -542,8 +564,8 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     private func applyHoverVisibility(_ visible: Bool, animated: Bool) {
         imageContainer.applyGridHoverScale(isHovering, animated: animated)
         hoverVisible = visible
-        let show = visible || isDownloadingState
-            || organization?.state.isSwitching == true || organization?.state.isPlaying == true
+        let show = isDownloadingState || (!isSelecting &&
+            (visible || organization?.state.isSwitching == true || organization?.state.isPlaying == true))
         barVisibilityRevision &+= 1
         let revision = barVisibilityRevision
         if show {
@@ -635,6 +657,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     private func refreshTheme() {
         guard let layer = imageContainer.layer else { return }
         imageContainer.effectiveAppearance.performAsCurrentDrawingAppearance {
+            WallpaperLibraryControlStyle.selectionBadge(selectionBadgeView, selected: isSelected)
             layer.borderColor = NSColor.separatorColor.cgColor
             placeholderView.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
             durationBadgeView.layer?.backgroundColor = (isDownloadedState

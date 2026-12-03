@@ -172,6 +172,20 @@ nonisolated struct WallpaperLibrarySelectionState: Equatable, Sendable {
     var references: Set<WallpaperReference> = []
     var focusedReference: WallpaperReference? = nil
     var isSelecting = false
+
+    func range<C: RandomAccessCollection>(to index: C.Index, in order: C, from anchor: WallpaperReference?)
+        -> (references: Set<WallpaperReference>, anchor: WallpaperReference) where C.Element == WallpaperReference {
+        let start = anchor.flatMap(order.firstIndex(of:))
+            ?? focusedReference.flatMap(order.firstIndex(of:))
+            ?? order.firstIndex(where: references.contains)
+            ?? index
+        return (Set(order[min(start, index)...max(start, index)]), order[start])
+    }
+}
+
+@MainActor struct WallpaperLibrarySelectionBinding {
+    let current: () -> WallpaperLibrarySelectionState
+    let commit: (WallpaperLibrarySelectionState) -> UUID?
 }
 
 /// One video-library sort preference; no navigation, filters, zoom or history.

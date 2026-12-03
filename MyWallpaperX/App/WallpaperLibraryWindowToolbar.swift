@@ -142,18 +142,19 @@ import Combine
 
     private var identifiers: [NSToolbarItem.Identifier] {
         let page = workspace.presentation.page
-        let prefix: [NSToolbarItem.Identifier] = [.sidebarTrackingSeparator, Action.title.id, .flexibleSpace]
+        var prefix: [NSToolbarItem.Identifier] = [.sidebarTrackingSeparator, Action.title.id, .flexibleSpace]
+        if page.isRemoteBrowse {
+            let selection: [[Action]] = workspace.presentation.selectionState.isSelecting
+                ? [[.select], [.favorite, .addToPlaylist]] : [[.select]]
+            prefix += grouped(selection) + [.space]
+        }
         if page == .workshop {
             return prefix + steam.browserIdentifiers.filter { $0 != .sidebarTrackingSeparator && $0 != Action.title.id && $0 != .flexibleSpace }
         }
         if page == .pixabay {
             return prefix + pixabay.pixabayIdentifiers.filter { $0 != .sidebarTrackingSeparator && $0 != Action.title.id && $0 != .flexibleSpace }
         }
-        if page == .wallhaven || page == .pixiv {
-            let selection: [[Action]] = workspace.presentation.selectionState.isSelecting
-                ? [[.select], [.favorite, .addToPlaylist]] : [[.select]]
-            return prefix + grouped(selection) + [.space] + imageTools.identifiers
-        }
+        if page == .wallhaven || page == .pixiv { return prefix + imageTools.identifiers }
         let groups: [[Action]]
         switch page {
         case .videos, .images: groups = [[.importFiles, .select], [.remove, .favorite, .more], [.sort], [.zoom], [.search]]
@@ -220,7 +221,8 @@ import Combine
             if action != .title, action == .back || action == .filter || item.action == #selector(invoke(_:)) {
                 item.menuFormRepresentation = actionMenuRepresentation(action, title: action == .favorite ? favorite.title : label(action),
                     symbol: action == .favorite ? (favorite.isRemoving ? "heart.fill" : "heart") : symbol(action),
-                    enabled: item.isEnabled, selection: selection)
+                    enabled: item.isEnabled, selection: selection,
+                    favorite: action == .favorite ? commands.makeFavoriteAction(resolved: (selection, favorite)) : nil)
             }
         }
         updateDownloads()
@@ -440,10 +442,9 @@ import Combine
     }
 
     private func actionMenuRepresentation(_ action: Action, title: String, symbol: String,
-                                          enabled: Bool, selection: [WallpaperContentItem]) -> NSMenuItem {
+                                          enabled: Bool, selection: [WallpaperContentItem], favorite: (() -> Void)? = nil) -> NSMenuItem {
         let page = workspace.presentation.page, epoch = workspace.relationships.resetEpoch
         let back = action == .back ? makeDirectoryReturnAction() : nil
-        let favorite = action == .favorite ? commands.makeFavoriteAction(selection.map(\.reference)) : nil
         let removedItems = action == .remove ? selection : []
         let selectionSession = workspace.presentation.selectionState.sessionID
         let item = ActionMenuItem(title: title, symbol: symbol) { [weak self] in

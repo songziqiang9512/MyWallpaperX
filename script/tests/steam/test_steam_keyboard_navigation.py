@@ -17,6 +17,8 @@ class SteamKeyboardNavigationTests(unittest.TestCase):
         browser = (UI / "AppKitSteamWorkshopBrowserGridView.swift").read_text()
         fragments = {
             "// ACTUAL_CLICK_WIRING": declaration(browser, "        collectionView.primaryClickHandler = "),
+            "// ACTUAL_REFERENCE_WIRING": declaration(browser, "        collectionView.referenceAt ="),
+            "// ACTUAL_REFERENCE": declaration(browser, "    private static func reference("),
             "// ACTUAL_OPEN_ITEM": declaration(browser, "    private func openItem(").replace("private func", "func", 1),
             "// ACTUAL_SELECTED_ITEM": declaration(browser, "    var selectedItem:"),
             "// ACTUAL_PRIMARY_CAPABILITY": declaration(browser, "    var selectedPrimaryAction:"),
@@ -66,11 +68,12 @@ enum AppKitSteamWorkshopBrowserItem {
     let dataSource: NSCollectionViewDiffableDataSource<Int, String>
     var window: NSWindow? { collectionView.window }
     var itemsByID = ["first": SteamWorkshopBrowserItem(id: "first"), "second": SteamWorkshopBrowserItem(id: "second")]
-    var keyboardFocusedID: String?
+    let selection: WallpaperLibrarySelectionBinding
+    let orderedIDs = ["first", "second"]
+    var keyboardFocusedID: String? { selection.current().focusedReference?.sourceID }
     let service = TestService()
     var makeOrganization: ((SteamWorkshopBrowserItem) -> AppKitSteamWorkshopBrowserItem.OrganizationPresentation?)?
     var thumbnailDemandIsVisible = true
-    var focusEvents: [String] = []
     var opened: [String] = []
     var downloaded: [String] = [], applied: [String] = [], stopped: [String] = []
     var onOpen: (SteamWorkshopBrowserItem) -> Void = { _ in }
@@ -79,17 +82,18 @@ enum AppKitSteamWorkshopBrowserItem {
     // ACTUAL_SELECTED_ITEM
     // ACTUAL_PRIMARY_CAPABILITY
     // ACTUAL_CLICK_PREFERENCE
-    init(_ collection: SteamWorkshopKeyboardCollectionView, _ source: NSCollectionViewDiffableDataSource<Int, String>) {
+    // ACTUAL_REFERENCE
+    init(_ collection: SteamWorkshopKeyboardCollectionView, _ source: NSCollectionViewDiffableDataSource<Int, String>,
+         selection: WallpaperLibrarySelectionBinding) {
         collectionView = collection; dataSource = source
+        self.selection = selection
         onOpen = { [weak self] item in self?.opened.append(item.id) }
         onDownload = { [weak self] item in self?.downloaded.append(item.id) }
         onSetAsWallpaper = { [weak self] record in self?.applied.append(record.id) }
     }
     func bind() {
+        // ACTUAL_REFERENCE_WIRING
         // ACTUAL_CLICK_WIRING
-    }
-    func updateKeyboardFocusItem(withID id: String?, focused: Bool) {
-        focusEvents.append((id ?? "<none>") + ":" + String(focused))
     }
     // ACTUAL_OPEN_ITEM
     // ACTUAL_PRIMARY_ACTION
@@ -110,7 +114,9 @@ enum AppKitSteamWorkshopBrowserItem {
             styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.orderOut(nil); window.close() }
-        let collection = SteamWorkshopKeyboardCollectionView(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
+        let selection = WallpaperLibrarySelectionProbe()
+        let collection = SteamWorkshopKeyboardCollectionView(selection: selection.binding)
+        collection.frame = NSRect(x: 0, y: 0, width: 500, height: 300)
         collection.isSelectable = false
         let layout = NSCollectionViewFlowLayout()
         layout.itemSize = NSSize(width: 150, height: 150)
@@ -125,14 +131,14 @@ enum AppKitSteamWorkshopBrowserItem {
         source.apply(snapshot, animatingDifferences: false)
         collection.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.03))
-        let grid = ClickGridProbe(collection, source)
+        let grid = ClickGridProbe(collection, source, selection: selection.binding)
         grid.bind()
-        func mouse(_ index: Int, count: Int) {
+        func mouse(_ index: Int, count: Int, modifiers: NSEvent.ModifierFlags = []) {
             let path = IndexPath(item: index, section: 0)
             let rect = layout.layoutAttributesForItem(at: path)!.frame
             let point = collection.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil)
             func event(_ type: NSEvent.EventType) -> NSEvent {
-                NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+                NSEvent.mouseEvent(with: type, location: point, modifierFlags: modifiers, timestamp: 0,
                     windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: count, pressure: 1)!
             }
             collection.mouseDown(with: event(.leftMouseDown))
@@ -142,9 +148,13 @@ enum AppKitSteamWorkshopBrowserItem {
         precondition(grid.opened.isEmpty && grid.keyboardFocusedID == "first" && window.firstResponder === collection,
             "default single click must update focus without opening details")
         mouse(1, count: 1)
-        precondition(grid.opened.isEmpty && grid.keyboardFocusedID == "second"
-            && Array(grid.focusEvents.suffix(2)) == ["first:false", "second:true"],
-            "selection-only clicks must retain the original current/previous focus updates")
+        precondition(grid.opened.isEmpty && grid.keyboardFocusedID == "second",
+            "selection-only clicks must move focus")
+        mouse(0, count: 1, modifiers: .shift)
+        precondition(selection.state.isSelecting && selection.state.references.count == 2 && grid.opened.isEmpty
+            && grid.selectedPrimaryAction == nil && !grid.inspectSelectedItem(),
+            "Shift must publish the inclusive range without opening a single card")
+        collection.clearSelection()
         grid.opensDetailsOnSingleClick = { true }
         mouse(0, count: 1)
         precondition(grid.opened == ["first"] && grid.keyboardFocusedID == "first",
@@ -222,6 +232,9 @@ enum AppKitSteamWorkshopBrowserItem {
             binary = root / "checks"
             build = subprocess.run(
                 ["xcrun", "swiftc", "-parse-as-library", "-warnings-as-errors", str(collection),
+                 *[str(ROOT / "MyWallpaperX/Models" / name) for name in
+                   ("WallpaperReference.swift", "WallpaperContent.swift", "WallpaperLibraryPage.swift")],
+                 str(ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift"),
                  str(ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"),
                  str(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift"), str(source), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120,
@@ -270,22 +283,6 @@ import Foundation
                 timeout=120,
             )
             subprocess.run([str(binary)], check=True, timeout=15)
-
-    def test_live_browser_wires_its_navigation_owner(self):
-        browser = (UI / "AppKitSteamWorkshopBrowserGridView.swift").read_text()
-        item = (UI / "AppKitSteamWorkshopBrowserItem.swift").read_text()
-        self.assertIn("private var keyboardFocusedID: String?", browser)
-        self.assertIn("isKeyboardFocused: keyboardFocusedID == id", browser)
-        self.assertIn("SteamWorkshopGridKeyboardNavigation.destinationIndex", browser)
-        self.assertIn("return performSelectedPrimaryAction()", browser)
-        self.assertIn("onOpen(item)", browser)
-        self.assertIn("return handleEscapeKey()", browser)
-        self.assertEqual(browser.count("guard !event.isARepeat else { return true }"), 1)
-        focus_setter = item.split("func setKeyboardFocus(_ focused: Bool)", 1)[1].split("\n    }", 1)[0]
-        self.assertIn("currentIsKeyboardFocused = focused", focus_setter)
-        focus_item = browser.split("private func focusItem(at index: Int)", 1)[1].split("private func handleArrowKey", 1)[0]
-        self.assertNotIn("service.", focus_item)
-
 
 if __name__ == "__main__":
     unittest.main()

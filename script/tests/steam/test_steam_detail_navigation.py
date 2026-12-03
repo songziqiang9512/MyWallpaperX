@@ -17,7 +17,7 @@ class SteamDetailNavigationTests(unittest.TestCase):
         host_observer = method(source, '    private func observeInspectorHost(')
         host_observer = host_observer[host_observer.index('        NotificationCenter.default.publisher(for: .inspectorHostDidPresent)'):].split('\n\n', 1)[0]
         methods = '\n'.join(method(source, signature) for signature in (
-            '    private func syncSelectedInspectorItem(', '    private func makePresentation(',
+            '    private func refreshInspectorActions(', '    private func syncSelectedInspectorItem(', '    private func makePresentation(',
             '    private func handleInspectorDidPresent(', '    private func handleInspectorDidClose('))
         harness = r'''
 import AppKit
@@ -36,7 +36,12 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
     func dismissItemDetail() { dismissals += 1; selectedBrowserItem = nil }
 }
 @MainActor final class BrowserInspectorProbe {
+    final class DetailViewLeaf { func updateLibraryActions(_ actions: Int?) {} }
     let service = DetailServiceLeaf()
+    let selectionProbe = WallpaperLibrarySelectionProbe()
+    lazy var selection = selectionProbe.binding
+    var inspectorDetailView: DetailViewLeaf?
+    var makeInspectorActions: ((SteamWorkshopBrowserItem) -> Int?)?
     var cancellables = Set<AnyCancellable>()
     var latestInspectorItem: SteamWorkshopBrowserItem?
     var visibleCardID: String?, lastRequestedCardID: String?
@@ -103,6 +108,24 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             && probe.visibleCardID == nil && probe.lastRequestedCardID == nil && probe.service.dismissals == previousDismissals + 1
         probe.handleInspectorDidClose(note("current-item"))
         checks["duplicate-close-cannot-repeat-source-dismissal"] = probe.service.dismissals == previousDismissals + 1
+        probe.service.selectedBrowserItem = .init(id: "visible-before-range")
+        try await Task.sleep(for: .milliseconds(40))
+        probe.handleInspectorDidPresent(note("visible-before-range"))
+        var closed: [String] = []
+        let closeObservation = NotificationCenter.default.addObserver(forName: .inspectorHostCloseRequested,
+            object: nil, queue: .main) { note in
+            if let id = InspectorHostDismissRequest(userInfo: note.userInfo)?.cardID { closed.append(id) }
+        }
+        defer { NotificationCenter.default.removeObserver(closeObservation) }
+        probe.selectionProbe.state.isSelecting = true
+        probe.refreshInspectorActions()
+        checks["entering-range-through-the-toolbar-closes-the-source-detail"] = probe.service.selectedBrowserItem == nil
+            && probe.latestInspectorItem == nil && closed.last == "visible-before-range"
+        let openCount = opened.count
+        probe.service.selectedBrowserItem = .init(id: "queued-in-range")
+        try await Task.sleep(for: .milliseconds(40))
+        checks["queued-detail-cannot-reopen-the-inspector-during-range"] = probe.service.selectedBrowserItem == nil
+            && probe.latestInspectorItem == nil && opened.count == openCount
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
 }
@@ -111,6 +134,9 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
             work = Path(directory); actual = work / 'Checks.swift'; actual.write_text(harness)
             sources = [ROOT / 'MyWallpaperX/Shared/UI' / name for name in (
                 'InspectorHost.swift', 'InspectorHostBridge.swift', 'InspectorHostActions.swift')]
+            sources += [ROOT / 'MyWallpaperX/Models' / name for name in
+                ('WallpaperReference.swift', 'WallpaperContent.swift', 'WallpaperLibraryPage.swift')]
+            sources.append(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift')
             binary = work / 'checks'
             result = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-swift-version', '5',
                 '-default-isolation', 'MainActor', *map(str, sources), str(actual), '-o', str(binary)],
@@ -139,7 +165,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 'nonisolated struct SteamWorkshopDetailField', 'nonisolated struct SteamWorkshopBrowserItem']]
             fragments += [method(api, start) for start in ['enum SteamWorkshopBrowseContext',
                 'struct SteamWorkshopDiscoveryBrowseSnapshot', 'enum SteamWorkshopAuthorReturnDestination',
-                'enum SteamWorkshopBrowseSection',
+                'enum SteamWorkshopBrowseSection', 'struct SteamWorkshopSearchOrder',
                 'nonisolated struct SteamWorkshopDetailCacheSnapshot']]
             cache = (CORE/'SteamWorkshopService+LibraryRecords.swift').read_text()
             fragments.append('enum DiskCacheProbe {\n'

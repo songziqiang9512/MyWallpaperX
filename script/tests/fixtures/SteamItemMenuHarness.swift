@@ -44,8 +44,14 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
     func presentSteamLoginForUserAction(context: String) { commands.append("guidance") }
 }
 @MainActor final class BrowserMenuProjection {
+    struct Selection {
+        var state = (isSelecting: false, sessionID: UUID())
+        func current() -> (isSelecting: Bool, sessionID: UUID) { state }
+    }
     let service:SteamWorkshopService
+    var selection = Selection()
     var makeOrganizationMenu:((SteamWorkshopBrowserItem)->NSMenu?)?
+    var makeSelectionMenu: (() -> NSMenu?)?
     init(_ service:SteamWorkshopService){self.service=service}
     func menu(for item:SteamWorkshopBrowserItem)->NSMenu{itemMenu(for:item)}
     // ACTUAL_BROWSER_ITEM_MENU
@@ -130,6 +136,18 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
         precondition(navigationService.commands.last == "author:"+item.id && navigationService.commands.count == 5
             && navigationService.steamSubscriptions.writes == 2,
             "Downloads source commands are independent of invisible browser navigation")
+        let singleItemMenu = browser.menu(for: item)
+        browser.selection.state = (true, UUID())
+        let rangeMenu = NSMenu()
+        browser.makeSelectionMenu = { rangeMenu }
+        precondition(browser.menu(for: item) === rangeMenu, "range mode uses the range command source")
+        invoke(singleItemMenu, String(localized: "Set as Wallpaper"))
+        browser.selection.state = (false, UUID())
+        invoke(singleItemMenu, String(localized: "Set as Wallpaper"))
+        precondition(navigationService.commands.count == 5,
+            "leaving the range at the same item does not restore the old single-item playback command")
+        invoke(browser.menu(for: item), String(localized: "Set as Wallpaper"))
+        precondition(navigationService.commands.last == "play:"+item.id && navigationService.commands.count == 6)
         let standalone = SteamWorkshopItemMenu.make(item: item, service: navigationService)
         let readySourceOnly = SteamWorkshopItemMenu.make(item: item, service: navigationService, includePrimary: false)
         let embedded = SteamWorkshopItemMenu.make(item: item, service: navigationService, includePrimary: false, includeReveal: false)

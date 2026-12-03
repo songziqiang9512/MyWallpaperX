@@ -8,10 +8,15 @@ import tempfile
 import unittest
 
 from script.tests.steam.test_steam_library_interactions import method
+from script.tests.support.native_app_harness import native_app_session
 from script.tests.ui.test_list_thumbnail_tint import STEAM_SOURCES, steam_source_projection
 
 ROOT = Path(__file__).resolve().parents[3]
 UI = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/UI'
+SELECTION_SOURCES = [ROOT / 'MyWallpaperX/Models' / name for name in
+                     ('WallpaperReference.swift', 'WallpaperContent.swift', 'WallpaperLibraryPage.swift')]
+SELECTION_SOURCES += [UI / 'SteamWorkshopKeyboardCollectionView.swift',
+                      ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift']
 
 
 class SteamGridUpdateTests(unittest.TestCase):
@@ -96,7 +101,7 @@ class SteamGridUpdateTests(unittest.TestCase):
             source.write_text((UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text().replace('private ', ''))
             preview = work / 'ActualPreviewSources.swift'
             preview.write_text(steam_source_projection()[1])
-            names = ['SteamWorkshopKeyboardCollectionView.swift', 'SteamWorkshopGridLayoutSupport.swift',
+            names = ['SteamWorkshopGridLayoutSupport.swift',
                      'SteamWorkshopGridKeyboardNavigation.swift', 'SteamWorkshopBrowserFooterSupport.swift',
                      'AppKitSteamWorkshopBrowserFooterComponents.swift']
             binary = work / 'container'
@@ -105,22 +110,25 @@ class SteamGridUpdateTests(unittest.TestCase):
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift',
                        ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift']
             sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
-            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift']
+            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift',
+                        ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift', *SELECTION_SOURCES]
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor',
                                     *map(str, sources), '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=40)
+            with native_app_session():
+                run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=40)
             if proof := os.environ.get('MWX_STEAM_GRID_PROOF_DIR'):
                 Path(proof).mkdir(parents=True, exist_ok=True)
                 (Path(proof) / 'container-runtime.log').write_text(run.stdout + run.stderr)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertIn('checks 77 failures 0', run.stdout)
-            inset_line = next(line for line in run.stderr.splitlines() if line.startswith('SteamInsetFacts '))
-            inset_facts = json.loads(inset_line.removeprefix('SteamInsetFacts '))
-            self.assertEqual(len(inset_facts), 17)
-            for name, passed in inset_facts.items():
-                with self.subTest(name=name):
-                    self.assertTrue(passed)
+            for marker, count in (('SteamInsetFacts ', 17), ('SteamSelectionFacts ', 6)):
+                line = next(line for line in run.stderr.splitlines() if line.startswith(marker))
+                checks = json.loads(line.removeprefix(marker))
+                self.assertEqual(len(checks), count)
+                for name, passed in checks.items():
+                    with self.subTest(name=name):
+                        self.assertTrue(passed)
             self.assertNotIn('not defined because', run.stderr)
             self.assertNotIn('UICollectionViewFlowLayoutBreakForInvalidSizes', run.stderr)
 
@@ -131,8 +139,9 @@ class SteamGridUpdateTests(unittest.TestCase):
             '    private func commitItems(', '    private func refreshFooterState(',
             '    private func publishListThumbnailTint(',
             '    func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath)',
-            '    private func ensureKeyboardFocus(', '    private func restoreScrollOffset(',
-            '    private func restorePendingScrollOffsetIfReady('])
+            '    private func ensureKeyboardFocus(', '    private func focusItem(', '    private static func reference(',
+            '    private func restoreScrollOffset(',
+            '    private func restorePendingScrollOffsetIfReady(']).replace('private static func reference(', 'static func reference(')
         # Use the two production publishers/sinks, including receive(on:), so
         # restoring data and offset in one turn exercises their real ordering.
         start = browser.index('        service.$displayedBrowserItems')
@@ -155,14 +164,16 @@ class SteamGridUpdateTests(unittest.TestCase):
             sources = [ROOT / 'MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift', UI / 'SteamWorkshopGridLayoutSupport.swift', UI / 'SteamWorkshopBrowserFooterSupport.swift',
                 UI / 'AppKitSteamWorkshopBrowserFooterComponents.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryGridMetrics.swift', source]
             sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
-            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift']
+            sources += [*STEAM_SOURCES, preview, ROOT / 'script/tests/fixtures/ListThumbnailTintSteamModelLeaves.swift',
+                        *SELECTION_SOURCES]
             build = subprocess.run(['xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor', *map(str, sources),
                 '-module-cache-path', str(work / 'modules'), '-o', str(binary)], capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
             home = work / 'home'
             home.mkdir()
-            run = subprocess.run([str(binary)], env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
-                capture_output=True, text=True, timeout=30)
+            with native_app_session():
+                run = subprocess.run([str(binary)], env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
+                    capture_output=True, text=True, timeout=30)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             facts = json.loads(run.stdout)
             if proof := os.environ.get('MWX_STEAM_GRID_PROOF_DIR'):

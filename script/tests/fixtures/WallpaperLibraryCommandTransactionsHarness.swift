@@ -79,6 +79,8 @@ import Foundation
     var canOrganize = true
     var favoriteActions: [[WallpaperReference]] = []
     var playlistActions: [[WallpaperReference]] = []
+    var selection: [WallpaperContentItem] = []
+    var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
     let imports = WallpaperLibraryImportCoordinator()
     let steam = CommandSteam(), pixabay = CommandPixabay()
     private lazy var playlists: PlaylistRecordingLeaf? = .init { [weak self] in self?.playlistActions.append($0) }
@@ -307,6 +309,7 @@ private struct RemovalFileResult {
     var canOrganize = true
     var admittedWrites = 0
     private var playlists: PlaylistOrganizationActions?
+    var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
     var selection: [WallpaperContentItem] {
         workspace.presentation.queryResult.items.filter { workspace.presentation.selectionState.references.contains($0.reference) }
     }

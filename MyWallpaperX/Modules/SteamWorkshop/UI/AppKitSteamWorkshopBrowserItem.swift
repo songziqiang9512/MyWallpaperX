@@ -222,7 +222,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         view.setAccessibilityLabel(item.title)
         view.setAccessibilityCustomActions((onOpen.map { action in [
             NSAccessibilityCustomAction(name: String(localized: "View Details"), handler: { [weak self] in
-                guard let self, self.onOpen != nil, self.currentDisplayContext == displayContext,
+                guard let self, self.onOpen != nil, !self.isMultiSelectMode, self.currentDisplayContext == displayContext,
                       self.currentItem?.id.utf8.elementsEqual(item.id.utf8) == true else { return false }
                 action()
                 return true
@@ -351,6 +351,13 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         }
     }
 
+    func updateBrowseSelection(highlighted: Bool, selecting: Bool) {
+        guard isMultiSelectMode != selecting || currentIsKeyboardFocused != highlighted else { return }
+        isMultiSelectMode = selecting
+        currentIsKeyboardFocused = highlighted
+        applyCurrentContent()
+    }
+
     func refreshGridHover(isScrolling: Bool) {
         hoverTracking.update(in: view, owner: self, isScrolling: isScrolling)
         let hovered = !isScrolling && view.isGridPointerInside
@@ -473,9 +480,9 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             isDownloaded: isDownloaded
         )
         currentBarState = barState
+        self.isMultiSelectMode = isMultiSelectMode
         shouldPersistBarVisibility = shouldPersistBar(for: barState)
         isSelectionHighlighted = isKeyboardFocused
-        self.isMultiSelectMode = isMultiSelectMode
         let displayTitle = resolvedDisplayTitle(item: item, downloadRecord: downloadRecord, barState: barState)
         currentTitleText = item.title
         controlBar.apply(title: displayTitle, metadata: "")
@@ -488,7 +495,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         if isPlayingRecord, barState != .queued {
             // 正在播放：bar 常显、淡红底、按钮切换为停止。
             currentActionKind = .stop
-            shouldPersistBarVisibility = true
+            shouldPersistBarVisibility = shouldPersistBarVisibility || !isMultiSelectMode
             controlBar.glass.layer?.backgroundColor = NSColor.systemRed.withAlphaComponent(0.2).cgColor
         } else if controlBar.glass.layer?.backgroundColor != NSColor.clear.cgColor {
             controlBar.glass.layer?.backgroundColor = NSColor.clear.cgColor
@@ -498,7 +505,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         } ?? false)
         if isLaunchPendingBadge {
             currentActionKind = .setAsWallpaper
-            shouldPersistBarVisibility = true
+            shouldPersistBarVisibility = shouldPersistBarVisibility || !isMultiSelectMode
         }
         applyStatusBadgeAppearance(
             actionKind: currentActionKind,
@@ -580,14 +587,14 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
     }
 
     private func shouldPersistBar(for state: BarState) -> Bool {
-        if currentDisplayContext == .downloads && isMultiSelectMode {
-            return false
-        }
+        if isMultiSelectMode, currentDisplayContext == .downloads { return false }
         switch state {
-        case .queued, .connecting, .preparing, .transferring, .validating, .saving, .waiting, .failed:
+        case .queued, .connecting, .preparing, .transferring, .validating, .saving, .waiting:
             return true
+        case .failed:
+            return !isMultiSelectMode
         case .ready:
-            return currentDisplayContext == .browser
+            return currentDisplayContext == .browser && !isMultiSelectMode
         case .idle:
             return false
         }
@@ -669,7 +676,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             case .saving: allowed = false
             }
         } else { allowed = actionKind != .saving }
-        controlBar.playButton.isEnabled = allowed && !isLaunchPending
+        controlBar.playButton.isEnabled = !isMultiSelectMode && allowed && !isLaunchPending
         let id = currentItem?.id, context = currentDisplayContext
         let primary: (() -> Void)?
         switch actionKind {
@@ -694,7 +701,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
                   self.currentItem?.id.utf8.elementsEqual(id.utf8) == true else { return }
             action()
         } }
-        controlBar.onInspect = onOpen.map { action in { [weak self] in
+        controlBar.onInspect = isMultiSelectMode ? nil : onOpen.map { action in { [weak self] in
             guard let self, let id, !self.isMultiSelectMode, self.controlBar.detailButton.isEnabled,
                   self.currentDisplayContext == context,
                   self.currentItem?.id.utf8.elementsEqual(id.utf8) == true else { return }

@@ -6,7 +6,10 @@ enum ModuleIdentifier: String { case steamWorkshop }
 extension Notification.Name { static let moduleDidBecomeActive = Notification.Name("moduleActive") }
 enum InspectorHostActions { @MainActor static func postClose() {} }
 struct SteamWorkshopBrowserItem: Equatable { let id: String; var title = "Wallpaper" }
-struct SteamWorkshopDownloadRecord {}
+struct SteamWorkshopDownloadRecord {
+    let id: String
+    var requiredWebDependencyID: String? = nil
+}
 enum SteamGridProgressPhase { case saving, failed }
 struct SteamGridProgress { let phase: SteamGridProgressPhase }
 @MainActor final class SteamGridProgressStore: NSObject {
@@ -41,9 +44,10 @@ enum SteamWorkshopItemMenu {
     @Published var browserLoadMoreFailureMessage: String?
     @Published var pendingBrowserScrollRestoreOffset: CGFloat?
     var selectedBrowserItem: SteamWorkshopBrowserItem?
+    var publishedRecords: [String: SteamWorkshopDownloadRecord] = [:]
     var allowsAutomaticBrowserContinuation = false
-    func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { nil }
-    func downloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { nil }
+    func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { publishedRecords[id] }
+    func downloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { publishedRecords[id] }
     let downloadProgressStore = SteamGridProgressStore()
     let steamAuth = SteamGridAuth()
     let downloadJobStore = SteamGridJobStore()
@@ -90,6 +94,7 @@ enum SteamWorkshopItemMenu {
     enum Context { case browser }
     var id = ""
     var keyboardFocused = false
+    var selecting = false
     private(set) var queued = false
     var organization: OrganizationPresentation?
     var playing = false
@@ -102,17 +107,22 @@ enum SteamWorkshopItemMenu {
     }
     func configure(displayContext: Context, isPlaying: Bool = false, item: SteamWorkshopBrowserItem,
                    downloadRecord: SteamWorkshopDownloadRecord?, downloadProgressStore: NSObject,
-                   isDownloading: Bool, isQueued: Bool = false, isDownloaded: Bool, isKeyboardFocused: Bool, organization: OrganizationPresentation? = nil,
+                   isDownloading: Bool, isQueued: Bool = false, isDownloaded: Bool, isMultiSelectMode: Bool = false,
+                   isKeyboardFocused: Bool, organization: OrganizationPresentation? = nil,
                    makeMenu: (() -> NSMenu?)? = nil,
                    onOpen: @escaping () -> Void, onDownload: @escaping () -> Void,
                    onSetAsWallpaper: @escaping () -> Void, onCancelDownload: @escaping () -> Void) {
-        id = item.id; keyboardFocused = isKeyboardFocused; (view as! NSTextField).stringValue = item.id
+        id = item.id; (view as! NSTextField).stringValue = item.id
+        updateBrowseSelection(highlighted: isKeyboardFocused, selecting: isMultiSelectMode)
         self.organization = organization
         playing = isPlaying
         queued = isQueued
     }
     func setQueuedForDownload(_ value: Bool) { queued = value }
-    func setKeyboardFocus(_ value: Bool) { keyboardFocused = value }
+    func updateBrowseSelection(highlighted: Bool, selecting: Bool) {
+        keyboardFocused = highlighted
+        self.selecting = selecting
+    }
     func forceReloadPreview() {}
     func setPreviewVisible(_ value: Bool) {}
 }
@@ -145,20 +155,23 @@ private final class SteamTopGapClip: NSClipView {
         window.isReleasedWhenClosed = false
         var grid: AppKitSteamWorkshopBrowserContainerView!
         var widthReports: [CGFloat] = []
+        var requestedDownloads: [String] = []
+        var requestedPlayback: [String] = []
         func mount() {
-            grid = AppKitSteamWorkshopBrowserContainerView(service: service, onOpen: {_ in}, onDownload: {_ in},
-                                                         onSetAsWallpaper: {_ in}, onCancelDownload: {_ in})
+            grid = AppKitSteamWorkshopBrowserContainerView(service: service, selection: WallpaperLibrarySelectionProbe().binding,
+                onOpen: { _ in }, onDownload: { requestedDownloads.append($0.id) },
+                onSetAsWallpaper: { requestedPlayback.append($0.id) }, onCancelDownload: { _ in })
             grid.onClipWidthChange = { widthReports.append($0) }
             window.contentView = grid
         }
         mount(); window.orderFront(nil)
-        func settle() {
+        func settle(until ready: () -> Bool = { true }) {
             let until = Date().addingTimeInterval(2)
             repeat {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.003))
                 window.contentView?.layoutSubtreeIfNeeded()
             } while (grid.isApplyingSnapshot || grid.isItemsApplyScheduled || grid.pendingItems != nil
-                     || grid.pendingLayoutItemSizeUpdate) && Date() < until
+                     || grid.pendingLayoutItemSizeUpdate || !ready()) && Date() < until
             window.displayIfNeeded()
         }
         let all = (1...150).map { SteamWorkshopBrowserItem(id: String(format: "%03d", $0)) }
@@ -205,9 +218,13 @@ private final class SteamTopGapClip: NSClipView {
         let queuedIDs = Set(all[1..<45].map(\.id))
         queue.jobs = all[1..<45].map { .init(workshopItemId: $0.id) }
         func verifyQueue(_ ids: Set<String>, phase: String, minimumQueued: Int) {
-            settle()
-            let cards = grid.collectionView.visibleItems().compactMap { $0 as? AppKitSteamWorkshopBrowserItem }
-            if cards.filter(\.queued).count < minimumQueued || cards.contains(where: { $0.queued != ids.contains($0.id) }) {
+            func matchesQueue() -> Bool {
+                let cards = grid.collectionView.visibleItems().compactMap { $0 as? AppKitSteamWorkshopBrowserItem }
+                return !cards.isEmpty && cards.filter(\.queued).count >= minimumQueued
+                    && cards.allSatisfy { $0.queued == ids.contains($0.id) }
+            }
+            settle(until: matchesQueue)
+            if !matchesQueue() {
                 failures.append("\(phase): visible cards diverged from job membership")
             }
         }
@@ -280,8 +297,10 @@ private final class SteamTopGapClip: NSClipView {
         service.pendingBrowserScrollRestoreOffset = 420
         grid.checkLoadMore()
         if service.continuationCalls != before { failures.append("continuation before restore") }
-        settle()
-        grid.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: grid.collectionView.bounds.height - 680))
+        settle { service.pendingBrowserScrollRestoreOffset == nil }
+        let nativeBottom = grid.collectionView.bounds.height - grid.scrollView.contentView.bounds.height
+            + grid.scrollView.contentInsets.bottom
+        grid.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: nativeBottom))
         grid.checkLoadMore()
         if service.continuationCalls <= before { failures.append("continuation failed after restore") }
         service.allowsAutomaticBrowserContinuation = false
@@ -292,8 +311,10 @@ private final class SteamTopGapClip: NSClipView {
         let beforeExplicitScroll = service.continuationCalls
         grid.scrollView.onScrollSettled?()
         if service.continuationCalls != beforeExplicitScroll + 1 { failures.append("explicit scroll cannot resume filtered continuation") }
-        grid.focusItem(at: 140); verify("offscreen-keyboard-focus")
         let focusPath = IndexPath(item: 140, section: 0)
+        grid.focusItem(at: 140, action: .focus)
+        settle { (grid.collectionView.item(at: focusPath) as? AppKitSteamWorkshopBrowserItem)?.keyboardFocused == true }
+        verify("offscreen-keyboard-focus")
         if (grid.collectionView.item(at: focusPath) as? AppKitSteamWorkshopBrowserItem)?.keyboardFocused != true {
             failures.append("offscreen keyboard focus missing on display")
         }
@@ -323,6 +344,41 @@ private final class SteamTopGapClip: NSClipView {
         grid.makeOrganization = nil
         if !originalCards.allSatisfy({ $0.organization == nil }) { failures.append("removed organization factory retained old actions") }
         FileHandle.standardError.write(Data("SteamOriginalChecks \(checks) failures=\(failures.count)\n".utf8))
+
+        var selectionFacts: [String: Bool] = [:]
+        service.displayedBrowserItems = Array(all.prefix(4))
+        grid.resetSelection()
+        settle()
+        _ = grid.openItem(withID: all[1].id, opensDetails: false)
+        grid.selectedPrimaryAction?()
+        service.publishedRecords[all[1].id] = .init(id: all[1].id)
+        grid.selectedPrimaryAction?()
+        selectionFacts["single primary downloads the remote item and plays its published record"] =
+            requestedDownloads == [all[1].id] && requestedPlayback == [all[1].id]
+        _ = grid.openItem(withID: all[3].id, opensDetails: false, extending: true)
+        let rangeSession = grid.collectionView.selectionState.sessionID
+        selectionFacts["shift selects an ordered closed range and withdraws single action"] =
+            grid.orderedSelection.map(\.sourceID) == Array(all[1...3].map(\.id)) && grid.selectedPrimaryAction == nil
+        service.displayedBrowserItems = Array(all.prefix(8))
+        settle()
+        selectionFacts["page append keeps the range receipt"] = grid.collectionView.selectionState.sessionID == rangeSession
+        _ = grid.openItem(withID: all[6].id, opensDetails: false, extending: true)
+        selectionFacts["ordered range extends into appended page"] = grid.orderedSelection.map(\.sourceID) == all[1...6].map(\.id)
+        _ = grid.openItem(withID: all[2].id, opensDetails: false, extending: true)
+        selectionFacts["second extension shrinks back to same anchor"] = grid.orderedSelection.map(\.sourceID) == all[1...2].map(\.id)
+        settle()
+        let selectedIDs = Set(all[1...2].map(\.id))
+        let selectedCards = grid.collectionView.visibleItems().compactMap { $0 as? AppKitSteamWorkshopBrowserItem }
+        selectionFacts["visible native cells receive mode and selected identities"] =
+            selectedCards.filter(\.keyboardFocused).count == 2 && selectedCards.allSatisfy {
+                $0.selecting && $0.keyboardFocused == selectedIDs.contains($0.id)
+            }
+        grid.resetSelection()
+        service.publishedRecords = [:]
+        failures += selectionFacts.filter { !$0.value }.map(\.key)
+        let selectionData = try! JSONSerialization.data(withJSONObject: selectionFacts, options: [.sortedKeys])
+        FileHandle.standardError.write(Data("SteamSelectionFacts \(String(decoding: selectionData, as: UTF8.self))\n".utf8))
+
         // Preserve the original 77 checks above. These use the actual full-size
         // window and automatic native insets, never a fabricated toolbar height.
         var insetFacts: [String: Bool] = [:]
@@ -364,18 +420,20 @@ private final class SteamTopGapClip: NSClipView {
         grid.scrollView.contentView.setBoundsOrigin(.zero)
         grid.updateBrowserScrollMetrics()
         insetCheck("rawClipZeroRecordsLogicalInsetInsteadOfTop", abs(service.lastScrollOffset - nativeInset) < 1)
-        service.pendingBrowserScrollRestoreOffset = 420; settle()
+        service.pendingBrowserScrollRestoreOffset = 420
+        settle { service.pendingBrowserScrollRestoreOffset == nil }
         insetCheck("logicalMiddleRoundTripsWithToolbar", abs(service.lastScrollOffset - 420) < 1
             && abs(safeViewport.minY - 420) < 1)
         let savedLogical = service.lastScrollOffset
         toolbar.isVisible = false; settle()
         insetCheck("fixtureChangesActualNativeInset", abs(grid.scrollView.contentInsets.top - nativeInset) > 1)
-        service.pendingBrowserScrollRestoreOffset = savedLogical; settle()
+        service.pendingBrowserScrollRestoreOffset = savedLogical
+        settle { service.pendingBrowserScrollRestoreOffset == nil }
         insetCheck("sameSourceSnapshotRestoresAcrossDifferentInsets", abs(safeViewport.minY - 420) < 1
             && abs(service.lastScrollOffset - 420) < 1)
         toolbar.isVisible = true; settle()
-        grid.focusItem(at: 140); settle()
-        grid.focusItem(at: 0); settle()
+        grid.focusItem(at: 140, action: .focus); settle()
+        grid.focusItem(at: 0, action: .focus); settle()
         if let frame = grid.flowLayout.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame {
             insetCheck("keyboardFirstCardIsNotCoveredByToolbar", safeViewport.contains(frame))
         } else { insetCheck("keyboardFirstCardIsNotCoveredByToolbar", false) }
@@ -456,8 +514,7 @@ private final class SteamTopGapClip: NSClipView {
             failures.append("ordered-out window admitted prefetch")
         }
         print("checks", checks, "failures", failures.count)
-        failures.prefix(20).forEach { print($0) }
-        precondition(failures.isEmpty)
+        precondition(failures.isEmpty, failures.prefix(20).joined(separator: "\n"))
         window.close()
     }
 }

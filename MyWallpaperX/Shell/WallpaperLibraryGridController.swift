@@ -689,12 +689,8 @@ import AppKit
     }
 
     private func extendSelection(to index: Int) -> Bool {
-        let anchor = rangeAnchor.flatMap { ref in items.firstIndex { $0.reference == ref } }
-            ?? selection.focusedReference.flatMap { ref in items.firstIndex { $0.reference == ref } }
-            ?? items.firstIndex { selection.references.contains($0.reference) }
-            ?? index
-        let range = min(anchor, index)...max(anchor, index)
-        return select(Set(items[range].map(\.reference)), focus: items[index].reference, extendingFrom: items[anchor].reference)
+        let range = selection.range(to: index, in: items.lazy.map(\.reference), from: rangeAnchor)
+        return select(range.references, focus: items[index].reference, extendingFrom: range.anchor)
     }
 
     private func selectOnMouseDown(at path: IndexPath?, event: NSEvent) -> Bool {

@@ -21,7 +21,7 @@ class SteamAppKitInteractionTests(unittest.TestCase):
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift')]
         for name, exposed in {
             'DownloadTaskRowView.swift': ['thumbnailView', 'titleLabel', 'statusLabel', 'progressBar'],
-            'DownloadTasksPopover.swift': ['retryButton', 'clearButton', 'scrollView', 'tableView', 'emptyLabel', 'noticeLabel'],
+            'DownloadTasksPopover.swift': ['retryButton', 'clearButton', 'scrollView', 'tableView', 'emptyLabel', 'noticeLabel', 'historyLabel'],
         }.items():
             text = (ROOT / 'MyWallpaperX/Modules/Downloads/UI' / name).read_text()
             for field in exposed:
@@ -199,8 +199,7 @@ final class TestItem: NSCollectionViewItem {
             let imageX = row.thumbnailView.convert(.zero, to: controller.view).x
             precondition(abs(imageX - 16) < 0.5, "row thumbnail shares the header's inset")
         }
-        let historyHeading = descendants(controller.tableView, NSTextField.self)
-            .first { $0.stringValue.hasPrefix("历史记录") }!
+        let historyHeading = controller.historyLabel
         let headingAlignment = historyHeading.alignmentRect(forFrame: historyHeading.frame)
         precondition(abs(historyHeading.superview!.convert(headingAlignment.origin, to: controller.view).x - 16) < 0.5,
             "history heading is inset from the popover edge, including native label alignment insets")
@@ -423,7 +422,8 @@ final class TestItem: NSCollectionViewItem {
             scaleWindow.orderOut(nil)
         }
         window.orderOut(nil)
-        let collection = SteamWorkshopKeyboardCollectionView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+        let collection = SteamWorkshopKeyboardCollectionView(selection: WallpaperLibrarySelectionProbe().binding)
+        collection.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
         collection.isSelectable = false
         let host = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
         window.contentView = host
@@ -434,7 +434,9 @@ final class TestItem: NSCollectionViewItem {
         card.addSubview(image); card.addSubview(button); collection.addSubview(card)
         precondition(collection.hitTest(NSPoint(x: 80, y: 80)) === collection, "preview must reach card click owner")
         precondition(collection.hitTest(button.convert(NSPoint(x: 15, y: 15), to: host)) === button, "embedded action keeps native hit target: \(String(describing: collection.hitTest(button.convert(NSPoint(x: 15, y: 15), to: host)))) collection \(collection.frame) button \(button.frame)")
-        let cards = SteamWorkshopKeyboardCollectionView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        let selection = WallpaperLibrarySelectionProbe()
+        let cards = SteamWorkshopKeyboardCollectionView(selection: selection.binding)
+        cards.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
         cards.isSelectable = false
         let layout = NSCollectionViewFlowLayout()
         layout.itemSize = NSSize(width: 150, height: 150)
@@ -446,14 +448,23 @@ final class TestItem: NSCollectionViewItem {
         dataSource.apply(snapshot, animatingDifferences: false)
         cards.layoutSubtreeIfNeeded()
         RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-        var opened: [IndexPath] = []
+        var opened: [String] = []
         var clickCounts: [Int] = []
+        var shiftClicks = 0
         var backgroundClicks = 0
-        cards.primaryClickHandler = { path, clickCount in opened.append(path); clickCounts.append(clickCount); return true }
+        cards.referenceAt = { path in
+            dataSource.itemIdentifier(for: path).map { .init(provider: .steamWorkshop, sourceID: $0) }
+        }
+        cards.primaryClickHandler = { reference, clickCount, modifiers in
+            opened.append(reference.sourceID); clickCounts.append(clickCount)
+            if modifiers.contains(.shift) { shiftClicks += 1 }
+            return true
+        }
         cards.onBackgroundLeftClick = { backgroundClicks += 1 }
-        func event(_ type: NSEvent.EventType, _ point: NSPoint, clickCount: Int = 1) -> NSEvent {
+        func event(_ type: NSEvent.EventType, _ point: NSPoint, clickCount: Int = 1,
+                   modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
             NSEvent.mouseEvent(with: type, location: cards.convert(point, to: nil),
-                modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
                 context: nil, eventNumber: 1, clickCount: clickCount, pressure: 1)!
         }
         func center(_ index: Int) -> NSPoint {
@@ -467,7 +478,7 @@ final class TestItem: NSCollectionViewItem {
             cards.mouseDown(with: event(.leftMouseDown, point))
             precondition(opened.count == before, "open only on release")
             cards.mouseUp(with: event(.leftMouseUp, point))
-            precondition(opened.count == before + 1 && opened.last == IndexPath(item: index, section: 0))
+            precondition(opened.count == before + 1 && opened.last == snapshot.itemIdentifiers[index])
         }
         cards.mouseDown(with: event(.leftMouseDown, center(0)))
         cards.mouseUp(with: event(.leftMouseUp, center(1)))
@@ -482,8 +493,15 @@ final class TestItem: NSCollectionViewItem {
         precondition(menuPath == IndexPath(item: 2, section: 0))
         cards.mouseDown(with: event(.leftMouseDown, center(0), clickCount: 2))
         cards.mouseUp(with: event(.leftMouseUp, center(0), clickCount: 2))
-        precondition(opened.count == 4 && opened.last == IndexPath(item: 0, section: 0)
+        precondition(opened.count == 4 && opened.last == "first"
             && clickCounts == [1, 1, 1, 2], "the real mouse release must forward its original click count once")
+        cards.mouseDown(with: event(.leftMouseDown, center(0), modifiers: .shift))
+        selection.state.sessionID = UUID()
+        cards.mouseUp(with: event(.leftMouseUp, center(0)))
+        precondition(opened.count == 4, "an old mouseDown cannot dispatch after range scope changes")
+        cards.mouseDown(with: event(.leftMouseDown, center(0), modifiers: .shift))
+        cards.mouseUp(with: event(.leftMouseUp, center(0)))
+        precondition(opened.count == 5 && shiftClicks == 1, "Shift belongs to the originating press")
         withExtendedLifetime(dataSource) {}
         print("AppKit hit routing and queue geometry PASS")
     }
@@ -494,6 +512,9 @@ final class TestItem: NSCollectionViewItem {
             shared = (ROOT / 'MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift').read_text()
             harness = harness.replace('// ACTUAL_SCROLL_DISMISSAL', '@MainActor\n' + declaration(shared, 'final class ToolbarPopoverScrollDismissal:'))
             sources = self._download_ui_sources(folder)
+            sources += [ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
+                        ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift',
+                        ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift']
             path = folder / 'Harness.swift'
             path.write_text(harness)
             binary = folder / 'harness'
