@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 239281
+      "bytes": 240362
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -764,11 +764,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f84c3a370c0078281906586803e11eeff901c57d6e84a67df69b88556b44b214",
-      "after": "a8d36ad77b939f95bbb742277ef8b0d7dbb21ab3805160458a7fb3f4b72abc38",
-      "owner": "Scene HDR Bloom and wallpaper quality owners",
-      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
+      "before": "a8d36ad77b939f95bbb742277ef8b0d7dbb21ab3805160458a7fb3f4b72abc38",
+      "after": "c07acb753867cf98085ad3fcd9df66673b11eda48323d0210f190a0305195221",
+      "owner": "Scene wallpaper quality and MSAA owners",
+      "reason": "Record the measured original-work coverage decision and native surface timing boundary.",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-disjoint-solid-trial"
     },
     {
       "section": "bodies",

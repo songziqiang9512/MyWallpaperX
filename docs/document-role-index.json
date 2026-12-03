@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dc87b555d25e74a4ed370c3be93d881b7fd6a9831a38e106f86f5fd4a24f04f3",
+        "sourceSHA256": "a10cd53a6cb11ffe82e8b020cb967f80557672d47d5257360cad56a83e13bd3c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
-        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
+        "scope": "核对实色尾段 AA 的实际根段、作者动画和可见新增覆盖。",
+        "limitations": "M4 单屏，两部独立原作；仅一部新增覆盖，未提交候选源码。"
       }
     },
     {
