@@ -721,13 +721,17 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
         }
     }
 
+    func discardDecodedImages() {
+        imageCache.removeAllObjects()
+    }
+
     /// Explicitly clear this namespace as one transaction. Existing consumers
     /// still finish, while their old producers cannot refill any cache tier.
     func clearAll(cancelInFlight: Bool = false, completion: (@Sendable () -> Void)? = nil) {
         lock.lock()
         for request in requests.values { request.allowsCaching = false }
         let retire = cancelInFlight ? retireRequestsLocked(Array(requests.keys)) : {}
-        imageCache.removeAllObjects()
+        discardDecodedImages()
         failureCache?.removeAllObjects()
         // Only constant-time same-volume metadata changes share publication's
         // lock. Recursive deletion cannot hold that lock or delete new writes.
