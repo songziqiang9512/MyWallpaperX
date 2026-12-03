@@ -13,7 +13,6 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
-| 3847276426、3847242475、3453144799 | 启动后无画面 | 三个包的 Scene 入口与已发布代际匹配。3847242475 已有[实呈与交接](../capabilities/runtime-evidence-current.md#other-folder-scene-admission)，还要检查画面内容。其余按接纳、准备、合成、实呈逐段定位。 |
 | 3768724269、3766387484 | 指针视差与角度、光束粗细与大小 | [对照方案](../../development/product-refinement-plan.md)分别隔离作者交叉绑定、深度材质及 `lightshafts`，再用独立样本复验。 |
 | 3025906564、3244900931、3815236471 | 摩托尾焰样式、拖后回弹、按钮点击 | [对照方案](../../development/product-refinement-plan.md)分别控制尾部粒子、实际拖动与作者弹跳、组件命中与脚本写回。 |
 | 主窗口打开其他壁纸详情 | 正在播放的 Scene 掉帧 | [测量方案](../../development/product-refinement-plan.md)区分窗口合成、预览解码和详情全量重建，使用同一 Scene 的实呈间隔。 |
@@ -51,6 +50,7 @@
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
 | 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
 | 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空、末尾淡出及寿命数组别名。[算子分派](../capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch)已去整值复制。整包首帧仍慢，分开测剩余预热与准备成本。 |
+| 3453144799 | [原包可见](../capabilities/runtime-evidence-current.md#flat-depth-scene-playback)，两次冷 Debug 约 48–49 秒才就绪。先用优化签名构建拆准备中的视频资源和管线预热。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
 

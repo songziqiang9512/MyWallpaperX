@@ -141,11 +141,15 @@ nonisolated enum SceneLayerCursorGeometry {
     /// between depth rows. Keep both admission and CPU ray intersection in
     /// Double; the shader ABI still receives the same finite Float matrix.
     static func preciseInverseModelViewProjection(
-        _ modelViewProjection: simd_float4x4
+        _ modelViewProjection: simd_float4x4,
+        allowingFlatDepth: Bool = false
     ) -> simd_double4x4? {
+        let depth = modelViewProjection.columns.2
+        // A flat quad still has a projectable XYW plane when its local Z axis collapses.
+        let projectionDepth = allowingFlatDepth && depth == .zero ? SIMD4<Float>(0, 0, 1, 0) : depth
         let precise = simd_double4x4(columns: (
             SIMD4<Double>(modelViewProjection.columns.0), SIMD4<Double>(modelViewProjection.columns.1),
-            SIMD4<Double>(modelViewProjection.columns.2), SIMD4<Double>(modelViewProjection.columns.3)
+            SIMD4<Double>(projectionDepth), SIMD4<Double>(modelViewProjection.columns.3)
         ))
         let determinant = simd_determinant(precise)
         // A fixed determinant epsilon rejects valid orthographic cameras whose
