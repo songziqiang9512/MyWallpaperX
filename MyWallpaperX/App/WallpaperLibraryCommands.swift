@@ -35,7 +35,11 @@ import Combine
         }
     }
 
+    var imageBrowseSelection: (() -> [WallpaperContentItem])?
     var selection: [WallpaperContentItem] {
+        if workspace.presentation.page == .wallhaven || workspace.presentation.page == .pixiv {
+            return imageBrowseSelection?() ?? []
+        }
         let state = workspace.presentation.selectionState
         return workspace.presentation.queryResult.items.filter { state.references.contains($0.reference) }
     }
@@ -45,7 +49,10 @@ import Combine
             ?? Empty<Void, Never>(completeImmediately: false).eraseToAnyPublisher()
     }
     var canImport: Bool { canOrganize && WallpaperLibraryImportCoordinator.permitsImport(to: workspace.presentation.page) }
-    var canToggleSelection: Bool { !workspace.presentation.page.isRemoteBrowse && workspace.presentation.page != .playlists }
+    var canToggleSelection: Bool {
+        let page = workspace.presentation.page
+        return page != .playlists && (!page.isRemoteBrowse || page == .wallhaven || page == .pixiv)
+    }
     var canFavorite: Bool { favoriteActionState.canExecute }
     var favoriteActionState: WallpaperLibraryFavoriteActionState { favoriteActionState(for: selection) }
 
@@ -140,7 +147,7 @@ import Combine
     }
 
     func selectAll() {
-        guard canToggleSelection else { return }
+        guard canToggleSelection, !workspace.presentation.page.isRemoteBrowse else { return }
         let refs = Set(workspace.presentation.queryResult.items.map(\.reference))
         _ = workspace.presentation.setSelection(refs, focused: workspace.presentation.queryResult.items.first?.reference, isSelecting: true)
     }

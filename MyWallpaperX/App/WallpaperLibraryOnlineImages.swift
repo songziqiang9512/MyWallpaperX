@@ -29,6 +29,10 @@ import Combine
         wallhaven = .init(source: .wallhaven, library: .shared)
         pixiv = .init(source: .pixiv, library: .shared)
         observedPixivScope = library.pixivScope
+        commands.imageBrowseSelection = { [weak self] in
+            guard let self else { return [] }
+            return browser(for: workspace.presentation.page)?.selectedItems ?? []
+        }
         inspector.onPreviewLoadingChange = { [weak self] in
             self?.browsers.values.forEach { $0.refreshPreviewLoading() }
         }
@@ -124,7 +128,15 @@ import Combine
         guard let session = session(for: page) else { return nil }
         let source = session.source
         if let browser = browsers[source] { return browser }
-        let browser = OnlineImageBrowserController(session: session, library: library)
+        let browser = OnlineImageBrowserController(session: session, library: library, currentSelection: { [weak workspace] in
+            guard let model = workspace?.presentation, model.page == page else { return .init() }
+            return model.selectionState
+        }, commitSelection: { [weak workspace] selection in
+            guard let model = workspace?.presentation, model.page == page,
+                  model.setSelection(selection.references, focused: selection.focusedReference,
+                    isSelecting: selection.isSelecting, expectedSessionID: selection.sessionID) else { return nil }
+            return model.selectionState.sessionID
+        })
         browser.opensDetailsOnSingleClick = { [weak self] in self?.opensDetailsOnSingleClick() == true }
         browser.onInspect = { [weak self] artwork in
             self?.inspector.inspectOnlineArtwork(artwork, onAuthor: { [weak self] author in
@@ -155,7 +167,13 @@ import Combine
         browser.makePrimary = { [weak self] content in self?.commands.makePrimaryAction(for: content) }
         browser.isPlaying = { [weak self] in self?.isPlaying?($0) == true }
         browser.isSwitching = { [weak self] in self?.isSwitching?($0) == true }
-        browser.makeMenu = { [weak self] content in self?.menu(content, source: source) }
+        browser.makeMenu = { [weak self] items in
+            guard let self else { return nil }
+            if workspace.presentation.selectionState.isSelecting {
+                return selectionMenu(items)
+            }
+            return items.first.flatMap { self.menu($0, source: source) }
+        }
         browser.onClipWidthChange = { [weak self] _ in self?.onClipWidthChange?() }
         var previousQuery = session.state.query
         browser.onStateChange = { [weak self] in
@@ -301,6 +319,7 @@ import Combine
 
     private func menu(_ content: WallpaperContentItem, source: OnlineImageSource) -> NSMenu? {
         let session = source == .wallhaven ? wallhaven : pixiv
+        let selectionSession = workspace.presentation.selectionState.sessionID
         guard let artwork = session.state.items.first(where: { $0.firstAssetID.reference == content.providerReference }) else { return nil }
         let menu = content.publishedAvailability.isPublishedLocally
             ? commands.contextMenu(for: [content], includeRecoverySourcePage: false) ?? NSMenu() : NSMenu()
@@ -326,7 +345,32 @@ import Combine
             })
         }
         menu.requireAppActionPermission { [weak self] in
-            guard let self, isDisplayed, workspace.presentation.page == (source == .wallhaven ? .wallhaven : .pixiv) else { return false }
+            guard let self, isDisplayed, workspace.presentation.page == page(for: source),
+                  workspace.presentation.selectionState.sessionID == selectionSession else { return false }
+            return WallpaperLibrarySheetPresentation.permitsInput(in: window)
+        }
+        return menu
+    }
+
+    private func selectionMenu(_ items: [WallpaperContentItem]) -> NSMenu {
+        let menu = NSMenu()
+        let page = workspace.presentation.page, session = workspace.presentation.selectionState.sessionID
+        let references = items.map(\.reference)
+        let favorite = commands.favoriteActionState(for: items)
+        if let action = commands.makeFavoriteAction(resolved: (items, favorite)) {
+            menu.addItem(ActionMenuItem(title: favorite.title, symbol: favorite.isRemoving ? "heart.fill" : "heart", handler: action))
+        }
+        if items.allSatisfy({ $0.capabilities.contains(.organize) }),
+           let playlists = commands.makePlaylistMenu(references) {
+            let item = NSMenuItem(title: String(localized: "Add to Playlist"), action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: WallpaperLibrarySymbols.playlist, accessibilityDescription: nil)
+            item.submenu = playlists
+            menu.addItem(item)
+        }
+        menu.addItem(ActionMenuItem(title: String(localized: "Done"), symbol: "checkmark") { [weak commands] in commands?.toggleSelectionMode() })
+        menu.requireAppActionPermission { [weak self] in
+            guard let self, isDisplayed, workspace.presentation.page == page,
+                  workspace.presentation.selectionState.sessionID == session else { return false }
             return WallpaperLibrarySheetPresentation.permitsInput(in: window)
         }
         return menu

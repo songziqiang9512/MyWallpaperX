@@ -84,56 +84,6 @@ final class OnlineImageInspectorView: NSView {
     required init?(coder: NSCoder) { nil }
     func updateLibraryActions(_ value: WallpaperInspectorActions) { actions = value }
 }
-private final class ImageSelectionGridLeaf {
-    var onSelection: ((WallpaperLibrarySelectionState) -> UUID?)?
-    var onEscape: (() -> Void)?
-}
-private final class ImageSelectionBrowserLeaf {
-    private var selection = WallpaperLibrarySelectionState()
-    var acceptsInput = true
-    let grid = ImageSelectionGridLeaf()
-    var contents: [WallpaperReference: WallpaperContentItem] = [:]
-    var onSelectionChange: ((WallpaperContentItem?) -> Void)?
-    var onEscape: (() -> Void)?
-    var selectedContent: WallpaperContentItem? {
-        selection.references.count == 1 ? selection.references.first.flatMap { contents[$0] } : nil
-    }
-    func bindGrid() {
-        // ACTUAL_IMAGE_BROWSER_SELECTION
-        // ACTUAL_IMAGE_BROWSER_ESCAPE
-    }
-    func select(_ reference: WallpaperReference?) {
-        _ = select(reference.map { [$0] } ?? [], focus: reference)
-    }
-    func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?) -> UUID? {
-        var next = selection
-        next.references = references
-        next.focusedReference = focus
-        return grid.onSelection?(next)
-    }
-}
-private final class ImageSelectionSessionLeaf {
-    struct State { var items: [OnlineImageArtwork] = [] }
-    var state = State()
-    var authors: [OnlineImageAuthor] = []
-    func openAuthor(_ author: OnlineImageAuthor) { authors.append(author) }
-}
-private final class ImageSelectionAssemblyProbe {
-    let inspector: WallpaperLibraryInspectorCoordinator
-    let pixiv = ImageSelectionSessionLeaf()
-    init(_ inspector: WallpaperLibraryInspectorCoordinator) { self.inspector = inspector }
-    func bind(_ browser: ImageSelectionBrowserLeaf, session: ImageSelectionSessionLeaf, source: OnlineImageSource) {
-        let page: WallpaperLibraryPage = source == .pixiv ? .pixiv : .wallhaven
-        // ACTUAL_IMAGE_SELECTION_ASSEMBLY
-        // ACTUAL_IMAGE_ESCAPE_ASSEMBLY
-    }
-    // The real App bridge methods are exercised with the real Session by
-    // OnlineImageBrowseHarness; this leaf records the Inspector callback only.
-    func openAuthor(_ author: OnlineImageAuthor, from page: WallpaperLibraryPage) {
-        inspector.closeInspector(); inspector.closePreview(); pixiv.openAuthor(author)
-    }
-}
-
 /// Only the original-byte transfer leaf is controlled. It intentionally writes
 /// after cancellation; real Coordinator generations and QL leases reject it.
 @MainActor final class OriginalPreviewLeaf {
@@ -500,6 +450,11 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
             && changedFocusToken != repeatedSelectionToken
         checks["image-selection-session-token-revokes-old-reference-only-actions"] = changedReferencesToken != nil
             && changedReferencesToken != changedFocusToken
+        _ = browser.select(stableSelection, focus: imageIDs[0].reference, selecting: true)
+        checks["one-image-in-range-selection-does-not-become-single-item-target"] = browser.selectedContent == nil
+        browser.grid.onEscape?()
+        checks["image-browse-escape-exits-range-and-clears-selected-references"] =
+            !browser.currentSelection().isSelecting && browser.currentSelection().references.isEmpty
         library.snapshot = .init()
 
         let originals = OriginalPreviewLeaf()

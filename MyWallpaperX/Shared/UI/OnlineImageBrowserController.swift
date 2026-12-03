@@ -7,7 +7,8 @@ import Combine
     private let empty = NSTextField(wrappingLabelWithString: "")
     private lazy var emptyState = WallpaperLibraryControlStyle.gridState(symbol: "square.grid.2x2", label: empty)
     private var subscriptions = Set<AnyCancellable>()
-    private var selection = WallpaperLibrarySelectionState()
+    private let currentSelection: () -> WallpaperLibrarySelectionState
+    private let commitSelection: (WallpaperLibrarySelectionState) -> UUID?
     private var anchor: (WallpaperReference?, Double?, Bool?) = (nil, nil, true)
     private var returnAnchor: ((WallpaperReference?, Double?, Bool?), Int)?
     private var resetScroll = false
@@ -42,7 +43,7 @@ import Combine
     var onEscape: (() -> Void)?
     var onRestoreColumns: ((Int) -> Void)?
     var makePrimary: ((WallpaperContentItem) -> (() -> Void)?)?
-    var makeMenu: ((WallpaperContentItem) -> NSMenu?)?
+    var makeMenu: (([WallpaperContentItem]) -> NSMenu?)?
     var isPlaying: ((WallpaperReference) -> Bool)?
     var isSwitching: ((WallpaperReference) -> Bool)?
     var onClipWidthChange: ((CGFloat) -> Void)?
@@ -58,11 +59,21 @@ import Combine
     }
     var clipWidth: CGFloat { grid.isViewLoaded ? grid.scrollView.contentView.bounds.width : 0 }
     var selectedContent: WallpaperContentItem? {
-        selection.references.count == 1 ? selection.references.first.flatMap { contentByReference[$0] } : nil
+        let state = currentSelection()
+        guard !state.isSelecting, state.references.count == 1, let reference = state.references.first else { return nil }
+        return contentByReference[reference]
+    }
+    var selectedItems: [WallpaperContentItem] {
+        let references = currentSelection().references
+        guard !references.isEmpty else { return [] }
+        return projectedItems.filter { references.contains($0.reference) }
     }
 
-    init(session: OnlineImageBrowserSession, library: OnlineImageLibrary) {
+    init(session: OnlineImageBrowserSession, library: OnlineImageLibrary,
+         currentSelection: @escaping () -> WallpaperLibrarySelectionState,
+         commitSelection: @escaping (WallpaperLibrarySelectionState) -> UUID?) {
         self.session = session; self.library = library
+        self.currentSelection = currentSelection; self.commitSelection = commitSelection
         super.init(nibName: nil, bundle: nil)
     }
     required init?(coder: NSCoder) { nil }
@@ -93,24 +104,22 @@ import Combine
             session.refresh()
         }
         grid.onQuickLook = { [weak self] content in
-            guard let self, acceptsInput else { return }; onPreview?(content)
+            guard let self, acceptsInput, !currentSelection().isSelecting else { return }; onPreview?(content)
         }
         grid.onPrimaryAction = { [weak self] content in
             guard let self, acceptsInput else { return }; primary(content)?()
         }
         grid.onEscape = { [weak self] in
-            guard self?.acceptsInput == true else { return }
-            self?.onEscape?()
+            guard let self, acceptsInput else { return }
+            let current = currentSelection()
+            if current.isSelecting {
+                _ = commitSelection(.init(sessionID: current.sessionID))
+            } else { onEscape?() }
         }
-        grid.allowsRangeSelection = false
         grid.onSelection = { [weak self] next in
-            guard let self, acceptsInput else { return nil }
-            if selection != next {
-                selection = next
-                selection.sessionID = UUID()
-            }
+            guard let self, acceptsInput, let receipt = commitSelection(next) else { return nil }
             onSelectionChange?(selectedContent)
-            return selection.sessionID
+            return receipt
         }
         grid.onScrollAnchor = { [weak self] _, reference, offset, top in self?.anchor = (reference, offset, top) }
         grid.onClipWidthChange = { [weak self] in self?.onClipWidthChange?($0) }
@@ -122,7 +131,13 @@ import Combine
         grid.onViewport = { [weak self] visible, prefetch, request in self?.viewport(visible, prefetch, request: request) }
         grid.menuProvider = { [weak self] values in
             guard let self, acceptsInput else { return nil }
-            return values.first.flatMap { self.makeMenu?($0) }
+            return makeMenu?(values)
+        }
+        session.onBrowseContextChange = { [weak self] in
+            guard let self else { return }
+            let current = currentSelection()
+            guard current.isSelecting || !current.references.isEmpty || current.focusedReference != nil else { return }
+            if commitSelection(.init(sessionID: current.sessionID)) != nil { onSelectionChange?(nil) }
         }
         session.onResetScroll = { [weak self] in
             self?.resetScroll = true; self?.anchor = (nil, nil, true); self?.autoLoadedCount = nil
@@ -186,14 +201,16 @@ import Combine
         guard isViewLoaded else { return }
         let state = session.state, items = values()
         grid.scrollView.applyRefreshLoading(state.isLoading)
-        let validSelection = selection.references.filter { contentByReference[$0] != nil }
-        if validSelection != selection.references {
-            selection.sessionID = UUID()
-            selection.references = validSelection
-            if let focused = selection.focusedReference, contentByReference[focused] == nil {
-                selection.focusedReference = validSelection.first
+        var selection = currentSelection()
+        let retained = selection.references.filter { contentByReference[$0] != nil }
+        let focus = selection.focusedReference.flatMap { contentByReference[$0] != nil ? $0 : nil }
+        if retained != selection.references || focus != selection.focusedReference {
+            selection.references = retained
+            selection.focusedReference = focus ?? items.first { retained.contains($0.reference) }?.reference
+            if let receipt = commitSelection(selection) {
+                selection.sessionID = receipt
+                onSelectionChange?(selectedContent)
             }
-            onSelectionChange?(selectedContent)
         }
         grid.update(page: page, items: items, selection: selection, preferredColumns: preferredColumns,
             permitsDragging: false, scrollAnchor: anchor.0, scrollOffset: anchor.1, scrollAtTop: anchor.2, resetScroll: resetScroll, footerText: footerText(state, count: items.count))
@@ -226,7 +243,7 @@ import Combine
         let request = artwork.flatMap { value in
             (value.thumbnailURL ?? value.previewURL).map { library.thumbnailRequest(url: $0, source: value.source) }
         }
-        card.configure(content: content, request: request, selected: state.isSelected, selecting: false,
+        card.configure(content: content, request: request, selected: state.isSelected, selecting: state.isSelecting,
             playing: isPlaying?(content.reference) == true,
             switching: isSwitching?(content.reference) == true,
             busy: artwork.map { library.progress[$0.firstAssetID] != nil } == true,

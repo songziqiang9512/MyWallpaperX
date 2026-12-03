@@ -235,6 +235,16 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     render = declaration(assembly, "    private func render()")
                     selection = render[render.index("        let selected = state.selectionState"):]
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_SELECTION_SYNC", "\n".join(selection.splitlines()[:2]))
+                    actual = actual.replace("// ACTUAL_IMAGE_BROWSER_SELECTION", declaration(
+                        image_browser.read_text(), "        grid.onSelection ="))
+                    actual = actual.replace("// ACTUAL_IMAGE_SELECTED_CONTENT", declaration(
+                        image_browser.read_text(), "    var selectedContent: WallpaperContentItem?"))
+                    actual = actual.replace("// ACTUAL_IMAGE_BROWSER_ESCAPE", declaration(
+                        image_browser.read_text(), "        grid.onEscape ="))
+                    actual = actual.replace("// ACTUAL_IMAGE_SELECTION_ASSEMBLY", declaration(
+                        image_assembly.read_text(), "        browser.onSelectionChange ="))
+                    actual = actual.replace("// ACTUAL_IMAGE_ESCAPE_ASSEMBLY", declaration(
+                        image_assembly.read_text(), "        browser.onEscape ="))
                     target.write_text(actual)
                 elif source.name == "AppKitMainSplitView.swift":
                     actual = source.read_text()
@@ -249,14 +259,6 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                         commands.read_text(), "nonisolated struct WallpaperLibraryFavoriteActionState"))
                     actual = actual.replace("// ACTUAL_RELATIONSHIP_UNDO_MANAGER", declaration(
                         undo.read_text(), "@MainActor final class RelationshipUndoManager:"))
-                    actual = actual.replace("// ACTUAL_IMAGE_BROWSER_SELECTION", declaration(
-                        image_browser.read_text(), "        grid.onSelection ="))
-                    actual = actual.replace("// ACTUAL_IMAGE_BROWSER_ESCAPE", declaration(
-                        image_browser.read_text(), "        grid.onEscape ="))
-                    actual = actual.replace("// ACTUAL_IMAGE_SELECTION_ASSEMBLY", declaration(
-                        image_assembly.read_text(), "        browser.onSelectionChange ="))
-                    actual = actual.replace("// ACTUAL_IMAGE_ESCAPE_ASSEMBLY", declaration(
-                        image_assembly.read_text(), "        browser.onEscape ="))
                     target.write_text(actual)
                 else:
                     target.write_bytes(source.read_bytes())

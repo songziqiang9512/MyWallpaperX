@@ -34,6 +34,7 @@ import Foundation
     private var generation = UUID()
     private var returnContext: State?
     private var scope: String
+    var onBrowseContextChange: (() -> Void)?
     var onResetScroll: (() -> Void)?
     var onCaptureReturnScroll: (() -> Void)?
     var onRestoreReturnScroll: (() -> Void)?
@@ -55,6 +56,7 @@ import Foundation
         leave(); scope = library.requestScope(source)
         returnContext = nil; hasReturnContext = false
         state = .init(query: state.query, author: state.author)
+        onBrowseContextChange?()
         onResetScroll?()
     }
 
@@ -66,6 +68,7 @@ import Foundation
         leave()
         if !keepsAuthorOrigin { returnContext = nil; hasReturnContext = false }
         state = .init(query: query, author: author)
+        onBrowseContextChange?()
         onResetScroll?(); enter()
     }
 
@@ -92,6 +95,7 @@ import Foundation
         case .pixiv(var value): value.authorID = author.id; value.search = ""; query = .pixiv(value)
         }
         state = .init(query: query, author: author); hasReturnContext = true
+        onBrowseContextChange?()
         onResetScroll?(); enter()
     }
 
@@ -99,6 +103,7 @@ import Foundation
         guard scope == library.requestScope(source) else { resetScope(); return }
         guard let previous = returnContext else { return }
         leave(); returnContext = nil; state = previous; hasReturnContext = false
+        onBrowseContextChange?()
         onRestoreReturnScroll?()
         enter()
     }
@@ -139,6 +144,7 @@ import Foundation
                     returnContext = nil; hasReturnContext = false
                     state = .init(query: query, author: state.author); state.isLoading = true
                     scope = currentScope
+                    onBrowseContextChange?()
                     onResetScroll?()
                 }
                 let page = try await fetchPage(replacesScope ? .init() : request, refreshAuthorSnapshot && !replacesScope)

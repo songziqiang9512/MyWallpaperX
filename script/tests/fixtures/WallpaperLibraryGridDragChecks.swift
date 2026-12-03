@@ -30,14 +30,23 @@ import AppKit
     WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
     key(124)
     let survivesRemoval = grid.selection.references == [values[0].reference, values[2].reference, values[3].reference]
+    var removedFocus = grid.selection
+    removedFocus.sessionID = UUID()
+    removedFocus.references.remove(values[3].reference)
+    removedFocus.focusedReference = values[2].reference
+    grid.update(page: .videos, items: [values[0], values[2]] + values.dropFirst(4), selection: removedFocus,
+        preferredColumns: 5, permitsDragging: true, scrollAnchor: nil, resetScroll: true)
+    WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
+    key(124)
+    let survivesFocusRemoval = grid.selection.references == [values[0].reference, values[2].reference, values[4].reference]
     var filtered = grid.selection
     filtered.sessionID = UUID()
     filtered.references.remove(values[0].reference)
-    grid.update(page: .videos, items: Array(values.dropFirst(2)), selection: filtered, preferredColumns: 5,
+    grid.update(page: .videos, items: [values[2]] + values.dropFirst(4), selection: filtered, preferredColumns: 5,
         permitsDragging: true, scrollAnchor: nil)
     WallpaperLibraryGridAnimationChecks.settleNativeChanges(grid)
     key(123)
-    let fallback = grid.selection.references == Set(values[2...3].map(\.reference))
+    let fallback = grid.selection.references == [values[2].reference, values[4].reference]
     grid.allowsRangeSelection = false
     let single = WallpaperLibrarySelectionState(references: [values[0].reference], focusedReference: values[0].reference)
     grid.update(page: .videos, items: values, selection: single, preferredColumns: 5, permitsDragging: false, scrollAnchor: nil)
@@ -49,6 +58,7 @@ import AppKit
         "shift-mouse-click-publishes-the-range-and-mode-exactly-once": firstRange,
         "shift-arrow-shrinks-the-current-range-from-the-original-anchor": reducedRange,
         "removing-a-range-member-keeps-a-still-valid-anchor": survivesRemoval,
+        "refresh-removing-the-focus-keeps-the-displayed-anchor": survivesFocusRemoval,
         "filtered-anchor-falls-back-to-current-focus": fallback,
         "single-item-picker-ignores-shift-range-navigation": singleItemPicker
     ]
