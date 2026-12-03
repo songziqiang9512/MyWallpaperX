@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 449557
+      "bytes": 450010
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 64,
-      "bytes": 10410
+      "lines": 63,
+      "bytes": 10192
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -710,11 +710,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "984294035e6aaf2658ef8559e7ee5d3d04e953cf1d4c47362df0a16e4f99450b",
-      "after": "967a17f58cce22416a8841a19a2712af300499255c02060b6a9daf135178a193",
-      "owner": "Scene prepared effect projection",
-      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#flat-depth-scene-playback"
+      "before": "967a17f58cce22416a8841a19a2712af300499255c02060b6a9daf135178a193",
+      "after": "fc7339c7c72ad5896af8b8b7e5e1001fc33bac31a57c5933e67649f97792dc23",
+      "owner": "Scene startup qualification",
+      "reason": "以同样作者原包的签名优化构建记录实际首屏和分段准备，移出未复现的长等待。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#scene-3453144799-optimized-start"
     },
     {
       "section": "bodies",

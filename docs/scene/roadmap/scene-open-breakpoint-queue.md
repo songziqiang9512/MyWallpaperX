@@ -50,7 +50,6 @@
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
 | 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
 | 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空、末尾淡出及寿命数组别名。[算子分派](../capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch)已去整值复制。整包首帧仍慢，分开测剩余预热与准备成本。 |
-| 3453144799 | [原包可见](../capabilities/runtime-evidence-current.md#flat-depth-scene-playback)，两次冷 Debug 约 48–49 秒才就绪。先用优化签名构建拆准备中的视频资源和管线预热。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
 
