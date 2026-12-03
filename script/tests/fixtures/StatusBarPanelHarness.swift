@@ -514,6 +514,51 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         _ = panel.volume.sendAction(panel.volume.action, to: panel.volume.target)
         precondition(actions == ["playback", "mute", "volume:25"])
 
+        let playback = panel.playback
+        let firstTicket = UUID()
+        let nextTicket = UUID()
+        var stopped: [UUID] = []
+        playback.onStop = { stopped.append($0); return true }
+        playback.stopTarget = firstTicket
+        let center = playback.convert(NSPoint(x: playback.bounds.midX, y: playback.bounds.midY), to: nil)
+        func mouse(_ type: NSEvent.EventType, at point: NSPoint = .zero, delay: TimeInterval = 0) -> NSEvent {
+            NSEvent.mouseEvent(with: type, location: point == .zero ? center : point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime + delay, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        func progressVisible() -> Bool {
+            playback.layer?.sublayers?.contains { $0.animation(forKey: "stop-progress") != nil } == true
+        }
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        playback.mouseUp(with: mouse(.leftMouseUp, delay: 0.49))
+        precondition(actions.last == "playback" && stopped.isEmpty)
+        let shortActions = actions.count
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        pumpUntil(progressVisible)
+        playback.mouseUp(with: mouse(.leftMouseUp))
+        precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        pumpUntil(progressVisible)
+        playback.mouseDragged(with: mouse(.leftMouseDragged, at: NSPoint(x: -80, y: -80)))
+        playback.mouseUp(with: mouse(.leftMouseUp))
+        precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        pumpUntil(progressVisible)
+        playback.stopTarget = nextTicket
+        playback.mouseUp(with: mouse(.leftMouseUp))
+        precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        pumpUntil(progressVisible)
+        playback.mouseUp(with: mouse(.leftMouseUp, delay: 1.5))
+        playback.mouseUp(with: mouse(.leftMouseUp))
+        precondition(actions.count == shortActions && stopped == [nextTicket])
+        let stop = playback.accessibilityCustomActions()?.first
+        precondition(stop?.name == String(localized: "Stop Playback") && stop?.handler?() == true)
+        precondition(stopped == [nextTicket, nextTicket])
+        playback.stopTarget = nil
+        playback.onStop = nil
+        precondition(playback.accessibilityCustomActions()?.isEmpty != false)
+
         let record = SteamWorkshopDownloadRecord(id: "scene", title: "午后时光", contentType: .scene)
         let webProperties = SteamWorkshopDownloadRecord(id: "web-properties", title: "Web", contentType: .web)
         service.hasCompletedInstalledLibraryLoad = false

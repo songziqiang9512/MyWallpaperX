@@ -20,6 +20,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         let controller = StatusBarPanelViewController()
         controller.onAction = { [weak self] in self?.perform($0) }
         controller.onDismiss = { [weak self] in self?.popover.performClose(nil) }
+        controller.panel.playback.onStop = { [weak self] id in self?.stopPlayback(id) == true }
         return controller
     }()
 
@@ -215,6 +216,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private func refreshPanel() {
         let state = capturePresentation()
         presentation = state
+        panelController.panel.playback.stopTarget = state.canTogglePlayback && !state.isSwitching
+            ? wallpaperManager.playbackSwitch.committed?.ticket.id : nil
         panelController.apply(state, refreshToken: SteamWorkshopService.shared.previewReloadToken)
         panelController.panel.applyMetrics(SystemMonitor.shared.stats)
         let availableHeight = statusItem?.button?.window?.screen.map { $0.visibleFrame.height - 40 } ?? state.preferredHeight
@@ -225,6 +228,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         observing = false
+        panelController.panel.playback.stopTarget = nil
         SystemMonitor.shared.endNetworkSampling()
         SystemMonitor.shared.refreshApplicationStats(processIdentifiers: [])
         cancellables.removeAll()
@@ -305,6 +309,16 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             commands.dispatch(commands.isUserPaused ? .resume : .pause)
             wallpaperManager.isPlaying = commands.isAnyEnginePlaying
         }
+    }
+
+    private func stopPlayback(_ ticketID: UUID) -> Bool {
+        guard popover.isShown, wallpaperManager.playbackSwitch.committed?.ticket.id == ticketID,
+              wallpaperManager.playbackSwitch.pending == nil,
+              wallpaperManager.libraryPlaybackSequence.pending == nil,
+              SteamWorkshopService.shared.launchPendingRecordID == nil else { return false }
+        wallpaperManager.stopCurrentPlayback()
+        scheduleRefresh()
+        return true
     }
 
     private static func openProperties(_ record: SteamWorkshopDownloadRecord) {

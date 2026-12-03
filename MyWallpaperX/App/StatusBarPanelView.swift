@@ -9,7 +9,7 @@ final class StatusBarPanelView: NSView {
     let cover = StatusBarPanelCoverView()
     let openMain = StatusBarPanelSymbolButton(symbol: "house", help: String(localized: "Open Main Window"), size: 18)
     let previous = StatusBarPanelSymbolButton(symbol: "backward.end.fill", help: String(localized: "Previous"), size: 18)
-    let playback = StatusBarPanelSymbolButton(symbol: "pause.fill", help: String(localized: "Pause Wallpaper"), surface: .primary, size: 18)
+    let playback = StatusBarPlaybackButton()
     let next = StatusBarPanelSymbolButton(symbol: "forward.end.fill", help: String(localized: "Next"), size: 18)
     let mute = StatusBarPanelSymbolButton(symbol: "speaker.wave.2.fill", help: String(localized: "Mute"), size: 16)
     let quit = StatusBarPanelSymbolButton(symbol: "power", help: String(localized: "Quit MyWallpaperX"), surface: .subtle, size: 12)
@@ -122,7 +122,7 @@ final class StatusBarPanelView: NSView {
         previous.isEnabled = presentation.canNavigate
         next.isEnabled = presentation.canNavigate
         playback.isEnabled = presentation.canTogglePlayback
-        playback.image = NSImage(systemSymbolName: !presentation.isStandby && !presentation.isUserPaused ? "pause.fill" : "play.fill", accessibilityDescription: nil)
+        playback.updatePlaybackSymbol(!presentation.isStandby && !presentation.isUserPaused ? "pause.fill" : "play.fill")
         playback.toolTip = presentation.playbackHelp
         playback.setAccessibilityLabel(presentation.playbackHelp)
         mute.image = NSImage(systemSymbolName: presentation.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", accessibilityDescription: nil)
