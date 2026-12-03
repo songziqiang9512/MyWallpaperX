@@ -6,8 +6,34 @@
 import AppKit
 
 extension SteamWorkshopToolbarController {
+    enum PublicQueryScope {
+        case browse, keywords, item
+    }
+
+    var publicQueryScope: PublicQueryScope {
+        let service = SteamWorkshopService.shared
+        guard !service.source.isPersonal, !service.isBrowsingAuthorWorkshop else { return .browse }
+        let draft = pendingSearchInput.flatMap { input in
+            input.navigation == service.navigationVersion && input.account == service.steamAuth.steamId ? input.text : nil
+        }
+        let text = (draft ?? service.browserQuery).trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { return .browse }
+        return SteamWorkshopService.workshopItemIDSearchID(from: text) == nil ? .keywords : .item
+    }
+
+    var activeTrendingWindow: SteamWorkshopTrendingWindow? {
+        let service = SteamWorkshopService.shared
+        guard !service.isBrowsingAuthorWorkshop else { return nil }
+        switch publicQueryScope {
+        case .browse: return service.source.supportsTimeRange ? service.trendingWindow : nil
+        case .keywords: return service.discoverySearchOrder.source == .featured
+            ? service.discoverySearchOrder.trendingWindow : nil
+        case .item: return nil
+        }
+    }
+
     @objc func handleSortAction(_ sender: NSButton) {
-        guard !SteamWorkshopService.shared.isBrowsingAuthorWorkshop else {
+        guard !SteamWorkshopService.shared.isBrowsingAuthorWorkshop, publicQueryScope != .item else {
             syncBrowserContextControls()
             return
         }
@@ -28,13 +54,21 @@ extension SteamWorkshopToolbarController {
                     })
             }
         }
-        return SteamWorkshopSource.publicSources.map { source in
-            .init(title: source.displayName, kind: .action, isChecked: service.source == source, isEnabled: enabled,
+        let scope = publicQueryScope
+        let sources = SteamWorkshopSource.publicSources.map(Optional.some)
+        let choices = scope == .keywords ? [nil] + sources : sources
+        let selected = scope == .keywords ? service.discoverySearchOrder.source : service.source
+        return choices.map { source in
+            .init(title: source?.displayName ?? String(localized: "Relevance"), kind: .action,
+                isChecked: selected == source, isEnabled: enabled && scope != .item,
                 handler: { [weak self] in
                     guard let self, self.isSteamWorkshopMode,
-                          !service.isBrowsingAuthorWorkshop, !service.source.isPersonal else { return }
-                    self.discardPendingSearch()
-                    service.source = source
+                          !service.isBrowsingAuthorWorkshop, !service.source.isPersonal,
+                          scope != .item, self.publicQueryScope == scope else { return }
+                    self.applyQueryEdit {
+                        if scope == .keywords { service.discoverySearchOrder.source = source }
+                        else if let source { service.source = source }
+                    }
                     self.syncSortPopup()
                     self.syncTrendingWindowPopup()
                 })
@@ -63,7 +97,7 @@ extension SteamWorkshopToolbarController {
     }
 
     @objc func handleTrendingWindowAction(_ sender: NSButton) {
-        guard !SteamWorkshopService.shared.isBrowsingAuthorWorkshop else {
+        guard activeTrendingWindow != nil else {
             syncBrowserContextControls()
             return
         }
@@ -72,13 +106,16 @@ extension SteamWorkshopToolbarController {
 
     func trendingWindowRows() -> [ToolbarMenu.Row] {
         let service = SteamWorkshopService.shared
+        let active = activeTrendingWindow
         return SteamWorkshopTrendingWindow.allCases.map { window in
-            .init(title: window.displayName, kind: .action, isChecked: service.trendingWindow == window,
-                isEnabled: service.source.supportsTimeRange && !service.isBrowsingAuthorWorkshop,
+            .init(title: window.displayName, kind: .action, isChecked: active == window,
+                isEnabled: active != nil,
                 handler: { [weak self] in
-                    guard let self, self.isSteamWorkshopMode,
-                          service.source.supportsTimeRange, !service.isBrowsingAuthorWorkshop else { return }
-                    self.applyQueryEdit { service.trendingWindow = window }
+                    guard let self, self.isSteamWorkshopMode, self.activeTrendingWindow != nil else { return }
+                    self.applyQueryEdit {
+                        if self.publicQueryScope == .keywords { service.discoverySearchOrder.trendingWindow = window }
+                        else { service.trendingWindow = window }
+                    }
                     self.syncTrendingWindowPopup()
                 })
         }
@@ -182,7 +219,12 @@ extension SteamWorkshopToolbarController {
               let field = obj.object as? NSSearchField, field === searchField else { return }
         let text = field.stringValue.trimmingCharacters(in: .whitespaces)
         let service = SteamWorkshopService.shared
+        let previousScope = publicQueryScope
         pendingSearchInput = (text, service.navigationVersion, service.steamAuth.steamId)
+        if publicQueryScope != previousScope {
+            syncSortPopup()
+            syncTrendingWindowPopup()
+        }
         searchDebounceWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
             self?.submitPendingSearch()
@@ -200,6 +242,9 @@ extension SteamWorkshopToolbarController {
         let service = SteamWorkshopService.shared
         guard service.navigationVersion == input.navigation, service.steamAuth.steamId == input.account else {
             pendingSearchInput = nil
+            syncSearchField()
+            syncSortPopup()
+            syncTrendingWindowPopup()
             return
         }
         guard isBrowserVisible else { return }

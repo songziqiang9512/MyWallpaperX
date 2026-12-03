@@ -40,7 +40,7 @@
 
 ## 工坊、筛选和选择
 
-5. **搜索和排序。** 关键词目前继承浏览 feed 的排序，主动换排序还可能丢掉待提交搜索。把关键词范围和排序明确成一个请求，搜索默认「相关度」，清空回到原浏览 feed，ID/URL 仍精确查。按选中的排序用同一请求贯穿服务端分页，跨页按作品身份去重并保持服务端顺序，个人缓存明确其加载范围。用中英文关键词和三页监测相关性、更新时间、订阅量顺序及取消迟到。Steamworks 的公开 enum 与这里的 Unified 请求映射须独立验证。 [Valve 查询接口](https://partner.steamgames.com/doc/api/ISteamUGC)
+5. **搜索和排序。** 公开关键词采用远端相关度并与原浏览排序各自保存，选择排序时一次消费当前草稿。搜索、分页、清空和远端查询验收见[关键词排序合同](../architecture/steam-workshop-acquisition-contract.md#keyword-search-order)。
 
 6. **Other 的实际 Scene。** 3846577366 的 1,406,374 字节 `project.json` 超过入库分类读取的 1 MiB，已发布为 Other。实际 `scene.pkg` 让资料库认作 Scene，但播放入口及来源 DTO 旧规则都把物理分类当作 Scene 资格。第一批改两个消费点，让原目录、generation、marker 和租约继续有效。有效播放由实际作者包准备决定，旧代际和删除时沿原事务拒绝。后续是否细化未来入库分类，视跨目录更新、退役成本和实际可见价值决定。 [存储与播放合同](../architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback)
 

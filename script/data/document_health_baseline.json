@@ -17,8 +17,8 @@
       "bytes": 31382
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
-      "lines": 91,
-      "bytes": 20663
+      "lines": 94,
+      "bytes": 21456
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 12477
+      "bytes": 12126
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -763,21 +763,21 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "4d84a081e0d7bfc90f1678f624e8b2290d05930f7d14585f8e62ba474c636025",
-      "after": "08bd085fad635a3109999881ffe80baf946a5d55c73d1dd5411115c3276b575f",
-      "owner": "Steam Workshop download publication",
-      "reason": "记录单作品复用发布指针和原记录构造器、保存回显到已下载的接力语义，并收回计划中的旧状态说明。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#published-download-feedback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
       "before": "d33b38920ce350ad02af8e2966336c3e8d136411873acf1041080229ee31a8fc",
       "after": "311ad5a2e345017092daa48dfeee53514b814a78c0abbbe7260238d523b684eb",
       "owner": "Scene inspector presentation calibration",
       "reason": "补证主窗内实际详情打开与实呈记录，指明交错状态回执范围。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#user-feedback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "08bd085fad635a3109999881ffe80baf946a5d55c73d1dd5411115c3276b575f",
+      "after": "b0c9f52f39b7a1c82667c2cb4726454da28cd15611aa6f7ca23bba2f080a8f30",
+      "owner": "Steam Workshop keyword browsing",
+      "reason": "以同一查询键记录公开关键词的相关度、工具栏草稿接力和匿名分页验证。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#keyword-search-order"
     }
   ]
 }

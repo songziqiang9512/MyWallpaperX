@@ -50,9 +50,11 @@ final class QueryTransport: SteamServiceTransporting {
         for (input, expected) in parserCases {
             precondition(WallpaperProvider.workshopItemIDSearchID(from: input) == expected,
                          "shared ID search normalization changed: \(input)")
-            precondition(Projection.workshopItemIDSearchID(from: input) == expected,
-                         "source parser must delegate to the shared normalization: \(input)")
+            let serviceID = expected.flatMap { UInt64($0) }.map { String($0) }
+            precondition(Projection.workshopItemIDSearchID(from: input) == serviceID,
+                         "Workshop detail lookup takes only canonical UInt64 IDs: \(input)")
         }
+        precondition(Projection.workshopItemIDSearchID(from: "18446744073709551616") == nil)
         let wire = QueryTransport()
         let client = SteamServiceClient(executablePath: "/fake", transportFactory: { _ in wire })
         let query = SteamWorkshopQueryClient(client: client)
@@ -144,6 +146,29 @@ final class QueryTransport: SteamServiceTransporting {
         precondition(browse.nextPage == 3 && browse.rawItems.count == 2, "stale page cannot commit")
         precondition(SteamKitBrowseStore.sort(for: .updated) == .updated)
         let discoverySnapshot = browse.snapshot()
+
+        let searchKey = browse.makeKey(source: .featured, contentMode: .all, filters: .none,
+            search: "城市 Night", window: .month)
+        precondition(searchKey.sort == .relevance && searchKey.trendDays == nil)
+        browse.resetFor(key: searchKey)
+        let searchGeneration = browse.bumpGeneration()
+        let firstRequest = wire.requests.count
+        for (number, ids) in [[33, 12], [12, 25], [33, 4]].enumerated() {
+            payload = page(number + 1, ids.map { item(String($0), 10) })
+            _ = try await browse.fetch(page: number + 1, generation: searchGeneration)
+        }
+        let searchRequests = wire.requests.dropFirst(firstRequest).compactMap { $0["payload"] as? [String: Any] }
+        precondition(searchRequests.count == 3 && searchRequests.enumerated().allSatisfy { index, request in
+            request["sort"] as? String == "relevance" && request["page"] as? Int == index + 1
+                && request["search"] as? String == "城市 Night" && request["days"] == nil
+        })
+        precondition(browse.rawItems.map(\.publishedFileId) == ["33", "12", "25", "4"])
+        let trendSearchOrder = SteamWorkshopSearchOrder(source: .featured, trendingWindow: .week)
+        let trendSearchKey = browse.makeKey(source: .featured, contentMode: .all, filters: .none,
+            search: "城市 Night", window: .month, searchOrder: trendSearchOrder)
+        let clearedKey = browse.makeKey(source: .featured, contentMode: .all, filters: .none,
+            search: "", window: .month, searchOrder: trendSearchOrder)
+        precondition(trendSearchKey.sort == .trend && trendSearchKey.trendDays == 7 && clearedKey.trendDays == 30)
 
         // 分面筛选：discovery 键把面选择编译为服务端 taggroups（面内 OR、
         // 跨面 AND），content mode 仍是 AND requiredtag；updated 排序放行。
@@ -513,14 +538,17 @@ final class QueryTransport: SteamServiceTransporting {
 
         // Failed/loading new criteria replace any older successful tab snapshot.
         tabs.browserQuery = "new search"
+        let savedOrder = SteamWorkshopSearchOrder(source: .featured, trendingWindow: .month)
+        tabs.discoverySearchOrder = savedOrder
         tabs.browserContentMode = .scene
         tabs.browserState = .failed("offline")
         cache.resetFor(key: cache.makeKey(source: .featured, contentMode: .scene,
-            filters: .none, search: "new search", window: .allTime))
+            filters: .none, search: "new search", window: .allTime, searchOrder: savedOrder))
         tabs.enterBrowseSection(.personal)
         tabs.enterBrowseSection(.discovery)
         precondition(tabs.browserQuery == "new search" && tabs.browserContentMode == .scene,
             "return after a failed new query preserves current controls")
+        precondition(tabs.discoverySearchOrder == savedOrder, "restored controls keep the search sort and its trend window")
         precondition(tabs.navigations == 2, "failed snapshot restarts its own query")
 
         // Subscription writes preserve inactive personal criteria; account events discard private data.

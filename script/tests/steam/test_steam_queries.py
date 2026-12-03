@@ -44,6 +44,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
 @MainActor final class Projection {
  let steamKitBrowseStore: SteamKitBrowseStore
  var personalSort = SteamWorkshopPersonalSort.fileSize
+ var discoverySearchOrder = SteamWorkshopSearchOrder()
  var remoteMembership = false
  lazy var steamSubscriptions: SteamWorkshopSubscriptionStore = {
   let store = SteamWorkshopSubscriptionStore(identity: { 1 }, read: { [unowned self] _ in self.remoteMembership },

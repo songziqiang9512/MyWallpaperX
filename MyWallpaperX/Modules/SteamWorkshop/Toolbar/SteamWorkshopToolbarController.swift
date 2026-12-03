@@ -169,6 +169,18 @@ final class SteamWorkshopToolbarController: NSObject, NSSearchFieldDelegate {
             }
             .store(in: &cancellables)
 
+        Publishers.Merge(
+            SteamWorkshopService.shared.$browserQuery.removeDuplicates().map { _ in () },
+            SteamWorkshopService.shared.$discoverySearchOrder.removeDuplicates().map { _ in () }
+        )
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.isSteamWorkshopMode else { return }
+                self.syncSortPopup()
+                self.syncTrendingWindowPopup()
+            }
+            .store(in: &cancellables)
+
         SteamWorkshopService.shared.$browserSectionTitle
             .receive(on: RunLoop.main)
             .sink { [weak self] title in

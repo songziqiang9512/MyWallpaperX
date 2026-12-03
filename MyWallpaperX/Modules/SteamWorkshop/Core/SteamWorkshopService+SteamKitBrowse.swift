@@ -70,7 +70,8 @@ extension SteamWorkshopService {
                 contentMode: browserContentMode,
                 filters: facetFilters,
                 search: browserQuery.trimmingCharacters(in: .whitespacesAndNewlines),
-                window: trendingWindow
+                window: trendingWindow,
+                searchOrder: discoverySearchOrder
             )
         }
         let keyChanged = steamKitBrowseStore.currentKey != key
@@ -715,15 +716,18 @@ final class SteamKitBrowseStore {
         contentMode: SteamWorkshopBrowserContentMode,
         filters: SteamWorkshopBrowseFacetFilters,
         search: String,
-        window: SteamWorkshopTrendingWindow
+        window: SteamWorkshopTrendingWindow,
+        searchOrder: SteamWorkshopSearchOrder = .init()
     ) -> Key {
-        Key(
+        let sort = search.isEmpty ? Self.sort(for: source) : searchOrder.source.map(Self.sort(for:)) ?? .relevance
+        let rankingWindow = search.isEmpty ? window : searchOrder.trendingWindow
+        return Key(
             route: .discovery,
-            sort: Self.sort(for: source),
+            sort: sort,
             contentTypeTags: contentMode.queryTags,
             filters: filters,
             search: search,
-            trendDays: source.supportsTimeRange ? window.rankingDays : nil,
+            trendDays: sort == .trend ? rankingWindow.rankingDays : nil,
             source: nil,
             personalSortRaw: nil,
             accountSteamID: nil

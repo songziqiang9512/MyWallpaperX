@@ -116,8 +116,12 @@ final class SteamWorkshopService: ObservableObject {
     @Published var personalSort: SteamWorkshopPersonalSort = .subscriptionDate {
         didSet { if !suppressAutomaticBrowseNavigation { navigateToBrowse() } }
     }
+    @Published var discoverySearchOrder = SteamWorkshopSearchOrder()
     @Published var browserQuery: String = "" {
         didSet {
+            if discoverySearchOrder != .init(), browserQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                discoverySearchOrder = .init()
+            }
             guard !isUpdatingBrowserQueryProgrammatically else { return }
             handleBrowserQueryChanged()
         }

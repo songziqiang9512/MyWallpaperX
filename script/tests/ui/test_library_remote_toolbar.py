@@ -260,6 +260,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Modules/Downloads/UI/DownloadTaskRowPresentation.swift',
             'Modules/Downloads/UI/DownloadTaskRowView.swift', 'Modules/Downloads/UI/DownloadTasksPopover.swift',
             'Modules/SteamWorkshop/Core/SteamWorkshopBrowseFilters.swift',
+            'Modules/SteamWorkshop/Core/SteamWorkshopService+BrowserSupport.swift',
             'Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift',
             'Modules/SteamWorkshop/UI/SteamWorkshopFilterPanel.swift',
             'Modules/SteamWorkshop/Core/SteamWorkshopDownloadTaskProjection.swift',
@@ -283,7 +284,9 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         navigation = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowseNavigation.swift'
         filtering = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadFiltering.swift'
         accessors = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+DownloadAccessors.swift'
-        observed = [*paths, fixture, tasks, models, service, navigation, filtering, accessors, Path(__file__), ROOT / 'script/tests/support/native_app_harness.py',
+        api_models = service.with_name('SteamWorkshopAPIModels.swift')
+        catalog = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
+        observed = [*paths, fixture, tasks, models, service, navigation, filtering, accessors, api_models, catalog, Path(__file__), ROOT / 'script/tests/support/native_app_harness.py',
                     ROOT / 'script/tests/ui/test_ui_library_algorithms.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         template = fixture.read_text()
@@ -291,7 +294,12 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'SteamWorkshopDownloadRecord', 'ToolbarDownloadRecord')
         lookup = lookup.replace('        downloads.first(', '        latestDownloadRecordCalls += 1\n        return downloads.first(')
         for marker, content in {
-            '// ACTUAL_STEAM_QUERY_FIELDS': '\n'.join(declaration(service.read_text(), signature) for signature in [
+            '// ACTUAL_STEAM_SEARCH_ORDER': declaration(api_models.read_text(), 'struct SteamWorkshopSearchOrder:'),
+            '// ACTUAL_STEAM_QUERY_FIELDS': '\n'.join(
+                line for line in service.read_text().splitlines()
+                if any(f'@Published var {name} ' in line or f'@Published var {name}:' in line
+                       for name in ('discoverySearchOrder', 'browsingNeedsSignIn'))
+            ) + '\n' + '\n'.join(declaration(service.read_text(), signature) for signature in [
                 '    @Published var source:', '    @Published var browserContentMode:',
                 '    @Published var trendingWindow:', '    @Published var facetFilters:',
                 '    @Published var personalSort:', '    @Published var browserQuery:']).replace(
@@ -326,11 +334,17 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
                 copies.append(str(copied))
             harness = work / 'Checks.swift'; harness.write_text(template); copies.append(str(harness))
             binary = prepare_native_app(work, 'LibraryRemoteToolbar')
+            resources = binary.parents[1] / 'Resources'
+            resources.mkdir()
+            localization = subprocess.run(['xcrun', 'xcstringstool', 'compile', str(catalog),
+                '--language', 'zh-Hans', '--output-directory', str(resources)],
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(localization.returncode, 0, localization.stdout + localization.stderr)
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *copies, '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = run_native_app(binary, timeout=35)
+            run = run_native_app(binary, ['-AppleLanguages', '(zh-Hans)'], timeout=35)
             if destination := os.environ.get('MWX_REMOTE_TOOLBAR_PROOF_DIR'):
                 proof = Path(destination); proof.mkdir(parents=True, exist_ok=True)
                 (proof / 'compile.log').write_text(build.stdout + build.stderr)

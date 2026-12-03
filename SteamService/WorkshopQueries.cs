@@ -30,6 +30,7 @@ internal sealed partial class SteamSession
         ["trend"] = 3,
         ["subscriptions"] = 9,
         ["votes"] = 11,
+        ["relevance"] = 12,
         ["updated"] = 21,
     };
 
