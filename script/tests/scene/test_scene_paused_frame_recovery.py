@@ -266,12 +266,13 @@ def production_harness(sources=None):
     adoption_end = driver.index("        )\n", adoption_start) + len("        )")
     harness = harness.replace("// PROVIDER_INPUT_ADOPTION", driver[adoption_start:adoption_end])
     harness = harness.replace("// PRODUCTION_FRAME_PREFIX", "\n".join([
-        method(driver, "enum SceneFrameDriverAttempt"),
+        method(submission, "enum SceneFrameDriverAttempt"),
         read("Runtime/Session/SceneInitialPresentationCohort.swift"),
         method(quality, "nonisolated struct AnimationFrameRate:"),
         method(quality, "nonisolated enum ScenePostProcessingMode:"),
         method(quality, "nonisolated enum SceneShadowUse:"),
         method(quality, "nonisolated enum SceneVolumeUse:"),
+        method(quality, "nonisolated enum SceneReflectionUse:"),
         method(quality, "nonisolated struct ScenePostProcessingUse:"),
         method(quality, "nonisolated struct SceneTextureUse:"),
         method(quality, "nonisolated struct SceneTextureUseSample:"),

@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e9e1536c28ac851f289fe702ad0844b667361c4ac32610ef0b57759d9f2bf7a0",
+        "sourceSHA256": "7a2b30340efc5a896e59df998bd7292b6dca18c11a77de06bfc1f948e42a11d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
-        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
+        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
+        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
       }
     },
     {
@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "db62537745c74b95b2b00fa19fbdfc4ec76f1f1a6cc3e1eb30f471c52e0afc2a",
+        "sourceSHA256": "134c515571e60545455e8e132767a45d1e519a78de9503bd0b241ddf12b732db",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
-        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
+        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
+        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
       }
     },
     {
@@ -382,13 +382,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "19393c146d0f9959353822f2c0b68d8305470b7440ce1b591e7c2ab8dfc573be",
+        "sourceSHA256": "3f0ae7b59222032f4476f5cb33ee17170081e036a917faa471381013825e7a2f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
-        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
+        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
+        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
       }
     },
     {
@@ -396,13 +396,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "完成各引擎画质纵向链、实际退役与验收，稳定规则交现有合同后撤除工作卡。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f160b28c95b277edf80f8c5f7273cdaa5f99cea841d98cff75166650554100e0",
+        "sourceSHA256": "e27419fef7afcf502fe82f79bfc4018a2c21b12a30c6aaa4e47ff98809add975",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
-        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
+        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
+        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
       }
     },
     {
@@ -897,13 +897,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "79fd389a378296d464eb21f3c2c898d779c2aa66a936ae3067e4202977115fc9",
+        "sourceSHA256": "f006234fbe94636df498d25734d69c02476509f1f28fa095f94d41e0c5812096",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通透明单槽内容的显式默认 alpha、Mip 资格、合成所有权与实际资源收益。",
-        "limitations": "M4 单屏两位作者的原包、全尺寸高性能及 Auto 对照，未测长稳功耗。"
+        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
+        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
       }
     },
     {

@@ -67,6 +67,7 @@ class SceneMetalView: NSView {
     ) {
         userPropertyTextureLoad = snapshot
         userPropertyVideoSources = videoSources
+        refreshOrdinaryTextureObservations()
         ordinaryTextureRevision &+= 1
     }
 
@@ -469,8 +470,7 @@ class SceneMetalView: NSView {
             }
         }
         imageTextures = loaded
-        hasPreparedOrdinaryTexture = loaded.candidates.values.contains { $0.ordinaryMipReason != nil }
-        hasPreparedSmallerTexture = loaded.candidates.values.contains { $0.authoredBaseMip > 0 }
+        refreshOrdinaryTextureObservations()
         spriteAnimations = loadedSpriteAnimations
         specializedBaseTextureSamplings = loadedSpecializedBaseTextureSamplings
 #if DEBUG
@@ -574,10 +574,9 @@ class SceneMetalView: NSView {
             guard adoptedDeferredBaseImageURLs.removeValue(forKey: layerID) != nil,
                   let candidate = imageTextures.candidates[layerID], candidate.ordinaryMipReason != nil else { continue }
             installed = true
-            if candidate.authoredBaseMip > 0 { hasPreparedSmallerTexture = true }
         }
         if installed {
-            hasPreparedOrdinaryTexture = true
+            refreshOrdinaryTextureObservations()
             ordinaryTextureRevision &+= 1
         }
     }
@@ -597,10 +596,27 @@ class SceneMetalView: NSView {
             specializedBaseTextureSamplings[layerID] = loaded.baseTextureSampling
         }
         if changed {
-            hasPreparedSmallerTexture = imageTextures.candidates.values.contains { $0.authoredBaseMip > 0 }
+            refreshOrdinaryTextureObservations()
             ordinaryTextureRevision &+= 1
         }
         return changed
+    }
+
+    private func refreshOrdinaryTextureObservations() {
+        hasPreparedOrdinaryTexture = false
+        hasPreparedSmallerTexture = false
+        let bindings = renderer.baseMaterialProviderBindings.baseMaterialBindings
+        for (layerID, candidate) in imageTextures.candidates where candidate.ordinaryMipReason != nil {
+            if let property = bindings[layerID]?.provider.userPropertyIdentity {
+                if case .ready? = userPropertyTextureLoad.providerStates[property] { continue }
+                if userPropertyVideoSources[property] != nil { continue }
+            }
+            hasPreparedOrdinaryTexture = true
+            if candidate.authoredBaseMip > 0 {
+                hasPreparedSmallerTexture = true
+                break
+            }
+        }
     }
 
     func registerFirstPresentation(_ registration: @escaping (CAMetalDrawable) -> Bool) {

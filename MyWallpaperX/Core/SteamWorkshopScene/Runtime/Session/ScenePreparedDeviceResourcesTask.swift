@@ -10,7 +10,7 @@ final class ScenePreparedDeviceResourcesTask {
         let dynamicImageModelPaths: Set<String>
         var retainsModelDefaultAliases = false
         var automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints?
-        var scalableEffectColorLayerIDs: Set<Int> = []
+        var scalablePlannedColorLayerIDs: Set<Int> = []
         let modelMaterialPlan: ScenePreparedStaticModelResources.MaterialPlan
         let modelAlbedoStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState]
     }
@@ -214,7 +214,7 @@ final class ScenePreparedDeviceResourcesTask {
         return .init(models: planning!.dynamicImageModelPaths,
             retainsModelDefaultAliases: planning!.retainsModelDefaultAliases,
             automaticMipConstraints: planning!.automaticMipConstraints,
-            scalableEffectColorLayerIDs: planning!.scalableEffectColorLayerIDs)
+            scalablePlannedColorLayerIDs: planning!.scalablePlannedColorLayerIDs)
     }
 
     func preparedImageGeometry() throws -> [Int: [Float]] {

@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32150
+      "bytes": 32159
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42965
+      "bytes": 43136
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 245719
+      "bytes": 247118
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 230986
+      "bytes": 231965
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 81163
+      "bytes": 81331
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "f9b987d552220521f81c14a5889bfbea2c3f4bf11c45c4c70199310466a72ab1",
-      "after": "5deba2d0993ca75b2127b27681fbb05f0bb81b583b55d85a519a86de27dce261",
-      "owner": "Scene 渲染描述与质量合同",
-      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
+      "before": "5deba2d0993ca75b2127b27681fbb05f0bb81b583b55d85a519a86de27dce261",
+      "after": "5d84365c34ffd5bb6dfa1bfcb447a10090108e5c7bd4f546615fba3a93119ef4",
+      "owner": "Scene 基础图像准备和材质属性供货",
+      "reason": "记录可替换底色的作者候补、高性能实配和原热切合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-user-property-fallback"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "5d724dce7ad3d1d94bb63954723924d65d435eca8e834d39a6d8557cfc7208be",
-      "after": "a3ea469d892cbe994ff40892f492ea4bd38144b162e790022df9b9ad6a9348dd",
-      "owner": "Scene 渲染描述与质量合同",
-      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
+      "before": "a3ea469d892cbe994ff40892f492ea4bd38144b162e790022df9b9ad6a9348dd",
+      "after": "583f7a586227e61a81a8c5980ba31bb21a45dad71ce1229b64e2c1e47788244f",
+      "owner": "Scene 基础图像准备和材质属性供货",
+      "reason": "记录可替换底色的作者候补、高性能实配和原热切合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-user-property-fallback"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1762b77908c0282c3c1e8c7d47c7c602dcff3b802b2924b40bdd30a92e35bcb3",
-      "after": "f8438a317201c411b0df62db272cf71979365e49fb18b4bdf1a436b0368f3f62",
-      "owner": "Scene 渲染描述与质量合同",
-      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
+      "before": "f8438a317201c411b0df62db272cf71979365e49fb18b4bdf1a436b0368f3f62",
+      "after": "00ac69d0809f31608a904b85ef4057a32ab39c1de1e5504b45b6cc5ef53d18c6",
+      "owner": "Scene 基础图像准备和材质属性供货",
+      "reason": "记录可替换底色的作者候补、高性能实配和原热切合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-user-property-fallback"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b4a265c9d4f4019b8e0868b9a6571d239f4f4e669f9f92c44dcaadd0572a8a64",
-      "after": "64abc2df13bda857821dc3e922ef9e74c4e7275fce71b12f08f20230511b42d5",
-      "owner": "Scene 渲染描述与质量合同",
-      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
+      "before": "64abc2df13bda857821dc3e922ef9e74c4e7275fce71b12f08f20230511b42d5",
+      "after": "9427fda6b0faf88984df6c053fb2745c34393e2a89ac199f190acbe607550c30",
+      "owner": "Scene 基础图像准备和材质属性供货",
+      "reason": "记录可替换底色的作者候补、高性能实配和原热切合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-user-property-fallback"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "14dda4df7caf23f249c4a4aea55469c76743516b9d3a669901a90e9e9c1cd438",
-      "after": "96a69254438c95a465c06784f8beebfebb9c697b22e4738664cfaf4a8e6ed611",
-      "owner": "Scene 渲染描述与质量合同",
-      "reason": "记录默认 alpha 单槽普通色的作者尾链及实绘验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-default-alpha"
+      "before": "96a69254438c95a465c06784f8beebfebb9c697b22e4738664cfaf4a8e6ed611",
+      "after": "b07ce7afddd7289e7e4898373e07ae0d5e06d73cd434765efa0ac88ff6814ca2",
+      "owner": "Scene 基础图像准备和材质属性供货",
+      "reason": "记录可替换底色的作者候补、高性能实配和原热切合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-user-property-fallback"
     }
   ]
 }

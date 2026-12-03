@@ -141,5 +141,27 @@ extension Harness {
         _ = owner.renderSurfaces()
         complete(replacement.metalView, 0, true)
         precondition(changes == 4 && replacement.qualityStatus.completed?.shadow == .disabled)
+
+        // Observe the replacement revision once, then observe the restored
+        // authored binding after the surface makes it eligible again.
+        let replacementView = replacement.metalView
+        replacementView.ordinaryTextureRevision = 1
+        replacementView.renderTextureUse = .init(revision: 1)
+        _ = owner.renderSurfaces()
+        complete(replacementView, 1, true)
+        precondition(replacement.qualityStatus.completed?.textures?.bindings == .init())
+        replacementView.renderTextureUse = nil
+        _ = owner.renderSurfaces()
+        precondition(replacementView.requestedTextureUseRevisions.last == .some(nil))
+        complete(replacementView, 2, true)
+
+        replacementView.ordinaryTextureRevision = 2
+        replacementView.hasPreparedOrdinaryTexture = true
+        replacementView.hasPreparedSmallerTexture = true
+        replacementView.renderTextureUse = .init(revision: 2, bindings: texture.bindings)
+        _ = owner.renderSurfaces()
+        precondition(replacementView.requestedTextureUseRevisions.last == 2)
+        complete(replacementView, 3, true)
+        precondition(replacement.qualityStatus.completed?.textures?.bindings.reduced == texture.bindings.reduced)
     }
 }

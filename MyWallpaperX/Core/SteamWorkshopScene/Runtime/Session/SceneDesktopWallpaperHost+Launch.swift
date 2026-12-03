@@ -713,6 +713,14 @@ extension SceneDesktopWallpaperHost {
                 lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
                 exactSources: materialAssetCatalog.preparedSourceIdentities)
         }
+        var scalablePlannedColors = scalableEffectColors
+        if sceneRenderQuality.textures == .performance {
+            for binding in baseMaterialProviderBindings.baseMaterialBindings.values
+            where binding.source == .materialPass && binding.slotIndex == 0
+                && binding.provider.userPropertyIdentity != nil && binding.fallbackAsset == nil {
+                scalablePlannedColors.insert(binding.layerID)
+            }
+        }
         let assetLaunchStates = materialAssetCatalog.launchStates
         let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []
         let retainsModelDefaultAliases = committedPrograms.domain?.retainsModelDefaultAliases == true
@@ -720,7 +728,7 @@ extension SceneDesktopWallpaperHost {
             dynamicImageModelPaths: requestedImageModels,
             retainsModelDefaultAliases: retainsModelDefaultAliases,
             automaticMipConstraints: automaticMipConstraints,
-            scalableEffectColorLayerIDs: scalableEffectColors,
+            scalablePlannedColorLayerIDs: scalablePlannedColors,
             modelMaterialPlan: modelMaterialPlan,
             modelAlbedoStates: modelMaterialPlan.assetDemands.reduce(into: [:]) {
                 $0[$1] = assetLaunchStates[$1]

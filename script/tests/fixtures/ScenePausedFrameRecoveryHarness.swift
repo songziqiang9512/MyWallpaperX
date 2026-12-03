@@ -275,6 +275,8 @@ final class SceneDesktopWallpaperSession {
     var initialPresentationCohort = SceneInitialPresentationCohort()
     var frameTimer: Timer?
     var frameDriverDeadline: CFTimeInterval?
+    var waitingForScriptMip = false
+    var hasHeldScriptMipFrame = false
     var pendingParticleFrameInterval: TimeInterval = 0
     var pausedFrameRetryDeadline: CFTimeInterval?
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?

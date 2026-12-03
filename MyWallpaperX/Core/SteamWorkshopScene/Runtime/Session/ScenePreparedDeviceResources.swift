@@ -360,7 +360,8 @@ final class ScenePreparedBaseImageResources {
                         mipReason = .projection
                     }
                 }
-                if automaticCover != nil, let source = entries[layer.id]?.source { exactSources.insert(source) }
+                if automaticCover != nil || fullResolutionLayerIDs.contains(layer.id),
+                   let source = entries[layer.id]?.source { exactSources.insert(source) }
                 if deferredLayerIDs.contains(layer.id) { entries[layer.id]?.deferredMip = (nil, mipReason) }
                 try loadInitialImage(layer, originalMipReason: mipReason)
             }
@@ -385,8 +386,12 @@ final class ScenePreparedBaseImageResources {
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
                 exactSources: exactSources, constraints: constraints, groups: automaticGroups)
             for layer in mipTailLayers {
-                let performance = layer.effects.isEmpty || planning.scalableEffectColorLayerIDs.contains(layer.id)
-                    ? performanceSelection : nil
+                let usesPropertyFallback = layer.colorMipSource == .userPropertyFallback
+                let canScale = (layer.effects.isEmpty && !usesPropertyFallback)
+                    || planning.scalablePlannedColorLayerIDs.contains(layer.id)
+                let sharesExactFallback = usesPropertyFallback
+                    && entries[layer.id].map { exactSources.contains($0.source) } == true
+                let performance = canScale && !sharesExactFallback ? performanceSelection : nil
                 if deferredLayerIDs.contains(layer.id) {
                     entries[layer.id]?.deferredMip = (performance, .preservedPixels)
                 } else {

@@ -9,7 +9,7 @@ extension ScenePreparedBaseImageResources {
         let models: Set<String>
         var retainsModelDefaultAliases = false
         var automaticMipConstraints: AutomaticMipConstraints?
-        var scalableEffectColorLayerIDs: Set<Int> = []
+        var scalablePlannedColorLayerIDs: Set<Int> = []
     }
 
     struct AutomaticMipConstraints {
@@ -98,6 +98,8 @@ extension ScenePreparedBaseImageResources {
             return !highPerformance && blend == 0
         case .litCapture:
             return blend == 0 || (highPerformance && blend == 31)
+        case .userPropertyFallback:
+            return highPerformance && blend == 0
         }
     }
 

@@ -25,7 +25,15 @@ struct SceneAssetCatalog { struct ModelAsset {} }
 struct SceneTextureUploadCommandQueue {}
 struct SceneTextureDecodeCacheBudget { init(maximumBytes: Int) {} }
 struct SceneRenderDescriptor {
-    struct Layer { let contentKind: String; let colorBlendMode: Int? }
+    struct Layer {
+        let contentKind: String
+        let colorBlendMode: Int?
+        var effects: [Int] = []
+        var utilityLayer: Utility? = nil
+    }
+    struct Utility { let framebufferSource: Int? }
+    struct Camera { var clearEnabled = true }
+    var camera = Camera()
     struct Format { var metalPixelFormat: Int { 0 } }
     var layers: [Layer] = []
     var colorTargetFormat = Format()
@@ -55,12 +63,13 @@ struct ScenePreparedBaseImageResources {
         let models: Set<String>
         let retainsModelDefaultAliases: Bool
         let automaticMipConstraints: AutomaticMipConstraints?
-        let scalableEffectColorLayerIDs: Set<Int>
+        let scalablePlannedColorLayerIDs: Set<Int>
     }
     let textureLoader = Loader()
     let models: Set<String>
     let retainsModelDefaultAliases: Bool
     let automaticMipSourceCount: Int?
+    let scalablePlannedColorLayerIDs: Set<Int>
     let puppetClipping: [String: Int] = [:]
     static func prepare(descriptor: SceneRenderDescriptor, resourceView: SceneResourceView,
         device: MTLDevice, spriteTextureLoader: SceneMultiImageSpriteTextureLoader,
@@ -75,7 +84,8 @@ struct ScenePreparedBaseImageResources {
         let requests = try dynamicImageRequestsProvider!()
         try cancellationCheck()
         return .init(models: requests.models, retainsModelDefaultAliases: requests.retainsModelDefaultAliases,
-            automaticMipSourceCount: requests.automaticMipConstraints?.exactSourceCount)
+            automaticMipSourceCount: requests.automaticMipConstraints?.exactSourceCount,
+            scalablePlannedColorLayerIDs: requests.scalablePlannedColorLayerIDs)
     }
 }
 enum SceneMdlStaticModel { struct PreparedSource {} }
@@ -126,11 +136,12 @@ HARNESS = r'''
             .init(token: 1): .ready, .init(token: 2): .preparedVideo, .init(token: 3): .absent]
         t.completeResourcePlanning(.init(dynamicImageModelPaths: ["models/a.json", "models/b.json"],
             retainsModelDefaultAliases: true, automaticMipConstraints: .init(exactSourceCount: 4),
-            modelMaterialPlan: .init(token: 73), modelAlbedoStates: states))
+            scalablePlannedColorLayerIDs: [17], modelMaterialPlan: .init(token: 73), modelAlbedoStates: states))
         let prepared = try t.value()
         out["plannedModels"] = prepared.baseImages.models.sorted()
         out["samePlanningPayload"] = prepared.baseImages.retainsModelDefaultAliases
             && prepared.baseImages.automaticMipSourceCount == 4
+            && prepared.baseImages.scalablePlannedColorLayerIDs == [17]
             && prepared.staticModels.planToken == 73 && prepared.staticModels.states == states
             && prepared.staticModels.directionalShadowDimensionLimit == 1024
             && !prepared.staticModels.pointVolumeEnabled && !prepared.staticModels.modelReflectionsEnabled
