@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 33286
+      "bytes": 33618
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 44603
+      "bytes": 45167
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 253693
+      "bytes": 256025
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 241534
+      "bytes": 245090
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 83025
+      "bytes": 83197
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -727,57 +727,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "0cae22da28621d6ce1357176cc6099ab694f385adcf83222b8df1a240e6978e6",
-      "after": "e55ab641911d6aa55b4f073a9ea1f3fa00947bf9e5d0c0ad9a9994de46eba886",
-      "owner": "Web frame rate and wallpaper quality owners",
-      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "64fe7b81925b262b748368ffb130224a27b73de70d8edb3d628080e3845c3c41",
-      "after": "adb315bd42f63d8dbbb9e7fed563d18c948d73e0276c8654718caa094e6ba8e6",
-      "owner": "Scene HDR Bloom and wallpaper quality owners",
-      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "9511eaa560487a0352d78bf34fac2a2a2e4000078e314af49523410fbf1807c2",
-      "after": "47fc664d7eb91d5c966e1491bf3201eb3cf062bf5fb7ad341cbb23d126efeee4",
-      "owner": "Web frame rate and wallpaper quality owners",
-      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c07acb753867cf98085ad3fcd9df66673b11eda48323d0210f190a0305195221",
-      "after": "e496a360b7ad3cc453e7e6690d79c953c935de4400ab9a7893c0b1d82565943b",
-      "owner": "Web frame rate and wallpaper quality owners",
-      "reason": "Record the native visible cadence and capture-free cost evidence and clarify the shared FPS control.",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-window-visible-cadence-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "07d742b178cd6ff5b4a385b5256dece1221c1db5d2aeef0cc05933471d8b6811",
-      "after": "5d53dbf4356cf61b0dd37dbdc796e75b555431059113bdcd1133c45b9ad57df0",
-      "owner": "Scene HDR Bloom and wallpaper quality owners",
-      "reason": "Document the shared zero-scatter level plan, retained color math and actual render and resource receipts.",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-zero-scatter"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
       "before": "698e23930fb0cdc7b9333aba4b78ac03a2ae9ff20618cfea479f28ac7007c6ba",
       "after": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
       "owner": "Scene authored component drag",
       "reason": "记录已复现的作品位置复位断点和实际播放超时，回收修复后开放行。",
       "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#author-drag-reset"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "adb315bd42f63d8dbbb9e7fed563d18c948d73e0276c8654718caa094e6ba8e6",
+      "after": "cbd153339ba0f7f14945dfc09b4ad2b7a09412d71620cfb3fc6797221a6118f7",
+      "owner": "Scene user texture and wallpaper quality owners",
+      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "47fc664d7eb91d5c966e1491bf3201eb3cf062bf5fb7ad341cbb23d126efeee4",
+      "after": "bef531d4c756d3ccd9ed88225b5bb75be980e727a4c1137ee1674a071560f54b",
+      "owner": "Scene user texture and wallpaper quality owners",
+      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "e55ab641911d6aa55b4f073a9ea1f3fa00947bf9e5d0c0ad9a9994de46eba886",
+      "after": "fd118c416297981b4c0e2e6c0c3ff905cc037e3aba0ccd0b4753c00b72cf29a4",
+      "owner": "Scene user texture and wallpaper quality owners",
+      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "e496a360b7ad3cc453e7e6690d79c953c935de4400ab9a7893c0b1d82565943b",
+      "after": "483d4596e4ca4e99d5a2e496ee8a6170644486c7ac9bd71129d60502bb52d4a9",
+      "owner": "Scene user texture and wallpaper quality owners",
+      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "5d53dbf4356cf61b0dd37dbdc796e75b555431059113bdcd1133c45b9ad57df0",
+      "after": "ce1e3eae2d6a7428d4c5efd15602a3b403fec8748767a2cbbfeb4ccd911751e3",
+      "owner": "Scene user texture and wallpaper quality owners",
+      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
     }
   ]
 }

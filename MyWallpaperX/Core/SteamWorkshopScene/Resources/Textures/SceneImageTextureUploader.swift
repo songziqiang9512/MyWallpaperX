@@ -275,22 +275,40 @@ nonisolated enum SceneImageTextureUploader {
     }
 
     /// Create the smaller opaque base directly from the encoded snapshot.
-    static func decodeBoundedOpaqueColor(_ data: Data, maxDimension: Int) -> CGImage? {
+    static func decodeBoundedOpaqueColor(
+        _ data: Data, maxDimension: Int? = nil, minimumExtent: SIMD2<Int>? = nil,
+        maximumUploadDimension: Int
+    ) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData,
                 [kCGImageSourceShouldCache: false] as CFDictionary),
               (CGImageSourceGetType(source) as String?) == "public.jpeg",
               CGImageSourceGetCount(source) == 1,
-              let layout = sourceImageLayout(source), layout.isRGB,
-              max(layout.width, layout.height) > maxDimension else { return nil }
+              let layout = sourceImageLayout(source), layout.isRGB else { return nil }
+        let size = layout.displaySize
+        let longEdge = max(size.width, size.height)
+        let dimension: Int
+        if let extent = minimumExtent {
+            let scale = max(CGFloat(extent.x) / size.width, CGFloat(extent.y) / size.height)
+            guard scale < 1, let limit = Int(exactly: (scale * longEdge).rounded(.up))
+            else { return nil }
+            dimension = limit
+        } else if let maxDimension {
+            dimension = maxDimension
+        } else {
+            return nil
+        }
+        guard CGFloat(dimension) < longEdge, dimension < maximumUploadDimension else { return nil }
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxDimension,
+            kCGImageSourceThumbnailMaxPixelSize: dimension,
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
               imageHasNoAlpha(image), let space = image.colorSpace,
               space.model == .rgb, !space.isWideGamutRGB,
-              max(image.width, image.height) <= maxDimension else { return nil }
+              max(image.width, image.height) <= dimension else { return nil }
+        if let extent = minimumExtent,
+           image.width < extent.x || image.height < extent.y { return nil }
         return image
     }
 

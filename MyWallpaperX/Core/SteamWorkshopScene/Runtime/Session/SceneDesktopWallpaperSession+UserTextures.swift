@@ -4,15 +4,20 @@ import QuartzCore
 
 extension SceneDesktopWallpaperSession {
     final class PendingUserTextureUpdate {
-        let update: ScenePlaybackTextureUpdate
+        let updatedKeys: Set<String>
+        let promotedKey: String?
+        var blocksScriptFrame: Bool
         let cancellation = SceneWallpaperLaunchCancellation()
         var resourceTask: Task<Void, Never>?
         private var retirementDrain: DispatchGroup?
         var completion: (@MainActor (ScenePlaybackTextureUpdateOutcome) -> Void)?
 
-        init(_ update: ScenePlaybackTextureUpdate, retirementDrain: DispatchGroup,
-             completion: @escaping @MainActor (ScenePlaybackTextureUpdateOutcome) -> Void) {
-            self.update = update
+        init(updatedKeys: Set<String> = [], promotedKey: String? = nil, blocksScriptFrame: Bool = false,
+             retirementDrain: DispatchGroup,
+             completion: (@MainActor (ScenePlaybackTextureUpdateOutcome) -> Void)? = nil) {
+            self.updatedKeys = updatedKeys
+            self.promotedKey = promotedKey
+            self.blocksScriptFrame = blocksScriptFrame
             self.completion = completion
             self.retirementDrain = retirementDrain
             retirementDrain.enter()
@@ -70,127 +75,212 @@ extension SceneDesktopWallpaperSession {
             return
         }
         for pending in pendingUserTextureUpdates.values
-            where !Set(pending.update.values.keys).isDisjoint(with: keys) {
+            where !pending.updatedKeys.isDisjoint(with: keys) {
             pending.cancellation.cancel()
         }
         keys.forEach { latestUserTextureRevisions[$0] = update.revision }
         nextUserTextureGeneration += 1
         let generation = nextUserTextureGeneration
-        let pending = PendingUserTextureUpdate(update, retirementDrain: retiringSurfaceDrain, completion: completion)
+        let pending = PendingUserTextureUpdate(updatedKeys: keys, retirementDrain: retiringSurfaceDrain, completion: completion)
         pendingUserTextureUpdates[generation] = pending
         let token = pending.cancellation
         let device = context.preparedDeviceResources.device
-        let deviceID = device.registryID
         let scriptGeneration = context.propertyVectorScriptProgram.generation
-        let queue = context.preparedDeviceResources.baseImages.textureLoader.uploadCommandQueue
-        let budget = context.preparedDeviceResources.baseImages.textureLoader.decodeCacheBudget
-        let privateMediaCacheDirectory = context.privateMediaCacheDirectory
-        let colorBudget = context.userTextureColorBudget
         let identities = Set(demands.filter { keys.contains($0.propertyKey) })
-        // DispatchQueue executes synchronous nonisolated resource APIs. No
-        // Task/MainActor hop can move decoding back onto the frame thread.
-        userTexturePreparationQueue.async { [weak self] in
-            let loaded = SceneUserPropertyTextureLoader().load(
-                urlsByPropertyKey: resolvedURLs, requestedIdentities: identities,
-                textureUploadCommandQueue: queue, textureDecodeCacheBudget: budget,
-                device: device, contentGeneration: generation,
-                colorBudget: colorBudget,
-                videoCacheDirectory: privateMediaCacheDirectory,
-                isCancelled: {
-                    do { try token.check(); return false }
-                    catch { return true }
-                }
+        let selectedIdentities = Set(identities.filter { selectedKeys.contains($0.propertyKey) })
+            .union(selectedKeys.compactMap {
+                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
+            })
+
+        pending.resourceTask = Task { @MainActor [weak self] in
+            defer { pending.finishResourceWork() }
+            guard let self else { pending.finish(.superseded); return }
+            defer { self.pendingUserTextureUpdates.removeValue(forKey: generation) }
+            @MainActor func isCurrent() -> Bool {
+                guard let current = self.launchContext else { return false }
+                return current.recordID == update.recordID
+                    && current.propertyVectorScriptProgram.generation == scriptGeneration
+                    && current.preparedDeviceResources.device.registryID == device.registryID
+                    && self.videoTextureSourceRegistry === registry
+                    && keys.allSatisfy { self.latestUserTextureRevisions[$0] == update.revision }
+                    && !token.isCancelled && !Task.isCancelled
+            }
+            guard isCurrent(), let initialContext = self.launchContext else {
+                pending.finish(.superseded); return
+            }
+            let budget = initialContext.userTextureColorBudget.merging(
+                SceneUserPropertyTextureLoader.projectedColorBudget(
+                    initialContext.userTextureProjection, keys: selectedKeys,
+                    cover: self.currentUserTextureCover(in: initialContext))
+            ) { _, projected in projected }
+            var loaded = await self.loadUserTextures(
+                urls: resolvedURLs, identities: identities, context: initialContext,
+                generation: generation, budget: budget, token: token
             )
-            DispatchQueue.main.async { [weak self] in
-                guard let self else {
-                    pending.finish(.superseded)
-                    pending.finishResourceWork()
+            guard isCurrent(), let updatedContext = self.launchContext else {
+                pending.finish(.superseded); return
+            }
+            if loaded.projectionReloadURLs.keys.contains(where: { key in
+                guard let use = updatedContext.userTextureProjection[key],
+                      let candidate = loaded.textureCandidates[key] else { return true }
+                return use.maximumCoverScale(forMappedSize: candidate.mappedSize)
+                    < self.currentUserTextureCover(in: updatedContext)
+            }) {
+                // Geometry overtook the selected file's preparation. Retry
+                // under the existing access scope, for the same file revision.
+                loaded = await self.loadUserTextures(
+                    urls: resolvedURLs, identities: identities, context: updatedContext, generation: generation,
+                    replacingGeneration: loaded.textureCandidates.values.first?.generation, token: token
+                )
+                guard isCurrent() else { pending.finish(.superseded); return }
+            }
+            guard loaded.hasPreparedResources(for: selectedIdentities) else {
+                pending.finish(.failed("texture-update-resource-unavailable")); return
+            }
+            var candidates: [SceneVideoTextureSourceRegistry.UserPropertyCandidate] = []
+            for declaration in loaded.videoDeclarations.values {
+                guard let candidate = registry.makeUserPropertyCandidate(declaration: declaration, device: device),
+                      await candidate.source.primeInitialFrame(isCancelled: {
+                          token.isCancelled || Task.isCancelled
+                      }) else {
+                    pending.finish(isCurrent() ? .failed("texture-update-video-unavailable") : .superseded)
                     return
                 }
-                pending.resourceTask = Task { @MainActor [weak self] in
-                    defer { pending.finishResourceWork() }
-                    guard let self else { pending.finish(.superseded); return }
-                    defer { self.pendingUserTextureUpdates.removeValue(forKey: generation) }
-                    @MainActor func isCurrent() -> Bool {
-                        guard let current = self.launchContext else { return false }
-                        return current.recordID == update.recordID
-                            && current.propertyVectorScriptProgram.generation == scriptGeneration
-                            && current.preparedDeviceResources.device.registryID == deviceID
-                            && self.videoTextureSourceRegistry === registry
-                            && keys.allSatisfy { self.latestUserTextureRevisions[$0] == update.revision }
-                            && (try? token.check()) != nil && !Task.isCancelled
-                    }
-                    guard isCurrent() else { pending.finish(.superseded); return }
-                    let selectedIdentities = Set(identities.filter { selectedKeys.contains($0.propertyKey) })
-                        .union(selectedKeys.compactMap {
-                            SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-                        })
-                    guard loaded.hasPreparedResources(for: selectedIdentities) else {
-                        pending.finish(.failed("texture-update-resource-unavailable")); return
-                    }
-                    var candidates: [SceneVideoTextureSourceRegistry.UserPropertyCandidate] = []
-                    for declaration in loaded.videoDeclarations.values {
-                        guard let candidate = registry.makeUserPropertyCandidate(declaration: declaration, device: device),
-                              await candidate.source.primeInitialFrame(isCancelled: {
-                                  (try? token.check()) == nil || Task.isCancelled
-                              }) else {
-                            pending.finish(isCurrent() ? .failed("texture-update-video-unavailable") : .superseded)
-                            return
-                        }
-                        candidates.append(candidate)
-                    }
-                    guard isCurrent(), let current = self.launchContext else {
-                        pending.finish(.superseded); return
-                    }
-                    var liveState = current.liveState
-                    guard liveState.apply(
-                        replacements: update.values, changedPropertyKeys: keys,
-                        unavailableConsumerTargets: self.unavailableLiveConsumerTargets(in: current),
-                        retiredScriptCallbackTargets: self.retiredPropertyCallbackTargets(
-                            in: current, propertyKeys: keys),
-                        preparedTexturePropertyKeys: admittedKeys
-                    ), candidates.allSatisfy(registry.canAdoptUserPropertyCandidate) else {
-                        pending.finish(.failed("texture-update-consumer-unavailable")); return
-                    }
-                    // One key, one candidate, no suspension point from admission
-                    // through every surface's immutable binding replacement.
-                    let hostTime = CACurrentMediaTime()
-                    for candidate in candidates {
-                        guard registry.adoptUserPropertyCandidate(candidate,
-                            hostTime: hostTime, isPaused: self.sceneClock.isPaused) else {
-                            pending.finish(.failed("texture-update-video-adoption-failed")); return
-                        }
-                    }
-                    if candidates.isEmpty { registry.retireUserPropertySources(propertyKeys: keys) }
-                    self.userPropertyTextureLoad = self.userPropertyTextureLoad
-                        .replacing(propertyKeys: keys, with: loaded)
-                    var adoptedContext = current
-                    adoptedContext.liveState = liveState
-                    self.launchContext = adoptedContext
-                    self.publishUserPropertyTextureBindings(registry: registry, device: device)
-                    if self.sceneClock.isPaused { self.startFrameDriver() }
-                    pending.finish(.applied)
+                candidates.append(candidate)
+            }
+            guard isCurrent(), var current = self.launchContext else {
+                pending.finish(.superseded); return
+            }
+            var liveState = current.liveState
+            guard liveState.apply(
+                replacements: update.values, changedPropertyKeys: keys,
+                unavailableConsumerTargets: self.unavailableLiveConsumerTargets(in: current),
+                retiredScriptCallbackTargets: self.retiredPropertyCallbackTargets(
+                    in: current, propertyKeys: keys),
+                preparedTexturePropertyKeys: admittedKeys
+            ), candidates.allSatisfy(registry.canAdoptUserPropertyCandidate) else {
+                pending.finish(.failed("texture-update-consumer-unavailable")); return
+            }
+            // One key, one candidate, no suspension point from admission
+            // through every surface's immutable binding replacement.
+            let hostTime = CACurrentMediaTime()
+            for candidate in candidates {
+                guard registry.adoptUserPropertyCandidate(candidate,
+                    hostTime: hostTime, isPaused: self.sceneClock.isPaused) else {
+                    pending.finish(.failed("texture-update-video-adoption-failed")); return
                 }
+            }
+            if candidates.isEmpty { registry.retireUserPropertySources(propertyKeys: keys) }
+            self.userPropertyTextureLoad = self.userPropertyTextureLoad.replacing(propertyKeys: keys, with: loaded)
+            current.liveState = liveState
+            self.launchContext = current
+            self.publishUserPropertyTextureBindings(registry: registry, device: device)
+            if self.sceneClock.isPaused { self.startFrameDriver() }
+            pending.finish(.applied)
+        }
+    }
+
+    private func loadUserTextures(
+        urls: [String: URL], identities: Set<SceneUserPropertyTextureIdentity>,
+        context: SceneDesktopWallpaperLaunchContext, generation: UInt64,
+        budget: SceneUserPropertyTextureLoader.ColorBudget? = nil,
+        replacingGeneration: SceneTextureResourceGeneration? = nil,
+        opensScope: Bool = false,
+        token: SceneWallpaperLaunchCancellation
+    ) async -> SceneUserPropertyTextureLoadResult {
+        let resources = context.preparedDeviceResources
+        let queue = resources.baseImages.textureLoader.uploadCommandQueue
+        let cache = resources.baseImages.textureLoader.decodeCacheBudget
+        let device = resources.device
+        let privateMediaCacheDirectory = context.privateMediaCacheDirectory
+        return await withCheckedContinuation { continuation in
+            userTexturePreparationQueue.async {
+                // Direct edits already hold the caller's scope through the transaction.
+                let scopes = !opensScope ? [] :
+                    urls.values.filter { $0.startAccessingSecurityScopedResource() }
+                let loaded = SceneUserPropertyTextureLoader().load(
+                    urlsByPropertyKey: urls, requestedIdentities: identities,
+                    textureUploadCommandQueue: queue, textureDecodeCacheBudget: cache,
+                    device: device, contentGeneration: generation, colorBudget: budget,
+                    replacingGeneration: replacingGeneration, videoCacheDirectory: privateMediaCacheDirectory,
+                    isCancelled: { token.isCancelled }
+                )
+                scopes.forEach { $0.stopAccessingSecurityScopedResource() }
+                continuation.resume(returning: loaded)
             }
         }
     }
 
-    func cancelPendingUserTextureUpdates() {
+    func promoteAutomaticUserTexturesIfNeeded() {
+        guard !userPropertyTextureLoad.projectionReloadURLs.isEmpty, let context = launchContext else { return }
+        let cover = currentUserTextureCover(in: context)
+        let keys = userPropertyTextureLoad.projectionReloadURLs.keys.filter { key in
+            guard let use = context.userTextureProjection[key],
+                  let candidate = userPropertyTextureLoad.textureCandidates[key] else { return true }
+            return use.maximumCoverScale(forMappedSize: candidate.mappedSize) < cover
+        }
+        promoteAutomaticUserTextures(keys: Set(keys))
+    }
+
+    func promoteAutomaticUserTextures(keys: Set<String>, blocksScriptFrame: Bool = false) {
+        guard !drainStarted, let context = launchContext, let registry = videoTextureSourceRegistry else { return }
+        for key in keys {
+            if let work = pendingUserTextureUpdates.values.first(where: { $0.promotedKey == key }) {
+                work.blocksScriptFrame = work.blocksScriptFrame || blocksScriptFrame
+                continue
+            }
+            guard nextUserTextureGeneration < UInt64.max,
+                  let identity = SceneUserPropertyTextureIdentity(propertyKey: key, purpose: .premultipliedColor),
+                  case let .ready(inHand)? = userPropertyTextureLoad.providerStates[identity],
+                  let url = userPropertyTextureLoad.projectionReloadURLs.removeValue(forKey: key) else { continue }
+            nextUserTextureGeneration += 1
+            let generation = nextUserTextureGeneration
+            let work = PendingUserTextureUpdate(promotedKey: key, blocksScriptFrame: blocksScriptFrame,
+                retirementDrain: retiringSurfaceDrain)
+            pendingUserTextureUpdates[generation] = work
+            work.resourceTask = Task { @MainActor [weak self] in
+                defer { work.finishResourceWork() }
+                guard let self else { return }
+                let loaded = await self.loadUserTextures(
+                    urls: [key: url], identities: [identity], context: context, generation: generation,
+                    replacingGeneration: inHand.candidate.generation, opensScope: true, token: work.cancellation
+                )
+                self.pendingUserTextureUpdates.removeValue(forKey: generation)
+                guard !self.drainStarted, !work.cancellation.isCancelled, !Task.isCancelled else { return }
+                if case let .ready(current)? = self.userPropertyTextureLoad.providerStates[identity],
+                   current.isSameAtom(as: inHand), loaded.hasCompletePublications(for: [identity]) {
+                    self.userPropertyTextureLoad = self.userPropertyTextureLoad.replacing(
+                        propertyKeys: [key], with: loaded)
+                    self.publishUserPropertyTextureBindings(registry: registry,
+                        device: context.preparedDeviceResources.device, resetsPausedColorHistory: true)
+                }
+                self.promoteAutomaticUserTexturesIfNeeded()
+                if self.sceneClock.isPaused || work.blocksScriptFrame { self.startFrameDriver() }
+            }
+        }
+    }
+
+    func cancelPendingUserTextureUpdates(includingPromotions: Bool = true) {
         // Completion stays attached to the worker until it stops reading the
         // selected file, so daemon-owned security scope outlives the read.
-        for pending in pendingUserTextureUpdates.values {
+        for pending in pendingUserTextureUpdates.values where includingPromotions || pending.promotedKey == nil {
             pending.cancellation.cancel()
             pending.resourceTask?.cancel()
         }
         latestUserTextureRevisions.removeAll()
     }
 
-    func publishUserPropertyTextureBindings(registry: SceneVideoTextureSourceRegistry, device: MTLDevice) {
+    func publishUserPropertyTextureBindings(registry: SceneVideoTextureSourceRegistry, device: MTLDevice,
+        resetsPausedColorHistory: Bool = false) {
         let sources = registry.userPropertySources(
             declarations: userPropertyTextureLoad.videoDeclarations, device: device
         )
         for surface in surfaces.values {
-            surface.metalView.adoptUserPropertyTextures(userPropertyTextureLoad, videoSources: sources)
+            let view = surface.metalView
+            view.adoptUserPropertyTextures(userPropertyTextureLoad, videoSources: sources)
+            if resetsPausedColorHistory, sceneClock.isPaused, view.keepsSceneColorHistory {
+                view.invalidateResolvedMaterialRuntime(reason: .allocationReprepare, notifyRender: false)
+            }
             surface.didSubmitSimulationFrame = false
         }
     }

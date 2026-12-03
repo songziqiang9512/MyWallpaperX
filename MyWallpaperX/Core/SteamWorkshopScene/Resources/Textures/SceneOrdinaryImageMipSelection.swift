@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-nonisolated enum SceneOrdinaryImageMipSelection {
+nonisolated enum SceneOrdinaryImageMipSelection: Sendable {
     case maximumLongEdge(Int)
     case minimumExtent(SIMD2<Int>)
     case modelAlbedo(minimumBaseLongEdge: Int)
@@ -58,7 +58,7 @@ nonisolated enum SceneAutomaticTextureProjection {
         return SIMD2(width, height)
     }
 
-    struct Source {
+    struct Source: Sendable {
         var worldExtent: SIMD2<Double>
         var layerIDs: [Int]
         var captureExtent: SIMD2<Int> = .zero

@@ -13,15 +13,18 @@ nonisolated struct SceneUserPropertyTextureLoadResult {
     let textureCandidates: [String: SceneTextureCandidate]
     let providerStates: [SceneUserPropertyTextureIdentity: SceneTextureProviderState]
     let videoDeclarations: [String: SceneUserPropertyVideoDeclaration]
+    var projectionReloadURLs: [String: URL]
     let reportLines: [String]
 
     init(textures: [String: MTLTexture], textureCandidates: [String: SceneTextureCandidate],
          providerStates: [SceneUserPropertyTextureIdentity: SceneTextureProviderState],
-         videoDeclarations: [String: SceneUserPropertyVideoDeclaration] = [:], reportLines: [String]) {
+         videoDeclarations: [String: SceneUserPropertyVideoDeclaration] = [:],
+         projectionReloadURLs: [String: URL] = [:], reportLines: [String]) {
         self.textures = textures
         self.textureCandidates = textureCandidates
         self.providerStates = providerStates
         self.videoDeclarations = videoDeclarations
+        self.projectionReloadURLs = projectionReloadURLs
         self.reportLines = reportLines
     }
 
@@ -37,6 +40,8 @@ nonisolated struct SceneUserPropertyTextureLoadResult {
                 .merging(replacement.providerStates) { _, new in new },
             videoDeclarations: videoDeclarations.filter { !propertyKeys.contains($0.key) }
                 .merging(replacement.videoDeclarations) { _, new in new },
+            projectionReloadURLs: projectionReloadURLs.filter { !propertyKeys.contains($0.key) }
+                .merging(replacement.projectionReloadURLs) { _, new in new },
             reportLines: replacement.reportLines
         )
     }
@@ -117,9 +122,17 @@ nonisolated struct SceneUserPropertyTextureLoadResult {
 }
 
 nonisolated struct SceneUserPropertyTextureLoader {
-    struct ColorBudget: Sendable {
-        let propertyKeys: Set<String>
-        let maxDimension: Int
+    typealias ColorBudget = [String: SceneOrdinaryImageMipSelection]
+
+    static func projectedColorBudget(
+        _ projection: [String: SceneAutomaticTextureProjection.Source],
+        keys: some Sequence<String>, cover: Double
+    ) -> ColorBudget {
+        keys.reduce(into: [:]) { budget, key in
+            if let extent = projection[key]?.minimumExtent(for: cover) {
+                budget[key] = .minimumExtent(extent)
+            }
+        }
     }
 
     private static let supportedFileExtensions: Set<String> = ["png", "jpg", "jpeg"]
@@ -142,6 +155,7 @@ nonisolated struct SceneUserPropertyTextureLoader {
         device: MTLDevice,
         contentGeneration: UInt64 = 1,
         colorBudget: ColorBudget? = nil,
+        replacingGeneration: SceneTextureResourceGeneration? = nil,
         videoCacheDirectory: URL? = nil,
         isCancelled: () -> Bool = { false }
     ) -> SceneUserPropertyTextureLoadResult {
@@ -164,6 +178,7 @@ nonisolated struct SceneUserPropertyTextureLoader {
             var textures: [String: MTLTexture] = [:]
             var textureCandidates: [String: SceneTextureCandidate] = [:]
             var videoDeclarations: [String: SceneUserPropertyVideoDeclaration] = [:]
+            var projectionReloadURLs: [String: URL] = [:]
             var providerStates: [
                 SceneUserPropertyTextureIdentity: SceneTextureProviderState
             ] = [:]
@@ -207,10 +222,10 @@ nonisolated struct SceneUserPropertyTextureLoader {
                     continue
                 }
                 do {
-                    let maxDimension = colorBudget.flatMap { $0.propertyKeys.contains(key) ? $0.maxDimension : nil }
                     let outcomes = try loader.loadDirectImageCandidates(
                         from: .externalFile(url), purposes: purposes, device: device,
-                        opaqueColorMaxDimension: maxDimension,
+                        opaqueColorSelection: colorBudget?[key],
+                        replacingGeneration: replacingGeneration,
                         isCancelled: isCancelled, checkCancellation: checkCancellation)
                     for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {
                         guard !isCancelled(), let outcome = outcomes[purpose] else { break }
@@ -219,6 +234,10 @@ nonisolated struct SceneUserPropertyTextureLoader {
                             if purpose == .premultipliedColor {
                                 textures[key] = candidate.texture
                                 textureCandidates[key] = candidate
+                                if candidate.ordinaryMipReason == .resampledColor,
+                                   case .minimumExtent? = colorBudget?[key] {
+                                    projectionReloadURLs[key] = url
+                                }
                             }
                             publish(candidate, propertyKey: key, contentGeneration: contentGeneration,
                                     into: &providerStates)
@@ -253,6 +272,7 @@ nonisolated struct SceneUserPropertyTextureLoader {
                 textureCandidates: textureCandidates,
                 providerStates: providerStates,
                 videoDeclarations: videoDeclarations,
+                projectionReloadURLs: projectionReloadURLs,
                 reportLines: reportLines
             )
         }

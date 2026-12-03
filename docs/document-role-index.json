@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "119deb8a015b1956660c88e0ad1a2528dcf7a1087fa00aa47709e0820fbda9d3",
+        "sourceSHA256": "4e640ac12d8ba56b89df651627bca31d5ff01d82b5d06979e83d6898b8096ed5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
-        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
+        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
+        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8cde487548da296f630ce4b8de6f5faa7b69ffd2779dd7037687d2ba952632ab",
+        "sourceSHA256": "5c96bf729741e77d25f62fe34f25c763f4b538ad5b897bfb2b955c1c71da7dbf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
-        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
+        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
+        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6c2709203f471a94cd0262b2d5d111eae5dc92d7deb67a6835d1c44a4895a2d8",
+        "sourceSHA256": "dc5191053386217c603bbe277b0063f1864ac4c1e8580fe42b9c6d5cdb3e31dc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
-        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
+        "scope": "核对双原作 Scene Auto 实窗及 Video 长片资源、音轨和接缝边界。",
+        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bfa82e52e3b9d452215f7cc14eccb5db6e6131b4023ea4294a2307fd10a2b34b",
+        "sourceSHA256": "1748a7482dcc75c45736cf58744289809f26b08855006d0aeaa341ca34aef289",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 60／120 作者输出、WindowServer 实际更新、关闭探针后的 CPU，以及五语设置入口。",
-        "limitations": "M4 单内屏，三部原作的短窗。物理逐刷新、GPU 执行与整机能耗仍需单独实测。"
+        "scope": "核对双原作 Scene Auto 实窗及 Video 长片资源、音轨和接缝边界。",
+        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eb74f0c99ebeb98ab63da21f8ac69411538aab7ed254525564a1363e3c8ce774",
+        "sourceSHA256": "801f45091c5d98bd9e08365241466e067115df158514979387d76ad9c2ab6708",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 HDR Bloom 零散射的逻辑倍率、实铺附件、半浮点终图和热切寿命。",
-        "limitations": "M4 单屏两部原作与原生 Metal 夹具。未以固定终图推断稳态帧时、EDR 或整机能耗。"
+        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
+        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
       }
     },
     {

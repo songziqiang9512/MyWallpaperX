@@ -468,21 +468,32 @@ extension SceneDesktopWallpaperSession {
     func promoteAutomaticTextures(for surface: Surface? = nil) {
         guard let launchContext, let zoom = launchContext.automaticMipZoomUpperBound else { return }
         let images = launchContext.preparedDeviceResources.baseImages
-        let density = surface.map { surface in
-            let view = surface.metalView
-            return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
-                drawable: view.metalLayer.drawableSize, zoomUpperBound: zoom)
-        }
+        let density = surface.map { automaticMipDensity(for: $0, zoom: zoom) }
         images.promoteAutomaticMips(to: density, publish: automaticTexturePublisher(for: images))
+        promoteAutomaticUserTexturesIfNeeded()
+    }
+
+    func currentUserTextureCover(in context: SceneDesktopWallpaperLaunchContext) -> Double {
+        guard let zoom = context.automaticMipZoomUpperBound else { return 0 }
+        return surfaces.values.lazy.map { self.automaticMipDensity(for: $0, zoom: zoom) }.max()
+            ?? context.preparedDeviceResources.baseImages.automaticMipDemand
+    }
+
+    private func automaticMipDensity(for surface: Surface, zoom: Float) -> Double {
+        let view = surface.metalView
+        return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
+            drawable: view.metalLayer.drawableSize, zoomUpperBound: zoom)
     }
 
     var waitingForScriptMip: Bool {
         launchContext?.preparedDeviceResources.baseImages.scriptMipPromotions.isEmpty == false
+            || pendingUserTextureUpdates.values.contains(where: \.blocksScriptFrame)
     }
 
     func prepareScriptMips(_ admission: SceneScriptOwnerEffectsAdmission, before: SceneDynamicSnapshot?) {
-        guard let images = launchContext?.preparedDeviceResources.baseImages,
-              images.watchesScriptMipProjection else { return }
+        guard var context = launchContext else { return }
+        let images = context.preparedDeviceResources.baseImages
+        guard images.watchesScriptMipProjection || !context.userTextureProjection.isEmpty else { return }
         let effects = admission.admittedEffects
         let cameraChanged = effects.contains { !$0.cameraCommands.isEmpty }
             && SceneDynamicCameraField.staticTransformFields.contains { field in
@@ -516,6 +527,14 @@ extension SceneDesktopWallpaperSession {
             admission.layerPlan.dynamicLayersByID[$0.layerID]?.imagePath
         }
         guard cameraChanged || !layers.isEmpty || !ancestors.isEmpty || !models.isEmpty else { return }
+        let affectedProperties = context.userTextureProjection.filter {
+            cameraChanged || !layers.isDisjoint(with: $0.value.layerIDs)
+        }.keys
+        if !affectedProperties.isEmpty {
+            for key in affectedProperties { context.userTextureProjection.removeValue(forKey: key) }
+            launchContext = context
+            promoteAutomaticUserTextures(keys: Set(affectedProperties), blocksScriptFrame: true)
+        }
         images.requireOriginalAutomaticMips(layerIDs: layers, ancestorIDs: ancestors, models: models,
             cameraChanged: cameraChanged, publish: automaticTexturePublisher(for: images))
     }

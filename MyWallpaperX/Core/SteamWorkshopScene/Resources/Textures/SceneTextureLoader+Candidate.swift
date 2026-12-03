@@ -31,12 +31,14 @@ nonisolated extension SceneTextureLoader {
     /// until the source snapshot and all requested candidates are complete.
     func loadDirectImageCandidates(
         from input: Input, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
-        opaqueColorMaxDimension: Int? = nil,
+        opaqueColorSelection: SceneOrdinaryImageMipSelection? = nil,
+        replacingGeneration: SceneTextureResourceGeneration? = nil,
         isCancelled: () -> Bool = { false },
         checkCancellation: (() throws -> Void)? = nil
     ) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
         try checkCancellation?()
         guard !isCancelled(), let source = try sourceKey(for: input, checkCancellation: checkCancellation),
+              replacingGeneration.map({ $0 == Self.textureIdentity(for: source).generation }) != false,
               let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation) else {
             return Dictionary(uniqueKeysWithValues: purposes.map {
                 ($0, .failed(.decodeFailed("image source unavailable")))
@@ -51,8 +53,18 @@ nonisolated extension SceneTextureLoader {
             return try makeCandidate(texture: texture, resource: nil, source: source,
                 purpose: purpose, decodedSourceImage: image, checkCancellation: checkCancellation)
         }
-        if purposes == [.premultipliedColor], let limit = opaqueColorMaxDimension,
-           let boundedImage = SceneImageTextureUploader.decodeBoundedOpaqueColor(snapshot.data, maxDimension: limit) {
+        let boundedColor: CGImage?
+        switch (purposes == [.premultipliedColor] ? opaqueColorSelection : nil) {
+        case let .maximumLongEdge(limit):
+            boundedColor = SceneImageTextureUploader.decodeBoundedOpaqueColor(
+                snapshot.data, maxDimension: limit, maximumUploadDimension: Self.maxTextureDimension)
+        case let .minimumExtent(extent):
+            boundedColor = SceneImageTextureUploader.decodeBoundedOpaqueColor(
+                snapshot.data, minimumExtent: extent, maximumUploadDimension: Self.maxTextureDimension)
+        case .modelAlbedo, nil:
+            boundedColor = nil
+        }
+        if let boundedImage = boundedColor {
             try checkCancellation?()
             if isCancelled() { return [:] }
             recordDirectImageDecodeAttempt()
@@ -342,28 +354,11 @@ nonisolated extension SceneTextureLoader {
              .depth, .lookupTable:
             content = .data
         }
-        let identity: SceneTextureResourceIdentity
-        let generation: SceneTextureResourceGeneration
-        switch source {
-        case let .file(file):
-            identity = .file(path: file.path)
-            generation = .file(byteCount: file.size, modifiedAtBits: file.modifiedAtBits,
-                revision: .init(fileSystemID: file.fileSystemID, fileID: file.fileID,
-                    statusChangedAtSeconds: file.statusChangedAtSeconds,
-                    statusChangedAtNanoseconds: file.statusChangedAtNanoseconds))
-        case let .package(entry):
-            identity = .package(.init(packagePath: entry.packagePath, rawEntryPath: entry.rawEntryPath))
-            let file = entry.fileRevision
-            generation = .package(.init(fileSystemID: file.fileSystemID, fileID: file.fileID,
-                fileByteCount: file.byteCount, modifiedSeconds: file.modifiedSeconds,
-                modifiedNanoseconds: file.modifiedNanoseconds, changedSeconds: file.changedSeconds,
-                changedNanoseconds: file.changedNanoseconds, dataStartOffset: entry.dataStartOffset,
-                offset: entry.offset, byteCount: entry.byteCount))
-        }
+        let sourceIdentity = Self.textureIdentity(for: source)
         return .loaded(SceneTextureCandidate(
             texture: texture,
-            identity: identity,
-            generation: generation,
+            identity: sourceIdentity.identity,
+            generation: sourceIdentity.generation,
             purpose: purpose,
             content: content,
             physicalSize: physicalSize,
@@ -381,6 +376,26 @@ nonisolated extension SceneTextureLoader {
             authoredFormat: (preparedLayout?.format ?? container?.format).flatMap(SceneShaderTextureFormat.init(rawValue:)),
             authoredBaseMip: authoredBaseMip
         ))
+    }
+
+    private static func textureIdentity(for source: SourceKey)
+        -> (identity: SceneTextureResourceIdentity, generation: SceneTextureResourceGeneration) {
+        switch source {
+        case let .file(file):
+            let revision = SceneTextureFileRevision(fileSystemID: file.fileSystemID, fileID: file.fileID,
+                statusChangedAtSeconds: file.statusChangedAtSeconds,
+                statusChangedAtNanoseconds: file.statusChangedAtNanoseconds)
+            return (.file(path: file.path),
+                    .file(byteCount: file.size, modifiedAtBits: file.modifiedAtBits, revision: revision))
+        case let .package(entry):
+            let file = entry.fileRevision
+            let revision = SceneTexturePackageRevision(fileSystemID: file.fileSystemID, fileID: file.fileID,
+                fileByteCount: file.byteCount, modifiedSeconds: file.modifiedSeconds,
+                modifiedNanoseconds: file.modifiedNanoseconds, changedSeconds: file.changedSeconds,
+                changedNanoseconds: file.changedNanoseconds, dataStartOffset: entry.dataStartOffset,
+                offset: entry.offset, byteCount: entry.byteCount)
+            return (.package(.init(packagePath: entry.packagePath, rawEntryPath: entry.rawEntryPath)), .package(revision))
+        }
     }
 
     private func sourceIsProvenOpaque(

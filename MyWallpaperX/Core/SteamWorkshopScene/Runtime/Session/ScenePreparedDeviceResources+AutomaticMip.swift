@@ -108,7 +108,7 @@ extension ScenePreparedBaseImageResources {
     }
 
     static func automaticMipUse(
-        _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float], group: AutomaticMipGroupPlacement?
+        _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float]?, group: AutomaticMipGroupPlacement?
     ) -> (world: SIMD2<Double>, capture: SIMD2<Int>)? {
         guard layer.usesPerspective != true else { return nil }
         let renderSize = size ?? layer.renderSizeWH
@@ -123,6 +123,7 @@ extension ScenePreparedBaseImageResources {
         if layer.effects.isEmpty { return (world, .zero) }
 
         // The fixed local grid is independent of the drawable and survives normal mip changes.
+        guard let originalSize else { return nil }
         let mapped = CGSize(width: CGFloat(originalSize[0]), height: CGFloat(originalSize[1]))
         guard layer.anglesXYZ?.allSatisfy({ $0 == 0 }) != false,
               SceneOffscreenResolutionPolicy.preferredImageCaptureExtent(mapped) == nil,

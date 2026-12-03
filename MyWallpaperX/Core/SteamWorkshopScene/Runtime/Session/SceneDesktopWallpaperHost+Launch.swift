@@ -40,7 +40,7 @@ extension SceneDesktopWallpaperHost {
         let sceneRenderQuality = self.sceneRenderQuality
         rollbackUnconfirmedPromotion()
         cancelPendingLaunch()
-        activeSession?.cancelPendingUserTextureUpdates()
+        activeSession?.cancelPendingUserTextureUpdates(includingPromotions: false)
         activeSession?.pendingSurfacePreparation?.cancellation.cancel()
         nextLaunchRequestGeneration &+= 1
         nextSceneScriptGeneration &+= 1
@@ -821,6 +821,7 @@ extension SceneDesktopWallpaperHost {
             runtimeDescriptor: runtimeInput.renderDescriptor, instances: model.sceneDocument.materialInstancesByLayerID,
             bindings: baseMaterialProviderBindings, graphDemands: resolvedMaterialCatalog.userPropertyDemands,
             resources: preparedDeviceResources, performanceLimit: sceneRenderQuality.textures.ordinaryColorMipLongEdge,
+            automaticConstraints: automaticMipConstraints,
             videoCacheDirectory: privateMediaCacheDirectory, cancellation: cancellation
         )
 #if DEBUG
@@ -930,7 +931,8 @@ extension SceneDesktopWallpaperHost {
             logURL: logURL,
             recordID: recordID,
             capturesExecutionObservations: Self.usesExecutionObservationCapture,
-            userTextureDemands: userTextures.demands, userTextureColorBudget: userTextures.budget
+            userTextureDemands: userTextures.demands, userTextureColorBudget: userTextures.budget,
+            userTextureProjection: userTextures.projection
         )
         try context.configurePreparedPuppetBones()
 #if DEBUG
