@@ -6,6 +6,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     private let composition: WallpaperLibraryWindowComposition
     private let toolbar: WallpaperLibraryWindowToolbar
     private var hasShownWindow = false
+    private var decodedThumbnailRelease: DispatchWorkItem?
     var libraryCommands: WallpaperLibraryCommands { composition.commands }
     var libraryPresentation: WallpaperLibraryPresentation { composition.workspace.presentation }
     func closePreviewForCacheClear() -> Task<Void, Never>? { composition.inspector.closePreviewForCacheClear() }
@@ -55,6 +56,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { nil }
 
     override func showWindow(_ sender: Any?) {
+        decodedThumbnailRelease?.cancel()
+        decodedThumbnailRelease = nil
         super.showWindow(sender)
         guard let window else { return }
         if !hasShownWindow { window.center(); hasShownWindow = true }
@@ -65,6 +68,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         composition.suspendForWindowClose()
         MainWindowCoordinator.handleWindowWillClose(self)
+        let release = DispatchWorkItem {
+            SILThumbnailStore.sharedCache.discardDecodedImages()
+        }
+        decodedThumbnailRelease = release
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: release)
     }
 
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {

@@ -36,7 +36,7 @@
 
 19. **更新设置。** 已合并自动检查与「立即检查」。隔离签名 Release 实测默认开启、关闭及重启保持关闭、可手动进入 Sparkle 检查状态，重新开启后自动下载控件恢复。Debug 保留手动入口。 [更新职责](../architecture/appkit-migration.md)
 
-20. **关主窗后的内存。** 复用主窗，关闭已撤视口、预取、详情和临时面板，卡片位图与共享解码缓存可继续驻留。签名 Debug 隔离启动 3750813609，在本地图片网格浏览 170 张不同的实际图片后，主 App 的物理占用为 312.5 MiB，关窗后 0/15/30/60 秒分别为 312.6/312.2/308.9/304.6 MiB，Scene daemon PID 连续，系统 WindowServer 无读取权限。证据归 `.artifacts/main-window-retention-baseline-20261203/manifest.json`。沿现有租约入口做两种隔离诊断，分别只释放主窗卡片位图和只释放已用解码 LRU，量同路径的物理占用与快关快开、超时重开首屏。仅纳入有实际净回收收益的职责，用一次可撤销关闭延时，盘缓存、导航/选中/滚动、播放、下载及其它可见面板沿原状态。无轮询。 [本地交付](local-library-loading-design.md) · [缩略图](thumbnail-delivery-design.md)
+20. **关主窗后的内存。** 已交付单次 30 秒延时释放静态图解码缓存，重开前取消。保留已交付位图、磁盘派生、在途读取、错误状态与播放。签名 Debug 运行 3750813609 并浏览原图副本的隔离网格，主 App 从关窗时 315.4 MiB 降至 35 秒时 212.6 MiB。快速重开跨过原截止点仍维持 315.2 MiB，180 个磁盘派生保留，Scene daemon 连续，超时重开恢复原区段和封面。证据归 `.artifacts/main-window-retention-product-20261204/manifest.json`。仅清卡片的归因无净收益。其它缓存待取得独立归因后同入口复用。 [缩略图](thumbnail-delivery-design.md)
 
 ## 工坊、筛选和选择
 

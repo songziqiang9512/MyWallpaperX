@@ -333,6 +333,13 @@ nonisolated final class LeaseWriteSequence: @unchecked Sendable {
         checks["refreshKeepsOldAnimationConsumersCompletion"] = pump { oldAnimationData == red }
         crossCache.loadRawDataAsync(forKey: "shared-disk-key", loader: { nil }) { crossDisk = $0 }
         checks["oldRawCannotOverwriteRefreshedImageDisk"] = pump { crossDisk != nil } && crossDisk == blue
+        checks["backgroundReleaseStartsWithWarmImage"] = crossCache.cachedImage(forKey: "shared-disk-key") != nil
+        crossCache.discardDecodedImages()
+        checks["backgroundReleaseDropsCacheButKeepsDeliveredImage"] =
+            crossCache.cachedImage(forKey: "shared-disk-key") == nil && newStatic != nil
+        var afterRelease: Data?
+        crossCache.loadRawDataAsync(forKey: "shared-disk-key", loader: { nil }) { afterRelease = $0 }
+        checks["backgroundReleasePreservesOriginalDiskEntry"] = pump { afterRelease != nil } && afterRelease == blue
         let prefetchGate = LeaseDiskWriteGate()
         let prefetchCache = ThumbnailCache(namespace: "prefetch-" + UUID().uuidString,
             writeEncodedData: { data, url in try prefetchGate.write(data, to: url, blocking: data == red) })

@@ -4,7 +4,9 @@ import AppKit
 // controller/composition so an app reopen revives working controls.
 
 final class WallpaperManager {
+    struct Settings { var keepDockIconVisible = false }
     static let shared = WallpaperManager()
+    var settings = Settings()
 }
 
 final class WallpaperEngine {
