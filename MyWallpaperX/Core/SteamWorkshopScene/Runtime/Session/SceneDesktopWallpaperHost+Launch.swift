@@ -710,6 +710,7 @@ extension SceneDesktopWallpaperHost {
             targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
             return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
                 descriptor: runtimeInput.renderDescriptor, scalableEffects: scalableEffectColors,
+                lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
                 exactSources: materialAssetCatalog.preparedSourceIdentities)
         }
         let assetLaunchStates = materialAssetCatalog.launchStates

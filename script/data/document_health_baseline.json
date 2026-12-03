@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 32090
+      "bytes": 32123
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 177,
-      "bytes": 42634
+      "bytes": 42805
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 243509
+      "bytes": 244840
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 228483
+      "bytes": 230111
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 80882
+      "bytes": 81050
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "7b404bcfdc3d815846a3be74be4f5170b76dd29513015b449df24f6380fd569e",
-      "after": "fcdcbeecd3cc3faec23319ef147e64bcb3a6ab3760ee55d667540a045dff3b3b",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
-      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
+      "before": "fcdcbeecd3cc3faec23319ef147e64bcb3a6ab3760ee55d667540a045dff3b3b",
+      "after": "f9b987d552220521f81c14a5889bfbea2c3f4bf11c45c4c70199310466a72ab1",
+      "owner": "Scene 基础图像准备与质量合同",
+      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "6aa6a2aacb0fa17b54e488b744a3c770acd009d37f7e9243b760d122d55bd5e6",
-      "after": "1420ae652cf978a984f646cd109c19ba4fddb3a25beebec5e516a75486df0025",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
-      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
+      "before": "1420ae652cf978a984f646cd109c19ba4fddb3a25beebec5e516a75486df0025",
+      "after": "5d724dce7ad3d1d94bb63954723924d65d435eca8e834d39a6d8557cfc7208be",
+      "owner": "Scene 基础图像准备与质量合同",
+      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ee401f1e7e419e653765ae24d83db069cf4c71d82319ec43f82199d2d12adf3f",
-      "after": "fbd5f54cc7b10af671b174e9f0ee583be23497c1d48bd5848fee53e93523a3a7",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
-      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
+      "before": "fbd5f54cc7b10af671b174e9f0ee583be23497c1d48bd5848fee53e93523a3a7",
+      "after": "1762b77908c0282c3c1e8c7d47c7c602dcff3b802b2924b40bdd30a92e35bcb3",
+      "owner": "Scene 基础图像准备与质量合同",
+      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1886904d4c2f998f2a51bd5187385e5f9f83d52d923029054b49361bfbe4a73c",
-      "after": "803807b3aad33b97a06c6711a0b3e140645bea15d999a3a8fa97bdcdc129a2ae",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#pixabay-replace-downloaded-quality",
-      "reason": "记录 Pixabay 明确替换、原轨继续与真实双向规格验收。"
+      "before": "803807b3aad33b97a06c6711a0b3e140645bea15d999a3a8fa97bdcdc129a2ae",
+      "after": "b4a265c9d4f4019b8e0868b9a6571d239f4f4e669f9f92c44dcaadd0572a8a64",
+      "owner": "Scene 基础图像准备与质量合同",
+      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "e4a3340b11fa04c298e4dda07b8339320da7ddacf1fde3905905cd297021ed98",
-      "after": "21917f1b22df1d422b8e29a5d56ffbc310b6071038ed75ba0be44caa1ff6f9d1",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
-      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
+      "before": "21917f1b22df1d422b8e29a5d56ffbc310b6071038ed75ba0be44caa1ff6f9d1",
+      "after": "14dda4df7caf23f249c4a4aea55469c76743516b9d3a669901a90e9e9c1cd438",
+      "owner": "Scene 基础图像准备与质量合同",
+      "reason": "记录用已准备表面决定直绘底色 Auto 选级和真实画面、分配验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-unlit-color-mip"
     }
   ]
 }

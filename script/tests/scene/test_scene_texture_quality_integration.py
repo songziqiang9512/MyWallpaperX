@@ -16,6 +16,7 @@ from script.tests.scene.test_scene_embedded_data_mip_resource import _png, _tex
 from script.tests.scene.test_scene_image_terminal_placement_integration import VERTEX, material
 from script.tests.scene.test_scene_mixed_provider_abi_integration import named_vector_entries
 from script.tests.support.scene_pkg_fixture import make_package
+from script.tests.support.scene_reflection_fixture import rgba_png
 from script.web.web_debug_defaults import delete_debug_defaults_suite, make_debug_defaults_suite
 
 
@@ -72,7 +73,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         app = Path(value).resolve(strict=True)
         cls.exe = app / "Contents/MacOS/MyWallpaperX" if app.suffix == ".app" else app
 
-    def run_sample(self, project, entries, *, mode="performance", resizes=None):
+    def run_sample(self, project, entries, *, mode="performance", resizes=None, reflections=None):
         parent = os.environ.get("MWX_SCENE_INTEGRATION_EVIDENCE")
         if parent:
             Path(parent).mkdir(parents=True, exist_ok=True)
@@ -88,11 +89,14 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             if not key.startswith(("MWX_SCENE_", "MYWALLPAPERX_SCENE_"))}
         environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), MWX_SCENE_DEBUG_SURFACE_COUNT="1")
         suite = make_debug_defaults_suite()
+        quality = f"sceneTextureQuality = {mode};"
+        if reflections is not None:
+            quality += f" sceneReflectionQuality = {reflections};"
         command = [str(self.exe), "--mwx-debug-user-defaults-suite", suite,
             "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-background",
             "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "10" if resizes else "7",
             "--mwx-debug-scene-after-snapshot-delay", "8" if resizes else "4",
-            "-mwx.playback.quality", f"{{ sceneTextureQuality = {mode}; }}"]
+            "-mwx.playback.quality", f"{{ {quality} }}"]
         if resizes:
             environment["MWX_SCENE_DEBUG_INITIAL_WINDOW_SCALE"] = "0.20"
             command += ["--mwx-debug-scene-start-paused", "--mwx-debug-scene-resize-sequence", resizes]
@@ -348,6 +352,46 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                         if row.get("layerID") == layer and row.get("source")
                         and row["source"].get("purpose") == "straightAlbedo"}
                     self.assertIn(expected, dimensions, (layer, dimensions))
+
+    def test_auto_mip_uses_direct_color_only_when_the_prepared_surface_is_inactive(self):
+        project = {"title": "Auto color mip with reflected material", "type": "scene", "file": "scene.json"}
+        entries = {"materials/normal.png": rgba_png((128, 128, 255))}
+        sizes = ((2048, 256), (1024, 128))
+        reflection = image_model(entries, "reflected-color", (225, 45, 25), sizes)
+        lit = image_model(entries, "lit-color", (25, 200, 60), sizes)
+        ordinary = image_model(entries, "plain-use", (1, 1, 1), sizes=((4, 4),))
+        for file, combos in (("reflected-color", {"REFLECTION": 1}), ("lit-color", {"LIGHTING": 1})):
+            path = f"materials/{file}.json"
+            material = json.loads(entries[path])
+            material["passes"][0]["combos"] = combos
+            material["passes"][0]["textures"].append("materials/normal.png")
+            entries[path] = json.dumps(material).encode()
+        ordinary_path = "materials/plain-use.json"
+        shared = json.loads(entries[ordinary_path])
+        shared["passes"][0]["textures"] = ["materials/lit-color.tex"]
+        entries[ordinary_path] = json.dumps(shared).encode()
+        scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256},
+                                         "ambientcolor": "1 1 1"}, "objects": [
+            {"id": 19, "image": reflection, "origin": "128 128 0", "size": "38 8"},
+            {"id": 36, "image": lit, "origin": "64 128 0", "size": "38 8"},
+            {"id": 41, "image": ordinary, "origin": "192 128 0", "size": "38 8"},
+        ]}
+        entries["scene.json"] = json.dumps(scene).encode()
+        for reflections, expected in (("disabled", (19, "ordinary", 1024, 128)),
+                                      ("enabled", (19, "sourceCapture", 2048, 256))):
+            with self.subTest(reflections=reflections):
+                rows, picture, log = self.run_sample(project, entries, mode="auto", reflections=reflections)
+                self.assertIn(f"reflectionQuality={reflections}", log)
+                drawn = {(row["layerID"], row["kind"], row["source"]["width"], row["source"]["height"])
+                         for row in rows if row["outcome"] == "draw-encoded"
+                         and row["kind"] in {"ordinary", "sourceCapture"}
+                         and row.get("source", {}).get("pixelFormat") == 70
+                         and row.get("layerID") in (19, 36, 41)}
+                self.assertEqual(drawn, {expected, (36, "sourceCapture", 2048, 256), (41, "ordinary", 2048, 256)})
+                if reflections == "disabled":
+                    with Image.open(picture) as captured:
+                        self.assertEqual(captured.convert("RGB").getpixel(
+                            (captured.width // 2, captured.height // 2)), (225, 45, 25))
 
     def test_automatic_mip_draws_ordinary_root_and_respects_child_source_use(self):
         project = {"title": "Ordinary root texture quality", "type": "scene", "file": "scene.json"}

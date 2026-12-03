@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2948c540200f1522a4868ffadd0126e4e103c7d88dc1c063254b6b5be00e94f2",
+        "sourceSHA256": "75b10c6fe688b125d17c61f4e9a3e7b133eeb20acc11782e90b9044288f9527b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原规格选择、文件发布与历史重试入口。",
-        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
+        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
+        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5bef8f993d9058d1a5cee1e5897199964be68bfc4e017b0215dde2f369f6afa9",
+        "sourceSHA256": "9596107b01bd7dc0f5489982931b5afe1799e67b425f8cd50b056fe06d75dbdf",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对同一库项的下载版本、换入与下一次播放合同。",
-        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
+        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
+        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8fce68fff72d3d2472c8aa3dd58a9f500e19b8f35f42d19bb49aded38156aac2",
+        "sourceSHA256": "9c2d983d9363984accc16c3f335a20438b343cd329a5660c1aeceade7770b47b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已下来源换档的实轨验证、文件版本和恢复边界。",
-        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
+        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
+        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6d8c871f68b33e203f14ad9644e9a214f2bf88de83f28ec4675291fc5420bad0",
+        "sourceSHA256": "47bd2c67708b81844ffaa6d6a4bd41def04e46e35ccae6fdcfbe99c7780e93bc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对独立原片两档的真实字节和原 Video daemon 正反向切档。",
-        "limitations": "原生设置和真实 HTTP 转移定向门，M4 同作者真实两档窗口。未量化功耗或外接屏。"
+        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
+        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ada0da49e1a46bbb5026bf0164d903c23c52d228c8c0b385e101988286ab9df8",
+        "sourceSHA256": "3d604206b74e2454606cae6d3616ea8bf5ce2edb259baebaa8f66176b65c2d09",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 TEX 索引、同源加载与普通帧边界。",
-        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
+        "scope": "核对原生表面关闭后 Auto 直绘选级、同源精确绑定及热升。",
+        "limitations": "M4 三部真实原作的独立播放和实际分配，覆盖所测小投影，未计长稳功耗和外接屏。"
       }
     },
     {

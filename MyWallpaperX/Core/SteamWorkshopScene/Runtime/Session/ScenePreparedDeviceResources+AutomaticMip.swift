@@ -25,11 +25,13 @@ extension ScenePreparedBaseImageResources {
 
     static func automaticMipConstraints(
         targets: Set<SceneDynamicTarget>, descriptor: SceneRenderDescriptor,
-        scalableEffects: Set<Int>, exactSources: Set<SceneTextureLoader.SourceKey>
+        scalableEffects: Set<Int>, lightingProfiles: [Int: SceneBaseMaterialLightingProfile],
+        exactSources: Set<SceneTextureLoader.SourceKey>
     ) -> AutomaticMipConstraints? {
         guard !targets.contains(.camera(.zoom)), !targets.contains(.camera(.generalZoom)) else { return nil }
         var preserved = Set(descriptor.layers.lazy.filter {
-            !$0.effects.isEmpty && !scalableEffects.contains($0.id)
+            (!$0.effects.isEmpty && !scalableEffects.contains($0.id))
+                || ($0.colorMipSource == .litCapture && lightingProfiles[$0.id]?.surfaceEnabled != false)
         }.map(\.id))
         var transforms: Set<Int> = []
         for target in targets {
@@ -95,7 +97,7 @@ extension ScenePreparedBaseImageResources {
         case .projectedOrdinary:
             return !highPerformance && blend == 0
         case .litCapture:
-            return highPerformance && (blend == 0 || blend == 31)
+            return blend == 0 || (highPerformance && blend == 31)
         }
     }
 
