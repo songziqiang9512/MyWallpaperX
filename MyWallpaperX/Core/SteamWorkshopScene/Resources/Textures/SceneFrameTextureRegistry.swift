@@ -171,15 +171,27 @@ final class SceneFrameTextureRegistry {
             collect(baseline.persistentEntries)
             collect(baseline.committedPublications)
         }
-        for identity in retired {
-            let previous = lookup(identity)
-            entries.removeValue(forKey: identity)
-            liveSelectionDigest = liveSelectionDigest.replacing(identity, previous: previous, with: nil)
-            persistentEntries.removeValue(forKey: identity)
-            committedPublications.removeValue(forKey: identity)
-            framePublicationBaseline?.persistentEntries.removeValue(forKey: identity)
-            framePublicationBaseline?.committedPublications.removeValue(forKey: identity)
+        for identity in retired { retire(identity) }
+    }
+
+    func retireLayerSource(_ layerID: Int, matching texture: MTLTexture) {
+        let graph = SceneAuthoredEffectRenderPlan.TextureIdentity(kind: .layerSource,
+            layerID: layerID, effect: nil, name: nil)
+        for identity in [SceneFrameTextureIdentity.layerSource(layerID), .graph(graph)] {
+            let registered = entries[identity]?.resource ?? persistentEntries[identity]
+                ?? committedPublications[identity]
+            if registered?.stored.texture === texture { retire(identity) }
         }
+    }
+
+    private func retire(_ identity: SceneFrameTextureIdentity) {
+        let previous = lookup(identity)
+        entries.removeValue(forKey: identity)
+        liveSelectionDigest = liveSelectionDigest.replacing(identity, previous: previous, with: nil)
+        persistentEntries.removeValue(forKey: identity)
+        committedPublications.removeValue(forKey: identity)
+        framePublicationBaseline?.persistentEntries.removeValue(forKey: identity)
+        framePublicationBaseline?.committedPublications.removeValue(forKey: identity)
     }
 
     @discardableResult

@@ -387,7 +387,7 @@ final class ScenePreparedBaseImageResources {
                 exactSources: exactSources, constraints: constraints, groups: automaticGroups)
             for layer in mipTailLayers {
                 let usesPropertyFallback = layer.colorMipSource == .userPropertyFallback
-                let canScale = (layer.effects.isEmpty && !usesPropertyFallback)
+                let canScale = !Self.requiresPlannedColorMip(layer)
                     || planning.scalablePlannedColorLayerIDs.contains(layer.id)
                 let sharesExactFallback = usesPropertyFallback
                     && entries[layer.id].map { exactSources.contains($0.source) } == true

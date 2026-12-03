@@ -353,7 +353,7 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                         and row["source"].get("purpose") == "straightAlbedo"}
                     self.assertIn(expected, dimensions, (layer, dimensions))
 
-    def test_performance_selects_the_author_mip_only_for_an_admitted_texture_property(self):
+    def test_author_mip_requires_an_admitted_texture_property_and_source(self):
         project = {"title": "Replaceable authored color", "type": "scene", "file": "scene.json",
                    "general": {"properties": {"authorImage": {
                        "type": "scenetexture", "text": "Replacement", "value": ""}}}}
@@ -375,19 +375,25 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         exact_material["passes"][0].pop("usertextures")
         entries["materials/exact.json"] = json.dumps(exact_material).encode()
         entries["models/exact.json"] = b'{"material":"materials/exact.json"}'
+        alias_material = json.loads(entries["materials/unowned.json"])
+        alias_material["passes"][0]["usertextures"] = ["authorImage"]
+        entries["materials/alias.json"] = json.dumps(alias_material).encode()
+        entries["models/alias.json"] = b'{"material":"materials/alias.json"}'
         objects.extend([
+            {"id": 57, "image": "models/alias.json", "origin": "64 96 0", "size": "34 8"},
             {"id": 59, "image": "models/exact.json", "origin": "192 96 0", "size": "34 8"},
             {"id": 60, "image": "models/unowned.json", "visible": False, "dependencies": [59]},
         ])
         entries["scene.json"] = json.dumps({"version": 3,
             "general": {"orthogonalprojection": {"width": 256, "height": 256}}, "objects": objects}).encode()
-        for mode, width in (("quality", 4096), ("performance", 2048), ("auto", 4096)):
+        for mode, width, alias_width in (("quality", 4096, 4096),
+                                         ("performance", 2048, 2048), ("auto", 2048, 4096)):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {(row["layerID"], row["source"]["width"]) for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                         and row.get("layerID") in (54, 56, 58, 59)}
-                self.assertEqual(draws, {(54, width), (56, 4096), (58, 4096), (59, 4096)})
+                         and row.get("layerID") in (54, 56, 57, 58, 59)}
+                self.assertEqual(draws, {(54, width), (56, 4096), (57, alias_width), (58, 4096), (59, 4096)})
                 with Image.open(picture) as rendered:
                     pixel = rendered.convert("RGB").getpixel((rendered.width // 2, rendered.height // 2))
                     self.assertEqual(pixel, (220, 25, 15))

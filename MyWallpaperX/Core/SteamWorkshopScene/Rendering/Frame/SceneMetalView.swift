@@ -581,12 +581,21 @@ class SceneMetalView: NSView {
         }
     }
 
+    /// A masked author fallback is replaced for the next reset without invalidating the current output.
     @discardableResult
-    func replacePreparedBaseImages(_ updates: [Int: SceneBaseImageTextureLoad.Loaded]) -> Bool {
-        var changed = false
+    func replacePreparedBaseImages(
+        _ updates: [Int: SceneBaseImageTextureLoad.Loaded], ignoresMaskedChanges: Bool = false
+    ) -> Bool {
+        var affectsOutput = false
         for (layerID, loaded) in updates {
             guard let previous = imageTextures[layerID] else { continue }
-            if previous !== loaded.texture { changed = true }
+            if previous !== loaded.texture {
+                if ignoresMaskedChanges && hasReadyUserTexture(for: layerID) {
+                    renderer.textureRegistry.retireLayerSource(layerID, matching: previous)
+                } else {
+                    affectsOutput = true
+                }
+            }
             if let product = imageTextures.geometryProducts[layerID] {
                 imageTextures.setPuppetGeometry(product, samplingAtlas: loaded.texture,
                     samplingCandidate: loaded.candidate, layerID: layerID)
@@ -595,22 +604,25 @@ class SceneMetalView: NSView {
             }
             specializedBaseTextureSamplings[layerID] = loaded.baseTextureSampling
         }
-        if changed {
+        if affectsOutput {
             refreshOrdinaryTextureObservations()
             ordinaryTextureRevision &+= 1
         }
-        return changed
+        return affectsOutput
+    }
+
+    private func hasReadyUserTexture(for layerID: Int) -> Bool {
+        guard let property = renderer.baseMaterialProviderBindings.baseMaterialBindings[layerID]?.provider
+            .userPropertyIdentity else { return false }
+        if case .ready? = userPropertyTextureLoad.providerStates[property] { return true }
+        return userPropertyVideoSources[property] != nil
     }
 
     private func refreshOrdinaryTextureObservations() {
         hasPreparedOrdinaryTexture = false
         hasPreparedSmallerTexture = false
-        let bindings = renderer.baseMaterialProviderBindings.baseMaterialBindings
         for (layerID, candidate) in imageTextures.candidates where candidate.ordinaryMipReason != nil {
-            if let property = bindings[layerID]?.provider.userPropertyIdentity {
-                if case .ready? = userPropertyTextureLoad.providerStates[property] { continue }
-                if userPropertyVideoSources[property] != nil { continue }
-            }
+            if hasReadyUserTexture(for: layerID) { continue }
             hasPreparedOrdinaryTexture = true
             if candidate.authoredBaseMip > 0 {
                 hasPreparedSmallerTexture = true

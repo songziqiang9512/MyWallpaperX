@@ -163,6 +163,10 @@ class SceneFrameTextureRegistryTests(unittest.TestCase):
         self.assertTrue(self.result["framePublicationDiscardRestoresPrevious"])
         self.assertTrue(self.result["replacedTextureRetiresAtCommit"])
 
+    def test_masked_author_retires_without_replacing_the_user_resource(self) -> None:
+        for name, passed in self.result["maskedAuthorRetirement"].items():
+            self.assertTrue(passed, name)
+
     def test_property_reset_retires_resources_only_after_frame_acceptance(self) -> None:
         for name, passed in self.result["propertyResetRetirement"].items():
             self.assertTrue(passed, name)

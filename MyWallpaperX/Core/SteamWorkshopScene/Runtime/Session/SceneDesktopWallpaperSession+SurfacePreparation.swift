@@ -524,15 +524,18 @@ extension SceneDesktopWallpaperSession {
         { [weak self, weak images] updates, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
+            var affectsOutput = false
             for surface in self.surfaces.values {
                 let view = surface.metalView
-                guard view.replacePreparedBaseImages(updates) else { continue }
+                guard view.replacePreparedBaseImages(updates, ignoresMaskedChanges: true) else { continue }
+                affectsOutput = true
                 if redrawFrozenColor, view.keepsSceneColorHistory {
                     view.invalidateResolvedMaterialRuntime(reason: .allocationReprepare, notifyRender: false)
                 }
                 surface.didSubmitSimulationFrame = false
             }
-            if resumesScriptFrame || (!self.waitingForScriptMip && (self.sceneClock.isPaused || self.awaitsInitialPresentation)) {
+            if resumesScriptFrame || (affectsOutput && !self.waitingForScriptMip
+                && (redrawFrozenColor || self.awaitsInitialPresentation)) {
                 self.startFrameDriver()
             }
         }

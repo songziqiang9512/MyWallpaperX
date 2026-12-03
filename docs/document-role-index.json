@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7a2b30340efc5a896e59df998bd7292b6dca18c11a77de06bfc1f948e42a11d0",
+        "sourceSHA256": "cd7d7b1ba82a00357d8bcc3f080b712c1622dae0038f7ab680f81f92c03cdf3d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
-        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
+        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
+        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "134c515571e60545455e8e132767a45d1e519a78de9503bd0b241ddf12b732db",
+        "sourceSHA256": "f397b4c4f2d2295141a21598f0ac1d5dceb94b7b505ab9a770ac630bece4c0ce",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
-        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
+        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
+        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3f0ae7b59222032f4476f5cb33ee17170081e036a917faa471381013825e7a2f",
+        "sourceSHA256": "37161670c1894d5149131861d57fb6945ccb37b4abcf9f4a08b9967380ebdb55",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
-        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
+        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
+        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e27419fef7afcf502fe82f79bfc4018a2c21b12a30c6aaa4e47ff98809add975",
+        "sourceSHA256": "904f78d59ba3a95c3ca3724be2cc866235176d5044fa8eb7123b0953ae888493",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
-        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
+        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
+        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f006234fbe94636df498d25734d69c02476509f1f28fa095f94d41e0c5812096",
+        "sourceSHA256": "550f74f32b77691fb8684ef5f592575242963f5e2fab322f647fc2d61e080313",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户替换槽的作者候补选级、原 provider 事务和回执触发边界。",
-        "limitations": "M4 两位作者的原包、全尺寸高性能与同会话 PNG 换图复验，未测长稳功耗。"
+        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
+        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
       }
     },
     {

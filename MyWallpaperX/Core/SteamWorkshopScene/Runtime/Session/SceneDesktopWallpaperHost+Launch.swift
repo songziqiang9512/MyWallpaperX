@@ -700,8 +700,15 @@ extension SceneDesktopWallpaperHost {
                     "scenescript-family-candidate-publication"
                 )
         }
-        let scalableEffectColors: Set<Int> = sceneRenderQuality.textures == .full
-            ? [] : resolvedMaterialExecutionCapabilities.scalableEffectColorLayerIDs
+        var scalablePlannedColors: Set<Int> = []
+        if sceneRenderQuality.textures == .performance || automaticMipDensity != nil {
+            scalablePlannedColors = resolvedMaterialExecutionCapabilities.scalableEffectColorLayerIDs
+            for binding in baseMaterialProviderBindings.baseMaterialBindings.values
+            where binding.source == .materialPass && binding.slotIndex == 0
+                && binding.provider.userPropertyIdentity != nil && binding.fallbackAsset == nil {
+                scalablePlannedColors.insert(binding.layerID)
+            }
+        }
         let automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints? = automaticMipDensity.flatMap { _ in
             var targets = propertyBindingTargets
             if camera.default2DInputLayerID != nil { targets.remove(.camera(.zoom)) }
@@ -709,17 +716,9 @@ extension SceneDesktopWallpaperHost {
             targets.formUnion(committedPrograms.vectorProgram.definitions.map(\.target))
             targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
             return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
-                descriptor: runtimeInput.renderDescriptor, scalableEffects: scalableEffectColors,
+                descriptor: runtimeInput.renderDescriptor, scalablePlannedColors: scalablePlannedColors,
                 lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
                 exactSources: materialAssetCatalog.preparedSourceIdentities)
-        }
-        var scalablePlannedColors = scalableEffectColors
-        if sceneRenderQuality.textures == .performance {
-            for binding in baseMaterialProviderBindings.baseMaterialBindings.values
-            where binding.source == .materialPass && binding.slotIndex == 0
-                && binding.provider.userPropertyIdentity != nil && binding.fallbackAsset == nil {
-                scalablePlannedColors.insert(binding.layerID)
-            }
         }
         let assetLaunchStates = materialAssetCatalog.launchStates
         let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []
