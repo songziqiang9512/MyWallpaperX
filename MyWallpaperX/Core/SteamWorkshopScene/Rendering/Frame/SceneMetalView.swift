@@ -14,6 +14,7 @@ class SceneMetalView: NSView {
     private(set) var cameraAdjustment: SceneCameraProjection.Adjustment
     private(set) var flippedHorizontally: Bool
     private(set) var allowsMouseParallax: Bool
+    private var freeBackdropRGB: UInt32?
     var displayOutput: SceneDisplayMappingPostProcess.Output = .sRGB
     private let solidLayerTexture: MTLTexture?
     private var userPropertyTextureLoad: SceneUserPropertyTextureLoadResult
@@ -72,7 +73,7 @@ class SceneMetalView: NSView {
     }
 
     func applyPresentation(adjustment: SceneCameraProjection.Adjustment,
-                           flipped: Bool, allowsMouseParallax: Bool) {
+                           flipped: Bool, allowsMouseParallax: Bool, freeBackdropRGB: UInt32? = nil) {
         let oldSize = metalLayer.drawableSize
         let oldPosition = metalLayer.position
         let oldAdjustment = cameraAdjustment
@@ -85,6 +86,9 @@ class SceneMetalView: NSView {
             || (adjustment.layout == .free && placementChanged)
             || self.allowsMouseParallax != allowsMouseParallax
         let flipChanged = flippedHorizontally != flipped
+        let backdrop = adjustment.layout == .free ? freeBackdropRGB : nil
+        let backdropChanged = self.freeBackdropRGB != backdrop
+        self.freeBackdropRGB = backdrop
         cameraAdjustment = adjustment
         self.allowsMouseParallax = allowsMouseParallax
         if fitChanged || fitPlacementChanged { updateDrawableSize() }
@@ -99,7 +103,7 @@ class SceneMetalView: NSView {
         if fitChanged || fittedOriginChanged || flipChanged { updateMouseLocationInScreen(NSEvent.mouseLocation) }
         if oldSize == metalLayer.drawableSize {
             if projectionChanged { invalidateFramingOutput() }
-            else if fittedOriginChanged { onRenderInvalidated?() }
+            else if fittedOriginChanged || backdropChanged { onRenderInvalidated?() }
         }
     }
     init?(
@@ -126,7 +130,8 @@ class SceneMetalView: NSView {
         frame: NSRect,
         cameraAdjustment: SceneCameraProjection.Adjustment = .init(),
         flippedHorizontally: Bool = false,
-        allowsMouseParallax: Bool = true
+        allowsMouseParallax: Bool = true,
+        freeBackdropRGB: UInt32? = nil
     ) {
         guard let renderer = SceneMetalRenderer(
             renderDescriptor: renderDescriptor,
@@ -150,6 +155,7 @@ class SceneMetalView: NSView {
             firstFramePresentationRegistration
         self.renderer = renderer
         self.cameraAdjustment = cameraAdjustment
+        self.freeBackdropRGB = cameraAdjustment.layout == .free ? freeBackdropRGB : nil
         self.flippedHorizontally = flippedHorizontally
         self.allowsMouseParallax = allowsMouseParallax
         solidLayerTexture = SceneSolidLayerTexture.make(device: renderer.device)
@@ -831,6 +837,7 @@ performanceTelemetry?.recordPreparation(
             offscreenTexturePool: offscreenTexturePool,
             frameContext: frameContext,
             cameraFrame: cameraFrame,
+            freeBackdrop: freeBackdropRGB.flatMap { rgb in solidLayerTexture.map { (rgb, $0) } },
             encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in
                 for (layerID, animation) in spriteAnimations {
                     guard let playbackTime =

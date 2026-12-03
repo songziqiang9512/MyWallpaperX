@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "96f611f8043f00d4c4ab454a18c05c255c775afbba340a792cec6ff89db007bf",
+        "sourceSHA256": "c25b5a7e6a0ba3a4169dfcde7e92a40ae9c492f6cce0c823079e113e800c0f4f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对不可采样主色的普通末层局部解析、实际样本及原根域顺序。",
-        "limitations": "M4 单屏，一个扩展路径原作、另一个 HDR 回归原作、同机短窗与独立夹具。"
+        "scope": "核对自由模式留边底色与原根清色，以及不可采样主色的普通末层局部解析。",
+        "limitations": "M4 单屏实机与相关 GPU 门，物理多屏和长窗功耗仍待覆盖。"
       }
     },
     {

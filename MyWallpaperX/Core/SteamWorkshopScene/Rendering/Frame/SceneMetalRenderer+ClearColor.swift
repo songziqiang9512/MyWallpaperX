@@ -247,10 +247,12 @@ extension SceneMetalRenderer {
                        viewportSize: CGSize, commandBuffer: MTLCommandBuffer,
                        utilityExecution: SceneUtilityLayerRuntimePlanner.Execution,
                        sourceGeometriesByRootID: [Int: SceneCompositionSourceGeometry] = [:],
-                       imagePipeline: SceneImageLayerPipeline? = nil)
+                       imagePipeline: SceneImageLayerPipeline? = nil,
+                       canvasBackdrop: SceneMainPassEncoder.CanvasBackdrop? = nil)
         -> (SceneMainPassEncoder, SceneCompositionGroupFrameRuntime?) {
         let mainPass = SceneMainPassEncoder(commandBuffer: commandBuffer,
-            target: target, clearColor: sceneClearColor(dynamicValues: dynamicValues), clearEnabled: clearEnabled)
+            target: target, clearColor: sceneClearColor(dynamicValues: dynamicValues),
+            clearEnabled: clearEnabled, canvasBackdrop: canvasBackdrop)
         var groups: SceneCompositionGroupFrameRuntime?
         if let pool, !utilityExecution.membersByRootID.isEmpty {
             groups = SceneCompositionGroupFrameRuntime(parentPass: mainPass,
@@ -280,6 +282,43 @@ extension SceneMetalRenderer {
                 })
         }
         return (mainPass, groups)
+    }
+
+    func makeCanvasBackdrop(rgb: UInt32, texture: MTLTexture, pipeline: SceneImageLayerPipeline,
+                            projection: simd_float4x4, width: Float, height: Float) -> SceneMainPassEncoder.CanvasBackdrop? {
+        guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+        var canvas = projection * SceneMatrix.translation(SIMD3(width / 2, height / 2, 0))
+            * SceneMatrix.scale(SIMD3(width, height, 1))
+        let center = canvas.columns.3
+        if center.w == 1, canvas.columns.0.y == 0, canvas.columns.1.x == 0,
+           abs(canvas.columns.0.x) / 2 >= 1 + abs(center.x),
+           abs(canvas.columns.1.y) / 2 >= 1 + abs(center.y) {
+            return nil
+        }
+        // Place the color seed at the near depth so the read-only reverse-Z test cannot hide it.
+        canvas.columns.0.z = canvas.columns.0.w
+        canvas.columns.1.z = canvas.columns.1.w
+        canvas.columns.3.z = center.w
+        return .init(color: MTLClearColor(red: Double((rgb >> 16) & 255) / 255,
+                green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255, alpha: 1),
+            supports: { sampleCount, hasDepth in
+                sampleCount > 1 ? pipeline.multisampleRasterSampleCount == sampleCount
+                    : !hasDepth || pipeline.supportsReadOnlyDepth
+            },
+            drawAuthorCanvas: { [canvas] clear, sampleCount, hasDepth, encoder in
+                if hasDepth && sampleCount == 1 {
+                    _ = pipeline.bindReadOnlyDepth(encoder: encoder)
+                } else {
+                    _ = pipeline.bind(encoder: encoder, rasterSampleCount: sampleCount)
+                }
+                pipeline.drawLayer(texture: texture, mvp: canvas, uniforms: .init(
+                    time: 0, alpha: 1, dependencyBlendMode: 0, usesDependencyBlend: 0,
+                    cursorUV: .zero, sourceSampling: .zero,
+                    tint: SIMD4(Float(clear.red), Float(clear.green), Float(clear.blue), 1),
+                    textureFrame0: SceneTextureUVTransform.identity.uniform0,
+                    textureFrame1: SceneTextureUVTransform.identity.uniform1),
+                    encoder: encoder)
+            })
     }
 
     func sceneClearColor(dynamicValues: SceneDynamicSnapshot) -> MTLClearColor {

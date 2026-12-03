@@ -212,7 +212,8 @@ final class SceneDesktopWallpaperSession {
         let framing = effectiveFraming
         for surface in surfaces.values {
             surface.metalView.applyPresentation(adjustment: framing,
-                flipped: presentation.flippedHorizontally, allowsMouseParallax: presentation.allowsMouseParallax)
+                flipped: presentation.flippedHorizontally, allowsMouseParallax: presentation.allowsMouseParallax,
+                freeBackdropRGB: presentation.freeBackdropRGB)
         }
     }
 

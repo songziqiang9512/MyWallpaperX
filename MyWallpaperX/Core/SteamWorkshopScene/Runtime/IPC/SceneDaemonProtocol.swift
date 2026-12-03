@@ -650,11 +650,13 @@ nonisolated enum SceneDaemonProtocol {
     }
 
     static func presentationObject(_ presentation: ScenePlaybackPresentation) -> [String: Any] {
-        ["alignment": presentation.alignment.rawValue, "position": presentation.position,
+        var value: [String: Any] = ["alignment": presentation.alignment.rawValue, "position": presentation.position,
          "zoom": presentation.zoom, "listensToAudio": presentation.listensToAudio,
          "horizontalPosition": presentation.horizontalPosition, "verticalPosition": presentation.verticalPosition,
          "flippedHorizontally": presentation.flippedHorizontally, "allowsMouseParallax": presentation.allowsMouseParallax,
          "volume": presentation.volume, "rate": presentation.rate]
+        value["freeBackdropRGB"] = presentation.freeBackdropRGB
+        return value
     }
 
     private static func decodePresentation(_ raw: Any) -> ScenePlaybackPresentation? {

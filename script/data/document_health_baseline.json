@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11147
+      "bytes": 11145
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 81854
+      "bytes": 82262
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -745,15 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "5709f4feeed2d1989126e7dadf3d49f8c36894653dc62b9f8561b33acbba03a5",
-      "after": "c4ce2c77a191562a330e45a1d645036d64b7806ec57721c0809a6866f4740d14",
-      "owner": "画质执行与 Scene 渲染",
-      "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "50f833188554d0c269f2ad240098f60c56583e42dd1751c54972d6d36b5c142b",
       "after": "c25582cf81c92326615e8c0bbd876314e10db50b091ce720b8e661e8ef054b44",
@@ -778,6 +769,15 @@
       "owner": "画质执行与 Scene 渲染",
       "reason": "登记实际局部几何覆盖、资源验收与不可采样主色的同实例路径。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-color-only-solid"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "c4ce2c77a191562a330e45a1d645036d64b7806ec57721c0809a6866f4740d14",
+      "after": "a12f2c5a2757ccc73efbbb95ba73f6831d5e33bb068481d85cbab56f11dc0def",
+      "owner": "Scene 主合成与取景",
+      "reason": "合并原根颜色初始化及自由留边色与末层局部 MSAA，原有两条执行职责和文档入口均保留。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation"
     }
   ]
 }

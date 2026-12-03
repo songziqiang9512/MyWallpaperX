@@ -282,7 +282,8 @@ extension SceneDesktopWallpaperSession {
                 frame: frame,
                 cameraAdjustment: framing,
                 flippedHorizontally: presentation.flippedHorizontally,
-                allowsMouseParallax: presentation.allowsMouseParallax
+                allowsMouseParallax: presentation.allowsMouseParallax,
+                freeBackdropRGB: presentation.freeBackdropRGB
             ) else {
                 _ = prepared.playback.teardown(reason: "surfaceUnavailable")
                 continue

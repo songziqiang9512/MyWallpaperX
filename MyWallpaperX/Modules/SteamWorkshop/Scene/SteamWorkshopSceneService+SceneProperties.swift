@@ -12,6 +12,7 @@ struct SteamWorkshopScenePropertyContext {
     let schemeColorIndex: Int?
     let conditionPrograms: [String: SteamWorkshopService.WebDisplayConditionProgram]
     let canvasAspect: CGFloat?
+    let freeBackdropBase: [Float]?
     let supportsAudioProcessing: Bool
     let hasSound: Bool
     let supportsMouseParallax: Bool
@@ -25,6 +26,7 @@ struct SteamWorkshopScenePropertyContext {
         sourceIdentity: ScenePreparedCallbackPropertyReachability.Source? = nil,
         propertyDisplayLocalization: WorkshopPropertyLocalization = .empty,
         canvasAspect: CGFloat? = nil,
+        freeBackdropBase: [Float]? = nil,
         supportsAudioProcessing: Bool = false,
         hasSound: Bool = false,
         supportsMouseParallax: Bool = false
@@ -35,6 +37,7 @@ struct SteamWorkshopScenePropertyContext {
         self.sourceIdentity = sourceIdentity
         self.propertyDisplayLocalization = propertyDisplayLocalization
         self.canvasAspect = canvasAspect
+        self.freeBackdropBase = freeBackdropBase
         self.supportsAudioProcessing = supportsAudioProcessing
         self.hasSound = hasSound
         self.supportsMouseParallax = supportsMouseParallax
@@ -60,6 +63,7 @@ struct SteamWorkshopScenePropertyContext {
             && definitions == other.definitions && schemeColorIndex == other.schemeColorIndex
             && propertyDisplayLocalization == other.propertyDisplayLocalization
             && canvasAspect == other.canvasAspect && supportsAudioProcessing == other.supportsAudioProcessing
+            && freeBackdropBase == other.freeBackdropBase
             && hasSound == other.hasSound && supportsMouseParallax == other.supportsMouseParallax
     }
 
@@ -397,6 +401,7 @@ extension SteamWorkshopService {
             sourceIdentity: sourceIdentity,
             propertyDisplayLocalization: project.propertyDisplayLocalization,
             canvasAspect: canvasAspect,
+            freeBackdropBase: renderDescriptor.camera.clearEnabled ? renderDescriptor.camera.clearColor : nil,
             supportsAudioProcessing: project.supportsAudioProcessing,
             hasSound: document.objects.contains { $0.sound.map { !$0.paths.isEmpty } ?? false },
             supportsMouseParallax: renderDescriptor.camera.parallaxEnabled || propertyProgram.instructions.contains {
@@ -416,7 +421,8 @@ extension SteamWorkshopService {
             effectiveValues: prepared.catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
             callbackPropertyKeys: callbackKeys, sourceIdentity: prepared.sourceIdentity,
             propertyDisplayLocalization: prepared.propertyDisplayLocalization,
-            canvasAspect: prepared.canvasAspect, supportsAudioProcessing: prepared.supportsAudioProcessing,
+            canvasAspect: prepared.canvasAspect, freeBackdropBase: prepared.freeBackdropBase,
+            supportsAudioProcessing: prepared.supportsAudioProcessing,
             hasSound: prepared.hasSound, supportsMouseParallax: prepared.supportsMouseParallax)
     }
 

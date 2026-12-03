@@ -63,6 +63,7 @@ struct SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         cameraFrame: SceneParticleCameraFrame,
+        freeBackdrop: (rgb: UInt32, texture: MTLTexture)? = nil,
         encodeSourceUpdates: ((
             MTLCommandBuffer, SceneSourceUpdateTransaction, StaticModelFrame
         ) -> Void)? = nil,
@@ -217,6 +218,7 @@ struct SceneMetalRenderer {
                 offscreenTexturePool: offscreenTexturePool,
                 frameContext: frameContext,
                 cameraFrame: cameraFrame,
+                freeBackdrop: freeBackdrop,
                 encodeSourceUpdates: encodeSourceUpdates,
                 performanceTelemetry: performanceTelemetry,
                 drawable: drawable,

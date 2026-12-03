@@ -2,6 +2,12 @@ import Metal
 import simd
 
 final class SceneMainPassEncoder {
+    struct CanvasBackdrop {
+        let color: MTLClearColor
+        let supports: (_ sampleCount: Int, _ hasDepth: Bool) -> Bool
+        let drawAuthorCanvas: (MTLClearColor, Int, Bool, MTLRenderCommandEncoder) -> Void
+    }
+
     struct MultisampleAttachments {
         let color: MTLTexture
         let depth: MTLTexture
@@ -31,6 +37,7 @@ final class SceneMainPassEncoder {
     private let commandBuffer: MTLCommandBuffer
     private let target: MTLTexture
     private let clearColor: MTLClearColor
+    private let canvasBackdrop: CanvasBackdrop?
     private var initialLoadAction: MTLLoadAction?
     private var activeEncoder: MTLRenderCommandEncoder?
     private var activeDepthTexture: MTLTexture?
@@ -130,6 +137,7 @@ final class SceneMainPassEncoder {
         target: MTLTexture,
         clearColor: MTLClearColor,
         clearEnabled: Bool,
+        canvasBackdrop: CanvasBackdrop? = nil,
         submissionOwner: SceneMainPassEncoder? = nil,
         worldClipToTargetClip: simd_float4x4? = nil
     ) {
@@ -138,6 +146,7 @@ final class SceneMainPassEncoder {
         self.commandBuffer = commandBuffer
         self.target = target
         self.clearColor = clearColor
+        self.canvasBackdrop = canvasBackdrop
         self.initialLoadAction = clearEnabled ? .clear : .load
     }
 
@@ -252,7 +261,6 @@ final class SceneMainPassEncoder {
 
         let descriptor = MTLRenderPassDescriptor()
         let color = descriptor.colorAttachments[0]!
-        color.clearColor = clearColor
         if let multisampleAttachments {
             color.texture = multisampleAttachments.color
             color.loadAction = initialLoadAction!
@@ -273,6 +281,11 @@ final class SceneMainPassEncoder {
             descriptor.depthAttachment.clearDepth = clearDepth
             descriptor.depthAttachment.storeAction = .store
         }
+        let hasDepth = descriptor.depthAttachment.texture != nil
+        let backdrop = initialLoadAction == .clear
+            && canvasBackdrop?.supports(rasterSampleCount, hasDepth) == true
+            ? canvasBackdrop : nil
+        color.clearColor = backdrop?.color ?? clearColor
         #if DEBUG
         let timestampEncoder = SceneGPUStageTimestampHook.render(commandBuffer, descriptor, role: "main-composite")
         #else
@@ -312,6 +325,7 @@ final class SceneMainPassEncoder {
         activeDepthTexture = depthTexture
         if multisampleAttachments == nil && depthTexture != nil { openedSingleSampleDepth = true }
         initialLoadAction = nil
+        backdrop?.drawAuthorCanvas(clearColor, rasterSampleCount, hasDepth, encoder)
         return encoder
     }
 
