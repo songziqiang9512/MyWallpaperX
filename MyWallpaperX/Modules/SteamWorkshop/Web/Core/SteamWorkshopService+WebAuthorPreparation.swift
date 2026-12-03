@@ -9,10 +9,9 @@ extension SteamWorkshopService {
     func admitWebAuthorPreparation(for record: SteamWorkshopDownloadRecord) -> WebAuthorPreparationAdmission? {
         guard !Task.isCancelled, record.contentType == .web else { return nil }
         let source = webPropertyDefinitionSource(for: record)
-        let ids = [record.id, source?.id, record.dependencyItemID].compactMap { $0 }
-        guard ids.allSatisfy({ !removingDownloadIDs.contains($0) }) else { return nil }
         let inputs = webRuntimeCacheManifestInputs(for: record, source: source)
-        guard inputs.authorSourceAvailable else { return nil }
+        guard inputs.authorSourceAvailable, !removingDownloadIDs.contains(record.id),
+              inputs.dependencyItemID.map(removingDownloadIDs.contains) != true else { return nil }
         // Each consumed tree is protected once. Entry/project paths inside these
         // roots do not need to reopen and decode the same version marker again.
         let roots = Set([inputs.ownFolderURL, source?.folderURL, inputs.rootURL].compactMap { $0 })
@@ -27,8 +26,7 @@ extension SteamWorkshopService {
 
     private func webAuthorPreparationIsCurrent(_ inputs: WebRuntimeCacheManifestInputs) -> Bool {
         !Task.isCancelled && !removingDownloadIDs.contains(inputs.recordID)
-            && !removingDownloadIDs.contains(inputs.propertySource?.id ?? inputs.recordID)
-            && !removingDownloadIDs.contains(inputs.dependencyItemID ?? inputs.recordID)
+            && inputs.dependencyItemID.map(removingDownloadIDs.contains) != true
             && inputs.authorLanguageKeys == WorkshopPropertyDisplayResolver.languageVersion
             && inputs.language == Self.resolvedWebWallpaperLanguage()
     }

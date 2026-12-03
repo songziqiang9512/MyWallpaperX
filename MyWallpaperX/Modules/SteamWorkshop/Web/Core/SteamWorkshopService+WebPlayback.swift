@@ -30,14 +30,14 @@ extension SteamWorkshopService {
         // 见 web 分支的代际校验。
         advanceWebLaunchIntentGeneration()
         markLaunchPending(recordID: record.id)
+        guard record.status == .ready else {
+            clearLaunchPending(matching: record.id)
+            return false
+        }
         if record.contentType == .scene {
-            guard record.status == .ready else {
-                clearLaunchPending(matching: record.id)
-                return false
-            }
             return requestSceneRender(record, libraryPending: libraryPending)
         }
-        if case let .missing(itemID) = record.dependencyStatus {
+        if let itemID = record.requiredWebDependencyID {
             clearLaunchPending(matching: record.id)
             let alert = makeAppAlert(
                 title: String(localized: "Missing Dependencies"),
@@ -70,15 +70,12 @@ extension SteamWorkshopService {
                 if webLaunchIntentGeneration == launchGeneration { cancelWebProcessPreparation = nil }
             }
         }
-        guard canLaunchDownloadRecord(record) else {
-            clearLaunchPending(matching: record.id)
-            downloadError = record.contentType == .web
-                ? String(localized: "The current WEB sample still has a runtime blocker, so it can’t be played directly yet.")
-                : String(localized: "This item can’t be played right now.")
-            return false
-        }
-
         if record.contentType == .web {
+            guard webLaunchEntryIsValid(for: record) else {
+                clearLaunchPending(matching: record.id)
+                downloadError = String(localized: "No playable HTML entry file found.")
+                return false
+            }
             // Web preparation reads/scans in the background and returns the
             // same descriptor used to prepare the playback properties.
             // 代际校验：窗口内有更新的点击时本请求整体退役——成功通知与
@@ -136,21 +133,21 @@ extension SteamWorkshopService {
             return true
         }
 
-        // The Video import consumer retains this version until import finishes.
+        guard let videoURL = record.videoURL else {
+            clearLaunchPending(matching: record.id)
+            downloadError = String(localized: "No playable video file found.")
+            return false
+        }
+        // The import retains the record and actual video version until completion.
         let resourceLifetime: PlaybackResourceLifetime?
         do {
-            resourceLifetime = try libraryVersionLifetime(for: record)
+            resourceLifetime = try libraryVersionLifetime(recordID: record.id, consumedRoots: [record.folderURL, videoURL])
         } catch {
             clearLaunchPending(matching: record.id)
             downloadError = error.localizedDescription
             return false
         }
 
-        guard let videoURL = record.videoURL else {
-            clearLaunchPending(matching: record.id)
-            downloadError = String(localized: "No playable video file found.")
-            return false
-        }
         guard let admission = prepareVideoPlaybackIntent?(
             WallpaperReference(provider: .steamWorkshop, sourceID: record.id), libraryPending) else {
             clearLaunchPending(matching: record.id)

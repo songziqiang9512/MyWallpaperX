@@ -198,7 +198,7 @@ struct SteamWorkshopDownloadMetadataSnapshot: Codable {
     func withResolvedSceneTexturePropertyReferences(for record: SteamWorkshopDownloadRecord,
         completion: ([String: ScenePlaybackTextureReference]) -> Void) { completion([:]) }
 ''' + '\n'.join(method(reclamation, signature) for signature in (
-            '    func libraryVersionLifetime(', '    func libraryVersionLifetime(recordID:',
+            '    func libraryVersionLifetime(recordID:',
             '    struct SceneSourceAdmission {', '    func sceneSourceAdmission(')) + r'''
 }
 @main struct Harness {

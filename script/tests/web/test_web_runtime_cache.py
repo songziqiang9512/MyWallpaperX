@@ -327,7 +327,7 @@ BINDING_CHECKS = r'''
     let service = SteamWorkshopService()
     var record = SteamWorkshopDownloadRecord(id: "binding-shell", folderURL: folder,
         projectFileURL: project, entryURL: folder.appendingPathComponent("index.html"))
-    record.isDependencyBackedWeb = true
+    record.dependencyStatus = .available("binding-host")
     let context = SteamWorkshopService.WebAuthorBindingContext(candidateRoots: [.init(source: .recordFolder, url: folder)],
         pathlikePresetValues: ["renamedMedia": .string("images/alternate.png")])
     var rows: [[String: Any]] = [], reads: [String: Int] = [:]

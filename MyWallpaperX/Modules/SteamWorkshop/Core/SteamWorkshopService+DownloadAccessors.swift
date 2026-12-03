@@ -11,7 +11,7 @@ extension SteamWorkshopService {
         guard record.status == .ready else { return false }
         switch record.contentType {
         case .scene: return true
-        case .web: return record.isWebPlayableOrLaunchable && webLaunchEntryIsValid(for: record)
+        case .web: return webLaunchEntryIsValid(for: record)
         case .video, .unknown: return record.videoURL != nil
         }
     }
@@ -20,14 +20,11 @@ extension SteamWorkshopService {
         guard record.status == .ready else { return false }
         // Cards project the published record. Current files belong to the
         // selected engine and its action-time entry checks.
-        let hasVideo = record.exportedVideoURL != nil || record.sourceVideoURL != nil
-        if record.contentType == .web {
-            guard record.entryHTMLURL != nil else { return false }
-            if hasVideo || record.dependencyItemID == nil { return true }
-            if case .available = record.dependencyStatus { return true }
-            return false
+        switch record.contentType {
+        case .web: return record.entryHTMLURL != nil
+        case .scene: return true
+        case .video, .unknown: return record.exportedVideoURL != nil || record.sourceVideoURL != nil
         }
-        return hasVideo || record.contentType == .scene
     }
 
     var activeFilterDisplayParts: [String] {

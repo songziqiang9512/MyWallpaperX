@@ -72,7 +72,9 @@ helper 仅产出 staged 内容与 typed receipt。receipt v2 核对 job/account/
 v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadata/<WorkshopID>.json`，内容放在 `Video|Web|Scene|Other/<WorkshopID>`。已知目录分类取有界读取的作者元数据，缺失、超预算、不可解析或未知类型归 Other。准备阶段只保存安全可定位的已有入口提示。发布后按 commit 与目录标记识别已保存的作品，解析、入口和依赖由消费者处理。已保存而不可播放的版本仍列入下载，可重开、显示文件夹、更新和移除。失败沿原 journal 回滚，旧代在关联或播放持有时沿原租约保护。首次入库时间和后台目录统计沿原链。
 
 <a id="storage-class-and-playback"></a>
-播放按实际作品类型选择引擎，原存储类包括 Other。Scene 编目与运行时共用入口正规化、缺省 `scene.json` 和按声明派生包名。编目无法读取工程元数据时，目录中的 `project.json` 与默认 Scene 入口仍可提供分类依据。已发布 Scene 的列表与点击复用编目结果，沿当前路径、marker 和 generation 获取租约，由运行时读取实际工程及 loose 或 pkg。未被 Scene 读取的 Web 依赖状态退出启动资格；Web 依赖壳与其它类型留原消费链。首扫期间仅缓存旧快照延迟播放，新发布的单条可立即请求运行时。真实读取失败保留前任。分类预算只用于轻量编目与选目录，跨目录更新和旧代回收依原事务。
+播放按实际作品类型选择引擎，原存储类包括 Other。Scene 编目与运行时共用入口正规化、缺省 `scene.json` 和按声明派生包名。编目无法读取工程元数据时，目录中的 `project.json` 与默认 Scene 入口仍可提供分类依据。已发布 Scene 的列表与点击复用编目结果，沿当前路径、marker 和 generation 获取租约，由运行时读取实际工程及 loose 或 pkg。首扫期间仅缓存旧快照延迟播放，新发布的单条可立即请求运行时。真实读取失败保留前任。分类预算只用于轻量编目与选目录，跨目录更新和旧代回收依原事务。
+
+有实际视频的作者声明 Video 优先于 Web 预设的属性及依赖推断，播放只消费该视频及具体版本树。Web 共享资料库已选的 HTML，自带有效入口即使声明了缺席宿主也可播放。无入口的 Web 壳从卡片和键盘进入原详情依赖动作，本体更新入口保留。实际消费的宿主维持原资源解析和租约。签名 Debug 实呈带缺失声明的 1103493745／3820547169 隔离变体及原壳 2675660496＋原宿主；缺宿主反例显示下载依赖。证据归 `.artifacts/workshop-direct-entries-20261204/manifest.json`。
 
 验收覆盖无元数据、超预算、未知、缺依赖或入口，以及摘要错误、路径逃逸、旧代和标记不符。签名 Debug 从「我的下载」实呈默认 loose（1439846152 的隔离副本）、自命名包（3141421197 的隔离副本）、独立原包 3653620838，以及工程超过 1 MiB 的 Other loose。损坏入口报告失败，前任窗口持续。编目门独立核对同名包目录和含 `scene.json` 的 Web 反例。证据归 `.artifacts/scene-published-entry-20261204/manifest.json`。普通播放免读下载摘要。
 

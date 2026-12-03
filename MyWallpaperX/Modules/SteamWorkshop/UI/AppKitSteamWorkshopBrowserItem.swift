@@ -79,6 +79,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         case retry
         case saving
         case stop
+        case dependencyDetails
     }
 
     enum DisplayContext {
@@ -614,8 +615,8 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         }
         if let downloadRecord,
            downloadRecord.status == .ready,
-           case .missing = downloadRecord.dependencyStatus {
-            return .setAsWallpaper
+           downloadRecord.requiredWebDependencyID != nil {
+            return .dependencyDetails
         }
         if isDownloaded {
             return .setAsWallpaper
@@ -651,6 +652,9 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         case .stop:
             controlBar.primaryState = .playing
             title = String(localized: "Stop Playback: \(itemTitle)")
+        case .dependencyDetails:
+            controlBar.primaryState = .download
+            title = String(localized: "Download Dependencies")
         }
         let failure = currentProgressSnapshot?.failureMessage ?? currentDownloadRecord?.failureMessage
             ?? resolvedUpdateFailedMessage(downloadRecord: currentDownloadRecord)
@@ -661,6 +665,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             case .setAsWallpaper, .stop: allowed = organizationPresentation.canPlay
             case .download, .retry: allowed = organizationPresentation.canDownload
             case .cancel: allowed = currentIsQueued || organizationPresentation.canCancel
+            case .dependencyDetails: allowed = onOpen != nil
             case .saving: allowed = false
             }
         } else { allowed = actionKind != .saving }
@@ -672,6 +677,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         case .cancel: primary = onCancelDownload
         case .setAsWallpaper:
             primary = organizationPresentation == nil ? onSetAsWallpaper : organizationPresentation?.onPrimary
+        case .dependencyDetails: primary = onOpen
         case .saving: primary = nil
         case .stop:
             if let organizationPresentation { primary = organizationPresentation.onPrimary }

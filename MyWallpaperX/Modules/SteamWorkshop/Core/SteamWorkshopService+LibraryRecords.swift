@@ -424,6 +424,9 @@ extension SteamWorkshopService {
         if normalizedProjectType == "web" {
             return .web
         }
+        if normalizedProjectType == "video", videoExists {
+            return .video
+        }
         if declaredEntryLooksLikeWeb {
             return .web
         }

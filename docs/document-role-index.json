@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e4d0789737fa1e095f611bce8474324cb422cf0b809a0cee4329ad2cc778fcd2",
+        "sourceSHA256": "a9e2dfd6e1af261b0444c9fa0346af2e89af444a138611e22fb0ef9a576a4326",
         "method": "document_registry --audit + document_health --check",
-        "scope": "收敛实际 Scene 入口和发布身份，记录带包与无包实机、失败和相邻反例。",
-        "limitations": "本次只复核工坊 Scene 入口和其现有文件事务。"
+        "scope": "核对三类工坊实际入口、必需的宿主关系与已发布身份。",
+        "limitations": "签名本机以真实副本和隔离变体验证，未发起 Steam 账号下载。"
       }
     },
     {

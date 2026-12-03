@@ -99,15 +99,17 @@ extension SteamWorkshopService {
     func webRuntimeCacheManifestInputs(for record: SteamWorkshopDownloadRecord,
         source: SteamWorkshopWebPropertyDefinitionSource?) -> WebRuntimeCacheManifestInputs {
         let entry = record.webEntryURL?.resolvingSymlinksInPath().standardizedFileURL
+        let hostEntry = record.webDependencyHostEntryURL?.resolvingSymlinksInPath().standardizedFileURL
+        let consumesDependency = (entry != nil && entry == hostEntry) || source.map { $0.id != record.id } == true
         return WebRuntimeCacheManifestInputs(recordID: record.id,
             language: Self.resolvedWebWallpaperLanguage(), authorLanguageKeys: WorkshopPropertyDisplayResolver.languageVersion,
             propertySource: source, ownFolderURL: record.folderURL.resolvingSymlinksInPath().standardizedFileURL,
             ownProjectURL: record.projectFileURL?.resolvingSymlinksInPath().standardizedFileURL,
-            dependencyEntryURL: record.webDependencyHostEntryURL?.resolvingSymlinksInPath().standardizedFileURL,
+            dependencyEntryURL: hostEntry,
             dependencyFolderURL: record.dependencyHostFolderURL?.resolvingSymlinksInPath().standardizedFileURL,
             candidateRoots: webResourceCandidateRoots(for: record).map { .init(source: $0.0, url: $0.1) },
             dependencyRole: (record.isDependencyBackedWeb ? "dependency:" : "own:") + String(describing: record.dependencyStatus),
-            dependencyItemID: record.dependencyItemID, entryURL: entry,
+            dependencyItemID: consumesDependency ? record.dependencyItemID : nil, entryURL: entry,
             rootURL: entry.map { effectiveWebRootURL(for: record, entryURL: $0) },
             analysisFileURL: webAnalysisCacheFileURL(for: record),
             authorSourceAvailable: !record.isDependencyBackedWeb || record.dependencyHostFolderURL == nil || source != nil)

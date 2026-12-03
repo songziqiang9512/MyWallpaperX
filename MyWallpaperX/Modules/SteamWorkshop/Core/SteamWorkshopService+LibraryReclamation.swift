@@ -1,11 +1,6 @@
 import Foundation
 
 extension SteamWorkshopService {
-    func libraryVersionLifetime(for record: SteamWorkshopDownloadRecord) throws -> PlaybackResourceLifetime? {
-        try libraryVersionLifetime(recordID: record.id,
-            consumedRoots: [record.folderURL, record.dependencyHostFolderURL].compactMap { $0 })
-    }
-
     func libraryVersionLifetime(recordID: String, consumedRoots: [URL]) throws -> PlaybackResourceLifetime? {
         guard !removingDownloadIDs.contains(recordID) else {
             throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "This wallpaper is being deleted and can't start playing."))

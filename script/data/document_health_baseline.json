@@ -17,8 +17,8 @@
       "bytes": 33686
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
-      "lines": 94,
-      "bytes": 21841
+      "lines": 96,
+      "bytes": 22328
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 10762
+      "bytes": 10735
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -745,15 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "b0c9f52f39b7a1c82667c2cb4726454da28cd15611aa6f7ca23bba2f080a8f30",
-      "after": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
-      "owner": "Published Scene playback entry",
-      "reason": "收敛实际 Scene 入口和发布身份，记录带包与无包实机、失败和相邻反例。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "1b10696690a6c06011f78c934880324f75f89b0410cdb746a9914b15b580ba2a",
       "after": "b72e15ba92005a9d4e26fafc96c8caaf385932f5ba5224cac284ca948d1074f8",
@@ -778,6 +769,15 @@
       "decision": "docs/development/wallpaper-quality-work-card.md#quality-product-probe-isolation",
       "owner": "wallpaper-quality",
       "reason": "记录本轮签名隔离设计和双原作实证，更新旧交接结果。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
+      "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
+      "owner": "Workshop direct playback entries",
+      "reason": "补齐由实际文件决定 Web、Video 入口和所租版本的边界及独立正反实机。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
     }
   ]
 }

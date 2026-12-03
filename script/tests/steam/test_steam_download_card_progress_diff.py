@@ -52,6 +52,7 @@ SOURCES = [
     CORE / "SteamWorkshopPreviewImageSupport.swift",
     CORE / "SteamWorkshopPreviewRequestCoordinator.swift",
     CORE / "SteamWorkshopModels.swift",
+    ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopDownloadRecord+Web.swift",
     CORE / "SteamWorkshopDownloadProgress.swift",
     CORE / "SteamWorkshopDownloadThumbnailPipeline.swift",
     SHARED_UI / "UIInteractionAnimation.swift",

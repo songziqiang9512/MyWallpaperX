@@ -74,7 +74,7 @@ extension SteamWorkshopService {
                         launchable = video != nil
                         localURL = video ?? record.exportedVideoURL ?? record.sourceVideoURL ?? record.folderURL
                     case .web:
-                        launchable = record.isWebPlayableOrLaunchable && webLaunchEntryIsValid(for: record)
+                        launchable = webLaunchEntryIsValid(for: record)
                     case .scene:
                         launchable = true
                     case .unknown: break
