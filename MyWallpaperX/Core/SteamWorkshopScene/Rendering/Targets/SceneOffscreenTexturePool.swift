@@ -206,6 +206,15 @@ final class SceneOffscreenTexturePool {
             commandBuffer: commandBuffer, textureFactory: nil)?.values.first
     }
 
+    func colorTargetCharges(width: Int, height: Int) -> (pool: Int, device: Int)? {
+        guard let pooled = byteCost(width: width, height: height) else { return nil }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixelFormat,
+            width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.shaderRead, .renderTarget]
+        return (pooled, device.heapTextureSizeAndAlign(descriptor: descriptor).size)
+    }
+
     func reserveTerminalInput(
         layerID: Int, slot: Int, width: Int, height: Int,
         commandBuffer: MTLCommandBuffer

@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "080a376f613fa49141e9a7463bdd5aa58601f767bbce53f49ee81b049ffd2515",
+        "sourceSHA256": "e216a4a899066d525b3fe90299a416d3fba86acf17d99d43ae92e8fc64586d9a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位原作者终端 Program、原票据、局部采样及逐屏回执的源码。",
-        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
+        "scope": "定位原效果局部终端、HDR 终端和颜色类资源 owner。",
+        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9fbb1cbe7dff0be1b3a24f1fec4cf48fb6c5296421f93fa1dde37f79f99f5352",
+        "sourceSHA256": "7405cd166f4af6e82cddde4ac8886a326d3d7286d634629617bf4c8d28240100",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原生根段和独立局部作者采样的生效、并存和回显。",
-        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
+        "scope": "将独立作者局部 MSAA 的回显职责同步至选项表。",
+        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fc619bdb23192dfeaaee03f3e3c91d3f729c45202f4e85ac05e4f78f57494182",
+        "sourceSHA256": "187178f9741db0b34dc0975becdd76446208d4cf3884baf416a1726e44f74e6f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对实际选中变体、局部解析、原必需资源优先和像素预算。",
-        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
+        "scope": "核对无拷贝清屏 HDR 的实际 drawable、源容量和已知竞争路径。",
+        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "23f825b65e621d5fe9d7766c8d94d3e27c5f59a5f6735b7c09e52d545afed56c",
+        "sourceSHA256": "797b498dae9741f36b01bd2115843ee7021f8f02065aa4fe4b54cc9963b8c9ae",
         "method": "document_registry --audit + document_health --check",
-        "scope": "两部独立原作的合并签名版画面、完成帧、实呈与采样资源。",
-        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
+        "scope": "核对两部原作阶段、画面、同提交反射、实呈与原池驻留。",
+        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4a5312ca75395584888e3729f41febba75b70348c5532fb9a1994a11b1637dcb",
+        "sourceSHA256": "d7b9d7e8335356e160640f815fb16de670f61a0b8a189ecf13fb6c91721c5893",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原合成、终端票据、资源优先顺序与完成回执。",
-        "limitations": "签名 M4 单屏短窗、原作 SDR；未核官版像素、60 FPS 长窗或 AppKit 手动改档。"
+        "scope": "核对终端颜色附件与原反射快照顺序、提前源预约的预算。",
+        "limitations": "签名 M4 单屏短窗；实际原生浮点与原作 SDR 导出，未核官版像素和活动 EDR 物理输出。"
       }
     },
     {

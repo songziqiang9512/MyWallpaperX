@@ -81,15 +81,12 @@ final class SceneDisplayMappingPostProcess {
         attachmentPipeline = preparedAttachment
     }
 
-    /// Freeze after graph admission and before optional capacity. Any upstream
-    /// terminal-budget coupling keeps its original input and resource order.
-    /// Reflection demand is lazy so unsupported/coupled frames keep short cuts.
+    /// Freeze before optional capacity. A sampled terminal still protects
+    /// the original budget priority when a shadow precedes color leases.
     func input(for target: MTLTexture, clearEnabled: Bool,
-               hasPersistentSceneColor: Bool, hasShadowReceiver: Bool,
-               hasSourceMaterials: Bool, requiresReflection: () -> Bool) -> Input {
+               hasPersistentSceneColor: Bool, hasCompetingColorLeases: @autoclosure () -> Bool) -> Input {
         guard attachmentPipeline != nil, acceptsAttachment(target), clearEnabled,
-              !hasPersistentSceneColor, !hasShadowReceiver, !hasSourceMaterials,
-              !requiresReflection() else { return .textureSource }
+              !hasPersistentSceneColor, !hasCompetingColorLeases() else { return .textureSource }
         return .colorAttachment
     }
 

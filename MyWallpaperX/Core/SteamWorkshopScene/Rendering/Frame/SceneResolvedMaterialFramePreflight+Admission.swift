@@ -31,38 +31,6 @@ extension SceneMetalRenderer {
                     && !cameraFrame.resolvesPerspective(for: layer))) ? mainSource : nil
     }
 
-    func resolvedMaterialUtilitySourceCuts(
-        orderedLayers: [SceneRenderDescriptor.Layer], availableExecutionLayerIDs: Set<Int>,
-        visibleLayerIDs: Set<Int>, layersByID: [Int: SceneRenderDescriptor.Layer],
-        utilityExecution: SceneUtilityLayerRuntimePlanner.Execution
-    ) -> (points: [Int: Int], previousEligible: Set<Int>, enclosed: Set<Int>) {
-        var points: [Int: Int] = [:]
-        var previousEligible = Set<Int>()
-        for layer in orderedLayers {
-            guard let utility = layer.utilityLayer else { continue }
-            if utility.copyBackground || utility.kind == .fullscreen
-                || availableExecutionLayerIDs.contains(layer.id)
-                || dependencyRuntime.requiresGraphOutputCapture(for: layer.id) {
-                points[layer.id] = layer.id
-            }
-        }
-        for plans in utilityExecution.plansByTriggerLayerID.values {
-            for plan in plans where availableExecutionLayerIDs.contains(plan.layerID) {
-                points[plan.layerID] = plan.triggerLayerID
-                if plan.kind == .composition,
-                   dependencyRuntime.requiresGraphOutputCapture(for: plan.layerID),
-                   !visibleLayerIDs.contains(plan.layerID),
-                   let layer = layersByID[plan.layerID],
-                   layer.parentID == nil, layer.childLayerIDs.isEmpty,
-                   layer.utilityLayer?.framebufferSource == nil {
-                    previousEligible.insert(plan.layerID)
-                }
-            }
-        }
-        return (points, previousEligible, previousEligible.isEmpty ? []
-            : Set(utilityExecution.memberRootsByLayerID.keys))
-    }
-
     func admitResolvedMaterialFrameTargets(
         imageTextures: SceneBaseImageTextureSnapshot,
         observesTextureUse: Bool = false,

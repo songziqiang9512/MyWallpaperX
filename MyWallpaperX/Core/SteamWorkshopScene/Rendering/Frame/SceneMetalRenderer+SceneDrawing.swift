@@ -629,9 +629,10 @@ extension SceneMetalRenderer {
         let hasSourceMaterials = runtime?.sourceMaterials.isEmpty == false
         displayMappingInput = displayMappingPostProcess?.input(for: drawable.texture,
             clearEnabled: frameDescriptor.camera.clearEnabled,
-            hasPersistentSceneColor: sceneColor != nil, hasShadowReceiver: hasShadowReceiver,
-            hasSourceMaterials: hasSourceMaterials,
-            requiresReflection: requiresLiveImageReflection) ?? .textureSource
+            hasPersistentSceneColor: sceneColor != nil,
+            hasCompetingColorLeases: shadowCandidates != nil && (hasReadyReflectiveModel
+                || (allowsSceneReflection ? reflectionConsumers().hasConsumers : reflectionConsumers().material)
+                || runtime.map { hasSourceMaterials && !demandedSourceMaterials(in: $0).isEmpty } == true)) ?? .textureSource
         let terminalExtent: (width: Int, height: Int)? = sceneColor == nil && displayMappingPostProcess != nil
             && displayMappingInput == .textureSource ? (drawable.texture.width, drawable.texture.height) : nil
         // The late named-shadow owner prepares its own ordered depth set.
@@ -759,6 +760,10 @@ extension SceneMetalRenderer {
                 consumers: demanded, registry: textureRegistry, pool: offscreenTexturePool,
                 mainPass: mainPass, commandBuffer: commandBuffer,
                 prepareOptionalEnvironment: defersEnvironment ? prepareEnvironment : nil,
+                earlySourceByteAllowance: displayMappingInput == .colorAttachment && preparesReflection
+                    && !clearsAuthoredEnvironment ? removableDisplayScratchBytes(pool: offscreenTexturePool,
+                        target: mainTarget, composition: optionalScratch, rootRaster: rootMultisample,
+                        knownLateCapture: utilityExecution.hasProjectColorCapture(visibleLayerIDs: frameVisibleLayerIDs)) : nil,
                 sourceDrawColor4: { id in
                     guard let layer = frameLayersByID[id] else { return nil }
                     let values = frameContext.dynamicValues
@@ -892,11 +897,11 @@ extension SceneMetalRenderer {
                 terminalCapacity: {
                     guard prepareTerminalCapacity(sceneColor: sceneColor, target: drawable.texture,
                         dynamicValues: frameContext.dynamicValues) else { return false }
-                    if sceneColor == nil, displayMappingPostProcess != nil {
+                    if let terminalExtent {
                         // Only capacity/pin here. The coordinator's one-shot
                         // display reservation still belongs to terminal encode.
                         guard let targets = pool.reserveCompositionTargets(
-                            dimensions: [(drawable.texture.width, drawable.texture.height)],
+                            dimensions: [terminalExtent],
                             commandBuffer: commandBuffer) else { return false }
                         targets.forEach { mainPass.retainCompositionPin($0.pin) }
                     }
@@ -927,9 +932,7 @@ extension SceneMetalRenderer {
            !particleBatches.contains(where: { $0.draw.renderState.depthWriteEnabled }) {
             prepareLocalTerminalRaster(on: mainPass, pool: pool, pipeline: imagePipeline,
                 commandBuffer: commandBuffer) {
-                guard !utilityExecution.plansByTriggerLayerID.values.contains(where: { plans in
-                    plans.contains { $0.disposition == .projectColorBlend && frameVisibleLayerIDs.contains($0.layerID) }
-                }) else { return false }
+                guard !utilityExecution.hasProjectColorCapture(visibleLayerIDs: frameVisibleLayerIDs) else { return false }
                 if optionalScratch == nil {
                     guard let required = reserveCompositionScratch(pool: pool, imageTextures: imageTextures,
                         frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
