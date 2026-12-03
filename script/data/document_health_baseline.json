@@ -6,7 +6,7 @@
   "bodies": {
     "docs/architecture/appkit-migration.md": {
       "lines": 229,
-      "bytes": 29864
+      "bytes": 30022
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
@@ -73,8 +73,8 @@
       "bytes": 23241
     },
     "docs/development/product-refinement-plan.md": {
-      "lines": 57,
-      "bytes": 13082
+      "lines": 61,
+      "bytes": 14281
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -718,24 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "2597e7d0416fa484a110271e96ef7d584e05192ed3dcce66c03246b0e44eeaba",
-      "after": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
-      "owner": "AppKit 图库",
-      "reason": "纳入主仓的在线范围选择、查询作用域和原生工具栏职责。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/product-refinement-plan.md",
-      "before": "2551edd67b3b01517ae9bfe9d918629d0c2ebcf4050c004614bd88f9e4a29ad3",
-      "after": "6275f80e059b03416d5ce60a14f6fc54179cc914fdf913718e99c3b6569c1c53",
-      "owner": "AppKit 图库",
-      "reason": "纳入两个在线图片来源的范围选择设计和实窗证据。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "da3ce84aaf913e5c1783f83796eb7818e986b0e0b484e20707b31b9a8e4e630a",
       "after": "df0ac22d8aec349882f2bbf544cbe77bd500705991e32fe95c7e755197e70017",
@@ -778,6 +760,24 @@
       "owner": "Scene 普通泛光",
       "reason": "核查普通泛光按实际源的共同贡献判定。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-normalized-ceiling"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
+      "after": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
+      "owner": "AppKit 在线图库",
+      "reason": "同步主仓 95c9ef6be 的 Steam Workshop 与 Pixabay 范围选择文档。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "6275f80e059b03416d5ce60a14f6fc54179cc914fdf913718e99c3b6569c1c53",
+      "after": "648f42a8c30b3641f487aee16f2c8048b84ce8c8f287f5f40b87b4b44a66c1fc",
+      "owner": "AppKit 在线图库",
+      "reason": "同步主仓 95c9ef6be 的 Steam Workshop 与 Pixabay 范围选择文档。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     }
   ]
 }
