@@ -74,7 +74,7 @@ extension SteamWorkshopService {
     }
 
     func canRequestDownload(id: String) -> Bool {
-        !isQueuedDownloadRequest(id: id)
+        downloadProgressStore.snapshot(for: id)?.phase != .saving && !isQueuedDownloadRequest(id: id)
     }
 
     func isValidWorkshopItemID(_ itemID: String) -> Bool {
@@ -364,26 +364,31 @@ extension SteamWorkshopService {
                 }
                 // No suspension between the final identity check and the metadata rename.
                 try checkCurrent()
-                try self.publishDownloadedVersion(request, commit: commit, libraryRoot: library)
-                request.libraryRestoration?()
-                // The metadata rename is authoritative even if writing the job completion fails.
+                let published = try self.publishDownloadedVersion(request, commit: commit, libraryRoot: library)
+                let publishedGeneration = self.installedLibraryScanGeneration
+                // Seal the committed job before the background projection can yield to sign-out or deletion.
                 let recorded = self.downloadJobStore.apply(.completed, toID: job.id) != nil
-                self.removeTransientRecord(id: request.id)
-                self.reloadInstalledItems()
-                self.downloadProgressStore.clear(itemID: request.id, jobKey: key)
-                // 自然完成不会经过 catch：清掉可能残留的暂停标记（正常暂停流程
-                // 会保留标记等待恢复），防止该 item 重新入队后被自动出队永久跳过。
-                self.pausedDownloadItemIDs.remove(request.id)
-                self.statusMessage = recorded ? String(localized: "Finished downloading \(job.title)")
-                    : String(localized: "The content was added to the library, but the task record couldn’t be saved; it will be reconciled at the next launch.")
-                if recorded, commit.contentType == "scene" {
-                    // 下载完成即预热 daemon（契约 responsiveness §5 的低优先
-                    // 预热投影）；App 装配层观察后调 warmSession，best-effort。
-                    NotificationCenter.default.post(
-                        name: .steamWorkshopSceneDownloadCompleted,
-                        object: nil
-                    )
-                }
+                request.libraryRestoration?()
+                let installed = await self.preparePublishedDownloadRecord(published, verifiedBytes: Int64(receipt.verifiedBytes))
+                // A cancelled transfer can still own an already-published local version.
+                await Task { @MainActor [self] in
+                    defer { self.downloadProgressStore.clear(itemID: request.id, jobKey: key) }
+                    guard self.steamDownloadLibraryRootURL == library else { return }
+                    let stillPublished = !self.removingDownloadIDs.contains(request.id)
+                        && (self.installedLibraryScanGeneration == publishedGeneration
+                            || (try? self.loadManagedDownloadSnapshots(requireComplete: false, matchingItemID: request.id)[request.id]?.commit) == published.commit)
+                    if let installed, stillPublished { self.upsertInstalledDownloadRecord(installed) }
+                    DispatchQueue.main.async { [weak self] in self?.reloadInstalledItems() }
+                    guard self.activeDownloadJobKeysByItemID[request.id] == key else { return }
+                    self.removeTransientRecord(id: request.id)
+                    guard stillPublished, self.steamServiceClient.accountEpoch == epoch else { return }
+                    self.pausedDownloadItemIDs.remove(request.id)
+                    self.statusMessage = recorded ? String(localized: "Finished downloading \(job.title)")
+                        : String(localized: "The content was added to the library, but the task record couldn’t be saved; it will be reconciled at the next launch.")
+                    if recorded, commit.contentType == "scene" {
+                        NotificationCenter.default.post(name: .steamWorkshopSceneDownloadCompleted, object: nil)
+                    }
+                }.value
                 // Publish UI while the account/attempt check is still current.
                 // Cleanup can suspend; it must not project an old account afterwards.
                 if recorded { await self.cleanupTerminalDownload(job.id) }

@@ -446,12 +446,16 @@ final class SteamWorkshopService: ObservableObject {
                   managedSnapshots: [itemID: snapshot]) else {
             return nil
         }
-        if let index = downloads.firstIndex(where: { $0.id.utf8.elementsEqual(itemID.utf8) }) {
+        upsertInstalledDownloadRecord(record)
+        return record
+    }
+
+    func upsertInstalledDownloadRecord(_ record: SteamWorkshopDownloadRecord) {
+        if let index = downloads.firstIndex(where: { $0.id.utf8.elementsEqual(record.id.utf8) }) {
             if downloads[index] != record { downloads[index] = record }
         } else {
             downloads = (downloads + [record]).sorted { $0.updatedAt > $1.updatedAt }
         }
-        return record
     }
 
     /// 完整整库扫描补跑开关：init 已不再同步扫描，装配层在主窗口激活让出

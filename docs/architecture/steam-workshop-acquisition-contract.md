@@ -75,6 +75,9 @@ v3 继续经原 journal 和 generation 原子发布 `.mywallpaperx-steam-metadat
 
 任务沿 `running → staged → committing → completed` 持久化推进，receipt/commit 先落盘再推进。失败、取消、空间不足或重复 terminal 不破坏旧 ready；成功后的 staging 清理失败不回滚已发布 ready，未释放清理责任保留并有界重试。
 
+<a id="published-download-feedback"></a>
+原子发布返回本次已写入的代际与元数据，并在同一同步段推进持久任务完成。保存期间沿现进度 owner 回显。后台用原记录构造器投影新发布项，显示容量取 receipt 的有效载荷加当前标记字节数；声明依赖定向读中央索引，遗留依赖仍用原目录回退。交还同一资料库的 ready 记录后清理当次进度。期间触发外部刷新时只检查本项的已发布代际，账号切换仅影响账号专属反馈。全库扫描随后处理外部变化、依赖回填和持久快照，并恢复失败或失效的单项投影。下载执行门在整库扫描开始前断言进度清除时已出现 ready，覆盖 Scene、Web、Video、无入口内容、重下与账号切换。资料库门核对 Other 的依赖，AppKit 门核对保存中的重试卡片连续显示。实际 Steam 网络和复制时长另行测量。
+
 v2 仍是当前准备事务与退休 generation 的身份格式，不是可随意删除的旧缓存；v1/v2 ready 迁移和目录复制链已退出。普通目录仍沿当前中央 metadata/无 commit 发现链读取，不因缺少 managed marker 排除正常内容。保留命名空间即使 marker 损坏也从 legacy discovery 排除，避免第二 ready。旧 generation 先改名为同类型隐藏退役目录，再交既有回收器，不在主线程递归清理。
 
 播放/导入消费持有具体 storage identity 的租约，依赖 Web 同时保壳与宿主；新 ready 不能代替旧消费者的身份。删除先阻止该项目的新播放/入库并取消精确作业，Scene 消费等当次 daemon generations 的真实退出后释放，再按身份发布 tombstone/删除；后继进程不能拖住旧代际回调。普通回收要求完整可读索引、超过 24 小时、未在 ready/未决事务/播放与视频库引用保留集，并经原 lease registry 预约及目录身份/marker 复核。未知、损坏或替换目录不被收养；同代际 tombstone 不得被崩溃恢复复活。入口为 [LibraryReclamation](../../MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryReclamation.swift)。

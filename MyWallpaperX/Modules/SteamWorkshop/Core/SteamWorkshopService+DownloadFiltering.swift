@@ -50,11 +50,14 @@ extension SteamWorkshopService {
     ///   「仅移除意图、不删文件」语义）。
     func downloadsWithFailedIntents(from records: [SteamWorkshopDownloadRecord]) -> [SteamWorkshopDownloadRecord] {
         // Published/legacy source rows have no provenance tag and are account
-        // independent. Keep current admitted transient snapshots (metadata and
-        // progress included); only their original JobStore can revoke them.
+        // independent. A committed job retains its transient card until its saving
+        // snapshot hands off to the installed record.
         let account = currentSteamDownloadAccount
         let admittedItemIDs = Set(downloadJobStore.jobs.lazy.filter {
-            $0.accountSteamId == account && $0.state != .cancelled && $0.state != .completed
+            guard $0.accountSteamId == account, $0.state != .cancelled else { return false }
+            if $0.state != .completed { return true }
+            let progress = self.downloadProgressStore.snapshot(for: $0.workshopItemId)
+            return progress?.jobKey == "\($0.id)-\($0.attempt)" && progress?.phase == .saving
         }.map(\.workshopItemId))
         let sourceRecords = records.filter {
             guard let intentAccount = $0.intentAccountSteamID else { return true }

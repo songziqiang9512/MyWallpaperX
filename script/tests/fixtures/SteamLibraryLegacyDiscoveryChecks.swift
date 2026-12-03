@@ -64,6 +64,12 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         let managedCommit = SteamWorkshopLibraryCommit(version: 3, workshopId: managedID, jobId: "owned-job",
             attempt: 1, directoryName: managedID, manifestId: "77", contentDigest: String(repeating: "a", count: 64),
             contentType: "web", entryPath: "index.html", committedAt: fixedDate, generation: generation)
+        let otherID = "99012"
+        let otherPath = "Other/\(otherID)"
+        let otherRoot = library.appendingPathComponent(otherPath, isDirectory: true)
+        let otherCommit = SteamWorkshopLibraryCommit(version: 3, workshopId: otherID, jobId: "other-job",
+            attempt: 1, directoryName: otherID, manifestId: "22", contentDigest: String(repeating: "b", count: 64),
+            contentType: "unknown", entryPath: nil, committedAt: fixedDate, generation: generation)
         func snapshot(_ id: String, folder: URL, source: String? = nil, exported: URL? = nil,
                       commit: SteamWorkshopLibraryCommit? = nil) -> SteamWorkshopDownloadMetadataSnapshot {
             SteamWorkshopDownloadMetadataSnapshot(fetchedAt: fixedDate, item: item(id), sourceVideoRelativePath: source,
@@ -150,6 +156,11 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
                     JSONSerialization.data(withJSONObject: ["type": "web", "file": "index.html"]))
             try text("library/Web/\(managedID)/index.html", "<html>managed source</html>")
             try put("library/Web/\(managedID)/" + SteamWorkshopLibraryTransaction.ownershipMarkerName, JSONEncoder().encode(managedCommit))
+            try text("library/\(otherPath)/index.html", "<html>published host without a declaration</html>")
+            try put("library/\(otherPath)/" + SteamWorkshopLibraryTransaction.ownershipMarkerName, JSONEncoder().encode(otherCommit))
+            try SteamWorkshopLibraryTransaction.publish(metadata: JSONEncoder().encode(snapshot(otherID, folder: otherRoot,
+                commit: otherCommit)), itemID: otherID, libraryRoot: library)
+            try json("library/Web/other-host-shell/project.json", ["type": "web", "dependency": otherID])
             try put("library/Web/sidecar-only/.mywallpaperx-steam-metadata.json",
                     JSONEncoder().encode(snapshot("sidecar-only", folder: directory(hostID))))
             try json("library/Web/escape-web/project.json", ["type": "web", "file": "escape.html"])
@@ -415,6 +426,12 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         checks["managedDependencyKeepsCommitAndNoAliasRules"] = samePath(managedShell?.dependencyHostFolderURL, managedRoot)
             && samePath(managedShell?.entryHTMLURL, managedRoot.appendingPathComponent("index.html"))
             && [removedShell, uncommittedShell].allSatisfy { $0?.entryHTMLURL == nil && $0?.dependencyHostFolderURL == nil }
+        let otherShell = directory("other-host-shell")
+        let targeted = SteamWorkshopService.scanBuildInstalledRecord(from: snapshot("other-host-shell", folder: otherShell),
+            legacyDirectory: otherShell, fallbackProject: nil, fallbackIdentifier: "other-host-shell",
+            managedSnapshots: nil, context: context)
+        checks["singlePublishedItemFindsManagedDependencyOutsideTypeRoots"] = targeted?.dependencyStatus == .available(itemID: otherID)
+            && samePath(targeted?.entryHTMLURL, otherRoot.appendingPathComponent("index.html"))
         let ghostHost = try build("ghost-host-shell"), selfHost = try build("self-shell")
         checks["ghostAndSelfDependencyDoNotInventHosts"] = [ghostHost, selfHost].allSatisfy {
             $0?.status == .ready && $0?.entryHTMLURL == nil && $0?.dependencyHostFolderURL == nil

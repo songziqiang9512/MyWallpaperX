@@ -287,7 +287,7 @@ extension SteamWorkshopService {
     }
 
     func publishDownloadedVersion(_ request: SteamWorkshopPendingDownloadRequest,
-        commit prepared: SteamWorkshopLibraryCommit, libraryRoot: URL) throws {
+        commit prepared: SteamWorkshopLibraryCommit, libraryRoot: URL) throws -> SteamWorkshopDownloadMetadataSnapshot {
         guard !removingDownloadIDs.contains(request.id) else {
             throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "This wallpaper is being deleted; importing has stopped."))
         }
@@ -366,6 +366,20 @@ extension SteamWorkshopService {
             }
             throw error
         }
+        return snapshot
+    }
+
+    func preparePublishedDownloadRecord(_ snapshot: SteamWorkshopDownloadMetadataSnapshot,
+                                        verifiedBytes: Int64) async -> SteamWorkshopDownloadRecord? {
+        let context = installedLibraryScanContext()
+        return await Task.detached(priority: .utility) {
+            let directoryBytes = snapshot.legacyFolderURL.flatMap {
+                Self.localFileSizeBytes(at: $0.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
+            }.map { verifiedBytes + $0 }
+            return Self.scanBuildInstalledRecord(from: snapshot, legacyDirectory: snapshot.legacyFolderURL,
+                fallbackProject: nil, fallbackIdentifier: snapshot.item.id,
+                managedSnapshots: nil, context: context, knownDirectoryBytes: directoryBytes)
+        }.value
     }
 
     /// Single current pointer lives in the existing metadata index. Managed version directories are
@@ -386,7 +400,12 @@ extension SteamWorkshopService {
         includeLegacy: Bool = false,
         libraryRoot: URL? = nil
     ) throws -> [String: SteamWorkshopDownloadMetadataSnapshot] {
-        let libraryRoot = libraryRoot ?? steamDownloadLibraryRootURL
+        try Self.scanManagedDownloadSnapshots(requireComplete: requireComplete, matchingItemID: matchingItemID,
+            includeLegacy: includeLegacy, libraryRoot: libraryRoot ?? steamDownloadLibraryRootURL)
+    }
+
+    nonisolated static func scanManagedDownloadSnapshots(requireComplete: Bool, matchingItemID: String?,
+        includeLegacy: Bool = false, libraryRoot: URL) throws -> [String: SteamWorkshopDownloadMetadataSnapshot] {
         let entries = try SteamWorkshopLibraryTransaction.publishedMetadata(
             libraryRoot: libraryRoot,
             requireComplete: requireComplete,

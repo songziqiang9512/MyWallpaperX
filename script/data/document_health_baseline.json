@@ -17,8 +17,8 @@
       "bytes": 31382
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
-      "lines": 88,
-      "bytes": 19722
+      "lines": 91,
+      "bytes": 20663
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 12875
+      "bytes": 12477
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -736,15 +736,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "63c3e7d97d551ab3e899d91cdc6a79ece66e93073ef769a5ecc2ac76d8369d0f",
-      "after": "4d84a081e0d7bfc90f1678f624e8b2290d05930f7d14585f8e62ba474c636025",
-      "owner": "Steam Workshop Scene launch",
-      "reason": "记录目录分类与播放边界及真实发布代际的首帧验收。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
       "before": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
       "after": "fb08894af43bb0d9475fd6abf8a9c21db61f74f89e2b975b809e81b36d29a245",
@@ -769,6 +760,15 @@
       "owner": "Scene startup qualification",
       "reason": "以同样作者原包的签名优化构建记录实际首屏和分段准备，移出未复现的长等待。",
       "decision": "docs/scene/capabilities/runtime-evidence-current.md#scene-3453144799-optimized-start"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "4d84a081e0d7bfc90f1678f624e8b2290d05930f7d14585f8e62ba474c636025",
+      "after": "08bd085fad635a3109999881ffe80baf946a5d55c73d1dd5411115c3276b575f",
+      "owner": "Steam Workshop download publication",
+      "reason": "记录单作品复用发布指针和原记录构造器、保存回显到已下载的接力语义，并收回计划中的旧状态说明。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#published-download-feedback"
     }
   ]
 }
