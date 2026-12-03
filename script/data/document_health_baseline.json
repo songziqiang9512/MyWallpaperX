@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11624
+      "bytes": 11709
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -719,11 +719,11 @@
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-      "after": "fb08894af43bb0d9475fd6abf8a9c21db61f74f89e2b975b809e81b36d29a245",
-      "owner": "Product refinements",
+      "before": "418d53d4172cb5491009162c9a1e75b6aa47d9521e86325c423a14cd5df903ba",
+      "after": "e7f240b9c2504263078a4d56f8972c6ceb11917e302ed20e2efc99604b8f3f34",
+      "owner": "Library window retention baseline",
       "decision": "docs/development/product-refinement-plan.md",
-      "reason": "逐项记录用户 20 项设计并将其已报告的 Scene 画面和交互缺口接入原队列。"
+      "reason": "记录活动 Scene 下主进程关窗物理占用和缓存归因入口。"
     },
     {
       "section": "bodies",
