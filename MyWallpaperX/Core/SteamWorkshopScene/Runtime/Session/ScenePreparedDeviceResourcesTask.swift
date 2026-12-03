@@ -182,7 +182,8 @@ final class ScenePreparedDeviceResourcesTask {
                     imageLayerPipeline: imageLayerPipeline,
                     spriteTextureLoader: spriteTextureLoader,
                     baseImages: baseImages,
-                    staticModels: staticModels
+                    staticModels: staticModels,
+                    particleColorMipSelection: ordinaryColorMipLongEdge.map(SceneOrdinaryImageMipSelection.maximumLongEdge)
                 )
             }
             condition.lock()

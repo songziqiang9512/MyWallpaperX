@@ -207,13 +207,15 @@ enum SceneParticleChildTemplateSupport {
         textureLoader: SceneTextureLoader,
         builtInTextureRegistry: SceneParticleBuiltInTextureRegistry,
         device: MTLDevice,
-        usesWholeImage: Bool
+        usesWholeImage: Bool,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil
     ) throws -> (
         texture: MTLTexture,
         animation: SceneSpriteAnimation?,
         sampling: SceneParticleTextureSampling,
         uvScale: SIMD2<Float>,
-        staticAspect: Float
+        staticAspect: Float,
+        ordinaryTextureUse: SceneTextureUse.Binding?
     )? {
         switch source {
         case let .file(input):
@@ -234,6 +236,7 @@ enum SceneParticleChildTemplateSupport {
             }
             var uvScale = SIMD2<Float>(repeating: 1)
             var staticAspect: Float = 1
+            var ordinaryTextureUse: SceneTextureUse.Binding?
             let texture: MTLTexture
             // Preserve the existing first-frame fallback for an unplayable
             // atlas. Static files use the loader's validated output geometry:
@@ -243,7 +246,8 @@ enum SceneParticleChildTemplateSupport {
                 let outcome: SceneTextureCandidateLoadOutcome
                 if let prepared {
                     outcome = try textureLoader.loadCandidate(
-                        from: prepared, purpose: .straightAlbedo, device: device
+                        from: prepared, purpose: .straightAlbedo, device: device,
+                        mipSelection: colorMipSelection
                     )
                 } else {
                     outcome = try textureLoader.loadCandidate(
@@ -253,6 +257,7 @@ enum SceneParticleChildTemplateSupport {
                 if case let .failed(failure) = outcome { try failure.rethrowResourceReadFailure() }
                 guard case let .loaded(candidate) = outcome else { return nil }
                 texture = candidate.texture
+                ordinaryTextureUse = candidate.ordinaryTextureUse
                 uvScale = SIMD2(
                     Float(candidate.mappedSize.width / candidate.physicalSize.width),
                     Float(candidate.mappedSize.height / candidate.physicalSize.height)
@@ -279,12 +284,12 @@ enum SceneParticleChildTemplateSupport {
                 colorTexture, animation,
                 container.map { SceneParticleTextureSampling(texFlags: $0.flags) }
                     ?? .directImageFallback,
-                uvScale, staticAspect
+                uvScale, staticAspect, ordinaryTextureUse
             )
         case let .builtIn(key):
             guard let texture = builtInTextureRegistry.texture(for: key) else { return nil }
             return (texture, nil, .directImageFallback, SIMD2(repeating: 1),
-                    Float(texture.width) / Float(texture.height))
+                    Float(texture.width) / Float(texture.height), nil)
         }
     }
 }

@@ -7,6 +7,7 @@ struct ScenePreparedDeviceResources {
     let spriteTextureLoader: SceneMultiImageSpriteTextureLoader
     let baseImages: ScenePreparedBaseImageResources
     let staticModels: ScenePreparedStaticModelResources
+    let particleColorMipSelection: SceneOrdinaryImageMipSelection?
 
     var device: MTLDevice { pipelineRepository.device }
 }

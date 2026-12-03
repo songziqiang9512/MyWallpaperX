@@ -7,6 +7,8 @@ final class SceneParticlePlaybackState {
 
     let lifecycleIdentity = UUID()
     var pipelineVariants: SceneParticlePipelineVariant.Preparation { runtime.pipelineVariants }
+    var hasPreparedOrdinaryColor: Bool { runtime.hasPreparedOrdinaryColor }
+    var hasPreparedReducedColor: Bool { runtime.hasPreparedReducedColor }
     private let runtime: SceneParticleRuntime
     private let hasTurbulence: Bool
     private var retainedLayerIDs: Set<Int>
@@ -41,6 +43,7 @@ final class SceneParticlePlaybackState {
         device: MTLDevice,
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
         initialDynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
         initialPlayback: [Int: SceneParticlePlaybackSnapshot] = [:],
@@ -60,6 +63,7 @@ final class SceneParticlePlaybackState {
             device: device,
             textureLoader: textureLoader,
             layerImage: layerImage,
+            colorMipSelection: colorMipSelection,
             staticWorldSpaceFrames: descriptor.staticParticleWorldSpaceFrames,
             preparedParticleVisibilityLayerIDs:
                 preparedParticleVisibilityLayerIDs,

@@ -90,6 +90,7 @@ struct SceneDesktopWallpaperLaunchContext {
             materialAssets: materialAssetCatalog,
             firstMaterialRuntime: preparedFirstSurfaceRuntime.take(),
             terminalSamples: rasterSamples.device,
+            particleColorMipSelection: preparedDeviceResources.particleColorMipSelection,
             capturesExecutionObservations: capturesExecutionObservations
         )
     }
@@ -111,6 +112,7 @@ struct SceneSurfacePreparationInput {
     let materialAssets: SceneMaterialAssetTextureCatalog
     let firstMaterialRuntime: SceneResolvedMaterialRuntimeBridge?
     let terminalSamples: Int
+    let particleColorMipSelection: SceneOrdinaryImageMipSelection?
     let capturesExecutionObservations: Bool
 
     func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?)
@@ -128,6 +130,7 @@ struct SceneSurfacePreparationInput {
                     descriptor: particleDescriptor, preparedAssets: particleAssets,
                     device: device, textureLoader: baseImages.textureLoader,
                     layerImage: layerImage,
+                    colorMipSelection: particleColorMipSelection,
                     preparedParticleVisibilityLayerIDs: visibilityLayerIDs,
                     initialDynamicValues: dynamicValues, initialPlayback: topology.particlePlayback,
                     initialAudioInput: audioInput,

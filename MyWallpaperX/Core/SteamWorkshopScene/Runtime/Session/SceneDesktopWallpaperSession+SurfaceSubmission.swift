@@ -116,10 +116,10 @@ extension SceneDesktopWallpaperSession {
 #endif
             let textureRevision = surface.metalView.ordinaryTextureRevision
             let confirmedTextures = surface.qualityStatus.completed?.textures
-            let needsFirstBinding = surface.metalView.hasPreparedOrdinaryTexture
-                && confirmedTextures?.bindings.reduced == nil && confirmedTextures?.bindings.retained == nil
-            let needsFirstReducedBinding = surface.metalView.hasPreparedSmallerTexture
-                && confirmedTextures?.bindings.reduced == nil
+            let needsFirstBinding = confirmedTextures?.bindings.reduced == nil && confirmedTextures?.bindings.retained == nil
+                && (surface.metalView.hasPreparedOrdinaryTexture || surface.particlePlayback?.hasPreparedOrdinaryColor == true)
+            let needsFirstReducedBinding = confirmedTextures?.bindings.reduced == nil
+                && (surface.metalView.hasPreparedSmallerTexture || surface.particlePlayback?.hasPreparedReducedColor == true)
             let observesTextures = onDisplayQualityChanged != nil
                 && (confirmedTextures?.revision != textureRevision || needsFirstBinding || needsFirstReducedBinding)
             let frameOutcome = surface.metalView.renderFrame(

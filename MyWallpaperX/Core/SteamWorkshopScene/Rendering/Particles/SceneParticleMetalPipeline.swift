@@ -23,6 +23,7 @@ struct SceneParticleDrawBatch {
     var sizeIsWorldSpace: Bool = false
     var spriteYScale: Float = 1
     var ignoresNativeSceneDepthWrite = false
+    var ordinaryTextureUse: SceneTextureUse.Binding? = nil
 
     var readsSceneDepth: Bool {
         childTemplateIndex == nil

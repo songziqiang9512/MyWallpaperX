@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cd7d7b1ba82a00357d8bcc3f080b712c1622dae0038f7ab680f81f92c03cdf3d",
+        "sourceSHA256": "93256425058ea92ef372e1a94ea2a19f42ea002182e97c6307cc66b66a89677e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
-        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
+        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
+        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f397b4c4f2d2295141a21598f0ac1d5dceb94b7b505ab9a770ac630bece4c0ce",
+        "sourceSHA256": "6f7d8209af50c0adde0b85fd2091d3d584b965cf153c581a91526fa3b09048ce",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
-        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
+        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
+        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "37161670c1894d5149131861d57fb6945ccb37b4abcf9f4a08b9967380ebdb55",
+        "sourceSHA256": "b087c47cf099b0de8d88a89341a50234c38fc8202060d6dc218a2a0721633019",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
-        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
+        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
+        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "904f78d59ba3a95c3ca3724be2cc866235176d5044fa8eb7123b0953ae888493",
+        "sourceSHA256": "6269a5188e99ad4ce8277ed5dbc38bfd71ade1506e4fca4aeda5598e2d7606b5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对用户属性作者候补的 Auto 同源准入、热升、定向退役与完成帧。",
-        "limitations": "M4 单屏两真实作者，小窗分配终图与用户覆盖时热升，物理多屏与长稳功耗未测。"
+        "scope": "核对普通根粒子高性能选级、实际绑定和原完成帧回执。",
+        "limitations": "两部原作 M4 单屏实绑和终图。菜单实窗受隔离偏好域限制，未量整进程峰值或功耗。"
       }
     },
     {

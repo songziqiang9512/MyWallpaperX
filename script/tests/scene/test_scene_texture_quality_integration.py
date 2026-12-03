@@ -116,6 +116,57 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         rows = [row for frame in frames if frame["gpuStatus"] == "completed" for row in frame["rows"]]
         return rows, evidence / "scene-after-window.png", log
 
+    def test_performance_reduces_root_sprite_color_without_redirecting_group_or_single_level(self):
+        project = {"type": "scene", "file": "scene.json"}
+        entries = {}
+        color = (230, 28, 22)
+        sizes = ((2560, 512), (1280, 256))
+        objects = [{"id": 20, "image": "models/util/composelayer.json", "copybackground": False,
+                    "origin": "128 50 0", "size": "48 48"}]
+        entries["models/util/composelayer.json"] = json.dumps({"width": 48, "height": 48}).encode()
+        for index, name, origin, levels, parent in (
+            (10, "paint", "128 128 0", sizes, None),
+            (11, "renamed-paint", "128 200 0", sizes, None),
+            (21, "paint", "0 0 0", sizes, 20),
+            (30, "single", "180 200 0", sizes[:1], None),
+        ):
+            texture = f"materials/{name}.tex"
+            texture_material = f"materials/{name}.json"
+            path = f"particles/{index}.json"
+            if texture not in entries:
+                image_model(entries, name, color, sizes=levels)
+                material_data = json.loads(entries[texture_material])
+                material_data["passes"][0]["shader"] = "genericparticle"
+                entries[texture_material] = json.dumps(material_data).encode()
+            entries[path] = json.dumps({
+                "material": texture_material, "maxcount": 1, "starttime": .1,
+                "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1,
+                             "distancemin": 0, "distancemax": 0}],
+                "initializer": [{"name": "lifetimerandom", "min": 30, "max": 30},
+                                {"name": "sizerandom", "min": 8, "max": 8}],
+                "renderer": [{"name": "sprite"}],
+            }).encode()
+            layer = {"id": index, "particle": path, "origin": origin}
+            if parent is not None:
+                layer["parent"] = parent
+            objects.append(layer)
+        entries["scene.json"] = json.dumps({"version": 3, "objects": objects,
+            "general": {"orthogonalprojection": {"width": 256, "height": 256}}}).encode()
+
+        for mode, width in (("performance", 1280), ("quality", 2560)):
+            with self.subTest(mode=mode):
+                rows, picture, _ = self.run_sample(project, entries, mode=mode)
+                draws = {row["layerID"]: row["source"] for row in rows
+                         if row["kind"] == "particle" and row["outcome"] == "draw-encoded" and row["slot"] == 0}
+                self.assertEqual({layer: source["width"] for layer, source in draws.items()},
+                                 {10: width, 11: width, 21: 2560, 30: 2560})
+                self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode == "quality")
+                self.assertTrue(all(source["uv"] == [1, 1] for source in draws.values()))
+                with Image.open(picture) as image:
+                    red, green, blue = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
+                self.assertGreater(red, 170, (red, green, blue))
+                self.assertLess(max(green, blue), 75, (red, green, blue))
+
     def test_native_bc_only_decodes_mips_the_quality_setting_consumes(self):
         self.assert_lz4_mip_consumption(rgba=None)
 

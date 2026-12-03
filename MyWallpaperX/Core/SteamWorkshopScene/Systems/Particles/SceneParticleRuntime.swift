@@ -11,6 +11,10 @@ final class SceneParticleRuntime {
 
     private let device: MTLDevice
     private(set) var layers: [SceneParticleLayerRuntime] = []
+    private var retainedColorMipLayerIDs: Set<Int> = []
+    private var reducedColorMipLayerIDs: Set<Int> = []
+    var hasPreparedOrdinaryColor: Bool { !retainedColorMipLayerIDs.isEmpty || hasPreparedReducedColor }
+    var hasPreparedReducedColor: Bool { !reducedColorMipLayerIDs.isEmpty }
 #if DEBUG
     private(set) var diagnostics: [SceneParticleRuntimeDiagnostic] = []
 #endif
@@ -191,6 +195,7 @@ final class SceneParticleRuntime {
         device: MTLDevice,
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
         staticWorldSpaceFrames: [Int: SceneParticleWorldSpaceFrame]? = nil,
         staticWorldSpaceChains: [Int: Set<Int>]? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
@@ -410,6 +415,7 @@ final class SceneParticleRuntime {
                 layer: layer,
                 path: path,
                 hasChildSystems: retainedChildRuntime != nil,
+                colorMipSelection: layer.parentID == nil ? colorMipSelection : nil,
                 layerImageMap: layerImageMap,
                 worldSpaceFrame: worldSpaceFrame,
                 rootWorldTranslation: translation?.plan,
@@ -791,6 +797,8 @@ final class SceneParticleRuntime {
         }
         worldSpaceRequiringLayerIDs.subtract(layerIDs)
         frozenWorldSpaceLayerIDs.subtract(layerIDs)
+        retainedColorMipLayerIDs.subtract(layerIDs)
+        reducedColorMipLayerIDs.subtract(layerIDs)
 #if DEBUG
         liveWorldSpaceAdoptedLayerIDs.subtract(layerIDs)
         pendingAudioEvaluationObservations.removeAll { layerIDs.contains($0.layerID) }
@@ -826,6 +834,7 @@ final class SceneParticleRuntime {
     private func makeRootRenderRuntime(
         asset: SceneParticleAsset, plans: [SceneParticleRendererPlan],
         layer: SceneRenderDescriptor.Layer, path: String, hasChildSystems: Bool,
+        colorMipSelection: SceneOrdinaryImageMipSelection?,
         layerImageMap: SceneParticleLayerImageEmissionMap?,
         worldSpaceFrame: SceneParticleWorldSpaceFrame?,
         rootWorldTranslation: SceneParticleRootWorldTranslationPlan?,
@@ -842,7 +851,8 @@ final class SceneParticleRuntime {
         var prepared = SceneParticlePreparedRenderer.prepare(
             plans: plans, asset: asset, rootUsesWorldSpace: asset.definition.flags.isWorldSpace,
             textureLoader: textureLoader,
-            builtInTextureRegistry: builtInTextureRegistry, device: device
+            builtInTextureRegistry: builtInTextureRegistry, device: device,
+            colorMipSelection: colorMipSelection
         ) { _, reason in
 #if DEBUG
             let kind: SceneParticleRuntimeDiagnosticKind
@@ -854,6 +864,10 @@ final class SceneParticleRuntime {
 #endif
         }
         guard !prepared.isEmpty else { return nil }
+        if let binding = prepared.first?.ordinaryTextureUse {
+            if binding.baseMip > 0 { reducedColorMipLayerIDs.insert(layer.id) }
+            else { retainedColorMipLayerIDs.insert(layer.id) }
+        }
         let sceneIsOrthographic = descriptor.camera.authoredOrthographicProjectionActive == true
         if !hasChildSystems, layer.parentID == nil, let state = asset.pipelineState,
            state.depthWriteEnabled, state.blendMode == .translucent || state.blendMode == .additive,
