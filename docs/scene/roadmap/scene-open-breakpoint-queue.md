@@ -48,7 +48,7 @@
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
-| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
+| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益，双原作散景复用未建立净收益。留两级历史，追踪其余整帧成本。 |
 | 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空、末尾淡出及寿命数组别名。[算子分派](../capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch)已去整值复制。整包首帧仍慢，分开测剩余预热与准备成本。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。
