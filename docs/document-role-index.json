@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "064c0310eea64c75a655cbfb63c56e1798928c39985a5f5f5e94ad996dbad78b",
+        "sourceSHA256": "883b8a008731149d38a6eb2555f4274c3604dd8d17b21f5398033acfbcf22564",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Puppet 反射图集设计、回退和两原作的执行证据入口。",
-        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
+        "scope": "核对实际 1× 局部作者终端、原位独立取样和多局部图的回退方案。",
+        "limitations": "原作路由为签名 Debug，局部多采样为 M4 原生探针；产品接入及实呈成本待验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6cd831d9638420f7c20b1f01ec2bd8c32377672aec7761f87d93987f182696cb",
+        "sourceSHA256": "53ce6a631ffe3a4620dd4ec95730f634391d6b684fb0085e80cd3a7a4292c9ec",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部独立 Puppet 作品的终图、关闭档对照和资源收据。",
-        "limitations": "限 SDR 正交原包、单 Surface、签名 Debug 短窗；未核官版同相位和 HDR。"
+        "scope": "核对实绘终端、共享纹理与 Auto 输入证据及 M4 局部取样探针。",
+        "limitations": "原作路由为签名 Debug，局部多采样为 M4 原生探针；产品接入及实呈成本待验。"
       }
     },
     {

@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 234350
+      "bytes": 237594
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 220315
+      "bytes": 223310
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -746,20 +746,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "80b32594346759bd5232d70ee2169745b23560ea404b2b0fc81b8dbfe41fe212",
-      "after": "0ee3645c9cfffdb6fe116d605dc1c97b683bbf99aaf991a798a21763243f8c56",
-      "owner": "Scene Puppet captured-layer reflection",
-      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
+      "before": "0ee3645c9cfffdb6fe116d605dc1c97b683bbf99aaf991a798a21763243f8c56",
+      "after": "20b8a72e48cb9f2e42900aa6eaacffcd0c7c335e5987ce42c9e7ecd497388a9b",
+      "owner": "Scene quality native raster preparation",
+      "reason": "两作者的实际局部终端回放及原生像素对照，保留共享纹理预检与回退门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "92ddef141ee5e155f737a538106c9ee430dcc9f4b73cbbf6a76bd769d1fbc619",
-      "after": "e585d314b217cfd4dad33580f62c384742081bb8161862bdb6f5c6d0dc251add",
-      "owner": "Scene Puppet captured-layer reflection",
-      "reason": "两部独立作者原作验证图集供货、合成范围、终图和反射快照成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-effect-atlas-reflection"
+      "before": "e585d314b217cfd4dad33580f62c384742081bb8161862bdb6f5c6d0dc251add",
+      "after": "50df85d8f4016a365a21ecb7f5bcfcf392551c5027f763cfa143b4e1273f63c2",
+      "owner": "Scene quality native raster preparation",
+      "reason": "两作者的实际局部终端回放及原生像素对照，保留共享纹理预检与回退门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-local-terminal-coverage"
     },
     {
       "section": "bodies",
