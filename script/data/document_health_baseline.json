@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 241296
+      "bytes": 242054
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 226055
+      "bytes": 226724
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -755,20 +755,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "177ac0e50c5cc518927bc1cd7af8536ed1e2cea43c5b02d98ebb1ce28be773ba",
-      "after": "4d820a5c605e9815d1fbf6d741cbd807a239132e6125b477ac15599736bc06ef",
+      "before": "4d820a5c605e9815d1fbf6d741cbd807a239132e6125b477ac15599736bc06ef",
+      "after": "b61ca67c5d907fad1df4caac7a0ca02a238a260378b06456077046a1193a21d6",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
-      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-ordered-spot-batch",
+      "reason": "保留有序原生读回和编码计时的试验裁决。"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "448ca7c3775b9f002aeb2983a97141c4b1dc0316d23a2bda89dcb3b953bbc9ea",
-      "after": "42b6598d5c75e23f9b989796811b18b2169b25b845d75c73e3e2707c111f0397",
+      "before": "42b6598d5c75e23f9b989796811b18b2169b25b845d75c73e3e2707c111f0397",
+      "after": "0ab7dbf0a3670e3337e24a2320fc5dac5a16c99bf7ed58cff643279cbc323b71",
       "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-rgba-selected-decode",
-      "reason": "记录 Auto 原始 RGBA 的小级解包、保原反例及完成帧证据。"
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-ordered-spot-batch",
+      "reason": "保留有序原生读回和编码计时的试验裁决。"
     },
     {
       "section": "bodies",

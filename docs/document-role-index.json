@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "864d3b5e27f64d78586d1c677fb3e1e7cdfb0072a2c5a212560702b1992e1373",
+        "sourceSHA256": "137e666059802a924c9d85a2223bd6d3c7b05bd89560088e6b84b376dc16116f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对冷投影、热升共用的原始 RGBA 索引设计。",
-        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
+        "scope": "核对相邻聚光锥合批的边界及继续条件。",
+        "limitations": "M4 原生 Metal 小幅同靶读回与编码筛选，未接入真实主链。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "782b3a995f3988a60911f8a45234f95c340cf0610f1bfba5697d9c2d83163f55",
+        "sourceSHA256": "4e772e5adb649377231ea6b143d0bae06fdacc75e5b3f9efbaac97bd1cf03ee9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三部原作、选中级输出量、终图、热升及原规格反例。",
-        "limitations": "单屏 M4 签名版完成帧和实际 PKG/TEX 读取，解包输出字节不代表首显速度或整机功耗。"
+        "scope": "核对两种原生附件格式的顺序读回与 CPU 编码中位。",
+        "limitations": "M4 原生 Metal 小幅同靶读回与编码筛选，未接入真实主链。"
       }
     },
     {
