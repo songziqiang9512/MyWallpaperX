@@ -147,6 +147,11 @@ struct MainMenuPixabayItem { let id: Int }
     _ = send(.applyWallpaper); _ = send(.info)
     checks["held-steam-menu-same-id-cannot-cross-author-or-personal-navigation"] = browser.steamBrowserContent.primaryCalls == primary
         && browser.steamBrowserContent.inspections == inspections
+    _ = delegate.validateMenuItem(item(.applyWallpaper)); _ = delegate.validateMenuItem(item(.info))
+    controller.libraryPresentation.selectionState.sessionID = UUID()
+    _ = send(.applyWallpaper); _ = send(.info)
+    checks["held-steam-menu-cannot-act-on-the-same-card-after-a-range-session"] =
+        browser.steamBrowserContent.primaryCalls == primary && browser.steamBrowserContent.inspections == inspections
     for revoke in [0, 1, 2, 3] {
         _ = delegate.validateMenuItem(item(.applyWallpaper))
         switch revoke {

@@ -286,7 +286,19 @@ private final class ProgressProbeWindow: NSWindow {
         precondition(card.controlBar.glass.activeIndeterminateAnimation == nil,
                      "a determinate card must not run the indeterminate sweep")
 
+        store.markSaving(itemID: item.id, jobKey: "job-1")
+        card.isHovering = false
+        card.configure(displayContext: .browser, item: item, downloadRecord: nil,
+            downloadProgressStore: store, isDownloading: false, isDownloaded: false,
+            isMultiSelectMode: true, isKeyboardFocused: true, onOpen: {},
+            onDownload: {}, onSetAsWallpaper: {}, onCancelDownload: {})
+        precondition(card.currentBarVisibility && card.controlBar.superview != nil,
+            "multi-select keeps the browser saving bar after the job leaves the running state")
+        precondition(!card.controlBar.playButton.isEnabled && !card.controlBar.detailButton.isEnabled,
+            "remaining progress controls must not expose single-item commands in range mode")
         store.clear(itemID: item.id, jobKey: "job-1")
+        precondition(!card.currentBarVisibility && card.controlBar.superview == nil,
+            "completing the browser saving stage removes its bar without changing the selection")
         let ready = SteamWorkshopDownloadRecord(id: item.id, title: item.title, description: "", tags: [],
             folderURL: URL(fileURLWithPath: "/fixture"), projectFileURL: nil, ownEntryHTMLURL: nil,
             dependencyHostEntryHTMLURL: nil, dependencyHostFolderURL: nil, entryHTMLURL: nil,

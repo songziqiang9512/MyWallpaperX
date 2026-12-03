@@ -53,7 +53,9 @@ final class GridCell: NSCollectionViewItem {
     typealias Section = GridSection
     let service = GridService()
     let scrollView = WallpaperGridScrollView()
-    let collectionView = NSCollectionView()
+    let selectionProbe = WallpaperLibrarySelectionProbe()
+    lazy var selection = selectionProbe.binding
+    lazy var collectionView = SteamWorkshopKeyboardCollectionView(selection: selection)
     let flowLayout: NSCollectionViewFlowLayout = {
         let layout = NSCollectionViewFlowLayout()
         layout.minimumInteritemSpacing = WallpaperLibraryGridMetrics.horizontalSpacing
@@ -62,7 +64,7 @@ final class GridCell: NSCollectionViewItem {
         return layout
     }()
     var orderedIDs: [String] = []
-    var keyboardFocusedID: String?
+    var keyboardFocusedID: String? { selectionProbe.state.focusedReference?.sourceID }
     var focusScrolls = 0
     var metadataRefreshes = 0
     lazy var dataSource = ProbeDataSource(NSCollectionViewDiffableDataSource<Section, String>(collectionView: collectionView) { _, _, id in
@@ -81,9 +83,7 @@ final class GridCell: NSCollectionViewItem {
         addSubview(scrollView)
     }
     required init?(coder: NSCoder) { nil }
-    func updateKeyboardFocusItem(withID id: String?, focused: Bool) {}
-    func reloadKeyboardFocus(previous: String?, next: String?) {}
-    func focusItem(at index: Int) { keyboardFocusedID = orderedIDs[index]; focusScrolls += 1 }
+    func scrollToItem(_ id: String) { focusScrolls += 1 }
     func actualIDs() -> [String] { dataSource.snapshot().itemIdentifiers.filter { $0 != SteamWorkshopBrowserFooterSupport.itemID } }
     func reflowIsInOrder() -> Bool {
         let frames = actualIDs().enumerated().compactMap { index, _ in
@@ -108,7 +108,7 @@ final class GridCell: NSCollectionViewItem {
         collectionView.delegate = self
         // BROWSER_BINDINGS
     }
-    func updateLayoutItemSize() -> Bool { hasResolvedInitialItemSize }
+    @discardableResult func updateLayoutItemSize() -> Bool { hasResolvedInitialItemSize }
     func scheduleLayoutItemSizeUpdate() {}
     func updateBrowserScrollMetrics() {}
     func prioritizeVisibleItemsForHydration() {}
@@ -161,7 +161,7 @@ final class GridCell: NSCollectionViewItem {
         update(all)
         checks["sameTurnUpdatesCoalesceToLatest"] = browser.actualIDs().isEmpty
             && pump { idle() && browser.actualIDs() == all.map(\.id) }
-        browser.keyboardFocusedID = "16"
+        browser.focusItem(at: 15, action: .focus)
         browser.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: 330))
         try capture("before-removal")
         let browserScrolls = browser.focusScrolls

@@ -13,6 +13,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
     var clipWidth: CGFloat { currentState == .grid && gridView.window != nil ? gridView.clipWidth : 0 }
     var selectedItem: SteamWorkshopBrowserItem? { gridView.selectedItem }
+    var orderedSelection: [WallpaperReference] { gridView.orderedSelection }
     var selectedPrimaryAction: (() -> Void)? { gridView.selectedPrimaryAction }
     @discardableResult func inspectSelectedItem() -> Bool { gridView.inspectSelectedItem() }
     var onClipWidthChange: ((CGFloat) -> Void)? {
@@ -27,6 +28,9 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     var makeOrganizationMenu: ((SteamWorkshopBrowserItem) -> NSMenu?)? {
         didSet { gridView.makeOrganizationMenu = makeOrganizationMenu }
     }
+    var makeSelectionMenu: (() -> NSMenu?)? {
+        didSet { gridView.makeSelectionMenu = makeSelectionMenu }
+    }
 
     func refreshLibraryActions() {
         gridView.refreshLibraryActions()
@@ -34,6 +38,11 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func refreshInspectorActions() {
+        if selection.current().isSelecting {
+            if service.selectedBrowserItem != nil { service.dismissItemDetail() }
+            if latestInspectorItem != nil { syncSelectedInspectorItem(nil) }
+            return
+        }
         guard let item = latestInspectorItem else { return }
         inspectorDetailView?.updateLibraryActions(makeInspectorActions?(item))
     }
@@ -45,6 +54,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private let service = SteamWorkshopService.shared
+    private let selection: WallpaperLibrarySelectionBinding
     private let contentHost = NSView()
     private var cancellables = Set<AnyCancellable>()
     private var currentState: ContentState?
@@ -59,7 +69,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
 
     var opensDetailsOnSingleClick: () -> Bool = { false }
     private lazy var gridView = AppKitSteamWorkshopBrowserContainerView(
-        service: service,
+        service: service, selection: selection,
         onOpen: { [weak self] item in
             self?.service.presentItemDetail(item)
         },
@@ -74,8 +84,9 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         }
     )
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
+    init(selection: WallpaperLibrarySelectionBinding) {
+        self.selection = selection
+        super.init(frame: .zero)
         setup()
         observeService()
         observeInspectorHost()
@@ -144,6 +155,12 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func observeService() {
+        service.$navigationVersion.combineLatest(service.$browserQuery)
+            .map { [weak service] version, query in (version, service?.isBrowsingAuthorWorkshop == true ? query : "") }
+            .removeDuplicates(by: ==)
+            .dropFirst()
+            .sink { [weak self] _ in self?.gridView.resetSelection() }
+            .store(in: &cancellables)
         let syncPublishers: [AnyPublisher<Void, Never>] = [
             service.$displayedBrowserItems.map { _ in () }.eraseToAnyPublisher(),
             service.$isRefreshingBrowserFeed.map { _ in () }.eraseToAnyPublisher(),
@@ -309,6 +326,10 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
 
 
     private func syncSelectedInspectorItem(_ item: SteamWorkshopBrowserItem?) {
+        if item != nil, selection.current().isSelecting {
+            service.dismissItemDetail()
+            return
+        }
         latestInspectorItem = item
         guard !isHandlingHostClose else { return }
 

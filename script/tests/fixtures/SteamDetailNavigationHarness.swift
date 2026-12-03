@@ -16,6 +16,7 @@ import Combine
     var shouldUseSteamKitPersonal: Bool { source.isPersonal && !browseContext.isAuthorWorkshop }
     var shouldUseSteamKitStructuredBrowse: Bool { !shouldUseSteamKitPersonal }
     var trendingWindow = SteamWorkshopTrendingWindow.week
+    var discoverySearchOrder = SteamWorkshopSearchOrder()
     var personalSort = SteamWorkshopPersonalSort.subscriptionDate
     var browserState = SteamWorkshopBrowserLoadState.loaded
     var browseContext = SteamWorkshopBrowseContext.discovery
@@ -51,6 +52,7 @@ import Combine
     var isBrowsePanelOpen = true
     var intentRefreshes = 0
     func refreshDownloadIntentProjection() { intentRefreshes += 1 }
+    func processNextQueuedDownloadIfPossible() {}
     var steamAuth = Auth()
     lazy var steamSubscriptions = SteamWorkshopSubscriptionStore(
         identity: { 1 }, read: { _ in false }, write: { _, _ in })

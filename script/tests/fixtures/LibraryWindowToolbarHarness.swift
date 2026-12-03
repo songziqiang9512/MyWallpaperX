@@ -87,11 +87,8 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
     }
     func toggleFavorite() { favorites += 1 }
     var favoriteReceipts: [(references: [WallpaperReference], isRemoving: Bool)] = []
-    func makeFavoriteAction(_ references: [WallpaperReference]? = nil) -> (() -> Void)? {
-        let items = references.map { references in
-            workspace.presentation.queryResult.items.filter { references.contains($0.reference) }
-        } ?? selection
-        let action = favoriteActionState(for: items)
+    func makeFavoriteAction(resolved: (items: [WallpaperContentItem], state: (canExecute: Bool, isRemoving: Bool, title: String))) -> (() -> Void)? {
+        let (items, action) = resolved
         guard action.canExecute else { return nil }
         let fixed = items.map(\.reference), removing = action.isRemoving
         return { [weak self] in self?.favoriteReceipts.append((fixed, removing)) }
@@ -456,7 +453,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         commands.selectionReads = 0; commands.favoriteStateReads = 0
         controller.refresh()
         checks["one-refresh-reuses-selection-and-favorite-display-state-with-one-fixed-action-factory"] = commands.selectionReads == 1
-            && commands.favoriteStateReads == 2 && item("favorite").isEnabled
+            && commands.favoriteStateReads == 1 && item("favorite").isEnabled
         commands.isApplyingUndo = true; commands.availabilityInvalidations.send()
         checks["undo-busy-invalidation-synchronously-revokes-toolbar-favorite"] = !item("favorite").isEnabled
         commands.isApplyingUndo = false; commands.availabilityInvalidations.send()

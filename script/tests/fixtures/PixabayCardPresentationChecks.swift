@@ -63,7 +63,8 @@ import QuartzCore
     service.items = [original, neighbor]
     var downloads: [PixabayVideoItem] = [], applications: [PixabayVideoItem] = [], inspections: [PixabayVideoItem] = []
     var configurations: [Int: Int] = [:]
-    let grid = AppKitPixabayBrowserContainerView(service: service,
+    let selection = WallpaperLibrarySelectionProbe()
+    let grid = AppKitPixabayBrowserContainerView(service: service, selection: selection.binding,
         onDownload: { downloads.append($0) }, onSetAsWallpaper: { applications.append($0) })
     grid.makeOrganization = { item in configurations[item.id, default: 0] += 1; return nil }
     grid.onInspect = { inspections.append($0) }
@@ -148,12 +149,12 @@ import QuartzCore
             + "selected601=\(String(describing: currentCard(601)?.isSelected)), current602=\(String(describing: currentCard(602)?.isSelected)), "
             + "firstResponder=\(String(describing: window.firstResponder)), download=\(downloads.map(\.id)), apply=\(applications.map(\.id))"
     }
-    func mouse(_ id: Int, count: Int) {
+    func mouse(_ id: Int, count: Int, modifiers: NSEvent.ModifierFlags = []) {
         let path = grid.dataSource.indexPath(for: id)!
         let frame = grid.flowLayout.layoutAttributesForItem(at: path)!.frame
         let point = grid.collectionView.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
         func event(_ type: NSEvent.EventType) -> NSEvent {
-            NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: 0,
+            NSEvent.mouseEvent(with: type, location: point, modifierFlags: modifiers, timestamp: 0,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: count, pressure: 1)!
         }
         grid.collectionView.mouseDown(with: event(.leftMouseDown))
@@ -218,6 +219,24 @@ import QuartzCore
     heldDetails?()
     facts.expect("Pixabay-selected-source-removal-clears-selection-and-revokes-retained-detail", heldDetails != nil && selections.count == beforeRemovalSelection + 1
         && selections.last! == nil && inspections.count == beforeSelectionDetails + 3, selectionReceipt())
+    service.items = [final, neighbor, browserModel(603, thumbnail: nil)]
+    guard waitUntil(2, { currentCard(601) != nil && currentCard(603) != nil }) else {
+        facts.expect("Pixabay-native-Shift-range-mounts-all-cards", false)
+        return
+    }
+    let beforeRange = (inspections.count, downloads.count, applications.count)
+    mouse(601, count: 1)
+    mouse(603, count: 1, modifiers: .shift)
+    key(36)
+    facts.expect("Pixabay-native-Shift-click-enters-range-without-single-actions",
+        selection.state.isSelecting && grid.orderedSelection.map(\.sourceID) == ["601", "602", "603"]
+        && grid.selectedItem == nil && currentCard(601)?.controlBar.detailButton.isEnabled == false
+        && (inspections.count, downloads.count, applications.count) == beforeRange)
+    mouse(602, count: 1, modifiers: .shift)
+    facts.expect("Pixabay-native-next-Shift-click-contracts-from-original-anchor",
+        grid.orderedSelection.map(\.sourceID) == ["601", "602"])
+    key(53)
+    facts.expect("Pixabay-native-Escape-ends-range-selection", !selection.state.isSelecting && grid.orderedSelection.isEmpty)
     #if compiler(>=6.4)
     if #available(macOS 27.0, *) {
         guard let refresh = grid.scrollView.refreshController, let action = refresh.action else {

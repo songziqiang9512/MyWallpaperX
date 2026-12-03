@@ -10,6 +10,7 @@ import Combine
     let steam: SteamWorkshopService
     let pixabay: PixabayService
     let hostWindow: () -> NSWindow?
+    private var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
     var onInspect: ((WallpaperContentItem) -> Void)?
     var onPreview: ((WallpaperContentItem) -> Void)?
     var onAddWallpapers: ((UUID) -> Void)?
@@ -35,12 +36,13 @@ import Combine
         }
     }
 
-    var imageBrowseSelection: (() -> [WallpaperContentItem])?
     var selection: [WallpaperContentItem] {
-        if workspace.presentation.page == .wallhaven || workspace.presentation.page == .pixiv {
-            return imageBrowseSelection?() ?? []
-        }
         let state = workspace.presentation.selectionState
+        guard !state.references.isEmpty else { return [] }
+        if workspace.presentation.page.isRemoteBrowse {
+            let published = workspace.catalog.catalog.downloads.filter { state.references.contains($0.providerReference) }
+            return published.count == state.references.count ? published : []
+        }
         return workspace.presentation.queryResult.items.filter { state.references.contains($0.reference) }
     }
     var canOrganize: Bool { workspace.presentation.canEditCollections && relationshipUndo?.undoManager.isApplyingTransaction != true }
@@ -49,10 +51,7 @@ import Combine
             ?? Empty<Void, Never>(completeImmediately: false).eraseToAnyPublisher()
     }
     var canImport: Bool { canOrganize && WallpaperLibraryImportCoordinator.permitsImport(to: workspace.presentation.page) }
-    var canToggleSelection: Bool {
-        let page = workspace.presentation.page
-        return page != .playlists && (!page.isRemoteBrowse || page == .wallhaven || page == .pixiv)
-    }
+    var canToggleSelection: Bool { workspace.presentation.page != .playlists }
     var canFavorite: Bool { favoriteActionState.canExecute }
     var favoriteActionState: WallpaperLibraryFavoriteActionState { favoriteActionState(for: selection) }
 
@@ -152,6 +151,38 @@ import Combine
         _ = workspace.presentation.setSelection(refs, focused: workspace.presentation.queryResult.items.first?.reference, isSelecting: true)
     }
 
+    func browseSelectionMenu(for page: WallpaperLibraryPage, order: @escaping () -> [WallpaperReference]) -> () -> NSMenu? {
+        browseSelectionOrder[page] = order
+        return { [weak self] in
+            guard let self, workspace.presentation.page == page, workspace.presentation.selectionState.isSelecting else { return nil }
+            return makeBrowseSelectionMenu()
+        }
+    }
+
+    private func makeBrowseSelectionMenu() -> NSMenu {
+        let menu = NSMenu()
+        let page = workspace.presentation.page, session = workspace.presentation.selectionState.sessionID
+        let items = selection
+        let favorite = favoriteActionState(for: items)
+        if let action = makeFavoriteAction(resolved: (items, favorite)) {
+            menu.addItem(ActionMenuItem(title: favorite.title, symbol: favorite.isRemoving ? "heart.fill" : "heart", handler: action))
+        }
+        if items.allSatisfy({ $0.capabilities.contains(.organize) }),
+           let playlists = makePlaylistMenu(items.map(\.reference)) {
+            let item = NSMenuItem(title: String(localized: "Add to Playlist"), action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: WallpaperLibrarySymbols.playlist, accessibilityDescription: nil)
+            item.submenu = playlists
+            menu.addItem(item)
+        }
+        menu.addItem(ActionMenuItem(title: String(localized: "Done"), symbol: "checkmark") { [weak self] in self?.toggleSelectionMode() })
+        menu.requireAppActionPermission { [weak self] in
+            guard let self, workspace.presentation.page == page,
+                  workspace.presentation.selectionState.sessionID == session else { return false }
+            return WallpaperLibrarySheetPresentation.permitsInput(in: hostWindow())
+        }
+        return menu
+    }
+
     func toggleFavorite(_ references: [WallpaperReference]? = nil, expectingRemoval: Bool? = nil) {
         guard canOrganize, let collections = workspace.collections else { return }
         guard let items = resolveSelection(references) else { return }
@@ -176,7 +207,10 @@ import Combine
     }
 
     func makePlaylistMenu(_ references: [WallpaperReference]? = nil, permitsAction: (() -> Bool)? = nil) -> NSMenu? {
-        guard canOrganize, let items = resolveSelection(references), !items.isEmpty,
+        let requested = references ?? selection.map(\.reference)
+        let ordered = requested.count > 1 ? browseSelectionOrder[workspace.presentation.page]?() : nil
+        let resolved = ordered.flatMap { Set($0) == Set(requested) ? $0 : nil } ?? requested
+        guard canOrganize, let items = resolveSelection(resolved), !items.isEmpty,
               items.allSatisfy({ $0.capabilities.contains(.organize) }), permitsAction?() != false else { return nil }
         let menu = NSMenu()
         let epoch = workspace.relationships.resetEpoch

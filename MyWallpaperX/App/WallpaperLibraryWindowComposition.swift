@@ -147,20 +147,22 @@ import Combine
     }
     private lazy var chrome = WallpaperLibraryPageChrome(content: detail)
     private lazy var steamBrowserContent: AppKitSteamWorkshopBrowserView = {
-        let view = AppKitSteamWorkshopBrowserView()
+        let view = AppKitSteamWorkshopBrowserView(selection: workspace.presentation.selectionBinding(for: .workshop))
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
         view.makeOrganization = { [weak self] in self?.remoteOrganization(for: $0) }
         view.makeInspectorActions = { [weak self] in self?.remoteInspectorActions(for: $0) }
         view.makeOrganizationMenu = { [weak self] in self?.remoteOrganizationMenu(for: $0) }
+        view.makeSelectionMenu = commands.browseSelectionMenu(for: .workshop, order: { [weak view] in view?.orderedSelection ?? [] })
         return view
     }()
     private lazy var steamBrowser = WallpaperLibraryViewController(steamBrowserContent)
     private lazy var pixabayBrowserContent: PixabayBrowserView = {
-        let view = PixabayBrowserView()
+        let view = PixabayBrowserView(selection: workspace.presentation.selectionBinding(for: .pixabay))
         view.makeOrganization = { [weak self] in self?.pixabayOrganization(for: $0) }
         view.onInspect = { [weak self] in self?.inspector.inspectPixabayItem($0) }
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
         view.onSelectionChange = { [weak self] in self?.inspector.syncPixabaySelection($0) }
+        view.makeSelectionMenu = commands.browseSelectionMenu(for: .pixabay, order: { [weak view] in view?.orderedSelection ?? [] })
         return view
     }()
     private lazy var pixabayBrowser = WallpaperLibraryViewController(pixabayBrowserContent)
@@ -300,10 +302,7 @@ import Combine
         }
         grid.onSelection = { [weak self] selection in
             guard let self, self.permitsInput else { return nil }
-            let model = self.workspace.presentation
-            guard model.setSelection(selection.references, focused: selection.focusedReference,
-                isSelecting: selection.isSelecting, expectedSessionID: selection.sessionID) else { return nil }
-            return model.selectionState.sessionID
+            return self.workspace.presentation.acceptSelection(selection)
         }
         grid.onSelectAll = { [weak self] in
             guard let self, self.permitsInput else { return }
@@ -659,10 +658,11 @@ import Combine
     private func bindSelectedBrowserAction(_ action: @escaping () -> Void) -> (() -> Void)? {
         guard let reference = selectedBrowserReference else { return nil }
         let page = workspace.presentation.page, epoch = workspace.relationships.resetEpoch, navigation = steam.navigationVersion
+        let session = workspace.presentation.selectionState.sessionID
         return { [weak self] in
             guard let self, self.isVisible, self.permitsInput, self.workspace.presentation.page == page,
-                  self.workspace.relationships.resetEpoch == epoch, self.selectedBrowserReference == reference,
-                  page != .workshop || self.steam.navigationVersion == navigation else { return }
+                  self.workspace.relationships.resetEpoch == epoch, self.workspace.presentation.selectionState.sessionID == session,
+                  self.selectedBrowserReference == reference, page != .workshop || self.steam.navigationVersion == navigation else { return }
             action()
         }
     }

@@ -24,7 +24,11 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     var onSelectionChange: ((PixabayVideoItem?) -> Void)? {
         didSet { currentGrid?.onSelectionChange = onSelectionChange }
     }
+    var makeSelectionMenu: (() -> NSMenu?)? {
+        didSet { currentGrid?.makeSelectionMenu = makeSelectionMenu }
+    }
     var selectedItem: PixabayVideoItem? { currentGrid?.selectedItem }
+    var orderedSelection: [WallpaperReference] { currentGrid?.orderedSelection ?? [] }
     var selectedPrimaryAction: (() -> Void)? { currentGrid?.selectedPrimaryAction }
     @discardableResult func inspectSelectedItem() -> Bool { currentGrid?.inspectSelectedItem() == true }
     var opensDetailsOnSingleClick: () -> Bool = { false } {
@@ -32,6 +36,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     }
     func refreshOrganization() { currentGrid?.refreshOrganization() }
     private let service = PixabayService.shared
+    private let selection: WallpaperLibrarySelectionBinding
     private let contentHost = NSView()
     private var currentState: PixabayBrowserContentState?
     private weak var currentGrid: AppKitPixabayBrowserContainerView?
@@ -40,8 +45,9 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     private var cancellables = Set<AnyCancellable>()
     private var keyPanel: WallpaperAPIKeyPanelController?
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
+    init(selection: WallpaperLibrarySelectionBinding) {
+        self.selection = selection
+        super.init(frame: .zero)
         setup()
         observeService()
         triggerInitialSearchIfNeeded()
@@ -77,6 +83,9 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func observeService() {
+        service.$currentParams.dropFirst()
+            .sink { [weak self] _ in self?.clearSelection() }
+            .store(in: &cancellables)
         service.$items
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.syncContent() }
@@ -127,6 +136,11 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         service.searchWithCurrentContext(order: .popular)
     }
 
+    private func clearSelection() {
+        if let currentGrid { currentGrid.resetSelection() }
+        else { _ = selection.commit(.init(sessionID: selection.current().sessionID)) }
+    }
+
     private func contentState() -> PixabayBrowserContentState {
         if !service.hasValidAPIKey {
             return .apiKeyPrompt
@@ -152,7 +166,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
 
         listThumbnailTintSource.forward(from: nil)
         currentState = nextState
-        if currentGrid != nil { onSelectionChange?(nil) }
+        if currentGrid != nil { clearSelection(); onSelectionChange?(nil) }
         currentGrid = nil
         onClipWidthChange?(0)
         contentHost.subviews.forEach { $0.removeFromSuperview() }
@@ -265,7 +279,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         updateGridNoticeIfNeeded()
 
         let grid = AppKitPixabayBrowserContainerView(
-            service: service,
+            service: service, selection: selection,
             onDownload: { [weak self] item in
                 guard let self else { return }
                 presentPixabayDownload(item, service: self.service, in: self.window)
@@ -280,6 +294,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         grid.makeOrganization = makeOrganization
         grid.onInspect = onInspect
         grid.onSelectionChange = onSelectionChange
+        grid.makeSelectionMenu = makeSelectionMenu
         grid.opensDetailsOnSingleClick = opensDetailsOnSingleClick
         grid.preferredColumns = preferredColumns
         grid.onClipWidthChange = { [weak self, weak grid] width in

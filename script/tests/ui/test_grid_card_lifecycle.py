@@ -70,6 +70,7 @@ DEPENDENCIES = [
     ROOT / "script/tests/fixtures/WallpaperLibraryGridCardReflowChecks.swift",
     ROOT / "script/tests/fixtures/PixabayCardPresentationChecks.swift",
     ROOT / "script/tests/fixtures/PixabayNativeCardClickChecks.swift",
+    ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift",
     ROOT / "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridKeyboardNavigation.swift",
 ]

@@ -298,6 +298,23 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         return true
     }
 
+    func selectionBinding(for page: WallpaperLibraryPage) -> WallpaperLibrarySelectionBinding {
+        let inactive = WallpaperLibrarySelectionState()
+        return .init(current: { [weak self] in
+            guard let self, self.page == page else { return inactive }
+            return selectionState
+        }, commit: { [weak self] next in
+            guard let self, self.page == page else { return nil }
+            return acceptSelection(next)
+        })
+    }
+
+    func acceptSelection(_ next: WallpaperLibrarySelectionState) -> UUID? {
+        guard setSelection(next.references, focused: next.focusedReference,
+            isSelecting: next.isSelecting, expectedSessionID: next.sessionID) else { return nil }
+        return selectionState.sessionID
+    }
+
     /// Capture the displayed order before the confirmation sheet. A context
     /// menu on an unselected card still removes that card, but never borrows
     /// somebody else's selection to force an adjacent selection afterwards.
