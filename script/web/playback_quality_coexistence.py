@@ -12,7 +12,7 @@ import time
 import uuid
 
 from wallpaper_startup_benchmark import (
-    child_processes, defaults_values, finish_selection_process, isolated_path,
+    attach_cleanup_diagnostic, child_processes, defaults_values, finish_selection_process, isolated_path,
     production_preferences_identity, tree_identity,
 )
 from web_benchmark_capture import (
@@ -22,7 +22,7 @@ from web_benchmark_capture import (
 from web_debug_defaults import delete_debug_defaults_suite, make_debug_defaults_suite
 
 
-BUNDLE_ID = "com.songziqiang.MyWallpaperX.Debug.Coexistence"
+BUNDLE_ID_PREFIX = "com.songziqiang.MyWallpaperX.Debug.Coexistence."
 WEB_ID = "9000000002"
 WEB = """<!doctype html><meta charset=utf-8><style>
 html,body{margin:0;height:100%;background:rgb(185,15,38)}
@@ -57,6 +57,7 @@ def run_phase(command, environment, directory, phase, timeout):
     with (directory / "app.log").open("w") as log:
         process = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT,
                                    env=environment, start_new_session=True)
+        phase_error = None
         try:
             while process.poll() is None and time.monotonic() < deadline:
                 children.update(child_processes(process.pid))
@@ -91,38 +92,48 @@ def run_phase(command, environment, directory, phase, timeout):
             result = json.loads(report.read_text())
             if result.get("passed") is not True:
                 raise RuntimeError(result.get("failure", f"{phase} failed"))
+        except BaseException as error:
+            phase_error = error
+            raise
         finally:
             cleanup = finish_selection_process(process, children)
+            if phase_error is not None:
+                attach_cleanup_diagnostic(phase_error, cleanup)
             (directory / "processes.json").write_text(json.dumps(cleanup, indent=2) + "\n")
         if cleanup["errors"] or cleanup["remainingOwnedChildren"] or not cleanup["ownedProcessesExited"]:
-            raise RuntimeError("normal exit did not drain precisely owned child processes")
-        if phase in ("quality-import", "scene-selection-edit"):
-            return result
-        prepared = {}
-        marker = "phase=session-candidate "
-        for line in (directory / "app.log").read_text().splitlines():
-            if marker in line:
-                values = dict(word.split("=", 1) for word in line.split(marker, 1)[1].split() if "=" in word)
-                prepared[values["session"]] = values
-        if phase == "scene-reapply":
-            observations = result["sceneReapply"]
-            sessions = {key: prepared.get(observations[key]["sessionID"], {})
-                        for key in ("before", "after", "reverted")}
-            applied = {key: values.get("postProcessing") for key, values in sessions.items()}
-            textures = {key: values.get("textureQuality") for key, values in sessions.items()}
-            if (applied != {"before": "enabled", "after": "disabled", "reverted": "disabled"}
-                    or textures != {"before": "quality", "after": "performance", "reverted": "performance"}):
-                raise RuntimeError(f"Scene did not prepare the chosen modes and textures: {applied}, {textures}")
-            result["preparedSceneTextures"] = textures
-        else:
-            keys, expected = (("scene-in", "scene-back"), "enabled") if phase == "switch" else (("scene",), "disabled")
-            applied = {key: prepared.get(result[key]["resumed"]["sessionID"], {}).get("postProcessing")
-                       for key in keys}
-            if any(mode != expected for mode in applied.values()):
-                raise RuntimeError(f"{phase} Scene did not prepare the saved post-processing mode: {applied}")
-        result["preparedScenePostProcessing"] = applied
-        (directory / "native.json").write_text(json.dumps(result, indent=2) + "\n")
-        return result
+            error = RuntimeError("normal exit did not drain precisely owned child processes")
+            attach_cleanup_diagnostic(error, cleanup)
+            raise error
+    return result
+
+
+def verify_scene_preparation(directory, phase, result):
+    if phase in ("quality-import", "scene-selection-edit"):
+        return
+    prepared = {}
+    marker = "phase=session-candidate "
+    for line in (directory / "app.log").read_text().splitlines():
+        if marker in line:
+            values = dict(word.split("=", 1) for word in line.split(marker, 1)[1].split() if "=" in word)
+            prepared[values["session"]] = values
+    if phase == "scene-reapply":
+        observations = result["sceneReapply"]
+        sessions = {key: prepared.get(observations[key]["sessionID"], {})
+                    for key in ("before", "after", "reverted")}
+        applied = {key: values.get("postProcessing") for key, values in sessions.items()}
+        textures = {key: values.get("textureQuality") for key, values in sessions.items()}
+        if (applied != {"before": "enabled", "after": "disabled", "reverted": "disabled"}
+                or textures != {"before": "quality", "after": "performance", "reverted": "performance"}):
+            raise RuntimeError(f"Scene did not prepare the chosen modes and textures: {applied}, {textures}")
+        result["preparedSceneTextures"] = textures
+    else:
+        keys, expected = (("scene-in", "scene-back"), "enabled") if phase == "switch" else (("scene",), "disabled")
+        applied = {key: prepared.get(result[key]["resumed"]["sessionID"], {}).get("postProcessing")
+                   for key in keys}
+        if any(mode != expected for mode in applied.values()):
+            raise RuntimeError(f"{phase} Scene did not prepare the saved post-processing mode: {applied}")
+    result["preparedScenePostProcessing"] = applied
+    (directory / "native.json").write_text(json.dumps(result, indent=2) + "\n")
 
 
 def verify_pixels(root):
@@ -187,7 +198,8 @@ def verify_restore(first, second):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, required=True, help="team-signed dedicated .Debug.Coexistence executable")
+    parser.add_argument("--app", type=Path, required=True,
+                        help="executable in a team-signed .Debug.Coexistence.<run-id> App")
     parser.add_argument("--scene-root", type=Path, required=True, help="isolated small dynamic numeric Workshop item copy")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=120, help="per native phase")
@@ -236,13 +248,15 @@ def main():
                    if not key.startswith(("MWX_", "MYWALLPAPERX_"))}
     environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temporary))
     claimed = False
+    owned_processes_exited = True
+    bundle_id = identity["bundle_identifier"]
     production_before = production_preferences_identity()
     try:
-        if identity["bundle_identifier"] != BUNDLE_ID or not identity["team_identifier"]:
-            raise RuntimeError(f"requires a dedicated team-signed {BUNDLE_ID}")
-        if defaults_values(BUNDLE_ID):
+        if not bundle_id.startswith(BUNDLE_ID_PREFIX) or bundle_id == BUNDLE_ID_PREFIX or not identity["team_identifier"]:
+            raise RuntimeError(f"requires a dedicated team-signed {BUNDLE_ID_PREFIX}<run-id>")
+        if defaults_values(bundle_id):
             raise RuntimeError("dedicated standard defaults domain already exists")
-        subprocess.run(["/usr/bin/defaults", "write", BUNDLE_ID, "MWXStartupDefaultsToken", "-string", token],
+        subprocess.run(["/usr/bin/defaults", "write", bundle_id, "MWXStartupDefaultsToken", "-string", token],
                        check=True, capture_output=True)
         claimed = True
         common = [str(binary), "--mwx-debug-user-defaults-suite", suite, "--mwx-debug-suppress-main-window",
@@ -256,6 +270,7 @@ def main():
             common += ["-AppleLanguages", f"({args.ui_language})"]
         negative_report = output / "rejected.json"
         negative = subprocess.run([*common, "--mwx-debug-startup-defaults-token", "wrong",
+                                   "-MWXStartupDefaultsToken", "wrong",
                                    "--mwx-debug-coexistence-report", str(negative_report),
                                    "--mwx-debug-coexistence-phase", "switch"],
                                   env=environment, capture_output=True, text=True, timeout=10)
@@ -275,8 +290,15 @@ def main():
         for name in phase_order:
             directory = output / name
             directory.mkdir()
-            phases[name] = run_phase([*common, "--mwx-debug-startup-defaults-token", token],
-                                     environment, directory, name, args.timeout)
+            owned_processes_exited = False
+            try:
+                phases[name] = run_phase([*common, "--mwx-debug-startup-defaults-token", token],
+                                         environment, directory, name, args.timeout)
+            except BaseException as error:
+                owned_processes_exited = getattr(error, "startup_cleanup", {}).get("ownedProcessesExited", False)
+                raise
+            owned_processes_exited = True
+            verify_scene_preparation(directory, name, phases[name])
         if args.scene_reapply:
             observation = phases["scene-reapply"]["sceneReapply"]
             if observation.get("manualRetryAfterImport") is not (args.scene_reapply == "manual"):
@@ -318,15 +340,19 @@ def main():
     except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
         metadata["failure"] = str(error)
     finally:
+        metadata["testDefaultsRetained"] = claimed
         try:
-            verify_staged_app(identity)
-            if claimed:
-                current = defaults_values(BUNDLE_ID)
+            metadata["productionPreferencesUnchanged"] = production_before == production_preferences_identity()
+            if claimed and owned_processes_exited:
+                current = defaults_values(bundle_id)
                 if (current or {}).get("MWXStartupDefaultsToken") != token:
                     raise RuntimeError("dedicated defaults changed owner before cleanup")
-                subprocess.run(["/usr/bin/defaults", "delete", BUNDLE_ID], check=True, capture_output=True)
+                subprocess.run(["/usr/bin/defaults", "delete", bundle_id], check=True, capture_output=True)
                 delete_debug_defaults_suite(suite, environment)
-            metadata["productionPreferencesUnchanged"] = production_before == production_preferences_identity()
+                if defaults_values(bundle_id) or defaults_values(suite):
+                    raise RuntimeError("isolated test defaults were not cleared")
+                metadata["testDefaultsRetained"] = False
+            verify_staged_app(identity)
             if not metadata["productionPreferencesUnchanged"]:
                 raise RuntimeError("production preferences changed during the isolated run")
             if metadata["passed"]:

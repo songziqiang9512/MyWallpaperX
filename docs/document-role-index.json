@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7cbcb5eeb71cdc5f751d23da11f55ded7081c45a34363505588288fd1c59a915",
+        "sourceSHA256": "9a82f4d9c5363dcf556049bfd4c3610fefca7ebb83c450f32ab5c235ac2a9fda",
         "method": "document_registry --audit + document_health --check",
-        "scope": "标出工坊已发布 Scene 的播放来源租约，以及运行时的 Auto 投影与用户纹理升档。",
-        "limitations": "来源入口及显示证据各见现役合同和工作卡。"
+        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
+        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5c96bf729741e77d25f62fe34f25c763f4b538ad5b897bfb2b955c1c71da7dbf",
+        "sourceSHA256": "e5a0b3eb9cb3daab32c140a065f252514bbf8c8f698a25dbef9841f28f274290",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
-        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
+        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
+        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1748a7482dcc75c45736cf58744289809f26b08855006d0aeaa341ca34aef289",
+        "sourceSHA256": "6da2bdcb87d71d3c4f11d89331f8c0a9121a7c77d82463b006179288fe485b39",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对双原作 Scene Auto 实窗及 Video 长片资源、音轨和接缝边界。",
-        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
+        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
+        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
       }
     },
     {

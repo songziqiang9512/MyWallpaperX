@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 70,
-      "bytes": 33560
+      "bytes": 33686
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 94,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45167
+      "bytes": 45338
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 245090
+      "bytes": 245733
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -727,27 +727,9 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "47fc664d7eb91d5c966e1491bf3201eb3cf062bf5fb7ad341cbb23d126efeee4",
-      "after": "bef531d4c756d3ccd9ed88225b5bb75be980e727a4c1137ee1674a071560f54b",
-      "owner": "Scene user texture and wallpaper quality owners",
-      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "e55ab641911d6aa55b4f073a9ea1f3fa00947bf9e5d0c0ad9a9994de46eba886",
       "after": "fd118c416297981b4c0e2e6c0c3ff905cc037e3aba0ccd0b4753c00b72cf29a4",
-      "owner": "Scene user texture and wallpaper quality owners",
-      "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "e496a360b7ad3cc453e7e6690d79c953c935de4400ab9a7893c0b1d82565943b",
-      "after": "483d4596e4ca4e99d5a2e496ee8a6170644486c7ac9bd71129d60502bb52d4a9",
       "owner": "Scene user texture and wallpaper quality owners",
       "reason": "接通用户 JPEG 双轴覆盖与原资源升档，同步源码职责与真实窗口；工作卡补结 Video 长片筛查。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
@@ -773,11 +755,29 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "fe1ca769f482de4832763f140b2a1fc56bfe90acb09b1e33fc13b80c23150f50",
-      "after": "1b10696690a6c06011f78c934880324f75f89b0410cdb746a9914b15b580ba2a",
-      "owner": "Workshop source and wallpaper quality owners",
-      "reason": "在同一地图保留来源入口和质量运行路径，合并上游发布职责和 Auto 纹理职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-opaque-user-color"
+      "before": "1b10696690a6c06011f78c934880324f75f89b0410cdb746a9914b15b580ba2a",
+      "after": "b72e15ba92005a9d4e26fafc96c8caaf385932f5ba5224cac284ca948d1074f8",
+      "decision": "docs/development/wallpaper-quality-work-card.md#quality-product-probe-isolation",
+      "owner": "wallpaper-quality",
+      "reason": "增加真实产品签名隔离入口导航。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "bef531d4c756d3ccd9ed88225b5bb75be980e727a4c1137ee1674a071560f54b",
+      "after": "2be8a3806630567a419d68bef79f6781244fec215b9d766b95452cfd5274289a",
+      "decision": "docs/development/wallpaper-quality-work-card.md#quality-product-probe-isolation",
+      "owner": "wallpaper-quality",
+      "reason": "定位接管、回显与冷恢复的统一验收入口。"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "483d4596e4ca4e99d5a2e496ee8a6170644486c7ac9bd71129d60502bb52d4a9",
+      "after": "627a2e190a069846bf24eea254514da17e2cec96a41f6faa1d9f9e4068f5ad08",
+      "decision": "docs/development/wallpaper-quality-work-card.md#quality-product-probe-isolation",
+      "owner": "wallpaper-quality",
+      "reason": "记录本轮签名隔离设计和双原作实证，更新旧交接结果。"
     }
   ]
 }

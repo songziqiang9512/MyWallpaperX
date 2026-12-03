@@ -58,7 +58,7 @@ enum DebugWebPlaybackRunner {
         }
         guard Bundle.main.bundleIdentifier == bundleID,
               let token = value(after: "--mwx-debug-startup-defaults-token"), !token.isEmpty,
-              UserDefaults.standard.string(forKey: "MWXStartupDefaultsToken") == token,
+              UserDefaults.standard.persistentDomain(forName: bundleID)?["MWXStartupDefaultsToken"] as? String == token,
               let userHome = DebugSceneProductEntryPolicy.protectedUserHomeURL(),
               let workshopPath = value(after: "--mwx-debug-workshop-root"),
               let reportPath = value(after: reportFlag),

@@ -5,11 +5,17 @@ import Foundation
 
 @MainActor
 enum DebugPlaybackCoexistenceRunner {
-    static let bundleID = "com.songziqiang.MyWallpaperX.Debug.Coexistence"
+    private static let bundleNamespace = "com.songziqiang.MyWallpaperX.Debug.Coexistence"
+    static let reservedBundleID: String? = {
+        guard let bundleID = Bundle.main.bundleIdentifier,
+              bundleID == bundleNamespace || bundleID.hasPrefix(bundleNamespace + ".") else { return nil }
+        return bundleID
+    }()
     private static let reportFlag = "--mwx-debug-coexistence-report"
     static var isRequested: Bool { ProcessInfo.processInfo.arguments.contains(reportFlag) }
     static var hasIsolatedEnvironment: Bool {
-        isRequested
+        guard let bundleID = reservedBundleID, bundleID.count > bundleNamespace.count + 1 else { return false }
+        return isRequested
             && !DebugWebPlaybackRunner.runsIsolatedWebWorkshopSample
             && !DebugScenePlaybackRunner.runsIsolatedSceneSample
             && !DebugSceneDaemonClientRunner.isRequested
