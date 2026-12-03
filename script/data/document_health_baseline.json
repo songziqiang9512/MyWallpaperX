@@ -74,15 +74,15 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11212
+      "bytes": 11111
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
       "bytes": 15110
     },
     "docs/development/status-bar-panel-redesign.md": {
-      "lines": 111,
-      "bytes": 17770
+      "lines": 113,
+      "bytes": 18582
     },
     "docs/development/thumbnail-delivery-design.md": {
       "lines": 180,
@@ -476,10 +476,10 @@
     {
       "section": "bodies",
       "path": "docs/development/status-bar-panel-redesign.md",
-      "before": "ed069d383b8ffd1adce6d6b6db999cb9aad18d4d2634bcef1d22dc1a76f257d1",
-      "after": "1b80994208efaa63d2e7663144303c4befe7afd6078aeab240e0d6af2eeb1158",
-      "owner": "Status bar panel",
-      "reason": "Status panel now activates for keyboard focus (Tab/Esc) on open; fact added with the panel focus gate.",
+      "before": "e13f311be91b42561d6363f20cf8deaf118681e5d6b17047359d8ce736bbd791",
+      "after": "d2f2355b7e6b49ca90d5bf12bacf81da7def7ce2f304ff50265c074507a04ef3",
+      "owner": "Menu bar hold to stop",
+      "reason": "记录长按事件仲裁、推进截止时间和有真实 Scene 会话的验收。",
       "decision": "docs/development/status-bar-panel-redesign.md"
     },
     {
