@@ -86,14 +86,22 @@ extension SteamWorkshopToolbarController {
     func syncSortPopup() {
         let service = SteamWorkshopService.shared
         let source = service.source
-        let isEnabled = !service.isBrowsingAuthorWorkshop
+        let scope = publicQueryScope
+        let isEnabled = !service.isBrowsingAuthorWorkshop && scope != .item
         sortToolbarItem.isEnabled = isEnabled
         sortButton.isEnabled = isEnabled
-        sortToolbarItem.label = source.isPersonal ? String(localized: "Sort") : String(localized: "Browse Sources")
+        sortToolbarItem.label = source.isPersonal || scope == .keywords
+            ? String(localized: "Sort") : String(localized: "Browse Sources")
         sortToolbarItem.paletteLabel = sortToolbarItem.label
-        sortToolbarItem.toolTip = isEnabled
-            ? (source.isPersonal ? String(localized: "Current personal library sort: \(service.personalSort.displayName)") : String(localized: "Current browsing source: \(source.displayName)"))
-            : String(localized: "Author Workshop mode doesn’t support switching the browsing source yet")
+        if scope == .keywords {
+            sortToolbarItem.toolTip = service.discoverySearchOrder.source?.displayName ?? String(localized: "Relevance")
+        } else if scope == .item {
+            sortToolbarItem.toolTip = String(localized: "Sort")
+        } else {
+            sortToolbarItem.toolTip = isEnabled
+                ? (source.isPersonal ? String(localized: "Current personal library sort: \(service.personalSort.displayName)") : String(localized: "Current browsing source: \(source.displayName)"))
+                : String(localized: "Author Workshop mode doesn’t support switching the browsing source yet")
+        }
         sortButton.toolTip = sortToolbarItem.toolTip
         sortButton.sizeToFit()
         sortToolbarItem.menuFormRepresentation = ToolbarMenu.menuRepresentation(title: sortToolbarItem.label, rows: sortRows())
@@ -114,10 +122,9 @@ extension SteamWorkshopToolbarController {
     }
 
     func syncTrendingWindowPopup() {
-        trendingWindowButton.title = SteamWorkshopService.shared.trendingWindow.displayName
-        let isEnabled =
-            SteamWorkshopService.shared.source.supportsTimeRange
-            && !SteamWorkshopService.shared.isBrowsingAuthorWorkshop
+        let window = activeTrendingWindow
+        trendingWindowButton.title = (window ?? SteamWorkshopService.shared.trendingWindow).displayName
+        let isEnabled = window != nil
         trendingWindowToolbarItem.isEnabled = isEnabled
         trendingWindowButton.isEnabled = isEnabled
         trendingWindowButton.sizeToFit()

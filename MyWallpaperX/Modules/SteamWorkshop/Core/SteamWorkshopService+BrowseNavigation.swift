@@ -251,6 +251,7 @@ extension SteamWorkshopService {
             source: source,
             facetFilters: facetFilters,
             personalSort: personalSort,
+            searchOrder: discoverySearchOrder,
             trendingWindow: trendingWindow,
             consecutiveEmptyLoadMorePages: consecutiveEmptyLoadMorePages,
             browserLoadMoreRetryAfter: browserLoadMoreRetryAfter
@@ -262,6 +263,7 @@ extension SteamWorkshopService {
         restoredQuery: String,
         resumeInterruptedLoad: Bool = true
     ) {
+        discoverySearchOrder = snapshot.searchOrder
         let savedKey = snapshot.steamKitBrowseSnapshot.key
         let personalSnapshotIsCurrent = !source.isPersonal || (
             steamAuth.isOnline && savedKey == steamKitBrowseStore.makePersonalKey(

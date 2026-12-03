@@ -163,6 +163,12 @@ nonisolated struct SteamWorkshopDownloadMetadataSnapshot: Codable {
 
 enum SteamWorkshopBrowseSection: Hashable { case discovery, personal }
 
+struct SteamWorkshopSearchOrder: Equatable {
+    /// An absent source uses Valve's text relevance order.
+    var source: SteamWorkshopSource?
+    var trendingWindow: SteamWorkshopTrendingWindow = .week
+}
+
 struct SteamWorkshopDiscoveryBrowseSnapshot {
     let browserContentMode: SteamWorkshopBrowserContentMode
     let browserItems: [SteamWorkshopBrowserItem]
@@ -181,6 +187,7 @@ struct SteamWorkshopDiscoveryBrowseSnapshot {
     var source: SteamWorkshopSource = .featured
     var facetFilters: SteamWorkshopBrowseFacetFilters = .none
     var personalSort: SteamWorkshopPersonalSort = .subscriptionDate
+    var searchOrder = SteamWorkshopSearchOrder()
     var trendingWindow: SteamWorkshopTrendingWindow = .week
     var consecutiveEmptyLoadMorePages: Int = 0
     var browserLoadMoreRetryAfter: Date = .distantPast

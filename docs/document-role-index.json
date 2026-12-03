@@ -159,9 +159,9 @@
       "lastReviewed": "2026-12-03",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "212d5c80017e75bb558ee52adb1aecd15366c667291f7d67bf3d1a8816344b23",
+        "sourceSHA256": "4b2e25c4083d080a5c8b305e6fac74678fe404cfef30cf308c8f3a76398b84a4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对正式存储分类、Scene 播放路由和下载发布后按作品回显的职责与测试。",
+        "scope": "核对存储分类、下载发布回显和公开关键词排序的职责及本轮匿名查询证据。",
         "limitations": "源码与导航复核，实际账户及本地播放范围沿各功能记录。"
       }
     },

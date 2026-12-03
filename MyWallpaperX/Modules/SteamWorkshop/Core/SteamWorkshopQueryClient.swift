@@ -46,6 +46,7 @@ struct SteamWorkshopQueryPage: Equatable {
 }
 
 enum SteamWorkshopQuerySort: String {
+    case relevance
     case newest
     case updated // helper SortMap: query_type 21（2026-09-16 匿名链实测可用）
     case trend
