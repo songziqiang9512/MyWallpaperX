@@ -272,8 +272,11 @@ enum SceneGPUCensus {
     var zero = on; zero["strength"] = .number(0)
     var threshold = on; threshold["threshold"] = .number(1)
     var tint = on; tint["tint"] = .string("0 0 0")
+    var partial = on; partial["tint"] = .string("0 0 1")
+    var extreme = tint; extreme["strength"] = .number(Double(Float.greatestFiniteMagnitude))
     for (name, values) in [("On", on), ("Off", off), ("Zero", zero),
-                            ("Threshold", threshold), ("Tint", tint), ("OnAgain", on)] {
+                            ("Threshold", threshold), ("Tint", tint), ("OnAgain", on),
+                            ("PartialTint", partial), ("ExtremeTint", extreme)] {
       results["dynamic" + name] = render(400, 240, strength: 0, threshold: 1,
         enabled: false, configuration: resolved(values))
     }
@@ -359,6 +362,11 @@ enum SceneGPUCensus {
       from: MTLRegionMake2D(0, 0, 32, 16), mipmapLevel: 0) }
     results["floatBloom"] = encoded && fc.status == .completed
       && fr[0] > fp[0] && fr[3] == 1 && fr.allSatisfy { $0.isFinite }
+    let blackFloat = queue.makeCommandBuffer()!
+    let blackFloatEncoded = floatBloom.encode(configuration: .init(enabled: true,
+      strength: 1, threshold: 0.3, tint: .zero), source: ft, commandBuffer: blackFloat)
+    blackFloat.commit(); blackFloat.waitUntilCompleted()
+    results["floatBlackEncoded"] = blackFloatEncoded && blackFloat.status == .completed
 
     // ===== D2 display mapping (stage B first slice) =====
     let mapping = SceneDisplayMappingPostProcess(device: device, pixelFormat: .rgba16Float, hdrEnabled: true)!
@@ -907,12 +915,17 @@ class SceneBloomPostProcessTests(unittest.TestCase):
         self.assertTrue(self.result["bindingAdmitted"])
         self.assertTrue(self.result["invalidFallsBack"])
         self.assertTrue(self.result["floatOverflowFallsBack"])
-        for suffix in ("On", "OnAgain"):
+        for suffix in ("On", "OnAgain", "PartialTint"):
             self.assertGreater(self.result["dynamic" + suffix]["changedRGB"], 0)
+            self.assertEqual(self.result["dynamic" + suffix]["encoderAttempts"], 4)
         for suffix in ("Off", "Zero", "Threshold", "Tint"):
             self.assertEqual(self.result["dynamic" + suffix]["changedRGB"], 0)
         for suffix in ("On", "Off", "Zero", "Threshold", "Tint", "OnAgain"):
             self.assertEqual(self.result["dynamic" + suffix]["changedAlpha"], 0)
+        self.assertFalse(self.result["dynamicTint"]["encoded"])
+        self.assertEqual(self.result["dynamicTint"]["encoderAttempts"], 0)
+        self.assertTrue(self.result["dynamicThreshold"]["encoded"])
+        self.assertEqual(self.result["dynamicExtremeTint"]["encoderAttempts"], 4)
 
     def test_optional_native_clear_failure_keeps_original_single_sample_clear_and_reader(self):
         if "clearNativeOpenFallback" not in self.result:
@@ -1058,6 +1071,7 @@ class SceneBloomPostProcessTests(unittest.TestCase):
                 for value, reference in zip(halo, expected, strict=True):
                     self.assertLessEqual(abs(value - reference), 1, (halo, expected))
         self.assertTrue(self.result["floatBloom"])
+        self.assertTrue(self.result["floatBlackEncoded"])
         for name in ["positive", "reusePositive"]:
             self.assertTrue(self.result[name]["encoded"])
             self.assertGreater(self.result[name]["changedRGB"], 0)

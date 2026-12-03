@@ -533,7 +533,8 @@ extension SceneMetalRenderer {
         } else if !authoredBloom.allowsBloom {
             bloomUse = .disabled
         } else if !bloom.enabled || emptyHDRPyramid
-                    || (bloom.hdr.map { $0.strength <= 0 } ?? (bloom.strength == 0)) {
+                    || (bloom.hdr.map { $0.strength <= 0 }
+                        ?? !bloom.standardContributes(to: sceneColor?.display?.pixelFormat ?? target.pixelFormat)) {
             bloomUse = .inactive
         } else if let hdr = bloom.hdr, hdr.iterations < 2 {
             bloomUse = .unsupported

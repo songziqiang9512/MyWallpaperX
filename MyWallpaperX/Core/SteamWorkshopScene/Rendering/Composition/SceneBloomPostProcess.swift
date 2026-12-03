@@ -21,6 +21,13 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 
     var allowsBloom: Bool { suppressedByQuality != true }
 
+    func standardContributes(to pixelFormat: MTLPixelFormat) -> Bool {
+        guard strength != 0 else { return false }
+        // Saturation boost can double a normalized sample before multiplying by tint.
+        return pixelFormat != .bgra8Unorm || tint != .zero || !threshold.isFinite
+            || !(strength.magnitude <= Float.greatestFiniteMagnitude / 2)
+    }
+
     func consumes(_ field: SceneDynamicSceneField) -> Bool {
         switch field {
         case .clearColor: true
@@ -169,7 +176,7 @@ final class SceneBloomPostProcess {
             guard let plan = hdrPlan(hdr, source: source) else { return true }
             return prepareHDRTargets(plan.dimensions) != nil
         }
-        guard configuration.strength != 0 else { return true }
+        guard configuration.standardContributes(to: pixelFormat) else { return true }
         return intermediateTargets(matching: source) != nil
     }
 
@@ -260,9 +267,7 @@ final class SceneBloomPostProcess {
         if usesHDR {
             return encodeHDR(configuration: configuration, source: source, commandBuffer: commandBuffer)
         }
-        // Zero strength contributes no RGB and combine preserves source alpha.
-        // Skip before allocating intermediates; live nonzero values reuse this owner.
-        guard configuration.enabled, configuration.strength != 0,
+        guard configuration.enabled, configuration.standardContributes(to: pixelFormat),
               source.pixelFormat == pixelFormat,
               source.device === device,
               let targets = intermediateTargets(matching: source)

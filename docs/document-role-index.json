@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e5a0b3eb9cb3daab32c140a065f252514bbf8c8f698a25dbef9841f28f274290",
+        "sourceSHA256": "68cda779ca976b4837c3127a4298b399ca7aff1448e727147367df18d75b0c2e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
-        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
+        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
+        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dc5191053386217c603bbe277b0063f1864ac4c1e8580fe42b9c6d5cdb3e31dc",
+        "sourceSHA256": "d2e4d626003d92425e8f88af2c6e67e2a35425058164171cc715c41d0f57abd8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对双原作 Scene Auto 实窗及 Video 长片资源、音轨和接缝边界。",
-        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
+        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
+        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6da2bdcb87d71d3c4f11d89331f8c0a9121a7c77d82463b006179288fe485b39",
+        "sourceSHA256": "f2eb9d0d012f7941374223189b2bdefcf17af7fa8fa346b6aa5c70c9b9e95be5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对正常库接管、画质设置实窗和冷恢复使用本轮签名身份及标准偏好。",
-        "limitations": "M4 单内屏签名 Debug。覆盖三引擎交接及两个独立 Scene 原作，其他硬件与功耗另验。"
+        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
+        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "801f45091c5d98bd9e08365241466e067115df158514979387d76ad9c2ab6708",
+        "sourceSHA256": "d1ed6bdba06c4415873111089a1d91150765b3a67c8cde33ec6402085b027cca",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原 Surface 取景、用户 JPEG 双轴缩图和同源升档、真实窗回执及原属性事务。",
-        "limitations": "单内屏签名 Debug 和两部 Scene 原作；资源为 Metal 分配采样，功耗仍待独立计量。"
+        "scope": "核对普通纯黑泛光的真实终图、两部原作的渲染通道和作者颜色热切。",
+        "limitations": "M4 单内屏、普通 BGRA8 及实际 Metal 附件。整机帧时、功耗和 HDR 沿各自取证。"
       }
     },
     {

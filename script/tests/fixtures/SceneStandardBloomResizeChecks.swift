@@ -71,7 +71,8 @@ enum SceneStandardBloomResizeChecks {
             if !condition { failures.append(why) }
         }
 
-        func encode(_ input: Input, bloom: SceneBloomPostProcess, command: MTLCommandBuffer) -> Encoded {
+        func encode(_ input: Input, bloom: SceneBloomPostProcess, command: MTLCommandBuffer,
+                    configuration: SceneBloomConfiguration? = nil) -> Encoded {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
                 width: input.width, height: input.height, mipmapped: false)
             descriptor.usage = [.renderTarget, .shaderRead]
@@ -81,9 +82,10 @@ enum SceneStandardBloomResizeChecks {
                 source.replace(region: MTLRegionMake2D(0, 0, input.width, input.height), mipmapLevel: 0,
                     withBytes: $0.baseAddress!, bytesPerRow: input.width * 4)
             }
-            let prepared = bloom.prepareCapacity(configuration: cfg, source: source)
+            let configuration = configuration ?? cfg
+            let prepared = bloom.prepareCapacity(configuration: configuration, source: source)
             MWXArmEncoderFault(command, 0)
-            let encoded = bloom.encode(configuration: cfg, source: source, commandBuffer: command)
+            let encoded = bloom.encode(configuration: configuration, source: source, commandBuffer: command)
             return .init(source: source, prepared: prepared, encoded: encoded,
                          attachments: MWXEncoderAttachmentTrace())
         }
@@ -122,6 +124,21 @@ enum SceneStandardBloomResizeChecks {
 
         func fresh(_ input: Input) -> Drawn {
             autoreleasepool { draw(input, bloom: SceneBloomPostProcess(device: device)!) }
+        }
+
+        autoreleasepool {
+            let owner = SceneBloomPostProcess(device: device)!
+            let black = SceneBloomConfiguration(enabled: true, strength: 2, threshold: 0.1, tint: .zero)
+            let initialBudget = budget.snapshot.residentBytes
+            let command = queue.makeCommandBuffer()!
+            let work = encode(small, bloom: owner, command: command, configuration: black)
+            command.commit()
+            let output = readback(work, command: command)
+            check(work.prepared && !work.encoded && output.completed && work.attachments.isEmpty,
+                  "cold black tint reserves successfully with no encoded attachments")
+            check(output.output == small.bgra && budget.snapshot.residentBytes == initialBudget,
+                  "cold black tint preserves BGRA and admits no intermediate leases")
+            confirm(draw(small, bloom: owner), small, "live color after cold black tint")
         }
 
         let smallControl = fresh(small)
