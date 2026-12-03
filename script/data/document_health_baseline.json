@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 51,
-      "bytes": 11145
+      "bytes": 11192
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 337,
-      "bytes": 80373
+      "bytes": 80457
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -728,20 +728,20 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "44fada4c914b4f60baa340d8d96df3c3aeb29b833187d00f34583190c06050f7",
-      "after": "636c541536ee40dbd408d7f50782a40976c40d89e73927405746548027aa7918",
-      "owner": "Scene free-canvas backdrop",
+      "before": "636c541536ee40dbd408d7f50782a40976c40d89e73927405746548027aa7918",
+      "after": "cc702b24f24a37cafc9400fc3d3866bee380ed49e96ad4eac97c3796f426138d",
+      "owner": "Scene panel disclosure and reset",
       "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation",
-      "reason": "记录可清色画幅内外的初始颜色、原附件规格和原生选色生命周期。"
+      "reason": "合并原生分组、键盘焦点边界、复位与最小实测结果。"
     },
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "418d53d4172cb5491009162c9a1e75b6aa47d9521e86325c423a14cd5df903ba",
-      "after": "e7f240b9c2504263078a4d56f8972c6ceb11917e302ed20e2efc99604b8f3f34",
-      "owner": "Library window retention baseline",
+      "before": "09813320f4447b8d343f5ba21e7ee152b4bfd64f0fe7ddc1134dc0c64fc4c5ec",
+      "after": "073620366601e6b85a5ac789fa1516b348a2753cd94857ebf36a95fddad70f66",
+      "owner": "Scene panel disclosure and reset",
       "decision": "docs/development/product-refinement-plan.md",
-      "reason": "记录活动 Scene 下主进程关窗物理占用和缓存归因入口。"
+      "reason": "合并原生分组、键盘焦点边界、复位与最小实测结果。"
     },
     {
       "section": "bodies",

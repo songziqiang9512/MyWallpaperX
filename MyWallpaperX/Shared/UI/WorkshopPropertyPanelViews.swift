@@ -256,8 +256,9 @@ final class WorkshopPropertyScrollView: NSScrollView {
 enum WorkshopPropertyPanelLayout {
     static let rowSpacing: CGFloat = 6
 
-    static func resetRow(_ reset: NSButton) -> NSView {
-        reset.bezelStyle = .rounded
+    static func resetRow(_ reset: NSButton, centered: Bool = false) -> NSView {
+        reset.bezelStyle = centered ? .glass : .rounded
+        if centered { reset.borderShape = .capsule }
         reset.controlSize = .small
         reset.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
         reset.imagePosition = .imageLeading
@@ -267,9 +268,16 @@ enum WorkshopPropertyPanelLayout {
         row.addSubview(reset)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: 40),
-            reset.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -4),
             reset.centerYAnchor.constraint(equalTo: row.centerYAnchor)
         ])
+        if centered {
+            NSLayoutConstraint.activate([
+                reset.centerXAnchor.constraint(equalTo: row.centerXAnchor),
+                reset.leadingAnchor.constraint(greaterThanOrEqualTo: row.leadingAnchor, constant: 4)
+            ])
+        } else {
+            reset.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -4).isActive = true
+        }
         return row
     }
     static func install(in view: NSView, status: NSTextField? = nil, scrollView: NSScrollView) {

@@ -845,7 +845,7 @@ enum InspectorHostActions {
         let firstAgain = control(0, NSButton.self)
         precondition(window.makeFirstResponder(firstAgain))
         precondition(editor.focusNextPropertyControl(from: window.firstResponder, reverse: true))
-        precondition((window.firstResponder as? NSButton)?.accessibilityLabel() == String(localized: "Show Common Adjustments"),
+        precondition((window.firstResponder as? NSButton)?.accessibilityLabel() == String(localized: "Common Adjustments"),
             "the first author row must return to the common disclosure when it is collapsed")
         let chrome = descendants(window.contentView!, NSButton.self).filter { !$0.isDescendant(of: list) }
         precondition(chrome.count == 1, "reset belongs to the scrollable list, only close remains in chrome")
@@ -937,7 +937,7 @@ enum InspectorHostActions {
         let refreshLayout = refreshList.collectionViewLayout as! NSCollectionViewFlowLayout
         let closedHeaderHeight = refreshLayout.headerReferenceSize.height
         descendants(refreshEditor, NSButton.self).first {
-            $0.accessibilityLabel() == String(localized: "Show Common Adjustments")
+            $0.accessibilityLabel() == String(localized: "Common Adjustments")
         }!.performClick(nil)
         descendants(refreshCell(0), NSButton.self).first!.performClick(nil)
         let refreshToggle = descendants(refreshCell(28), NSButton.self).first!
@@ -998,7 +998,7 @@ enum InspectorHostActions {
         transitionList.layoutSubtreeIfNeeded()
         window.displayIfNeeded()
         let disclosure = descendants(transition, NSButton.self).first {
-            $0.accessibilityLabel() == String(localized: "Show Common Adjustments")
+            $0.accessibilityLabel() == String(localized: "Common Adjustments")
         }!
         disclosure.performClick(nil)
         let compactSize = NSSize(width: window.frame.width, height: 356)

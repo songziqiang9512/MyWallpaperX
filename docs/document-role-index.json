@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "07ac35cef32829bfcf77974d628fd96b40ac99ff17f9932b55040c86522ae4b3",
+        "sourceSHA256": "36e6e3ba196095e4a7cce382cbb1fac608ee89a59875e88098b26f2094d44d98",
         "method": "document_registry --audit + document_health --check",
-        "scope": "作品画幅、留边定位、现有根清色与自由模式色井的职责。",
-        "limitations": "实机覆盖单屏横纵原包及留边色。多屏、纯模型颜色前缀仍为源码和相邻 GPU 门。"
+        "scope": "作品画幅、原生通用折叠与重置、留边底色和根清色职责。",
+        "limitations": "取景实机覆盖单屏横纵原包。属性面板核辅助功能树、实际重置与键盘夹具，未用 VoiceOver 语音实测。"
       }
     },
     {

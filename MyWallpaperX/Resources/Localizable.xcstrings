@@ -6883,6 +6883,40 @@
         }
       }
     },
+    "Common Adjustments": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Common Adjustments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用调节"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Общие настройки"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allgemeine Anpassungen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réglages généraux"
+          }
+        }
+      }
+    },
     "CPU usage of this app, the playback process, and their child processes; 100% is one core (excluding system XPC services that can’t be attributed)": {
       "localizations": {
         "en": {
@@ -37935,40 +37969,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tout afficher"
-          }
-        }
-      }
-    },
-    "Show Common Adjustments": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show Common Adjustments"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "显示通用调节"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать общие настройки"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allgemeine Einstellungen anzeigen"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afficher les réglages généraux"
           }
         }
       }
