@@ -46,7 +46,6 @@
 
 | 样本 | 剩余瓶颈 |
 |---|---|
-| 3786330502 | 隔离签名 Debug 两次从详情播放均达到 30 秒切换期限，第二次已复用材质缓存。两次均未实呈，下一步定位 Surface 准备后到首帧的等待。记录见[作者拖动](../../development/product-refinement-plan.md)。 |
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
