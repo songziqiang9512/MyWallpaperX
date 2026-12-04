@@ -47,7 +47,7 @@ struct SceneRenderDescriptor: Codable {
         var timelineDiagnostics: [String] = []
         var parallaxDepthXY: [Float]? = nil
         var disablesParallaxPropagation = false
-        var utilityLayer: Bool? = nil
+        var utilityLayer: SceneUtilityLayer? = nil
         var effects: [String] { [] }
         var effectFiles: [String] { [] }
         var dependencyLayerIDs: [Int] { [] }

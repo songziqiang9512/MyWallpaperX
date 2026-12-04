@@ -37,11 +37,11 @@ def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, 
     return model
 
 
-def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None):
+def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None, mapped=None):
     model = image_model(entries, name, (0, 0, 0), sizes=((4, 4),))
     width, height = sizes[0]
     texture = bytearray(b"TEXV0005\0TEXI0001\0")
-    texture.extend(struct.pack("<7I", 0 if rgba else 4, 0, width, height, width, height, 0))
+    texture.extend(struct.pack("<7I", 0 if rgba else 4, 0, width, height, *(mapped or (width, height)), 0))
     texture.extend(b"TEXB0002\0" + struct.pack("<2I", 1, len(sizes)))
     blocks = [bytes.fromhex("ffff00000000000000f8000000000000"),
               bytes.fromhex("ffff000000000000e007000000000000")]
@@ -139,19 +139,27 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             (14, "local-rig-color", "0 0 0", sizes, 40),
             (15, "world-rig-color", "0 0 0", sizes, 41),
             (17, "extreme-aspect", "0 0 0", ((2048, 16), (1024, 8)), 42),
+            (18, "mixed-rig-color", "65 160 0", sizes, None),
+            (19, "mixed-rig-color", "0 0 0", sizes, 41),
             (21, "paint", "0 0 0", sizes, 20),
+            (22, "padded-sprite", "0 20 0", ((2048, 256), (1024, 128)), 42),
+            (23, "oversized-aspect", "0 40 0", ((2048, 16), (1024, 8)), 42),
             (30, "single", "180 200 0", sizes[:1], None),
         ):
             texture = f"materials/{name}.tex"
             texture_material = f"materials/{name}.json"
             path = f"particles/{index}.json"
             if texture not in entries:
-                image_model(entries, name, color, sizes=levels)
+                if index in (22, 23):
+                    mapped = (1536, 256) if index == 22 else (512, 16)
+                    lz4_image_model(entries, name, levels, corrupt_level=None, mapped=mapped)
+                else:
+                    image_model(entries, name, color, sizes=levels)
                 material_data = json.loads(entries[texture_material])
                 material_data["passes"][0]["shader"] = "genericparticle"
                 entries[texture_material] = json.dumps(material_data).encode()
             entries[path] = json.dumps({
-                "material": texture_material, "maxcount": 1, "starttime": .1, "flags": int(index == 15),
+                "material": texture_material, "maxcount": 1, "starttime": .1, "flags": int(index in (15, 19)),
                 "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1,
                              "distancemin": 0, "distancemax": 0}],
                 "initializer": [{"name": "lifetimerandom", "min": 30, "max": 30},
@@ -183,8 +191,12 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                 self.assertEqual({layer: source["width"] for layer, source in draws.items()},
                                  {10: root_width, 11: independent_width, 12: independent_width,
                                   13: 1280 if mode == "performance" else 2560, 14: 2560,
-                                  15: 1280 if mode == "auto" else 2560, 17: 2048, 21: 2560, 30: 2560})
+                                  15: 2560 if mode == "quality" else 1280, 17: 2048,
+                                  18: 2560 if mode == "quality" else 1280,
+                                  19: 1280 if mode == "auto" else 2560, 21: 2560,
+                                  22: 2048 if mode == "quality" else 1024, 23: 2048, 30: 2560})
                 self.assertEqual(draws[11]["textureToken"], draws[12]["textureToken"])
+                self.assertEqual(draws[18]["textureToken"] == draws[19]["textureToken"], mode != "performance")
                 self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(all(source["uv"] == [1, 1] for source in draws.values()))
                 with Image.open(picture) as image:
@@ -210,13 +222,15 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             "operator": [{"name": "sizechange", "startvalue": 1, "endvalue": 1}],
         }).encode()
         peer = image_model(entries, "keeper", (22, 180, 60), sizes=((64, 64),))
-        for action, parented, startup, last_width in (
-            ("sprite.instance.size=3;sprite.emitParticles(1);", False, False, 1024),
-            ("thisScene.getLayer('Rig').scale=new Vec3(3,2,1);sprite.emitParticles(1);", True, False, 1024),
-            ("thisScene.getLayer('Rig').angles=new Vec3(0,0,17);", True, True, 1024),
-            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", False, False, None),
+        parent_scale = "thisScene.getLayer('Rig').scale=new Vec3(3,2,1);sprite.emitParticles(1);"
+        for action, parented, startup, last_width, mode in (
+            ("sprite.instance.size=3;sprite.emitParticles(1);", False, False, 1024, "auto"),
+            (parent_scale, True, False, 1024, "auto"),
+            (parent_scale, True, False, 1024, "performance"),
+            ("thisScene.getLayer('Rig').angles=new Vec3(0,0,17);", True, True, 1024, "auto"),
+            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", False, False, None, "auto"),
         ):
-            with self.subTest(action=action):
+            with self.subTest(action=action, mode=mode):
                 sprite = {"id": 10, "name": "Sprite", "particle": "particles/root.json", "origin": "128 128 0"}
                 ancestry = [{"id": 12, "name": "Rig", "origin": "128 128 0"}] if parented else []
                 if parented:
@@ -229,7 +243,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                     "version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
                     "objects": [*ancestry, sprite, {"id": 11, "image": peer, "origin": origin, "size": "8 8"}],
                 }).encode()
-                rows, picture, log = self.run_sample(project, entries, mode="auto")
+                rows, picture, log = self.run_sample(project, entries, mode=mode)
                 self.assertNotIn("failure=exception", log)
                 particles = [row for row in rows if row["kind"] == "particle" and row.get("layerID") == 10
                              and row.get("slot") == 0 and row["outcome"] == "draw-encoded"]

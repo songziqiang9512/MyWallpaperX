@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37424
+      "bytes": 37629
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47338
+      "bytes": 47582
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 284751
+      "bytes": 285936
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 276860
+      "bytes": 278036
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84873
+      "bytes": 85085
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -727,33 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "598f08c4f3bca4e4ab720385437c11f28c6fd884084d169b2ce94fc32e04c7e8",
-      "after": "d622d689395090d763ed0faa9097c2869c928cb685b0602598965ee80f9779df",
-      "owner": "web-playback",
-      "reason": "定位复用分块链的 Web 本地资源 owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "16fcfb51dd79af8d72f0adf8725c2f2d894f2a31657437323a9545ab26b7b7c8",
-      "after": "63b45b06cfaf401a5f7aa9c21b91969a02e7d8aca8bfdb6cfb9b62259f9377f2",
-      "owner": "scene-runtime",
-      "reason": "纳入静态父链和真实着色纵横比的 Auto 执行与精确用途。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
-      "after": "40ada7267585906571d0989d3a74b98f6b4bcc1958368a0a5eb42e5c92bf11b6",
-      "owner": "scene-runtime",
-      "reason": "同步父链一次准备、祖先变更提交和实际纹理发布。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
       "after": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
@@ -781,21 +754,48 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "75b3f14b375a333ff29cd432d9262c180468eec8c17b8d65a6307c9459fcf6e8",
-      "after": "79976c8fed44ed233b65b9208071ac4c99bc935b852a374b86900a4da9719b5c",
+      "path": "docs/architecture/repository-map.md",
+      "before": "2dcb3768273aae7aba006c9ac3c43df9d791ab4dfc5d16a7dc937688a0e73c80",
+      "after": "fbcdc461cd76b3b828a28b5744d0dff42444d437c5cb2180ff6807b009f9c287",
       "owner": "scene-runtime",
-      "reason": "登记双屏冷准备的值复用设计与可区分验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+      "reason": "定位有父 Sprite 的 Auto 和高性能纹理准备及发布。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "63b45b06cfaf401a5f7aa9c21b91969a02e7d8aca8bfdb6cfb9b62259f9377f2",
+      "after": "aefddd1d3ac8ae3400559d6cc662c856b48a8cba2fbd3f93e15cc37ace26c344",
+      "owner": "scene-runtime",
+      "reason": "同步高性能有父 Sprite 及混合同源的设置语义。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "79976c8fed44ed233b65b9208071ac4c99bc935b852a374b86900a4da9719b5c",
+      "after": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
+      "owner": "scene-runtime",
+      "reason": "定义高性能静态父链 Sprite 的共同投影及物理补边边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "fbf0bb5f5f94f6de41466741eef28e9366900ef411f9e2217a921c44f1efb09f",
-      "after": "95cee8c30e5be1a488e14488611908533bfde31a9dfd0ba7d40931d76c7e76a9",
+      "before": "95cee8c30e5be1a488e14488611908533bfde31a9dfd0ba7d40931d76c7e76a9",
+      "after": "520e85cae102b7ca18d6d57cef95f95b612f8885e85d29e72897377909fcc754",
       "owner": "scene-runtime",
-      "reason": "记录两部独立原作重复根预热的优化构建基线。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+      "reason": "登记两部原作高性能色图、终图与同窗升档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "40ada7267585906571d0989d3a74b98f6b4bcc1958368a0a5eb42e5c92bf11b6",
+      "after": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
+      "owner": "scene-runtime",
+      "reason": "同步父层源组共用冷选、热升和物理方形回退。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
     }
   ]
 }

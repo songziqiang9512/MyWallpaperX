@@ -207,7 +207,8 @@ final class ScenePreparedBaseImageResources {
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
             var automaticGroupCandidates: [SceneRenderDescriptor.Layer] = []
-            let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
+            let projectionCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
+            let automaticCover = ordinaryColorMipLongEdge == nil ? projectionCover : nil
             let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
                 ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
             let preparesNativeBC = device.supportsBCTextureCompression
@@ -373,12 +374,14 @@ final class ScenePreparedBaseImageResources {
             let requestedAliasKeys = performanceSelection == nil ? [] : Set(requestedModels.map { $0.lowercased() })
             var dynamicImageResources: [String: ScenePreparedDynamicImageResource] = [:]
             var constraints = planning.automaticMipConstraints
+            var particleExactSources: Set<SceneTextureLoader.SourceKey> = []
             if constraints != nil {
                 for path in requestedModels {
                     guard let input = resolver.resolvePrimaryTexture(modelPath: path),
                           let source = try textureLoader.sourceKey(for: input,
                             checkCancellation: cancellationCheck) else { continue }
-                    exactSources.insert(source)
+                    if automaticCover != nil { exactSources.insert(source) }
+                    else { particleExactSources.insert(source) }
                 }
                 if planning.retainsModelDefaultAliases {
                     constraints?.preservedLayerIDs.formUnion(deferredLayerIDs)
@@ -587,19 +590,19 @@ final class ScenePreparedBaseImageResources {
                 dynamicImageResources: dynamicImageResources,
                 deferredLayerIDs: deferredLayerIDs,
                 automaticMipTails: automaticMipTails,
-                automaticMipDemand: automaticCover ?? 0,
+                automaticMipDemand: projectionCover ?? 0,
                 watchesScriptMipProjection: planning.retainsModelDefaultAliases && !automaticMipTails.isEmpty,
                 automaticMipSourcesByAncestor: planning.retainsModelDefaultAliases
                     ? Self.automaticMipSourcesByAncestor(automaticMipTails, groups: automaticGroups) : [:],
                 loadedCount: loadedCount,
                 failedCount: failedCount
             )
-            if let automaticCover, let constraints, !particleSources.isEmpty {
-                try resources.prepareAutomaticParticleColors(particleSources, cover: automaticCover,
-                    preserving: exactSources.union(constraints.exactSources).union(entries.values.map(\.source)),
-                    cancellationCheck: cancellationCheck)
-                resources.watchesScriptMipProjection = resources.watchesScriptMipProjection
-                    || resources.automaticMipTails.values.contains(where: \.isParticle)
+            if let projectionCover, let constraints, !particleSources.isEmpty {
+                let preserving = exactSources.union(particleExactSources).union(constraints.exactSources)
+                let hasReducedColor = try resources.prepareAutomaticParticleColors(particleSources, cover: projectionCover,
+                    preserving: preserving.union(entries.values.map(\.source)),
+                    includesRootSprites: performanceSelection == nil, cancellationCheck: cancellationCheck)
+                resources.watchesScriptMipProjection = resources.watchesScriptMipProjection || hasReducedColor
             }
             return resources
         }

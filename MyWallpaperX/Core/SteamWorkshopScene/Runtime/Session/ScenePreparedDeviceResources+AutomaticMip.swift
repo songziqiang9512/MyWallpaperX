@@ -102,19 +102,22 @@ extension ScenePreparedBaseImageResources {
 
     func prepareAutomaticParticleColors(
         _ sources: [SceneTextureLoader.SourceKey: AutomaticParticleColorSource], cover: Double,
-        preserving: Set<SceneTextureLoader.SourceKey>, cancellationCheck: @escaping () throws -> Void
-    ) throws {
+        preserving: Set<SceneTextureLoader.SourceKey>, includesRootSprites: Bool,
+        cancellationCheck: @escaping () throws -> Void
+    ) throws -> Bool {
         let nativeBC = device.supportsBCTextureCompression
+        var hasReducedColor = false
         for (source, request) in sources where !request.projections.isEmpty && !preserving.contains(source) {
+            guard includesRootSprites || request.projections.values.allSatisfy({ !$0.ancestors.isEmpty }) else { continue }
             try cancellationCheck()
             defer { textureLoader.evictDecodedCaches() }
             guard let prepared = try? textureLoader.prepareTexSource(from: request.input,
                       capturedSource: source, colorMipPreparation: .init(nativeBC: nativeBC),
                       checkCancellation: cancellationCheck),
-                  let original = Self.automaticParticleOriginalSize(prepared),
+                  let original = Self.automaticParticleOriginalSizes(prepared),
                   let maxWidth = request.projections.values.lazy.map(\.width).max() else { continue }
-            let aspect = Float(original.width / original.height)
-            let heightRatio = SceneParticleGPUInstance.validAspect(aspect) ? Double(original.height / original.width) : 1
+            let aspect = Float(original.physical.width / original.physical.height)
+            let heightRatio = SceneParticleGPUInstance.validAspect(aspect) ? Double(1 / aspect) : 1
             let extent = SIMD2(maxWidth, maxWidth * heightRatio)
             let use = SceneAutomaticTextureProjection.Source(worldExtent: extent,
                 layerIDs: request.projections.keys.sorted())
@@ -123,10 +126,11 @@ extension ScenePreparedBaseImageResources {
                     purpose: .straightAlbedo, device: device, mipSelection: .minimumExtent(minimum),
                     checkCancellation: cancellationCheck) else { continue }
             var color = candidate
-            color.originalMappedSize = original
+            color.originalMappedSize = original.mapped
             for id in use.layerIDs { automaticParticleColors[id] = color }
             textureLoader.evictTextures(containedIn: [candidate.texture])
             if candidate.authoredBaseMip > 0 {
+                hasReducedColor = true
                 automaticMipTails[source] = .init(use: use, input: request.input,
                     promotionThreshold: use.maximumCoverScale(forMappedSize: candidate.mappedSize), isParticle: true)
                 for projection in request.projections.values {
@@ -136,13 +140,21 @@ extension ScenePreparedBaseImageResources {
                 }
             }
         }
+        return hasReducedColor
     }
 
-    private static func automaticParticleOriginalSize(_ prepared: SceneTextureLoader.PreparedTexSource) -> CGSize? {
-        if let size = prepared.indexedColorSize { return size }
+    private static func automaticParticleOriginalSizes(
+        _ prepared: SceneTextureLoader.PreparedTexSource
+    ) -> (mapped: CGSize, physical: CGSize)? {
+        if let index = prepared.resource.indexedColor?.index {
+            return (CGSize(width: index.imageWidth, height: index.imageHeight),
+                    CGSize(width: index.textureWidth, height: index.textureHeight))
+        }
         guard let container = prepared.container, container.imageCount == 1, !container.isAnimated,
               container.spriteFrames.isEmpty, container.imageWidth > 0, container.imageHeight > 0 else { return nil }
-        return CGSize(width: container.imageWidth, height: container.imageHeight)
+        return (CGSize(width: container.imageWidth, height: container.imageHeight),
+                prepared.resource.firstEmbeddedMipSize
+                    ?? CGSize(width: container.textureWidth, height: container.textureHeight))
     }
 
     struct AutomaticMipTail {

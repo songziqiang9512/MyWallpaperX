@@ -69,7 +69,7 @@ extension SceneDesktopWallpaperHost {
 #endif
         let surfaceScreens = SceneDesktopWallpaperSession.surfaceScreens(topology: screenTopology)
         let surfaceDisplayIDs = surfaceScreens.map(\.1)
-        let automaticWindows = sceneRenderQuality.textures == .automatic
+        let automaticWindows = sceneRenderQuality.textures != .full
             ? surfaceScreens.map { screen, _ in
                 (SceneDesktopWallpaperSession.initialSurfaceFrame(for: screen).size, screen.backingScaleFactor)
             } : nil
@@ -258,8 +258,11 @@ extension SceneDesktopWallpaperHost {
         var runtimeInput = model.runtimeInput
         let camera = runtimeInput.renderDescriptor.camera
         let timelineProgram = SceneTimelineTargetCompiler.compile(descriptor: runtimeInput.renderDescriptor)
-        let automaticMipZoomUpperBound = automaticWindows.flatMap { _ in
-            runtimeInput.automaticMipPathZoomUpperBound.map {
+        let automaticMipZoomUpperBound: Float? = automaticWindows.flatMap { _ in
+            guard sceneRenderQuality.textures == .automatic || runtimeInput.renderDescriptor.layers.contains(where: {
+                $0.parentID != nil && $0.particlePath != nil
+            }) else { return nil }
+            return runtimeInput.automaticMipPathZoomUpperBound.map {
                 timelineProgram.automaticMipZoomUpperBound(path: $0, general: camera.generalZoom ?? 1)
             }
         }
@@ -825,7 +828,7 @@ extension SceneDesktopWallpaperHost {
             runtimeDescriptor: runtimeInput.renderDescriptor, instances: model.sceneDocument.materialInstancesByLayerID,
             bindings: baseMaterialProviderBindings, graphDemands: resolvedMaterialCatalog.userPropertyDemands,
             resources: preparedDeviceResources, performanceLimit: sceneRenderQuality.textures.ordinaryColorMipLongEdge,
-            automaticConstraints: automaticMipConstraints,
+            automaticConstraints: sceneRenderQuality.textures == .automatic ? automaticMipConstraints : nil,
             videoCacheDirectory: privateMediaCacheDirectory, cancellation: cancellation
         )
 #if DEBUG
