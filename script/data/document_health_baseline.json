@@ -42,7 +42,7 @@
     },
     "docs/development/immersive-ui-design.md": {
       "lines": 249,
-      "bytes": 33606
+      "bytes": 33776
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -782,10 +782,10 @@
     {
       "section": "bodies",
       "path": "docs/development/immersive-ui-design.md",
-      "before": "062430892140560e5fb6bfa796a786b28fd4a2478c0fd5b2c8bd4fc0267a093f",
-      "after": "e8b7031e159b2afe5be08878bf021783dee7012c18155e1e1178556a52e83ebb",
-      "owner": "原生壁纸库播放栏",
-      "reason": "同步主仓已交付的壁纸库播放、滚动显隐、封面及证据入口。",
+      "before": "e8b7031e159b2afe5be08878bf021783dee7012c18155e1e1178556a52e83ebb",
+      "after": "0517af127e4d9659cddcaa1b81957555b60ad1ac87b292d761279b6449b57d30",
+      "owner": "AppKit 网格行为门",
+      "reason": "明确网格行为门的真实 App 和 LaunchServices 输入入口。",
       "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     }
   ]

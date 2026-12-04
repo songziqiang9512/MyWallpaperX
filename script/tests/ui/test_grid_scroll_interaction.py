@@ -166,7 +166,7 @@ class GridScrollInteractionTests(unittest.TestCase):
         for key in ("HOME", "CFFIXED_USER_HOME", "TMPDIR", "CLANG_MODULE_CACHE_PATH", "SWIFT_MODULECACHE_PATH"):
             command += ["--env", key + "=" + self.environment[key]]
         command += ["--env", "MWX_GRID_NATIVE_PID_PATH=" + str(pid_file),
-                    str(self.binary.parents[3]), "--args", name]
+                    str(self.binary.parents[2]), "--args", name]
         if name in ("responsive", "playback-bar-wheel"):
             try:
                 with native_app_session():
