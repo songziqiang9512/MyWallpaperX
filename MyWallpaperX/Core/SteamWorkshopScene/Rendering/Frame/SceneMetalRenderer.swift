@@ -165,11 +165,12 @@ struct SceneMetalRenderer {
             visibleLayerIDs: frameVisibleLayerIDs,
             directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0)
         )
+        let needsVolumeOcclusion = staticModelResources.requestsPointVolumeDepth
+            && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil
+            && frameLightSnapshot.point.contains { $0.volume != nil && $0.color != .zero }
         let modelFrame = StaticModelFrame(
             commandBuffer: commandBuffer,
-            collectsVolumeOccluders: pointVolumePipeline != nil
-                && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil
-                && frameLightSnapshot.point.contains { $0.volume != nil }
+            volumeOcclusion: needsVolumeOcclusion ? (pointVolumePipeline == nil ? .witness : .replay) : .inactive
         )
         defer { if !didTransferFrameOwnership { modelFrame.cancel() } }
         beginTextureFrame(imageTextures, userPropertyTextures, userPropertyTextureStates,

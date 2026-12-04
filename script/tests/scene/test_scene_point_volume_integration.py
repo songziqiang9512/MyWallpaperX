@@ -28,6 +28,8 @@ def fixture(variant):
              "intensity": 2, "radius": 1, "exponent": 0, "density": 4,
              "volumetricsexponent": 0, "castvolumetrics": variant != "author-disabled",
              "castshadow": variant == "author-shadow"}
+    if variant == "black-radiance":
+        light["color"] = "0 0 0"
     objects = [
         {"id": FOREGROUND, "model": "models/foreground.mdl", "castshadow": False},
         {"id": RECEIVER, "model": "models/receiver.mdl", "castshadow": False},
@@ -157,6 +159,14 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
                 self.assertGreater(off["occluded"]["mean"][1], 100)
                 for region in ("direct", "occluded", "outside"):
                     self.assertEqual(on[region]["mean"], off[region]["mean"], (region, on, off))
+
+    def test_zero_radiance_omits_depth_replay_and_integration(self):
+        enabled, enabled_package = self.run_volume_case(
+            "black-volume", quality="ultra", variant="black-radiance")
+        disabled, disabled_package = self.run_volume_case(
+            "black-volume-disabled", quality="disabled", variant="black-radiance")
+        self.assertEqual(enabled_package, disabled_package)
+        self.assertEqual(enabled, disabled)
 
     def test_multisample_resolves_before_independent_point_volume(self):
         two, two_package = self.run_volume_case("volume-2x", quality="enabled", contributes=True, samples=2)

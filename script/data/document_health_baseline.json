@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 34882
+      "bytes": 35059
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45769
+      "bytes": 45877
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 261546
+      "bytes": 262720
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 251846
+      "bytes": 253038
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84030
+      "bytes": 84218
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,47 +737,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "df0ac22d8aec349882f2bbf544cbe77bd500705991e32fe95c7e755197e70017",
-      "after": "d418c23c7283c57baee6195ea1232a0f5e29afcf67120ac4c6ca57684d43be11",
-      "owner": "Scene 用户输入纹理",
-      "reason": "核查用户 JPEG／PNG 的资源准备、目标格及属性发布源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+      "before": "d418c23c7283c57baee6195ea1232a0f5e29afcf67120ac4c6ca57684d43be11",
+      "after": "a661701a8b5735db7753fb346c51a149a5b2a15f43747e3953e2c0cbada12fa5",
+      "owner": "Scene 点光体积",
+      "reason": "核对点光准备、实体见证、D32 和完成回执的源码入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "2ac89d08640dfbc947cff38cce76f7415c0a1f8f25f2124b3e970e53944f8586",
-      "after": "92ca50edf5a183e9e5ac08a130194337b422bee375a54e1e85ad333399fb6056",
-      "owner": "Scene 用户输入纹理",
-      "reason": "核查 PNG 普通预乘色的两个有效档位和原精确用途。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+      "before": "92ca50edf5a183e9e5ac08a130194337b422bee375a54e1e85ad333399fb6056",
+      "after": "e5cdbc4406e37c38112c4540c0deeea2d23ed55ee4fa83f30df18aff14c39687",
+      "owner": "Scene 点光体积",
+      "reason": "明确实际点光辐射、预算与不可用回执的档位语义。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ba6209386c7c1e50c9baa086bc273df5ad02144df6d76fe124e82240cd64513e",
-      "after": "08eac2866fb3979a83056ebce94ccf0457f6900ed6782cd16b4b771aa7e16af3",
-      "owner": "Scene 用户输入纹理",
-      "reason": "复核 PNG 原解码、直接目标栅格、逐轴实配与失败复用。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+      "before": "08eac2866fb3979a83056ebce94ccf0457f6900ed6782cd16b4b771aa7e16af3",
+      "after": "619983a3d44a86e057e18d1695f677ae8137d2c7564530c85902bc352c5d2075",
+      "owner": "Scene 点光体积",
+      "reason": "核对零贡献退出和实际点光需求的资格边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "438e823d668bf26a6cd524521860014306101119790aa176bef288e4a2929a7d",
-      "after": "1c853a8114cb6712aafd5d9d1fd9c868ff5d61120881ec87c1299eb99fbf2f41",
-      "owner": "Scene 用户输入纹理",
-      "reason": "核查两部独立原作的实绑、分配、终图及同窗热更新。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+      "before": "1c853a8114cb6712aafd5d9d1fd9c868ff5d61120881ec87c1299eb99fbf2f41",
+      "after": "240a43dee7068c46e5373381fa2c6959377d2af3acce2aee124a79927edd6d0d",
+      "owner": "Scene 点光体积",
+      "reason": "复核原作的配对画面、附件实配和可选管线故障。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3ce41463b75c57c513f56da6b178904b85a36e873aa6a811e806108ee2303a26",
-      "after": "733d4f054f6e508a21ac3d17c9df2a1a74bdcc0e41d0b5bc4acdf3ea7eaae715",
-      "owner": "Scene 用户输入纹理",
-      "reason": "核查用户 PNG 由原上传器按目标格产生完整颜色尾链。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-user-png-color-budget"
+      "before": "733d4f054f6e508a21ac3d17c9df2a1a74bdcc0e41d0b5bc4acdf3ea7eaae715",
+      "after": "dfe65b9a37b5c5519de74b5298f37ec1d943896ea337185f0c3b91e44116d62f",
+      "owner": "Scene 点光体积",
+      "reason": "明确点光资源准备、遮挡重放及失败见证的唯一职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
     }
   ]
 }

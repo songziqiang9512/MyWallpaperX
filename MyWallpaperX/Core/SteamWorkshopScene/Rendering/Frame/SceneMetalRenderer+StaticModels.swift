@@ -83,8 +83,12 @@ extension SceneMetalRenderer {
             }
         }
         private let commandBuffer: MTLCommandBuffer
-        let collectsVolumeOccluders: Bool
+        enum VolumeOcclusion { case inactive, replay, witness, witnessed }
+
+        var volumeOcclusion: VolumeOcclusion
         var volumeOccluders: [VolumeOccluder] = []
+
+        var hasVolumeOccluder: Bool { !volumeOccluders.isEmpty || volumeOcclusion == .witnessed }
         var cameraParallaxOffset: ((SceneRenderDescriptor.Layer) -> SIMD2<Float>)?
         // A present nil rejects this frame's direct draw; absence preserves the
         // immutable static resource. All passes consume this one publication.
@@ -107,9 +111,9 @@ extension SceneMetalRenderer {
         var shadowUse: SceneShadowUse?
         var pins: [SceneGraphRenderTargetResidencyPin] = []
 
-        init(commandBuffer: MTLCommandBuffer, collectsVolumeOccluders: Bool = false) {
+        init(commandBuffer: MTLCommandBuffer, volumeOcclusion: VolumeOcclusion = .inactive) {
             self.commandBuffer = commandBuffer
-            self.collectsVolumeOccluders = collectsVolumeOccluders
+            self.volumeOcclusion = volumeOcclusion
         }
 
         func cameraClipProjection(for layer: SceneRenderDescriptor.Layer,
@@ -396,11 +400,16 @@ extension SceneMetalRenderer {
                 frameEpoch: textureRegistry.frameEpoch, commandBuffer: commandBuffer,
                 rasterSampleCount: rasterSampleCount, observeShadowBindings: observeShadowBindings,
                 observeReflectionBinding: environment?.recordEnvironmentSample, encoder: encoder)
-            if encoded && state.collectsVolumeOccluders && usesPerspective && pass.isSceneRoot
-                && draw.entry.writesDepth && draw.entry.materialBlending == .normal && draw.alpha == 1 {
-                state.volumeOccluders.append(.init(mesh: draw.mesh,
-                    modelToClip: viewProjection * draw.world, cullMode: draw.material.cullMode,
-                    testsDepth: draw.entry.testsDepth))
+            if encoded && (state.volumeOcclusion == .replay || state.volumeOcclusion == .witness)
+                && usesPerspective && pass.isSceneRoot && draw.entry.writesDepth
+                && draw.entry.materialBlending == .normal && draw.alpha == 1 {
+                if state.volumeOcclusion == .replay {
+                    state.volumeOccluders.append(.init(mesh: draw.mesh,
+                        modelToClip: viewProjection * draw.world, cullMode: draw.material.cullMode,
+                        testsDepth: draw.entry.testsDepth))
+                } else {
+                    state.volumeOcclusion = .witnessed
+                }
             }
 #if DEBUG
             if let trace = pass.compositionTrace, trace.isCompositionSelected {

@@ -88,6 +88,8 @@ enum ScenePuppetClipping {
 struct SceneImageLayerPipeline {
     enum BlendMode { case additive, alphaWeightedAdditive }
     init?(device: MTLDevice, pixelFormat: MTLPixelFormat, blendMode: BlendMode) {}
+    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat,
+                                        atlas: Bool = false) -> MTLRenderPipelineState? { nil }
 }
 
 @main

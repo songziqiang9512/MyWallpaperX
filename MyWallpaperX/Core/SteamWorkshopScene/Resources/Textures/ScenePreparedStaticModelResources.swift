@@ -102,6 +102,7 @@ struct ScenePreparedStaticModelResources {
     }
 
     let pipeline: SceneStaticModelPipeline?
+    let requestsPointVolumeDepth: Bool
     let directionalShadowDimensionLimit: Int?
     let failedShadowReceiverLayerIDs: Set<Int>
     private let entriesByLayerID: [Int: [Entry]]
@@ -111,11 +112,13 @@ struct ScenePreparedStaticModelResources {
     let videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>]
 
     private init(pipeline: SceneStaticModelPipeline?, directionalShadowDimensionLimit: Int?, entriesByLayerID: [Int: [Entry]],
+                 requestsPointVolumeDepth: Bool = false,
                  animationsByLayerID: [Int: Animation] = [:], reflectiveLayerIDs: Set<Int> = [],
                  videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>] = [:],
                  failedShadowReceiverLayerIDs: Set<Int> = []) {
         self.pipeline = pipeline
         self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
+        self.requestsPointVolumeDepth = requestsPointVolumeDepth
         self.failedShadowReceiverLayerIDs = failedShadowReceiverLayerIDs
         self.entriesByLayerID = entriesByLayerID
         self.animationsByLayerID = animationsByLayerID
@@ -405,14 +408,14 @@ struct ScenePreparedStaticModelResources {
                 return reflects ? id : nil
             }) : []
             let shadowDimensionLimit = materialPlan.hasPotentialShadowLights ? directionalShadowDimensionLimit : nil
+            let requestsPointVolumeDepth = pointVolumeEnabled && descriptor.camera.clearEnabled
+                && descriptor.layers.contains { $0.pointLight?.unshadowedVolume != nil }
             guard let pipeline = SceneStaticModelPipeline(
                 device: device, colorPixelFormat: descriptor.colorTargetFormat.metalPixelFormat,
                 preparesReflection: preparesReflection,
                 preparesAdditive: entries.values.contains { $0.contains { $0.materialBlending == .additive } },
                 preparesAdditiveReflection: preparesAdditiveReflection,
-                preparesCameraDepth: pointVolumeEnabled && descriptor.camera.clearEnabled && descriptor.layers.contains {
-                    $0.pointLight?.unshadowedVolume != nil
-                }, preparesShadows: shadowDimensionLimit != nil,
+                preparesCameraDepth: requestsPointVolumeDepth, preparesShadows: shadowDimensionLimit != nil,
                 rasterSampleCount: rasterSampleCount) else {
                 guard shadowDimensionLimit != nil else { return .empty }
                 let failedReceivers = Set(entries.compactMap { layerID, parts in
@@ -425,6 +428,7 @@ struct ScenePreparedStaticModelResources {
                 pipeline: pipeline,
                 directionalShadowDimensionLimit: shadowDimensionLimit,
                 entriesByLayerID: entries,
+                requestsPointVolumeDepth: requestsPointVolumeDepth,
                 animationsByLayerID: animations.filter { entries[$0.key]?.count == 1 },
                 reflectiveLayerIDs: pipeline.supportsReflection ? reflectiveLayerIDs : [],
                 videoAlbedoAssetsByLayerID: videoAlbedos

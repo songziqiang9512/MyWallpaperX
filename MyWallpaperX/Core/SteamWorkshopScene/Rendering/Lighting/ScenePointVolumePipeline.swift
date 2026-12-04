@@ -171,7 +171,7 @@ final class ScenePointVolumePipeline {
         self.state = state
     }
 
-    func prepare(
+    static func prepare(
         lights: [SceneLightSnapshot.Point],
         camera: Camera,
         viewport: (width: Int, height: Int),
@@ -185,7 +185,8 @@ final class ScenePointVolumePipeline {
             guard let volume = light.volume else { return nil }
             let power = Double(light.intensity) * Double(volume.density) * 0.05
             let radiance = SIMD3<Float>(SIMD3<Double>(light.color) * power)
-            guard radiance.x.isFinite, radiance.y.isFinite, radiance.z.isFinite else { return nil }
+            guard radiance.x.isFinite, radiance.y.isFinite, radiance.z.isFinite, radiance != .zero
+            else { return nil }
             let packed = Light(centerAndRadius: SIMD4(light.position, light.radius),
                          radianceAndExponent: SIMD4(radiance, volume.exponent))
             if let projection {

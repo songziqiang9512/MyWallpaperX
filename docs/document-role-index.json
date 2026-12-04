@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e3b8e47517ef5f7940c123c4e6e567e7a6724fc063f88911d24c38a978fe7f9e",
+        "sourceSHA256": "1cc72f0f2724db274b8856b01bac1702781d0d1cb30de13af6d394054c37969c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查用户 JPEG／PNG 的资源准备、目标格及属性发布源码入口。",
-        "limitations": "导航对应当前实现，实测范围由执行卡维护。"
+        "scope": "核对点光准备、实体见证、D32 和完成回执的源码入口。",
+        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4cdae7535b6e40117719da42febe74a89d1b73b96a31cd6f6a8296c70b4c66ac",
+        "sourceSHA256": "707d31795b019faa66dadad908c80585465d07df1d81455504ea21736731a69b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查 PNG 普通预乘色的两个有效档位和原精确用途。",
-        "limitations": "物理多屏和广色域选级未扩展。"
+        "scope": "明确实际点光辐射、预算与不可用回执的档位语义。",
+        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "75181603e84afea4411115e43771716cf43adf3515c17850b717e99dabeedfc9",
+        "sourceSHA256": "5b075273a3feb6aee5ad20fab2b30f054db1c44b042e4a7cdeffcc97068a6975",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 PNG 原解码、直接目标栅格、逐轴实配与失败复用。",
-        "limitations": "性能证据限本机同一采样配置。"
+        "scope": "核对零贡献退出和实际点光需求的资格边界。",
+        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0ace4ed77d130c18f0319b165ff11018c268ef9db8761ba86732f21947b93b92",
+        "sourceSHA256": "c2eff087c092f623888c2066a3abd1405dcad2f710db6d7f7ce16128c140a786",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查两部独立原作的实绑、分配、终图及同窗热更新。",
-        "limitations": "M4 单内屏签名 Debug，用户 PNG 输入为受控替换。"
+        "scope": "复核原作的配对画面、附件实配和可选管线故障。",
+        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "43cf6aee86f821b627bd7a032c9ff0715d7aa80d7b1ecdf161fe0a91bf393d96",
+        "sourceSHA256": "7641086311f609dcb73ea399e325ec7838c2f3ce324ff849c10d6c96dc3e89bd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核查用户 PNG 由原上传器按目标格产生完整颜色尾链。",
-        "limitations": "冷、热及发布使用现有 owner。"
+        "scope": "明确点光资源准备、遮挡重放及失败见证的唯一职责。",
+        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
       }
     },
     {

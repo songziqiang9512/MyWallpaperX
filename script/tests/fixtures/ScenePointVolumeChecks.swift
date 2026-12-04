@@ -53,7 +53,7 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             let camera = cameraOverride ?? ScenePointVolumePipeline.Camera(origin: .zero, near: near,
                 forward: SIMD3(0, 0, -1), far: far, horizontal: SIMD3(1, 0, 0), vertical: SIMD3(0, 1, 0))
             let extent = (width: width, height: height)
-            let prepared = pipeline.prepare(lights: lights, camera: camera,
+            let prepared = ScenePointVolumePipeline.prepare(lights: lights, camera: camera,
                 viewport: extent, clipsScreenCoverage: clipsScreenCoverage)
             let footprint = ScenePointVolumePipeline.DepthFootprint(
                 coverage: cropDepth ? prepared?.scissor : nil, extent: extent)
@@ -231,6 +231,25 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
             "encoded": rotatedScissor["encoded"]!,
             "rect": rotatedScissor["rect"]!,
         ]
+        let black = point(.zero, radius: 80, color: .zero)
+        for (name, format, pipeline) in [("sdr", MTLPixelFormat.bgra8Unorm, ldr), ("hdr", .rgba16Float, preciseHDR)] {
+            let empty = render([], format: format, pipeline: pipeline,
+                clipsScreenCoverage: true, wholeFrame: true)
+            let dark = render([black], format: format, pipeline: pipeline,
+                clipsScreenCoverage: true, wholeFrame: true)
+            let narrow = point(SIMD3(0.2, 0.1, -8), radius: 0.9)
+            let control = render([narrow], planes: [2, 5], format: format, pipeline: pipeline,
+                clipsScreenCoverage: true, wholeFrame: true, width: 300, height: 192, cropDepth: true)
+            let mixed = render([narrow, black], planes: [2, 5], format: format, pipeline: pipeline,
+                clipsScreenCoverage: true, wholeFrame: true, width: 300, height: 192, cropDepth: true)
+            result["zeroRadiance-\(name)"] = [
+                "noDraw": dark["encoded"] as? Bool == false,
+                "sameBackground": dark["pixels"] as! Data == empty["pixels"] as! Data,
+                "sameMixedRGBA": mixed["pixels"] as! Data == control["pixels"] as! Data,
+                "sameDepthExtent": mixed["depthExtent"] as! [Int] == control["depthExtent"] as! [Int],
+                "hasNarrowDraw": mixed["encoded"] as? Bool == true && (mixed["depthBytes"] as! Int) < 300 * 192 * 4,
+            ]
+        }
         let depthCases: [(String, SceneLightSnapshot.Point, [Float], Int, Int)] = [
             ("tilted", point(SIMD3(1, 0.45, -4), radius: 1.5), [2, 5], 257, 193),
             ("near-clip", point(SIMD3(0.39, -0.22, -1.25), radius: 0.3), [0.32, 2], 257, 193),

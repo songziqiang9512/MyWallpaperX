@@ -722,9 +722,8 @@ extension SceneMetalRenderer {
         guard mainPass.finishCroppedColorSuffix() else {
             return .dropped(reasonCode: "scene-color-suffix-writeback-unavailable")
         }
-        if !stopsAfterClaimedFailure, let pointVolumePipeline, let farPlane = cameraFrame.nativeFarPlane,
-           !modelFrame.volumeOccluders.isEmpty,
-           let volume = pointVolumePipeline.prepare(
+        if !stopsAfterClaimedFailure, modelFrame.hasVolumeOccluder, let farPlane = cameraFrame.nativeFarPlane,
+           let volume = ScenePointVolumePipeline.prepare(
                 lights: frameLightSnapshot.point,
                 camera: .init(
                     origin: cameraFrame.perspectiveEyePosition,
@@ -734,31 +733,33 @@ extension SceneMetalRenderer {
                     vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z)
                 ), viewport: mainPass.targetExtent) {
             volumeUse.point = .unavailable
-            let footprint = ScenePointVolumePipeline.DepthFootprint(
-                coverage: volume.scissor, extent: mainPass.targetExtent)
-            if let depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
-                footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
-                needsTerminalScratch: needsTerminalScratch),
-               let encoder = mainPass.encoder(required: false) {
-                pointVolumePipeline.draw(volume, depth: depth, depthOrigin: footprint.origin, encoder: encoder)
-                if volume.usesOnlyAnalyticIntegration {
-                    volumeUse.point = .analytic
-                } else {
-                    volumeUse.point = pointVolumePipeline.quadraturePointCount == 6 ? .sixPoint : .fourPoint
-                }
+            if let pointVolumePipeline {
+                let footprint = ScenePointVolumePipeline.DepthFootprint(
+                    coverage: volume.scissor, extent: mainPass.targetExtent)
+                if let depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
+                    footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
+                    needsTerminalScratch: needsTerminalScratch),
+                   let encoder = mainPass.encoder(required: false) {
+                    pointVolumePipeline.draw(volume, depth: depth, depthOrigin: footprint.origin, encoder: encoder)
+                    if volume.usesOnlyAnalyticIntegration {
+                        volumeUse.point = .analytic
+                    } else {
+                        volumeUse.point = pointVolumePipeline.quadraturePointCount == 6 ? .sixPoint : .fourPoint
+                    }
 #if DEBUG
-                if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
-                    let coverage = volume.scissor.map { "\($0.x),\($0.y),\($0.width),\($0.height)" } ?? "full"
-                    trace.recordComposition(.init(kind: "point-volume",
-                        source: .init(depth, role: "model-camera-depth"),
-                        target: mainPass.compositionTarget, access: "texture-bind", outcome: "draw-encoded",
-                        details: ["screenCoverage": coverage,
-                                  "quadrature": String(pointVolumePipeline.quadraturePointCount),
-                                  "layerIDs": frameLightSnapshot.point.compactMap {
-                            $0.volume == nil ? nil : $0.layerID.map(String.init)
-                        }.joined(separator: ",")]))
-                }
+                    if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
+                        let coverage = volume.scissor.map { "\($0.x),\($0.y),\($0.width),\($0.height)" } ?? "full"
+                        trace.recordComposition(.init(kind: "point-volume",
+                            source: .init(depth, role: "model-camera-depth"),
+                            target: mainPass.compositionTarget, access: "texture-bind", outcome: "draw-encoded",
+                            details: ["screenCoverage": coverage,
+                                      "quadrature": String(pointVolumePipeline.quadraturePointCount),
+                                      "layerIDs": frameLightSnapshot.point.compactMap {
+                                $0.volume == nil || $0.color == .zero ? nil : $0.layerID.map(String.init)
+                            }.joined(separator: ",")]))
+                    }
 #endif
+                }
             }
         }
 

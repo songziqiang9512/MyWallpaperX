@@ -130,6 +130,13 @@ class ScenePointVolumeTests(unittest.TestCase):
         self.assertFalse(mixed["analyticOnly"])
         self.assertGreater(mixed["center"][0], analytic["center"][0])
 
+    def test_zero_radiance_neither_draws_nor_expands_a_visible_light(self):
+        for color in ("sdr", "hdr"):
+            with self.subTest(color=color):
+                result = self.pixels[f"zeroRadiance-{color}"]
+                self.assertEqual(result, {"noDraw": True, "sameBackground": True,
+                    "sameMixedRGBA": True, "sameDepthExtent": True, "hasNarrowDraw": True})
+
     def test_high_exponent_center_crossing_matches_analytic_integral(self):
         uniform = self.pixels["hdrUniformDensity"]
         peaked = self.pixels["hdrHighExponent"]
