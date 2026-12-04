@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 256404
+      "bytes": 257102
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -719,10 +719,10 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f7b147cced2f3024b96149041587cf02c90e500d0f72f0999d03460bba0173d7",
-      "after": "2d8cec67bed44134cf3156993586b707e8bc0d602f752badeced1e3ff47d2cc1",
+      "before": "2d8cec67bed44134cf3156993586b707e8bc0d602f752badeced1e3ff47d2cc1",
+      "after": "5f2eb0008db86b346b05c34c7bf7385ae2dfb4003faf6ecea12860809c278e18",
       "owner": "Scene 抗锯齿实测",
-      "reason": "核对普通末图的真实主色附件和现有终端采样，记录扩域停止条件。",
+      "reason": "用正常完成帧区分末图混合与作者组阻断，记录继续扩域的收益门槛。",
       "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-local-terminal-image-screening"
     },
     {
