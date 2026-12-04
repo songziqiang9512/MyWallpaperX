@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 282419
+      "bytes": 281962
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 273488
+      "bytes": 274745
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -791,10 +791,10 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0f536ff0c3873d9746afcd9a5808dc0cda5e6817e4c4ca852a758c716cc70c1a",
-      "after": "2f57e3928d1962fef88b145f0e223ace0b61723c8382d838210cf54b6b9f5e14",
+      "before": "2f57e3928d1962fef88b145f0e223ace0b61723c8382d838210cf54b6b9f5e14",
+      "after": "d84562e6347bf18a0a47fc18bb03b78f5ebbd7bed251eebb616b940d4e94eac5",
       "owner": "scene-runtime",
-      "reason": "登记两项抗锯齿试验、终图和已有效根覆盖的证据与退出结论。",
+      "reason": "记录有界粒子根色候选的原生验证、真实覆盖上限与退出。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-root-color-intervals"
     }
   ]

@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "30a6ced003068d6becfed5f322c0e0986a8733846ec5ed1476dbed8707599340",
+        "sourceSHA256": "653178db814df6fb18b2918a8c3b0b3412260a2499ec9291152b93ac179dcad0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "用实测反例约束可选根色区间的职责、段结束发布及验收。",
-        "limitations": "签名 M4 原作 1×／2×／4×、常规窗口和完成帧。新多段设计尚待执行。"
+        "scope": "记录附加粒子根色段的保序职责、预算及退出。",
+        "limitations": "签名 M4 原作和四项受控配置。单真作新增覆盖，画质与长期成本未获验收。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "af847c93a54fb1f738ec06fd0e42f63b96c29f56c6e2a8124034309b28d69a5f",
+        "sourceSHA256": "607bc20966345fe57e245da4b9f55c010fda7e271b4f6764e3dd57a67d027de5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两项抗锯齿试验、终图和已有效根覆盖的证据与退出结论。",
-        "limitations": "签名 M4 原作 1×／2×／4×、常规窗口和完成帧。新多段设计尚待执行。"
+        "scope": "登记有界粒子试验的完成帧、独立原作扫描与成本证据边界。",
+        "limitations": "签名 M4 原作和四项受控配置。单真作新增覆盖，画质与长期成本未获验收。"
       }
     },
     {
