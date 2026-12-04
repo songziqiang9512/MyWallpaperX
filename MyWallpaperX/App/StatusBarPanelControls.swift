@@ -3,7 +3,7 @@ import AppKit
 /// Standard buttons retain AppKit keyboard/AX behavior; only their surface and
 /// SF Symbol sizing are customized to match the compact control panel.
 class StatusBarPanelSymbolButton: NSButton {
-    enum Surface { case plain, favorite, subtle, overlay, primary, glassWell }
+    enum Surface { case plain, favorite, selection, subtle, overlay, primary }
     let surface: Surface
 
     init(symbol: String, help: String, surface: Surface = .plain, size: CGFloat = 16) {
@@ -31,13 +31,11 @@ class StatusBarPanelSymbolButton: NSButton {
         case .favorite:
             layer?.backgroundColor = NSColor.clear.cgColor
             contentTintColor = state == .on ? .systemRed : .labelColor
-        case .subtle, .glassWell:
-            let outlined = surface == .glassWell
-            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(outlined ? 0.10 : 0.07).cgColor
-            if outlined {
-                layer?.borderColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor
-                layer?.borderWidth = 0.75
-            }
+        case .selection:
+            layer?.backgroundColor = NSColor.clear.cgColor
+            contentTintColor = state == .on ? .controlAccentColor : .labelColor
+        case .subtle:
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
             contentTintColor = .labelColor
         case .overlay:
             layer?.backgroundColor = NSColor.black.withAlphaComponent(0.50).cgColor
@@ -53,6 +51,33 @@ class StatusBarPanelSymbolButton: NSButton {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         needsDisplay = true
+    }
+
+    func animateScale(_ scale: CGFloat, release: Bool) {
+        guard let layer else { return }
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            layer.removeAnimation(forKey: "playback-press")
+            layer.transform = CATransform3DIdentity
+            return
+        }
+        let from = layer.presentation()?.transform ?? layer.transform
+        let to = CATransform3DMakeScale(scale, scale, 1)
+        let animation: CABasicAnimation
+        if release {
+            let spring = CASpringAnimation(keyPath: "transform")
+            spring.damping = 15
+            spring.stiffness = 240
+            animation = spring
+            animation.duration = 0.32
+        } else {
+            animation = CABasicAnimation(keyPath: "transform")
+            animation.duration = 0.11
+            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        }
+        animation.fromValue = NSValue(caTransform3D: from)
+        animation.toValue = NSValue(caTransform3D: to)
+        layer.transform = to
+        layer.add(animation, forKey: "playback-press")
     }
 }
 
@@ -161,32 +186,7 @@ final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
         animateScale(1, release: true)
     }
 
-    private func animateScale(_ scale: CGFloat, release: Bool) {
-        guard let layer else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            layer.removeAnimation(forKey: "playback-press")
-            layer.transform = CATransform3DIdentity
-            return
-        }
-        let from = layer.presentation()?.transform ?? layer.transform
-        let to = CATransform3DMakeScale(scale, scale, 1)
-        let animation: CABasicAnimation
-        if release {
-            let spring = CASpringAnimation(keyPath: "transform")
-            spring.damping = 15
-            spring.stiffness = 240
-            animation = spring
-            animation.duration = 0.32
-        } else {
-            animation = CABasicAnimation(keyPath: "transform")
-            animation.duration = 0.11
-            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        }
-        animation.fromValue = NSValue(caTransform3D: from)
-        animation.toValue = NSValue(caTransform3D: to)
-        layer.transform = to
-        layer.add(animation, forKey: "playback-press")
-    }
+
 }
 
 final class StatusBarPanelCoverView: NSView {

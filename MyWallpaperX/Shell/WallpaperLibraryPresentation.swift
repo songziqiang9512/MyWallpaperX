@@ -199,6 +199,26 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         return present(newPage, query: sessions[newPage]?.query ?? .init(), entering: true)
     }
 
+    func locate(_ reference: WallpaperReference, on destination: WallpaperLibraryPage,
+                playbackQuery: WallpaperLibraryQueryState? = nil) -> Bool {
+        let saved = sessions[destination]?.query ?? .init()
+        var queries = [saved]
+        if var captured = playbackQuery {
+            captured.preferredColumns = saved.preferredColumns
+            captured.scrollAnchor = saved.scrollAnchor
+            captured.scrollOffset = saved.scrollOffset
+            captured.scrollAtTop = saved.scrollAtTop
+            if captured != saved { queries.append(captured) }
+        }
+        var unfiltered = saved
+        unfiltered.search = ""
+        unfiltered.clearFacets()
+        if !queries.contains(unfiltered) { queries.append(unfiltered) }
+        return queries.contains { query in
+            present(destination, query: query, entering: destination != page, locating: reference)
+        }
+    }
+
     @discardableResult
     func setQueryState(_ state: WallpaperLibraryQueryState) -> Bool {
         present(page, query: state, entering: false)
@@ -452,20 +472,22 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         }
     }
 
-    private func present(_ requestedPage: WallpaperLibraryPage, query: WallpaperLibraryQueryState, entering: Bool) -> Bool {
+    private func present(_ requestedPage: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
+                         entering: Bool, locating reference: WallpaperReference? = nil) -> Bool {
         do {
             guard query.scrollAnchor?.sourceID.isEmpty != true else { throw UserCollectionsError.invalidReference }
             guard (3...6).contains(query.preferredColumns), query.scrollOffset?.isFinite != false else { throw SettingsFailure.invalid }
             let result: WallpaperLibraryPageResult
             var entries: [WallpaperPlaylistDirectoryEntry]?
             var session = sessions[requestedPage] ?? Session()
-            let clearsSelection = entering || session.selection.isSelecting && (
+            let clearsSelection = entering || reference != nil || session.selection.isSelecting && (
                 query.search != session.query.search || query.providers != session.query.providers
                 || query.kinds != session.query.kinds || query.ratings != session.query.ratings
                 || query.resolutions != session.query.resolutions)
             session.query = query
             if let catalog, let relationships {
                 result = try project(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
+                if let reference, !result.items.contains(where: { $0.reference == reference }) { return false }
                 if requestedPage == .playlists {
                     entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
                 }
@@ -476,11 +498,16 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                     try settleRemovals(in: &session, page: requestedPage, items: result.items, catalog: catalog, relationships: relationships)
                 }
             } else {
+                guard reference == nil else { return false }
                 result = WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
             }
             if clearsSelection {
                 sessions[page]?.selection = WallpaperLibrarySelectionState()
                 session.selection = WallpaperLibrarySelectionState()
+                if let reference {
+                    session.selection.references = [reference]
+                    session.selection.focusedReference = reference
+                }
                 pendingRemovals.removeAll()
             }
             sessions[requestedPage] = session

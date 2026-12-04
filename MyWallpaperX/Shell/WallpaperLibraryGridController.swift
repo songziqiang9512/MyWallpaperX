@@ -55,6 +55,7 @@ import AppKit
     private var lastClipWidth: CGFloat = 0
     private var acceptsScrollReceipts = true
     private var pendingScroll: (reference: WallpaperReference?, offset: Double?, atTop: Bool?)?
+    private var pendingCenter: (reference: WallpaperReference, page: WallpaperLibraryPage, session: UUID)?
     private var permitsDragging = false
     private var applying = false
     private var isAnimatingChanges = false
@@ -167,7 +168,8 @@ import AppKit
     override func viewWillLayout() {
         // Native resizing can reflow the old item size before didLayout. Keep
         // the last real viewport in the existing pending position first.
-        if !applying, !isAnimatingChanges, pendingScroll == nil, acceptsScrollReceipts, page != nil, hasRestorableViewport {
+        if !applying, !isAnimatingChanges, pendingScroll == nil, !scrollView.isAnimatingScroll,
+           acceptsScrollReceipts, page != nil, hasRestorableViewport {
             let anchor = visibleAnchor(), atTop = scrollView.isGridAtTop
             if anchor != nil || atTop {
                 pendingScroll = (anchor?.reference, anchor.map { Double($0.offset) }, atTop)
@@ -360,6 +362,7 @@ import AppKit
                         _ = self.restoreScroll(reference: oldAnchor.reference, offset: Double(oldAnchor.offset), atTop: wasAtTop)
                     }
                     self.applying = false
+                    self.centerPendingSelection()
                     self.lastViewportOffsetY = nil
                     self.scheduleViewport()
                 })
@@ -381,6 +384,7 @@ import AppKit
                 _ = restoreScroll(reference: oldAnchor.reference, offset: Double(oldAnchor.offset), atTop: wasAtTop)
             }
         }
+        centerPendingSelection()
         scheduleViewport()
     }
 
@@ -443,8 +447,7 @@ import AppKit
             guard let attributes = layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0)) else { return false }
             y = attributes.frame.minY - CGFloat(offset ?? 0) - scrollView.contentInsets.top
         }
-        scrollView.contentView.scroll(to: NSPoint(x: 0, y: max(scrollView.gridDocumentTopY, y)))
-        scrollView.reflectScrolledClipView(scrollView.contentView)
+        scrollView.scrollGrid(to: NSPoint(x: 0, y: max(scrollView.gridDocumentTopY, y)), animated: false) {}
         return true
     }
 
@@ -459,8 +462,8 @@ import AppKit
     }
 
     private func reportScrollAnchor() {
-        guard acceptsScrollReceipts, !applying, isPageDisplayed, let page, !items.isEmpty, pendingScroll == nil,
-              boxSelection == nil else { return }
+        guard acceptsScrollReceipts, !applying, isPageDisplayed, !scrollView.isAnimatingScroll,
+              let page, !items.isEmpty, pendingScroll == nil, boxSelection == nil else { return }
         let anchor = visibleAnchor()
         onScrollAnchor?(page, anchor?.reference, Double(anchor?.offset ?? 0), scrollView.isGridAtTop)
     }
@@ -591,6 +594,7 @@ import AppKit
     }
 
     private func cancelViewport() {
+        scrollView.cancelAnimatedScroll()
         viewportWork?.cancel()
         viewportWork = nil
         lastViewportOffsetY = nil
@@ -638,24 +642,41 @@ import AppKit
 
     func scrollToTop(animated: Bool = true) {
         loadViewIfNeeded()
-        let top = NSPoint(x: 0, y: scrollView.gridDocumentTopY)
-        guard scrollView.contentView.bounds.origin != top else { return }
-        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.25
-                scrollView.contentView.animator().setBoundsOrigin(top)
-            } completionHandler: { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.scrollView.reflectScrolledClipView(self.scrollView.contentView)
-                    self.scheduleViewport()
-                }
-            }
-        } else {
-            scrollView.contentView.scroll(to: top)
-            scrollView.reflectScrolledClipView(scrollView.contentView)
-            scheduleViewport()
+        scrollView.scrollGrid(to: NSPoint(x: 0, y: scrollView.gridDocumentTopY),
+                              animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) { [weak self] in
+            self?.reportScrollAnchor(); self?.scheduleViewport()
         }
+    }
+
+    func centerSelection(_ reference: WallpaperReference, page: WallpaperLibraryPage, session: UUID,
+                         transitioning: Bool) {
+        if transitioning && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            view.wantsLayer = true
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.2
+            view.layer?.add(fade, forKey: "locateWallpaper")
+        }
+        pendingCenter = (reference, page, session)
+        centerPendingSelection()
+    }
+
+    private func centerPendingSelection() {
+        guard let pendingCenter, !isAnimatingChanges else { return }
+        defer { self.pendingCenter = nil }
+        guard collection.window != nil, page == pendingCenter.page, selection.sessionID == pendingCenter.session,
+              let index = items.firstIndex(where: { $0.reference == pendingCenter.reference }) else { return }
+        view.layoutSubtreeIfNeeded()
+        layout.prepare()
+        guard let item = layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0)) else { return }
+        let clip = scrollView.contentView
+        var target = clip.bounds
+        target.origin.y += item.frame.midY - scrollView.gridViewportRect.midY
+        scrollView.scrollGrid(to: clip.constrainBoundsRect(target).origin,
+                              animated: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) { [weak self] in
+            self?.reportScrollAnchor(); self?.scheduleViewport()
+        }
+        collection.window?.makeFirstResponder(collection)
     }
 
     @discardableResult
@@ -947,8 +968,6 @@ import AppKit
         // flyback image would briefly cover that source after cancellation.
         session.animatesToStartingPositionsOnCancelOrFail = false
     }
-
-
     /// The native source object and its current page/session must both match.
     /// A bare copied reference cannot grant local relationship capabilities.
     func referencesForPlaylistDrop(from info: NSDraggingInfo) -> [WallpaperReference]? {
@@ -975,9 +994,7 @@ import AppKit
         guard !files.isEmpty, let onImportFiles else { return false }
         return onImportFiles(files)
     }
-
     private func fileURLs(from draggingInfo: NSDraggingInfo) -> [URL] {
         (draggingInfo.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
     }
-
 }

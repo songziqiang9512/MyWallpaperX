@@ -43,6 +43,27 @@ import Foundation
         try await controller.perform(.linkAlias(.init(alias: backing, canonical: steam, proof: .publishedDownload), Date(timeIntervalSince1970: 400)))
         var relations = controller.snapshot
         do {
+            let name = suite + ".locate", defaults = UserDefaults(suiteName: suite + ".locate")!
+            defer { defaults.removePersistentDomain(forName: name) }
+            let view = WallpaperLibraryPresentation(collections: controller, defaults: defaults)
+            _ = view.update(catalog: catalog, relationships: relations)
+            _ = view.switchPage(.playlist(first))
+            _ = view.setQueryState(.init(search: "Beta", preferredColumns: 3))
+            _ = view.switchPage(.downloads)
+            var publications = 0
+            let observation = view.$state.dropFirst().sink { _ in publications += 1 }
+            defer { observation.cancel() }
+            checks["locate-keeps-saved-filter-and-publishes-one-selection"] = view.locate(b, on: .playlist(first))
+                && view.page == .playlist(first) && view.queryState.search == "Beta"
+                && view.selectionState.references == [b] && view.selectionState.focusedReference == b && publications == 1
+            checks["locate-uses-playback-filter-when-saved-filter-hides-target"] = view.locate(a, on: .playlist(first),
+                playbackQuery: .init(search: "Alpha"))
+                && view.queryState.search == "Alpha" && view.queryState.preferredColumns == 3
+                && view.selectionState.references == [a] && publications == 2
+            checks["locate-unavailable-list-leaves-current-selection-intact"] = !view.locate(a, on: .playlist(second))
+                && view.page == .playlist(first) && view.selectionState.references == [a] && publications == 2
+        }
+        do {
             let loadingDefaults = UserDefaults(suiteName: suite + ".loading")!
             defer { loadingDefaults.removePersistentDomain(forName: suite + ".loading") }
             let loadingView = WallpaperLibraryPresentation(collections: controller, defaults: loadingDefaults)
@@ -450,7 +471,7 @@ import Foundation
         checks["explicitViewResetNeverPromotesLastRejectedQueryInput"] = resetModel.queryResult.items.map(\.reference) == [backing, nfc, nfd]
         let one = ref(.steamWorkshop, "one"), two = ref(.pixabay, "two"), three = ref(.steamWorkshop, "three")
         func removalCatalog(_ revision: UInt64, _ references: [WallpaperReference]) -> WallpaperLibraryCatalog {
-            let names = [one: "A", two: "B", three: "C"]
+            let names = [one: "A", two: "B-Test-Playable", three: "C"]
             return .init(videos: [item(nfc)], downloads: references.map { item($0, title: names[$0]) }, revision: revision)
         }
         func deletionModel(_ catalog: WallpaperLibraryCatalog) -> WallpaperLibraryPresentation {
@@ -509,7 +530,7 @@ import Foundation
             view.setSelection([one], focused: one)
             let receipt = view.beginRemoval([one], from: .downloads)
             view.completeRemoval(receipt, succeeded: [one])
-            view.setQueryState(.init(search: "B", sort: .name))
+            view.setQueryState(.init(search: "B-Test-Playable", sort: .name))
             checks["searchHidingADeletedTargetIsNotSourceDeletionEvidence"] = view.selectionState.references.isEmpty
                 && view.queryResult.items.map(\.reference) == [two]
             view.setQueryState(.init(sort: .name))

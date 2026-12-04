@@ -115,5 +115,22 @@ extension Checks {
         try packet(40, phase: 2)
         try packet(0, phase: 4)
         expect("at-top-elastic-wheel-reports-boundaries-but-no-displacement", distances == [0, 0], "packets=\(distances)")
+
+        var oldSettled = false
+        let restored = NSPoint(x: 0, y: 160)
+        scroll.scrollGrid(to: NSPoint(x: 0, y: 500), animated: true) { oldSettled = true }
+        pump(0.05)
+        scroll.scrollGrid(to: restored, animated: false) {}
+        pump(0.3)
+        expect("restoring-a-page-cancels-the-old-scroll-animation",
+               !oldSettled && !scroll.isAnimatingScroll && scroll.contentView.bounds.origin == restored)
+
+        scroll.scrollGrid(to: NSPoint(x: 0, y: 500), animated: true) { oldSettled = true }
+        pump(0.05)
+        try packet(-40, continuous: false)
+        let wheelOrigin = scroll.contentView.bounds.origin
+        pump(0.3)
+        expect("direct-wheel-scrolling-is-not-overwritten-by-an-old-reveal",
+               !oldSettled && !scroll.isAnimatingScroll && scroll.contentView.bounds.origin == wheelOrigin)
     }
 }

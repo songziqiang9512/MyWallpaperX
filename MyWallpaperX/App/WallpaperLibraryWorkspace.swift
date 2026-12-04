@@ -180,6 +180,29 @@ import Foundation
         try WallpaperLibraryQuery.resolve([reference], catalog: catalog.catalog, relationships: relationships)[0]
     }
 
+    func locatePlayingWallpaper() -> WallpaperReference? {
+        guard let session = manager.libraryPlaybackSequence.committed,
+              manager.playbackSwitch.committed?.ticket == session.ticket,
+              let item = try? content(for: session.reference) else { return nil }
+        let library: WallpaperLibraryPage
+        switch item.providerReference.provider {
+        case .videoLibrary: library = .videos
+        case .staticImageLibrary: library = .images
+        default: library = .downloads
+        }
+        if case let .page(page) = session.snapshot.source {
+            let sourceExists: Bool
+            if case let .playlist(id) = page {
+                sourceExists = relationships.playlists.contains { $0.id == id }
+            } else { sourceExists = true }
+            if sourceExists, presentation.locate(item.reference, on: page, playbackQuery: session.snapshot.sourceQuery) {
+                return item.reference
+            }
+            if page == library { return nil }
+        }
+        return presentation.locate(item.reference, on: library) ? item.reference : nil
+    }
+
     private func playbackContent(for reference: WallpaperReference) throws -> WallpaperContentItem {
         let projected = try content(for: reference)
         if projected.capabilities.contains(.play) { return projected }
@@ -208,6 +231,22 @@ import Foundation
                 throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "The wallpaper is currently unavailable. Locate the file or download it again.")])
             }
         } catch { presentation.report(error) }
+    }
+
+    func addReferences(_ references: [WallpaperReference], to id: UUID) -> Bool {
+        guard !references.isEmpty, let collections,
+              collections.snapshot.playlists.contains(where: { $0.id == id }),
+              let values = try? WallpaperLibraryQuery.resolve(references, catalog: catalog.catalog, relationships: relationships),
+              values.allSatisfy({ $0.capabilities.contains(.organize) }) else { return false }
+        let epoch = collections.snapshot.resetEpoch
+        Task { @MainActor [weak self] in
+            do {
+                try await collections.perform(.addMembers(id, values.map(\.organizationItem), Date()), undoName: String(localized: "Add to Playlist"), expectedEpoch: epoch)
+                guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
+                self?.didEditMembers(of: .playlist(id))
+            } catch { if collections.snapshot.resetEpoch == epoch { self?.presentation.report(error) } }
+        }
+        return true
     }
 
     func isFavorite(_ reference: WallpaperReference) -> Bool {

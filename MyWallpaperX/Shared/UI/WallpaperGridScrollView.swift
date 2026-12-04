@@ -185,8 +185,47 @@ final class WallpaperGridScrollView: NSScrollView {
         scheduleScrollEnd()
     }
 
+    private var scrollAnimation: UUID?
+    var isAnimatingScroll: Bool { scrollAnimation != nil }
+
+    func scrollGrid(to origin: NSPoint, animated: Bool, settled: @escaping () -> Void) {
+        cancelAnimatedScroll()
+        guard contentView.bounds.origin != origin else { settled(); return }
+        if animated {
+            let id = UUID()
+            scrollAnimation = id
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.25
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                contentView.animator().setBoundsOrigin(origin)
+            } completionHandler: { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.scrollAnimation == id else { return }
+                    self.scrollAnimation = nil
+                    self.reflectScrolledClipView(self.contentView)
+                    settled()
+                }
+            }
+        } else {
+            contentView.scroll(to: origin)
+            reflectScrolledClipView(contentView)
+            settled()
+        }
+    }
+
+    func cancelAnimatedScroll() {
+        guard scrollAnimation != nil else { return }
+        scrollAnimation = nil
+        // A direct scroll(to:) leaves AppKit's old bounds animation running.
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            contentView.animator().setBoundsOrigin(contentView.bounds.origin)
+        }
+    }
+
     override func scrollWheel(with event: NSEvent) {
         guard permitsPullCountInput?() != false else { pullCountLabel.isHidden = true; return }
+        cancelAnimatedScroll()
         // Also cancel the finger-end settlement when momentum starts. There
         // must be no transient hover/GIF restart between those two phases.
         wheelEndWork?.cancel()
@@ -246,6 +285,7 @@ final class WallpaperGridScrollView: NSScrollView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window == nil {
+            cancelAnimatedScroll()
             endContextMenu()
             wheelEndWork?.cancel()
             wheelEndWork = nil

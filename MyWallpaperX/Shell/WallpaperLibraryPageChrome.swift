@@ -10,6 +10,8 @@ final class WallpaperLibraryPageChrome: NSViewController {
     private let emptyLabel = NSTextField(wrappingLabelWithString: "")
     private let actions = NSStackView()
     private var handlers: [() -> Void] = []
+    private var inspectorOcclusion: CGFloat = 0
+    private var queueOcclusion: CGFloat = 0
 
     init(content: NSViewController) { self.content = content; super.init(nibName: nil, bundle: nil) }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
@@ -66,7 +68,15 @@ final class WallpaperLibraryPageChrome: NSViewController {
         }
     }
 
-    func setNoticeTrailingOcclusion(_ width: CGFloat) { notice.setTrailingOcclusion(width) }
+    func setNoticeTrailingOcclusion(_ width: CGFloat) {
+        inspectorOcclusion = width
+        notice.setTrailingOcclusion(max(inspectorOcclusion, queueOcclusion))
+    }
+
+    func setQueueTrailingOcclusion(_ width: CGFloat) {
+        queueOcclusion = width
+        notice.setTrailingOcclusion(max(inspectorOcclusion, queueOcclusion))
+    }
     func setNoticeBottomClearance(_ clearance: CGFloat) { notice.setBottomClearance(clearance) }
     var onDirectGridScroll: ((WallpaperGridScrollView, CGFloat, TimeInterval) -> Void)? {
         get { (view as? WallpaperLibraryChromeView)?.onDirectGridScroll }

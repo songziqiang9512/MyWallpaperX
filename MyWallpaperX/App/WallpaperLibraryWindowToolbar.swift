@@ -26,6 +26,7 @@ import Combine
     private var layoutObservers: [NSObjectProtocol] = []
     private let titleLabel = NSTextField(labelWithString: "")
     private let searchField = NSSearchField()
+    private let queueInset = NSTitlebarAccessoryViewController()
     private var lastIdentifiers: [NSToolbarItem.Identifier] = []
     private var items: [Action: NSToolbarItem] = [:]
     private var menuActions: [ObjectIdentifier: Action] = [:]
@@ -130,6 +131,17 @@ import Combine
     deinit {
         if let browserObserver { NotificationCenter.default.removeObserver(browserObserver) }
         layoutObservers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    func setQueueTrailingInset(_ width: CGFloat) {
+        guard let window else { return }
+        if width > 0, !queueInset.isViewLoaded {
+            queueInset.layoutAttribute = .right
+            queueInset.view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 1))
+            window.addTitlebarAccessoryViewController(queueInset)
+        } else if queueInset.isViewLoaded, queueInset.view.frame.width != width {
+            queueInset.view.setFrameSize(NSSize(width: width, height: queueInset.view.frame.height))
+        }
     }
 
     private var title: String {

@@ -388,8 +388,8 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["initial-local-source-count-is-unknown-until-its-existing-readiness"] = grid.scrollView.pullCountText == nil
         probe.workspace.catalog.catalog.loadedProviders.insert(.videoLibrary)
         probe.apply(state(.videos))
-        checks["successful-empty-local-source-has-accessible-zero-without-visible-label"] = grid.scrollView.pullCountText == "共 0 张壁纸"
-            && grid.scrollView.accessibilityHelp() == "共 0 张壁纸" && label("共 0 张壁纸") == nil
+        checks["successful-empty-local-source-has-accessible-zero-without-visible-label"] = grid.scrollView.pullCountText == "0 张壁纸"
+            && grid.scrollView.accessibilityHelp() == "0 张壁纸" && label("0 张壁纸") == nil
         var partialDownloads = state(.downloads)
         partialDownloads.queryResult = .init(items: Array(values.prefix(3)), unfilteredCount: 3)
         probe.workspace.catalog.catalog.loadedProviders = [.steamWorkshop]
@@ -416,7 +416,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         probe.apply(partialDownloads)
         checks["all-ready-download-providers-can-report-the-complete-unfiltered-total"] = grid.scrollView.pullCountText == "显示 1 / 共 3 张壁纸"
         probe.apply(state(.downloads))
-        checks["all-successful-empty-download-providers-have-known-zero"] = grid.scrollView.pullCountText == "共 0 张壁纸"
+        checks["all-successful-empty-download-providers-have-known-zero"] = grid.scrollView.pullCountText == "0 张壁纸"
         var adultOnly = state(.downloads)
         adultOnly.query = .init(providers: [.steamWorkshop, .pixiv], kinds: [.image, .scene],
             ratings: [.safe, .sensitive], resolutions: [.fhd], sort: .name, preferredColumns: 4)
