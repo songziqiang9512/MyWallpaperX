@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 308884
+      "bytes": 308972
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -213,8 +213,8 @@
       "bytes": 6445
     },
     "docs/web/css-animation-freeze-redesign.md": {
-      "lines": 46,
-      "bytes": 6677
+      "lines": 55,
+      "bytes": 9115
     },
     "docs/web/current-state.md": {
       "lines": 150,
@@ -772,15 +772,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "fc679e2fc6a1ab13f0acf017be779a9d49aa4a26495f469ba8f7ff06745af5d2",
-      "after": "d458fb18e429ffa8dab20daa3e16131a9625041a7dc418a15ce835fc077cce7a",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "c0fba7b5ad60449759fc277532db9bbf697fe062a857bf182749a592c4e6f67e",
       "after": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
@@ -796,6 +787,24 @@
       "owner": "immersive-ui",
       "reason": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
       "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "d458fb18e429ffa8dab20daa3e16131a9625041a7dc418a15ce835fc077cce7a",
+      "after": "b76c1420237b70def86798912fc1f16bd63d94ac7f023353bb46dee9f45f8f97",
+      "owner": "wallpaper-quality",
+      "reason": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
+      "decision": "docs/web/css-animation-freeze-redesign.md#paused-shadow-discovery"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/css-animation-freeze-redesign.md",
+      "before": "5bbf0cd3c998c680452477614f8302310b4de6d6d681713b28520cddac9c9639",
+      "after": "ad132dfa20a71f246cf8d7eb403313c8db488beae0775cf608023bb2743bb82d",
+      "owner": "wallpaper-quality",
+      "reason": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
+      "decision": "docs/web/css-animation-freeze-redesign.md#paused-shadow-discovery"
     }
   ]
 }

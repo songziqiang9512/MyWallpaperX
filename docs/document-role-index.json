@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eb9caca9c80164581b44a553aa91e81646e3cc0cac9b917fdbedb4c3c05a304b",
+        "sourceSHA256": "ccec43e9c625530a8ce0f790bd268a4211124c75c9104a11adcc7674a96ebf3e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
+        "scope": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
+        "limitations": "非持久 WKWebView 后置窗口。实际可见画面、CPU 与功耗待单独取证。"
       }
     },
     {
