@@ -55,6 +55,11 @@ project.json / Workshop directory
 
 ## 2. 稳定实现合同
 
+<a id="canvas-2d-filters"></a>
+**Canvas 2D 滤镜。** 默认 WKWebView 对 `ctx.filter` 可接受普通对象属性赋值，像素未经滤镜。[Web 壁纸 surface](../../MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter%2BSurface.swift) 在创建时启用 WebKit 的 `CanvasFiltersEnabled`。原生 Canvas 管状态栈、绘制、混合与读回。该设置目前只在 WebKit 运行时提供，特性或入口缺席时沿系统行为。系统默认提供或有公开接口后，撤销兼容调用。作者的绘制及属性仍走既有入口。 [WebKit Canvas 滤镜声明](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml#L1414)
+
+**运行证据。** 签名 Debug `8213372b…050a` 在 macOS 27.3 的附着 Canvas 色卡使作者的三段滤镜生效。Wallpaper Engine 2.8.0.42 同色卡的八个亮暗读点最大相差 8 色阶，未滤边缘读点相同。3848480845 原包的 480×312 背景画布水平相邻色差均值由 4.43 降至 0.54，前景仍由原 WebGL 绘出。含只读探针的原页副本在同一次页面导航中实际通过属性面板从毛玻璃热切到纯色，读回纯色画布相邻色差为零。独立 3847420763 原包可播，其副本 `blur(23px) saturate(1.25)` 走原生状态栈。原生像素门覆盖无效赋值与恢复。尚未验证早期系统及反向热切，未附着目的画布的直接赋值在本机独立探针中仍返回 `none`。证据和截图见 `.artifacts/web-canvas-frost-20261204`。
+
 Web 帧率是 `applyGeneralProperties.fps` 建议值。应用偏好可选随屏幕（最高 60）或跟随动画帧率。宿主把设定交给已提交、候选及延后请求。Web daemon 意外退出时，已提交会话的恢复输入继续接收 FPS、暂停、音量与倍速命令。新 daemon 启动采用这份输入，原请求沿票据完成交接。活动会话在设置指令中按目标屏比较实际建议，只给数值有变化的页面投递。每个文档的实时 hello、DOM 就绪与监听器回放共享一份原生属性包。相同监听对象和方法对此包只调用一次，作者收到独立的兼容值。宿主发出主文档 load／reload 前，以该屏已生效的建议和当前暂停更新原文档种子，包括仅 WebContent 退出后复用原窗口的情况。迟到的首个实时包和已用 seed 等值时合并，后注册或更换回调收到当前值。暂停期保存最新意愿，在原恢复回调前交付已改变的建议。实际绘制频率由作者与 WebKit 决定。 [Web 帧率 API](https://docs.wallpaperengine.io/en/web/performance/fps.html) · [源码地图](../architecture/repository-map.md#wallpaper-quality) · [实绘验收](../development/wallpaper-quality-work-card.md#web-effective-fps-delivery) · [真实作者实窗](../development/wallpaper-quality-work-card.md#web-authored-live-draw)
 
 Web Combo使用显式原生菜单项保留同标题不同值，按原option identity选择/提交；Web滑块非tracking动作直接提交，tracking期间preview、结束复用同一action提交，持久化仍归原Service。2026-10-14已编译实际Web编辑器验证同标题A/B两项及B→A提交，未重跑Web样本矩阵。

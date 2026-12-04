@@ -22,7 +22,7 @@
 
 16. **可见画面。** 3846577366 归第 6 项。3847276426 的二维深度退化已修复，3847242475 原包视频已实呈，3453144799 原包在优化签名构建冷启动 4.59 秒出图。复用原验证。 [零深度与独立视频](../scene/capabilities/runtime-evidence-current.md#flat-depth-scene-playback) · [优化构建冷启动](../scene/capabilities/runtime-evidence-current.md#scene-3453144799-optimized-start)
 
-17. **四件作者内容。** 3848480845 属于 Web，毛玻璃先比较属性热投递后 WebGL 取帧与 Canvas2D 的 blur/brightness/saturate，小板和实作互为正反例。3025906564 将摩托尾部粒子和独立摇摆层分开，控制时间、速度和背景，量尾焰出生、自身宽度和速度。3244900931 分开作者拖动与单击触发的回弹，以真实按下、移动、释放追输入及木偶写回寿命。3815236471 选独立按钮、带文本标签和带父显隐的控件，核顶层命中、事件、脚本写回和画面，验遮挡或关闭时不误触。只在同条件官方实机对照定位后改通用能力。
+17. **四件作者内容。** 3848480845 的[Web 毛玻璃](../web/current-state.md#canvas-2d-filters)已接入原生 Canvas 2D 滤镜。3025906564 的[尾焰](../scene/capabilities/runtime-evidence-current.md#static-sprite-physical-extent)已修正静态 Sprite 的物理尺寸。3244900931 的[作者拖动回弹](../scene/capabilities/model-runtime-evidence.md#puppet-translation-with-rotation)已恢复混合约束下的平移。3815236471 已恢复[悬停缩放](../scene/capabilities/runtime-evidence-current.md#numeric-layer-scale)，会话内容和隐藏层的命中待按[开放队列](../scene/roadmap/scene-open-breakpoint-queue.md#user-feedback)复核。
 
 ## 播放控件、关于和资源
 
