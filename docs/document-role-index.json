@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "283de0538a8a33ddbb8057076771ff572b40ab228c382ec721f05a39b973c8a8",
+        "sourceSHA256": "10dfc2138061412a8e407f028589273c00f88170db886badbf6341f5aad34c80",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核纹理合同对合格模型底色实际绑定、三档回显和源码定位的说明。",
-        "limitations": "纹理回执验于 M4 单内屏的两部原作，跨屏与持续能耗未复验。"
+        "scope": "复核模型底色回显与粒子出生、振荡尺寸上界的 Auto 选级。",
+        "limitations": "纹理证据来自 M4 单内屏的独立原作，跨屏及持续能耗未复验。"
       }
     },
     {

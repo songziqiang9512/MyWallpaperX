@@ -47,14 +47,8 @@ extension SceneParticleAssetGraph {
 private extension SceneParticleDefinition {
     nonisolated func automaticSpriteSizeUpperBound(instance: SceneParticleInstanceOverride?) -> Double? {
         guard !flags.usesPerspective, flags.rawValue & ~0xFF == 0, children.isEmpty,
-              !emitters.isEmpty, emitters.allSatisfy({ $0.kind == .sphereRandom || $0.kind == .boxRandom }),
-              operators.allSatisfy({ operation in
-                  switch operation.kind {
-                  case .movement, .alphaFade, .alphaChange, .colorChange, .angularMovement,
-                       .oscillatePosition, .oscillateAlpha: true
-                  default: false
-                  }
-              }) else { return nil }
+              !emitters.isEmpty, emitters.allSatisfy({ $0.kind == .sphereRandom || $0.kind == .boxRandom })
+        else { return nil }
         var size = 1.0
         for initializer in initializers {
             switch SceneParticleInitializerExecutionPlan(initializer, definition: self) {
@@ -70,6 +64,18 @@ private extension SceneParticleDefinition {
             guard override.userPropertyKey == nil, !override.hasScript, !override.hasAnimation,
                   let value = override.value?.scalarValue else { return nil }
             size *= abs(value)
+        }
+        for operation in operators {
+            switch operation.kind {
+            case .movement, .alphaFade, .alphaChange, .colorChange, .angularMovement,
+                 .oscillatePosition, .oscillateAlpha, .controlPointAttract, .turbulence:
+                break
+            case .oscillateSize:
+                let plan = SceneParticleScalarOscillationPlan(operation, sizeDefaults: true)
+                // The life blend interpolates between 1 and the sampled scale.
+                size *= max(1, abs(plan.scaleMinimum), abs(plan.scaleMinimum + plan.scaleSpan))
+            default: return nil
+            }
         }
         // The instance ABI supplies Float sizes to the Sprite vertex function.
         let vertexSize = Float(size)

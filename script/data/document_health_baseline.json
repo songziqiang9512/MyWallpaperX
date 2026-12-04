@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 36092
+      "bytes": 36107
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 266160
+      "bytes": 267140
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 258806
+      "bytes": 259977
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -692,11 +692,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "71b209a93d5f110d8184f5daf7acf4f805b6e1de834e2aee5d1a63ca37d6a9b1",
-      "after": "89eeb4c83dcbb9996ff4989719c6a305f64cfa38d79f4d349b1fc5da681e6862",
+      "before": "89eeb4c83dcbb9996ff4989719c6a305f64cfa38d79f4d349b1fc5da681e6862",
+      "after": "a0ffc9c831e8530c0228515f72589a38380fcad0aafb2ad8dc02ddce9de20d50",
       "owner": "Scene 源码地图",
-      "reason": "定位模型底色准备、实际采样与回执职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-texture-readout"
+      "reason": "定位粒子尺寸上界的现役 owner。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-oscillating-size"
     },
     {
       "section": "bodies",
@@ -710,20 +710,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "612e574432143f933a3b975cc914dd1f74fa0d445db412d3414e4b2022a67760",
-      "after": "1ba17b8a3213625f7dbc56c411b08aee46a12d250a19f6a6aa4b2f1c3b8d632e",
+      "before": "1ba17b8a3213625f7dbc56c411b08aee46a12d250a19f6a6aa4b2f1c3b8d632e",
+      "after": "d3b0bf0824e83db8e711c32fa2018d6cb85f1de8694079fdffd4552f4f87f784",
       "owner": "Scene 纹理准备",
-      "reason": "给模型底色回显定义唯一实际候选与采样边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-model-albedo-texture-readout"
+      "reason": "规定可有界的粒子尺寸变化和复用渲染链。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-oscillating-size"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "5f2eb0008db86b346b05c34c7bf7385ae2dfb4003faf6ecea12860809c278e18",
-      "after": "ba42dbaf9cc22c953b1fd048722ed531a0c0cdd9534baa5e0c4c6b0feab1d80b",
-      "owner": "Scene 纹理实测",
-      "reason": "保存三档实绑与逐屏回显，记录当前模型 Auto 投影覆盖边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-model-albedo-texture-readout-result"
+      "before": "ba42dbaf9cc22c953b1fd048722ed531a0c0cdd9534baa5e0c4c6b0feab1d80b",
+      "after": "c31f6914a23e35ab3841aafefc301d9f5ea8773ddd598b7b0509c817524837ff",
+      "owner": "Scene 粒子实测",
+      "reason": "写入两部独立原作的实际绑定、定相画面、分配和扩窗。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-particle-auto-oscillating-size-result"
     },
     {
       "section": "bodies",
