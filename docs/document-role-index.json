@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "86a50150d3a792bf2106663f1baf8d72e9dbaccd1905f6e676a2c9017675c447",
+        "sourceSHA256": "30a6ced003068d6becfed5f322c0e0986a8733846ec5ed1476dbed8707599340",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录两种粒子空间、父链尺寸上界及热写验收。",
-        "limitations": "M4 签名 Debug 两部原包与原生行为门。分配限实际 Sprite 色图。"
+        "scope": "用实测反例约束可选根色区间的职责、段结束发布及验收。",
+        "limitations": "签名 M4 原作 1×／2×／4×、常规窗口和完成帧。新多段设计尚待执行。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b75bf8881856d33a5c106a1d8a51f0296f67ad7d3246c8bfb7590a32b3e3ce69",
+        "sourceSHA256": "af847c93a54fb1f738ec06fd0e42f63b96c29f56c6e2a8124034309b28d69a5f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录两部独立作者终图、实际 Metal 分配、同窗升档与最近门。",
-        "limitations": "M4 签名 Debug 两部原包与原生行为门。分配限实际 Sprite 色图。"
+        "scope": "登记两项抗锯齿试验、终图和已有效根覆盖的证据与退出结论。",
+        "limitations": "签名 M4 原作 1×／2×／4×、常规窗口和完成帧。新多段设计尚待执行。"
       }
     },
     {

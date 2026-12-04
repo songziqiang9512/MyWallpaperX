@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 280201
+      "bytes": 282419
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 271679
+      "bytes": 273488
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -763,24 +763,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "3de8849c40b530e806b05d343b71c7b31dd4bfd04a68f1c947e63e3b919894a7",
-      "after": "b5ca665819c01675fd79eca4eb2f4f7ea5f935ebdbba6c94643eab3222764f6a",
-      "owner": "scene-runtime",
-      "reason": "记录两种粒子空间、父链尺寸上界及热写验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f44c86de5071ac233a61038ac56acfbbee3ed3a7efd26920b865da99b7a6d571",
-      "after": "0f536ff0c3873d9746afcd9a5808dc0cda5e6817e4c4ca852a758c716cc70c1a",
-      "owner": "scene-runtime",
-      "reason": "记录两部独立作者终图、实际 Metal 分配、同窗升档与最近门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
       "after": "40ada7267585906571d0989d3a74b98f6b4bcc1958368a0a5eb42e5c92bf11b6",
@@ -796,6 +778,24 @@
       "owner": "scene-runtime",
       "reason": "同步有限尺寸算子与真实父链尺寸语义。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "b5ca665819c01675fd79eca4eb2f4f7ea5f935ebdbba6c94643eab3222764f6a",
+      "after": "3d39906dca1bbe5ec043964ecd65bec10cb7504bbee15090b96278b4a77be2e4",
+      "owner": "scene-runtime",
+      "reason": "用实测反例约束可选根色区间的职责、段结束发布及验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-root-color-intervals"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "0f536ff0c3873d9746afcd9a5808dc0cda5e6817e4c4ca852a758c716cc70c1a",
+      "after": "2f57e3928d1962fef88b145f0e223ace0b61723c8382d838210cf54b6b9f5e14",
+      "owner": "scene-runtime",
+      "reason": "登记两项抗锯齿试验、终图和已有效根覆盖的证据与退出结论。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-root-color-intervals"
     }
   ]
 }
