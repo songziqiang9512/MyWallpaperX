@@ -34,7 +34,13 @@ enum ScenePlaybackTextureUpdateOutcome: Equatable {
 @MainActor final class SceneDaemonClient {
     static let shared = SceneDaemonClient()
     var active = false
+    var storageResetRecords: [String] = []
+    var storageResetReplies: [(Result<Bool, Error>) -> Void] = []
     func hasIntent(for record: String) -> Bool { active }
+    func resetScriptStorage(for recordID: String, completion: @escaping (Result<Bool, Error>) -> Void) {
+        storageResetRecords.append(recordID)
+        storageResetReplies.append(completion)
+    }
 }
 @MainActor final class PlaybackCommandMultiplexer {
     static let shared = PlaybackCommandMultiplexer()
@@ -56,6 +62,7 @@ enum ScenePlaybackTextureUpdateOutcome: Equatable {
     var pendingSceneShortcutProperties: [String: SceneShortcutPropertyPending] = [:]
     var scalarValues: [String: SceneUserPropertyValue] = [:]
     var textureResets: [@MainActor (Set<String>, ScenePlaybackTextureUpdateOutcome) -> Void] = []
+    var scenePropertyRenderTask: Task<Void, Never>?
     var reloads = 0
     init(_ defaults: UserDefaults) { self.defaults = defaults }
     func scenePropertyOverrides(for record: SteamWorkshopDownloadRecord) -> [String: SceneUserPropertyValue] { scalarValues }
@@ -71,6 +78,10 @@ enum ScenePlaybackTextureUpdateOutcome: Equatable {
         defaultValues: [String: SceneUserPropertyValue],
         completion: @escaping @MainActor (Set<String>, ScenePlaybackTextureUpdateOutcome) -> Void) { textureResets.append(completion) }
     func scheduleActiveScenePropertyRender(for record: SteamWorkshopDownloadRecord) { reloads += 1 }
+    func requestSceneRender(_ record: SteamWorkshopDownloadRecord, newSelection: Bool) -> Bool {
+        reloads += 1
+        return true
+    }
 }
 '''
 
@@ -146,19 +157,23 @@ STORE_HARNESS = r'''
         facts["invalidBookmarkIntentHeld"] = service.sceneShortcutReference(forKey: a.key, record: record) != nil
             && projected.references.isEmpty && projected.revision == invalid.revision
         var resetOutcomes: [ScenePlaybackTextureUpdateOutcome] = []
+        let daemon = SceneDaemonClient.shared
         service.scalarValues = ["scalar": .number(2)]
         service.resetScenePropertyValues(for: record, defaultValues: ["scalar": .number(1)]) { resetOutcomes.append($0) }
         mux.replies.removeFirst()(.applied)
-        facts["allResetWaitsForBoth"] = resetOutcomes.isEmpty
+        facts["allResetWaitsForBoth"] = resetOutcomes.isEmpty && daemon.storageResetRecords.isEmpty
         service.textureResets.removeFirst()([], .applied)
+        facts["propertyResetWaitsForItsStorageReceipt"] = resetOutcomes.isEmpty && daemon.storageResetRecords == [record.id]
+        daemon.storageResetReplies.removeFirst()(.success(false))
         facts["allResetIncludesShortcut"] = resetOutcomes == [.applied]
             && service.storedSceneShortcutConfiguration(for: record).references.isEmpty && service.scalarValues.isEmpty
         let noOpRequestCount = mux.requests.count
         mux.available = false
         service.resetScenePropertyValues(for: record, defaultValues: [:]) { resetOutcomes.append($0) }
         service.textureResets.removeFirst()([], .applied)
+        daemon.storageResetReplies.removeFirst()(.success(false))
         facts["emptyShortcutResetSucceedsWithoutTransport"] = mux.requests.count == noOpRequestCount
-            && resetOutcomes == [.applied, .applied]
+            && resetOutcomes == [.applied, .applied] && service.reloads == 0
         mux.available = true
         // Superseding completion re-enters before the displaced send: only
         // the final request may be sent and its configuration retains both keys.

@@ -35,7 +35,6 @@
 
 | 定位 | 已确认的差异与下一步 |
 |---|---|
-| <a id="author-drag-reset"></a>恢复作者组件位置 | 3601964477 的 Day 层实拖后按「恢复默认」，该作品的 SceneScript 位置条目仍在。[官方存储合同](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/ILocalStorage.html)要求恢复默认清除作品自身存储。先设计在原存储及播放事务中仅重置该作品，再核活动会话、重开和另一作品。证据见[作者拖动](../../development/product-refinement-plan.md)。 |
 | 3463406101 · 前景回亮 | [原音及扫频复验](../capabilities/runtime-evidence-current.md#forefront-pilot-capture-346)中原低臂早亮不稳定，高臂本机仍偏暗。高带时标未锁早期分析尾。先固定扫频组分母，分开核分析窗和历史时序。 |
 | Sphere 全零方向 | [隔离对照](../capabilities/runtime-evidence-current.md#zero-radius-sphere-launch)中官版无像素，本机出现静点。原作者盘点未发现活动声明；用实际子事件或占槽对照区分出生和可见性。 |
 | 粒子高阻尼和侧转 | [实时阻尼](../capabilities/runtime-evidence-current.md#particle-drag-step-drive)已核普通范围。旧同龄板 drag40 曾差约 15 px，待在极端阻尼与帧率下复核。[正交 Sprite](../capabilities/runtime-evidence-current.md#particle-around-phase-frame)的精确 90° 仍有投影差。 |

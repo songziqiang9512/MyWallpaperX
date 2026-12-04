@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 nonisolated struct SceneScriptStorageMutation: Equatable, Sendable {
@@ -18,12 +19,17 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
         var screens: [String: [String: String]]
 
         static let empty = Self(version: 1, global: [:], screens: [:])
+        var hasValues: Bool { !global.isEmpty || screens.values.contains { !$0.isEmpty } }
     }
 
     private enum LoadState {
         case unloaded
         case loaded(Envelope)
         case unavailable(String)
+    }
+
+    private enum PersistenceMode {
+        case active, candidate, retired, reset
     }
 
     /// A single process-wide writer serializes replacement of a wallpaper's
@@ -73,6 +79,22 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
             }
             lock.unlock()
             if shouldEnqueue { enqueue(fileURL, delay: .milliseconds(250)) }
+        }
+
+        func reset(_ fileURL: URL) throws -> Bool {
+            try queue.sync {
+                // Finish any write that has already taken a snapshot before unlinking.
+                let failure = fileURL.withUnsafeFileSystemRepresentation { path -> POSIXErrorCode? in
+                    guard let path else { return .EINVAL }
+                    guard Darwin.unlink(path) != 0 else { return nil }
+                    return POSIXErrorCode(rawValue: errno) ?? .EIO
+                }
+                if let failure, failure != .ENOENT { throw POSIXError(failure) }
+                lock.lock()
+                defer { lock.unlock() }
+                let hadPending = pendingByURL.removeValue(forKey: fileURL) != nil
+                return failure == nil || hadPending
+            }
         }
 
         private func enqueue(
@@ -152,7 +174,7 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
     private let lock = NSLock()
     private let fileURL: URL
     private var loadState: LoadState = .unloaded
-    private var defersPersistence: Bool
+    private var persistenceMode: PersistenceMode
     private var activationBase: Envelope?
     private var frameTransactionBase: Envelope?
     private var frameTransactionCandidate: Envelope?
@@ -184,12 +206,33 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
     private static let maximumReplayMutations = 16_384
 
     init(recordID: String, rootDirectory: URL? = nil, defersPersistence: Bool = false) {
-        self.defersPersistence = defersPersistence
-        let root = rootDirectory ?? Self.defaultRootDirectory()
+        self.persistenceMode = defersPersistence ? .candidate : .active
+        fileURL = Self.storageFileURL(recordID: recordID, rootDirectory: rootDirectory)
+    }
+
+    private static func storageFileURL(recordID: String, rootDirectory: URL?) -> URL {
+        let root = rootDirectory ?? defaultRootDirectory()
         let digest = SHA256.hash(data: Data(recordID.utf8)).map {
             String(format: "%02x", $0)
         }.joined()
-        fileURL = root.appendingPathComponent("\(digest).json", isDirectory: false)
+        return root.appendingPathComponent("\(digest).json", isDirectory: false)
+    }
+
+    static func reset(recordID: String, owner: SceneScriptLocalStorageSession?, rootDirectory: URL? = nil) throws -> Bool {
+        let fileURL = storageFileURL(recordID: recordID, rootDirectory: rootDirectory)
+        guard let owner else { return try PersistenceCoordinator.shared.reset(fileURL) }
+        guard owner.fileURL == fileURL else {
+            throw SceneScriptScalarRuntimeFailure.invalidArgument("localStorage reset owner does not match the record")
+        }
+        owner.lock.lock()
+        defer { owner.lock.unlock() }
+        let cleared = try PersistenceCoordinator.shared.reset(fileURL)
+        let hasValues = (try? owner.preparedEnvelope().hasValues) == true
+            || owner.frameTransactionCandidate?.hasValues == true
+        guard cleared || hasValues else { return false }
+        owner.persistenceMode = .reset
+        owner.activationBase = nil
+        return true
     }
 
     func prepare() {
@@ -301,7 +344,7 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
             }
         } else if candidate != current {
             loadState = .loaded(candidate)
-            if !defersPersistence { PersistenceCoordinator.shared.schedule(candidate, for: fileURL) }
+            if persistenceMode == .active { PersistenceCoordinator.shared.schedule(candidate, for: fileURL) }
         }
     }
 
@@ -404,7 +447,7 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
         clearFrameTransaction()
         guard changed else { return }
         loadState = .loaded(candidate)
-        if !defersPersistence { PersistenceCoordinator.shared.schedule(candidate, for: fileURL) }
+        if persistenceMode == .active { PersistenceCoordinator.shared.schedule(candidate, for: fileURL) }
     }
 
     func discardFrameTransaction() {
@@ -419,9 +462,9 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
         let previousEnvelope = previous?.loadedEnvelope(for: fileURL)
         lock.lock()
         defer { lock.unlock() }
-        guard defersPersistence else { return }
+        guard persistenceMode == .candidate else { return }
         guard case let .loaded(candidate) = loadState else {
-            defersPersistence = false
+            persistenceMode = .active
             return
         }
         let base = activationBase ?? candidate
@@ -440,7 +483,7 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
         do {
             try Self.validate(merged, validatingValues: false)
             loadState = .loaded(merged)
-            defersPersistence = false
+            persistenceMode = .active
             activationBase = nil
             if merged != (previousEnvelope ?? base) {
                 PersistenceCoordinator.shared.schedule(merged, for: fileURL)
@@ -458,14 +501,15 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
     /// Owner transfer ends outgoing publication before destroy callbacks.
     func retirePersistence() {
         lock.lock()
-        defersPersistence = true
+        if persistenceMode != .reset { persistenceMode = .retired }
         lock.unlock()
     }
 
     private func loadedEnvelope(for requestedURL: URL) -> Envelope? {
         lock.lock()
         defer { lock.unlock() }
-        guard fileURL == requestedURL, case let .loaded(envelope) = loadState else { return nil }
+        guard fileURL == requestedURL, persistenceMode != .reset,
+              case let .loaded(envelope) = loadState else { return nil }
         return envelope
     }
 
@@ -481,7 +525,7 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
 
     private func loadIfNeeded() throws -> Envelope {
         defer {
-            if defersPersistence, activationBase == nil, case let .loaded(envelope) = loadState {
+            if persistenceMode == .candidate, activationBase == nil, case let .loaded(envelope) = loadState {
                 activationBase = envelope
             }
         }

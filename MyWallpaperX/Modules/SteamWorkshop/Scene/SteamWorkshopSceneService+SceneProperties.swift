@@ -496,13 +496,39 @@ extension SteamWorkshopService {
         }
         var textureOutcome: ScenePlaybackTextureUpdateOutcome?
         var shortcutOutcome: ScenePlaybackShortcutUpdateOutcome?
+        var restoredDefaults: [String: SceneUserPropertyValue] = [:]
         func finishResetIfReady() {
             guard let textures = textureOutcome, let shortcuts = shortcutOutcome else { return }
-            switch shortcuts {
-            case let .failed(message): completion(.failed(message))
-            case .superseded: completion(.superseded)
-            case .unavailable: completion(.unavailable)
-            case .applied: completion(textures)
+            SceneDaemonClient.shared.resetScriptStorage(for: record.id) { [weak self] result in
+                guard let self else { completion(.superseded); return }
+                if (try? result.get()) == true {
+                    self.scenePropertyRenderTask?.cancel()
+                    guard self.requestSceneRender(record, newSelection: false) else {
+                        completion(.unavailable)
+                        return
+                    }
+                } else {
+                    let currentDefaults = restoredDefaults.filter {
+                        self.scenePropertyEditRevisions[record.id + "\u{0}" + $0.key] == resetRevision
+                    }
+                    if !currentDefaults.isEmpty {
+                        self.scenePropertyCommandRevision &+= 1
+                        if !PlaybackCommandMultiplexer.shared.dispatch(
+                            .setProperty(currentDefaults, revision: self.scenePropertyCommandRevision, recordID: record.id),
+                            to: .scene
+                        ) { self.scheduleActiveScenePropertyRender(for: record) }
+                    }
+                }
+                if case let .failure(error) = result {
+                    completion(error is CancellationError ? .superseded : .failed(error.localizedDescription))
+                    return
+                }
+                switch shortcuts {
+                case let .failed(message): completion(.failed(message))
+                case .superseded: completion(.superseded)
+                case .unavailable: completion(.unavailable)
+                case .applied: completion(textures)
+                }
             }
         }
         resetSceneShortcutProperties(for: record) { outcome in
@@ -527,14 +553,7 @@ extension SteamWorkshopService {
             changedPropertyKeys.forEach { remaining.removeValue(forKey: $0) }
             self.saveScenePropertyOverrides(remaining, for: record)
             self.objectWillChange.send()
-            let changedDefaults = defaultValues.filter { changedPropertyKeys.contains($0.key) }
-            self.scenePropertyCommandRevision &+= 1
-            if !changedDefaults.isEmpty,
-               PlaybackCommandMultiplexer.shared.dispatch(
-                    .setProperty(changedDefaults, revision: self.scenePropertyCommandRevision,
-                        recordID: record.id), to: .scene
-               ) { return }
-            self.scheduleActiveScenePropertyRender(for: record)
+            restoredDefaults = defaultValues.filter { changedPropertyKeys.contains($0.key) }
         }
     }
 

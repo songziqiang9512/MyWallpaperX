@@ -350,6 +350,12 @@ final class SceneDaemonRuntime {
             emit(["v": SceneDaemonProtocol.version, "event": "shortcutUpdateResult",
                 "recordID": update.recordID, "requestID": requestID.uuidString,
                 "revision": update.configuration.revision, "accepted": accepted])
+        case let .resetScriptStorage(recordID, operationID):
+            var response: [String: Any] = ["v": SceneDaemonProtocol.version, "event": "scriptStorageResetResult",
+                                          "operationID": operationID.uuidString]
+            do { response["changed"] = try host.resetScriptStorage(recordID: recordID) }
+            catch { response["message"] = error.localizedDescription }
+            emit(response)
         case let .setUserTextures(update):
             let urls = Self.resolveTextureURLs(update.references)
             let scopes = urls.values.filter { $0.startAccessingSecurityScopedResource() }
@@ -903,24 +909,15 @@ final class SceneDaemonRuntime {
         image: CGImage?,
         requestID: String
     ) {
+        let url = URL(fileURLWithPath: "/private/tmp")
+            .appendingPathComponent("mwx-scene-frame-\(requestID).jpg")
         guard let image,
               let representation = NSBitmapImageRep(cgImage: image)
                   .representation(
                       using: .jpeg,
                       properties: [.compressionFactor: 0.9]
-                  ) else {
-            emit([
-                "v": SceneDaemonProtocol.version,
-                "event": "frameCaptureFailed",
-                "requestID": requestID
-            ])
-            return
-        }
-        let url = URL(fileURLWithPath: "/private/tmp")
-            .appendingPathComponent("mwx-scene-frame-\(requestID).jpg")
-        do {
-            try representation.write(to: url)
-        } catch {
+                  ),
+              (try? representation.write(to: url)) != nil else {
             emit([
                 "v": SceneDaemonProtocol.version,
                 "event": "frameCaptureFailed",

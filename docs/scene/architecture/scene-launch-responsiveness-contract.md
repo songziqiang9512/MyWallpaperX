@@ -41,6 +41,13 @@ App 保产品意图和读取租约；Host 持 request identity、取消 token、
 
 localStorage 沿同一 Session：实际 QuickJS scalar/vector/string/cursor 实例构造成功后、configure 前显式准备；零实例不读。作者 top-level 不提前获得 storage；init/事件前已准备。普通帧 read/apply/begin 只消费内存，激活合并前任最新 envelope，写入沿原 PersistenceCoordinator 后台合并，不在首个帧 getter 同步打开 JSON。
 
+<a id="scene-script-storage-reset"></a>
+**恢复默认。** 作品属性的恢复动作还清除该作品的 SceneScript 持久内容，覆盖全局和全部屏幕作用域。使用原按作品区分的 envelope 文件。Scene daemon 正在使用时，清除通过现有命令通道到实际写入 owner；无在途 daemon 时，冷态直接使用同一存储入口。退役中等待原子进程退出后重新判断写入 owner。
+
+同作品候选正在准备时，在原候选终态后清除，保留其产品票据和首呈事务。清除与原持久写入串行，等待已取出的旧快照完成后清掉磁盘文件及待写旧快照。清除成功后，现有作品会话可以继续显示和使用自己的内存值，退出该作品的存储发布及候选合并。用已提交的同作品意图和已恢复的属性走原候选启动链，新脚本 init 读取空存储；若清除发生期间已选了另一作品，保留其选择。文件不存在且活动存储为空时无需重建。存储清除失败保留本机文件及当前会话，并沿恢复面板报告。
+
+实测复用 3601964477 的真实 Day 层。覆盖拖动、复位后的首呈与再次拖动，以及另一作品和冷重开的独立存储。原存储事务门覆盖在途写、旧会话移交、无文件和写失败；作者 init 可在复位后写入自己的默认数据。 [Wallpaper Engine 的恢复约定](https://docs.wallpaperengine.io/en/scene/scenescript/reference/class/ILocalStorage.html)
+
 <a id="cache"></a>
 ## 缓存是可选加速
 

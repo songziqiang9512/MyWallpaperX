@@ -25,7 +25,7 @@ struct TextureReference {let url:URL;var bookmarkData:Data?=nil}
 struct ScenePlaybackLoadRequest {
     let recordID:String?;var rootURL=URL(fileURLWithPath:"/version");var source:ScenePlaybackSource?=nil
     var propertyOverrides:[String:Property]=[:];var userPropertyTextures:[String:TextureReference]=[:]
-    var userShortcuts=0;var requiredUserTextureKeys:Set<String>=[]
+    var userShortcuts=0;var presentation=0;var requiredUserTextureKeys:Set<String>=[]
 }
 final class PlaybackResourceLifetime {var onDeinit:(()->Void)?;deinit{onDeinit?()}}
 final class DaemonProcessTransport {
@@ -53,6 +53,7 @@ enum SceneDaemonProtocol {
         try JSONSerialization.jsonObject(with:JSONEncoder().encode(source)) as! [String:Any]
     }
     static func shortcutObject(_ value:Int)->[String:Any]{[:]}
+    static func presentationObject(_ value:Int)->[String:Any]{[:]}
     // PROTOCOL_BOOLEAN
     // PROTOCOL_QUALITY
     // PROTOCOL_CADENCE
@@ -110,6 +111,7 @@ enum SceneDaemonProtocol {
     var spawns=0
     var animationFrameRate = AnimationFrameRate(rawValue: 30)!
     var isPaused=false
+    var fitsCanvas=true
     var sessionGeneration:UInt64=7
     var launchState:SceneWallpaperLaunchState?
     var sent:[[String:Any]]=[]
@@ -136,6 +138,7 @@ enum SceneDaemonProtocol {
     func replayPendingIntent() {}
     func sendSimpleCommand(_ command:String){send(["cmd":command])}
     func sendDisplayConfiguration(){}
+    func setCanvasFit(_ fits:Bool){}
     func finishShutdownIfPossible(){}
     var restartReasons:[String]=[]
     func scheduleRestart(reason:String){restartReasons.append(reason)}
@@ -561,6 +564,99 @@ IDLE_TAIL = r'''
         checks["aCurrentReceiptReplacesThePreviousDisplayList"] = rasterClient.activeRasterDisplayStatuses == nextDisplays
         rasterClient.stop()
         exit(rasterClient, rasterChild)
+
+        func resetCommands(_ client: SceneDaemonClient) -> [[String: Any]] {
+            client.sent.filter { $0["cmd"] as? String == "resetScriptStorage" }
+        }
+        func resetReply(_ client: SceneDaemonClient, operationID: Any, changed: Any,
+                        generation: UInt64 = 7) throws {
+            var data = try JSONSerialization.data(withJSONObject: [
+                "v": 2, "event": "scriptStorageResetResult", "operationID": operationID,
+                "changed": changed
+            ])
+            data.append(0x0a)
+            client.consumeOutput(data, generation: generation)
+        }
+        let (pendingReset, _, _, pendingChild) = active()
+        pendingReset.prepareSwitch(.init(recordID: "A"), ticket: next, resourceLifetime: nil)
+        let sameWorkRequest = pendingReset.pendingRequestID!
+        var pendingOutcome: Result<Bool, Error>?
+        pendingReset.resetScriptStorage(for: "A") { pendingOutcome = $0 }
+        checks["storageResetWaitsForTheSameWorkCandidate"] = resetCommands(pendingReset).isEmpty
+            && pendingReset.pendingRequestID == sameWorkRequest && pendingOutcome == nil
+        pendingReset.commitPresentedScene(requestID: sameWorkRequest)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        let pendingOperation = resetCommands(pendingReset).last?["operationID"] as? String
+        checks["storageResetUsesTheCandidateTerminalBoundary"] = pendingOutcome == nil
+            && pendingOperation != nil && pendingReset.activeRequestID == sameWorkRequest
+        checks["foreignStorageReceiptsLeaveTheCurrentResetPending"] = false
+        if let pendingOperation {
+            try resetReply(pendingReset, operationID: UUID().uuidString, changed: true)
+            try resetReply(pendingReset, operationID: pendingOperation, changed: true, generation: 6)
+            checks["foreignStorageReceiptsLeaveTheCurrentResetPending"] = pendingOutcome == nil
+            try resetReply(pendingReset, operationID: pendingOperation, changed: true)
+        }
+        checks["storageResetReloadsOnlyTheMatchingActiveRequest"] = (try? pendingOutcome?.get()) == true
+        pendingReset.stop(); exit(pendingReset, pendingChild)
+
+        let (scopedReset, _, _, scopedChild) = active()
+        var olderOutcome: Result<Bool, Error>?, latestOutcome: Result<Bool, Error>?
+        scopedReset.resetScriptStorage(for: "A") { olderOutcome = $0 }
+        scopedReset.resetScriptStorage(for: "A") { latestOutcome = $0 }
+        checks["sameWorkResetSharesTheWireCommandAndSupersedesThePreviousCaller"] = false
+        if case .failure(let error)? = olderOutcome {
+            checks["sameWorkResetSharesTheWireCommandAndSupersedesThePreviousCaller"] =
+                error is CancellationError && resetCommands(scopedReset).count == 1
+        }
+        let scopedOperation = operation(scopedReset)
+        scopedReset.activeIntent = .init(recordID: "B"); scopedReset.activeRequestID = UUID()
+        scopedReset.activeIntent = .init(recordID: "A"); scopedReset.activeRequestID = UUID()
+        try resetReply(scopedReset, operationID: scopedOperation, changed: true)
+        checks["storageResetDoesNotReloadAfterLeavingAndReturningToTheSameWork"] = (try? latestOutcome?.get()) == false
+        scopedReset.resetScriptStorage(for: "A") { latestOutcome = $0 }
+        try resetReply(scopedReset, operationID: operation(scopedReset), changed: 1)
+        if case .failure? = latestOutcome { checks["storageResetRejectsANumericBooleanReceipt"] = true }
+        else { checks["storageResetRejectsANumericBooleanReceipt"] = false }
+        scopedReset.resetScriptStorage(for: "A") { latestOutcome = $0 }
+        try resetReply(scopedReset, operationID: operation(scopedReset), changed: false)
+        checks["emptyStorageDoesNotReloadTheMatchingActiveRequest"] = (try? latestOutcome?.get()) == false
+        scopedReset.stop(); exit(scopedReset, scopedChild)
+
+        let (restartedReset, _, _, oldWriter) = active()
+        var restartedOutcome: Result<Bool, Error>?
+        restartedReset.resetScriptStorage(for: "A") { restartedOutcome = $0 }
+        let oldResetOperation = operation(restartedReset)
+        restartedReset.stop()
+        restartedReset.sessionGeneration = 8
+        restartedReset.transport = DaemonProcessTransport()
+        restartedReset.endpointReady = true
+        restartedReset.requestLaunch(.init(recordID: "A"))
+        let loadBeforeExit = restartedReset.sent.contains { $0["cmd"] as? String == "loadScene" }
+        checks["sameWorkLoadWaitsForTheRetiringStorageWriter"] = !loadBeforeExit && restartedOutcome == nil
+        exit(restartedReset, oldWriter)
+        checks["deadStorageWriterCannotSettleTheRetriedReset"] = false
+        if resetCommands(restartedReset).count == 2,
+           let replacementOperation = resetCommands(restartedReset).last?["operationID"] {
+            try resetReply(restartedReset, operationID: oldResetOperation, changed: true)
+            checks["deadStorageWriterCannotSettleTheRetriedReset"] = restartedOutcome == nil
+            try resetReply(restartedReset, operationID: replacementOperation, changed: true, generation: 8)
+        }
+        let commandsAfterExit = restartedReset.sent.compactMap { $0["cmd"] as? String }
+        checks["retiredStorageWriterHandsResetToTheReplacementBeforeLoad"] =
+            resetCommands(restartedReset).count == 2 && restartedReset.pendingRequestID != nil
+            && (try? restartedOutcome?.get()) == false
+            && commandsAfterExit.lastIndex(of: "resetScriptStorage").map {
+                $0 < (commandsAfterExit.lastIndex(of: "loadScene") ?? 0)
+            } == true
+        let (coldReset, _, _, coldWriter) = active()
+        var coldOutcome: Result<Bool, Error>?
+        coldReset.stop()
+        coldReset.resetScriptStorage(for: "A") { coldOutcome = $0 }
+        checks["coldResetWaitsForTheLastWriterToExit"] = SceneScriptLocalStorageSession.cleared.isEmpty
+            && resetCommands(coldReset).isEmpty && coldOutcome == nil
+        exit(coldReset, coldWriter)
+        checks["noReplacementUsesTheExistingColdStorageOwnerExactlyOnce"] =
+            SceneScriptLocalStorageSession.cleared == ["A"] && (try? coldOutcome?.get()) == false
         print(String(data:try JSONSerialization.data(withJSONObject:checks,options:.sortedKeys),encoding:.utf8)!)
     }
 }
@@ -571,6 +667,7 @@ class SceneDaemonSwitchCancellationTests(unittest.TestCase):
     def test_request_retirement_idle_adoption_queue_and_physical_exit(self):
         client = (IPC / "SceneDaemonClient.swift").read_text()
         events = (IPC / "SceneDaemonClient+Events.swift").read_text()
+        script_storage = IPC / "SceneDaemonClient+ScriptStorage.swift"
         protocol = (IPC / "SceneDaemonProtocol.swift").read_text()
         support = SUPPORT.replace("// PROTOCOL_BOOLEAN", method(protocol, "static func boolean(_ raw: Any?) -> Bool?"))
         support = support.replace("// PROTOCOL_QUALITY",
@@ -624,6 +721,18 @@ extension Notification.Name {
             "    var audioSpectrumDemandGeneration:UInt64?\n    var sourceSchemaVersion:Int?")
         support = support.replace("    var isPaused=false",
             "    var sceneRenderQuality = SceneRenderQuality()\n    var isPaused=false")
+        support = support.replace("    var pendingIntent:ScenePlaybackLoadRequest?",
+            method(client, "var pendingIntent: ScenePlaybackLoadRequest?")
+            + "\n    var scriptStorageResets: [String: ScriptStorageReset] = [:]")
+        support = support.replace("@MainActor final class SceneDaemonClient", """
+@MainActor enum SceneScriptLocalStorageSession {
+    static var cleared: [String] = []
+    static func reset(recordID: String, owner: SceneScriptLocalStorageSession?) throws -> Bool {
+        cleared.append(recordID)
+        return true
+    }
+}
+@MainActor final class SceneDaemonClient""")
         actual = [method(client, signature) for signature in (
             "func cancelPreparationForRuntimeSwitch()",
             "func requestLaunch(_ request: ScenePlaybackLoadRequest)",
@@ -662,7 +771,7 @@ extension Notification.Name {
                 ["xcrun", "swiftc", "-swift-version", "6", "-D", "DEBUG", "-parse-as-library",
                  *shared, str(ROOT / "MyWallpaperX/Core/SteamWorkshopStorage/ScenePlaybackSource.swift"),
                  str(ROOT / "MyWallpaperX/Core/DaemonKit/DaemonNewlineJSON.swift"),
-                 str(IPC / "SceneDaemonClient+SwitchEndpoint.swift"), str(source), "-o", str(binary)],
+                 str(IPC / "SceneDaemonClient+SwitchEndpoint.swift"), str(script_storage), str(source), "-o", str(binary)],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             result = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
