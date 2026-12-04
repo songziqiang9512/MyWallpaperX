@@ -1085,13 +1085,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 开发与验证",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e2bfda59a1d58f065be0c1b590517ff9465903db20f55d75e73be3791e8d4f43",
+        "sourceSHA256": "e02a85b93bbc1c12e0d5c5b353a8d8fd8620b394b6f07a0277f79cde9e75aa39",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核实际具名供货的调度、运行验收及矩阵刷新入口。",
-        "limitations": "仅审本文导航与具名目标供货验收范围，未授逐帧消费者绑定或官版一致。"
+        "scope": "核终端回执、作者壁钟时差与实际相机复验的工具入口。",
+        "limitations": "核本文的运行诊断导航和壁钟输入，未授全库逐帧或官版一致。"
       }
     },
     {

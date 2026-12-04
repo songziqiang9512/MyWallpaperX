@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 294237
+      "bytes": 295375
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -190,7 +190,7 @@
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
-      "bytes": 18315
+      "bytes": 18551
     },
     "docs/scene/development/official-client-behavior-research-workflow.md": {
       "lines": 70,
@@ -593,10 +593,10 @@
     {
       "section": "bodies",
       "path": "docs/scene/development/development-workflow.md",
-      "before": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
-      "after": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
+      "before": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
+      "after": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
       "owner": "Scene runtime diagnostics",
-      "reason": "记录实际请求验收规则与作者场景正反证据。",
+      "reason": "记录真实作者相机用自然墙钟复核的诊断依据。",
       "decision": "docs/scene/development/development-workflow.md#声明扫描与运行诊断"
     },
     {
@@ -782,10 +782,10 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "85a8e282cc6b8cddcf32e7b5c59fc0efe631733a1f3f0fae2e8cdea40e8a7f27",
-      "after": "304354c1cb4bab9c42120402f239c0eda27a026e3a196f3fa2d20d69902374f0",
+      "before": "304354c1cb4bab9c42120402f239c0eda27a026e3a196f3fa2d20d69902374f0",
+      "after": "218ff49e9366e9b685b5dc052cc48cbb124c9741e1774fe4cfeeeb0eaab12294",
       "owner": "wallpaper-quality",
-      "reason": "记录实际透视遮挡矩形、尺寸桶和作者限制。",
+      "reason": "留存体积光时钟控制和作者纹理覆盖的原件对照。",
       "decision": "docs/development/wallpaper-quality-work-card.md#scene-volume-caster-footprint-screen"
     },
     {
