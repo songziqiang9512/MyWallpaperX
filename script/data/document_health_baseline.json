@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 255142
+      "bytes": 255859
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -719,11 +719,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "adc318bf93c77958f5c65dd5daec59c4eda9180919db06f6052c96f20f7dd91a",
-      "after": "e2f5944c27875e84df5d2f3ca6dda6277b4fea97368486a8ab24fb77e0507140",
-      "owner": "Scene HDR 泛光",
-      "reason": "核对作者纯黑的冷容量、热切、实际编码和同源终端输出。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-black-tint"
+      "before": "e2f5944c27875e84df5d2f3ca6dda6277b4fea97368486a8ab24fb77e0507140",
+      "after": "f7b147cced2f3024b96149041587cf02c90e500d0f72f0999d03460bba0173d7",
+      "owner": "壁纸画质实测",
+      "reason": "记录已退出的 JPEG 和 Web 文本试验，避免为微小代价增加职责。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#quality-single-jpeg-and-web-mutation-screening"
     },
     {
       "section": "bodies",
