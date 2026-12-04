@@ -272,12 +272,14 @@ extension SceneDesktopWallpaperSession {
             pendingDeferredLayerVisibilityUpdate = nil
         }
         guard changesValues else { return true }
+        let previousUserValues = context.liveState.userValues
         reseedNamedMaterialInputs(in: context, candidate: candidateLiveState)
         context.liveState = candidateLiveState
         soundPlaybackRegistry?.apply(userValues: candidateLiveState.userValues,
             committedSnapshot: evaluationTransaction.committedSnapshot,
             committedHandleVolumeLayerIDs: context.sceneScriptDynamicLayerRuntime.committedHandleVolumeLayerIDs)
         launchContext = context
+        refreshPausedBloom(previousUserValues: previousUserValues, in: context)
         return true
     }
 
@@ -400,6 +402,7 @@ extension SceneDesktopWallpaperSession {
 #endif
             return
         }
+        let previousUserValues = context.liveState.userValues
         reseedNamedMaterialInputs(in: context, candidate: candidateLiveState)
         context.liveState = candidateLiveState
         if pending.hasConditionalAtlases {
@@ -420,6 +423,7 @@ extension SceneDesktopWallpaperSession {
                 == pending.generation else { return }
         pendingDeferredLayerVisibilityUpdate = nil
         if !pending.layerIDs.isEmpty { promoteAutomaticTextures() }
+        refreshPausedBloom(previousUserValues: previousUserValues, in: context)
 #if DEBUG
         logDeferredLayerVisibilityTransition(
             generation: pending.generation,

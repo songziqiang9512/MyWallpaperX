@@ -744,7 +744,7 @@ enum SceneGPUCensus {
             encoder.setFragmentTexture(source, index: 0)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
           }) { _, _ in nil }
-        if failsWriteback { MWXArmBlitFault(buffer) }
+        if failsWriteback { MWXArmBlitFault(buffer, .max) }
         let written = pass.finishCroppedColorSuffix()
         buffer.commit()
         buffer.waitUntilCompleted()

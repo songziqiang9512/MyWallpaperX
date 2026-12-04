@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7ddf6013ee9c034653148ed86613a54de71f38d7bd65639c3c0ffe823492ce83",
+        "sourceSHA256": "ad3f41bf10fed69aeb85fd732e7c513880e1afe8ee2f3a3f246be1319248dbff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通 Bloom 静态零贡献的冷准备 owner。",
-        "limitations": "签名 M4 单屏实窗与实际冷管线。全机能耗与整帧收益未测。"
+        "scope": "定位普通泛光唯一终端配置和现有编码 owner。",
+        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2539dbb04b521427320bfe4ae8ca8f57b49412d9a1e72c39ddf5ca12503c172d",
+        "sourceSHA256": "74391bae11df6011aba54068408bee0c56b7ad1ce5412fdf90613bdd3e91ef7d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通 Bloom 免冷管线的静态零贡献边界。",
-        "limitations": "签名 M4 单屏实窗与实际冷管线。全机能耗与整帧收益未测。"
+        "scope": "同步暂停时已提交作者泛光的终端重绘边界。",
+        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "acf8a2c9227d1c019e0f7260327c38039f100af1e2e6916fbad40c87fb5b382f",
+        "sourceSHA256": "3c8cec47f915d71810738d7a7b924b998419c83ad48ef1b36aae0aa69853352e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录官方资源管理对照、静态零贡献冷准备及作者热更新设计。",
-        "limitations": "签名 M4 单屏实窗与实际冷管线。全机能耗与整帧收益未测。"
+        "scope": "设计暂停时一次类型化泛光投影、原提交顺序与现有重绘。",
+        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b48b2b7b4e5a59a705aa9068e0d3579e697faf7e1bfd0978ad05384be44c6380",
+        "sourceSHA256": "310ad0600696979681db9fc420565e2df7218c8d5b7f4972f911f84a44a720b5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录三部原作省冷 PSO 和动态作者阈值往返的签名对照。",
-        "limitations": "签名 M4 单屏实窗与实际冷管线。全机能耗与整帧收益未测。"
+        "scope": "记录两部独立原作冻结终图、暂停往返和输出资格恢复。",
+        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "79b060d614b4787d51b5a78568620ce4aa886aa0cf2091063b1b7ca0d4259bd9",
+        "sourceSHA256": "d070b843db690c9e2c2e52eae954657b8740445cce6661824b25b4c42230530e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通 Bloom 冷准备、作者热更和根采样资源职责。",
-        "limitations": "签名 M4 单屏实窗与实际冷管线。全机能耗与整帧收益未测。"
+        "scope": "同步冻结帧与终端更新的职责、类型输入及恢复边界。",
+        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
       }
     },
     {

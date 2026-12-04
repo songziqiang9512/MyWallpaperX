@@ -90,6 +90,16 @@ final class SceneCompositionGroupFrameRuntime {
         fatalError("terminal fixture must not borrow composition groups")
     }
 }
+extension SceneImageLayerPipeline {
+    var multisampleRasterSampleCount: Int { fatalError("terminal fixture must not prepare a canvas") }
+    var supportsReadOnlyDepth: Bool { fatalError("terminal fixture must not prepare a canvas") }
+    func bindReadOnlyDepth(encoder: MTLRenderCommandEncoder) -> Bool {
+        fatalError("terminal fixture must not draw a canvas")
+    }
+    func bind(encoder: MTLRenderCommandEncoder, rasterSampleCount: Int) -> Bool {
+        fatalError("terminal fixture must not draw a canvas")
+    }
+}
 struct TerminalSpotLightRuntime { let plansByLayerID: [Int: Bool] }
 struct SceneMetalRenderer {
     let renderDescriptor: TerminalRenderDescriptor
@@ -104,30 +114,6 @@ struct SceneMetalRenderer {
     }
 }
 '''
-BLIT_FAULT_HEADER = """
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask);
-NSUInteger MWXBlitAttempts(void);
-"""
-BLIT_FAULT_SOURCE = r'''
-static id blitBuffer;
-static NSUInteger blitMask, blitAttempts;
-static IMP blitOriginal;
-static id faultBlit(id receiver, SEL selector) {
-    if (receiver == blitBuffer && (blitMask & (1UL << blitAttempts++))) return nil;
-    return ((id (*)(id, SEL))blitOriginal)(receiver, selector);
-}
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask) {
-    if (!blitOriginal) {
-        Method method = class_getInstanceMethod(object_getClass(buffer), @selector(blitCommandEncoder));
-        blitOriginal = method_setImplementation(method, (IMP)faultBlit);
-    }
-    blitBuffer = buffer;
-    blitMask = mask;
-    blitAttempts = 0;
-}
-NSUInteger MWXBlitAttempts(void) { return blitAttempts; }
-'''
-
 
 def _run(command: list[str], *, cwd: Path, timeout: int = 120) -> str:
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True,
@@ -145,8 +131,8 @@ def _compile_and_run(name: str, *, source: str | None = None) -> dict:
              cwd=folder)
         _run(["xcrun", "-sdk", "macosx", "metal", "-c",
               str(MAPPING.with_name("SceneBloomPostProcess.metal")), "-o", str(folder / "bloom.air")], cwd=folder)
-        (folder / "Fault.h").write_text(FAULT_HEADER + BLIT_FAULT_HEADER)
-        (folder / "Fault.m").write_text(FAULT_SOURCE + BLIT_FAULT_SOURCE)
+        (folder / "Fault.h").write_text(FAULT_HEADER)
+        (folder / "Fault.m").write_text(FAULT_SOURCE)
         _run(["xcrun", "clang", "-fobjc-arc", "-c", str(folder / "Fault.m"),
               "-o", str(folder / "fault.o")], cwd=folder)
         _run(["xcrun", "-sdk", "macosx", "metallib", str(folder / "mapping.air"), str(folder / "bloom.air"),
@@ -315,7 +301,7 @@ import Metal
             let persistent = value.reservation.intent == .persistence ? value.reservation : nil
             return renderer.encodeTerminalColor(sourceCompleted: value.reflection.mainSourceCompleted,
                 sceneColor: persistent, target: value.main, offscreenTexturePool: pool,
-                dynamicValues: value.dynamic, commandBuffer: value.commandBuffer) == nil
+                bloom: .disabled, commandBuffer: value.commandBuffer) == nil
         }
         func complete(_ value: Frame, status: SceneGraphExecutionGPUCompletionStatus = .completed,
                       alreadyArmed: Bool = false) -> Bool {

@@ -186,6 +186,24 @@ final class SceneDesktopWallpaperSession {
         if redraw { startFrameDriver() }
     }
 
+    func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
+                                    in context: SceneDesktopWallpaperLaunchContext) {
+        guard sceneClock.isPaused, isVisible else { return }
+        let authored = context.runtimeInput.renderDescriptor.camera.bloom
+        guard authored.allowsBloom else { return }
+        var redraw = false
+        for surface in surfaces.values {
+            guard let snapshot = surface.simulationFrame?.context.dynamicValues else { continue }
+            let previous = authored.resolving(snapshot, frozenUserValues: previousUserValues)
+            let current = authored.resolving(snapshot, frozenUserValues: context.liveState.userValues)
+            if (previous.enabled || current.enabled), previous != current,
+               invalidatePausedDisplayOutput(for: surface) {
+                redraw = true
+            }
+        }
+        if redraw, isOutputActive { startFrameDriver() }
+    }
+
     func invalidatePausedDisplayOutput(for surface: Surface) -> Bool {
         guard isVisible, sceneClock.isPaused else { return false }
         surface.didSubmitSimulationFrame = false
@@ -366,6 +384,7 @@ final class SceneDesktopWallpaperSession {
     }
 
     func setOutputActive(_ active: Bool, playbackPaused: Bool) {
+        let reactivatesOutput = active && !isOutputActive
         isOutputActive = active
         setPlaybackPaused(playbackPaused || !active)
         soundPlaybackRegistry?.setMuted(!active || !isVisible || PlaybackMuteState.shared.isMuted)
@@ -375,6 +394,10 @@ final class SceneDesktopWallpaperSession {
             removePointerEventMonitors()
         }
         reconcileSystemMediaDemand()
+        if reactivatesOutput, isVisible, sceneClock.isPaused,
+           surfaces.values.contains(where: { $0.simulationFrame != nil && !$0.didSubmitSimulationFrame }) {
+            startFrameDriver()
+        }
     }
 
 

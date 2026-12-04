@@ -139,6 +139,11 @@ final class SceneMediaThumbnailTextureStore {
     }
 }
 
+struct SceneBloomConfiguration {
+    static let disabled = Self()
+    func resolving(_ snapshot: Int, frozenUserValues: [Int: Int]?) -> Self { self }
+}
+
 final class SceneMetalView {
     final class AdmissionTransport {
         var blocked = false
@@ -175,6 +180,8 @@ final class SceneMetalView {
     struct SimulationFrame {
         struct Timing { var frameIndex: UInt64 = 7 }
         var timing = Timing()
+        struct Context { let dynamicValues = 0 }
+        let context = Context()
         var mediaInputGeneration: UInt64 = 0
         var mediaThumbnail = SceneMediaThumbnailTextureStore.Snapshot()
     }
@@ -199,7 +206,7 @@ final class SceneMetalView {
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
     var candidates: [SceneMetalRenderer.PreparedFrame] = []
-    func renderFrame(simulationFrame: SimulationFrame?, dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
                      textureUseRevision: UInt64?,
                      performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
@@ -244,6 +251,8 @@ final class SceneDesktopWallpaperSession {
         let metalView = SceneMetalView()
         // The frozen scheduler only observes owner retirement, not pose work.
         var puppetPlaybackStates: [Int: Int] = [17: 1]
+        struct ParticlePlayback { let hasPreparedOrdinaryColor = false; let hasPreparedReducedColor = false }
+        var particlePlayback: ParticlePlayback?
         var simulationFrame: SceneMetalView.SimulationFrame? = .init()
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
@@ -255,7 +264,15 @@ final class SceneDesktopWallpaperSession {
     var sceneClock = SceneClock(hostTime: 0)
     var activeSimulationProbe: (() -> SceneFrameDriverAttempt)?
     var observingTiming: ((SceneFrameTiming, TimeInterval) -> Void)?
-    var launchContext: Int? = 1
+    struct LaunchContext {
+        struct Camera { let bloom = SceneBloomConfiguration.disabled }
+        struct Descriptor { let camera = Camera() }
+        struct RuntimeInput { let renderDescriptor = Descriptor() }
+        struct LiveState { let userValues: [Int: Int] = [:] }
+        let runtimeInput = RuntimeInput()
+        let liveState = LiveState()
+    }
+    var launchContext: LaunchContext? = .init()
     var dynamicTextTextures: SceneDynamicTextTextureStore? = .init()
     var mediaThumbnailTextures: SceneMediaThumbnailTextureStore? = .init()
     var pendingProviderUpdate: (dynamicValues: Int, dynamicLayers: [Int],
@@ -565,7 +582,7 @@ final class SceneDesktopWallpaperSession {
         TransportTime.now += 0.1
         owner.setPlaybackPaused(true)
         let before = owner.sceneClock.snapshot()
-        owner.launchContext = 1
+        owner.launchContext = .init()
         surface.metalView.onRenderInvalidated?()
         DispatchQueue.main.drain()
         precondition(surface.pendingPausedFrame !== old)

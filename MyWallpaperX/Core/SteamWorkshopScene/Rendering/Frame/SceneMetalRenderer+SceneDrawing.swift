@@ -21,6 +21,7 @@ extension SceneMetalRenderer {
         particlePipeline: SceneParticleMetalPipeline?,
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
+        bloom: SceneBloomConfiguration,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)?,
         encodeSourceUpdates: ((MTLCommandBuffer, SceneSourceUpdateTransaction, StaticModelFrame) -> Void)?,
@@ -639,7 +640,7 @@ extension SceneMetalRenderer {
         }
         func prepareTerminalAndFramebufferCapacity() -> Bool {
             prepareTerminalCapacity(sceneColor: sceneColor,
-                target: drawable.texture, dynamicValues: frameContext.dynamicValues)
+                target: drawable.texture, bloom: bloom)
                 && prepareFramebufferSnapshotCapacity(orderedLayers: orderedLayers,
                     visible: frameVisibleLayerIDs, framePlans: resolvedMaterialFrameTargetPlans,
                     imageTextures: imageTextures, frameContext: frameContext,
@@ -884,7 +885,7 @@ extension SceneMetalRenderer {
                 commandBuffer: commandBuffer, leases: &frameDepthLeases,
                 terminalCapacity: {
                     guard prepareTerminalCapacity(sceneColor: sceneColor, target: drawable.texture,
-                        dynamicValues: frameContext.dynamicValues) else { return false }
+                        bloom: bloom) else { return false }
                     if let terminalExtent {
                         // Only capacity/pin here. The coordinator's one-shot
                         // display reservation still belongs to terminal encode.

@@ -68,18 +68,30 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 
     /// Read the current frame through the existing typed property snapshot.
     /// Absent or non-representable values retain the authored configuration.
-    nonisolated func resolving(_ snapshot: SceneDynamicSnapshot) -> Self {
+    nonisolated func resolving(_ snapshot: SceneDynamicSnapshot,
+                               frozenUserValues: [SceneDynamicTarget: SceneDynamicValue]? = nil) -> Self {
+        guard allowsBloom else { return self }
+        func value(_ field: SceneDynamicSceneField) -> SceneDynamicValue? {
+            let target = SceneDynamicTarget.scene(field)
+            guard let resolved = snapshot[target] else { return nil }
+            guard let frozenUserValues, resolved.source == .authored || resolved.source == .userProperty else {
+                return resolved.value
+            }
+            return frozenUserValues[target] ?? snapshot.authoredValue(for: target)
+        }
+        let enabledValue = value(.bloomEnabled)
+        guard enabled || enabledValue != nil else { return self }
         func scalar(_ field: SceneDynamicSceneField, fallback: Float) -> Float {
-            guard case let .scalar(value)? = snapshot[.scene(field)]?.value,
+            guard case let .scalar(value)? = value(field),
                   Float(value).isFinite else { return fallback }
             return Float(value)
         }
         var resolvedEnabled = enabled
-        if case let .bool(value)? = snapshot[.scene(.bloomEnabled)]?.value {
+        if case let .bool(value)? = enabledValue {
             resolvedEnabled = value
         }
         var resolvedTint = tint
-        if case let .vector3(x, y, z)? = snapshot[.scene(.bloomTint)]?.value {
+        if case let .vector3(x, y, z)? = value(.bloomTint) {
             let value = SIMD3<Float>(Float(x), Float(y), Float(z))
             if value.x.isFinite && value.y.isFinite && value.z.isFinite {
                 resolvedTint = value

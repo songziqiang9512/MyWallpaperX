@@ -62,6 +62,7 @@ struct SceneMetalRenderer {
         particlePipeline: SceneParticleMetalPipeline?,
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
+        bloom: SceneBloomConfiguration,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)? = nil,
         encodeSourceUpdates: ((
@@ -218,7 +219,7 @@ struct SceneMetalRenderer {
                 preparedParticleBatches: preparedParticleBatches,
                 particlePipeline: particlePipeline,
                 offscreenTexturePool: offscreenTexturePool,
-                frameContext: frameContext,
+                frameContext: frameContext, bloom: bloom,
                 cameraFrame: cameraFrame,
                 freeBackdrop: freeBackdrop,
                 encodeSourceUpdates: encodeSourceUpdates,
@@ -262,7 +263,7 @@ struct SceneMetalRenderer {
         if let failure = encodeTerminalColor(
             sourceCompleted: sceneColor?.requiresDraw == false || reflectionFrame?.mainSourceCompleted == true,
             sceneColor: sceneColor, target: drawable.texture,
-            offscreenTexturePool: offscreenTexturePool, dynamicValues: frameContext.dynamicValues,
+            offscreenTexturePool: offscreenTexturePool, bloom: bloom,
             commandBuffer: commandBuffer, output: displayOutput,
             input: displayMappingInput, displayHDRRequest: displayHDRRequest, renderUse: renderUse,
             compositionGroupRuntime: compositionGroupRuntime,

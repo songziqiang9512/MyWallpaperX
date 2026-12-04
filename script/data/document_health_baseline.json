@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37165
+      "bytes": 37180
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47013
+      "bytes": 47107
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 275035
+      "bytes": 276362
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 267671
+      "bytes": 268611
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84522
+      "bytes": 84765
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "04c2e5f3e8c7956ced07b5ce5cf5f0a0f2e4a68c822114605a9bac9b02439578",
-      "after": "819e489eebbf1076ad7bfbbabd4aafc69236feaefd3735dc4a1be9281d21eaa8",
+      "before": "819e489eebbf1076ad7bfbbabd4aafc69236feaefd3735dc4a1be9281d21eaa8",
+      "after": "c5f75f9c1c5f2467b6d0260df324f574d78325fac41d3ddd1580aab732725500",
       "owner": "scene-runtime",
-      "reason": "定位普通 Bloom 静态零贡献的冷准备 owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-zero-cold-preparation"
+      "reason": "定位普通泛光唯一终端配置和现有编码 owner。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c4e31515672786107e8eaa4cb48a2179a166f0388a67a6c5897ebf5b6c491540",
-      "after": "d65d5bef8407cfaaf7876adbefc7c102d8b0d0e51ff18b8ca8e442e480d61bb1",
+      "before": "d65d5bef8407cfaaf7876adbefc7c102d8b0d0e51ff18b8ca8e442e480d61bb1",
+      "after": "4a6dc26f1b4934850ad197596d8b93f4ea3e575be4778b8d50ef0496f34643ce",
       "owner": "scene-runtime",
-      "reason": "同步普通 Bloom 免冷管线的静态零贡献边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-zero-cold-preparation"
+      "reason": "同步暂停时已提交作者泛光的终端重绘边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1893029a6abd13993832fad572de4828e2535f9393d4e5d8bb66a8618fabf2a2",
-      "after": "f07dbd6cd1349f223302de3c0beba87cbe06d09ceb1786a2cdee9d1e0186bfb2",
+      "before": "f07dbd6cd1349f223302de3c0beba87cbe06d09ceb1786a2cdee9d1e0186bfb2",
+      "after": "b0a9535343309ff72e88391db3c2ad774932a2c28ca0c337b9589631cd1a5617",
       "owner": "scene-runtime",
-      "reason": "记录官方资源管理对照、静态零贡献冷准备及作者热更新设计。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-zero-cold-preparation"
+      "reason": "设计暂停时一次类型化泛光投影、原提交顺序与现有重绘。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f0cca407b87b844714b3f29fb94f0cefb1b6a4e10dc5b3f78e3d97ce170106c9",
-      "after": "ef151a3b013dd449a0a08009834287711b0283fe4b5411f58c28d84c72bc5567",
+      "before": "ef151a3b013dd449a0a08009834287711b0283fe4b5411f58c28d84c72bc5567",
+      "after": "8e5947edfe712f9aaf62ebc150ea646f85c5049c3cd84723775af65db3794676",
       "owner": "scene-runtime",
-      "reason": "记录三部原作省冷 PSO 和动态作者阈值往返的签名对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-zero-cold-preparation"
+      "reason": "记录两部独立原作冻结终图、暂停往返和输出资格恢复。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "bb060c1d269f3d4c38b91dbb4eb9d9ac4a35320b68b0baa951e4ab795bf6fc40",
-      "after": "f77f3b3c7774609630d98c018abb43e05002fb9ed0381ebc909c120b5fd2499a",
+      "before": "f77f3b3c7774609630d98c018abb43e05002fb9ed0381ebc909c120b5fd2499a",
+      "after": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
       "owner": "scene-runtime",
-      "reason": "同步普通 Bloom 冷准备、作者热更和根采样资源职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-bloom-zero-cold-preparation"
+      "reason": "同步冻结帧与终端更新的职责、类型输入及恢复边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
     }
   ]
 }

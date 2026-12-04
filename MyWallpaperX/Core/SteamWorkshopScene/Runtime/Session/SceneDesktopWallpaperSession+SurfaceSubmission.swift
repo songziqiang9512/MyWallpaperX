@@ -108,6 +108,8 @@ extension SceneDesktopWallpaperSession {
 #else
         let performanceTelemetry = SceneFramePerformanceTelemetry.debugEvidence
 #endif
+        let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
+        let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
 #if DEBUG
@@ -122,8 +124,11 @@ extension SceneDesktopWallpaperSession {
                 && (surface.metalView.hasPreparedSmallerTexture || surface.particlePlayback?.hasPreparedReducedColor == true)
             let observesTextures = onDisplayQualityChanged != nil
                 && (confirmedTextures?.revision != textureRevision || needsFirstBinding || needsFirstReducedBinding)
+            let bloom = surface.simulationFrame.map {
+                authoredBloom.resolving($0.context.dynamicValues, frozenUserValues: frozenUserValues)
+            } ?? authoredBloom
             let frameOutcome = surface.metalView.renderFrame(
-                simulationFrame: surface.simulationFrame,
+                simulationFrame: surface.simulationFrame, bloom: bloom,
                 dynamicTextSnapshot: dynamicTextSnapshot,
                 collectsInitialVideoReadiness: true,
                 textureUseRevision: observesTextures ? textureRevision : nil,

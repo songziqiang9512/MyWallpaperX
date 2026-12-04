@@ -569,7 +569,11 @@ struct Context {
     var sceneScriptDynamicLayerRuntime=LayerTopology()
     func requiresSystemMedia(excludingLayerIDs:Set<Int>)->Bool{usesSystemMedia}
 }
-final class Surface {var pendingPausedFrame:Int?}
+final class Surface {
+    var pendingPausedFrame: Int?
+    var simulationFrame: Int? = 1
+    var didSubmitSimulationFrame = true
+}
 @MainActor final class SceneDesktopWallpaperSession {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
@@ -579,7 +583,8 @@ final class Surface {var pendingPausedFrame:Int?}
     var monitors=true
     func installPointerEventMonitorsIfNeeded(){monitors=isVisible && isOutputActive}
     func removePointerEventMonitors(){monitors=false}
-    func startFrameDriver(){}
+    var frameDriverStarts = 0
+    func startFrameDriver() { frameDriverStarts += 1 }
     // SESSION
 }
 @MainActor final class SceneDesktopWallpaperHost {
@@ -595,6 +600,8 @@ final class Surface {var pendingPausedFrame:Int?}
         let host=SceneDesktopWallpaperHost(),session=SceneDesktopWallpaperSession()
         host.activeSession=session
         let id=session.launchRequestID!
+        let surface = Surface()
+        session.surfaces[1] = surface
         precondition(host.setOutputActive(false,requestID:id))
         precondition(session.isVisible && !session.isOutputActive && session.sceneClock.isPaused
             && session.soundPlaybackRegistry!.muted && !session.monitors
@@ -609,6 +616,14 @@ final class Surface {var pendingPausedFrame:Int?}
         precondition(session.sceneClock.isPaused && session.soundPlaybackRegistry!.muted
             && session.monitors && SceneSystemMediaDemandRegistry.shared.consumers.contains(session.lifecycleID),
             "restoration uses current user pause/mute and reacquires input/media")
+        precondition(session.frameDriverStarts == 0, "clean frozen output needs no redraw")
+        precondition(host.setOutputActive(false, requestID: id))
+        surface.didSubmitSimulationFrame = false
+        precondition(host.setOutputActive(true, requestID: id))
+        precondition(session.frameDriverStarts == 1 && session.sceneClock.isPaused,
+            "restore submits the dirty frozen output without resuming simulation")
+        precondition(host.setOutputActive(true, requestID: id) && session.frameDriverStarts == 1,
+            "repeat activation does not enqueue another frozen frame")
         precondition(!host.setOutputActive(false,requestID:UUID()) && session.isOutputActive,
             "foreign request cannot change active output")
         session.launchContext?.usesSystemMedia=false

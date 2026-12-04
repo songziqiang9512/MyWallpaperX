@@ -1,5 +1,6 @@
 import CoreGraphics
 import Metal
+import simd
 
 extension SceneMetalRenderer {
     final class MainMultisampleTargets {
@@ -381,17 +382,17 @@ extension SceneMetalRenderer {
 
     func prepareTerminalCapacity(
         sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
-        target: MTLTexture, dynamicValues: SceneDynamicSnapshot
+        target: MTLTexture, bloom: SceneBloomConfiguration
     ) -> Bool {
         bloomPostProcess?.prepareCapacity(
-            configuration: renderDescriptor.camera.bloom.resolving(dynamicValues),
+            configuration: bloom,
             source: sceneColor?.display ?? target) ?? true
     }
 
     func encodeTerminalColor(sourceCompleted: Bool,
                              sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
                              target: MTLTexture, offscreenTexturePool: SceneOffscreenTexturePool?,
-                             dynamicValues: SceneDynamicSnapshot, commandBuffer: MTLCommandBuffer,
+                             bloom: SceneBloomConfiguration, commandBuffer: MTLCommandBuffer,
                              output: SceneDisplayMappingPostProcess.Output = .sRGB,
                              input: SceneDisplayMappingPostProcess.Input = .textureSource,
                              displayHDRRequest: SceneDisplayMappingPostProcess.HDRRequest = .off,
@@ -404,9 +405,6 @@ extension SceneMetalRenderer {
         guard sourceCompleted else {
             return .dropped(reasonCode: "scene-color-main-encoder-unavailable")
         }
-        let authoredBloom = renderDescriptor.camera.bloom
-        let bloom = authoredBloom.allowsBloom && (bloomPostProcess != nil || authoredBloom.enabled
-            || dynamicValues[.scene(.bloomEnabled)] != nil) ? authoredBloom.resolving(dynamicValues) : authoredBloom
         let emptyHDRPyramid = bloom.hdr.map { (0..<2).contains($0.iterations) } == true
         let linearSDRSource = bloom.enabled && emptyHDRPyramid && displayHDRRequest != .enabled
         var drewBloom = false
@@ -530,7 +528,7 @@ extension SceneMetalRenderer {
         let bloomUse: ScenePostProcessingUse.Bloom
         if drewBloom {
             bloomUse = bloom.hdr == nil ? .standard : .hdr
-        } else if !authoredBloom.allowsBloom {
+        } else if !bloom.allowsBloom {
             bloomUse = .disabled
         } else if !bloom.enabled || emptyHDRPyramid
                     || (bloom.hdr.map { $0.strength <= 0 || (bloom.hdrTintIsBlack && $0.canBuildPyramid) }

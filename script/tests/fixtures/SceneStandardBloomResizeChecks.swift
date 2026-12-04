@@ -101,10 +101,11 @@ enum SceneStandardBloomResizeChecks {
             return .init(work: work, completed: command.status == .completed && command.error == nil, output: bytes)
         }
 
-        func draw(_ input: Input, bloom: SceneBloomPostProcess) -> Drawn {
+        func draw(_ input: Input, bloom: SceneBloomPostProcess,
+                  configuration: SceneBloomConfiguration? = nil) -> Drawn {
             autoreleasepool {
                 let command = queue.makeCommandBuffer()!
-                let work = encode(input, bloom: bloom, command: command)
+                let work = encode(input, bloom: bloom, command: command, configuration: configuration)
                 command.commit()
                 return readback(work, command: command)
             }
@@ -124,6 +125,47 @@ enum SceneStandardBloomResizeChecks {
 
         func fresh(_ input: Input) -> Drawn {
             autoreleasepool { draw(input, bloom: SceneBloomPostProcess(device: device)!) }
+        }
+
+        let enabledTarget = SceneDynamicTarget.scene(.bloomEnabled)
+        let thresholdTarget = SceneDynamicTarget.scene(.bloomThreshold)
+        let strengthTarget = SceneDynamicTarget.scene(.bloomStrength)
+        let tintTarget = SceneDynamicTarget.scene(.bloomTint)
+        let hdrTarget = SceneDynamicTarget.scene(.bloomHDRThreshold)
+        let frozen = SceneDynamicSnapshotResolver().resolve(frameIndex: 7, generation: 2,
+            definitions: [
+                .init(target: enabledTarget, valueType: .bool, authoredValue: .bool(true)),
+                .init(target: thresholdTarget, valueType: .scalar, authoredValue: .scalar(0.1)),
+                .init(target: strengthTarget, valueType: .scalar, authoredValue: .scalar(1)),
+                .init(target: tintTarget, valueType: .vector3, authoredValue: .vector3(1, 1, 1)),
+                .init(target: hdrTarget, valueType: .scalar, authoredValue: .scalar(0.3)),
+            ],
+            userValues: [thresholdTarget: .scalar(1), hdrTarget: .scalar(1)],
+            timelineValues: [strengthTarget: .scalar(0.5)],
+            sceneScriptValues: [tintTarget: .vector3(1, 0.7, 0.5)]).snapshot
+        let pausedBloom = cfg.resolving(frozen, frozenUserValues: [
+            thresholdTarget: .scalar(0.2), strengthTarget: .scalar(2), tintTarget: .vector3(0, 0, 0),
+        ])
+        check(cfg.resolving(frozen).threshold == 1 && pausedBloom.threshold == 0.2
+            && pausedBloom.strength == 0.5 && pausedBloom.tint == SIMD3(1, 0.7, 0.5),
+            "frozen user edit preserves higher priority producers")
+        check(cfg.resolving(frozen, frozenUserValues: [:]).threshold == 0.1
+            && !cfg.resolving(frozen, frozenUserValues: [enabledTarget: .bool(false)]).enabled,
+            "frozen user reset and disable use the prepared binding")
+        var hdr = cfg
+        hdr.hdr = .init(strength: 1, threshold: 0.3, scatter: 0.7, feather: 0.5, iterations: 4)
+        check(hdr.resolving(frozen, frozenUserValues: [hdrTarget: .scalar(0.5)]).hdr?.threshold == 0.5,
+              "frozen HDR edit uses the current HDR field")
+        var suppressed = cfg
+        suppressed.suppressedByQuality = true
+        check(suppressed.resolving(frozen, frozenUserValues: [thresholdTarget: .scalar(0)]) == suppressed,
+              "disabled quality does not accept a frozen Bloom override")
+        autoreleasepool {
+            let owner = SceneBloomPostProcess(device: device)!
+            let before = draw(small, bloom: owner, configuration: cfg.resolving(frozen))
+            let after = draw(small, bloom: owner, configuration: pausedBloom)
+            check(!before.work.encoded && before.output == small.bgra, "frozen no-contribution input preserves source")
+            confirm(after, small, "frozen authored edit reaches the Metal halo")
         }
 
         for (label, config) in [

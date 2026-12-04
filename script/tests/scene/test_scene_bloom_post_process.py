@@ -19,7 +19,8 @@ FAULT_HEADER = r'''
 #import <Metal/Metal.h>
 NS_ASSUME_NONNULL_BEGIN
 void MWXArmEncoderFault(id<MTLCommandBuffer> buffer, NSUInteger index);
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer);
+void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask);
+NSUInteger MWXBlitAttempts(void);
 NSUInteger MWXEncoderAttempts(void);
 NSArray<NSArray<NSNumber *> *> *MWXEncoderAttachmentTrace(void);
 void MWXArmPipelineFault(id<MTLDevice> device, NSUInteger index);
@@ -60,17 +61,27 @@ void MWXArmEncoderFault(id<MTLCommandBuffer> buffer, NSUInteger index) {
 NSUInteger MWXEncoderAttempts(void) { return attempts; }
 NSArray<NSArray<NSNumber *> *> *MWXEncoderAttachmentTrace(void) { return encoderAttachments; }
 static __weak id blitFaultBuffer;
+static NSUInteger blitMask, blitAttempts;
 static IMP blitOriginal;
 static id faultBlit(id receiver, SEL selector) {
-    return receiver == blitFaultBuffer ? nil : ((id (*)(id, SEL))blitOriginal)(receiver, selector);
+    if (receiver == blitFaultBuffer) {
+        BOOL fails = (blitMask & 1) != 0;
+        blitMask >>= 1;
+        ++blitAttempts;
+        if (fails) return nil;
+    }
+    return ((id (*)(id, SEL))blitOriginal)(receiver, selector);
 }
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer) {
+void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask) {
     if (!blitOriginal) {
         Method method = class_getInstanceMethod(object_getClass(buffer), @selector(blitCommandEncoder));
         blitOriginal = method_setImplementation(method, (IMP)faultBlit);
     }
     blitFaultBuffer = buffer;
+    blitMask = mask;
+    blitAttempts = 0;
 }
+NSUInteger MWXBlitAttempts(void) { return blitAttempts; }
 static id faultDevice;
 static NSUInteger pipelineIndex, pipelineAttempts;
 static IMP pipelineOriginal;

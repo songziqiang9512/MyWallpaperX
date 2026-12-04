@@ -235,7 +235,7 @@ import CoreGraphics
                 MWXArmEncoderFault(cb, faultIndex)
                 var terminalUse: ScenePostProcessingUse?
                 precondition(hdrRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nil,
-                    target: target, offscreenTexturePool: nil, dynamicValues: snapshot, commandBuffer: cb,
+                    target: target, offscreenTexturePool: nil, bloom: configuration.resolving(snapshot), commandBuffer: cb,
                     output: output, input: mode(mapping, target), displayHDRRequest: request,
                     observePostProcessing: { terminalUse = $0 }) == nil)
                 let attempts = MWXEncoderAttempts()
@@ -377,7 +377,7 @@ import CoreGraphics
                 MWXArmBlitFault(cb, 0)
                 MWXArmEncoderFault(cb, index < 2 ? 1 : 0)
                 let outcome = renderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nil, target: target,
-                    offscreenTexturePool: pool, dynamicValues: snapshot, commandBuffer: cb,
+                    offscreenTexturePool: pool, bloom: renderer.renderDescriptor.camera.bloom, commandBuffer: cb,
                     output: output, input: mode(mapping, target))
                 let encoderAttempts = MWXEncoderAttempts(); MWXArmEncoderFault(cb, 0)
                 faults["terminal-\(index)-usesNoCopyOrExtraCapacity"] =
@@ -420,7 +420,7 @@ import CoreGraphics
                     let ready = main.finishEnsuringClear(), attempts = MWXEncoderAttempts()
                     let outcome = renderer.encodeTerminalColor(sourceCompleted: ready,
                         sceneColor: nil, target: target, offscreenTexturePool: storage,
-                        dynamicValues: snapshot, commandBuffer: cb,
+                        bloom: renderer.renderDescriptor.camera.bloom, commandBuffer: cb,
                         output: .extendedLinearSRGB(headroom: 4), input: inputMode)
                     let finalAttempts = MWXEncoderAttempts(); MWXArmEncoderFault(cb, 0)
                     if fails {

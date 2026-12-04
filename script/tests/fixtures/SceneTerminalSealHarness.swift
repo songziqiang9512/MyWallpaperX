@@ -43,7 +43,7 @@ import Metal
             if index == 2 { owner.invalidate(reason: .executorInvalidation) }
             let failure = renderer.encodeTerminalColor(sourceCompleted: sourceCompleted,
                 sceneColor: nil, target: target,
-                offscreenTexturePool: nil, dynamicValues: snapshot, commandBuffer: buffer)
+                offscreenTexturePool: nil, bloom: .disabled, commandBuffer: buffer)
             accepted.append(failure == nil)
             beforeSubmit.append(buffer.status == .notEnqueued && marker.contents().load(as: UInt8.self) == 0)
             if let failure {

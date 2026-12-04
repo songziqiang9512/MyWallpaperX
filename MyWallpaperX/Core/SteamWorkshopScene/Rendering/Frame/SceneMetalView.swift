@@ -685,6 +685,7 @@ class SceneMetalView: NSView {
 
     func renderFrame(
         simulationFrame: SimulationFrame?,
+        bloom: SceneBloomConfiguration,
         dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot? = nil,
         collectsInitialVideoReadiness: Bool = false,
         textureUseRevision: UInt64? = nil,
@@ -847,7 +848,7 @@ performanceTelemetry?.recordPreparation(
             particleBatches: particleBatches,
             particlePipeline: particlePipeline,
             offscreenTexturePool: offscreenTexturePool,
-            frameContext: frameContext,
+            frameContext: frameContext, bloom: bloom,
             cameraFrame: cameraFrame,
             freeBackdrop: freeBackdropRGB.flatMap { rgb in solidLayerTexture.map { (rgb, $0) } },
             encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in

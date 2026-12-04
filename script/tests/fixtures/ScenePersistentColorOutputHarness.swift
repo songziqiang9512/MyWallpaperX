@@ -212,11 +212,9 @@ import Metal
                 frameIndex: frameIndex, commandBuffer: cb)!
             copy(r.previous!, r.raw, cb)
             let previousCompleted = owner.completedSceneColor!.persistenceReservation!.raw
-            let snapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 3,
-                generation: 3, definitions: []).snapshot
             MWXArmBlitFault(cb, UInt(mask))
             let outcome = terminalRenderer(mapping).encodeTerminalColor(sourceCompleted: true, sceneColor: r,
-                target: display, offscreenTexturePool: storage, dynamicValues: snapshot, commandBuffer: cb)
+                target: display, offscreenTexturePool: storage, bloom: .disabled, commandBuffer: cb)
             MWXArmBlitFault(cb, 0)
             if mask == 1 {
                 checks["actualHelperFirstBlitFallsBack"] = outcome == nil
@@ -241,10 +239,9 @@ import Metal
         let nilMappingRenderer = terminalRenderer(unavailableMapping)
         let nilStart = nilMappingRenderer.encodeSceneColorStart(pool: storage, target: nilMappingTarget,
             frameIndex: 4, clearEnabled: false, commandBuffer: nilMappingCB)
-        let nilSnapshot = SceneDynamicSnapshotResolver().resolve(frameIndex: 4, generation: 4, definitions: []).snapshot
         checks["actualHelperPreparesRaw"] = nilStart.failure == nil && nilStart.reservation != nil
         let nilOutcome = nilMappingRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nilStart.reservation,
-            target: nilMappingTarget, offscreenTexturePool: storage, dynamicValues: nilSnapshot,
+            target: nilMappingTarget, offscreenTexturePool: storage, bloom: .disabled,
             commandBuffer: nilMappingCB)
         checks["actualHelperNilMappingExports"] = nilOutcome == nil
         complete(nilMappingCB)
@@ -262,7 +259,7 @@ import Metal
             bloomPostProcess: bloom, displayMappingPostProcess: nil)
         var fallbackUse: ScenePostProcessingUse?
         precondition(bloomFallbackRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: bloomFallback,
-            target: bloomFallbackTarget, offscreenTexturePool: storage, dynamicValues: nilSnapshot,
+            target: bloomFallbackTarget, offscreenTexturePool: storage, bloom: bloomFallbackRenderer.renderDescriptor.camera.bloom,
             commandBuffer: bloomFallbackCB, observePostProcessing: { fallbackUse = $0 }) == nil)
         complete(bloomFallbackCB)
         checks["bloomOnUnpublishedDisplayScratchDoesNotCount"] = !bloomFallback.requiresDraw
@@ -293,7 +290,7 @@ import Metal
                 var terminalUse: ScenePostProcessingUse?
                 let outcome = terminalRenderer(fault == "pipeline" ? nil : mapping).encodeTerminalColor(sourceCompleted: sourceCompleted,
                     sceneColor: reservation, target: display, offscreenTexturePool: storage,
-                    dynamicValues: nilSnapshot, commandBuffer: cb,
+                    bloom: .disabled, commandBuffer: cb,
                     output: .extendedLinearSRGB(headroom: 4), displayHDRRequest: .enabled,
                     observePostProcessing: { terminalUse = $0 })
                 MWXArmBlitFault(cb, 0); MWXArmEncoderFault(cb, 0)
@@ -312,7 +309,7 @@ import Metal
         copy(linearReservation.previous!, linearReservation.raw, linearCB)
         var extendedUse: ScenePostProcessingUse?
         let linearOutcome = terminalRenderer(mapping).encodeTerminalColor(sourceCompleted: true, sceneColor: linearReservation,
-            target: linearTarget, offscreenTexturePool: storage, dynamicValues: nilSnapshot,
+            target: linearTarget, offscreenTexturePool: storage, bloom: .disabled,
             commandBuffer: linearCB, output: .extendedLinearSRGB(headroom: 4), displayHDRRequest: .enabled,
             renderUse: newRawQuality, observePostProcessing: { extendedUse = $0 })
         checks["linearRecoveryEncodes"] = linearOutcome == nil
@@ -330,7 +327,7 @@ import Metal
             frameIndex: 6, commandBuffer: limitedCB)!
         var limitedUse: ScenePostProcessingUse?
         precondition(terminalRenderer(mapping).encodeTerminalColor(sourceCompleted: true, sceneColor: limited,
-            target: limitedTarget, offscreenTexturePool: storage, dynamicValues: nilSnapshot,
+            target: limitedTarget, offscreenTexturePool: storage, bloom: .disabled,
             commandBuffer: limitedCB, output: .extendedLinearSRGB(headroom: 1), displayHDRRequest: .enabled,
             renderUse: newRawQuality, observePostProcessing: { limitedUse = $0 }) == nil)
         complete(limitedCB)
@@ -415,10 +412,9 @@ import Metal
                     clearColor: MTLClearColorMake(0.3, 0.2, 0.1, 1), clearEnabled: raw.previous == nil)
                 precondition(pass.finishEnsuringClear())
             }
-            let dynamic = SceneDynamicSnapshotResolver().resolve(frameIndex: index, generation: index, definitions: []).snapshot
-            precondition(renderer.prepareTerminalCapacity(sceneColor: raw, target: target, dynamicValues: dynamic))
+            precondition(renderer.prepareTerminalCapacity(sceneColor: raw, target: target, bloom: config))
             precondition(renderer.encodeTerminalColor(sourceCompleted: true, sceneColor: raw, target: target,
-                offscreenTexturePool: lowerStorage, dynamicValues: dynamic, commandBuffer: buffer) == nil)
+                offscreenTexturePool: lowerStorage, bloom: config, commandBuffer: buffer) == nil)
             completeOn(lowerOwner, buffer)
             return (raw, bytes(target))
         }
