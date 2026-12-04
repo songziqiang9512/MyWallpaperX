@@ -105,7 +105,8 @@ extension SceneDesktopWallpaperHost {
                 handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
                     supportsInPlaceReflectionChange: supportsInPlaceReflectionChange,
                     supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange,
-                    inPlaceVolumeSupport: session.inPlaceVolumeSupport))
+                    inPlaceVolumeSupport: session.inPlaceVolumeSupport,
+                    hasNoPotentialShadowLights: session.hasNoPotentialShadowLights))
             } else { promote() }
         }
         do {

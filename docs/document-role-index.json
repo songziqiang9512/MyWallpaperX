@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c82e11388ae31cd28da3960ac936c4ec0efcf6e08099884aedcdd5dbb608c804",
+        "sourceSHA256": "87208ae97883559cf42192b0e0807847ec5bf2692f8a16912aa77989a333e958",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
+        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "36dcc8b9376daedc09a03f7c48cd078862b14c2220deaca168cf8afa859a0fe5",
+        "sourceSHA256": "427088f6bdf6375499c3ddd1141755fbc881bce37d4f95934a517480ab0a2bd2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
+        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "94b3568e759fd2e12a04ffddd9761beeefb6d81e0f492871273338613254ffda",
+        "sourceSHA256": "71d3ae0da1f2d78b5f5114ce962efdaf2c0f55f898cabf5c6c233348e14805ae",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
+        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fff91d0a9dba7383976b40e45d1c8b1694c1cf836960a2ddbfba24955527cdb7",
+        "sourceSHA256": "272ebbb6d9ae0ac81998a38d8a33994bc7311d7cd3c587d7b4cd1d0a8630ce90",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
+        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f541d191206c51318aa393c41f9561aa8cf674e1ada2259018bca6c671bd4e26",
+        "sourceSHA256": "cce8313d895e3c0a6e15db5317e3c9ed16ebdfd7503a4c0874d461d4124a8cba",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
+        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
       }
     },
     {

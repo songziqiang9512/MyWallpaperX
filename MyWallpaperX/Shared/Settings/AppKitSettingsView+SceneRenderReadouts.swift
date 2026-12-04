@@ -52,8 +52,13 @@ extension AppKitSettingsContainerView {
             && displays.contains { $0.textures != nil }
         refreshSceneEffectReadout(sceneTextureUseLabel, details: textureDetails, names: names,
                                   waiting: waiting, previous: previousTextures, hidden: hidden)
-        let shadowDetails = displays.map { $0.shadow.map(shadowUseDescription) ?? waiting }
-        let previousShadow = prepared.map { $0.shadows != requested.shadows } == true && displays.contains { $0.shadow != nil }
+        let shadowWithoutLights: SceneShadowUse? = preparation?.hasNoPotentialShadowLights == true
+            ? (requested.shadows == .disabled ? .disabled : .noReceiver) : nil
+        let shadowDetails = displays.map { display in
+            display.shadow.map { shadowUseDescription(shadowWithoutLights ?? $0) } ?? waiting
+        }
+        let previousShadow = preparation?.satisfiesShadows(requested.shadows) == false
+            && displays.contains { $0.shadow != nil }
         refreshSceneEffectReadout(sceneShadowUseLabel, details: shadowDetails, names: names,
                                   waiting: waiting, previous: previousShadow, hidden: hidden)
         let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false

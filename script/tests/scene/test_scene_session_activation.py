@@ -73,6 +73,7 @@ final class SceneDesktopWallpaperSession {
     let supportsInPlaceReflectionChange: Bool
     let supportsInPlaceStandardBloomChange = false
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    let hasNoPotentialShadowLights = false
     var appliedReflection: SceneReflectionQuality?
     var appliedQualityRequests: [SceneRenderQuality] = []
     var screenTopology: [SceneScreenTopology] = []

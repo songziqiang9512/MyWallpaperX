@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 41236
+      "bytes": 41474
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 49503
+      "bytes": 49626
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 306502
+      "bytes": 307427
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 306733
+      "bytes": 307638
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 90039
+      "bytes": 90240
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "46684c7d96467da9ce7da3d74a6a0cdd57b907d4dbb48fd731564a1beb4566b9",
-      "after": "5afc92a27d9c96027070ef7a7cf63885057c030750420e00f9957b03d6203af0",
+      "before": "5afc92a27d9c96027070ef7a7cf63885057c030750420e00f9957b03d6203af0",
+      "after": "cbdca6d9a2dc8e775952e6ba8001803c0e4e7dc76d97756677cf081aa40989d2",
       "owner": "wallpaper-quality",
-      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
+      "reason": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-no-producer-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "be181130c4a9b20ef57a0d6c353fdcbf5f1518a52cde5151c7e58b696c09df13",
-      "after": "3cc254ca19429f302c893b2be662a5199392f068e46d73fc70c2fb6ed5d58a34",
+      "before": "3cc254ca19429f302c893b2be662a5199392f068e46d73fc70c2fb6ed5d58a34",
+      "after": "c3e8848e7597df76cfe3a6f61f3a77776161b1b2325d011b52845bbef763ce52",
       "owner": "wallpaper-quality",
-      "reason": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-six-point-volume-in-place-trial"
+      "reason": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-no-producer-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "7035a31e92b392963a887cbc52520fbaa48b095f417e1e82ef2a9306eb52d6e9",
-      "after": "80891b21cd151f2e6aabd074336c9025384f692e558ec511d1672c6e66111859",
+      "before": "80891b21cd151f2e6aabd074336c9025384f692e558ec511d1672c6e66111859",
+      "after": "b2cfcae29812c6dec2f61dea1ffde3cba29673c28035a3db5f7b8a5a96d4d257",
       "owner": "wallpaper-quality",
-      "reason": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-six-point-volume-in-place-trial"
+      "reason": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-no-producer-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ef767729f28ccb9825c5860f66bc22545876ae468ff58f010dca4d06402ba33e",
-      "after": "16a30f3ab96b7a119f3a505e28478744a17c88179900e161a54b8080564aa795",
+      "before": "16a30f3ab96b7a119f3a505e28478744a17c88179900e161a54b8080564aa795",
+      "after": "fc679e2fc6a1ab13f0acf017be779a9d49aa4a26495f469ba8f7ff06745af5d2",
       "owner": "wallpaper-quality",
-      "reason": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-six-point-volume-in-place-trial"
+      "reason": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-no-producer-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "382606ccb92fd2f824e91f79e743f7efae2d17bda45d37e019825d840a4e15db",
-      "after": "db0a716e2f02d7355e6df22f7aeed2ce300eb0b60a2a51edfffbd824d0499253",
+      "before": "db0a716e2f02d7355e6df22f7aeed2ce300eb0b60a2a51edfffbd824d0499253",
+      "after": "c0fba7b5ad60449759fc277532db9bbf697fe062a857bf182749a592c4e6f67e",
       "owner": "wallpaper-quality",
-      "reason": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-six-point-volume-in-place-trial"
+      "reason": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-no-producer-in-place-trial"
     }
   ]
 }

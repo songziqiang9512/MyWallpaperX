@@ -104,6 +104,7 @@ struct ScenePreparedStaticModelResources {
     let pipeline: SceneStaticModelPipeline?
     let requestsPointVolumeDepth: Bool
     let directionalShadowDimensionLimit: Int?
+    let hasNoPotentialShadowLights: Bool
     let failedShadowReceiverLayerIDs: Set<Int>
     private let entriesByLayerID: [Int: [Entry]]
     private let animationsByLayerID: [Int: Animation]
@@ -112,13 +113,14 @@ struct ScenePreparedStaticModelResources {
     let videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>]
 
     private init(pipeline: SceneStaticModelPipeline?, directionalShadowDimensionLimit: Int?, entriesByLayerID: [Int: [Entry]],
-                 requestsPointVolumeDepth: Bool = false,
+                 requestsPointVolumeDepth: Bool = false, hasNoPotentialShadowLights: Bool = false,
                  animationsByLayerID: [Int: Animation] = [:], reflectiveLayerIDs: Set<Int> = [],
                  videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>] = [:],
                  failedShadowReceiverLayerIDs: Set<Int> = []) {
         self.pipeline = pipeline
         self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
         self.requestsPointVolumeDepth = requestsPointVolumeDepth
+        self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
         self.failedShadowReceiverLayerIDs = failedShadowReceiverLayerIDs
         self.entriesByLayerID = entriesByLayerID
         self.animationsByLayerID = animationsByLayerID
@@ -423,6 +425,7 @@ struct ScenePreparedStaticModelResources {
                 directionalShadowDimensionLimit: shadowDimensionLimit,
                 entriesByLayerID: entries,
                 requestsPointVolumeDepth: requestsPointVolumeDepth,
+                hasNoPotentialShadowLights: !materialPlan.hasPotentialShadowLights,
                 animationsByLayerID: animations.filter { entries[$0.key]?.count == 1 },
                 reflectiveLayerIDs: pipeline.supportsReflection ? reflectiveLayerIDs : [],
                 videoAlbedoAssetsByLayerID: videoAlbedos

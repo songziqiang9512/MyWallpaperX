@@ -145,7 +145,7 @@ Coordinator 在原锁内提交 state/history/pin，GPU terminal 才提升完成�
 
 兼容降低 HDR 工作域时，带 `clear=false` 的作者场景继续通过原 `sceneColor` 保存跨帧 raw。用当前 SDR 附件描述建立资源，终端把完成 raw 复制到当前 drawable，普通 Bloom 在显示副本上执行。暂停重导出及 GPU 完成保持原身份规则。普通作者 SDR 的 `clear=false` 仍沿其原合成路径。
 
-质量请求在 [Scene 冷准备](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift)将阴影档投影给原静态模型和光空间深度图。有模型但没有启用投影的潜在定向、聚光或模型点光时，模型资源沿禁用的阴影路径准备，避开阴影管线和逐帧阴影列表。初始隐藏的作者灯仍是潜在生产者。全部作者灯继续供直接受光、体积及几何消费者读取。定向阴影的低／中／高／超高实际封顶分别为 512／1024／2048／4096。低档点光和聚光用 512 单面，其余档用 1024 单面。沿原 PCF、受光域拟合和预算回退，每次新准备在候选中固定阴影档，旧会话持续用已准备资源。重新应用、属性重载和 daemon 恢复会采用新意图。 阴影实际值沿原 Surface 完成观察与 MSAA 合并发送。以当前帧真实受光绑定为依据，每屏保留已使用规格、确定的限制和未获准的影图。重呈保留色时从同一完成主色取得画质回执，按该次呈现完成发布。 [阴影密度合同](../capabilities/advanced-object-coverage.md#model-directional-shadow-density)
+质量请求在 [Scene 冷准备](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift)将阴影档投影给原静态模型和光空间深度图。有模型但没有启用投影的潜在定向、聚光或模型点光时，模型资源沿禁用的阴影路径准备，避开阴影管线和逐帧阴影列表。初始隐藏的作者灯仍是潜在生产者。全部作者灯继续供直接受光、体积及几何消费者读取。模型资源准备成功后把已确认无潜在投影灯的事实放入同一活动准备回执，设置与冷准备比较复用此回执。合格会话接受任意阴影档，保该帧与原定时。定向阴影的低／中／高／超高实际封顶分别为 512／1024／2048／4096。低档点光和聚光用 512 单面，其余档用 1024 单面。沿原 PCF、受光域拟合和预算回退，每次新准备在候选中固定阴影档，旧会话持续用已准备资源。重新应用、属性重载和 daemon 恢复会采用新意图。 阴影实际值沿原 Surface 完成观察与 MSAA 合并发送。以当前帧真实受光绑定为依据，每屏保留已使用规格、确定的限制和未获准的影图。重呈保留色时从同一完成主色取得画质回执，按该次呈现完成发布。 [阴影密度合同](../capabilities/advanced-object-coverage.md#model-directional-shadow-density)
 
 <a id="scene-model-inline-light-slots"></a>
 **模型灯槽的定向筛查。** 将阴影绑定前移到影图发布需把颜色接收上下文引入生产端，保留当前实际接收端的灯序与提交校验。另比较四组临时数组与直接四槽值，预先要求两部独立原作的原编码段收益均超过同档波动。保持 Metal 布局、直接光和影图的实际绑定、零槽默认值与 HDR 亮度。

@@ -206,8 +206,31 @@ HARNESS = r'''
                      "a session first prepared with volume disabled must prepare the High pipeline")
     }
 
+    static func shadowPreparation() throws {
+        let enabled = SceneRenderQuality(shadows: .high)
+        let disabled = SceneRenderQuality(shadows: .disabled)
+        let available = SceneRenderPreparation(quality: enabled, supportsInPlaceReflectionChange: false,
+            hasNoPotentialShadowLights: true)
+        var payload: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(available, to: &payload)
+        let encoded = try JSONSerialization.data(withJSONObject: payload)
+        let wire = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == available)
+        precondition(available.satisfies(disabled) && available.satisfies(enabled))
+        var otherColdField = disabled
+        otherColdField.textures = .performance
+        precondition(!available.satisfies(otherColdField))
+
+        for unsupported in [nil, false, NSNumber(value: 1), "true", NSNull()] as [Any?] {
+            payload["hasNoPotentialShadowLights"] = unsupported
+            let decoded = SceneDaemonProtocol.renderPreparation(payload)
+            precondition(decoded?.satisfiesShadows(.high) == true && decoded?.satisfiesShadows(.disabled) == false)
+        }
+    }
+
     @MainActor static func main() throws {
         try volumePreparation()
+        try shadowPreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
         let next=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
         let oldID=UUID(),id=UUID()

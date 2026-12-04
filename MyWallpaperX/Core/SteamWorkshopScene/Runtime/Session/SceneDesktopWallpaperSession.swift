@@ -153,6 +153,9 @@ final class SceneDesktopWallpaperSession {
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let shadowsDisabled: Bool
+    var hasNoPotentialShadowLights: Bool {
+        surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowLights }
+    }
     let supportsInPlaceReflectionChange: Bool
     private(set) var sceneReflectionEnabled: Bool
     var fitsCanvas = false {
