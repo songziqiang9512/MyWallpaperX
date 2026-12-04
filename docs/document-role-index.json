@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "413c288e80e78aedf45e30c53cd22b1de601310a974a18113fda2a04c0ddd22e",
+        "sourceSHA256": "2f7ba284802d284cf62032a825f36df06194c7610adda802095e2b17ee4d8480",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位 Puppet 材质供货计划与平面回退消费者。",
-        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
+        "scope": "定位图集直接光的 Pose 顶点发布和共用材质片元。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ece51eb6f2a0a0dad5f9f66d3829c23affb3731df080c8a4c784c9288b4a4505",
+        "sourceSHA256": "658c3b95d7b4312774879ba07854ce19c760083d13fe9586834bbb345b152850",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步带作者效果的 Puppet 混合声明反射与缺网格回退。",
-        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
+        "scope": "同步 Puppet 图集的直接项与环境开关独立。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "366c7dd8d4e1872807bc6f0a3a948d674b83cb94ee1aa0102b50247c40557a0e",
+        "sourceSHA256": "123d6f89a5498de5006327f7fff6a30462214665735937f25ff88f5aafba8128",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记作者直接光与反射的独立图集接线、验收和退出范围。",
-        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
+        "scope": "登记 XYZ 顶点复用、图集 LightV1 响应和验收范围。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f5bd165807ea205dfeda74a2ddef1e85c3ba079a256dc3faf223ad626a832ebb",
+        "sourceSHA256": "f0789cb054e30160f081b410ff366f06373d34f747cdc685138ec11bd837a792",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两部签名原作的成图、呈现和实际池分配。",
-        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
+        "scope": "登记两部签名原作的实际接收、终图、呈现和渲染目标池。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "35ec0993cd1f82d0db578b48f63ad3738b5a902b6985cc2f3b57a85949201bf1",
+        "sourceSHA256": "fd26cf0f163c0ddea364aef3fe6ca291d3494eace4f6cb82d33af52df7415f57",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位反射图集与普通平面直接光的资源归属。",
-        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
+        "scope": "定位图集同一捕获和按需环境快照。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -980,10 +980,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "11547440d5220de51c33a3e480a13c1eea12d201210d7c665fdb026249cc7de7",
+        "sourceSHA256": "e4f4ebf8515b22b5d2a78582c2b53eb22bac1227e25319cad669ffbe149faef4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步主仓同一骨骼开启旋转时的平移回弹、证据与工具断点。",
-        "limitations": "沿用主仓的签名样本收据。独立工作树复验 Reader 与平移的最近行为门。"
+        "scope": "同步 LightingV1 图集及独立投影边界。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {

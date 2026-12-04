@@ -16,6 +16,7 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     var reflection: SIMD2<Float>? = nil
     var usesScreenTangentReflection = false
     var reflectsFromPuppetGeometry = false
+    var lightsFromPuppetAtlas = false
     var surfaceEnabled: Bool { lightingEnabled || reflection != nil }
     enum TextureSource: Equatable, Sendable {
         case disabled, unsupported, invalid
@@ -58,26 +59,28 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
         materialInstance: SceneDocument.SceneLayerMaterialInstance?,
         materialPasses: [SceneRenderDescriptor.MaterialPassDescriptor],
         materialPropertyTargets: Set<SceneDynamicTarget>,
-        defaultScreenReflectionsEnabled: Bool = true, allowsPuppetReflection: Bool = false
+        defaultScreenReflectionsEnabled: Bool = true, allowsPuppetSurface: Bool = false
     ) -> SceneBaseMaterialLightingProfile {
         guard layer.isImageRenderable,
               materialInstance?.isMalformed != true,
               materialPasses.count <= 1 else { return .disabled }
         let pass = materialPasses.first
         let lighting = materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0
-        let reflectsFromPuppetGeometry = allowsPuppetReflection && layer.puppetMeshPath != nil
+        let allowsPuppetGeometry = allowsPuppetSurface && layer.puppetMeshPath != nil
             && layer.parentID == nil && layer.utilityLayer == nil
             && layer.dependencyLayerIDs.isEmpty && layer.authoredDependencies.isEmpty
             && (layer.colorBlendMode ?? 0) == 0 && layer.usesPerspective != true
-            && (lighting == 0 || (lighting == 1 && !layer.effects.isEmpty))
             && pass?.shaderPath?.lowercased() == "genericimage4"
-        return profile(layerID: layer.id, usesPuppet: layer.puppetMeshPath != nil,
+        let lightsFromPuppetAtlas = allowsPuppetGeometry && lighting == 1 && !layer.effects.isEmpty
+        var compiled = profile(layerID: layer.id, usesPuppet: layer.puppetMeshPath != nil,
             materialInstance: materialInstance, materialPasses: materialPasses,
             materialPropertyTargets: materialPropertyTargets,
             builtinSurface: SceneMaterialPropertyBindingCompiler.supportsBuiltinImage(
                 layer: layer, instance: materialInstance, passes: materialPasses),
             defaultScreenReflectionsEnabled: defaultScreenReflectionsEnabled,
-            reflectsFromPuppetGeometry: reflectsFromPuppetGeometry)
+            reflectsFromPuppetGeometry: allowsPuppetGeometry && (lighting == 0 || lightsFromPuppetAtlas))
+        compiled.lightsFromPuppetAtlas = lightsFromPuppetAtlas && compiled.lightingFamily == .lightingV1
+        return compiled
     }
 
     /// The prepared model-default caller proves its complete built-in shape
@@ -227,7 +230,7 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
                 materialPasses: passes[layer.id] ?? [],
                 materialPropertyTargets: materialPropertyTargets,
                 defaultScreenReflectionsEnabled: defaultScreenReflectionsEnabled,
-                allowsPuppetReflection: !descriptor.hdrEnabled
+                allowsPuppetSurface: !descriptor.hdrEnabled
             )
         }
     }

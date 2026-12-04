@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39429
+      "bytes": 39719
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48294
+      "bytes": 48327
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 295171
+      "bytes": 297686
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 290444
+      "bytes": 292153
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 87607
+      "bytes": 87873
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -146,7 +146,7 @@
     },
     "docs/scene/capabilities/advanced-object-coverage.md": {
       "lines": 560,
-      "bytes": 128004
+      "bytes": 128297
     },
     "docs/scene/capabilities/effect-execution-coverage.md": {
       "lines": 110,
@@ -692,11 +692,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/advanced-object-coverage.md",
-      "before": "65ecce08c3844dfc8f2e7ef64198c435cde0b9539075368cf01469a022380722",
-      "after": "91fded2c993adb8562b038115f5e382da4ffc39435fe284a5e30e2d3eba47965",
-      "owner": "Scene 点体积与画质交付",
-      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
+      "before": "91fded2c993adb8562b038115f5e382da4ffc39435fe284a5e30e2d3eba47965",
+      "after": "705699c5fa9b2ed11c8b1d9d1a5576d709d27a48278c82258d51a74f3c4cbc7b",
+      "owner": "wallpaper-quality",
+      "reason": "同步 LightingV1 图集及独立投影边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3248f34170df80c546789f999dfbc7509468c57fd2cbf78e0034e1b166668ce6",
-      "after": "058b3db245c51096a5236cff41d33301cb409d5db5d756e9b8c9014713009380",
+      "before": "058b3db245c51096a5236cff41d33301cb409d5db5d756e9b8c9014713009380",
+      "after": "2fc6e7ab90ac587ccd48379f2c8c544648c7cdccf1e26322dd5c4de6af6b37de",
       "owner": "wallpaper-quality",
-      "reason": "定位反射图集与普通平面直接光的资源归属。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
+      "reason": "定位图集同一捕获和按需环境快照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2adf8f15aeca670761c8ae294a7176c347f20b01c892d29ed330c9439354cd1d",
-      "after": "baf2b8029b03c40b14f09d7a34a4aa8408f6585e30d325ce2a6ad2ebc3b5dc9f",
+      "before": "baf2b8029b03c40b14f09d7a34a4aa8408f6585e30d325ce2a6ad2ebc3b5dc9f",
+      "after": "871384f1bd930e84b0c6057e246158379d397d37d3973432061978e2fa36af3d",
       "owner": "wallpaper-quality",
-      "reason": "定位 Puppet 材质供货计划与平面回退消费者。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
+      "reason": "定位图集直接光的 Pose 顶点发布和共用材质片元。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "d2507ab08b18de7005b7d68f4fd1d8c9d487ecde9cdc0abf9f38cbbd8a89ac86",
-      "after": "c1d21dfcaf8af8bc5ab162a19356303a8924c8a98fefa421237c1458b0c7bd30",
+      "before": "c1d21dfcaf8af8bc5ab162a19356303a8924c8a98fefa421237c1458b0c7bd30",
+      "after": "424554d36e7fc9054c5982c7c3d282eb47a6ff8aa79cd517bb50304ccafd81a1",
       "owner": "wallpaper-quality",
-      "reason": "同步带作者效果的 Puppet 混合声明反射与缺网格回退。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
+      "reason": "同步 Puppet 图集的直接项与环境开关独立。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ec89d6d54b63d09ee29037e75405af69e9ea4ab5f612194711b9bd901ac15e94",
-      "after": "620740b330e615832c4ba0edafff4390cfabf422a4479c897c2410e8c0466819",
+      "before": "620740b330e615832c4ba0edafff4390cfabf422a4479c897c2410e8c0466819",
+      "after": "1472c120f2ae3910fd4bac599f6d3dbc9e4145cfcbc15f9e137e5ff2205fea77",
       "owner": "wallpaper-quality",
-      "reason": "登记作者直接光与反射的独立图集接线、验收和退出范围。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
+      "reason": "登记 XYZ 顶点复用、图集 LightV1 响应和验收范围。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1a65eab76102c5685e8c24eebc6801c071da43be6059ed68a9dacbfb678b04b5",
-      "after": "49cfd42619832160f2b29ccbefbc208f5c086a294272e6fbd160b3d99f3d2a88",
+      "before": "49cfd42619832160f2b29ccbefbc208f5c086a294272e6fbd160b3d99f3d2a88",
+      "after": "c10022bb52a50d048f5815ee484a3f5c1fe682682c6e881b743ba6de84be778a",
       "owner": "wallpaper-quality",
-      "reason": "登记两部签名原作的成图、呈现和实际池分配。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
+      "reason": "登记两部签名原作的实际接收、终图、呈现和渲染目标池。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
     },
     {
       "section": "bodies",

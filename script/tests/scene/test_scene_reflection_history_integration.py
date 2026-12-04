@@ -497,7 +497,37 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
     def test_puppet_atlas_reflects_when_the_material_also_declares_lighting(self):
         self.run_puppet_reflection_pair(with_effect=True, declares_lighting=True)
 
-    def run_puppet_reflection_pair(self, *, with_effect, declares_lighting=False):
+    def test_puppet_atlas_direct_light_uses_mesh_depth_with_reflection_disabled(self):
+        from script.tests.scene.test_scene_puppet_mesh import build_mdl
+
+        entries, rois = self.puppet_reflection_inputs(with_effect=True, declares_lighting=True)
+        scene = json.loads(entries["scene.json"])
+        scene["general"]["lightconfig"] = {"point": 1}
+        scene["objects"].append({"id": 7, "light": "lpoint", "origin": "80 30 24", "radius": 60,
+                                 "color": "1 0 0", "exponent": 2, "castshadow": False})
+        results = {}
+        for name, z, brightness in (("near", 0, 10), ("far", -100, 10), ("zero", 0, 0)):
+            scene["objects"][-1]["intensity"] = brightness
+            entries["scene.json"] = json.dumps(scene).encode()
+            entries["models/mesh.mdl"] = build_mdl(vertices=[
+                (-15, -10, z, 0, 1), (15, -10, z, 1, 1), (3, 17, z, .6, 0)
+            ], indices=[0, 1, 2])
+            run = f"puppet-atlas-direct-{name}"
+            self.run_case(0, capture=True, entries=entries, name=run, rois=rois,
+                          extra_arguments=("-mwx.playback.quality", "{ sceneReflectionQuality = disabled; }"))
+            work = self.evidence_root / run
+            frame = self.settled_composition(work, (work / "app.log").read_text())
+            receiver = [row["kind"] for row in frame["rows"] if row.get("layerID") == 1]
+            self.assertLess(receiver.index("sourceCapture"), receiver.index("geometry-atlas-lighting"))
+            self.assertLess(receiver.index("geometry-atlas-lighting"), receiver.index("material"))
+            self.assertFalse(any(row["kind"] == "geometry-atlas-reflection" for row in frame["rows"]))
+            results[name] = json.loads((work / "pixels.json").read_text())["scene-after-window.png"]
+        self.assertEqual(results["far"]["receiver"], results["zero"]["receiver"])
+        self.assertGreater(results["near"]["receiver"]["mean"][2] - results["zero"]["receiver"]["mean"][2], 12)
+        self.assertEqual(results["near"]["receiver"]["mean"][0], results["zero"]["receiver"]["mean"][0])
+        self.assertEqual(results["near"]["edge"], results["zero"]["edge"])
+
+    def puppet_reflection_inputs(self, *, with_effect, declares_lighting):
         from script.tests.scene import test_scene_puppet_mesh
 
         sources = (Path(test_scene_puppet_mesh.__file__), REPO /
@@ -556,6 +586,10 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         entries["materials/receiver.json"] = json.dumps(materials).encode()
         shader["textures"][2] = "materials/zero-mask.png"
         entries["materials/masked.json"] = json.dumps(materials).encode()
+        return entries, rois
+
+    def run_puppet_reflection_pair(self, *, with_effect, declares_lighting=False):
+        entries, rois = self.puppet_reflection_inputs(with_effect=with_effect, declares_lighting=declares_lighting)
         terminal = {}
         for quality in ("disabled", "enabled"):
             route = "atlas-lighting" if declares_lighting else "atlas" if with_effect else "direct"

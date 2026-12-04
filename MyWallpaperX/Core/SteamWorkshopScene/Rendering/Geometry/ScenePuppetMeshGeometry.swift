@@ -142,7 +142,7 @@ final class ScenePuppetMeshGeometry {
                     minimum = simd_min(minimum, position)
                     maximum = simd_max(maximum, position)
                 }
-                return SceneQuadVertex(position: position, texcoord: SIMD2(vertex.u, vertex.v))
+                return SceneQuadVertex(position: position, texcoord: SIMD2(vertex.u, vertex.v), modelZ: vertex.z)
             }
             if tracksBackgroundBounds {
                 backgroundBounds = SIMD4(minimum.x, minimum.y, maximum.x, maximum.y)

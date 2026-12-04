@@ -303,17 +303,49 @@ extension SceneMetalRenderer {
                     map?.sampling.imageLayerUniformMode ?? 0, components)))
     }
 
-    func preparePuppetAtlasReflection(
+    func preparePuppetAtlasSurface(
         profile: SceneBaseMaterialLightingProfile, geometry: SceneGeometryProduct,
         model: simd_float4x4, camera: SceneParticleCameraFrame, layer: SceneRenderDescriptor.Layer,
-        environmentSource: @escaping (MTLCommandBuffer) -> SceneFrameTextureResource?
-    ) -> ScenePuppetAtlasReflection? {
-        guard let encodeMesh = geometry.encodeAtlasMesh,
+        lighting: SceneLightSnapshot?, dynamicValues: SceneDynamicSnapshot,
+        environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?
+    ) -> ScenePuppetAtlasSurface? {
+        guard let encodeMesh = geometry.encodeAtlasMesh else { return nil }
+        if profile.lightsFromPuppetAtlas, let pipeline = pipelineRepository.puppetAtlasLighting,
+           case let .payload(lit) = makeLitCapturePayload(profile: profile, snapshot: lighting,
+                dynamicValues: dynamicValues, layerModelMatrix: model, layerWorldFrame: model,
+                usesPerspective: false, cameraFrame: camera, sceneViewProjection: camera.viewProjection(for: layer),
+                environmentSource: environmentSource, geometryProduct: geometry, atlasPipeline: pipeline) {
+            let layerID = layer.id
+            return .init(needsEnvironment: lit.requiresReflection && environmentSource != nil) { buffer, target in
+                guard geometry.isPreparedForPublication(buffer),
+                      let lit = lit.resolvingEnvironment(for: target, commandBuffer: buffer) else { return nil }
+                return { encoder, source, target, uniforms, trace in
+                    encoder.setCullMode(.none)
+                    lit.pipeline.bind(encoder: encoder, bindsQuad: false)
+                    guard lit.pipeline.drawLayer(texture: source, normalTexture: lit.normalTexture,
+                        materialMapTexture: lit.materialMapTexture, environmentTexture: lit.environmentTexture,
+                        mvp: matrix_identity_float4x4, uniforms: uniforms, litPayload: lit.lights,
+                        encoder: encoder, encodeMesh: encodeMesh) else { return }
+                    lit.recordEnvironmentSample()
+#if DEBUG
+                    trace?.recordComposition(.init(kind: "geometry-atlas-lighting", layerID: layerID,
+                        source: .init(source, role: "base-color"), target: .init(target, role: "graph-source"),
+                        access: "indexed-draw", outcome: "draw-encoded"))
+                    if let environment = lit.environmentTexture {
+                        trace?.recordComposition(.init(kind: "geometry-atlas-reflection", layerID: layerID, slot: 3,
+                            source: .init(environment, role: "scene-environment"), target: .init(target, role: "graph-source"),
+                            access: "texture-bind", outcome: "draw-encoded", details: lit.environmentProducerDetails))
+                    }
+#endif
+                }
+            }
+        }
+        guard let environmentSource,
               let material = preparePuppetReflection(profile: profile, model: model,
                     camera: camera, layer: layer, pipeline: pipelineRepository.puppetAtlasReflection)
         else { return nil }
         let layerID = layer.id
-        return .init { buffer in
+        return .init(needsEnvironment: true) { buffer, _ in
             guard geometry.isPreparedForPublication(buffer), let environment = environmentSource(buffer) else { return nil }
             let reflection = material.binding(environment)
             return { encoder, source, target, uniforms, trace in

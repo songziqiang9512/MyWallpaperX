@@ -493,7 +493,7 @@ extension SceneMetalRenderer {
                 framePlans: resolvedMaterialFrameTargetPlans, visibleLayerIDs: frameVisibleLayerIDs,
                 orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers)
             if !demand.puppet {
-                demand.puppet = preparationRequests.contains { $0.frameInputs.puppetAtlasReflection != nil }
+                demand.puppet = preparationRequests.contains { $0.frameInputs.puppetAtlasSurface?.needsEnvironment == true }
             }
             if !demand.material, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
                 demand.material = demandedSourceMaterials(in: runtime).contains { consumer in

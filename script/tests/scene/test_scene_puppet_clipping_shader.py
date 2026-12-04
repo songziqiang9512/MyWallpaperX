@@ -9,6 +9,8 @@ import unittest
 
 SCENE = Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene"
 FOG_HEADER = SCENE / "Rendering/Composition/SceneDistanceFog.metalh"
+LIT_PIPELINE = SCENE / "Rendering/Metal/SceneLitImageLayerPipeline.swift"
+METAL_NAMES = ("SceneImageLayer", "SceneLitImageLayer", "ScenePuppetReflection")
 SOURCES = [SCENE / path for path in (
     "Rendering/Metal/SceneMetalPipeline.swift",
     "Runtime/Frame/SceneMaterialRenderState.swift",
@@ -122,13 +124,62 @@ import simd
                 return [pixels[offset + 2], pixels[offset + 1], pixels[offset], pixels[offset + 3]]
             }
         }
-        let lit = MTLRenderPipelineDescriptor()
-        lit.vertexFunction = library.makeFunction(name: "sceneImageLayerVert")
-        lit.fragmentFunction = library.makeFunction(name: "sceneLitImageLayerFrag")
-        lit.colorAttachments[0].pixelFormat = .bgra8Unorm
-        let litCompatible = (try? device.makeRenderPipelineState(descriptor: lit)) != nil
+        let litCompatible = SceneLitImageLayerPipeline(device: device, library: library) != nil
+        let litAtlas = SceneLitImageLayerPipeline(device: device, library: library, puppetAtlas: true)!
+        func drawAtlas(material: MTLTexture, straight: Bool, depths: [Float], mirrored: Bool = false,
+                       lamp: Float = 0) -> [[UInt8]] {
+            let command = queue.makeCommandBuffer()!
+            let target = texture(.bgra8Unorm, 8, 8, target: true)
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = target
+            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].storeAction = .store
+            pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 0)
+            let encoder = command.makeRenderCommandEncoder(descriptor: pass)!
+            let uniforms = SceneLayerFragmentUniforms(time: 0, alpha: 0.5,
+                dependencyBlendMode: 0, usesDependencyBlend: 0, cursorUV: .zero,
+                sourceSampling: SIMD2(0, straight ? 3 : 0), tint: SIMD4(repeating: 1),
+                textureFrame0: SIMD4(0, 0, 1, 0), textureFrame1: SIMD4(0, 1, 0, 0))
+            let mvp = simd_float4x4(diagonal: SIMD4<Float>(2, 2, 1, 1))
+            image.bind(encoder: encoder)
+            image.drawLayer(texture: material, mvp: mvp, uniforms: uniforms, encoder: encoder)
+            var lighting = SceneLitImageLayerLightPayload()
+            lighting.ambientHasNormal = SIMD4(0.5, 0.5, 0.5, 0)
+            lighting.lightCounts = SIMD4(1, 0, 0, 1)
+            lighting.pointPositionRadius0 = SIMD4(0, 0, 10, 40)
+            lighting.pointColor0 = SIMD4(1, 0, 0, lamp)
+            let uv: [SIMD2<Float>] = [SIMD2(0.05, 0.95), SIMD2(0.95, 0.95), SIMD2(0.5, 0.05)]
+            var mesh = depths.flatMap { depth in uv.map { uv in
+                SceneQuadVertex(position: SIMD2((mirrored ? -1 : 1) * (uv.x - 0.5), 0.5 - uv.y),
+                    texcoord: uv, vertexCoverage: 0.25, modelZ: depth)
+            } }
+            litAtlas.bind(encoder: encoder, bindsQuad: false)
+            litAtlas.drawLayer(texture: material, normalTexture: nil, mvp: mvp,
+                uniforms: uniforms, litPayload: lighting, encoder: encoder) { encoder in
+                encoder.setVertexBytes(&mesh, length: mesh.count * MemoryLayout<SceneQuadVertex>.stride, index: 0)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: mesh.count)
+                return true
+            }
+            encoder.endEncoding(); command.commit(); command.waitUntilCompleted()
+            guard command.status == .completed else { fatalError("Atlas GPU completion") }
+            var bytes = [UInt8](repeating: 0, count: 8 * 8 * 4)
+            bytes.withUnsafeMutableBytes {
+                target.getBytes($0.baseAddress!, bytesPerRow: 32, from: MTLRegionMake2D(0, 0, 8, 8), mipmapLevel: 0)
+            }
+            return [0, (4 * 8 + 4) * 4].map { offset in
+                [bytes[offset + 2], bytes[offset + 1], bytes[offset], bytes[offset + 3]]
+            }
+        }
+        let hiddenSource = texture(.rgba8Unorm, 1, 1, [128, 64, 32, 0])
         let rows: [String: Any] = [
             "vertexStride": MemoryLayout<SceneQuadVertex>.stride, "litCompatible": litCompatible,
+            "atlasStraight": drawAtlas(material: straightSource, straight: true, depths: [0]),
+            "atlasPMA": drawAtlas(material: source, straight: false, depths: [0]),
+            "atlasHidden": drawAtlas(material: hiddenSource, straight: true, depths: [0]),
+            "atlasMirrored": drawAtlas(material: straightSource, straight: true, depths: [0], mirrored: true),
+            "atlasNear": drawAtlas(material: straightSource, straight: true, depths: [0], lamp: 8),
+            "atlasFarWins": drawAtlas(material: straightSource, straight: true, depths: [0, -100], lamp: 8),
+            "atlasNearWins": drawAtlas(material: straightSource, straight: true, depths: [-100, 0], lamp: 8),
             "black": draw(mask: black, coverage: 0.5, alpha: 0.5),
             "gray": draw(mask: gray, coverage: 0.5, alpha: 0.5),
             "white": draw(mask: white, coverage: 0.5, alpha: 0.5),
@@ -159,10 +210,11 @@ class ScenePuppetClippingShaderTests(unittest.TestCase):
             raise unittest.SkipTest("Swift/Metal toolchain unavailable")
         with tempfile.TemporaryDirectory(prefix="mwx-puppet-clip-shader-") as directory:
             root = Path(directory)
-            identity_paths = [*SOURCES, FOG_HEADER,
+            identity_paths = [*SOURCES, FOG_HEADER, LIT_PIPELINE,
+                SCENE / "Rendering/Composition/SceneSurfaceResponse.metalh",
                 SCENE / "Rendering/Composition/SceneLayerColorBlendPipeline.swift",
                 *(SCENE / f"Rendering/Composition/{name}.metal"
-                  for name in ("SceneImageLayer", "SceneLitImageLayer"))]
+                  for name in METAL_NAMES)]
             identity = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in identity_paths}
             source = root / "Harness.swift"
             source.write_text(HARNESS)
@@ -171,15 +223,20 @@ class ScenePuppetClippingShaderTests(unittest.TestCase):
             # only the unrelated compositor entry point is outside this gate.
             blend.write_text((SCENE / "Rendering/Composition/SceneLayerColorBlendPipeline.swift")
                              .read_text().split("enum SceneLayerColorBlendRenderer {", 1)[0])
+            lit = root / "Lit.swift"
+            lighting_source = LIT_PIPELINE.read_text()
+            lit.write_text(lighting_source.split("/// One claimed layer", 1)[0]
+                           + "final class SceneLitImageLayerPipeline"
+                           + lighting_source.split("final class SceneLitImageLayerPipeline", 1)[1])
             airs = []
-            for name in ("SceneImageLayer", "SceneLitImageLayer"):
+            for name in METAL_NAMES:
                 air = root / f"{name}.air"
                 airs.append(air)
                 cls.run_command(["xcrun", "--sdk", "macosx", "metal", "-c",
                                  str(SCENE / f"Rendering/Composition/{name}.metal"), "-o", str(air)])
             library, binary = root / "shader.metallib", root / "shader"
             cls.run_command(["xcrun", "--sdk", "macosx", "metallib", *map(str, airs), "-o", str(library)])
-            cls.run_command(["swiftc", *map(str, SOURCES), str(blend), str(source),
+            cls.run_command(["swiftc", *map(str, SOURCES), str(blend), str(lit), str(source),
                              "-module-cache-path", str(root / "module-cache"), "-o", str(binary)])
             cls.result = json.loads(cls.run_command([str(binary), str(library), str(FOG_HEADER)]))
             if identity != {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in identity_paths}:
@@ -237,3 +294,12 @@ class ScenePuppetClippingShaderTests(unittest.TestCase):
     def test_vertex_abi_and_lit_capture_pipeline_remain_compatible(self):
         self.assertEqual(self.result["vertexStride"], 24)
         self.assertTrue(self.result["litCompatible"])
+
+    def test_puppet_atlas_preserves_source_storage_and_orders_overlapping_uv(self):
+        self.assertEqual(self.result["atlasStraight"], [[128, 64, 32, 64], [64, 32, 16, 64]])
+        self.assertEqual(self.result["atlasPMA"], [[32, 16, 8, 64], [16, 8, 4, 64]])
+        self.assertEqual(self.result["atlasHidden"], [[128, 64, 32, 0], [128, 64, 32, 0]])
+        self.assertEqual(self.result["atlasMirrored"], self.result["atlasStraight"])
+        self.assertEqual(self.result["atlasFarWins"], self.result["atlasStraight"])
+        self.assertEqual(self.result["atlasNearWins"], self.result["atlasNear"])
+        self.assertGreater(self.result["atlasNear"][1][0], self.result["atlasStraight"][1][0] + 12)

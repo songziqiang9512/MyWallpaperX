@@ -76,17 +76,16 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         cameraFrame: SceneParticleCameraFrame,
         sceneViewProjection: simd_float4x4,
         environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?,
-        geometryProduct: SceneGeometryProduct? = nil
+        geometryProduct: SceneGeometryProduct? = nil,
+        atlasPipeline: SceneLitImageLayerPipeline? = nil
     ) -> SceneLitCapturePayloadResolution {
-        // Mesh/puppet source atlases do not identify a unique world receiver
-        // position after deformation. Preserve unlit current until that mapping
-        // is prepared by the geometry owner, rather than shading a unit quad.
-        guard geometryProduct == nil else { return .miss(.geometryUnsupported) }
+        // Prepared atlases supply the deformed receiver. The quad cannot stand in for it.
+        guard geometryProduct == nil || atlasPipeline != nil else { return .miss(.geometryUnsupported) }
         guard let profile else { return .miss(.profileMissing) }
         guard let snapshot else {
             return .miss(.snapshotUnavailable)
         }
-        guard let litPipeline = pipelineRepository.litImageLayer else {
+        guard let litPipeline = atlasPipeline ?? pipelineRepository.litImageLayer else {
             return .miss(.pipelineUnavailable)
         }
         let normal: SceneBaseMaterialLitCapturePayload.TextureInput
@@ -98,8 +97,8 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         case .unsupported: normal = .unsupported
         case .invalid: normal = .invalid
         }
-        let reflection = profile.reflectsFromPuppetGeometry ? nil : profile.reflection
-        let mapAllowedComponents = profile.reflectsFromPuppetGeometry
+        let excludesPuppetEnvironment = profile.reflectsFromPuppetGeometry && atlasPipeline == nil
+        let mapAllowedComponents = excludesPuppetEnvironment
             ? profile.mapAllowedComponents & ~UInt32(4) : profile.mapAllowedComponents
         let materialMap: SceneBaseMaterialLitCapturePayload.TextureInput
         switch mapAllowedComponents == 0 ? .disabled : profile.mapSource {
@@ -108,6 +107,16 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         case .disabled: materialMap = .disabled
         case .unsupported: materialMap = .unsupported
         case .invalid: materialMap = .invalid
+        }
+        let reflection: SIMD2<Float>? = if excludesPuppetEnvironment {
+            nil
+        } else if atlasPipeline != nil {
+            switch materialMap {
+            case .disabled, .ready: profile.reflection
+            default: nil
+            }
+        } else {
+            profile.reflection
         }
         let usesLightingV1 = profile.lightingFamily == .lightingV1
         let lights = SceneBaseMaterialLitCapturePayload.packLights(

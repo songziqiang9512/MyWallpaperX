@@ -704,14 +704,14 @@ extension SceneMetalRenderer {
                 sourceRouteCapturesTexture = false
             }
             let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
-            if let lightingProfile, lightingProfile.reflectsFromPuppetGeometry,
+            if let lightingProfile, lightingProfile.lightsFromPuppetAtlas || lightingProfile.reflectsFromPuppetGeometry,
                let atlasPlacement, atlasPlacement.geometry.samplingTexture === sourceTexture,
                utilityExecution.memberRootsByLayerID[layerID] == nil,
-               !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layerID),
-               let environmentSource {
-                frameInputs.puppetAtlasReflection = preparePuppetAtlasReflection(profile: lightingProfile,
+               !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layerID) {
+                frameInputs.puppetAtlasSurface = preparePuppetAtlasSurface(profile: lightingProfile,
                     geometry: atlasPlacement.geometry, model: atlasPlacement.model, camera: cameraFrame,
-                    layer: layer, environmentSource: environmentSource)
+                    layer: layer, lighting: frameLightSnapshot, dynamicValues: frameContext.dynamicValues,
+                    environmentSource: environmentSource)
             } else if lightingProfile?.surfaceEnabled == true, sourceRouteCapturesTexture, sourceTexture != nil {
                 switch makeLitCapturePayload(
                     profile: lightingProfile,

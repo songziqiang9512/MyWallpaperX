@@ -92,6 +92,7 @@ vertex SceneImageLayerVaryings scenePuppetAtlasReflectionVert(
     result.texcoord = v.texcoord;
     result.vertexCoverage = 1.0;
     result.modelPosition = v.position;
+    result.modelZ = v.modelZ;
     return result;
 }
 

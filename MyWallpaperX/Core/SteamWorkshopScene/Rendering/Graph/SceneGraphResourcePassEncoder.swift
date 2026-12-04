@@ -2,10 +2,11 @@ import Foundation
 import Metal
 import simd
 
-struct ScenePuppetAtlasReflection {
+struct ScenePuppetAtlasSurface {
     typealias Draw = (MTLRenderCommandEncoder, MTLTexture, MTLTexture,
                       SceneLayerFragmentUniforms, SceneEffectExecutionFrameTrace?) -> Void
-    let prepare: (MTLCommandBuffer) -> Draw?
+    let needsEnvironment: Bool
+    let prepare: (MTLCommandBuffer, MTLTexture) -> Draw?
 }
 
 /// Preflights graph-resource source capture, initialization and exact-copy
@@ -44,7 +45,7 @@ final class SceneGraphResourcePassEncoder {
         fileprivate let ownerToken: UUID
         fileprivate let resetGeneration: UInt64
         fileprivate var operation: Operation
-        fileprivate var puppetAtlasReflection: ScenePuppetAtlasReflection? = nil
+        fileprivate var puppetAtlasSurface: ScenePuppetAtlasSurface? = nil
 
         func retargetingPlainSourceCapture(toEquivalentTarget target: MTLTexture) -> Self? {
             guard case let .sourceCapture(source, _, uniforms, pipeline, nil, nil) = operation,
@@ -92,7 +93,7 @@ final class SceneGraphResourcePassEncoder {
         uniforms: SceneLayerFragmentUniforms,
         pipeline: SceneImageLayerPipeline,
         sourceLighting: SceneBaseMaterialLitCapturePayload? = nil,
-        puppetAtlasReflection: ScenePuppetAtlasReflection? = nil,
+        puppetAtlasSurface: ScenePuppetAtlasSurface? = nil,
         prefix: (texture: MTLTexture, modelViewProjection: simd_float4x4)? = nil
     ) -> PreparedCommand? {
         withLock {
@@ -128,7 +129,7 @@ final class SceneGraphResourcePassEncoder {
                     sourceLighting: lighting,
                     prefixTexture: prefix?.texture
                 ),
-                puppetAtlasReflection: target.pixelFormat == .bgra8Unorm ? puppetAtlasReflection : nil
+                puppetAtlasSurface: target.pixelFormat == .bgra8Unorm ? puppetAtlasSurface : nil
             )
         }
     }
@@ -282,7 +283,7 @@ final class SceneGraphResourcePassEncoder {
     ) -> Bool {
         let sourceLighting = sourceLighting?.resolvingEnvironment(
             for: target, commandBuffer: commandBuffer)
-        let atlasReflection = command.puppetAtlasReflection?.prepare(commandBuffer)
+        let atlasSurface = command.puppetAtlasSurface?.prepare(commandBuffer, target)
         let descriptor = MTLRenderPassDescriptor()
         descriptor.colorAttachments[0].texture = target
         descriptor.colorAttachments[0].loadAction = .clear
@@ -326,9 +327,9 @@ final class SceneGraphResourcePassEncoder {
         }
 #if DEBUG
         recordComposition(command, encoded: true)
-        atlasReflection?(encoder, source, target, uniforms, command.compositionTrace)
+        atlasSurface?(encoder, source, target, uniforms, command.compositionTrace)
 #else
-        atlasReflection?(encoder, source, target, uniforms, nil)
+        atlasSurface?(encoder, source, target, uniforms, nil)
 #endif
         afterCapture?(encoder)
         encoder.endEncoding()

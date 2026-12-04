@@ -203,6 +203,10 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
             || dynamicLightingProfilesByModelPath.values.contains(where: \.surfaceEnabled)
     }
 
+    var hasPuppetAtlasLightingConsumers: Bool {
+        lightingProfileByLayerID.values.contains(where: \.lightsFromPuppetAtlas)
+    }
+
     var hasPuppetReflectionConsumers: Bool {
         lightingProfileByLayerID.values.contains { $0.reflectsFromPuppetGeometry && $0.normalAsset != nil }
     }

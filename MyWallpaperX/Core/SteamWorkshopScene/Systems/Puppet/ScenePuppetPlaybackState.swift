@@ -69,8 +69,7 @@ final class ScenePuppetPlaybackState {
         private(set) var hasBoneAlpha = false
         private(set) var hasMorphCoverage = false
         var hasVertexCoverage: Bool { hasBoneAlpha || hasMorphCoverage }
-        var positionScratch: [SIMD2<Float>]
-        var vertexScratch: [SceneQuadVertex]
+        var vertexScratch: [SceneQuadVertex] = []
         var coverageScratch: [Float]
         var boneAlphaScratch: [Float]
 
@@ -78,12 +77,8 @@ final class ScenePuppetPlaybackState {
              selection: ScenePuppetAnimationSelection, tracksBackgroundBounds: Bool) {
             self.mesh = mesh
             self.tracksBackgroundBounds = tracksBackgroundBounds
-            positionScratch = Array(repeating: .zero, count: mesh.vertices.count)
             coverageScratch = Array(repeating: 1, count: mesh.vertices.count)
             boneAlphaScratch = Array(repeating: 1, count: evaluator.boneCount)
-            vertexScratch = mesh.vertices.map {
-                SceneQuadVertex(position: .zero, texcoord: SIMD2($0.u, $0.v))
-            }
             adopt(selection, evaluator: evaluator)
         }
 
@@ -252,27 +247,32 @@ final class ScenePuppetPlaybackState {
                     )
                 }
                 let hasBoneAlpha = image.hasBoneAlpha
-                func writePositions(morphCoverage: UnsafeMutableBufferPointer<Float>?) throws {
-                    try image.positionScratch.withUnsafeMutableBufferPointer { positions in
-                        try evaluator.writeDeformedPositions(
-                            selection: selection, frameSamples: frameSamples, into: positions,
-                            localMatricesScratch: &localMatrixScratch,
-                            skinMatricesScratch: &skinMatrixScratch,
-                            worldMatricesScratch: &worldMatrixScratch,
-                            boneOverrides: renderBoneOverrides, blends: animationFrame.blends,
-                            morphCoverage: morphCoverage,
-                            combinesBoneCoverage: hasBoneAlpha,
-                            poseAlreadyWritten: hasCurrentPose
-                        )
+                let hasMorphCoverage = image.hasMorphCoverage
+                let bindVertices = image.mesh.vertices
+                let tracksBounds = image.tracksBackgroundBounds
+                var minimum = SIMD2<Float>(repeating: .infinity)
+                var maximum = -minimum
+                image.vertexScratch = try image.coverageScratch.withUnsafeMutableBufferPointer { coverage in
+                    try Array(unsafeUninitializedCapacity: bindVertices.count) { output, initialized in
+                        try evaluator.writeDeformedVertices(selection: selection, frameSamples: frameSamples,
+                            localMatricesScratch: &localMatrixScratch, skinMatricesScratch: &skinMatrixScratch,
+                            worldMatricesScratch: &worldMatrixScratch, boneOverrides: renderBoneOverrides,
+                            blends: animationFrame.blends, morphCoverage: hasMorphCoverage ? coverage : nil,
+                            combinesBoneCoverage: hasBoneAlpha, poseAlreadyWritten: hasCurrentPose
+                        ) { index, point in
+                            let position = SIMD2(point.x, point.y)
+                            let uv = SIMD2(bindVertices[index].u, bindVertices[index].v)
+                            output.initializeElement(at: index, to: SceneQuadVertex(position: position,
+                                texcoord: uv, vertexCoverage: coverage[index], modelZ: point.z))
+                            initialized += 1
+                            if tracksBounds {
+                                minimum = simd_min(minimum, position)
+                                maximum = simd_max(maximum, position)
+                            }
+                        }
                     }
                 }
-                if image.hasMorphCoverage {
-                    try image.coverageScratch.withUnsafeMutableBufferPointer {
-                        try writePositions(morphCoverage: $0)
-                    }
-                } else {
-                    try writePositions(morphCoverage: nil)
-                }
+                if tracksBounds { image.backgroundBounds = SIMD4(minimum.x, minimum.y, maximum.x, maximum.y) }
             } catch { return preparedAttachmentFrames }
             if let frames = ScenePuppetAttachmentPoseProjection.frames(
                 attachments: attachments,
@@ -284,35 +284,13 @@ final class ScenePuppetPlaybackState {
             if boneRevision > 0, !recordedBoneSkin,
                SceneDesktopWallpaperHost.usesDebugEvidenceWindow {
                 recordedBoneSkin = true
-                let displacement = zip(image.positionScratch, image.mesh.vertices).reduce(Float(0)) {
-                    max($0, simd_length($1.0 - SIMD2($1.1.x, $1.1.y)))
+                let displacement = zip(image.vertexScratch, image.mesh.vertices).reduce(Float(0)) {
+                    max($0, simd_length($1.0.position - SIMD2($1.1.x, $1.1.y)))
                 }
                 NSLog("MWX DEBUG SCENE: phase=puppet-bone-skin layer=%d revision=%llu vertices=%d maxBindDisplacement=%.6f",
-                    layerID, boneRevision, image.positionScratch.count, displacement)
+                    layerID, boneRevision, image.vertexScratch.count, displacement)
             }
     #endif
-            // Build a complete value once. Retained frozen frames keep their
-            // storage without first copying old vertices only to overwrite them.
-            func vertex(at index: Int) -> SceneQuadVertex {
-                SceneQuadVertex(
-                    position: image.positionScratch[index],
-                    texcoord: SIMD2(image.mesh.vertices[index].u, image.mesh.vertices[index].v),
-                    vertexCoverage: image.coverageScratch[index]
-                )
-            }
-            if image.tracksBackgroundBounds {
-                var minimum = SIMD2<Float>(repeating: .infinity)
-                var maximum = -minimum
-                image.vertexScratch = image.mesh.vertices.indices.map { index in
-                    let vertex = vertex(at: index)
-                    minimum = simd_min(minimum, vertex.position)
-                    maximum = simd_max(maximum, vertex.position)
-                    return vertex
-                }
-                image.backgroundBounds = SIMD4(minimum.x, minimum.y, maximum.x, maximum.y)
-            } else {
-                image.vertexScratch = image.mesh.vertices.indices.map(vertex(at:))
-            }
         }
         renderRevision = (renderRevision ?? 0) &+ 1
         preparedFrameSignature = signature

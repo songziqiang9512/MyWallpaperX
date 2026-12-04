@@ -24,7 +24,7 @@ extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
         }
         uniforms?.consumeCompletedMaterialSource(candidate.identity)
         var inputs = frameInputs
-        inputs.puppetAtlasReflection = nil
+        inputs.puppetAtlasSurface = nil
         return .init(claim: claim, targetPlan: targetPlan,
             materialFunctionInvocations: materialFunctionInvocations,
             sceneBackgroundResource: sceneBackgroundResource, sourceTexture: texture,

@@ -8,6 +8,7 @@ struct SceneQuadVertex {
     var position: SIMD2<Float>
     var texcoord: SIMD2<Float>
     var vertexCoverage: Float = 1
+    var modelZ: Float = 0
 }
 
 enum SceneLayerBlendMode {

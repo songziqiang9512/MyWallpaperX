@@ -321,7 +321,7 @@ final class SceneResolvedMaterialGraphExecutor {
                       uniforms: sourceUniforms,
                       pipeline: sourcePipeline,
                       sourceLighting: sourceLighting,
-                      puppetAtlasReflection: frameInputs.puppetAtlasReflection,
+                      puppetAtlasSurface: frameInputs.puppetAtlasSurface,
                       prefix: capability.sceneBackgroundRequirement?.capturesTextSourcePrefixRGB == true
                         ? sceneBackgroundResource.map {
                             ($0.publication.texture, frameInputs.terminalReplayModelViewProjection

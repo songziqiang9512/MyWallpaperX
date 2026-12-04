@@ -224,7 +224,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         var vertexCoordinates: SceneShaderQuadCoordinates { directDrawGeometry?.coordinates ?? .unit }
         var vertexInputSize: CGSize? { directDrawGeometry?.vertexInputSize }
         var dependencyUnavailability: DependencyUnavailability? = nil
-        var puppetAtlasReflection: ScenePuppetAtlasReflection?
+        var puppetAtlasSurface: ScenePuppetAtlasSurface?
         var stageActivationDecisions: [Graph.EffectKey:
             SceneResolvedMaterialStageActivationPolicy.Decision] = [:]
 

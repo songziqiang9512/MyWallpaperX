@@ -12,6 +12,7 @@ struct SceneImageLayerQuadVertex {
     float2 position;
     float2 texcoord;
     float vertexCoverage;
+    float modelZ;
 };
 
 struct SceneImageLayerVaryings {
@@ -19,6 +20,7 @@ struct SceneImageLayerVaryings {
     float2 texcoord;
     float vertexCoverage;
     float2 modelPosition;
+    float modelZ;
 };
 
 struct SceneImageLayerFragmentUniforms {
@@ -166,6 +168,7 @@ vertex SceneImageLayerVaryings sceneImageLayerVert(
     result.texcoord = vertices[vertexID].texcoord;
     result.vertexCoverage = vertices[vertexID].vertexCoverage;
     result.modelPosition = vertices[vertexID].position;
+    result.modelZ = 0.0;
     return result;
 }
 

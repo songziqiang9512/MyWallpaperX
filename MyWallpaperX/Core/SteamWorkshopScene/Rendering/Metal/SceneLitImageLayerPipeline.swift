@@ -154,6 +154,15 @@ struct SceneBaseMaterialLitCapturePayload {
     func recordEnvironmentSample() {
         environment?.recordEnvironmentSample?()
     }
+#if DEBUG
+    var environmentProducerDetails: [String: String]? {
+        guard case let .provider(.sceneEnvironment(_, _, producer))? = environment?.publication.candidate.identity else {
+            return nil
+        }
+        return ["producerFrameIndex": String(producer.frameIndex),
+                "producerSubmission": producer.commandBufferObservationID.uuidString]
+    }
+#endif
     var requiresReflection: Bool { lights.reflection.x > 0 && normalTexture != nil }
     var hasDirectLighting: Bool { lights.reflection.w != 0 }
     var normalTexture: MTLTexture? {
@@ -390,18 +399,23 @@ final class SceneLitImageLayerPipeline {
     init?(
         device: MTLDevice,
         pixelFormat: MTLPixelFormat = .bgra8Unorm,
-        library injectedLibrary: MTLLibrary? = nil
+        library injectedLibrary: MTLLibrary? = nil,
+        puppetAtlas: Bool = false
     ) {
         guard let library = injectedLibrary ?? device.makeDefaultLibrary(),
-              let vertFn = library.makeFunction(name: "sceneImageLayerVert"),
-              let fragFn = library.makeFunction(
-                  name: "sceneLitImageLayerFrag"
-              ) else { return nil }
+              let vertFn = library.makeFunction(name: puppetAtlas
+                ? "scenePuppetAtlasReflectionVert" : "sceneImageLayerVert") else { return nil }
+        let constants = MTLFunctionConstantValues()
+        var atlas = puppetAtlas
+        constants.setConstantValue(&atlas, type: .bool, index: 4)
+        guard let fragFn = try? library.makeFunction(name: "sceneLitImageLayerFrag", constantValues: constants)
+        else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = vertFn
         descriptor.fragmentFunction = fragFn
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         descriptor.colorAttachments[0].isBlendingEnabled = false
+        if puppetAtlas { descriptor.colorAttachments[0].writeMask = [.red, .green, .blue] }
         guard let state = try? device.makeRenderPipelineState(
             descriptor: descriptor
         ) else { return nil }
@@ -409,14 +423,15 @@ final class SceneLitImageLayerPipeline {
         self.pixelFormat = pixelFormat
     }
 
-    func bind(encoder: MTLRenderCommandEncoder) {
+    func bind(encoder: MTLRenderCommandEncoder, bindsQuad: Bool = true) {
 #if DEBUG
         ScenePerformanceCounterHub.shared.bump(.pipelineStateBinds)
 #endif
         encoder.setRenderPipelineState(state)
-        SceneImageLayerPipeline.bindQuad(encoder: encoder)
+        if bindsQuad { SceneImageLayerPipeline.bindQuad(encoder: encoder) }
     }
 
+    @discardableResult
     func drawLayer(
         texture: MTLTexture,
         normalTexture: MTLTexture?,
@@ -425,14 +440,9 @@ final class SceneLitImageLayerPipeline {
         mvp: simd_float4x4,
         uniforms: SceneLayerFragmentUniforms,
         litPayload: SceneLitImageLayerLightPayload,
-        encoder: MTLRenderCommandEncoder
-    ) {
-        var mvpCopy = mvp
-        encoder.setVertexBytes(
-            &mvpCopy,
-            length: MemoryLayout<simd_float4x4>.size,
-            index: 1
-        )
+        encoder: MTLRenderCommandEncoder,
+        encodeMesh: ((MTLRenderCommandEncoder) -> Bool)? = nil
+    ) -> Bool {
         var uniformsCopy = uniforms
         encoder.setFragmentBytes(
             &uniformsCopy,
@@ -449,10 +459,18 @@ final class SceneLitImageLayerPipeline {
         encoder.setFragmentTexture(normalTexture ?? texture, index: 1)
         encoder.setFragmentTexture(materialMapTexture ?? texture, index: 2)
         encoder.setFragmentTexture(environmentTexture ?? texture, index: 3)
+        if let encodeMesh { return encodeMesh(encoder) }
+        var mvpCopy = mvp
+        encoder.setVertexBytes(
+            &mvpCopy,
+            length: MemoryLayout<simd_float4x4>.size,
+            index: 1
+        )
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)
-                ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: false)
+        ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: false)
 #endif
+        return true
     }
 }
