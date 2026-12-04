@@ -1176,10 +1176,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c70857bd68f386fb3245608ad4dac97cf43e4db1ceb8669999003a1986f8fc3c",
+        "sourceSHA256": "98742ec4cc1456326e9bea7e47b891d8aa9ab9c78ac5be172a51b48db9be0224",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
+        "scope": "复核原作者 CSS 无导入路径的隔离预检及退出条件。",
+        "limitations": "Swift -O 原始正文微测，三份作者原样。首作未达双样本收益门，无产品路径改动。"
       }
     },
     {

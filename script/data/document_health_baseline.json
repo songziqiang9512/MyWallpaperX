@@ -222,7 +222,7 @@
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 99,
-      "bytes": 22576
+      "bytes": 23859
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -800,11 +800,11 @@
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "9b83a4173029805a71c7db27bac1a43857baca9a9556e6c47634c5b5962912d9",
-      "after": "ce2ac5c364a146637e29d3a31b9c4add3bc61e242f298c3e9d483262c85454e7",
+      "before": "ce2ac5c364a146637e29d3a31b9c4add3bc61e242f298c3e9d483262c85454e7",
+      "after": "29beb69b04dce16595e18ff39ea52dff742b3c1c215bf5a9721ced28e1274492",
       "owner": "wallpaper-quality",
-      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+      "reason": "复核原作者 CSS 无导入路径的隔离预检及退出条件。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-css-import-byte-preflight"
     }
   ]
 }
