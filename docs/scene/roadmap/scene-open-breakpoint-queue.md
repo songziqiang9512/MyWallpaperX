@@ -16,7 +16,7 @@
 | 3768724269 | 指针视差与角度 | [本机隔离](../capabilities/runtime-evidence-current.md#background-parallax-376)已拆出背景整层移动和局部深度变形。官方预览无合格指针输入。待取得原生来宾输入正控后测同轨迹和摇晃热切，再判断方向、幅度或时序差异。 |
 | 3766387484 | 自然运动时的光束粗细和形态 | [完整官版双窗](../capabilities/runtime-evidence-current.md#lightshaft-fixed-376)与本机的固定相位形态已核。自然运动阶段还缺同相位的时间对照及独立图层的 `DIRECTDRAW=0` 邻例，取得可归因差异后再改算法。 |
 | 3815236471 | 会话内容及隐藏控件的点击资格 | [数值缩放](../capabilities/runtime-evidence-current.md#numeric-layer-scale)恢复按钮悬停和回调。原包 1142 在首次点击前已经可见，3126 的会话内容未更新，5298、5306 与 7428 在有效隐藏时仍收到指针事件。待建立官方预览有效点击正控，分离作者首次会话与隐藏层命中。 |
-| 主窗口打开其他壁纸详情 | 正在播放的 Scene 掉帧 | [原生实呈配对](../capabilities/runtime-evidence-current.md#workshop-inspector-presentation)未复现持续掉帧。[独立重型作品](../capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene)的打开臂和无打开臂均出现负载漂移。待用优化构建在同一会话交替确认开关，分离空壳、封面和动图，记录重建、解码与合成时序。 |
+| 主窗口打开其他壁纸详情 | 正在播放的 Scene 偶发长帧 | [优化构建交替对照](../capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene)已去除同内容缓存触发的整库重读。开关空面板与真实详情仍有 GPU 负载漂移。待稳定复现并同时观察解码、WindowServer 与 Scene 呈现，定位剩余波动。 |
 | 3749463715 | 飞剑红柄阶段的烟焰形态与剑光样式 | [560/617 末级显色](../capabilities/runtime-evidence-current.md#sword-fluid-opacity-374)的同相位开关响应差异已观测。待固定反馈初态及帧距序列，分开回读 Dye2 与末级合成；其余剑光差异待分层。 |
 | 1315486372 | 光效样式差异 | [同画幅分层](../capabilities/runtime-evidence-current.md#author-light-population-131)中，官版本机均可见宽束重叠，也各自出现较窄或较弱的光束群。固定单粒与淡出已核。待多次冷启跨 20 秒的完整同画幅对照，仅在出生位置、尺寸或年龄差异稳定复现后改算法。 |
 | 3846691949 | 鼠标尾迹的实时对照 | [缺省出生尺寸](../capabilities/particle-component-coverage.md#particle-birth-size-default)已修正原包过宽的尾迹。待官版接收可校准指针输入后核连续运动与颜色。 |

@@ -71,14 +71,17 @@ import Combine
     }
     func latestDownloadRecord(for id: String) -> Record? { downloads.first { $0.id == id } }
     func persistDownloadMetadata(item: SteamWorkshopBrowserItem, id: String, targetURL: URL, fetchedAt: Date = Date()) {
-        metadata[id] = Snapshot(fetchedAt: fetchedAt, item: item)
+        metadata[id] = Snapshot(fetchedAt: fetchedAt, item: item, commit: metadata[id]?.commit)
         publications += 1
         savedItem = try! JSONEncoder().encode(item)
     }
     func reloadInstalledItems() {}
-    struct Snapshot { let fetchedAt: Date; let item: SteamWorkshopBrowserItem }
+    struct Snapshot { let fetchedAt: Date; let item: SteamWorkshopBrowserItem; var commit: Bool? = true }
     var metadata: [String: Snapshot] = [:]
-    func managedDownloadSnapshots(matchingItemID: String) -> [String: Snapshot] { metadata }
+    func loadManagedDownloadSnapshots(requireComplete: Bool, matchingItemID: String, includeLegacy: Bool) throws -> [String: Snapshot] {
+        guard let snapshot = metadata[matchingItemID], includeLegacy || snapshot.commit != nil else { return [:] }
+        return [matchingItemID: snapshot]
+    }
     func setBrowserQuery(_ value: String) { browserQuery = value; updateDisplayedBrowserItems() }
     func fetchBrowserItems(forceRefresh: Bool = false) {
         fetches += 1
@@ -220,6 +223,48 @@ import Combine
         cached.dismissDownloadInspector()
         cached.openDownload(detailed)
         precondition(cached.publications == 1, "equal cache timestamp does not republish")
+
+        let oldLocalDate = Date().addingTimeInterval(-73 * 3600)
+        cached.dismissDownloadInspector()
+        cached.metadata[brief.id] = .init(fetchedAt: oldLocalDate, item: detailed)
+        cached.openDownload(detailed)
+        precondition(cached.metadata[brief.id]?.fetchedAt == cacheDate && cached.publications == 2
+            && cached.selectedItemDetailTask == nil, "newer identical managed details renew freshness once")
+
+        let legacy = SteamWorkshopService(query)
+        legacy.records[brief.id] = .init(browserItem: detailed)
+        legacy.metadata[brief.id] = .init(fetchedAt: oldLocalDate, item: detailed, commit: nil)
+        legacy.openDownload(brief)
+        precondition(legacy.selectedDownloadDetailItem == detailed && legacy.selectedItemDetailTask == nil
+            && legacy.publications == 0 && legacy.metadata[brief.id]?.fetchedAt == oldLocalDate,
+            "identical legacy details take no disk publication or periodic helper request")
+
+        legacy.dismissDownloadInspector()
+        var oldDetailJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(detailed)) as! [String: Any]
+        oldDetailJSON["descriptionText"] = "Previous description"
+        let oldDetails = try JSONDecoder().decode(SteamWorkshopBrowserItem.self,
+            from: JSONSerialization.data(withJSONObject: oldDetailJSON))
+        legacy.metadata[brief.id] = .init(fetchedAt: cacheDate, item: oldDetails, commit: nil)
+        legacy.openDownload(brief)
+        precondition(legacy.selectedDownloadDetailItem == oldDetails && legacy.publications == 0,
+            "complete legacy details win when the shared cache is the same age")
+        legacy.dismissDownloadInspector()
+        legacy.metadata[brief.id] = .init(fetchedAt: oldLocalDate, item: oldDetails, commit: nil)
+        legacy.openDownload(brief)
+        precondition(legacy.selectedDownloadDetailItem == detailed && legacy.publications == 1
+            && legacy.metadata[brief.id]?.fetchedAt == cacheDate && legacy.metadata[brief.id]?.commit == nil,
+            "updated legacy details are displayed and persisted with the original cache age")
+        legacy.dismissDownloadInspector()
+        legacy.openDownload(brief)
+        precondition(legacy.selectedDownloadDetailItem == detailed && legacy.selectedItemDetailTask == nil
+            && legacy.publications == 1 && wire.sends == beforeCache,
+            "reading the same legacy cache again keeps the projection without a new refresh")
+
+        let unindexed = SteamWorkshopService(query)
+        unindexed.records[brief.id] = .init(browserItem: brief)
+        unindexed.openDownload(brief)
+        precondition(unindexed.metadata[brief.id]?.item == detailed && unindexed.publications == 1
+            && unindexed.selectedItemDetailTask == nil, "a complete shared cache can publish missing local metadata")
         SteamWorkshopService.detailCaches = [:]
 
         let failed = SteamWorkshopService(query)

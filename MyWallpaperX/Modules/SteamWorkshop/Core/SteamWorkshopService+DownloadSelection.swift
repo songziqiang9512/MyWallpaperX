@@ -17,7 +17,9 @@ extension SteamWorkshopService {
             cancelSelectedItemDetailRefresh()
             selectedBrowserItem = nil
         }
-        let metadataSnapshot = managedDownloadSnapshots(matchingItemID: item.id)[item.id]
+        let metadataSnapshot = (try? loadManagedDownloadSnapshots(
+            requireComplete: false, matchingItemID: item.id, includeLegacy: true
+        ))?[item.id]
         var resolvedItem = metadataSnapshot?.item ?? item
         var fetchedAt = metadataSnapshot?.fetchedAt
         if let cached = Self.loadDetailCacheSnapshot(id: item.id),
@@ -26,7 +28,10 @@ extension SteamWorkshopService {
             || cached.fetchedAt > (fetchedAt ?? .distantPast) {
             resolvedItem = cached.item
             fetchedAt = cached.fetchedAt
-            persistRefreshedDownloadMetadata(resolvedItem, fetchedAt: cached.fetchedAt)
+            // Legacy records do not use the timestamp for periodic refresh.
+            if metadataSnapshot?.commit != nil || metadataSnapshot?.item != resolvedItem {
+                persistRefreshedDownloadMetadata(resolvedItem, fetchedAt: cached.fetchedAt)
+            }
         }
         selectedDownloadInspectorItem = resolvedItem
         selectedDownloadDetailItem = resolvedItem
@@ -36,7 +41,8 @@ extension SteamWorkshopService {
         statusMessage = String(localized: "Loaded \(resolvedItem.title)")
         refreshSelectedDownloadInspectorDetailIfNeeded(
             forceRefresh: false,
-            metadataIsStale: SteamWorkshopDetailRefreshSupport.isDownloadedMetadataStale(fetchedAt: fetchedAt)
+            metadataIsStale: metadataSnapshot?.commit != nil
+                && SteamWorkshopDetailRefreshSupport.isDownloadedMetadataStale(fetchedAt: fetchedAt)
         )
     }
 
