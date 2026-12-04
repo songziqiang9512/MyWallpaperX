@@ -29,6 +29,9 @@ extension SceneDesktopWallpaperSession {
         }
 
         private(set) var completed: Use?
+        // A completed hide can clear the visible sample without restarting warmup.
+        private(set) var witnessedOrdinaryTexture = false
+        private(set) var witnessedReducedTexture = false
         private var inFlight: [Use: Int] = [:]
         private var latestSubmission: UInt64 = 0
         private var latestCompletion: UInt64 = 0
@@ -58,6 +61,15 @@ extension SceneDesktopWallpaperSession {
             guard succeeded, observation.revision > latestCompletion else { return false }
             latestCompletion = observation.revision
             var use = observation.use
+            if let textures = use.textures {
+                if textures.revision != completed?.textures?.revision {
+                    witnessedOrdinaryTexture = false
+                    witnessedReducedTexture = false
+                }
+                witnessedOrdinaryTexture = witnessedOrdinaryTexture
+                    || textures.bindings.reduced != nil || textures.bindings.retained != nil
+                witnessedReducedTexture = witnessedReducedTexture || textures.bindings.reduced != nil
+            }
             use.textures = use.textures ?? completed?.textures
             guard completed != use else { return false }
             completed = use
@@ -117,13 +129,15 @@ extension SceneDesktopWallpaperSession {
             let mainFrameStart = ProcessInfo.processInfo.systemUptime
 #endif
             let textureRevision = surface.metalView.ordinaryTextureRevision
+            let propertyRevision = surface.simulationFrame?.propertyRevision
             let confirmedTextures = surface.qualityStatus.completed?.textures
-            let needsFirstBinding = confirmedTextures?.bindings.reduced == nil && confirmedTextures?.bindings.retained == nil
+            let needsFirstBinding = !surface.qualityStatus.witnessedOrdinaryTexture
                 && (surface.metalView.hasPreparedOrdinaryTexture || surface.particlePlayback?.hasPreparedOrdinaryColor == true)
-            let needsFirstReducedBinding = confirmedTextures?.bindings.reduced == nil
+            let needsFirstReducedBinding = !surface.qualityStatus.witnessedReducedTexture
                 && (surface.metalView.hasPreparedSmallerTexture || surface.particlePlayback?.hasPreparedReducedColor == true)
             let observesTextures = onDisplayQualityChanged != nil
-                && (confirmedTextures?.revision != textureRevision || needsFirstBinding || needsFirstReducedBinding)
+                && (confirmedTextures?.revision != textureRevision || confirmedTextures?.propertyRevision != propertyRevision
+                    || needsFirstBinding || needsFirstReducedBinding)
             let bloom = surface.simulationFrame.map {
                 authoredBloom.resolving($0.context.dynamicValues, frozenUserValues: frozenUserValues)
             } ?? authoredBloom
@@ -274,10 +288,12 @@ extension SceneDesktopWallpaperSession {
     ) {
         let qualityAttempt = onDisplayQualityChanged != nil && presentsFrame
             ? candidate.renderUse.flatMap { use in
-                surface.qualityStatus.observe(use.rasterSampleCount,
+                var textures = use.textures
+                textures?.propertyRevision = surface.simulationFrame?.propertyRevision
+                return surface.qualityStatus.observe(use.rasterSampleCount,
                     didFailPreparation: use.didFailMultisamplePreparation,
                     shadow: use.shadow.map { shadowsDisabled ? .disabled : $0 },
-                    volume: use.volume.map { allowsProjectedSpotVolume ? $0 : .disabled }, textures: use.textures,
+                    volume: use.volume.map { allowsProjectedSpotVolume ? $0 : .disabled }, textures: textures,
                     postProcessing: use.postProcessing, reflection: use.reflection,
                     localSamples: use.terminalRasterSampleCount)
             }

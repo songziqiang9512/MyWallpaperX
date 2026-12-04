@@ -119,6 +119,7 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
 
 nonisolated struct SceneTextureUseSample: Hashable, Sendable {
     let revision: UInt64
+    var propertyRevision: UInt64?
     var bindings = SceneTextureUse()
 }
 

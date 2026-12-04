@@ -267,7 +267,7 @@ private func adoptHistoryTopology(
     destroyed: Set<Int>, frame: UInt64
 ) {
     surface.updateSimulation(timing: .init(frameIndex: frame),
-        dynamicValues: .empty(frameIndex: frame), puppetAnimationFrame: [:], spriteTimes: [:],
+        dynamicValues: .empty(frameIndex: frame), propertyRevision: 0, puppetAnimationFrame: [:], spriteTimes: [:],
         layerTopology: .init(topologyRevision: revision, destroyedAuthoredLayerIDs: destroyed),
         mediaThumbnail: .init(), mediaInputGeneration: 0)
 }

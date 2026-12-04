@@ -26,6 +26,7 @@ extension SceneDesktopWallpaperSession.Surface {
 
     func updateSimulation(
         timing: SceneFrameTiming, renderFrameInterval: TimeInterval? = nil, dynamicValues: SceneDynamicSnapshot,
+        propertyRevision: UInt64?,
         puppetAnimationFrame: ScenePuppetAnimationPlaybackRuntime.FrameSnapshot,
         spriteTimes: [Int: Float],
         layerTopology: SceneScriptLayerTopologySnapshot,
@@ -92,7 +93,7 @@ extension SceneDesktopWallpaperSession.Surface {
             frameProjection: frameProjection, performanceTelemetry: performanceTelemetry
         )
         simulationFrame = SceneMetalView.SimulationFrame(
-            timing: timing, context: frameContext, camera: cameraFrame,
+            timing: timing, context: frameContext, propertyRevision: propertyRevision, camera: cameraFrame,
             projection: frameProjection, particles: particleBatches,
             topology: layerTopology,
             mediaThumbnail: mediaThumbnail, mediaInputGeneration: mediaInputGeneration,

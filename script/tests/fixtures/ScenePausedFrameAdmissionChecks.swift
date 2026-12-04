@@ -163,5 +163,31 @@ extension Harness {
         precondition(replacementView.requestedTextureUseRevisions.last == 2)
         complete(replacementView, 3, true)
         precondition(replacement.qualityStatus.completed?.textures?.bindings.reduced == texture.bindings.reduced)
+
+        replacement.simulationFrame?.propertyRevision = 1
+        replacementView.renderTextureUse = .init(revision: 2, bindings: retained.bindings)
+        _ = owner.renderSurfaces()
+        precondition(replacementView.requestedTextureUseRevisions.last == 2)
+        precondition(replacement.qualityStatus.completed?.textures?.bindings.reduced == texture.bindings.reduced)
+        complete(replacementView, 4, false)
+        precondition(replacement.qualityStatus.completed?.textures?.propertyRevision == nil)
+        _ = owner.renderSurfaces()
+        complete(replacementView, 5, true)
+        precondition(replacement.qualityStatus.completed?.textures ==
+                     .init(revision: 2, propertyRevision: 1, bindings: retained.bindings))
+        replacementView.renderTextureUse = nil
+        _ = owner.renderSurfaces()
+        precondition(replacementView.requestedTextureUseRevisions.last == .some(nil))
+        complete(replacementView, 6, true)
+
+        replacement.simulationFrame?.propertyRevision = 2
+        replacementView.renderTextureUse = .init(revision: 2, bindings: texture.bindings)
+        _ = owner.renderSurfaces()
+        complete(replacementView, 7, true)
+        precondition(replacement.qualityStatus.completed?.textures ==
+                     .init(revision: 2, propertyRevision: 2, bindings: texture.bindings))
+        _ = owner.renderSurfaces()
+        precondition(replacementView.requestedTextureUseRevisions.last == .some(nil))
+        complete(replacementView, 8, true)
     }
 }

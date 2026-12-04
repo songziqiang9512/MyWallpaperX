@@ -82,6 +82,7 @@ final class SceneMetalView {
     struct SimulationFrame {
         let timing: SceneFrameTiming
         let context: SceneFrameContext
+        let propertyRevision: UInt64?
         let camera: HistorySurfaceCamera
         let projection: HistorySurfaceProjection
         let particles: [Int]

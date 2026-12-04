@@ -669,6 +669,7 @@ class SceneMetalView: NSView {
     struct SimulationFrame {
         let timing: SceneFrameTiming
         let context: SceneFrameContext
+        let propertyRevision: UInt64?
         let camera: SceneParticleCameraFrame
         let projection: SceneMetalRendererFrameWorldProjection
         var particles: [SceneParticleDrawBatch]

@@ -604,7 +604,8 @@ extension SceneDesktopWallpaperSession {
             layersByID: projection.layersByID, staticWorldFrames: projection.staticWorldFrames,
             dynamicLayerIDs: projection.dynamicLayerIDs)
         let media = SceneMediaThumbnailInbox.shared.latest()
-        surface.updateSimulation(timing: timing, dynamicValues: dynamicValues,
+        // A rebuilt surface can seed an older committed snapshot while paused.
+        surface.updateSimulation(timing: timing, dynamicValues: dynamicValues, propertyRevision: nil,
             puppetAnimationFrame: animationFrame,
             spriteTimes: context.textureAnimationPlaybackRuntime.playbackTimes(
                 layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime),

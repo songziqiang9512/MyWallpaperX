@@ -178,6 +178,7 @@ final class SceneMetalView {
     var submittedTextSnapshot: SceneDynamicTextTextureStore.Snapshot?
     var onRender: (() -> Void)?
     struct SimulationFrame {
+        var propertyRevision: UInt64?
         struct Timing { var frameIndex: UInt64 = 7 }
         var timing = Timing()
         struct Context { let dynamicValues = 0 }
