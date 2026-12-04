@@ -169,7 +169,7 @@ M4 同内屏 3024×1964 在同一签名诊断 Debug 的原库入口分别播放�
 <a id="scene-texture-quality"></a>
 ### 纹理分辨率
 
-**选型为保作者 mip 与可用的原生 BC，合格静态色图选择真实较小 mip／解码尺寸。** 沿原 Loader、source revision、`TextureKey`、raw／BC uploader 和 frame publication 结算。Apple Silicon 用统一内存，RGBA8 的 4096² 基级单张逻辑 64 MiB，从作者 2048² mip 开始可跳过这部分基级数据。BC、对齐、cache 及同时在途改变物理读写和峰值，须另量。现有采样器按作者 filter 决定 mip 插值，线性且符合各向异性条件时已有最高 16 的设置。 [Loader](../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureLoader.swift) · [采样器](../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureSampling.swift) · [设备 BC 能力](https://developer.apple.com/documentation/metal/mtldevice/supportsBCTextureCompression)
+<a id="scene-texture-coverage-sample"></a> **现役三档在原作的覆盖筛查。** 用现有包索引分普通色根图、局部图、普通 Sprite 和直绘模型，优先近期独立作者。挑样基于作者用途声明，真实采用由运行帧核。固定一台屏、实际取景、帧率及每作作者默认设置，高质量／自动／高性能分别真实接管，沿已有完成帧和实呈终图读取同一颜色来源、物理与映射规格、实际级和有效的 Metal 分配。区分三档各用不同级、两档等效、原样及实际绑定未观察。比较能匹配来源和相位的画面，其余记录可见结果与动态边界。先做小样，再针对有成本或画面收益的缺口立项，保初始不缩级的真实作和源格式邻例。筛查结果只对应[实测组](../scene/capabilities/runtime-evidence-current.md#scene-texture-original-three-tier)。 **选型为保作者 mip 与可用的原生 BC，合格静态色图选择真实较小 mip／解码尺寸。** 沿原 Loader、source revision、`TextureKey`、raw／BC uploader 和 frame publication 结算。Apple Silicon 用统一内存，RGBA8 的 4096² 基级单张逻辑 64 MiB，从作者 2048² mip 开始可跳过这部分基级数据。BC、对齐、cache 及同时在途改变物理读写和峰值，须另量。现有采样器按作者 filter 决定 mip 插值，线性且符合各向异性条件时已有最高 16 的设置。 [Loader](../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureLoader.swift) · [采样器](../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneTextureSampling.swift) · [设备 BC 能力](https://developer.apple.com/documentation/metal/mtldevice/supportsBCTextureCompression)
 
 | 算法 | 对本项目的取舍 |
 |---|---|

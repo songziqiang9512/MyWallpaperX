@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a7ae0593a030be9b1313f1c2403ae76ffdb0aad2e0585237fe02263e90d106eb",
+        "sourceSHA256": "d666c28dca12bfdbf5534969223396385e9544e8d47139dc7eaf33af2e698b53",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
+        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7c9308510b76773cf501984628631b0af131acd8eafbed4336bffe70886d4b83",
+        "sourceSHA256": "e30eafa2b16c2d2b14adee9b97edac10ad74450670b6811a19ad3af275041ec2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
+        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c93779bf45a18de81410d732b57533c6e134ae58e77fa0675e11b225c9fcf72",
+        "sourceSHA256": "8e337fa34d6e27626080f27c8bea4584b1587739051ee575667f5e1bf0e017b3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
+        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
       }
     },
     {
@@ -1029,13 +1029,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "Scene 当前验证范围",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4900e0c2bf6bbf8ef397d55ca1fcc1c923854d58c3cf84b69d2070433692076f",
+        "sourceSHA256": "69956af8b128f490c691c437f7fdeb06c67884d3d4c1cb1bbd59e57ea085f3f6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步静态 Sprite 物理范围的官版和本机取证。",
-        "limitations": "版次、作品与实呈范围沿主仓原证据。"
+        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
       }
     },
     {

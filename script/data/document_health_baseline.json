@@ -29,8 +29,8 @@
       "bytes": 22304
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
-      "lines": 178,
-      "bytes": 50524
+      "lines": 179,
+      "bytes": 50736
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 319272
+      "bytes": 320173
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 316178
+      "bytes": 316319
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 455240
+      "bytes": 457190
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 223,
@@ -701,11 +701,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "d47222a5755eb36c573b02510349c1c3695d7416e33a06eabd1ac0c1d19a945d",
-      "after": "d9cec2574d7b0011b996659f654151d81bb4972601b623661821df144178ddbe",
-      "owner": "Scene 点体积与画质交付",
-      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
+      "before": "d9cec2574d7b0011b996659f654151d81bb4972601b623661821df144178ddbe",
+      "after": "e51e3661ccb4593dd56d9ea616d6107d5aeae588a677236b5341cdb24510163b",
+      "owner": "wallpaper-quality",
+      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
     },
     {
       "section": "bodies",
@@ -746,11 +746,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fac167d237ef840fc1c6de19e430ad752de2a900387e06405338ff5fb5a6b202",
-      "after": "735f6300990231d6eafac22f8c87a1ca25ba484c04f6817e605f5949219d0ff6",
+      "before": "735f6300990231d6eafac22f8c87a1ca25ba484c04f6817e605f5949219d0ff6",
+      "after": "b5ba4139968802df0bf5e1d1644bbba36f379b06bb03254f838eff0edbf5bd98",
       "owner": "wallpaper-quality",
-      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
+      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
     },
     {
       "section": "bodies",
@@ -773,20 +773,20 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "5b0fb0e235e1975cf13234772aeeb88d7dac96e60d0c26d359af00143c821764",
-      "after": "a398d2dd7d559964e1fa19de007431fbbc4dbccf80dc62ba5eafbbe147921bb8",
+      "before": "a398d2dd7d559964e1fa19de007431fbbc4dbccf80dc62ba5eafbbe147921bb8",
+      "after": "e5b1a2ef6cd286ef221dff08c70dd97732f818ac7a85b17d188261d0fdc80be3",
       "owner": "wallpaper-quality",
-      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
+      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "814b680530b56e7850f454cef11eed553f2cd68cc6575e1c0dec1ada44bec453",
-      "after": "d93650859b154506442f32cfd8f77646fb28f98ffc8e06feb5b7b6ff15bd9758",
+      "before": "d93650859b154506442f32cfd8f77646fb28f98ffc8e06feb5b7b6ff15bd9758",
+      "after": "3d7aba98550ffb4729dfc6b59cbf3d1539879af8e9641c49ff4b17d95de2a2c4",
       "owner": "wallpaper-quality",
-      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
+      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
     },
     {
       "section": "bodies",
