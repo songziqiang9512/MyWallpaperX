@@ -72,6 +72,13 @@ Layer `color` setter接受有限三分量原值；[公开颜色教程](https://d
 验收沿真实 App 验证一次跨层写入、有状态文字继续增长、句柄读到当前文字、后续定时替换及纯 setter 邻例，保资源及目标改名。原播放器用未改包的媒体事件链核完整两行与剩余时间，保封面和作者布局。失败写入不替换健康文字的原值。
 
 <a id="current-frame-authored-transforms"></a>
+<a id="numeric-layer-scale"></a>
+### 图层缩放的数值赋值
+
+`ILayer.scale` setter 接受原生 JS Number 和原有 Vec3。数值 `s` 在 LayerValueHost 入口一次扩成 `(s, s, s)`，沿现有同层、跨层与动态层的变换 journal 发布。非有限 Number 沿非有限 Vec3 的局部忽略处理，非法形状继续报错。缩放不新增脚本实例、帧计算或作品分支。
+
+[官版色卡和真实按钮的运行证据](runtime-evidence-current.md#numeric-layer-scale)。验收核同一指针序列的数值和 Vec3 写入、本帧及下帧回读、非法值与真实按钮的视觉结果。
+
 ### 作者变换与派生画面的同帧设计
 
 同一次脚本更新的authored origin/scale/angles与派生投影、环或大气须消费同一帧。旧FrameDriver将变换留到下一cadence，Main写变换与shared后，后继投影却已读当前shared；不能以改作者quad投影、父级或材质补偿此错相。

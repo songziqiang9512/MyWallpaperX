@@ -416,10 +416,17 @@ static JSValue layer_set(
     }
     case LAYER_SCALE: {
         double value[3];
-        bool numeric_nonfinite;
-        if (!mwx_scene_quickjs_layer_read_vec3(context, argv[0], value, &numeric_nonfinite))
-            return JS_ThrowTypeError(context, "layer scale expects finite Vec3");
-        if (numeric_nonfinite) return JS_UNDEFINED;
+        if (JS_IsNumber(argv[0])) {
+            double scale;
+            JS_ToFloat64(context, &scale, argv[0]);
+            if (!isfinite(scale)) return JS_UNDEFINED;
+            value[0] = value[1] = value[2] = scale;
+        } else {
+            bool numeric_nonfinite;
+            if (!mwx_scene_quickjs_layer_read_vec3(context, argv[0], value, &numeric_nonfinite))
+                return JS_ThrowTypeError(context, "layer scale expects finite Number or Vec3");
+            if (numeric_nonfinite) return JS_UNDEFINED;
+        }
         if (authored_target) {
             MWXSceneQuickJSAuthoredLayerMutationRecord *mutation =
                 mwx_scene_quickjs_stage_authored_mutation(owner, record_index);
