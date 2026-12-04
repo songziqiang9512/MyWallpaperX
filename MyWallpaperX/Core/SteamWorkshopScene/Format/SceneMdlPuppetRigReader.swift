@@ -52,9 +52,9 @@ nonisolated struct SceneMdlPuppetRig: Equatable {
             let spring = object["se"] as? Bool == true
             let rigid = object["re"] as? Bool == true
             guard spring || rigid, object["t"] as? Bool == true else { return nil }
-            // This slice admits the documented translational spring/rigid
-            // mode. Other enabled solvers cannot silently become this one.
-            guard object["r"] as? Bool != true, object["ik"] as? Bool != true else {
+            // Rotation has separate settings; IK can couple the bone's
+            // translation with other constraints.
+            guard object["ik"] as? Bool != true else {
                 throw SceneMdlPuppetRigReadError.unsupportedPhysicsMode
             }
             func finite(_ key: String, fallback: Float) throws -> Float {

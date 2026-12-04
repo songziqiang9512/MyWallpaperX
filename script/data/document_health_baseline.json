@@ -145,8 +145,8 @@
       "bytes": 3634
     },
     "docs/scene/capabilities/advanced-object-coverage.md": {
-      "lines": 553,
-      "bytes": 126804
+      "lines": 560,
+      "bytes": 127729
     },
     "docs/scene/capabilities/effect-execution-coverage.md": {
       "lines": 110,
@@ -157,8 +157,8 @@
       "bytes": 8282
     },
     "docs/scene/capabilities/model-runtime-evidence.md": {
-      "lines": 598,
-      "bytes": 172229
+      "lines": 600,
+      "bytes": 173649
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 65,
-      "bytes": 11740
+      "lines": 66,
+      "bytes": 12013
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -520,15 +520,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/model-runtime-evidence.md",
-      "before": "d68b57ad4ea2b3481fc0736d18c3c2f157b72f83c846741a0ccfea6f66ade46c",
-      "after": "5601a91ca514ef21a5e0123c21f2274a6eb1f12481995cbe3b7a320a4530ca6f",
-      "owner": "Scene model rendering",
-      "reason": "Keep the fixed-color official and native model lighting qualification with the current model evidence.",
-      "decision": "docs/scene/capabilities/model-runtime-evidence.md#legacy-generic2-model-lighting"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/development/official-client-behavior-research-workflow.md",
       "before": "2a24fcd4d8da1c03c0eba0af945d45baf77e2fbfc5841c276032c7028a8adf59",
       "after": "78dc7c325049f97c488f0163f7be944d9f69ebab9e8d7a71188941428662f5e4",
@@ -607,15 +598,6 @@
       "owner": "Scene quality feedback",
       "reason": "更新反射的已完成采样回执，保原帧与逐屏请求边界。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-feedback"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/advanced-object-coverage.md",
-      "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
-      "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
     },
     {
       "section": "bodies",
@@ -745,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "88c941d5559dee1436b2eba420d9be2512c33effe1086637443ef40787588fd1",
-      "after": "36a292b323b36e91e87de928850ed2da1109a96ee47ebb8276756447f54c2491",
-      "owner": "scene-script",
-      "reason": "记录按钮恢复后仍需复查的会话内容与隐藏控件资格。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "28dfcbb4716de21dd5ac408fd9e610773abbc99aac67f9c5af4c60e44662fef9",
       "after": "b71c280caa32bc2d66d2787918d32f6d085c56ffb92331071efc8792a55a3b74",
@@ -796,6 +769,33 @@
       "owner": "web-runtime",
       "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
       "decision": "docs/web/current-state.md#web-text-media-demand"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/advanced-object-coverage.md",
+      "before": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
+      "after": "65ecce08c3844dfc8f2e7ef64198c435cde0b9539075368cf01469a022380722",
+      "owner": "scene-runtime",
+      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
+      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/model-runtime-evidence.md",
+      "before": "479185a0e161551c9c216f570f99095f238584d1658620914e105ad869fc0fa9",
+      "after": "c294462112325be3562773c3319e73c1f03fe6f11cdc171099687531bf592bc7",
+      "owner": "scene-runtime",
+      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
+      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "36a292b323b36e91e87de928850ed2da1109a96ee47ebb8276756447f54c2491",
+      "after": "9bdbaca675dc46b2312b3d2ac8a27184be00338ac44defad73b3f8b8db606ab8",
+      "owner": "scene-runtime",
+      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
+      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
     }
   ]
 }

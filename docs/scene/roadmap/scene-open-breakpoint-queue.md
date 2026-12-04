@@ -14,7 +14,7 @@
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
 | 3768724269、3766387484 | 指针视差与角度、光束粗细与大小 | 3768724269 的相机视差与摇晃由名称交叉的两个作者属性分别控制；旧光卡隔离已证会位移，背景的局部深度仍待测。3766387484 在 Wallpaper Engine 2.8.42 独占窗口实呈定相位的开与关两臂。原生窗口可见，Parallels PNG 只保顶部条带，尚缺可注册的完整帧，不能量束宽或改混合权重。按[对照方案](../../development/product-refinement-plan.md)补可比画面及独立样本。 |
-| 3025906564、3244900931 | 摩托尾焰样式、拖后回弹 | [对照方案](../../development/product-refinement-plan.md)分别控制尾部粒子、实际拖动与作者弹跳。 |
+| 3025906564 | 摩托尾焰样式 | [对照方案](../../development/product-refinement-plan.md)分别核尾部粒子和独立摇摆层。 |
 | 3815236471 | 会话内容及隐藏控件的点击资格 | [数值缩放](../capabilities/runtime-evidence-current.md#numeric-layer-scale)恢复按钮悬停和回调。原包 1142 在首次点击前已经可见，3126 的会话内容未更新，5298、5306 与 7428 在有效隐藏时仍收到指针事件。待建立官方预览有效点击正控，分离作者首次会话与隐藏层命中。 |
 | 主窗口打开其他壁纸详情 | 正在播放的 Scene 掉帧 | [原生实呈配对](../capabilities/runtime-evidence-current.md#workshop-inspector-presentation)未复现持续掉帧，偶发开窗长间隔未在滑入／即时入场对照重现。下一次用独立重型作品复现，再分离同材质空详情、实际封面与动图，记录构建、解码和合成时序。 |
 | 3749463715 | 飞剑红柄阶段的烟焰形态与剑光样式 | [560/617 末级显色](../capabilities/runtime-evidence-current.md#sword-fluid-opacity-374)的同相位开关响应差异已观测。待固定反馈初态及帧距序列，分开回读 Dye2 与末级合成；其余剑光差异待分层。 |
@@ -62,4 +62,5 @@
 |---|---|
 | <a id="legacy-gate-debt"></a>存量回归夹具 | 提交阶段夹具缺 composition trace API；暂停文字的两屏对照在旧签名及文字修订后同样失败。另有旧 347 与 366 resize 的跨 epoch 判定误用，23/23 图在新 epoch 恢复仍被记录为失败。EventDeath 子系统时长在冻结父版本与当前均为.125秒，夹具断言.1333秒。按实际 owner 和输出修对应门。[缩放证据](../capabilities/model-runtime-evidence.md) |
 | 呈现与周期截图 | 后台鼠标输入已有合格 GPU 帧，但部分报告缺 presented 计数或 interval 身份。366 的周期截图有 superseded 和 teardown 拒绝。分别核 present 回调与请求排空，保有效的独立捕获。 |
+| Puppet 交互验证的普通绘制收据 | 3244900931 的单层直绘无材质图执行，工具仍要求 `graph-execution` 收据。帧 514 的骨骼回位、普通 geometry、frame seal、GPU 完成及同图截图均可独立核对。待沿已有绘制收据接入直绘完成帧，保图执行的原资格。 |
 | <a id="diagnostic-active-demand"></a>运行检测的活动需求 | [具名供货](../capabilities/runtime-evidence-current.md#named-target-active-demand-344)已按实际请求验收。具名消费者的活动绑定、退出需求后的视频出图及默认关闭的点击粒子仍沿实际活动时序核对。 |

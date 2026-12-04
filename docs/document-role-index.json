@@ -977,13 +977,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e328975156456143889c0347ec1b39f8d7eec3265d69a58a9e3f8449fd9f1f79",
+        "sourceSHA256": "11547440d5220de51c33a3e480a13c1eea12d201210d7c665fdb026249cc7de7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
-        "limitations": "仅覆盖本批导航和对应的签名运行证据。"
+        "scope": "同步主仓同一骨骼开启旋转时的平移回弹、证据与工具断点。",
+        "limitations": "沿用主仓的签名样本收据。独立工作树复验 Reader 与平移的最近行为门。"
       }
     },
     {

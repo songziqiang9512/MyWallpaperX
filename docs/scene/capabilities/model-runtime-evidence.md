@@ -584,6 +584,8 @@ Catalog真实CPU门旧17方法11.424s有8个新增subfail/0error，新17方法10
 
 普通Debug28.519s、两产品/project/锁文件前后同，strict-deep及原trusted helpers通过，exe71e933b5…7dd8、dylib617bbef4…5198、metallib仍17c2ed96…b3da。独立原3477054430自然5s、12.345s执行，原project/pkg等matrix/report；F187/request1/CB533847163776，14×2、23×1、47×2、68×1到main533850286080，同封口/GPUcompleted、trunc0/parse0并停机排空。实际月球、星点、楼体、猫及耳机完整，只授普通原包播放，不授同相位A/B、逐part贡献、官方像素或性能。作者原报告/图归.artifacts/scene-evidence/runs/scene-model-image-role-20261115；自有输入、旧红/新绿、身份与独审归.artifacts/scene-model-image-role-20261115。
 
+<a id="puppet-translation-with-rotation"></a> **同一骨骼启用旋转时的平移回弹。** [约束入口](advanced-object-coverage.md#puppet-translation-with-rotation)按平移自身开关保留现有弹簧。3244900931 原包的目标骨骼同时启用平移和旋转并声明 Spring。脚本仅在按住时写入，基线因旋转否决停在末次写入的位置。15 项 Reader 与平移求解测试通过，覆盖混合 Spring/Rigid、仅旋转和继续拒绝 IK。 签名 Debug `f81a0752…090091` 在同原包、画幅和手势下，与基线拖前图及持拖图均逐像素相同，持拖骨骼位移 155.17。旧版停止写入后仍保持此位移。候选晚帧骨骼哈希和终端截图恢复到拖前，帧 514 有同帧普通绘制、封口及 GPU 完成收据。远离抓取范围的手势在持拖和松手后均与拖前逐像素相同。独立 2998757800 的 23 完成 50.01 位移与多帧回位，材质图验收通过。324 的普通绘制资格按[工具断点](../roadmap/scene-open-breakpoint-queue.md#properties)另记。官方公开交互教程确认 Spring 的自动回位语义，原包在官版的回弹时序尚未量测。[官方交互教程](https://docs.wallpaperengine.io/en/scene/puppet-warp/interactive.html) 两版原包、截图及控制臂归 `.artifacts/scene-evidence/runs/scene-puppet-mixed-translation-20261204`。只审查了已支持的平移求解和姿态写回。
+
 <a id="tube-light"></a>
 ## 管状灯的模型受光
 
