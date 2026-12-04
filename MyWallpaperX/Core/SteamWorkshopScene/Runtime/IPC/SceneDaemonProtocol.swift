@@ -112,6 +112,7 @@ nonisolated struct SceneRasterDisplayStatus: Equatable, Sendable {
     var postProcessing: ScenePostProcessingUse? = nil
     var reflection: SceneReflectionUse? = nil
     var localSamples: Int? = nil
+    var shadowTier: SceneShadowQuality? = nil
 
     var wireObject: [String: Any] {
         var object: [String: Any] = ["displayID": displayID]
@@ -119,6 +120,7 @@ nonisolated struct SceneRasterDisplayStatus: Equatable, Sendable {
         object["localSamples"] = localSamples
         object["fallback"] = fallback?.rawValue
         object["reflection"] = reflection?.rawValue
+        object["shadowTier"] = shadowTier?.rawValue
         switch shadow {
         case nil: break
         case .disabled: object["shadow"] = "disabled"
@@ -191,7 +193,8 @@ nonisolated enum SceneDaemonProtocol {
                 shadow: shadowUse(object["shadow"]), volume: volumeUse(object["volume"]),
                 textures: textureUse(object["textures"]), postProcessing: postProcessingUse(object["postProcessing"]),
                 reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:)),
-                localSamples: localSamples))
+                localSamples: localSamples,
+                shadowTier: (object["shadowTier"] as? String).flatMap(SceneShadowQuality.init(rawValue:))))
         }
         return statuses
     }
@@ -604,6 +607,7 @@ nonisolated enum SceneDaemonProtocol {
         payload["supportsInPlaceStandardBloomChange"] = preparation.supportsInPlaceStandardBloomChange
         payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
         payload["hasNoPotentialShadowLights"] = preparation.hasNoPotentialShadowLights
+        payload["supportsInPlaceShadowTierChange"] = preparation.supportsInPlaceShadowTierChange
     }
 
     static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
@@ -614,7 +618,8 @@ nonisolated enum SceneDaemonProtocol {
             supportsInPlaceStandardBloomChange: boolean(payload["supportsInPlaceStandardBloomChange"]) == true,
             inPlaceVolumeSupport: (payload["inPlaceVolumeSupport"] as? String)
                 .flatMap(SceneVolumeInPlaceSupport.init(rawValue:)) ?? .none,
-            hasNoPotentialShadowLights: boolean(payload["hasNoPotentialShadowLights"]) == true)
+            hasNoPotentialShadowLights: boolean(payload["hasNoPotentialShadowLights"]) == true,
+            supportsInPlaceShadowTierChange: boolean(payload["supportsInPlaceShadowTierChange"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

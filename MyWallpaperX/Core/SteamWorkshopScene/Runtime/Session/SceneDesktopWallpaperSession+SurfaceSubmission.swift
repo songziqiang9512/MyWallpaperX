@@ -16,6 +16,7 @@ extension SceneDesktopWallpaperSession {
             let samples: Int?
             let didFailPreparation: Bool
             let shadow: SceneShadowUse?
+            let shadowTier: SceneShadowQuality?
             let volume: SceneVolumeUse?
             var textures: SceneTextureUseSample?
             let postProcessing: ScenePostProcessingUse?
@@ -38,14 +39,14 @@ extension SceneDesktopWallpaperSession {
 
         mutating func observe(
             _ samples: Int?, didFailPreparation: Bool = false, shadow: SceneShadowUse? = nil,
-            volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
+            shadowTier: SceneShadowQuality? = nil, volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
             postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil,
             localSamples: Int? = nil
         ) -> Observation? {
             guard samples != nil || shadow != nil || volume != nil || textures != nil
                     || postProcessing != nil || reflection != nil else { return nil }
             let use = Use(samples: samples, didFailPreparation: samples == 1 && didFailPreparation,
-                          shadow: shadow, volume: volume, textures: textures, postProcessing: postProcessing,
+                          shadow: shadow, shadowTier: shadowTier, volume: volume, textures: textures, postProcessing: postProcessing,
                           reflection: reflection, localSamples: localSamples)
             var comparison = use
             comparison.textures = textures ?? completed?.textures
@@ -93,7 +94,7 @@ extension SceneDesktopWallpaperSession {
             return .init(displayID: displayID, samples: use?.samples, fallback: fallback,
                          shadow: use?.shadow, volume: use?.volume, textures: use?.textures?.bindings,
                          postProcessing: use?.postProcessing, reflection: use?.reflection,
-                         localSamples: use?.localSamples)
+                         localSamples: use?.localSamples, shadowTier: use?.shadowTier)
         }
     }
 
@@ -122,10 +123,15 @@ extension SceneDesktopWallpaperSession {
 #endif
         let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
         let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed
+        let shadowTier = sceneShadowQuality
         let volumeLightingEnabled = sceneVolumeLighting.isEnabled
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
+            if surface.waitsForShadowQueue {
+                frameOutcomes.append(.deferred(reasonCode: "previous-shadow-tier"))
+                continue
+            }
 #if DEBUG
             let simulationFrameIndex = surface.simulationFrame?.timing.frameIndex ?? 0
             let mainFrameStart = ProcessInfo.processInfo.systemUptime
@@ -145,7 +151,7 @@ extension SceneDesktopWallpaperSession {
             } ?? outputBloom
             let frameOutcome = surface.metalView.renderFrame(
                 simulationFrame: surface.simulationFrame, bloom: bloom,
-                volumeLightingEnabled: volumeLightingEnabled,
+                shadowTier: shadowTier, volumeLightingEnabled: volumeLightingEnabled,
                 sceneReflectionEnabled: sceneReflectionEnabled,
                 onReflectionSnapshotPublished: surface.onReflectionSnapshotPublished,
                 dynamicTextSnapshot: dynamicTextSnapshot,
@@ -219,7 +225,7 @@ extension SceneDesktopWallpaperSession {
                 }
 #endif
                 observeSurfaceCompletion(
-                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame
+                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame, shadowTier: shadowTier
                 )
             }
             let submitted = SceneMetalRenderer.submitPreparedFrame(
@@ -293,7 +299,7 @@ extension SceneDesktopWallpaperSession {
     private func observeSurfaceCompletion(
         _ candidate: SceneMetalRenderer.PreparedFrame,
         surface: Surface, displayID: CGDirectDisplayID,
-        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool
+        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool, shadowTier: SceneShadowQuality
     ) {
         let bloomRetirement = presentsFrame && candidate.renderUse?.postProcessing?.bloom == .disabled
             ? surface.metalView.renderer.bloomPostProcess?.pendingStandardTargetRetirement : nil
@@ -303,7 +309,8 @@ extension SceneDesktopWallpaperSession {
                 textures?.propertyRevision = surface.simulationFrame?.propertyRevision
                 return surface.qualityStatus.observe(use.rasterSampleCount,
                     didFailPreparation: use.didFailMultisamplePreparation,
-                    shadow: use.shadow.map { shadowsDisabled ? .disabled : $0 },
+                    shadow: use.shadow.map { shadowTier == .disabled ? .disabled : $0 },
+                    shadowTier: use.shadow.map { _ in shadowTier },
                     volume: use.volume, textures: textures,
                     postProcessing: use.postProcessing, reflection: use.reflection,
                     localSamples: use.terminalRasterSampleCount)

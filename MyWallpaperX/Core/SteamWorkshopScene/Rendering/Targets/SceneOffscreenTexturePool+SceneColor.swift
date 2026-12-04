@@ -18,17 +18,9 @@ extension SceneOffscreenTexturePool {
     var sceneColorResetEpoch: UUID { allocationCache.locked { allocationCache.resetEpoch } }
 
     func retireReflectionSnapshots() {
-        allocationCache.locked {
-            let keys = allocationCache.residents.keys.filter {
-                if case .current(.sceneColor(_, _, _, .snapshot)) = $0 { return true }
-                return false
-            }
-            for key in keys {
-                if let entry = allocationCache.residents.removeValue(forKey: key), entry.isPinned {
-                    allocationCache.residents[.retired(entry.allocation.generation)] = entry
-                }
-            }
-            if !keys.isEmpty { allocationCache.revision = UUID() }
+        allocationCache.retireCurrent {
+            if case .sceneColor(_, _, _, .snapshot) = $0 { return true }
+            return false
         }
     }
 

@@ -108,9 +108,8 @@ extension SceneMetalRenderer {
         spotLightRuntime?.plansByLayerID.isEmpty == false
     }
 
-    var preparedSpotlightMayLeaveColorHistory: Bool {
-        guard hasPreparedSpotlight else { return false }
-        return imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory == true
+    var mayKeepRenderedColorHistory: Bool {
+        imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory == true
             || renderDescriptor.layers.contains {
                 $0.utilityLayer?.kind == .composition && supportsPreviousNamedUtilityOutput($0)
             }

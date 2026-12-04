@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "87208ae97883559cf42192b0e0807847ec5bf2692f8a16912aa77989a333e958",
+        "sourceSHA256": "5bef10bb0439de105d28fa0ab76c9b96742290fb898a9672eb0eb49fb51ec97e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
-        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
+        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "427088f6bdf6375499c3ddd1141755fbc881bce37d4f95934a517480ab0a2bd2",
+        "sourceSHA256": "36c7e3fe638ebb660247adb36b7aade5d78e367a2f7397321f8ab19d926522f0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
-        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
+        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "71d3ae0da1f2d78b5f5114ce962efdaf2c0f55f898cabf5c6c233348e14805ae",
+        "sourceSHA256": "d19d47d8b95702db9d8bb044573e2c3d5e90d908fe6615c9e42c86e3c3b381c6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
-        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
+        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "272ebbb6d9ae0ac81998a38d8a33994bc7311d7cd3c587d7b4cd1d0a8630ce90",
+        "sourceSHA256": "eb9caca9c80164581b44a553aa91e81646e3cc0cac9b917fdbedb4c3c05a304b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
-        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
+        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cce8313d895e3c0a6e15db5317e3c9ed16ebdfd7503a4c0874d461d4124a8cba",
+        "sourceSHA256": "576f76ea698a95d54b0a9f85446ce2eb8e5941d740271df244b2722df490f728",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核无潜在投影灯时的原位切档、两部原作实窗与定向影图邻例。",
-        "limitations": "M4 单内屏签名 Debug。潜在或未知投影仍沿冷准备，交互证据不度量稳态 GPU。"
+        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
       }
     },
     {

@@ -32,7 +32,7 @@ extension SceneMetalRenderer {
         mandatoryCapacity: () -> Bool = { true }
     ) {
         guard let pipeline = staticModelResources.pipeline,
-              let dimensionLimit = staticModelResources.directionalShadowDimensionLimit else { return }
+              let dimensionLimit = state.shadowDimensionLimit else { return }
         let includesDirectional = lights.contains { if case .directional = $0 { return true }; return false }
         let includesLocal = lights.contains { if case .directional = $0 { return false }; return true }
         var casters: [(draw: StaticModelDraw, frontFacing: MTLWinding, directional: Bool)] = []

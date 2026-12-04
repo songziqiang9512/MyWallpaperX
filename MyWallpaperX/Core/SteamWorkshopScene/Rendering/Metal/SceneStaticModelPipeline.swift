@@ -148,10 +148,11 @@ struct SceneStaticModelPipeline {
     private let disabledDepthState: MTLDepthStencilState
     private let writeOnlyDepthState: MTLDepthStencilState?
     private let samplerStates: SceneTextureSamplerStateSet
-    private let shadowState: MTLRenderPipelineState?
-    private let spotShadowState: MTLRenderPipelineState?
-    private let pointShadowState: MTLRenderPipelineState?
+    private let shadowState, spotShadowState, pointShadowState: MTLRenderPipelineState?
     private let shadowDepthState: MTLDepthStencilState?
+    var supportsShadowTiers: Bool {
+        shadowDepthState != nil && shadowState != nil && spotShadowState != nil && pointShadowState != nil
+    }
 
     init?(
         device: MTLDevice,

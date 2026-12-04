@@ -523,7 +523,7 @@ class SceneMetalView: NSView {
         report.append(
             "prepared static model layers: \(renderer.staticModelResources.preparedLayerIDs)"
         )
-        report.append("prepared model shadow limit: \(renderer.staticModelResources.directionalShadowDimensionLimit ?? 0)")
+        report.append("prepared model shadows: \(renderer.staticModelResources.preparesShadows)")
 #endif
 
 #if DEBUG
@@ -693,7 +693,7 @@ class SceneMetalView: NSView {
     func renderFrame(
         simulationFrame: SimulationFrame?,
         bloom: SceneBloomConfiguration,
-        volumeLightingEnabled: Bool = true,
+        shadowTier: SceneShadowQuality, volumeLightingEnabled: Bool = true,
         sceneReflectionEnabled: Bool? = nil,
         onReflectionSnapshotPublished: (() -> Void)? = nil,
         dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot? = nil,
@@ -859,7 +859,7 @@ performanceTelemetry?.recordPreparation(
             particlePipeline: particlePipeline,
             offscreenTexturePool: offscreenTexturePool,
             frameContext: frameContext, bloom: bloom,
-            volumeLightingEnabled: volumeLightingEnabled,
+            shadowDimensionLimit: shadowTier.directionalDimensionLimit, volumeLightingEnabled: volumeLightingEnabled,
             sceneReflectionEnabled: sceneReflectionEnabled,
             onReflectionSnapshotPublished: onReflectionSnapshotPublished,
             cameraFrame: cameraFrame,

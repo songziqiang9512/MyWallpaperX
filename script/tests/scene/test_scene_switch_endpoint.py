@@ -221,10 +221,18 @@ HARNESS = r'''
         otherColdField.textures = .performance
         precondition(!available.satisfies(otherColdField))
 
+        let tiers = SceneRenderPreparation(quality: enabled, supportsInPlaceReflectionChange: false,
+            supportsInPlaceShadowTierChange: true)
+        SceneDaemonProtocol.writeRenderPreparation(tiers, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == tiers)
+        precondition([.low, .medium, .high, .adaptive].allSatisfy(tiers.satisfiesShadows))
+        precondition(!tiers.satisfies(disabled) && !tiers.satisfies(otherColdField))
         for unsupported in [nil, false, NSNumber(value: 1), "true", NSNull()] as [Any?] {
+            payload["supportsInPlaceShadowTierChange"] = unsupported
             payload["hasNoPotentialShadowLights"] = unsupported
             let decoded = SceneDaemonProtocol.renderPreparation(payload)
-            precondition(decoded?.satisfiesShadows(.high) == true && decoded?.satisfiesShadows(.disabled) == false)
+            precondition(decoded?.satisfiesShadows(.high) == true
+                && decoded?.satisfiesShadows(.disabled) == false && decoded?.satisfiesShadows(.low) == false)
         }
     }
 
@@ -651,12 +659,25 @@ final class MetalView {
     struct UnusedBloom { func setStandardTargetsRetiring(_ retiring: Bool) { preconditionFailure("no Bloom was prepared") } }
     var renderer: MetalView { self }
     let bloomPostProcess: UnusedBloom? = nil
+    struct UnusedShadowPool {
+        func retireOversizedModelShadows(faceLimit: Int) { preconditionFailure("no shadow edit was requested") }
+    }
+    let offscreenTexturePool = UnusedShadowPool()
+    struct UnusedQueue {
+        struct Barrier {
+            func addCompletedHandler(_ callback: (Bool) -> Void) {}
+            func commit() {}
+        }
+        func makeCommandBuffer() -> Barrier? { preconditionFailure("no shadow edit was requested") }
+    }
+    let commandQueue = UnusedQueue()
     var retired = 0
     func retireReflectionSnapshots() { retired += 1 }
     func setDisplayHDRRequested(_ requested: Bool) -> Bool { preconditionFailure("no HDR edit was requested") }
 }
 final class Surface {
     let metalView = MetalView()
+    var waitsForShadowQueue = false
     var pendingPausedFrame: Int?
     var onReflectionSnapshotPublished: (() -> Void)?
     var simulationFrame: Int? = 1
@@ -667,6 +688,8 @@ final class Surface {
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
     let supportsInPlaceReflectionChange = true
     let supportsInPlaceStandardBloomChange = false
+    let supportsInPlaceShadowTierChange = false
+    var sceneShadowQuality: SceneShadowQuality = .adaptive
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
     var sceneReflectionEnabled = true

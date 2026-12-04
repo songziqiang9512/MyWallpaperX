@@ -106,6 +106,7 @@ extension SceneMetalRenderer {
         var imageMaterialStates: [Int: SceneMaterialRenderState] = [:]
         var unavailableImageMaterialLayerIDs: Set<Int> = []
         var sceneDepthFailureReason: String?
+        let shadowDimensionLimit: Int?
         var shadows: [SceneStaticModelShadow] = []
         var shadowLights: [SceneLightSnapshot.ShadowLight] = []
         var hadEligibleShadowReceiver = false
@@ -114,9 +115,10 @@ extension SceneMetalRenderer {
 
         let observesTextureUse: Bool
 
-        init(commandBuffer: MTLCommandBuffer, volumeOcclusion: VolumeOcclusion = .inactive,
+        init(commandBuffer: MTLCommandBuffer, shadowDimensionLimit: Int? = nil, volumeOcclusion: VolumeOcclusion = .inactive,
              observesTextureUse: Bool = false) {
             self.commandBuffer = commandBuffer
+            self.shadowDimensionLimit = shadowDimensionLimit
             self.volumeOcclusion = volumeOcclusion
             self.observesTextureUse = observesTextureUse
         }

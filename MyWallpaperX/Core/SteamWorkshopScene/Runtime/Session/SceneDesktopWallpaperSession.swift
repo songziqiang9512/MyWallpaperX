@@ -35,6 +35,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame?
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var waitsForShadowQueue = false
         var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
@@ -152,7 +153,8 @@ final class SceneDesktopWallpaperSession {
     let preparedVolumeLighting: SceneVolumeLightingQuality
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
-    let shadowsDisabled: Bool
+    private(set) var sceneShadowQuality: SceneShadowQuality
+    private(set) var supportsInPlaceShadowTierChange = false
     var hasNoPotentialShadowLights: Bool {
         surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowLights }
     }
@@ -191,7 +193,17 @@ final class SceneDesktopWallpaperSession {
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
-        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection
+        let changesShadowTier = supportsInPlaceShadowTierChange && quality.shadows.isEnabled
+            && quality.shadows != sceneShadowQuality
+        let reducedShadowLimit: Int?
+        if changesShadowTier {
+            let previousLimit = sceneShadowQuality.directionalDimensionLimit
+            sceneShadowQuality = quality.shadows
+            reducedShadowLimit = sceneShadowQuality.directionalDimensionLimit.flatMap { limit in
+                previousLimit.map { limit < $0 } == true ? limit : nil
+            }
+        } else { reducedShadowLimit = nil }
+        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier
         guard changesRenderedEffects || changesDisplayHDR else { return }
 
         if changesBloom || changesDisplayHDR { scenePostProcessing = postProcessing }
@@ -200,6 +212,22 @@ final class SceneDesktopWallpaperSession {
         let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
         var redraw = false
         for (displayID, surface) in surfaces {
+            if let reducedShadowLimit {
+                surface.metalView.offscreenTexturePool.retireOversizedModelShadows(faceLimit: reducedShadowLimit)
+            }
+            if changesShadowTier && canRedrawEffects && !surface.waitsForShadowQueue,
+               let barrier = surface.metalView.renderer.commandQueue.makeCommandBuffer() {
+                // Prior drawable submissions can still pin the outgoing maps.
+                surface.waitsForShadowQueue = true
+                barrier.addCompletedHandler { [weak self, weak surface] _ in
+                    DispatchQueue.main.async {
+                        guard let self, let surface, self.surfaces[displayID] === surface else { return }
+                        surface.waitsForShadowQueue = false
+                        if self.sceneClock.isPaused, self.isVisible, self.isOutputActive { self.startFrameDriver() }
+                    }
+                }
+                barrier.commit()
+            }
             if changesBloom {
                 surface.metalView.renderer.bloomPostProcess?.setStandardTargetsRetiring(postProcessing == .disabled)
             }
@@ -221,11 +249,11 @@ final class SceneDesktopWallpaperSession {
             }
             if changesDisplayHDR, surface.metalView.setDisplayHDRRequested(postProcessing.requestsDisplayHDR),
                invalidatePausedDisplayOutput(for: surface) {
-                redraw = true
+                redraw = redraw || !surface.waitsForShadowQueue
             } else if changesRenderedEffects, surface.simulationFrame != nil {
                 // Pausing may stop the timer before it submits these modes.
                 surface.didSubmitSimulationFrame = false
-                if canRedrawEffects { redraw = true }
+                if canRedrawEffects && !surface.waitsForShadowQueue { redraw = true }
             }
         }
         if redraw { startFrameDriver() }
@@ -289,7 +317,8 @@ final class SceneDesktopWallpaperSession {
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget,
          surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode,
-         shadowsDisabled: Bool = false, preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
+         sceneShadowQuality: SceneShadowQuality = .adaptive,
+         preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false,
          userShortcutOpener: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
@@ -299,7 +328,7 @@ final class SceneDesktopWallpaperSession {
         self.scenePostProcessing = scenePostProcessing
         self.preparedVolumeLighting = preparedVolumeLighting
         self.sceneVolumeLighting = preparedVolumeLighting
-        self.shadowsDisabled = shadowsDisabled
+        self.sceneShadowQuality = sceneShadowQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
@@ -373,9 +402,13 @@ final class SceneDesktopWallpaperSession {
                 surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
                     && surface.metalView.renderer.bloomPostProcess != nil
             }
+        let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
+        supportsInPlaceShadowTierChange = descriptor.camera.clearEnabled && sceneShadowQuality.isEnabled
+            && context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true
+            && !context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment)
+            && renderers.allSatisfy { !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }
         // Scene reflection can sample the previous frame's volume.
         if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
-            let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
             let volumeSupport: SceneVolumeInPlaceSupport
             let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
             if renderers.allSatisfy({ $0.preparedCanvasVolumePointCount == pointCount }) {
@@ -388,7 +421,7 @@ final class SceneDesktopWallpaperSession {
                 volumeSupport = .none
             }
             if volumeSupport != .none, renderers.allSatisfy({
-                !$0.hasPreparedReflectionConsumers && !$0.preparedSpotlightMayLeaveColorHistory
+                !$0.hasPreparedReflectionConsumers && !($0.hasPreparedSpotlight && $0.mayKeepRenderedColorHistory)
             }) {
                 inPlaceVolumeSupport = volumeSupport
             }

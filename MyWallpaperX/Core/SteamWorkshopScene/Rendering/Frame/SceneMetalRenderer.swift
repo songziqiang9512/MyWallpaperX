@@ -67,7 +67,7 @@ struct SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         bloom: SceneBloomConfiguration,
-        volumeLightingEnabled: Bool = true,
+        shadowDimensionLimit: Int?, volumeLightingEnabled: Bool = true,
         sceneReflectionEnabled: Bool? = nil,
         onReflectionSnapshotPublished: (() -> Void)? = nil,
         cameraFrame: SceneParticleCameraFrame,
@@ -182,6 +182,7 @@ struct SceneMetalRenderer {
             && frameLightSnapshot.point.contains { $0.volume != nil && $0.color != .zero }
         let modelFrame = StaticModelFrame(
             commandBuffer: commandBuffer,
+            shadowDimensionLimit: staticModelResources.preparesShadows ? shadowDimensionLimit : nil,
             volumeOcclusion: needsVolumeOcclusion ? (pointVolumePipeline == nil ? .witness : .replay) : .inactive,
             observesTextureUse: textureUseRevision != nil
         )

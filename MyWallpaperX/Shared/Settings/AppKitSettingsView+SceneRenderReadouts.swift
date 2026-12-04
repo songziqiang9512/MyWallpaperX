@@ -54,13 +54,19 @@ extension AppKitSettingsContainerView {
                                   waiting: waiting, previous: previousTextures, hidden: hidden)
         let shadowWithoutLights: SceneShadowUse? = preparation?.hasNoPotentialShadowLights == true
             ? (requested.shadows == .disabled ? .disabled : .noReceiver) : nil
-        let shadowDetails = displays.map { display in
-            display.shadow.map { shadowUseDescription(shadowWithoutLights ?? $0) } ?? waiting
+        let shadowReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let use = display.shadow else { return (waiting, false) }
+            let completedTier = display.shadowTier ?? prepared?.shadows
+            return (shadowUseDescription(shadowWithoutLights ?? use),
+                    shadowWithoutLights == nil && completedTier.map { $0 != requested.shadows } == true)
         }
-        let previousShadow = preparation?.satisfiesShadows(requested.shadows) == false
-            && displays.contains { $0.shadow != nil }
+        let allShadowPrevious = !shadowReadouts.isEmpty && shadowReadouts.allSatisfy(\.previous)
+        let shadowDetails = shadowReadouts.map { readout in
+            readout.previous && !allShadowPrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
         refreshSceneEffectReadout(sceneShadowUseLabel, details: shadowDetails, names: names,
-                                  waiting: waiting, previous: previousShadow, hidden: hidden)
+                                  waiting: waiting, previous: allShadowPrevious, hidden: hidden)
         let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false
         let requestsDisabledVolume = requested.volumeLighting == .disabled
         let volumeReadouts = displays.map { display -> (detail: String, previous: Bool) in

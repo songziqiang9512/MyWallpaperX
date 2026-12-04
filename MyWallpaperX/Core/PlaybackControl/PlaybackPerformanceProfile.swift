@@ -61,6 +61,18 @@ nonisolated enum SceneShadowQuality: String, Sendable {
     case medium
     case high
     case adaptive = "ultra"
+
+    var isEnabled: Bool { self != .disabled }
+
+    var directionalDimensionLimit: Int? {
+        switch self {
+        case .disabled: nil
+        case .low: 512
+        case .medium: 1024
+        case .high: 2048
+        case .adaptive: 4096
+        }
+    }
 }
 
 nonisolated enum SceneShadowUse: Hashable, Sendable {
@@ -211,15 +223,18 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let supportsInPlaceStandardBloomChange: Bool
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
     let hasNoPotentialShadowLights: Bool
+    let supportsInPlaceShadowTierChange: Bool
 
     init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
          supportsInPlaceStandardBloomChange: Bool = false,
-         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false) {
+         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false,
+         supportsInPlaceShadowTierChange: Bool = false) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
         self.inPlaceVolumeSupport = inPlaceVolumeSupport
         self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
+        self.supportsInPlaceShadowTierChange = supportsInPlaceShadowTierChange
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
@@ -234,6 +249,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
 
     func satisfiesShadows(_ requested: SceneShadowQuality) -> Bool {
         hasNoPotentialShadowLights || quality.shadows == requested
+            || (supportsInPlaceShadowTierChange && quality.shadows.isEnabled && requested.isEnabled)
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {

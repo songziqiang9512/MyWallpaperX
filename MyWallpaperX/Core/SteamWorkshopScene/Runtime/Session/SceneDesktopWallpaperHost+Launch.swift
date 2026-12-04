@@ -3,18 +3,6 @@ import Foundation
 import QuartzCore
 import Metal
 
-private nonisolated extension SceneShadowQuality {
-    var directionalDimensionLimit: Int? {
-        switch self {
-        case .disabled: nil
-        case .low: 512
-        case .medium: 1024
-        case .high: 2048
-        case .adaptive: 4096
-        }
-    }
-}
-
 extension SceneDesktopWallpaperHost {
     struct PreparedLaunch {
         let model: SceneRuntimeModel
@@ -284,7 +272,7 @@ extension SceneDesktopWallpaperHost {
         let deviceSampleCount = requestedSampleCount > 1 && device.supportsFamily(.apple7) && device.supportsTextureSampleCount(requestedSampleCount) ? requestedSampleCount : 1
         let deviceResourcesPreparation = ScenePreparedDeviceResourcesTask(
             descriptor: runtimeInput.renderDescriptor,
-            directionalShadowDimensionLimit: sceneRenderQuality.shadows.directionalDimensionLimit,
+            shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             pointVolumeQuality: sceneRenderQuality.volumeLighting,
             modelReflectionsEnabled: sceneRenderQuality.reflections == .enabled,
             rasterSampleCount: deviceSampleCount,
@@ -530,7 +518,7 @@ extension SceneDesktopWallpaperHost {
             )
         let modelMaterialPlan = try ScenePreparedStaticModelResources.compileMaterialPlan(
             descriptor: runtimeInput.renderDescriptor, resourceView: model.resourceView,
-            shadowsEnabled: sceneRenderQuality.shadows.directionalDimensionLimit != nil,
+            shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             cancellationCheck: { try cancellation?.check() })
         let lightingDemands = Set(baseMaterialProviderBindings.lightingProfileByLayerID.values
             .flatMap { [$0.normalAsset, $0.mapAsset].compactMap { $0 } })

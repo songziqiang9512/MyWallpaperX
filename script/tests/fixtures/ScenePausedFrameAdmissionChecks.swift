@@ -35,7 +35,7 @@ final class ReflectionHistoryTransport {
 }
 
 extension SceneMetalView {
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, volumeLightingEnabled: Bool,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, shadowTier: SceneShadowQuality, volumeLightingEnabled: Bool,
                      sceneReflectionEnabled: Bool, onReflectionSnapshotPublished: (() -> Void)?,
                      dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
@@ -367,6 +367,52 @@ extension Harness {
         let retry = status.observe(1, textures: noBinding)!
         precondition(status.complete(retry, succeeded: true) && status.completed?.textures == noBinding)
 
+        // Point/spot High and Ultra share map sizes. Tier identity still
+        // advances only when its own frame successfully completes.
+        let spot: SceneShadowUse = .active([.init(family: .spot, face: 1024)])
+        let medium = status.observe(1, shadow: spot, shadowTier: .medium)!
+        let high = status.observe(1, shadow: spot, shadowTier: .high)!
+        precondition(status.complete(high, succeeded: true))
+        precondition(!status.complete(medium, succeeded: true))
+        precondition(status.completed?.shadowTier == .high)
+        let ultra = status.observe(1, shadow: spot, shadowTier: .adaptive)!
+        precondition(!status.complete(ultra, succeeded: false))
+        precondition(status.completed?.shadowTier == .high)
+
+        let (editingOwner, editingSurface, _) = fixture()
+        let editingView = editingSurface.metalView
+        editingOwner.onDisplayQualityChanged = {}
+        editingOwner.supportsInPlaceShadowTierChange = true
+        editingOwner.sceneShadowQuality = .high
+        editingView.renderQuality = (1, spot)
+        _ = editingOwner.renderSurfaces()
+        complete(editingView, 0, true)
+        // A second High command is still in flight even though its receipt is unchanged.
+        editingSurface.didSubmitSimulationFrame = false
+        _ = editingOwner.renderSurfaces()
+        precondition(editingView.draws == 2 && editingSurface.pendingPausedFrame != nil)
+        editingOwner.applySceneRenderQuality(.init(shadows: .low))
+        precondition(editingView.offscreenTexturePool.retiredFaceLimits == [512])
+        precondition(editingOwner.renderSurfaces() == .busy && editingView.draws == 2)
+        editingOwner.sceneClock.resume(hostTime: TransportTime.now)
+        _ = editingOwner.renderSurfaces()
+        precondition(editingView.draws == 2, "resume must not submit behind a barrier reused by the next paused edit")
+        editingOwner.sceneClock.pause(hostTime: TransportTime.now)
+        editingOwner.applySceneRenderQuality(.init(shadows: .medium))
+        editingOwner.applySceneRenderQuality(.init(shadows: .low))
+        precondition(editingView.commandQueue.barriers.count == 1)
+        complete(editingView, 1, true)
+        precondition(editingView.draws == 2)
+        editingView.renderQuality = (1, .active([.init(family: .spot, face: 512)]))
+        let frozen = editingOwner.sceneClock.snapshot()
+        editingView.commandQueue.barriers[0].complete(true)
+        DispatchQueue.main.drain()
+        precondition(editingView.draws == 3)
+        complete(editingView, 2, true)
+        precondition(editingSurface.qualityStatus.completed?.shadowTier == .low)
+        precondition(editingOwner.sceneClock.snapshot() == frozen)
+        stopped(editingOwner)
+
         let owner = SceneDesktopWallpaperSession()
         let surface = owner.attach()
         var changes = 0
@@ -416,7 +462,7 @@ extension Harness {
         complete(view, 5, true)
         precondition(changes == 3 && replacement.qualityStatus.completed == nil)
 
-        owner.shadowsDisabled = true
+        owner.sceneShadowQuality = .disabled
         replacement.metalView.renderQuality = (1, .noReceiver)
         _ = owner.renderSurfaces()
         complete(replacement.metalView, 0, true)

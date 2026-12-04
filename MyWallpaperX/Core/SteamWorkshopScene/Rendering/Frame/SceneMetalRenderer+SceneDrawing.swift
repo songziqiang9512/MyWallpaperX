@@ -443,7 +443,7 @@ extension SceneMetalRenderer {
 #if DEBUG
         let hubPrepassStart = ProcessInfo.processInfo.systemUptime
 #endif
-        let shadowLights = staticModelResources.directionalShadowDimensionLimit == nil ? [] : frameLightSnapshot.shadowLights
+        let shadowLights = modelFrame.shadowDimensionLimit == nil ? [] : frameLightSnapshot.shadowLights
         modelFrame.shadowLights = shadowLights
         if !staticModelResources.failedShadowReceiverLayerIDs.isDisjoint(with: frameVisibleLayerIDs),
            !frameLightSnapshot.shadowLights.isEmpty {

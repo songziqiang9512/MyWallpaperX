@@ -104,17 +104,17 @@ struct ScenePreparedStaticModelResources {
     struct MaterialPlan { let token: Int; static let empty = Self(token: 0) }
     let planToken: Int
     let states: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState]
-    let directionalShadowDimensionLimit: Int?
+    let shadowsEnabled: Bool
     let pointVolumeEnabled: Bool
     let modelReflectionsEnabled: Bool
-    static func prepare(descriptor: SceneRenderDescriptor, directionalShadowDimensionLimit: Int?,
+    static func prepare(descriptor: SceneRenderDescriptor, shadowsEnabled: Bool,
         pointVolumeEnabled: Bool, modelReflectionsEnabled: Bool, rasterSampleCount: Int, resourceView: SceneResourceView,
         device: MTLDevice, textureLoader: Loader,
         materialPlan: MaterialPlan, albedoStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState],
         preparedSources: inout [String: SceneMdlStaticModel.PreparedSource],
         cancellationCheck: () throws -> Void) throws -> Self {
         try cancellationCheck(); return .init(planToken: materialPlan.token, states: albedoStates,
-            directionalShadowDimensionLimit: directionalShadowDimensionLimit, pointVolumeEnabled: pointVolumeEnabled,
+            shadowsEnabled: shadowsEnabled, pointVolumeEnabled: pointVolumeEnabled,
             modelReflectionsEnabled: modelReflectionsEnabled)
     }
 }
@@ -132,7 +132,7 @@ enum Backend { static var rejectPipeline = false; static let entered = DispatchS
 HARNESS = r'''
 @main enum Harness {
     static func task() -> ScenePreparedDeviceResourcesTask {
-        .init(descriptor: .init(), directionalShadowDimensionLimit: 1024,
+        .init(descriptor: .init(), shadowsEnabled: true,
             pointVolumeQuality: .disabled, modelReflectionsEnabled: false,
             ordinaryColorMipLongEdge: 2048, automaticMipDensity: 0.5,
             resourceView: .init(), device: .init(), sceneGeneration: 1,
@@ -158,7 +158,7 @@ HARNESS = r'''
             && prepared.baseImages.automaticMipSourceCount == 4
             && prepared.baseImages.scalablePlannedColorLayerIDs == [17]
             && prepared.staticModels.planToken == 73 && prepared.staticModels.states == states
-            && prepared.staticModels.directionalShadowDimensionLimit == 1024
+            && prepared.staticModels.shadowsEnabled
             && !prepared.staticModels.pointVolumeEnabled && !prepared.staticModels.modelReflectionsEnabled
         let empty = task(); empty.start()
         _ = try empty.preparedImageGeometry(); _ = Backend.entered.wait(timeout: .now()+2)

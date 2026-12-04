@@ -325,6 +325,8 @@ struct ScenePointShadowProjection {
 }
 
 enum SceneStaticModelShadowProjection {
+    static let pointAtlasColumns = 3
+
     case directional(SceneDirectionalShadowProjection)
     case spot(SceneSpotShadowProjection)
     case point(ScenePointShadowProjection)
@@ -335,7 +337,7 @@ enum SceneStaticModelShadowProjection {
     }
 
     var atlasColumns: Int {
-        if case .point = self { return 3 }
+        if case .point = self { return Self.pointAtlasColumns }
         return 1
     }
 

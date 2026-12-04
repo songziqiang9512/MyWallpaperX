@@ -22,7 +22,7 @@ final class ScenePreparedDeviceResourcesTask {
 
     private let condition = NSCondition()
     private let descriptor: SceneRenderDescriptor
-    private let directionalShadowDimensionLimit: Int?
+    private let shadowsEnabled: Bool
     private let pointVolumeQuality: SceneVolumeLightingQuality
     private let modelReflectionsEnabled: Bool
     private let rasterSampleCount: Int
@@ -46,7 +46,7 @@ final class ScenePreparedDeviceResourcesTask {
 
     init(
         descriptor: SceneRenderDescriptor,
-        directionalShadowDimensionLimit: Int?,
+        shadowsEnabled: Bool,
         pointVolumeQuality: SceneVolumeLightingQuality,
         modelReflectionsEnabled: Bool,
         rasterSampleCount: Int = 1,
@@ -67,7 +67,7 @@ final class ScenePreparedDeviceResourcesTask {
         cancellationCheck: @escaping () throws -> Void
     ) {
         self.descriptor = descriptor
-        self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
+        self.shadowsEnabled = shadowsEnabled
         self.pointVolumeQuality = pointVolumeQuality
         self.modelReflectionsEnabled = modelReflectionsEnabled
         self.rasterSampleCount = rasterSampleCount
@@ -171,7 +171,7 @@ final class ScenePreparedDeviceResourcesTask {
                 let planning = resourcePlanningResult!
                 let staticModels = try ScenePreparedStaticModelResources.prepare(
                     descriptor: descriptor,
-                    directionalShadowDimensionLimit: directionalShadowDimensionLimit,
+                    shadowsEnabled: shadowsEnabled,
                     pointVolumeEnabled: pointVolumeQuality.isEnabled,
                     modelReflectionsEnabled: modelReflectionsEnabled,
                     rasterSampleCount: rasterSampleCount,

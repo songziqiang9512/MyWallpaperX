@@ -47,6 +47,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         var capturesMainTarget: Bool = false
         var formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler] = [:]
         var withoutEnvironment: WithoutEnvironment? = nil
+        var mayReadSceneEnvironment = false
     }
 
     enum Entry {
@@ -93,8 +94,6 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     }
 
     typealias SystemProviderDemand = SceneSystemProviderTextureIdentity
-
-
 
     private enum ResourceDemandAnalysis {
         case ready(
@@ -608,15 +607,16 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                             formatSeedSamplers: fallbackDemand.formatSeedSamplers)
                     }
                 }
-                let entry: Entry = if template.bindsImageLayerColor, case let .failure(failure) = demand.formats {
-                    .failure(failure)
+                let outcome: (entry: Entry, mayReadSceneEnvironment: Bool)
+                if template.bindsImageLayerColor, case let .failure(failure) = demand.formats {
+                    outcome = (.failure(failure), false)
                 } else {
-                    .template(template, textureFormatSlots: demand.formats)
+                    outcome = (.template(template, textureFormatSlots: demand.formats), demand.readsSceneEnvironment != false)
                 }
-                result[layer.id] = .init(key: key, entry: entry,
+                result[layer.id] = .init(key: key, entry: outcome.entry,
                     sharedModelPath: proof.map { normalized($0.modelPath) },
                     capturesMainTarget: capturesMainTarget, formatSeedSamplers: demand.formatSeedSamplers,
-                    withoutEnvironment: withoutEnvironment)
+                    withoutEnvironment: withoutEnvironment, mayReadSceneEnvironment: outcome.mayReadSceneEnvironment)
             }
         }
         return result

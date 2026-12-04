@@ -103,7 +103,7 @@ struct ScenePreparedStaticModelResources {
 
     let pipeline: SceneStaticModelPipeline?
     let requestsPointVolumeDepth: Bool
-    let directionalShadowDimensionLimit: Int?
+    let preparesShadows: Bool
     let hasNoPotentialShadowLights: Bool
     let failedShadowReceiverLayerIDs: Set<Int>
     private let entriesByLayerID: [Int: [Entry]]
@@ -112,13 +112,13 @@ struct ScenePreparedStaticModelResources {
     let reflectiveLayerIDs: Set<Int>
     let videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>]
 
-    private init(pipeline: SceneStaticModelPipeline?, directionalShadowDimensionLimit: Int?, entriesByLayerID: [Int: [Entry]],
+    private init(pipeline: SceneStaticModelPipeline?, preparesShadows: Bool, entriesByLayerID: [Int: [Entry]],
                  requestsPointVolumeDepth: Bool = false, hasNoPotentialShadowLights: Bool = false,
                  animationsByLayerID: [Int: Animation] = [:], reflectiveLayerIDs: Set<Int> = [],
                  videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>] = [:],
                  failedShadowReceiverLayerIDs: Set<Int> = []) {
         self.pipeline = pipeline
-        self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
+        self.preparesShadows = preparesShadows
         self.requestsPointVolumeDepth = requestsPointVolumeDepth
         self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
         self.failedShadowReceiverLayerIDs = failedShadowReceiverLayerIDs
@@ -134,7 +134,7 @@ struct ScenePreparedStaticModelResources {
 
     static let empty = ScenePreparedStaticModelResources(
         pipeline: nil,
-        directionalShadowDimensionLimit: nil,
+        preparesShadows: false,
         entriesByLayerID: [:]
     )
 
@@ -234,7 +234,7 @@ struct ScenePreparedStaticModelResources {
 
     static func prepare(
         descriptor: SceneRenderDescriptor,
-        directionalShadowDimensionLimit: Int? = 4096,
+        shadowsEnabled: Bool = true,
         pointVolumeEnabled: Bool = true,
         modelReflectionsEnabled: Bool = true,
         rasterSampleCount: Int = 1,
@@ -403,7 +403,7 @@ struct ScenePreparedStaticModelResources {
                 }
                 return reflects ? id : nil
             }) : []
-            let shadowDimensionLimit = materialPlan.hasPotentialShadowLights ? directionalShadowDimensionLimit : nil
+            let preparesShadows = materialPlan.hasPotentialShadowLights && shadowsEnabled
             let requestsPointVolumeDepth = pointVolumeEnabled && descriptor.camera.clearEnabled
                 && descriptor.layers.contains { $0.pointLight?.volumeContribution() != nil }
             guard let pipeline = SceneStaticModelPipeline(
@@ -411,18 +411,18 @@ struct ScenePreparedStaticModelResources {
                 preparesReflection: preparesReflection,
                 preparesAdditive: entries.values.contains { $0.contains { $0.materialBlending == .additive } },
                 preparesAdditiveReflection: preparesAdditiveReflection,
-                preparesCameraDepth: requestsPointVolumeDepth, preparesShadows: shadowDimensionLimit != nil,
+                preparesCameraDepth: requestsPointVolumeDepth, preparesShadows: preparesShadows,
                 rasterSampleCount: rasterSampleCount) else {
-                guard shadowDimensionLimit != nil else { return .empty }
+                guard preparesShadows else { return .empty }
                 let failedReceivers = Set(entries.compactMap { layerID, parts in
                     parts.contains { $0.material.receivesLighting && $0.material.legacyLighting == nil } ? layerID : nil
                 })
-                return .init(pipeline: nil, directionalShadowDimensionLimit: nil, entriesByLayerID: [:],
+                return .init(pipeline: nil, preparesShadows: false, entriesByLayerID: [:],
                     failedShadowReceiverLayerIDs: failedReceivers)
             }
             return ScenePreparedStaticModelResources(
                 pipeline: pipeline,
-                directionalShadowDimensionLimit: shadowDimensionLimit,
+                preparesShadows: preparesShadows,
                 entriesByLayerID: entries,
                 requestsPointVolumeDepth: requestsPointVolumeDepth,
                 hasNoPotentialShadowLights: !materialPlan.hasPotentialShadowLights,

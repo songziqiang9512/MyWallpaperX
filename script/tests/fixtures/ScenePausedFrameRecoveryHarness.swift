@@ -153,6 +153,16 @@ final class SceneMetalView {
     }
     let submissions = AdmissionTransport()
     var renderer: SceneMetalView { self }
+    let commandQueue = ShadowQueueTransport()
+
+    final class ShadowQueueTransport {
+        var barriers: [MTLCommandBuffer] = []
+        func makeCommandBuffer() -> MTLCommandBuffer? {
+            let buffer = MTLCommandBuffer()
+            barriers.append(buffer)
+            return buffer
+        }
+    }
     var bloomPostProcess: BloomAttachmentTransport?
     var imageCompositor: SceneMetalView { self }
     var resolvedMaterialRuntime: SceneMetalView? { self }
@@ -198,6 +208,12 @@ final class SceneMetalView {
     var drawnMediaGenerations: [UInt64] = []
     var qualityInputs: [RenderQualityInput] = []
     let reflection = ReflectionHistoryTransport()
+    let offscreenTexturePool = ShadowResidencyTransport()
+
+    final class ShadowResidencyTransport {
+        var retiredFaceLimits: [Int] = []
+        func retireOversizedModelShadows(faceLimit: Int) { retiredFaceLimits.append(faceLimit) }
+    }
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
@@ -226,6 +242,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame? = .init()
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var waitsForShadowQueue = false
         var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
@@ -268,7 +285,8 @@ final class SceneDesktopWallpaperSession {
     var pendingParticleFrameInterval: TimeInterval = 0
     var pausedFrameRetryDeadline: CFTimeInterval?
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?
-    var shadowsDisabled = false
+    var sceneShadowQuality: SceneShadowQuality = .adaptive
+    var supportsInPlaceShadowTierChange = false
     var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var onDisplayQualityChanged: (() -> Void)?
     var videoTextureSourceRegistry: VideoProviders?

@@ -74,6 +74,7 @@ final class SceneDesktopWallpaperSession {
     let supportsInPlaceStandardBloomChange = false
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let hasNoPotentialShadowLights = false
+    let supportsInPlaceShadowTierChange = false
     var appliedReflection: SceneReflectionQuality?
     var appliedQualityRequests: [SceneRenderQuality] = []
     var screenTopology: [SceneScreenTopology] = []
@@ -95,7 +96,7 @@ final class SceneDesktopWallpaperSession {
     }
     func applyDisplayConfiguration(_ topology: [SceneScreenTopology]) { displayConfigurations += 1 }
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget, surfacePreparationQueue: DispatchQueue,
-         scenePostProcessing: ScenePostProcessingMode = .ultra, shadowsDisabled _: Bool = false,
+         scenePostProcessing: ScenePostProcessingMode = .ultra, sceneShadowQuality _: SceneShadowQuality = .adaptive,
          preparedVolumeLighting: SceneVolumeLightingQuality = .enabled, allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false) {
         self.scenePostProcessing = scenePostProcessing
