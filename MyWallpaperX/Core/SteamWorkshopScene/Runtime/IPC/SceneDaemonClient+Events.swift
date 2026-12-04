@@ -65,6 +65,7 @@ extension SceneDaemonClient {
             case "propertyUpdateResult": handlePropertyUpdateResult(payload)
             case "textureUpdateResult": handleTextureUpdateResult(payload)
             case "shortcutUpdateResult": handleShortcutUpdateResult(payload)
+            case "scriptStorageResetResult": handleScriptStorageResetResult(payload, generation: generation)
             case "systemMediaDemandChanged":
                 handleSystemMediaDemand(payload, generation: generation)
             case "systemMediaAcknowledged":
@@ -372,6 +373,10 @@ extension SceneDaemonClient {
             revokeAudioSpectrumDemand(generation: generation)
             revokeSystemMediaDemand(generation: generation)
             finishShutdownIfPossible()
+            let waitingToLoad = pendingIntent?.recordID.flatMap { scriptStorageResets[$0] }
+                .map { $0.transportGeneration != sessionGeneration } == true && pendingRequestID == nil
+            resumeScriptStorageResets(afterDisconnect: generation)
+            if waitingToLoad, endpointReady, pendingRequestID == nil { replayPendingIntent() }
             return
         }
         guard generation == sessionGeneration else { return }
@@ -413,6 +418,7 @@ extension SceneDaemonClient {
         failPendingFrameCaptures()
         finishPendingShortcutUpdates(.failed("Scene daemon disconnected"))
         finishPendingTextureUpdates(.failed("Scene daemon disconnected"))
+        resumeScriptStorageResets(afterDisconnect: generation)
         revokeAudioSpectrumDemand(generation: generation)
         revokeSystemMediaDemand(generation: generation)
     }

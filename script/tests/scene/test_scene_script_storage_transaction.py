@@ -70,8 +70,130 @@ import CryptoKit
             userPropertyDefinitions: [], timelineTargets: [], scalarExcludedTargets: [], stringExcludedTargets: [],
             admittedVectorPassTargets: [], generation: 1, storageSession: storage)
     }
+    static func checkActivation(_ out: inout [String:Any]) throws {
+        let active = session("activation")
+        try active.apply([mutation(.set,"seed","1"), mutation(.set,"deleted","7")])
+        let candidate = SceneScriptLocalStorageSession(recordID:"activation",
+            rootDirectory:URL(fileURLWithPath:CommandLine.arguments[1]), defersPersistence:true)
+        candidate.prepare()
+        _ = try value(candidate,"seed")
+        try candidate.apply([mutation(.set,"seed","2"), mutation(.delete,"deleted")])
+        try active.apply([mutation(.set,"peer","3")])
+        out["candidateBeforePromotion"] = try [value(candidate,"seed"), value(session("activation"),"seed")]
+        active.retirePersistence()
+        candidate.activatePersistence(replacing:active)
+        out["candidateMerged"] = try [value(candidate,"seed"),value(candidate,"peer"),value(candidate,"deleted")]
+        try active.apply([mutation(.set,"seed","99")])
+        out["retiredCannotPublish"] = try value(session("activation"),"seed")
+        let abandoned = SceneScriptLocalStorageSession(recordID:"activation",
+            rootDirectory:URL(fileURLWithPath:CommandLine.arguments[1]), defersPersistence:true)
+        abandoned.prepare()
+        try abandoned.apply([mutation(.set,"seed","88")])
+        out["abandonedCannotPublish"] = try value(session("activation"),"seed")
+    }
+
+    static func checkReset(_ out: inout [String:Any]) throws {
+        let storageRoot = URL(fileURLWithPath: CommandLine.arguments[1])
+        try FileManager.default.createDirectory(at: storageRoot, withIntermediateDirectories: true)
+        let resetID = "restore-default", resetURL = persistedURL(resetID, root: storageRoot)
+        let peerURL = persistedURL("restore-independent", root: storageRoot)
+        let resetBytes = Data(#"{"version":1,"global":{"old":"41"},"screens":{"one":{"old":"42"},"two":{"old":"43"}}}"#.utf8)
+        try resetBytes.write(to: resetURL)
+        try resetBytes.write(to: peerURL)
+        let outgoing = session(resetID)
+        try outgoing.apply([mutation(.set, "pending", "44")])
+        out["resetSeesPendingWriter"] = try value(session(resetID), "pending") == "44"
+        out["resetRemovesPublishedAndPendingState"] = try SceneScriptLocalStorageSession.reset(
+            recordID: resetID, owner: outgoing, rootDirectory: storageRoot)
+        out["resetUnlinksExactFile"] = !FileManager.default.fileExists(atPath: resetURL.path)
+        out["resetKeepsLiveMemory"] = try [value(outgoing, "old"), value(outgoing, "old", screen: "one"),
+            value(outgoing, "old", screen: "two"), value(outgoing, "pending")]
+        outgoing.retirePersistence()
+        outgoing.activatePersistence(replacing: nil)
+        try outgoing.apply([mutation(.set, "stale", "45")])
+        let replacement = SceneScriptLocalStorageSession(recordID: resetID, rootDirectory: storageRoot,
+            defersPersistence: true)
+        let resetPrograms = try programs(replacement, source: """
+            export function init(v) {
+                const clear = localStorage.get('old','global') === undefined;
+                localStorage.set('fromInit', clear ? 46 : 96, 'global');
+                return v;
+            }
+            export function update(v) { return v; }
+            """)
+        let beganResetFrame = replacement.beginFrameTransaction()
+        let resetResult = resetPrograms.vectorProgram.evaluate(inputs: [target(1): .vector3(0,0,0)],
+            effectivePropertyValues: [:], frame: frame)
+        resetPrograms.vectorProgram.finalizeLayerMutations(committing: true)
+        replacement.commitFrameTransaction()
+        let freshDefault = try value(replacement, "fromInit")
+        out["resetReplacementInitReadsEmptyAndWritesDefaults"] =
+            beganResetFrame && resetResult.failures.isEmpty && freshDefault == "46"
+        replacement.activatePersistence(replacing: outgoing)
+        out["resetOutgoingCannotMergeOldScopesOrPublish"] = try [value(replacement, "old"),
+            value(replacement, "old", screen: "one"), value(replacement, "old", screen: "two"),
+            value(replacement, "pending"), value(replacement, "stale"), value(replacement, "fromInit")]
+
+        let unchanged = session("restore-already-empty")
+        out["emptyResetIsNoop"] = try !SceneScriptLocalStorageSession.reset(
+            recordID: "restore-already-empty", owner: unchanged, rootDirectory: storageRoot)
+        try unchanged.apply([mutation(.set, "later", "47")])
+        out["emptyResetKeepsPublication"] = try value(session("restore-already-empty"), "later") == "47"
+
+        let frameOwner = session("restore-frame-only")
+        _ = frameOwner.beginFrameTransaction()
+        try write(frameOwner, 1, [mutation(.set, "frame", "48")])
+        out["resetChangesInMemoryOnlyFrame"] = try SceneScriptLocalStorageSession.reset(
+            recordID: "restore-frame-only", owner: frameOwner, rootDirectory: storageRoot)
+        frameOwner.commitFrameTransaction()
+        out["resetKeepsFrameLocalButPreventsLaterPublication"] = try [value(frameOwner, "frame"),
+            value(session("restore-frame-only"), "frame")]
+
+        let blockedID = "restore-unlink-failure", blockedURL = persistedURL(blockedID, root: storageRoot)
+        let blocked = session(blockedID)
+        try FileManager.default.createDirectory(at: blockedURL, withIntermediateDirectories: false)
+        let markerURL = blockedURL.appendingPathComponent("marker")
+        try resetBytes.write(to: markerURL)
+        try blocked.apply([mutation(.set, "pending", "49")])
+        do {
+            _ = try SceneScriptLocalStorageSession.reset(recordID: blockedID, owner: blocked, rootDirectory: storageRoot)
+            out["resetDirectoryFailsWithoutDeletingContents"] = false
+        } catch {
+            out["resetDirectoryFailsWithoutDeletingContents"] = try Data(contentsOf: markerURL) == resetBytes
+        }
+        out["failedResetRetainsItsPendingEnvelope"] = try value(session(blockedID), "pending") == "49"
+        try FileManager.default.removeItem(at: blockedURL)
+        try blocked.apply([mutation(.set, "later", "50")])
+        out["failedResetKeepsOwnerPublishing"] = try value(session(blockedID), "later") == "50"
+        do {
+            _ = try SceneScriptLocalStorageSession.reset(recordID: "restore-independent", owner: blocked, rootDirectory: storageRoot)
+            out["resetRejectsMismatchedOwner"] = false
+        } catch let error as SceneScriptScalarRuntimeFailure {
+            out["resetRejectsMismatchedOwner"] = error.code == "invalid-argument"
+        }
+        let coldURL = persistedURL("restore-cold", root: storageRoot)
+        try resetBytes.write(to: coldURL)
+        out["coldResetOnlyClearsThatRecord"] = try SceneScriptLocalStorageSession.reset(
+            recordID: "restore-cold", owner: nil, rootDirectory: storageRoot)
+            && !FileManager.default.fileExists(atPath: coldURL.path)
+            && Data(contentsOf: peerURL) == resetBytes
+            && !SceneScriptLocalStorageSession.reset(recordID: "restore-cold", owner: nil, rootDirectory: storageRoot)
+
+        Thread.sleep(forTimeInterval: 0.5)
+        let resetEnvelope = try JSONSerialization.jsonObject(with: Data(contentsOf: resetURL)) as? [String: Any]
+        out["resetPersistsOnlyNewInitAfterOldWriterDrains"] = resetEnvelope?["global"] as? [String: String] == ["fromInit": "46"]
+            && resetEnvelope?["screens"] as? [String: [String: String]] == [:]
+        out["resetNeverRewritesOtherRecord"] = try Data(contentsOf: peerURL) == resetBytes
+    }
+
     static func main() throws {
         var out: [String:Any] = [:]
+        if CommandLine.arguments.contains("--reset-only") {
+            try checkActivation(&out)
+            try checkReset(&out)
+            print(String(data: try JSONSerialization.data(withJSONObject: out, options: [.sortedKeys]), encoding: .utf8)!)
+            return
+        }
         let preparationRoot = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("preparation")
         try FileManager.default.createDirectory(at: preparationRoot, withIntermediateDirectories: true)
         let future = Data(#"{"version":2,"global":{"seed":"99"},"screens":{}}"#.utf8)
@@ -162,28 +284,11 @@ import CryptoKit
         out["beginAfterDiscardAccepted"] = duplicate.beginFrameTransaction()
         try write(duplicate, 1, [mutation(.set, "seed", "3")]); duplicate.commitFrameTransaction()
         out["nextTransactionCommits"] = try value(duplicate, "seed")
-        let active = session("activation")
-        try active.apply([mutation(.set,"seed","1"), mutation(.set,"deleted","7")])
-        let candidate = SceneScriptLocalStorageSession(recordID:"activation",
-            rootDirectory:URL(fileURLWithPath:CommandLine.arguments[1]), defersPersistence:true)
-        candidate.prepare()
-        _ = try value(candidate,"seed")
-        try candidate.apply([mutation(.set,"seed","2"), mutation(.delete,"deleted")])
-        try active.apply([mutation(.set,"peer","3")])
-        out["candidateBeforePromotion"] = try [value(candidate,"seed"), value(session("activation"),"seed")]
-        active.retirePersistence()
-        candidate.activatePersistence(replacing:active)
-        out["candidateMerged"] = try [value(candidate,"seed"),value(candidate,"peer"),value(candidate,"deleted")]
-        try active.apply([mutation(.set,"seed","99")])
-        out["retiredCannotPublish"] = try value(session("activation"),"seed")
-        let abandoned = SceneScriptLocalStorageSession(recordID:"activation",
-            rootDirectory:URL(fileURLWithPath:CommandLine.arguments[1]), defersPersistence:true)
-        abandoned.prepare()
-        try abandoned.apply([mutation(.set,"seed","88")])
-        out["abandonedCannotPublish"] = try value(session("activation"),"seed")
+        try checkActivation(&out)
         let isolated = session("isolated"), isolatedPeer = session("isolated-peer")
         try isolated.apply([mutation(.set,"only","7")])
         out["twoSessionsRemainIsolated"] = try [value(isolated,"only"),value(isolatedPeer,"only")]
+
         // Same-key overwrite/no-op must retain the later writer, even when
         // its operation initially left the merged candidate unchanged.
         let same = session("same"); _ = same.beginFrameTransaction()
@@ -354,17 +459,25 @@ import CryptoKit
 }
 '''
 
+def setUpModule():
+    global binary
+    directory = tempfile.TemporaryDirectory(prefix="mwx-storage-owner-test-")
+    unittest.addModuleCleanup(directory.cleanup)
+    binary = compile_vector_harness(Path(directory.name), HARNESS, "storage-owner", whole_module_optimization=True)
+
+
+def run_fixture(directory, *arguments):
+    store = binary.parent / directory
+    run = subprocess.run([str(binary), str(store), *arguments], capture_output=True, text=True)
+    if run.returncode:
+        raise AssertionError(run.stdout + run.stderr)
+    return json.loads(run.stdout.strip().splitlines()[-1])
+
+
 class StorageTransactionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.temp = tempfile.TemporaryDirectory(prefix="mwx-storage-owner-test-")
-        cls.addClassCleanup(cls.temp.cleanup)
-        root=Path(cls.temp.name)
-        binary=compile_vector_harness(root,HARNESS,"storage-owner", whole_module_optimization=True)
-        run=subprocess.run([str(binary),str(root/"store")],capture_output=True,text=True)
-        if run.returncode:
-            raise AssertionError(run.stdout + run.stderr)
-        cls.result=json.loads(run.stdout.strip().splitlines()[-1])
+        cls.result = run_fixture("store")
 
     def test_preparation_precedes_first_init_without_reopening_changed_storage(self):
         for key in ("candidateUsesSamePreparedSession", "firstCadenceBeginsFromPreparedMemory",
@@ -470,3 +583,27 @@ class StorageTransactionTests(unittest.TestCase):
         self.assertEqual(self.result["caughtBudgetValue"],77)
         self.assertTrue(self.result["caughtBudgetRejected"])
         self.assertEqual(self.result["caughtBudgetRejectionCount"],1)
+
+
+class StorageResetTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.result = run_fixture("reset-store", "--reset-only")
+
+    def test_reset_unlinks_only_its_record_and_retires_old_publication_and_handoff(self):
+        for key in ("resetSeesPendingWriter", "resetRemovesPublishedAndPendingState", "resetUnlinksExactFile",
+                    "resetReplacementInitReadsEmptyAndWritesDefaults", "resetPersistsOnlyNewInitAfterOldWriterDrains",
+                    "resetRejectsMismatchedOwner", "coldResetOnlyClearsThatRecord", "resetNeverRewritesOtherRecord"):
+            self.assertIs(self.result[key], True, (key, self.result))
+        self.assertEqual(self.result["resetKeepsLiveMemory"], ["41", "42", "43", "44"])
+        self.assertEqual(self.result["resetOutgoingCannotMergeOldScopesOrPublish"],
+                         ["missing", "missing", "missing", "missing", "missing", "46"])
+        self.assertEqual(self.result["candidateMerged"], ["2", "3", "missing"])
+        self.assertEqual(self.result["retiredCannotPublish"], "2")
+
+    def test_reset_noop_and_failure_keep_publication_and_memory_only_reset_retires_it(self):
+        for key in ("emptyResetIsNoop", "emptyResetKeepsPublication", "resetChangesInMemoryOnlyFrame",
+                    "resetDirectoryFailsWithoutDeletingContents", "failedResetRetainsItsPendingEnvelope",
+                    "failedResetKeepsOwnerPublishing"):
+            self.assertIs(self.result[key], True, key)
+        self.assertEqual(self.result["resetKeepsFrameLocalButPreventsLaterPublication"], ["48", "missing"])

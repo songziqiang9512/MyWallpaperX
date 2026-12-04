@@ -203,6 +203,12 @@ extension SceneDesktopWallpaperHost {
         if let previous = promotion.previous { retire(previous) }
     }
 
+    func resetScriptStorage(recordID: String) throws -> Bool {
+        let owner = [activeSession, unconfirmedPromotion?.previous].compactMap { $0 }
+            .first { $0.activeRecordID == recordID }?.launchContext?.sceneScriptStorageSession
+        return try SceneScriptLocalStorageSession.reset(recordID: recordID, owner: owner)
+    }
+
     func retireOutput(requestID: UUID) -> Bool {
         if let previous = unconfirmedPromotion?.previous, previous.launchRequestID == requestID {
             unconfirmedPromotion?.previous = nil

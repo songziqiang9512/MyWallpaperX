@@ -23,6 +23,7 @@ nonisolated enum SceneDaemonCommand: Equatable, Sendable {
     )
     case setUserTextures(ScenePlaybackTextureUpdate)
     case setUserShortcuts(ScenePlaybackShortcutUpdate, requestID: UUID)
+    case resetScriptStorage(recordID: String, operationID: UUID)
     case cancelLaunch(recordID: String)
     case commitCandidate(requestID: UUID)
     case finalizeCandidate(requestID: UUID)
@@ -349,6 +350,12 @@ nonisolated enum SceneDaemonProtocol {
             }
             return .success(.setUserShortcuts(.init(
                 configuration: configuration, recordID: recordID), requestID: requestID))
+        case "resetScriptStorage":
+            guard let recordID = payload["recordID"] as? String, !recordID.isEmpty,
+                  let rawID = payload["operationID"] as? String, let operationID = UUID(uuidString: rawID) else {
+                return .failure(.invalidPayload(action))
+            }
+            return .success(.resetScriptStorage(recordID: recordID, operationID: operationID))
         case "setUserTextures":
             guard let values = propertyValues(payload["values"]),
                   let references = textureReferences(payload["references"]),

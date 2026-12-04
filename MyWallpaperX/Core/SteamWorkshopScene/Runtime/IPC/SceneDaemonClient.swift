@@ -85,9 +85,18 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     /// 自截帧请求的在途回调（requestID → 主线程回调）。daemon 停止/重启
     /// 时统一以 nil 结清，避免同步系统壁纸的等待方悬挂。
     var pendingFrameCaptureCompletions: [String: (URL?) -> Void] = [:]
+    var scriptStorageResets: [String: ScriptStorageReset] = [:]
 
     var activeIntent: ScenePlaybackLoadRequest?
-    var pendingIntent: ScenePlaybackLoadRequest?
+    var pendingIntent: ScenePlaybackLoadRequest? {
+        didSet {
+            if oldValue != nil, pendingIntent == nil, !scriptStorageResets.isEmpty {
+                RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                    MainActor.assumeIsolated { self?.advanceScriptStorageResets() }
+                }
+            }
+        }
+    }
     var switchPrepared: ((PlaybackSwitchTicket, PlaybackSwitchEndpoint) -> Void)?
     var switchVisible: ((PlaybackSwitchTicket, UUID) -> Void)?
     var switchFailed: ((PlaybackSwitchTicket, String) -> Void)?
@@ -717,9 +726,12 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     }
 
     func replayPendingIntent() {
+        advanceScriptStorageResets()
         guard !hasRequestRetirementControl, idleTransport == nil,
               DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses,
               let request = pendingIntent else { return }
+        if let recordID = request.recordID, let reset = scriptStorageResets[recordID],
+           reset.transportGeneration != sessionGeneration { return }
         let requestID = UUID()
         pendingRequestID = requestID
         let sourceObject: [String: Any]?

@@ -4,6 +4,9 @@ import Foundation
 // Only transport and unrelated notification storage are leaves. The test
 // compiles the real Client texture extension and real launch/event handlers.
 @MainActor final class SceneDaemonClient {
+    struct StorageReset { let transportGeneration: UInt64? }
+    let scriptStorageResets: [String: StorageReset] = [:]
+    func resumeScriptStorageResets(afterDisconnect generation: UInt64) {}
     // This legacy texture harness has no product callbacks. Native endpoints
     // and their exact ticket/receipt behavior execute in test_scene_switch_endpoint.
     typealias PlaybackSwitchTicket = Int

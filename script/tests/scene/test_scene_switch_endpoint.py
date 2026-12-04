@@ -61,6 +61,10 @@ extension Notification.Name {
     static let sceneWallpaperFirstFrameDidPresent=Notification.Name("frame")
 }
 @MainActor final class SceneDaemonClient {
+    struct StorageReset { let transportGeneration: UInt64? }
+    let scriptStorageResets: [String: StorageReset] = [:]
+    func resumeScriptStorageResets(afterDisconnect generation: UInt64) {}
+    func replayPendingIntent() {}
     struct Lifetime {let lifetime:PlaybackResourceLifetime;var source:ScenePlaybackSource?=nil}
     struct Facts {let transportGeneration:UInt64;let requestID:UUID;let recordID:String?;let reachability:Reachability}
     var activeIntent:ScenePlaybackLoadRequest?

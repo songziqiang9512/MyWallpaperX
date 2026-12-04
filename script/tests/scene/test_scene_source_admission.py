@@ -333,6 +333,10 @@ struct FrameBuffer {
 struct Admission {let generation:UInt64;func accepts(generation:UInt64)->Bool{self.generation == generation}}
 struct Execution {let presented:Bool}
 @MainActor final class SceneDaemonClient {
+    struct StorageReset { let transportGeneration: UInt64? }
+    let scriptStorageResets: [String: StorageReset] = [:]
+    func advanceScriptStorageResets() {}
+    func handleScriptStorageResetResult(_ payload: [String: Any], generation: UInt64) {}
     struct RetainedResourceLifetime {
         let rootURL:URL;let recordID:String?;let source:ScenePlaybackSource?;let lifetime:PlaybackResourceLifetime
     }

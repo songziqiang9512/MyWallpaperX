@@ -67,6 +67,21 @@ import Foundation
         if case .failure(.invalidPayload("setCanvasFit")) = decode([
             "v": 2, "cmd": "setCanvasFit", "fits": 1
         ]) { canvasFitNumericRejected = true } else { canvasFitNumericRejected = false }
+        let resetID = UUID()
+        let resetPayload: [String: Any] = [
+            "v": 2, "cmd": "resetScriptStorage", "recordID": "work-作品", "operationID": resetID.uuidString
+        ]
+        let storageResetPreservesRecordAndOperation =
+            decode(resetPayload) == .success(.resetScriptStorage(recordID: "work-作品", operationID: resetID))
+        let badResetFields: [(String, Any?)] = [
+            ("recordID", nil), ("recordID", ""), ("recordID", 123),
+            ("operationID", nil), ("operationID", "bad UUID"), ("operationID", 123)
+        ]
+        let malformedStorageResetRejected = badResetFields.allSatisfy { key, value in
+            var payload = resetPayload
+            payload[key] = value
+            return decode(payload) == .failure(.invalidPayload("resetScriptStorage"))
+        }
         let load = decode([
             "v": 2, "cmd": "loadScene", "rootURL": "/private/tmp/scene",
             "profile": 30, "recordID": "fixture",
@@ -771,6 +786,8 @@ import Foundation
             "preparedQualityRoundTrips": preparedQualityRoundTrips,
             "allPreparedQualityFieldsRequired": allPreparedQualityFieldsRequired,
             "malformedPreparedQualityRejected": malformedPreparedQualityRejected,
+            "storageResetPreservesRecordAndOperation": storageResetPreservesRecordAndOperation,
+            "malformedStorageResetRejected": malformedStorageResetRejected,
             "shortcutLoadValid": shortcutLoadValid,
             "shortcutUpdateValid": shortcutUpdateValid,
             "invalidShortcutConfigurationRejected": invalidShortcutConfigurationRejected,
@@ -895,6 +912,9 @@ class SceneDaemonProtocolTests(unittest.TestCase):
             opening = runtime.index("{", start)
             methods.append(runtime[start:opening] + function_body(runtime, marker))
         harness = template.replace("    // @PRODUCTION_METHODS@", "\n\n".join(methods))
+        reset_case_start = runtime.index("        case let .resetScriptStorage(")
+        reset_case_end = runtime.index("\n        case ", reset_case_start + 1)
+        harness = harness.replace("        // @PRODUCTION_STORAGE_RESET@", runtime[reset_case_start:reset_case_end])
         inputs = {path: path.read_bytes() for path in (RUNTIME, fixture)}
         with tempfile.TemporaryDirectory(prefix="mwx-scene-request-retirement-") as directory:
             main = Path(directory) / "Harness.swift"

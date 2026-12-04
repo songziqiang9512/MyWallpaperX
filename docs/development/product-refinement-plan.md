@@ -18,7 +18,7 @@
 
 10. **恢复默认。** 已交付居中的原生胶囊按钮。3174321827 实际面板从 135% 恢复至 100%，324 点原生夹具验证居中、作品独立及同时复位作者值。共同证据归 `.artifacts/scene-common-disclosure-20261204/manifest.json`。
 
-11. **作者组件拖动。** 复用现有作者控件、热更新、指针和 SceneScript 存储。3601964477 的 `clock2/date2/day2` 是独立 Bool，音响另有条件项；3460973721 的 Combo 用字符串 `1/2`，3541394124 用 `0/1`。保原键、条件和选项值。3786330502 已补标准拖动词条并实测随媒体开关显隐。3601964477 的星期实拖后禁用，原位保留。复位作者位置尚待修，见[开放队列](../scene/roadmap/scene-open-breakpoint-queue.md#author-drag-reset)。筛查、实帧及存储证据归 `.artifacts/scene-authored-drag-20261204/manifest.json`。
+11. **作者组件拖动。** 复用现有作者控件、热更新、指针和 SceneScript 存储。3601964477 的 `clock2/date2/day2` 是独立 Bool，音响另有条件项；3460973721 的 Combo 用字符串 `1/2`，3541394124 用 `0/1`。保留作者键、条件和选项值。3786330502 的标准拖动词条已随媒体开关显隐。3601964477 的星期实拖后禁用，原位保留；签名 Debug 中恢复默认清除旧位置，同进程交接完成首帧，再打开仍回到作者布局。旧写者退出、冷态清除、相邻作品与重新发布走现有事务门。 [存储复位合同](../scene/architecture/scene-launch-responsiveness-contract.md#scene-script-storage-reset)。原拖动证据归 `.artifacts/scene-authored-drag-20261204/manifest.json`，复位证据归 `.artifacts/scene-author-storage-reset-20261204/manifest.json`。
 
 16. **可见画面。** 3846577366 归第 6 项。3847276426 的二维深度退化已修复，3847242475 原包视频已实呈，3453144799 原包在优化签名构建冷启动 4.59 秒出图。复用原验证。 [零深度与独立视频](../scene/capabilities/runtime-evidence-current.md#flat-depth-scene-playback) · [优化构建冷启动](../scene/capabilities/runtime-evidence-current.md#scene-3453144799-optimized-start)
 

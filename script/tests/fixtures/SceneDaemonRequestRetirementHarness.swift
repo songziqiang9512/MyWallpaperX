@@ -13,7 +13,10 @@ final class SceneAudioSpectrumInbox {
     var captureDemand = SceneAudioSpectrumCaptureDemand.none
 }
 enum SceneDaemonProtocol { static let version = 2 }
-enum Command { case load, beginRetirement, publishAudioSpectrum(Int) }
+enum Command {
+    case load, beginRetirement, publishAudioSpectrum(Int)
+    case resetScriptStorage(recordID: String, operationID: UUID)
+}
 struct Failure: Error { let code: String }
 final class Commands {
     enum Entry { case droppable(Int), control(Result<Command, Failure>, Int) }
@@ -21,7 +24,16 @@ final class Commands {
     var takes = 0
     func takeNext() -> Entry? { takes += 1; return entries.isEmpty ? nil : entries.removeFirst() }
 }
-final class Host { var isEmptyForRequestRetirement = true }
+final class Host {
+    struct ResetFailure: LocalizedError { var errorDescription: String? { "storage unavailable" } }
+    var isEmptyForRequestRetirement = true
+    var resetRecords: [String] = []
+    var resetResult: Result<Bool, ResetFailure> = .success(true)
+    func resetScriptStorage(recordID: String) throws -> Bool {
+        resetRecords.append(recordID)
+        return try resetResult.get()
+    }
+}
 final class Runtime {
     let commands = Commands()
     let host = Host()
@@ -39,6 +51,8 @@ final class Runtime {
         events.append(payload)
         if payload["event"] as? String == "audioSpectrumDemandChanged" {
             order.append("audio:\(payload["requiresSpectrum"]!):\(payload["scopeEpoch"]!)")
+        } else if payload["event"] as? String == "scriptStorageResetResult" {
+            order.append("storage reset")
         } else { order.append("ack:\(payload["requestRetired"]!)") }
     }
     func emitError(code: String, message: String) { order.append("error:" + code) }
@@ -48,6 +62,7 @@ final class Runtime {
         case .load: handledLoads += 1; order.append("load")
         case .beginRetirement: pendingRequestRetirement = (requestID, operationID)
         case .publishAudioSpectrum: order.append("frame")
+        // @PRODUCTION_STORAGE_RESET@
         }
     }
     func begin() { pendingRequestRetirement = (requestID, operationID); currentRequestID = requestID }
@@ -92,6 +107,32 @@ final class Runtime {
         midDrain.drain()
         checks["pendingBegunInsideOriginalDrainPausesBeforeFollowingLoad"] = midDrain.commands.takes == 1
             && midDrain.commands.entries.count == 1 && midDrain.handledLoads == 0
+        let resetAndLoad = Runtime()
+        let resetID = UUID()
+        resetAndLoad.begin()
+        resetAndLoad.commands.entries = [
+            .control(.success(.resetScriptStorage(recordID: "work", operationID: resetID)), 1),
+            .control(.success(.load), 1)
+        ]
+        resetAndLoad.drain()
+        checks["reset-waits-for-request-retirement"] = resetAndLoad.host.resetRecords.isEmpty
+            && resetAndLoad.handledLoads == 0
+        resetAndLoad.finish()
+        let reset = resetAndLoad.events.last
+        checks["reset-receipt-keeps-identity-and-precedes-the-next-load"] =
+            resetAndLoad.host.resetRecords == ["work"] && resetAndLoad.order.suffix(2) == ["storage reset", "load"]
+            && reset?["operationID"] as? String == resetID.uuidString && reset?["changed"] as? Bool == true
+        let reply = Runtime()
+        let noChangeID = UUID(), failureID = UUID()
+        reply.host.resetResult = .success(false)
+        reply.handle(.resetScriptStorage(recordID: "empty", operationID: noChangeID))
+        reply.host.resetResult = .failure(.init())
+        reply.handle(.resetScriptStorage(recordID: "locked", operationID: failureID))
+        checks["reset-no-change-and-error-remain-distinct"] = reply.host.resetRecords == ["empty", "locked"]
+            && reply.events[0]["operationID"] as? String == noChangeID.uuidString
+            && reply.events[0]["changed"] as? Bool == false && reply.events[0]["message"] == nil
+            && reply.events[1]["operationID"] as? String == failureID.uuidString
+            && reply.events[1]["changed"] == nil && reply.events[1]["message"] as? String == "storage unavailable"
         let foreign = Runtime(); foreign.begin(); foreign.commands.entries = [.control(.success(.load), 1)]
         foreign.finish(request: UUID()); foreign.finish(operation: UUID())
         checks["wrongOldRequestOrOperationCannotFinishCurrentRetirement"] = foreign.events.isEmpty

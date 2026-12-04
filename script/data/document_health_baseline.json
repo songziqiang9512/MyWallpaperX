@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 65,
-      "bytes": 15731
+      "bytes": 15981
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -122,15 +122,15 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84218
+      "bytes": 84330
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
       "bytes": 2319
     },
     "docs/scene/architecture/scene-launch-responsiveness-contract.md": {
-      "lines": 78,
-      "bytes": 9092
+      "lines": 85,
+      "bytes": 10579
     },
     "docs/scene/architecture/scene-resource-admission.md": {
       "lines": 103,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 65,
-      "bytes": 11393
+      "lines": 64,
+      "bytes": 10899
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -493,15 +493,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/scene-launch-responsiveness-contract.md",
-      "before": "8bd91d0f2502e710022de98d16ce24348bd291494c2a41918fe3a6e6e4141493",
-      "after": "8696d439829492cbc3ad93780b0c6e33296d9b114e45a472d676ead4b7072324",
-      "owner": "Scene static model material preparation",
-      "reason": "Specify batch-local interface proof reuse and retain the measured launch and visual evidence.",
-      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md#preparation"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/scene-resource-admission.md",
       "before": "57bcb10271115e94630022a7ac74f49298c98234a36b96c3603fbbaea68befc9",
       "after": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
@@ -691,15 +682,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "ac6545ba00668309c06e2c9bca8fb821e95f6a9f1128749f84220cf106cfeeb5",
-      "after": "8d34e5d950044347137bcca11a4ba46fb07835a9092868d257f442ada3bf3641",
-      "owner": "Scene 开放问题",
-      "reason": "纳入主仓的视差和光束对照证据及截图缺口。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/appkit-migration.md",
       "before": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
       "after": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
@@ -709,29 +691,11 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "733d4f054f6e508a21ac3d17c9df2a1a74bdcc0e41d0b5bc4acdf3ea7eaae715",
-      "after": "dfe65b9a37b5c5519de74b5298f37ec1d943896ea337185f0c3b91e44116d62f",
-      "owner": "Scene 点光体积",
-      "reason": "明确点光资源准备、遮挡重放及失败见证的唯一职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/main-window-playlists-redesign.md",
       "before": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
       "after": "b01c27027695cf7ef1a3577b7611a42fd881c4b1dd1320e21ba37bf0bdc7ec00",
       "owner": "AppKit 壁纸资料库",
       "reason": "同步本地筛选分面和各页面偏好。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/product-refinement-plan.md",
-      "before": "648f42a8c30b3641f487aee16f2c8048b84ce8c8f287f5f40b87b4b44a66c1fc",
-      "after": "c8fb6bd7ec518b1a6292d91afb33cb796b91d3be5c2047cc92faf2489f0fc442",
-      "owner": "AppKit 壁纸资料库",
-      "reason": "同步资料库筛选查询的用户行为和回归入口。",
       "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     },
     {
@@ -778,6 +742,33 @@
       "owner": "Web 作者属性编辑",
       "reason": "核对步长只进作者描述、派生缓存及原编辑路径。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "c8fb6bd7ec518b1a6292d91afb33cb796b91d3be5c2047cc92faf2489f0fc442",
+      "after": "99800c21e968ccd1d31ce743d60f99c4d8e8f4f5e3a90bc1d79848d538f1ee56",
+      "owner": "Scene 脚本存储",
+      "reason": "同步 Scene 作者默认值与本地脚本存储恢复。",
+      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "dfe65b9a37b5c5519de74b5298f37ec1d943896ea337185f0c3b91e44116d62f",
+      "after": "230c9512df59157e21188266c88b449cb43cf583cb749582675c41a82d5a1939",
+      "owner": "Scene 脚本存储",
+      "reason": "同步随原 Scene 候选提交的作者本地存储处理，保留点光卷积运行职责。",
+      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/scene-launch-responsiveness-contract.md",
+      "before": "8696d439829492cbc3ad93780b0c6e33296d9b114e45a472d676ead4b7072324",
+      "after": "5c70689206e9a00f146010652257006b3f92cbd52f83193214b9d4d434bd0f3b",
+      "owner": "Scene 脚本存储",
+      "reason": "同步 Scene 作者本地存储的生命周期事务。",
+      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
     }
   ]
 }

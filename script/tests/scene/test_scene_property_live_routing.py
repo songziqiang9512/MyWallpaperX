@@ -110,10 +110,18 @@ extension Notification.Name {
     static let shared = SceneDaemonClient()
     var active = false
     var presentations: [(String, ScenePlaybackPresentation)] = []
+    var storageResetRecords: [String] = []
+    var defersStorageReset = false
+    var storageResetReplies: [(Result<Bool, Error>) -> Void] = []
     func updatePresentation(_ value: ScenePlaybackPresentation, recordID: String) {
         presentations.append((recordID, value))
     }
     func hasIntent(for id: String) -> Bool { active }
+    func resetScriptStorage(for recordID: String, completion: @escaping (Result<Bool, Error>) -> Void) {
+        storageResetRecords.append(recordID)
+        if defersStorageReset { storageResetReplies.append(completion) }
+        else { completion(.success(false)) }
+    }
     func preparedCallbackPropertyKeys(for recordID: String, source: ScenePreparedCallbackPropertyReachability.Source?) -> Set<String> { [] }
 }
 @MainActor final class RequestSpy {
@@ -216,11 +224,16 @@ extension Notification.Name {
         let firstLoadMatches = spy.requests.last?.recordID == record.id
             && spy.requests.last?.presentation == ownPresentation
         service.saveScenePropertyOverrides(service.scenePropertyOverrides(for: record).merging(["schemecolor": .string("0 1 0")]) { _, new in new }, for: record)
+        let beforeColdReset = spy.requests.count
         let resetOutcome = await withCheckedContinuation { continuation in
             service.resetScenePropertyValues(for: record, defaultValues: ["cover": .string(""), "schemecolor": .string("1 1 1")]) {
                 continuation.resume(returning: $0)
             }
         }
+        rows.append(["case": "cold-storage-reset",
+            "recordScope": SceneDaemonClient.shared.storageResetRecords == [record.id],
+            "noReload": spy.requests.count == beforeColdReset,
+            "restoredScalar": PlaybackCommandMultiplexer.shared.lastScalarValues["schemecolor"] == .string("1 1 1")])
         service.requestSceneRender(record, newSelection:false)
         rows.append(["case": "reset", "outcome": outcomeLabel(resetOutcome), "bookmarkExists": service.defaults.data(forKey: bookmarkKey) != nil, "overrides": service.scenePropertyOverrides(for: record).count, "path": requestPath()])
         let resetLoadMatches = spy.requests.last?.recordID == record.id
@@ -383,6 +396,8 @@ extension Notification.Name {
         }
         let slider = scalarDefinition("rate", kind: .slider, defaultValue: .number(1))
         let tint = scalarDefinition("tint", kind: .color, defaultValue: .string("1 1 1"))
+        let daemon = SceneDaemonClient.shared
+        daemon.defersStorageReset = true
         for editedValue in [3.0, 2.0, 1.0] {
             let selected = Task { @MainActor in await select(png) }
             try await waitForPending(); mux.finish(.applied); _ = await selected.value
@@ -400,10 +415,11 @@ extension Notification.Name {
             }
             try await waitForPending()
             service.updateScenePropertyValue(.number(editedValue), definition: slider, record: record)
-            // A one-component color edit still commits its complete property
-            // key, through exactly the same public scalar entry as the editor.
-            service.updateScenePropertyValue(.string("0.25 0 0"), definition: tint, record: record)
             mux.finish(.applied)
+            // Textures are settled. The author can still edit a scalar while
+            // the daemon owns the outstanding storage reset.
+            service.updateScenePropertyValue(.string("0.25 0 0"), definition: tint, record: record)
+            daemon.storageResetReplies.removeFirst()(.success(false))
             let scalarResetOutcome = await reset.value
             let saved = service.scenePropertyOverrides(for: record)
             rows.append(["case": "reset-scalar-" + String(Int(editedValue)),
@@ -413,6 +429,23 @@ extension Notification.Name {
                 "resetPayloadKeys": mux.lastScalarValues.keys.sorted(),
                 "resetOther": mux.lastScalarValues["other"]?.numberValue ?? -1,
                 "bookmarkExists": service.defaults.data(forKey: bookmarkKey) != nil])
+        }
+        for admitReload in [true, false] {
+            service.saveScenePropertyOverrides(["rate": .number(2)], for: record)
+            if !admitReload { service.prepareScenePlaybackIntent = nil }
+            let requestsBefore = spy.requests.count
+            let dispatchesBefore = mux.scalarDispatches
+            var outcome: ScenePlaybackTextureUpdateOutcome?
+            service.resetScenePropertyValues(for: record, defaultValues: ["rate": .number(1)]) { outcome = $0 }
+            let waitsForStorage = outcome == nil && spy.requests.count == requestsBefore
+                && mux.scalarDispatches == dispatchesBefore
+            daemon.storageResetReplies.removeFirst()(.success(true))
+            rows.append(["case": "hot-storage-reset-\(admitReload)",
+                "waitsForStorage": waitsForStorage, "outcome": outcomeLabel(outcome),
+                "reloads": spy.requests.count - requestsBefore,
+                "loadsRestoredWork": spy.requests.last?.recordID == record.id
+                    && spy.requests.last?.propertyOverrides["rate"] == nil,
+                "noHotScalarDispatch": mux.scalarDispatches == dispatchesBefore])
         }
         print(String(decoding: try JSONSerialization.data(withJSONObject: rows), as: UTF8.self))
     }
@@ -453,7 +486,8 @@ struct SteamWorkshopDownloadRecord {
     var scenePropertyCommandRevision: UInt64 = 0
     var scenePropertyEditRevisions: [String: UInt64] = [:]
     var scenePropertyRenderTask: Task<Void, Never>?
-    func requestSceneRender(_ record: SteamWorkshopDownloadRecord, newSelection: Bool = true) {}
+    @discardableResult
+    func requestSceneRender(_ record: SteamWorkshopDownloadRecord, newSelection: Bool = true) -> Bool { false }
     func resetSceneShortcutProperties(for record: SteamWorkshopDownloadRecord,
         completion: @escaping @MainActor (ScenePlaybackShortcutUpdateOutcome) -> Void) { completion(.applied) }
 
@@ -474,6 +508,7 @@ struct SceneDaemonClient {
     func hasIntent(for recordID: String) -> Bool { false }
     func updatePresentation(_ value: ScenePlaybackPresentation, recordID: String) {}
     func preparedCallbackPropertyKeys(for recordID: String, source: ScenePreparedCallbackPropertyReachability.Source?) -> Set<String> { [] }
+    func resetScriptStorage(for recordID: String, completion: @escaping (Result<Bool, Error>) -> Void) { completion(.success(false)) }
 }
 @main enum ContextProbe {
     @MainActor static func main() throws {
@@ -848,6 +883,15 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
         self.assertEqual(row, {"case": "reset-presentation", "firstLoad": True,
             "resetLoad": True, "otherLoad": True, "otherStored": True,
             "resetStored": True, "updateScope": True})
+        self.assertEqual(self.rows["cold-storage-reset"], {"case": "cold-storage-reset",
+            "recordScope": True, "noReload": True, "restoredScalar": True})
+
+    def test_active_storage_reset_reloads_only_through_actual_scene_admission(self) -> None:
+        accepted = self.rows["hot-storage-reset-true"]
+        rejected = self.rows["hot-storage-reset-false"]
+        self.assertTrue(all(row["waitsForStorage"] and row["noHotScalarDispatch"] for row in (accepted, rejected)))
+        self.assertEqual((accepted["outcome"], accepted["reloads"], accepted["loadsRestoredWork"]), ("applied", 1, True))
+        self.assertEqual((rejected["outcome"], rejected["reloads"]), ("unavailable", 0))
 
     def test_live_failure_does_not_save_before_or_after_ack(self) -> None:
         row = self.rows["live-failure"]

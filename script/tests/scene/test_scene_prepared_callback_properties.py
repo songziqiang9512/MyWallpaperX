@@ -118,6 +118,7 @@ final class SceneDesktopWallpaperSession {
 
 CLIENT_LEAVES = r'''
 import Foundation
+__PRESENTATION__
 struct ScenePlaybackLoadRequest {
     var rootURL: URL; var recordID: String?
     var source: ScenePlaybackSource? = nil
@@ -125,12 +126,14 @@ struct ScenePlaybackLoadRequest {
     var userPropertyTextures: [String: Texture] = [:]
     var requiredUserTextureKeys: Set<String> = []
     var userShortcuts: ScenePlaybackShortcutConfiguration = .empty
+    var presentation = ScenePlaybackPresentation()
     struct Texture { var url: URL; var bookmarkData: Data? }
 }
 enum ScenePlaybackTextureUpdateOutcome { case superseded, failed(String) }
 enum SceneDaemonProtocol { static let version = 2
     __SOURCE_OBJECT__
     __RENDER_QUALITY__
+    __PRESENTATION_OBJECT__
 }
 enum SceneDaemonProtocolFailure: Error { case invalidPayload(String) }
 @MainActor final class DaemonPlaybackProcessRegistry {
@@ -143,6 +146,12 @@ struct PlaybackMuteState { static let shared = Self(); let isMuted = false }
 struct SceneFramePresentation {let requestID:UUID;let recordID:String?;let uptimeMicros:UInt64}
 extension Notification.Name {static let sceneWallpaperFirstFrameDidPresent=Notification.Name("first-present")}
 @MainActor final class SceneDaemonClient {
+    struct StorageReset { let transportGeneration: UInt64? }
+    let scriptStorageResets: [String: StorageReset] = [:]
+    func advanceScriptStorageResets() {}
+    func resumeScriptStorageResets(afterDisconnect generation: UInt64) {}
+    var fitsCanvas = false
+    func setCanvasFit(_ value: Bool) {}
     final class Transport {
         var isRunning = true
         func closeIO() {}; func send(_ data: Data) {}; func closeInput() {}
@@ -347,6 +356,9 @@ class ScenePreparedCallbackPropertyTests(unittest.TestCase):
         methods.append(method_body(endpoint, '    func commitPresentedScene('))
         methods.append(method_body(endpoint, '    func discardIdleTransport()'))
         protocol = (SCENE / 'Runtime/IPC/SceneDaemonProtocol.swift').read_text()
+        command = (ROOT / 'MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift').read_text()
+        source = source.replace('__PRESENTATION__', method_body(command, 'nonisolated struct ScenePlaybackPresentation:'))
+        source = source.replace('__PRESENTATION_OBJECT__', method_body(protocol, '    static func presentationObject('))
         source = source.replace('__SOURCE_OBJECT__', method_body(protocol, '    static func sourceObject('))
         source = source.replace('__RENDER_QUALITY__', method_body(protocol, '    static func writeRenderQuality('))
         methods += [method_body(events, signature) for signature in [
