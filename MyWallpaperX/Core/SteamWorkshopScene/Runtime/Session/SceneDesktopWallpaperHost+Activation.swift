@@ -36,7 +36,7 @@ extension SceneDesktopWallpaperHost {
             && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
-            sceneShadowQuality: sceneRenderQuality.shadows, preparedTextureQuality: sceneRenderQuality.textures,
+            sceneShadowQuality: sceneRenderQuality.shadows,
             preparedVolumeLighting: sceneRenderQuality.volumeLighting,
             allowsSceneReflection: allowsSceneReflection,
             supportsInPlaceReflectionChange: supportsInPlaceReflectionChange)
@@ -107,7 +107,7 @@ extension SceneDesktopWallpaperHost {
                     supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange,
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
                     hasNoPotentialShadowLights: session.hasNoPotentialShadowLights,
-                    supportsInPlaceShadowTierChange: session.supportsInPlaceShadowTierChange))
+                    inPlaceShadowSupport: session.inPlaceShadowSupport))
             } else { promote() }
         }
         do {

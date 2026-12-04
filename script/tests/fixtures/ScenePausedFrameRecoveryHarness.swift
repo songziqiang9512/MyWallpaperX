@@ -285,9 +285,8 @@ final class SceneDesktopWallpaperSession {
     var pendingParticleFrameInterval: TimeInterval = 0
     var pausedFrameRetryDeadline: CFTimeInterval?
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?
-    var preparedTextureQuality: SceneTextureQuality = .full
     var sceneShadowQuality: SceneShadowQuality = .adaptive
-    var supportsInPlaceShadowTierChange = false
+    var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
     var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var onDisplayQualityChanged: (() -> Void)?
     var videoTextureSourceRegistry: VideoProviders?

@@ -222,24 +222,27 @@ HARNESS = r'''
         precondition(!available.satisfies(otherColdField))
 
         let tiers = SceneRenderPreparation(quality: enabled, supportsInPlaceReflectionChange: false,
-            supportsInPlaceShadowTierChange: true)
+            inPlaceShadowSupport: .allTiers)
         SceneDaemonProtocol.writeRenderPreparation(tiers, to: &payload)
         precondition(SceneDaemonProtocol.renderPreparation(payload) == tiers)
         precondition([.low, .medium, .high, .adaptive].allSatisfy(tiers.satisfiesShadows))
         precondition(tiers.satisfies(disabled) && !tiers.satisfies(otherColdField))
-        for textures in [SceneTextureQuality.automatic, .performance] {
-            var prepared = enabled
-            prepared.textures = textures
-            var requested = disabled
-            requested.textures = textures
+        var prepared = enabled
+        prepared.textures = .performance
+        var requested = disabled
+        requested.textures = .performance
+        for support: SceneShadowInPlaceSupport in [.enabledTiers, .allTiers] {
             let modes = SceneRenderPreparation(quality: prepared, supportsInPlaceReflectionChange: false,
-                supportsInPlaceShadowTierChange: true)
-            precondition(modes.satisfies(requested) == (textures == .automatic))
-            let coldOff = SceneRenderPreparation(quality: requested, supportsInPlaceReflectionChange: false)
-            precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
+                inPlaceShadowSupport: support)
+            SceneDaemonProtocol.writeRenderPreparation(modes, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == modes)
+            precondition(modes.satisfies(requested) == (support == .allTiers))
+            precondition(modes.satisfiesShadows(.medium) && !modes.satisfies(disabled))
         }
-        for unsupported in [nil, false, NSNumber(value: 1), "true", NSNull()] as [Any?] {
-            payload["supportsInPlaceShadowTierChange"] = unsupported
+        let coldOff = SceneRenderPreparation(quality: requested, supportsInPlaceReflectionChange: false)
+        precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
+        for unsupported in [nil, false, NSNumber(value: 1), "true", "futureCapability", NSNull()] as [Any?] {
+            payload["inPlaceShadowSupport"] = unsupported
             payload["hasNoPotentialShadowLights"] = unsupported
             let decoded = SceneDaemonProtocol.renderPreparation(payload)
             precondition(decoded?.satisfiesShadows(.high) == true
@@ -699,8 +702,7 @@ final class Surface {
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
     let supportsInPlaceReflectionChange = true
     let supportsInPlaceStandardBloomChange = false
-    let supportsInPlaceShadowTierChange = false
-    let preparedTextureQuality: SceneTextureQuality = .full
+    let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
     var sceneShadowQuality: SceneShadowQuality = .adaptive
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled

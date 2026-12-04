@@ -64,10 +64,6 @@ nonisolated enum SceneShadowQuality: String, Sendable {
 
     var isEnabled: Bool { self != .disabled }
 
-    func canApplyWithPreparedModelTextures(_ textures: SceneTextureQuality) -> Bool {
-        isEnabled || textures.ordinaryColorMipLongEdge == nil
-    }
-
     var directionalDimensionLimit: Int? {
         switch self {
         case .disabled: nil
@@ -221,24 +217,34 @@ nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
     }
 }
 
+nonisolated enum SceneShadowInPlaceSupport: String, Sendable {
+    case none
+    case enabledTiers
+    case allTiers
+
+    func permits(_ requested: SceneShadowQuality) -> Bool {
+        self == .allTiers || (self == .enabledTiers && requested.isEnabled)
+    }
+}
+
 nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
     let supportsInPlaceReflectionChange: Bool
     let supportsInPlaceStandardBloomChange: Bool
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
     let hasNoPotentialShadowLights: Bool
-    let supportsInPlaceShadowTierChange: Bool
+    let inPlaceShadowSupport: SceneShadowInPlaceSupport
 
     init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
          supportsInPlaceStandardBloomChange: Bool = false,
          inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false,
-         supportsInPlaceShadowTierChange: Bool = false) {
+         inPlaceShadowSupport: SceneShadowInPlaceSupport = .none) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
         self.inPlaceVolumeSupport = inPlaceVolumeSupport
         self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
-        self.supportsInPlaceShadowTierChange = supportsInPlaceShadowTierChange
+        self.inPlaceShadowSupport = inPlaceShadowSupport
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
@@ -252,9 +258,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     }
 
     func satisfiesShadows(_ requested: SceneShadowQuality) -> Bool {
-        hasNoPotentialShadowLights || quality.shadows == requested
-            || (supportsInPlaceShadowTierChange && quality.shadows.isEnabled
-                && requested.canApplyWithPreparedModelTextures(quality.textures))
+        hasNoPotentialShadowLights || quality.shadows == requested || inPlaceShadowSupport.permits(requested)
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {

@@ -129,21 +129,27 @@ extension Harness {
         let alias = SceneAssetTextureIdentity(virtualPath: "nested-stock/materials/shared-color.tex", purpose: .straightAlbedo)!
         let aliases: Set<SceneAssetTextureIdentity> = [asset, alias]
         let smallerMip = SceneOrdinaryImageMipSelection.modelAlbedo(minimumBaseLongEdge: 8)
-        let policies: [(String, Set<SceneAssetTextureIdentity>, SceneOrdinaryImageMipSelection?, SceneTextureUse.Reason, Int)] = [
-            ("full", [asset], nil, .highQuality, 8),
-            ("auto", [asset], nil, .preservedPixels, 8),
-            ("sharedExact", [asset], smallerMip, .preservedPixels, 8),
-            ("smaller", aliases, smallerMip, .preservedPixels, 4),
+        let policies: [(String, Set<SceneAssetTextureIdentity>, Set<SceneAssetTextureIdentity>,
+                        SceneOrdinaryImageMipSelection?, SceneTextureUse.Reason, Int, Bool)] = [
+            ("full", [asset], [], nil, .highQuality, 8, true),
+            ("auto", [asset], [], nil, .preservedPixels, 8, true),
+            ("sharedExact", [asset], [], smallerMip, .preservedPixels, 8, true),
+            ("shadowOn", [alias], [asset], smallerMip, .preservedPixels, 8, false),
+            ("shadowOff", aliases, [], smallerMip, .preservedPixels, 4, true),
+            ("shadowAndExact", [], [asset], smallerMip, .preservedPixels, 8, true),
+            ("shadowAtNativeSize", [alias], [asset], .modelAlbedo(minimumBaseLongEdge: 16), .preservedPixels, 8, true),
         ]
-        for (name, ordinary, selection, retained, width) in policies {
+        for (name, ordinary, shadowConstrained, selection, retained, width, canToggle) in policies {
             let aliasedCatalog = try SceneMaterialAssetTextureCatalog(demands: aliases, resourceView: view,
-                descriptor: .init(), modelAlbedo: (ordinary, selection, retained), device: device)
+                descriptor: .init(), modelAlbedo: (ordinary, shadowConstrained, selection, retained), device: device)
             let states = aliasedCatalog.makeFrameProvider().states(sceneTime: 0)
             if case let .ready(first) = states[asset], case let .ready(second) = states[alias] {
+                let ordinaryReason = width == 8 ? retained : .authoredMip
                 contracts["albedoSameFileSelection-\(name)"] = first.texture === second.texture
                     && first.texture.width == width && first.candidate.identity == second.candidate.identity
-                    && first.candidate.ordinaryTextureUse?.reason == (width == 8 ? retained : .authoredMip)
-                    && second.candidate.ordinaryTextureUse?.reason == (width == 8 ? nil : .authoredMip)
+                    && first.candidate.ordinaryTextureUse?.reason == (ordinary.contains(asset) ? ordinaryReason : nil)
+                    && second.candidate.ordinaryTextureUse?.reason == (ordinary.contains(alias) ? ordinaryReason : nil)
+                    && aliasedCatalog.modelAlbedoSurvivesShadowToggle == canToggle
             } else {
                 contracts["albedoSameFileSelection-\(name)"] = false
             }

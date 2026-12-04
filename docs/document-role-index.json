@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a6ece503568f2bc5c2d1d046f61c518f040b9c5f3c17fc1416d64a87cf05a5a8",
+        "sourceSHA256": "5ae13a6b3edb26d5b8e710116ed90c0f80f9caebf1e9298dcf67daf858d4b913",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
+        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5c7c0bcf7313601251237f951843fb061149bc105ab100f14f813ae8c5e12841",
+        "sourceSHA256": "ecd213e15b522942a1966be20b2a1385ca1c6e0220c499e688c541ff4b4269c2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
+        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8603ab34c144bf8dd87ec24bd063a93365cd686c34f7a49e0e7354fc66622d2a",
+        "sourceSHA256": "c446971bc37c0001930a01f6432c81818a60131fa37be35e8d49d6c194a8024d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
+        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
       }
     },
     {

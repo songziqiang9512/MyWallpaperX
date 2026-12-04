@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 42379
+      "bytes": 42645
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 50316
+      "bytes": 50422
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 314664
+      "bytes": 315981
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 313467
+      "bytes": 314752
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 91243
+      "bytes": 91810
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,47 +746,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "9fce0d91b05176af7863ed48c98ac3bb9134ee32367cf3a9eebd24378f28bba7",
-      "after": "5b692f4db696e242091d1d0b76a2aa72638ad253f793b9f7c6af913b3b75a66f",
+      "before": "5b692f4db696e242091d1d0b76a2aa72638ad253f793b9f7c6af913b3b75a66f",
+      "after": "b79874bbc0cd31d8d1c86ac3f16ec667c1bea3f5a2655f1f01cb8112dc223764",
       "owner": "wallpaper-quality",
-      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
+      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "f5d40e5b8292ce391645ea593196768da218f78439407ca0306d0d97029bec8a",
-      "after": "69aa5dec6c82fc841e2a4673127b5711de70abc6381c5d1b4fdda954dddae2b6",
+      "before": "69aa5dec6c82fc841e2a4673127b5711de70abc6381c5d1b4fdda954dddae2b6",
+      "after": "90e5093ccf0074429cc588291b5fe51beeb90549498d05aa65f895d217647787",
       "owner": "wallpaper-quality",
-      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
+      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "9818c99da7b4827d8d31e0a4da4b27e7c7bc3b167ec7a8b3ff33cd9e7f9c3282",
-      "after": "fe696b2c10369601ac77aa26737c4b67aa37e7e3d06a6aa570efc3278ea43ae8",
+      "before": "fe696b2c10369601ac77aa26737c4b67aa37e7e3d06a6aa570efc3278ea43ae8",
+      "after": "15520e60fc3a93785fbb114efa3756899e232db9728fe75ed775dedd6135e8e4",
       "owner": "wallpaper-quality",
-      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "afe0ec0a35ec26331bdc335c13d51e5fcf057f34fcf5063de93c4a6fbf58127f",
-      "after": "2c1400e8fdf941e0fa11e40d8c05203d6d9a1f00104c30e24bc43c78cc2a9d78",
+      "before": "2c1400e8fdf941e0fa11e40d8c05203d6d9a1f00104c30e24bc43c78cc2a9d78",
+      "after": "5b0fb0e235e1975cf13234772aeeb88d7dac96e60d0c26d359af00143c821764",
       "owner": "wallpaper-quality",
-      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f945b34c2c27f773cdfa1a7cb8f577b9a011c6824b25b643462840e9b8cf20df",
-      "after": "b50d8f0f7fd7cea88e72fa3bbdafd926e2c7d777b16271d8ee8f1bf1c7ac98c5",
+      "before": "b50d8f0f7fd7cea88e72fa3bbdafd926e2c7d777b16271d8ee8f1bf1c7ac98c5",
+      "after": "e861c0ee28ade42b7202378082fc52c2836fb8149652b1e0a3115fb51761e215",
       "owner": "wallpaper-quality",
-      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
     },
     {
       "section": "bodies",

@@ -153,9 +153,8 @@ final class SceneDesktopWallpaperSession {
     let preparedVolumeLighting: SceneVolumeLightingQuality
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
-    private let preparedTextureQuality: SceneTextureQuality
     private(set) var sceneShadowQuality: SceneShadowQuality
-    private(set) var supportsInPlaceShadowTierChange = false
+    private(set) var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
     var hasNoPotentialShadowLights: Bool {
         surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowLights }
     }
@@ -194,8 +193,7 @@ final class SceneDesktopWallpaperSession {
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
-        let changesShadowTier = supportsInPlaceShadowTierChange && quality.shadows != sceneShadowQuality
-            && quality.shadows.canApplyWithPreparedModelTextures(preparedTextureQuality)
+        let changesShadowTier = quality.shadows != sceneShadowQuality && inPlaceShadowSupport.permits(quality.shadows)
         let reducedShadowLimit: Int?
         if changesShadowTier {
             let previousLimit = sceneShadowQuality.directionalDimensionLimit ?? 0
@@ -318,7 +316,6 @@ final class SceneDesktopWallpaperSession {
          surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode,
          sceneShadowQuality: SceneShadowQuality = .adaptive,
-         preparedTextureQuality: SceneTextureQuality = .full,
          preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false,
@@ -330,7 +327,6 @@ final class SceneDesktopWallpaperSession {
         self.preparedVolumeLighting = preparedVolumeLighting
         self.sceneVolumeLighting = preparedVolumeLighting
         self.sceneShadowQuality = sceneShadowQuality
-        self.preparedTextureQuality = preparedTextureQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
@@ -405,10 +401,14 @@ final class SceneDesktopWallpaperSession {
                     && surface.metalView.renderer.bloomPostProcess != nil
             }
         let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
-        supportsInPlaceShadowTierChange = descriptor.camera.clearEnabled && sceneShadowQuality.isEnabled
-            && context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true
-            && !context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment)
-            && renderers.allSatisfy { !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }
+        inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
+           context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,
+           !context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment),
+           renderers.allSatisfy({ !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }) {
+            context.materialAssetCatalog.modelAlbedoSurvivesShadowToggle ? .allTiers : .enabledTiers
+        } else {
+            .none
+        }
         // Scene reflection can sample the previous frame's volume.
         if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
             let volumeSupport: SceneVolumeInPlaceSupport

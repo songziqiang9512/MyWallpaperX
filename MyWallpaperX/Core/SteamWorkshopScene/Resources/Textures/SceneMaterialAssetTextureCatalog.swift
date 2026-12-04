@@ -166,6 +166,7 @@ final class SceneMaterialAssetTextureCatalog {
     private var staticStates: [SceneAssetTextureIdentity: SceneTextureProviderState]
     private var conditionalAssets: [SceneTextureLoader.SourceKey: ConditionalAsset]
     let preparedSourceIdentities: Set<SceneTextureLoader.SourceKey>
+    let modelAlbedoSurvivesShadowToggle: Bool
     private let animatedDefinitions: [SceneAssetTextureIdentity: AnimatedDefinition]
     let videoDeclarations: [SceneAssetTextureIdentity: SceneTextureLoader.VideoSourceDeclaration]
     let launchFormatFacts: [String: Int]
@@ -192,7 +193,8 @@ final class SceneMaterialAssetTextureCatalog {
         resourceView: SceneResourceView,
         descriptor: SceneRenderDescriptor,
         conditionalDemands: Set<SceneAssetTextureIdentity> = [],
-        modelAlbedo: (assets: Set<SceneAssetTextureIdentity>, selection: SceneOrdinaryImageMipSelection?,
+        modelAlbedo: (assets: Set<SceneAssetTextureIdentity>, shadowConstrained: Set<SceneAssetTextureIdentity>,
+                      selection: SceneOrdinaryImageMipSelection?,
                       retainedReason: SceneTextureUse.Reason)? = nil,
         capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] = [:],
         matchesCondition: (SceneTexContainer.Condition) -> Bool = { _ in false },
@@ -227,21 +229,32 @@ final class SceneMaterialAssetTextureCatalog {
         var albedoSources: [SceneAssetTextureIdentity: (input: SceneResourceView.FileInput,
                                                         source: SceneTextureLoader.SourceKey)] = [:]
         var originalAlbedoSources: Set<SceneTextureLoader.SourceKey> = []
-        if let modelAlbedo, modelAlbedo.selection != nil, !modelAlbedo.assets.isEmpty,
-           orderedDemands.contains(where: {
+        var releasedShadowSources: Set<SceneTextureLoader.SourceKey> = []
+        if let modelAlbedo, modelAlbedo.selection != nil {
+            let tracksShadowSources = !modelAlbedo.shadowConstrained.isEmpty
+            if tracksShadowSources || (!modelAlbedo.assets.isEmpty && orderedDemands.contains(where: {
                $0.purpose == .straightAlbedo && !modelAlbedo.assets.contains($0)
-           }) {
-            for identity in orderedDemands where identity.purpose == .straightAlbedo {
-                try checkCancellation?()
-                let captured = capturedSourceFormats[identity.path]
-                guard let input = captured?.input ?? resolver.resolveTextureFile(named: identity.path.value),
-                      input.pathExtension.lowercased() == "tex",
-                      let source = try captured?.identity ?? loader.sourceKey(for: input, checkCancellation: checkCancellation)
-                else { continue }
-                albedoSources[identity] = (input, source)
-                if !modelAlbedo.assets.contains(identity) { originalAlbedoSources.insert(source) }
+            })) {
+                var stillExactSources: Set<SceneTextureLoader.SourceKey> = []
+                for identity in orderedDemands where identity.purpose == .straightAlbedo {
+                    try checkCancellation?()
+                    let captured = capturedSourceFormats[identity.path]
+                    guard let input = captured?.input ?? resolver.resolveTextureFile(named: identity.path.value),
+                          input.pathExtension.lowercased() == "tex",
+                          let source = try captured?.identity ?? loader.sourceKey(for: input, checkCancellation: checkCancellation)
+                    else { continue }
+                    albedoSources[identity] = (input, source)
+                    guard !modelAlbedo.assets.contains(identity) else { continue }
+                    originalAlbedoSources.insert(source)
+                    if tracksShadowSources {
+                        if modelAlbedo.shadowConstrained.contains(identity) { releasedShadowSources.insert(source) }
+                        else { stillExactSources.insert(source) }
+                    }
+                }
+                releasedShadowSources.subtract(stillExactSources)
             }
         }
+        var modelAlbedoSurvivesShadowToggle = true
         for identity in orderedDemands {
             try checkCancellation?()
             let captured = capturedSourceFormats[identity.path]
@@ -347,6 +360,12 @@ final class SceneMaterialAssetTextureCatalog {
                 outcome = .loaded(reused)
             } else if let prepared {
                 let selection = originalAlbedoSources.contains(prepared.source) ? nil : ordinaryModel?.selection
+                if modelAlbedoSurvivesShadowToggle, !releasedShadowSources.isEmpty,
+                   identity.purpose == .straightAlbedo, container?.conditionalVariants.isEmpty != false,
+                   let selectionWithShadowsOff = modelAlbedo?.selection, releasedShadowSources.remove(prepared.source) != nil,
+                   loader.canSelectOrdinaryMip(from: prepared, selection: selectionWithShadowsOff, device: device) {
+                    modelAlbedoSurvivesShadowToggle = false
+                }
                 outcome = try loader.loadCandidate(from: prepared, purpose: identity.purpose,
                     device: device, conditionalVariantIDs: conditional?.selection,
                     mipSelection: selection, checkCancellation: checkCancellation)
@@ -389,6 +408,7 @@ final class SceneMaterialAssetTextureCatalog {
         staticStates = loaded
         conditionalAssets = conditionals
         preparedSourceIdentities = sourceIdentities
+        self.modelAlbedoSurvivesShadowToggle = modelAlbedoSurvivesShadowToggle
         animatedDefinitions = animated
         videoDeclarations = videos
         launchStatesByIdentity = launchStates

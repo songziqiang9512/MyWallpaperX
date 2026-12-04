@@ -25,10 +25,11 @@ struct ScenePreparedStaticModelResources {
         let materialsByPath: [SceneVFSAssetPath: Item]
         let assetDemands: Set<SceneAssetTextureIdentity>
         let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
+        let shadowConstrainedAlbedoAssets: Set<SceneAssetTextureIdentity>
         let hasPotentialShadowLights: Bool
 
         static let empty = MaterialPlan(materialsByPath: [:], assetDemands: [],
-            colorOnlyAlbedoAssets: [], hasPotentialShadowLights: false)
+            colorOnlyAlbedoAssets: [], shadowConstrainedAlbedoAssets: [], hasPotentialShadowLights: false)
     }
 
     enum FutureVisibilityFailure: Equatable {
@@ -221,15 +222,21 @@ struct ScenePreparedStaticModelResources {
                 return link.materialPath.flatMap(SceneVFSAssetPath.init)
             })
         }
-        let colorOnlyAlbedoAssets = demands.subtracting(materials.compactMap { path, item in
-            guard case let .asset(asset) = item.albedoSource,
-                  item.materialBlending != .normal || item.material.textureAlphaIsTintMask
-                    || (item.material.textureAlphaIsOpacity && casterMaterials.contains(path))
-            else { return nil }
-            return asset
-        })
+        var colorOnlyAlbedoAssets = demands
+        var shadowConstrainedAlbedoAssets: Set<SceneAssetTextureIdentity> = []
+        for (path, item) in materials {
+            guard case let .asset(asset) = item.albedoSource else { continue }
+            if item.materialBlending != .normal || item.material.textureAlphaIsTintMask {
+                colorOnlyAlbedoAssets.remove(asset)
+            } else if item.material.textureAlphaIsOpacity && casterMaterials.contains(path) {
+                shadowConstrainedAlbedoAssets.insert(asset)
+            }
+        }
+        shadowConstrainedAlbedoAssets.formIntersection(colorOnlyAlbedoAssets)
+        colorOnlyAlbedoAssets.subtract(shadowConstrainedAlbedoAssets)
         return .init(materialsByPath: materials, assetDemands: demands,
-            colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, hasPotentialShadowLights: hasPotentialShadowLights)
+            colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, shadowConstrainedAlbedoAssets: shadowConstrainedAlbedoAssets,
+            hasPotentialShadowLights: hasPotentialShadowLights)
     }
 
     static func prepare(

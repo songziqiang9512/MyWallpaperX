@@ -529,6 +529,11 @@ nonisolated extension SceneTextureLoader {
 
     private typealias OrdinaryUploadMip = (index: Int, reason: SceneTextureUse.Reason?, mappedSize: CGSize?)
 
+    func canSelectOrdinaryMip(from prepared: PreparedTexSource, selection: SceneOrdinaryImageMipSelection,
+                              device: MTLDevice) -> Bool {
+        ordinaryUploadMip(prepared.resource, selection: selection, device: device).index > 0
+    }
+
     private func ordinaryUploadMip(
         _ resource: TexResource, selection: SceneOrdinaryImageMipSelection, device: MTLDevice
     ) -> OrdinaryUploadMip {

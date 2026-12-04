@@ -382,7 +382,7 @@ extension Harness {
         let (editingOwner, editingSurface, _) = fixture()
         let editingView = editingSurface.metalView
         editingOwner.onDisplayQualityChanged = {}
-        editingOwner.supportsInPlaceShadowTierChange = true
+        editingOwner.inPlaceShadowSupport = .enabledTiers
         editingOwner.sceneShadowQuality = .high
         editingView.renderQuality = (1, spot)
         _ = editingOwner.renderSurfaces()
@@ -391,20 +391,19 @@ extension Harness {
         editingSurface.didSubmitSimulationFrame = false
         _ = editingOwner.renderSurfaces()
         precondition(editingView.draws == 2 && editingSurface.pendingPausedFrame != nil)
-        editingOwner.preparedTextureQuality = .performance
-        editingOwner.applySceneRenderQuality(.init(shadows: .disabled))
+        editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .performance))
         precondition(editingOwner.sceneShadowQuality == .high)
         precondition(editingView.offscreenTexturePool.retiredFaceLimits.isEmpty && editingView.commandQueue.barriers.isEmpty)
-        editingOwner.preparedTextureQuality = .automatic
-        editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .automatic))
+        editingOwner.inPlaceShadowSupport = .allTiers
+        editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .performance))
         precondition(editingView.offscreenTexturePool.retiredFaceLimits == [0])
         precondition(editingOwner.renderSurfaces() == .busy && editingView.draws == 2)
         editingOwner.sceneClock.resume(hostTime: TransportTime.now)
         _ = editingOwner.renderSurfaces()
         precondition(editingView.draws == 2, "resume must not submit behind a barrier reused by the next paused edit")
         editingOwner.sceneClock.pause(hostTime: TransportTime.now)
-        editingOwner.applySceneRenderQuality(.init(shadows: .medium, textures: .automatic))
-        editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .automatic))
+        editingOwner.applySceneRenderQuality(.init(shadows: .medium, textures: .performance))
+        editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .performance))
         precondition(editingView.commandQueue.barriers.count == 1)
         complete(editingView, 1, true)
         precondition(editingView.draws == 2)
@@ -416,7 +415,7 @@ extension Harness {
         complete(editingView, 2, true)
         precondition(editingSurface.qualityStatus.completed?.shadowTier == .disabled)
         precondition(editingSurface.qualityStatus.completed?.shadow == .disabled)
-        editingOwner.applySceneRenderQuality(.init(shadows: .high, textures: .automatic))
+        editingOwner.applySceneRenderQuality(.init(shadows: .high, textures: .performance))
         editingView.renderQuality = (1, spot)
         editingView.commandQueue.barriers[1].complete(true)
         DispatchQueue.main.drain()

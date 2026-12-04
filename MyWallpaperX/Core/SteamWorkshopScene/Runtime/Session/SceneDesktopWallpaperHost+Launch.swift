@@ -530,7 +530,8 @@ extension SceneDesktopWallpaperHost {
             resourceView: model.resourceView,
             descriptor: runtimeInput.renderDescriptor,
             conditionalDemands: materialAssetDemands,
-            modelAlbedo: (ordinaryModelAlbedo, sceneRenderQuality.textures.ordinaryColorMipLongEdge.map {
+            modelAlbedo: (ordinaryModelAlbedo, modelMaterialPlan.shadowConstrainedAlbedoAssets.subtracting(otherDemands),
+                          sceneRenderQuality.textures.ordinaryColorMipLongEdge.map {
                 .modelAlbedo(minimumBaseLongEdge: $0)
             }, sceneRenderQuality.textures == .full ? .highQuality : .preservedPixels),
             capturedSourceFormats: resolvedMaterialCatalog.capturedSourceFormats,
