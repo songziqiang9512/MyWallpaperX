@@ -297,7 +297,7 @@ nonisolated enum WallpaperLibraryQuery {
         return entries
     }
 
-    private static func recentReferences(_ relationships: UserCollectionsSnapshot, resolver: Resolver) throws -> [WallpaperReference] {
+    static func recentReferences(_ relationships: UserCollectionsSnapshot, resolver: Resolver) throws -> [WallpaperReference] {
         let ordered = relationships.recent.enumerated().sorted {
             if $0.element.commitSequence != $1.element.commitSequence { return $0.element.commitSequence > $1.element.commitSequence }
             return $0.offset < $1.offset

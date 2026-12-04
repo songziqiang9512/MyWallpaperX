@@ -41,8 +41,8 @@
       "bytes": 63364
     },
     "docs/development/immersive-ui-design.md": {
-      "lines": 251,
-      "bytes": 34782
+      "lines": 267,
+      "bytes": 40097
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -664,15 +664,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/immersive-ui-design.md",
-      "before": "0517af127e4d9659cddcaa1b81957555b60ad1ac87b292d761279b6449b57d30",
-      "after": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
-      "owner": "原生播放条",
-      "reason": "同步主仓双状态播放条的真实职责和验收入口。",
-      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/thumbnail-delivery-design.md",
       "before": "af6609f3e0b876bbde5fb2fbe918d8af146627c2339575c4080580e0bb2f3edf",
       "after": "73bbc61d25d41f6b5d4589a1b05d63897d2b618f991c2711f095c795e4f444fb",
@@ -796,6 +787,15 @@
       "owner": "wallpaper-quality",
       "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/immersive-ui-design.md",
+      "before": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
+      "after": "646488ba88a163fed9378605f41b3e96609ab135f6d434bca7887496998e6d80",
+      "owner": "immersive-ui",
+      "reason": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     }
   ]
 }

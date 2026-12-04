@@ -49,7 +49,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         composition.onGridLayoutChanged = { [weak self] in self?.toolbar.refreshSourceLayout() }
         composition.onNavigationContextChanged = { [weak self] in self?.toolbar.refresh() }
-        composition.start()
+        composition.start { [weak self] width in self?.toolbar.setQueueTrailingInset(width) }
     }
 
     @available(*, unavailable)

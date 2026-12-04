@@ -13,7 +13,7 @@ import sys
 import tempfile
 import unittest
 
-from script.tests.support.native_app_harness import native_app_session
+from script.tests.support.native_app_harness import native_app_session, prepare_native_app, run_native_app
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -287,6 +287,33 @@ class GridScrollInteractionTests(unittest.TestCase):
 
     def test_playback_bar_only_receives_direct_vertical_grid_displacement(self):
         self.check_case("playback-bar-wheel")
+
+    def test_playback_capsule_keeps_center_and_fades_contents_across_reversal(self):
+        source = (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift").read_text()
+        fixture = ROOT / "script/tests/fixtures/PlaybackBarCapsuleMotionChecks.swift"
+        with tempfile.TemporaryDirectory(dir=self.work) as folder:
+            work = Path(folder)
+            binary = prepare_native_app(work, "PlaybackCapsuleChecks")
+            combined = work / "Checks.swift"
+            view_source = "\n".join(declaration(source, "private final class " + name)
+                                    for name in ("PlaybackBarDockView", "PlaybackBarGlassView"))
+            controls_source = (ROOT / "MyWallpaperX/App/StatusBarPanelControls.swift").read_text()
+            view_source += "\n" + declaration(controls_source, "class StatusBarPanelSymbolButton")
+            view_source += "\n" + (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift").read_text()
+            view_source = view_source.replace("NSWorkspace.shared.accessibilityDisplayShouldReduceMotion",
+                                              "PlaybackBarCapsuleMotionChecks.reduceMotion")
+            combined.write_text(fixture.read_text() + "\n" + view_source)
+            harness = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
+            compiled = subprocess.run(
+                ["xcrun", "swiftc", "-parse-as-library", str(harness), str(combined), "-o", str(binary)],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(compiled.returncode, 0, compiled.stderr)
+            ran = run_native_app(binary, timeout=20)
+            self.assertEqual(ran.launch_returncode, 0, ran.stderr)
+            outcomes = json.loads(ran.stdout)
+            for name, passed in outcomes.items():
+                with self.subTest(name=name):
+                    self.assertIs(passed, True, ran.stderr + ran.stdout)
 
 
 if __name__ == "__main__":

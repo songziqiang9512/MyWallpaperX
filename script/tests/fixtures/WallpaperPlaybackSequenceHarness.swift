@@ -43,6 +43,26 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["canonicalOpaqueIdentityDedupsExactBytesOnly"] = try snapshot(unicode + [unicode[0]]).entries == unicode
         var model = start()
         let old = model.committed!, oldBack = model.backHistory
+        checks["queueUsesCapturedOrderAndOmitsUnavailableEntries"] =
+            start(c, from: try snapshot([a, entry("b", playable: false), c, d])).upcomingReferences(mode: .sequential)
+            == [d.reference, a.reference]
+        checks["loopAndNoSessionHaveNoUpcomingItems"] = model.upcomingReferences(mode: .loop).isEmpty
+            && empty.upcomingReferences(mode: .sequential).isEmpty
+        var pendingRandom = start()
+        let randomCandidate = pendingRandom.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { $0 - 1 })!
+        pendingRandom.stage(randomCandidate, ticket: ticket(.video))
+        checks["queueShowsAdmittedCandidateFirstWithoutReplacingPlayingItem"] =
+            pendingRandom.upcomingReferences(mode: .random) == [d.reference, b.reference, c.reference]
+            && pendingRandom.committed?.reference == a.reference
+        checks["manualChangeWhileLoopingShowsTheAdmittedItem"] = pendingRandom.upcomingReferences(mode: .loop) == [d.reference]
+        var filtered = start()
+        var differentQuery = WallpaperLibraryQueryState()
+        differentQuery.search = "other"
+        let otherSelection = try Sequence.Snapshot(source: source, revision: 2, entries: [d], sourceQuery: differentQuery)
+        let otherProposal = filtered.proposeSelection(d.reference, from: otherSelection)!
+        filtered.stage(otherProposal, ticket: ticket(.video))
+        checks["queueDoesNotMixPendingSelectionFromAnotherFilter"] = filtered.upcomingReferences(mode: .sequential)
+            == [b.reference, c.reference, d.reference]
         let proposal = model.proposeAdvance(policy: .adjacent, mode: .random, chooseIndex: { _ in 3 })!
         checks["explicitAdjacentPolicyRetainsListOrderInRandomMode"] = proposal.entry == b
         let badRuntime = ticket(.web)

@@ -224,13 +224,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "用户认可效果图后按唯一执行计划完成全功能与旧 UI 退役验收；稳定职责交回 AppKit/业务合同，不保并列旧 UI 目标。",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8237f4463fdcd8f6295853112e5f6915d47c48cea9674f0250bdd0429f283c63",
+        "sourceSHA256": "291da8bcf8ac023c9ec674c99750cd6ad7fc29009cca4d4213f3709fb6d69b30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
+        "limitations": "当前布局和验证来自合入的主仓批次，保留各自签名收据。"
       }
     },
     {

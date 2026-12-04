@@ -314,6 +314,28 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         pendingDetached = false
     }
 
+    func upcomingReferences(mode: Mode) -> [WallpaperReference] {
+        guard let committed else { return [] }
+        let snapshot = committed.snapshot
+        let admitted = pending.flatMap { value -> WallpaperReference? in
+            let prepared = value.proposal.snapshot
+            return prepared.source == snapshot.source && prepared.sourceQuery == snapshot.sourceQuery
+                ? value.proposal.entry.reference : nil
+        }
+        if mode == .loop {
+            if let admitted, admitted != committed.reference { return [admitted] }
+            return []
+        }
+        let eligible = Set(snapshot.entries.lazy.filter(\.isPlayable).map(\.reference))
+        var references = order(in: snapshot, after: committed.reference, toward: .next, session: committed)
+            .filter { $0 != committed.reference && eligible.contains($0) }
+        if let admitted, admitted != committed.reference {
+            if let index = references.firstIndex(of: admitted) { references.remove(at: index) }
+            references.insert(admitted, at: 0)
+        }
+        return references
+    }
+
     private mutating func nextProposal(chooseIndex: (Int) -> Int) -> Proposal? {
         guard let traversal, let committed else { return nil }
         let eligible = traversal.snapshot.entries.filter {
@@ -338,13 +360,8 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             guard eligible.indices.contains(index) else { return nil }
             target = eligible[index]
         } else if target == nil {
-            let order: [WallpaperReference]
-            if let after = traversal.after, traversal.snapshot.entries.contains(where: { $0.reference == after }) {
-                order = orderedReferences(traversal.snapshot.entries.map(\.reference), after: after, direction: traversal.direction)
-            } else {
-                order = traversal.direction == .next ? committed.removedNext : committed.removedPrevious
-            }
-            target = order.lazy.compactMap { byReference[$0] }.first
+            target = order(in: traversal.snapshot, after: traversal.after, toward: traversal.direction, session: committed)
+                .lazy.compactMap { byReference[$0] }.first
         }
         guard let target else { return nil }
         return Proposal(entry: target, snapshot: traversal.snapshot, rotationGeneration: rotationGeneration,
@@ -409,6 +426,15 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         return (1...values.count).map { step in
             values[(start + (direction == .next ? step : -step) + values.count) % values.count]
         }
+    }
+
+    private func order(in snapshot: Snapshot, after reference: WallpaperReference?,
+                       toward direction: Direction, session: Session) -> [WallpaperReference] {
+        if let reference {
+            let ordered = orderedReferences(snapshot.entries.map(\.reference), after: reference, direction: direction)
+            if !ordered.isEmpty { return ordered }
+        }
+        return direction == .next ? session.removedNext : session.removedPrevious
     }
 }
 

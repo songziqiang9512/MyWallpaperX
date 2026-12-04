@@ -205,6 +205,20 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
         settle(0.04)
         checks["reflow-empty-deletion-retires-all-native-cells-and-thumbnail-demand"] = identitiesMatch([])
             && leases.isEmpty && demand.isEmpty
+        let destination = values[38].reference
+        let located = WallpaperLibrarySelectionState(references: [destination], focusedReference: destination)
+        grid.update(page: .downloads, items: values, selection: located, preferredColumns: 5,
+                    permitsDragging: false, scrollAnchor: nil)
+        settle(0.04)
+        let initialViewport = grid.scrollView.gridViewportRect
+        grid.centerSelection(destination, page: .downloads, session: located.sessionID, transitioning: true)
+        settle(0.35)
+        let path = IndexPath(item: 38, section: 0)
+        let targetCenter = grid.collection.collectionViewLayout?.layoutAttributesForItem(at: path)?.frame.midY
+        let centeredViewport = grid.scrollView.gridViewportRect
+        checks["locate-centers-the-selected-card-in-the-native-viewport"] = grid.collection.selectionIndexPaths == [path]
+            && centeredViewport.midY > initialViewport.midY
+            && targetCenter.map { abs($0 - centeredViewport.midY) < 2 } == true
         return checks
     }
 }

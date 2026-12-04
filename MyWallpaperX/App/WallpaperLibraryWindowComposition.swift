@@ -22,8 +22,7 @@ import Combine
     private var lastDirectoryRevision: (UInt64, Int64, UUID)?
     private var allEntries: [WallpaperPlaylistDirectoryEntry] = []
     private var covers: [UUID: WallpaperPlaylistArtwork] = [:]
-    private let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID()
-    private let headerDemand = UUID()
+    private let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
     private var sourceSnapshot: WallpaperPlaybackSequence.Snapshot?
     private var cardState: WallpaperLibraryCardStateProjection?
     private var downloadedContent: [WallpaperReference: WallpaperContentItem] = [:]
@@ -31,8 +30,7 @@ import Combine
     private var lastRenderSignature: RenderSignature?
     private var picker: WallpaperPlaylistPickerController?
     private var backgroundStyle = WallpaperSettings.defaults.libraryBackgroundStyle
-    var onGridLayoutChanged: (() -> Void)?
-    var onNavigationContextChanged: (() -> Void)?
+    var onGridLayoutChanged, onNavigationContextChanged: (() -> Void)?
     private struct DirectoryReturnContext: Equatable {
         let playlistID: UUID
         let resetEpoch: UUID
@@ -64,7 +62,6 @@ import Combine
     }
 
     private var permitsInput: Bool { WallpaperLibrarySheetPresentation.permitsInput(in: split.view.window) }
-
 
     var gridClipWidth: CGFloat {
         switch workspace.presentation.page {
@@ -119,7 +116,10 @@ import Combine
         let chrome = self.chrome
         let controller = AppKitMainSplitViewController(sidebar: sidebar, content: chrome, sidebarTintHost: sidebar.backgroundTintHost,
             permitsNoticeInteraction: { [weak chrome] in chrome?.permitsNoticeInteraction(at: $0) ?? false },
-            onNoticeOcclusionChange: { [weak chrome] in chrome?.setNoticeTrailingOcclusion($0) })
+            onNoticeOcclusionChange: { [weak self, weak chrome] width in
+                chrome?.setNoticeTrailingOcclusion(width)
+                if width > 0 { self?.playbackBar.closeQueue(animated: false) }
+            })
         return controller
     }()
     lazy var commands = WallpaperLibraryCommands(workspace: workspace, manager: manager, images: images,
@@ -190,9 +190,10 @@ import Combine
         directory.deleteSelectedPlaylist()
     }
 
-    func start() {
+    func start(onQueueOcclusionChange: @escaping (CGFloat) -> Void = { _ in }) {
         split.loadViewIfNeeded()
-        playbackBar.install(in: chrome)
+        playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
+        playbackBar.install(in: chrome, onQueueOcclusionChange: onQueueOcclusionChange) { [weak self] in self?.inspector.closeInspector() }
         configureActions()
         manager.$settings.map(\.libraryBackgroundStyle).removeDuplicates()
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
@@ -261,7 +262,10 @@ import Combine
             guard let self, self.permitsInput else { return }; self.navigate(to: page)
         }
         sidebar.onPlaylistAction = { [weak self] in self?.performPlaylistAction($0) }
-        sidebar.onAddReferences = { [weak self] refs, id in self?.addReferences(refs, to: id) ?? false }
+        sidebar.onAddReferences = { [weak self] refs, id in
+            guard let self, self.permitsInput, self.commands.canOrganize else { return false }
+            return self.workspace.addReferences(refs, to: id)
+        }
         directory.onScrollAnchor = { [weak self] id, offset, atTop in
             self?.workspace.presentation.setDirectoryScrollAnchor(id, offset: offset, atTop: atTop)
         }
@@ -350,6 +354,18 @@ import Combine
     func navigate(to page: WallpaperLibraryPage) {
         directoryReturnContext = nil
         navigatePage(to: page)
+    }
+
+    private func locatePlayingWallpaper() {
+        guard permitsInput else { return }
+        let model = workspace.presentation
+        let previousPage = model.page
+        guard let reference = workspace.locatePlayingWallpaper() else { return }
+        directoryReturnContext = nil
+        render()
+        detail.view.layoutSubtreeIfNeeded()
+        grid.centerSelection(reference, page: model.page, session: model.selectionState.sessionID,
+                             transitioning: model.page != previousPage)
     }
 
     private func navigatePage(to page: WallpaperLibraryPage) {
@@ -926,22 +942,6 @@ import Combine
         NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": page == .pixabay])
     }
 
-    private func addReferences(_ references: [WallpaperReference], to id: UUID) -> Bool {
-        guard permitsInput, commands.canOrganize, !references.isEmpty, let collections = workspace.collections,
-              collections.snapshot.playlists.contains(where: { $0.id == id }),
-              let values = try? WallpaperLibraryQuery.resolve(references, catalog: workspace.catalog.catalog, relationships: workspace.relationships),
-              values.allSatisfy({ $0.capabilities.contains(.organize) }) else { return false }
-        let epoch = collections.snapshot.resetEpoch
-        Task { @MainActor [weak self] in
-            do {
-                try await collections.perform(.addMembers(id, values.map(\.organizationItem), Date()), undoName: String(localized: "Add to Playlist"), expectedEpoch: epoch)
-                guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-                self?.workspace.didEditMembers(of: .playlist(id))
-            } catch { if collections.snapshot.resetEpoch == epoch { self?.workspace.presentation.report(error) } }
-        }
-        return true
-    }
-
     private func showPicker(for id: UUID) {
         guard permitsInput, commands.canOrganize, picker == nil else { return }
         let picker = WallpaperPlaylistPickerController(workspace: workspace, manager: manager, images: images, steam: steam,
@@ -974,7 +974,7 @@ import Combine
     func escape() {
         if inspector.previewReference != nil { inspector.closePreview() }
         else if inspector.inspectedReference != nil { inspector.closeInspector() }
-        else if workspace.presentation.selectionState.isSelecting { commands.toggleSelectionMode() }
+        else if !playbackBar.closeQueue(animated: true, restoringFocus: true), workspace.presentation.selectionState.isSelecting { commands.toggleSelectionMode() }
     }
 
     /// The window is hidden, not retired: release transient surfaces and visible
