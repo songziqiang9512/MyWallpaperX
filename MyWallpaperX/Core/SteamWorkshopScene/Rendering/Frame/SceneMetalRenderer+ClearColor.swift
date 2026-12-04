@@ -230,7 +230,9 @@ extension SceneMetalRenderer {
 
         func arm() {
             let submittedPins = pins
-            commandBuffer.addCompletedHandler { _ in submittedPins.forEach { $0.release() } }
+            if !submittedPins.isEmpty {
+                commandBuffer.addCompletedHandler { _ in submittedPins.forEach { $0.release() } }
+            }
             pins.removeAll(); resource = nil; history = nil; scratchReady = false
         }
 
@@ -557,11 +559,13 @@ extension SceneMetalRenderer {
     /// Optional capture shares the original completion owner. A failed copy
     /// keeps the ordinary terminal output and cannot promote this candidate.
     func encodeReflectionSnapshot(_ reflection: ReflectionFrame?, source: MTLTexture,
-                                  commandBuffer: MTLCommandBuffer) -> FrameOutcome? {
+                                  commandBuffer: MTLCommandBuffer,
+                                  onPublished: (() -> Void)?) -> FrameOutcome? {
         guard let reflection, let snapshot = reflection.snapshot else { return nil }
         let copied = reflection.mainSourceCompleted
             && copySceneColor(source, to: snapshot.raw, commandBuffer: commandBuffer, generatesMipmaps: true)
-        if copied, imageCompositor.resolvedMaterialRuntime?.markSceneColorSnapshot(on: commandBuffer) == true {
+        if copied, imageCompositor.resolvedMaterialRuntime?.markSceneColorSnapshot(
+            on: commandBuffer, onPublished: reflection.use == .waitingForHistory ? onPublished : nil) == true {
             return nil
         }
         guard imageCompositor.resolvedMaterialRuntime?.detachPreparedSceneColorSnapshot(on: commandBuffer) == true else {

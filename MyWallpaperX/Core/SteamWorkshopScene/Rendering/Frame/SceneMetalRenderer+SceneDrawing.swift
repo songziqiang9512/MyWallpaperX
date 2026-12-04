@@ -22,6 +22,7 @@ extension SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         bloom: SceneBloomConfiguration,
+        allowsSceneReflection: Bool,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)?,
         encodeSourceUpdates: ((MTLCommandBuffer, SceneSourceUpdateTransaction, StaticModelFrame) -> Void)?,
@@ -156,7 +157,9 @@ extension SceneMetalRenderer {
             groupRuntime: compositionGroupRuntime, commandBuffer: commandBuffer,
             frameEpoch: textureRegistry.frameEpoch)
         reflectionFrame = reflection
-        let environmentSource: (MTLCommandBuffer) -> SceneFrameTextureResource? = reflection.resolve
+        let environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?
+        if allowsSceneReflection { environmentSource = { reflection.resolve($0) } }
+        else { environmentSource = nil }
 #if DEBUG
         performanceTelemetry?.beginStage("prepass-particles")
 #endif
@@ -270,7 +273,8 @@ extension SceneMetalRenderer {
             guard imagePipeline?.multisampleRasterSampleCount == samples,
                   layer.utilityLayer == nil, (layer.colorBlendMode ?? 0) == 0,
                   imageTextures.geometryProducts[layer.id] == nil,
-                  baseMaterialProviderBindings.lightingProfile(for: layer)?.surfaceEnabled != true
+                  baseMaterialProviderBindings.lightingProfile(for: layer)?
+                    .drawsSurface(allowsSceneReflection: allowsSceneReflection) != true
             else { return false }
             return modelFrame.imageMaterialStates[layer.id].map {
                 imagePipeline?.supports($0, rasterSampleCount: samples) == true
@@ -279,7 +283,7 @@ extension SceneMetalRenderer {
         func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]? = nil) -> Int? {
             self.firstNativeModelLayer(precomputed, orderedLayers: orderedLayers, visible: frameVisibleLayerIDs,
                 worldFrames: frameWorldFrames, snapshot: frameContext.dynamicValues, layerByID: frameLayersByID,
-                cameraFrame: cameraFrame, modelFrame: modelFrame)
+                cameraFrame: cameraFrame, modelFrame: modelFrame, allowsSceneReflection: allowsSceneReflection)
         }
         var rootMultisample: RootMultisamplePlan?
         if let targets = nativeRootTargets, !staticModelResources.isEmpty,
@@ -456,7 +460,7 @@ extension SceneMetalRenderer {
                 groups: compositionGroupRuntime, state: modelFrame)) : nil
         // All callers inspect the same pre-source image/plan facts. Preserve
         // their short cuts while avoiding duplicate reflection-demand scans.
-        let hasReadyReflectiveModel = staticModelResources.reflectiveLayerIDs.contains { id in
+        let hasReadyReflectiveModel = allowsSceneReflection && staticModelResources.reflectiveLayerIDs.contains { id in
             guard let pipeline = staticModelResources.pipeline, frameVisibleLayerIDs.contains(id),
                   frameProjection.utilityExecution.memberRootsByLayerID[id] == nil,
                   !activeStaticModelNamedAlbedoLayerIDs.contains(id),
@@ -491,8 +495,9 @@ extension SceneMetalRenderer {
             if let reflectionDemand { return reflectionDemand }
             var demand = imageReflectionDemand(imageTextures: imageTextures,
                 framePlans: resolvedMaterialFrameTargetPlans, visibleLayerIDs: frameVisibleLayerIDs,
-                orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers)
-            if !demand.puppet {
+                orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers,
+                includesBuiltin: allowsSceneReflection)
+            if allowsSceneReflection, !demand.puppet {
                 demand.puppet = preparationRequests.contains { $0.frameInputs.puppetAtlasSurface?.needsEnvironment == true }
             }
             if !demand.material, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
@@ -502,9 +507,6 @@ extension SceneMetalRenderer {
             }
             reflectionDemand = demand
             return demand
-        }
-        func requiresLiveImageReflection() -> Bool {
-            allowsSceneReflection && reflectionConsumers().hasConsumers
         }
         // The Puppet terminal only binds the environment already prepared before
         // ordered drawing. It is a 1× boundary without an offscreen source pass.
@@ -625,8 +627,8 @@ extension SceneMetalRenderer {
         let terminalExtent: (width: Int, height: Int)? = sceneColor == nil && displayMappingPostProcess != nil
             && displayMappingInput == .textureSource ? (drawable.texture.width, drawable.texture.height) : nil
         // The late named-shadow owner prepares its own ordered depth set.
-        let hasLiveReflectionDemand = !preparesNamedModelShadow
-            && (hasReadyReflectiveModel || requiresLiveImageReflection())
+        let hasLiveReflectionDemand = allowsSceneReflection && !preparesNamedModelShadow
+            && (hasReadyReflectiveModel || reflectionConsumers().hasConsumers)
         var optionalScratch: [SceneOffscreenTexturePool.PinnedTexture]?
         if shadowCandidates != nil || hasLiveReflectionDemand, let pool = offscreenTexturePool,
            let targets = reserveCompositionScratch(
@@ -634,7 +636,7 @@ extension SceneMetalRenderer {
             frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
             visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
             worldFrames: frameWorldFrames, cameraFrame: cameraFrame, parallax: parallaxConfiguration,
-            terminalExtent: terminalExtent,
+            terminalExtent: terminalExtent, allowsSceneReflection: allowsSceneReflection,
             commandBuffer: commandBuffer) {
             optionalScratch = targets
         }
@@ -937,7 +939,8 @@ extension SceneMetalRenderer {
                         frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
                         visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
                         worldFrames: frameWorldFrames, cameraFrame: cameraFrame, parallax: parallaxConfiguration,
-                        terminalExtent: terminalExtent, commandBuffer: commandBuffer) else { return false }
+                        terminalExtent: terminalExtent, allowsSceneReflection: allowsSceneReflection,
+                        commandBuffer: commandBuffer) else { return false }
                     required.forEach { mainPass.retainCompositionPin($0.pin) }
                 }
                 guard hasRequiredCapacity || prepareTerminalAndFramebufferCapacity() else { return false }

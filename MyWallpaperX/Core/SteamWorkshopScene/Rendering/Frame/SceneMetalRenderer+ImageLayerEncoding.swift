@@ -26,7 +26,7 @@ extension SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameLightSnapshot: SceneLightSnapshot,
         reflection: ReflectionFrame,
-        environmentSource: @escaping (MTLCommandBuffer) -> SceneFrameTextureResource?,
+        environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?,
         modelFrame: StaticModelFrame,
         layerMainPass: SceneMainPassEncoder,
         commandBuffer: MTLCommandBuffer,
@@ -149,7 +149,7 @@ extension SceneMetalRenderer {
         request.terminalMaterialState = terminalMaterialState
         request.terminalDepth = terminalDepth
         request.terminalMVP = terminalDepth == nil ? nil : SceneMatrix.reversingDepth(mvp)
-        if let geometryProduct,
+        if let environmentSource, let geometryProduct,
            geometryProduct.prepare == nil, layer.effects.isEmpty, !usesPerspective, layerMainPass.isSceneRoot,
            layerMainPass.rasterSampleCount == 1, resolvedFramePlan == nil,
            !requiresDependencyEffect, geometryProduct.samplingTexture === texture,
@@ -157,7 +157,7 @@ extension SceneMetalRenderer {
            profile.reflectsFromPuppetGeometry {
             if let material = preparePuppetReflection(profile: profile, model: model,
                 camera: cameraFrame, layer: layer, pipeline: pipelineRepository.puppetReflection) {
-                request.puppetReflection = reflection.resolve(commandBuffer).map(material.binding)
+                request.puppetReflection = environmentSource(commandBuffer).map(material.binding)
             }
         } else {
             preparePlainSourceLighting(request: &request, snapshot: frameLightSnapshot,

@@ -218,7 +218,7 @@ TAIL = r'''
         queuedClient.pendingIntent = .init(recordID:"B");queuedClient.pendingSwitchTicket=visibleTicket
         queuedClient.pendingRequestID=b
         let execution=SceneDaemonClient.SwitchExecution(ticket:visibleTicket,requestID:b,
-            generation:queuedClient.sessionGeneration,transport:queuedClient.transport!,quality:nil)
+            generation:queuedClient.sessionGeneration,transport:queuedClient.transport!,preparation:nil)
         execution.presented=true;queuedClient.pendingSwitchExecution=execution
         queuedClient.prepareSwitch(.init(recordID:"C"),ticket:newerTicket,resourceLifetime:nil)
         queuedClient.requestLaunch(.init(recordID:"B"))
@@ -312,6 +312,7 @@ IDLE_TAIL = r'''
         let web=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.web)
         let next=PlaybackSwitchTicket(epoch:3,id:UUID(),runtime:.scene)
         let preparedQuality=SceneRenderQuality(shadows:.medium,textures:.performance,antiAliasing:.msaa2)
+        let preparation=SceneRenderPreparation(quality:preparedQuality,supportsInPlaceReflectionChange:true)
         func active()->(SceneDaemonClient,PlaybackSwitchEndpoint,UUID,DaemonProcessTransport) {
             let client=SceneDaemonClient(),request=UUID(),child=DaemonProcessTransport()
             let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
@@ -321,7 +322,7 @@ IDLE_TAIL = r'''
             client.requestResourceLifetimes[request]=client.pendingResourceLifetime!.lifetime
             var endpoint:PlaybackSwitchEndpoint?
             client.switchPrepared={_,value in endpoint=value}
-            _=client.reportPreparedSwitch(requestID:request,quality:preparedQuality)
+            _=client.reportPreparedSwitch(requestID:request,preparation:preparation)
             client.pendingSwitchExecution!.presented=true;endpoint!.finalize();client.sent=[]
             return (client,endpoint!,request,child)
         }
@@ -344,10 +345,10 @@ IDLE_TAIL = r'''
         checks["newNonSceneIntentPreservesCommittedRollbackOutput"]=rollback.activeIntent?.recordID == "A"
             && rollback.transport === rollbackChild && rollbackChild.gracefulStops == 0
             && !rollback.hasRetainedOrRetiringTransport
-        let qualityBeforeStop=rollback.activePreparedRenderQuality
+        let preparationBeforeStop=rollback.activeRenderPreparation
         rollback.stop()
-        checks["stopClearsCommittedQualityBeforePhysicalExit"]=qualityBeforeStop == preparedQuality
-            && rollback.activePreparedRenderQuality == nil && rollbackChild.isRunning
+        checks["stopClearsCommittedQualityBeforePhysicalExit"]=preparationBeforeStop == preparation
+            && rollback.activeRenderPreparation == nil && rollbackChild.isRunning
         exit(rollback,rollbackChild)
         let (reprepare,_,previousRequest,sameChild)=active()
         let replacementTicket=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
@@ -799,7 +800,7 @@ extension Notification.Name {
             protocol = (IPC / "SceneDaemonProtocol.swift").read_text()
             support = SUPPORT.replace("// PROTOCOL_BOOLEAN", method(protocol, "static func boolean(_ raw: Any?) -> Bool?"))
             support = support.replace("// PROTOCOL_QUALITY", "\n".join(method(protocol, signature) for signature in (
-                "static func preparedRenderQuality(_ payload: [String: Any]) -> SceneRenderQuality?",
+                "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
                 "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             )))
             source.write_text(support + "\n".join(methods) + TAIL)

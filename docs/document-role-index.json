@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2f7ba284802d284cf62032a825f36df06194c7610adda802095e2b17ee4d8480",
+        "sourceSHA256": "6cff6d7789de0731f5cc41439870b200d89902387480867d35b63b0df3b390ee",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位图集直接光的 Pose 顶点发布和共用材质片元。",
-        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
+        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
+        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
       }
     },
     {
@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "658c3b95d7b4312774879ba07854ce19c760083d13fe9586834bbb345b152850",
+        "sourceSHA256": "b0a32bd8cf6992018a56a42470fb1e7f8007a3c2e1445984d6553e2a1266fa51",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Puppet 图集的直接项与环境开关独立。",
-        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
+        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
+        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
       }
     },
     {
@@ -897,13 +897,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fd26cf0f163c0ddea364aef3fe6ca291d3494eace4f6cb82d33af52df7415f57",
+        "sourceSHA256": "8095a7cda5e7ff1f19ebf057f46ffc3bf77b645850932a64547f24b289a9d082",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位图集同一捕获和按需环境快照。",
-        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
+        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
+        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
       }
     },
     {

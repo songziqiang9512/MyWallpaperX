@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Signed Scene/Web/Video handoff, cold restoration, quality import or Scene reapply."""
+"""Signed Scene/Web/Video handoff, cold restoration, quality import or Scene quality changes."""
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import pwd
@@ -108,7 +109,7 @@ def run_phase(command, environment, directory, phase, timeout):
 
 
 def verify_scene_preparation(directory, phase, result):
-    if phase in ("quality-import", "scene-selection-edit"):
+    if phase in ("quality-import", "scene-selection-edit", "scene-reflection-in-place"):
         return
     prepared = {}
     marker = "phase=session-candidate "
@@ -184,6 +185,53 @@ def verify_reapply_pixels(root):
     return {"automaticallyReapplied": changed, "stillPaused": frozen, "returnedToApplied": returned}
 
 
+def verify_scene_reflection(result, enabled_use, language):
+    observation = result["sceneReflectionInPlace"]
+    rows = observation["observations"]
+    names = ("cold-disabled", "playing-enabled", "playing-disabled", "playing-restored",
+             "paused-after-disable", "paused-enabled", "paused-disabled", "paused-restored")
+    modes = ("disabled", "enabled", "disabled", "enabled", "disabled", "enabled", "disabled", "enabled")
+    if (tuple(row["name"] for row in rows) != names or not observation["clearedOnWeb"]
+            or language and observation["language"] != language):
+        raise RuntimeError(f"unexpected native reflection sequence or UI language: {observation}")
+    for row, mode in zip(rows, modes):
+        use = enabled_use if mode == "enabled" else "disabled"
+        if row["selected"] != mode or [display["reflection"] for display in row["displays"]] != [use]:
+            raise RuntimeError(f"unexpected completed reflection use: {row}")
+        capture = row["capture"]
+        execution = row["execution"]
+        paused = row["name"].startswith("paused-")
+        if (capture["windowNumbers"] != execution["windows"] or len(execution["windows"]) != 1
+                or capture["isPlaybackPaused"] is not paused or capture["isFrameDriverActive"] is paused):
+            raise RuntimeError(f"Scene capture did not match its window and pause state: {row}")
+
+    cold, first_warm, *warm = rows
+    cold_request, warm_request = [row["execution"]["request"] for row in (cold, first_warm)]
+    if cold_request == warm_request or cold["capture"]["sessionID"] == first_warm["capture"]["sessionID"]:
+        raise RuntimeError("enabling a cold-disabled Scene did not replace its request and session")
+    for row in warm:
+        if (row["execution"] != first_warm["execution"] or row["generation"] != first_warm["generation"]
+                or row["capture"]["sessionID"] != first_warm["capture"]["sessionID"]):
+            raise RuntimeError(f"warm reflection {row['name']} replaced the active execution: {row}")
+    if observation["sceneLoads"] != [cold_request, warm_request]:
+        raise RuntimeError(f"unexpected Scene loads during reflection changes: {observation['sceneLoads']}")
+
+    playing = [row["capture"]["sceneTime"] for row in rows[1:4]]
+    paused = [row["capture"]["sceneTime"] for row in rows[4:]]
+    if (not all(math.isfinite(clock) for clock in playing + paused) or len(set(paused)) != 1
+            or not (playing[0] < playing[1] < playing[2] <= paused[0])):
+        raise RuntimeError(f"SceneClock did not advance and freeze: playing {playing}, paused {paused}")
+    latency = {row["name"]: row["appliedMilliseconds"] for row in rows[1:]}
+    if any(not math.isfinite(value) or value < 0 for value in latency.values()):
+        raise RuntimeError(f"invalid Scene reflection completion latency: {latency}")
+    frame_stats = {row["name"]: row["frameStats"] for row in rows[:4]}
+    for name, (first, second) in frame_stats.items():
+        if not (first["uptimeMicros"] < second["uptimeMicros"] and first["rendered"] < second["rendered"]):
+            raise RuntimeError(f"Scene did not render between {name} counter samples: {first}, {second}")
+    return {"appliedMilliseconds": latency, "playingSceneTime": playing, "pausedSceneTime": paused[0],
+            "frameStats": frame_stats}
+
+
 def verify_restore(first, second):
     rows = first["switches"]
     restored = second["restored"]
@@ -211,6 +259,8 @@ def main():
                        help="supersede a manual Scene retry started after portable quality import")
     phase.add_argument("--scene-selection-edit", nargs="?", const="cold", choices=("cold", "fps", "portable"),
                        help="change native Scene quality during an ordinary library selection")
+    phase.add_argument("--scene-reflection-in-place", nargs="?", const="live", choices=("live", "inactive"),
+                       help="enable cold Scene reflection, then toggle it in place during playback and pause")
     parser.add_argument("--ui-language", choices=("en", "zh-Hans", "ru", "de", "fr"),
                         help="language of the isolated Settings window")
     args = parser.parse_args()
@@ -266,6 +316,8 @@ def main():
             common.append("--mwx-debug-scene-reapply-manual")
         if args.scene_selection_edit:
             common += ["--mwx-debug-scene-selection-edit", args.scene_selection_edit]
+        if args.scene_reflection_in_place:
+            common += ["--mwx-debug-scene-reflection-use", args.scene_reflection_in_place]
         if args.ui_language:
             common += ["-AppleLanguages", f"({args.ui_language})"]
         negative_report = output / "rejected.json"
@@ -283,6 +335,8 @@ def main():
             phase_order = ("scene-reapply",)
         elif args.scene_selection_edit:
             phase_order = ("scene-selection-edit",)
+        elif args.scene_reflection_in_place:
+            phase_order = ("scene-reflection-in-place",)
         elif args.quality_import:
             phase_order = ("quality-import",)
         else:
@@ -327,6 +381,9 @@ def main():
                 raise RuntimeError("ordinary Scene selection did not settle with the expected quality edit")
         elif args.quality_import:
             metadata["pixels"] = verify_import_pixels(output / "quality-import")
+        elif args.scene_reflection_in_place:
+            metadata["sceneReflectionInPlace"] = verify_scene_reflection(
+                phases["scene-reflection-in-place"], args.scene_reflection_in_place, args.ui_language)
         else:
             verify_restore(phases["switch"], phases["restore"])
             metadata["pixels"] = verify_pixels(output / "switch")

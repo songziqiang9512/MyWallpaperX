@@ -143,6 +143,8 @@ extension SceneDesktopWallpaperSession {
             } ?? authoredBloom
             let frameOutcome = surface.metalView.renderFrame(
                 simulationFrame: surface.simulationFrame, bloom: bloom,
+                sceneReflectionEnabled: sceneReflectionEnabled,
+                onReflectionSnapshotPublished: surface.onReflectionSnapshotPublished,
                 dynamicTextSnapshot: dynamicTextSnapshot,
                 collectsInitialVideoReadiness: true,
                 textureUseRevision: observesTextures ? textureRevision : nil,
@@ -181,8 +183,11 @@ extension SceneDesktopWallpaperSession {
             let outcomeIndex = frameOutcomes.count - 1
             var presentsFrame = true
             var hasPendingVideo = false
+            var awaitsRunningReflectionSnapshot = false
             var readySources: Set<UUID> = []
             if case let .prepared(candidate) = frameOutcomes[outcomeIndex], candidate.isReady {
+                awaitsRunningReflectionSnapshot = surface.onReflectionSnapshotPublished != nil && !sceneClock.isPaused
+                    && candidate.renderUse?.reflection == .waitingForHistory
                 readySources = videoTextureSourceRegistry?.sourceIncarnations(
                     for: candidate.initialVideoPresentation?.readyLayerIDs ?? [],
                     deviceRegistryID: surface.metalView.metalDevice.registryID
@@ -229,6 +234,7 @@ extension SceneDesktopWallpaperSession {
                 }
                 // Pending video needs paused retries even after presentation times out.
                 surface.didSubmitSimulationFrame = presentsFrame && !hasPendingVideo
+                    && !awaitsRunningReflectionSnapshot
                 surface.metalView.commitPreparedMaterialAssetFrame()
                 surface.metalView.commitPreparedFrameTexturePublication()
                 surface.metalView.commitPreparedDynamicTextFrame()

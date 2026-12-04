@@ -287,13 +287,14 @@ import Metal
             return Frame(reflection: reflection, pass: pass, commandBuffer: cb,
                 reservation: reservation, main: main, dynamic: dynamic)
         }
-        func capture(_ value: Frame, failingBlit: Bool = false) -> SceneMetalRenderer.FrameOutcome? {
+        func capture(_ value: Frame, failingBlit: Bool = false,
+                     onPublished: (() -> Void)? = nil) -> SceneMetalRenderer.FrameOutcome? {
             // Only the actual main owner determines whether its raw source
             // has finished. The carrier does not assert fake drawing success.
             value.reflection.mainSourceCompleted = value.pass.finishEnsuringClear()
             if failingBlit { MWXArmBlitFault(value.commandBuffer, 1) }
             let outcome = renderer.encodeReflectionSnapshot(value.reflection,
-                source: value.main, commandBuffer: value.commandBuffer)
+                source: value.main, commandBuffer: value.commandBuffer, onPublished: onPublished)
             if failingBlit { MWXArmBlitFault(value.commandBuffer, 0) }
             return outcome
         }
@@ -386,14 +387,15 @@ import Metal
             && firstReceipt.commandBufferObservationID == owner.commandBufferRecords[ObjectIdentifier(first.commandBuffer)]!.sourceObservationID
             && firstReceipt.allocationGeneration == first.reservation.lease.targets.identity.generation
             && firstReceipt.resetEpoch == pool.sceneColorResetEpoch
-        checks["terminalCapturesRaw"] = capture(first) == nil
+        var firstPublications = 0
+        checks["terminalCapturesRaw"] = capture(first, onPublished: { firstPublications += 1 }) == nil
             && first.reflection.mainSourceCompleted && owner.preparedSceneColor?.snapshotCopied == true
             && owner.preparedSceneColor?.displayMapped == nil
         checks["pendingCannotPublishHistory"] = seal(first) && owner.completedSceneColor == nil
-            && owner.pendingSubmissions.count == 1 && !owner.shouldDeferFrame
+            && owner.pendingSubmissions.count == 1 && !owner.shouldDeferFrame && firstPublications == 0
         checks["firstGPUCompleted"] = complete(first)
         checks["completedSnapshotStoresOnlyMetadata"] = owner.completedSceneColor?.producerReceipt == firstReceipt
-            && owner.completedSceneColor?.persistenceReservation == nil
+            && owner.completedSceneColor?.persistenceReservation == nil && firstPublications == 1
         checks["armClearsFrameHistory"] = first.reflection.snapshot == nil
             && !first.reflection.scratchReady && first.reflection.resolve(first.commandBuffer) == nil
 
@@ -599,11 +601,12 @@ import Metal
         let nextWrite = prepare(14, 117, main: texture(color: [0, 6, 0, 1]))
         let nextEnvironment = nextWrite.reflection.resolve(nextWrite.commandBuffer)!
         let nextPixels = sample(nextEnvironment, on: nextWrite.commandBuffer)
+        var redrawsWithLiveHistory = 0
         checks["trackedPairCanBeReusedAfterAnEnqueuedRead"] = nextWrite.reservation.requiresDraw
             && nextWrite.reservation.raw === original.reservation.raw
             && nextWrite.reservation.raw.hazardTrackingMode == .tracked
             && nextWrite.reservation.previousReceipt == newReceipt
-            && capture(nextWrite) == nil && seal(nextWrite)
+            && capture(nextWrite, onPublished: { redrawsWithLiveHistory += 1 }) == nil && seal(nextWrite)
             && owner.pendingSubmissions.count == 2
         let nextID = ObjectIdentifier(nextWrite.commandBuffer)
         let nextObservation = owner.commandBufferRecords[nextID]!.observationID
@@ -620,7 +623,7 @@ import Metal
             && sampled(nextPixels) == [0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1]
             && readMip(nextWrite.reservation.raw, 2) == [0, 6, 0, 1]
             && owner.completedSceneColor?.producerReceipt == nextWrite.reservation.producerReceipt
-            && owner.pendingSubmissions.isEmpty
+            && owner.pendingSubmissions.isEmpty && redrawsWithLiveHistory == 0
         let result: [String: Any] = ["checks": checks, "firstBase": firstBase,
             "firstLastMip": firstLast, "nextLastMip": nextLast,
             "firstConsumerSlots": sampled(beforeSuffix), "afterSuffixConsumerSlots": sampled(afterSuffix),

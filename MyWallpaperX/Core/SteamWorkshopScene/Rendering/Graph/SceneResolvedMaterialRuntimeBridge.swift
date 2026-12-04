@@ -435,8 +435,8 @@ final class SceneResolvedMaterialRuntimeBridge {
             frameIndex: frameIndex, commandBuffer: commandBuffer, intent: intent, waitingForHistory: waitingForHistory)
     }
 
-    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {
-        submissions.markSceneColorSnapshot(on: commandBuffer)
+    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer, onPublished: (() -> Void)? = nil) -> Bool {
+        submissions.markSceneColorSnapshot(on: commandBuffer, onPublished: onPublished)
     }
 
     func detachPreparedSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {

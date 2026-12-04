@@ -34,6 +34,12 @@ enum SceneLitCapturePayloadResolution {
     case miss(SceneLitCaptureMissReason)
 }
 
+extension SceneBaseMaterialLightingProfile {
+    func drawsSurface(allowsSceneReflection: Bool) -> Bool {
+        lightingEnabled || allowsSceneReflection && reflection != nil
+    }
+}
+
 extension SceneMetalRenderer {
     /// Plain receivers use the same typed source producer as prepared graphs;
     /// optional reflection absence leaves the original direct route available.
@@ -46,7 +52,7 @@ extension SceneMetalRenderer {
         let layer = request.layer
         guard request.resolvedMaterialFrameTargetPlan == nil,
               let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
-              profile.surfaceEnabled else { return }
+              profile.drawsSurface(allowsSceneReflection: environmentSource != nil) else { return }
         switch preparedResolution ?? makeLitCapturePayload(profile: profile, snapshot: snapshot,
             dynamicValues: request.dynamicValues, layerModelMatrix: model, layerWorldFrame: worldFrame,
             usesPerspective: usesPerspective, cameraFrame: cameraFrame,
@@ -97,8 +103,8 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         case .unsupported: normal = .unsupported
         case .invalid: normal = .invalid
         }
-        let excludesPuppetEnvironment = profile.reflectsFromPuppetGeometry && atlasPipeline == nil
-        let mapAllowedComponents = excludesPuppetEnvironment
+        let excludesEnvironment = environmentSource == nil || profile.reflectsFromPuppetGeometry && atlasPipeline == nil
+        let mapAllowedComponents = excludesEnvironment
             ? profile.mapAllowedComponents & ~UInt32(4) : profile.mapAllowedComponents
         let materialMap: SceneBaseMaterialLitCapturePayload.TextureInput
         switch mapAllowedComponents == 0 ? .disabled : profile.mapSource {
@@ -108,7 +114,7 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         case .unsupported: materialMap = .unsupported
         case .invalid: materialMap = .invalid
         }
-        let reflection: SIMD2<Float>? = if excludesPuppetEnvironment {
+        let reflection: SIMD2<Float>? = if excludesEnvironment {
             nil
         } else if atlasPipeline != nil {
             switch materialMap {
@@ -168,12 +174,12 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         )
         guard var lights else { return .miss(.lightPackingRejected) }
         lights.sceneViewProjection = sceneViewProjection
-        lights.material.w = profile.usesScreenTangentReflection && !usesPerspective
+        lights.material.w = reflection != nil && profile.usesScreenTangentReflection && !usesPerspective
             && !renderDescriptor.hdrEnabled ? 1 : 0
         lights.reflection = SIMD4(reflection?.x ?? 0,
             reflection?.y ?? 4, 0, profile.lightingEnabled ? 1 : 0)
         if !profile.lightingEnabled {
-            guard reflection != nil, environmentSource != nil, case .ready = normal else { return .miss(.profileMissing) }
+            guard reflection != nil, case .ready = normal else { return .miss(.profileMissing) }
         }
         let emission: SIMD4<Float>?
         switch profile.emission {

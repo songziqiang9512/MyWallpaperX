@@ -144,6 +144,8 @@ nonisolated enum SceneVolumeLightingQuality: String, Sendable {
 
 nonisolated enum SceneReflectionUse: String, Hashable, Sendable {
     case disabled, cleared, inactive, waitingForHistory, unavailable, live
+
+    var isEnabled: Bool { self != .disabled && self != .cleared }
 }
 
 nonisolated enum SceneReflectionQuality: String, Sendable {
@@ -185,6 +187,24 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
         var quality = self
         quality.postProcessing = postProcessing.preparationMode
         return quality
+    }
+}
+
+nonisolated struct SceneRenderPreparation: Equatable, Sendable {
+    let quality: SceneRenderQuality
+    let supportsInPlaceReflectionChange: Bool
+
+    init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool) {
+        self.quality = quality.preparationQuality
+        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+    }
+
+    func satisfies(_ requested: SceneRenderQuality) -> Bool {
+        var needed = requested.preparationQuality
+        if supportsInPlaceReflectionChange {
+            needed.reflections = quality.reflections
+        }
+        return quality == needed
     }
 }
 

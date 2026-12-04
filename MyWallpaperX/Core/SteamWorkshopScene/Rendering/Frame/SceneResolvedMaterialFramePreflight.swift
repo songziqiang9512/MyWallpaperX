@@ -704,7 +704,9 @@ extension SceneMetalRenderer {
                 sourceRouteCapturesTexture = false
             }
             let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
-            if let lightingProfile, lightingProfile.lightsFromPuppetAtlas || lightingProfile.reflectsFromPuppetGeometry,
+            let drawsLitSurface = lightingProfile?.drawsSurface(allowsSceneReflection: environmentSource != nil) == true
+            if let lightingProfile, lightingProfile.lightsFromPuppetAtlas
+                || environmentSource != nil && lightingProfile.reflectsFromPuppetGeometry,
                let atlasPlacement, atlasPlacement.geometry.samplingTexture === sourceTexture,
                utilityExecution.memberRootsByLayerID[layerID] == nil,
                !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layerID) {
@@ -712,7 +714,7 @@ extension SceneMetalRenderer {
                     geometry: atlasPlacement.geometry, model: atlasPlacement.model, camera: cameraFrame,
                     layer: layer, lighting: frameLightSnapshot, dynamicValues: frameContext.dynamicValues,
                     environmentSource: environmentSource)
-            } else if lightingProfile?.surfaceEnabled == true, sourceRouteCapturesTexture, sourceTexture != nil {
+            } else if drawsLitSurface, sourceRouteCapturesTexture, sourceTexture != nil {
                 switch makeLitCapturePayload(
                     profile: lightingProfile,
                     snapshot: frameLightSnapshot,
@@ -748,7 +750,7 @@ SceneBaseMaterialLitCaptureMissLog.record(
                effectSourceExtentContract == .scalableStandard,
                (layer.colorBlendMode ?? 0) == 0,
                terminalReplayTarget === mainTarget, mainTarget.pixelFormat == .bgra8Unorm,
-               lightingProfile?.surfaceEnabled != true,
+               !drawsLitSurface,
                !cameraFrame.resolvesPerspective(for: layer),
                !dependencyRuntime.requiresGraphOutputCapture(for: layerID),
                let sourceCandidate,

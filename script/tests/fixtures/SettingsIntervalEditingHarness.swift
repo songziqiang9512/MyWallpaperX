@@ -47,7 +47,11 @@ extension Notification.Name {
     static let shared = SceneDaemonClient()
     var configuredAnimationCadenceLimit: Double = 60
     var activeAnimationCadence: ActiveAnimationCadence?
-    var activePreparedRenderQuality: SceneRenderQuality?
+    var activeRenderPreparation: SceneRenderPreparation?
+    var activePreparedRenderQuality: SceneRenderQuality? {
+        get { activeRenderPreparation?.quality }
+        set { activeRenderPreparation = newValue.map { .init(quality: $0, supportsInPlaceReflectionChange: false) } }
+    }
     var activeRasterDisplayStatuses: [SceneRasterDisplayStatus] = []
     var multiDisplayEnabled = true
     // ACTUAL_CONFIGURED_WALLPAPER_SCREENS
@@ -135,8 +139,9 @@ extension Notification.Name {
             sceneShadowsPopup.addItem(withTitle: shadow.rawValue)
             sceneShadowsPopup.lastItem?.representedObject = shadow.rawValue
         }
-        for control in [sceneQualityPresetPopup, sceneAntiAliasingPopup, sceneTextureQualityPopup,
-                        sceneVolumeLightingPopup, scenePostProcessingPopup, sceneShadowsPopup] {
+        let qualityControls: [NSControl] = [sceneQualityPresetPopup, sceneAntiAliasingPopup, sceneTextureQualityPopup,
+            sceneVolumeLightingPopup, scenePostProcessingPopup, sceneShadowsPopup, sceneReflectionsSwitch]
+        for control in qualityControls {
             control.target = self
             control.action = #selector(handleQualityChange(_:))
         }
@@ -673,6 +678,52 @@ extension Notification.Name {
         checks["native-reflection-per-display"] = reflectionLabel.stringValue == "Varies by display"
             && reflectionLabel.toolTip?.contains("cleared environment") == true
             && reflectionLabel.toolTip?.contains("Disabled") == true
+        let preparedReflection = PlaybackQualityPreference.current.scene
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        let reflections = view.sceneReflectionsSwitch
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .live),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .waitingForHistory),
+        ]
+        reflections.state = .off
+        _ = reflections.sendAction(reflections.action, to: view)
+        checks["native-hot-reflection-change-keeps-previous-results-until-new-frames"] =
+            PlaybackQualityPreference.current.scene.reflections == .disabled
+            && button.title == standardTitle && button.isHiddenOrHasHiddenAncestor
+            && reflectionLabel.stringValue == "Previous setting in use: Varies by display"
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .cleared),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .live),
+            .init(displayID: testDisplays[2], samples: 2),
+        ]
+        NotificationCenter.default.post(name: .sceneDaemonRasterSamplesDidChange, object: daemon)
+        pump()
+        let mixedReflectionDetails = reflectionLabel.toolTip ?? ""
+        checks["native-hot-reflection-only-marks-stale-displays"] =
+            reflectionLabel.stringValue == "Varies by display"
+            && mixedReflectionDetails.contains("Display \(testDisplays[0].formatted()): Reflection disabled · cleared environment")
+            && mixedReflectionDetails.contains("Display \(testDisplays[1].formatted()): Previous setting in use: Live scene reflection")
+            && mixedReflectionDetails.contains("Display \(testDisplays[2].formatted()): Awaiting render result")
+        daemon.activePreparedRenderQuality = preparedReflection
+        view.refreshSceneQualityReapplyTitle(PlaybackQualityPreference.current.scene)
+        checks["native-legacy-reflection-change-is-pending-cold"] =
+            button.title != standardTitle && !button.isHiddenOrHasHiddenAncestor
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        reflections.state = .on
+        _ = reflections.sendAction(reflections.action, to: view)
+        checks["native-hot-reflection-reenable-marks-the-old-disabled-display"] =
+            button.title == standardTitle && button.isHiddenOrHasHiddenAncestor
+            && reflectionLabel.toolTip?.contains("Display \(testDisplays[0].formatted()): Previous setting in use:") == true
+            && reflectionLabel.toolTip?.contains("Display \(testDisplays[1].formatted()): Live scene reflection") == true
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .waitingForHistory),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .live),
+        ]
+        view.refreshSceneRenderReadouts()
+        checks["native-hot-reflection-reenable-shows-new-results-with-the-same-preparation"] =
+            reflectionLabel.toolTip?.contains("Previous setting in use:") == false
+            && reflectionLabel.toolTip?.contains("Waiting for reflection history") == true
+            && daemon.activeRenderPreparation?.quality == preparedReflection.preparationQuality
         daemon.activePreparedRenderQuality = nil
         daemon.activeRasterDisplayStatuses = []
         view.refreshSceneRenderReadouts()

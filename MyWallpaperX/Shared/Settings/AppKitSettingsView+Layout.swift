@@ -517,8 +517,7 @@ extension AppKitSettingsContainerView {
     }
 
     func refreshSceneQualityReapplyTitle(_ requested: SceneRenderQuality) {
-        let pending = SceneDaemonClient.shared.activePreparedRenderQuality
-            .map { $0 != requested.preparationQuality } ?? false
+        let pending = SceneDaemonClient.shared.activeRenderPreparation?.satisfies(requested) == false
         let title = pending ? String(localized: "Reapply Current Scene (Pending Changes)")
                             : String(localized: "Reapply Current Scene")
         if let row = reapplySceneQualityRow, row.isHidden == pending {

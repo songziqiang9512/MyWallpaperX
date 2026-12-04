@@ -31,9 +31,10 @@ struct VideoWallpaper {let path:String;var id:String{path}}
 @MainActor final class WebDaemonHostAdapter {var hasPendingRequest=false}
 @MainActor final class SceneDaemonClient {
     static let shared=SceneDaemonClient()
-    struct Execution { let ticket: PlaybackSwitchTicket; let preparationQuality: SceneRenderQuality?; let presented: Bool }
+    struct Execution { let ticket: PlaybackSwitchTicket; let renderPreparation: SceneRenderPreparation?; let presented: Bool }
     var activeSwitchExecution: Execution?, pendingSwitchExecution: Execution?
-    var activePreparedRenderQuality: SceneRenderQuality? { activeSwitchExecution?.preparationQuality }
+    var activeRenderPreparation: SceneRenderPreparation? { activeSwitchExecution?.renderPreparation }
+    func repreparePendingSwitch(_ ticket: PlaybackSwitchTicket) {}
     func cancelSwitch(ticket:PlaybackSwitchTicket,completion:@escaping()->Void){completion()}
 }
 @MainActor final class WallpaperEngine {
@@ -195,7 +196,7 @@ def product_harness():
         "var libraryRotationInterval:", "var libraryRotationEligible:", "func rescheduleLibraryRotationTimer()",
         "func startAutoSwitchTimer()", "func stopAutoSwitchTimer()",
         "func refreshAutoSwitchTimerIfNeeded(",
-        "struct SceneQualityReload", "func acceptsSceneQualityReload(",
+        "struct SceneQualityReload", "func reapplyEditedSceneQuality()", "func acceptsSceneQualityReload(",
         "private func withdrawSceneQualityReload(", "private func startSceneQualityReload(",
         "private var sceneQualityReloadSession:", "private func reloadLibrarySession(",
     )]
@@ -269,6 +270,79 @@ class ImportedVideoAutoplayGateTests(unittest.TestCase):
     }
 }
 ''', "preparation-intent-restore-pass")
+
+    def test_scene_quality_edits_reuse_only_qualified_preparations(self):
+        self.run_product_harness(r'''
+final class PreferenceWrites: UserDefaults {
+    var values: [String: Any] = [:]
+
+    override func set(_ value: Any?, forKey key: String) {
+        values[key] = value
+    }
+}
+
+@main enum Check {
+    @MainActor static func main() {
+        let writes = PreferenceWrites()
+        func apply(_ quality: PlaybackQualityPreference) {
+            quality.write(to: writes)
+            UserDefaults.standard.register(defaults: writes.values)
+            precondition(PlaybackQualityPreference.current == quality)
+        }
+
+        let manager = WallpaperManager(), daemon = SceneDaemonClient.shared
+        let active = candidate(manager, .scene); active.show(manager)
+        var requested = PlaybackQualityPreference.defaults
+        let enabledQuality = requested.scene
+        daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation:
+            .init(quality: enabledQuality, supportsInPlaceReflectionChange: true), presented: true)
+        requested.scene.reflections = .disabled
+        apply(requested)
+        manager.reapplyEditedSceneQuality()
+        precondition(manager.playbackSwitch.committed?.ticket == active.ticket
+            && manager.playbackSwitch.pending == nil && manager.sceneQualityReload == nil
+            && manager.playbackIntentEpoch == active.ticket.epoch,
+            "a qualified active Scene must keep its ticket after a reflection-only edit")
+
+        requested.scene.reflections = .enabled
+        requested.scene.textures = .performance
+        apply(requested)
+        manager.reapplyEditedSceneQuality()
+        let coldTicket = manager.playbackSwitch.pending!.selection.ticket
+        precondition(coldTicket != active.ticket && manager.sceneQualityReload?.candidate == coldTicket,
+            "a texture change in the same preparation vector must prepare a candidate")
+        daemon.pendingSwitchExecution = .init(ticket: coldTicket, renderPreparation:
+            .init(quality: requested.scene, supportsInPlaceReflectionChange: true), presented: false)
+        requested.scene.reflections = .disabled
+        apply(requested)
+        manager.reapplyEditedSceneQuality()
+        precondition(manager.playbackSwitch.pending?.selection.ticket == coldTicket
+            && manager.sceneQualityReload?.quality == requested.scene.preparationQuality
+            && manager.acceptsSceneQualityReload(coldTicket),
+            "a capable pending receipt must survive a reflection edit with unchanged cold fields")
+
+        let stale = NativeEndpoint(coldTicket)
+        daemon.pendingSwitchExecution = .init(ticket: coldTicket, renderPreparation:
+            .init(quality: enabledQuality, supportsInPlaceReflectionChange: true), presented: false)
+        manager.switchPrepared(coldTicket, endpoint: stale.endpoint)
+        precondition(stale.activations == 0 && manager.playbackSwitch.pending == nil
+            && manager.playbackSwitch.committed?.ticket == active.ticket,
+            "a stale cold quality receipt must not displace the active Scene")
+
+        daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation:
+            .init(quality: enabledQuality, supportsInPlaceReflectionChange: false), presented: true)
+        requested.scene = enabledQuality
+        requested.scene.reflections = .disabled
+        apply(requested)
+        manager.reapplyEditedSceneQuality()
+        precondition(manager.playbackSwitch.pending?.selection.ticket == manager.sceneQualityReload?.candidate
+            && manager.sceneQualityReload != nil,
+            "a legacy active receipt without the capability must prepare a replacement")
+        manager.stopAutoSwitchTimer()
+        print("scene-quality-reuse-pass")
+    }
+}
+''', "scene-quality-reuse-pass")
 
     def test_termination_revokes_delayed_web_completion_before_cleanup(self):
         service=(REPO_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift").read_text()

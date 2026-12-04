@@ -193,7 +193,7 @@ extension SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameLightSnapshot: SceneLightSnapshot,
         reflection: ReflectionFrame,
-        environmentSource: @escaping (MTLCommandBuffer) -> SceneFrameTextureResource?,
+        environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?,
         modelFrame: StaticModelFrame,
         volumeUse: inout SceneVolumeUse.Rendered,
         mainPass: SceneMainPassEncoder,
@@ -237,7 +237,8 @@ extension SceneMetalRenderer {
            !cameraFrame.resolvesPerspective(for: last),
            resolvedMaterialFrameTargetPlans[last.id] == nil,
            baseMaterialProviderBindings.baseMaterialBindings[last.id] == nil,
-           baseMaterialProviderBindings.lightingProfile(for: last)?.surfaceEnabled != true,
+           baseMaterialProviderBindings.lightingProfile(for: last)?
+            .drawsSurface(allowsSceneReflection: environmentSource != nil) != true,
            !last.effects.contains(where: { $0.visible != false }) {
             mainPass.localSolidMultisampleLayerID = last.id
         }

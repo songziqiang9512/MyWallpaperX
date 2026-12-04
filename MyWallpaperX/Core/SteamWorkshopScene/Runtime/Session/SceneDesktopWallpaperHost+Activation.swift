@@ -31,11 +31,15 @@ extension SceneDesktopWallpaperHost {
         firstPresentation: SceneFirstFramePresentationRegistration,
         completion: @escaping (Result<Void, Error>) -> Void
     ) throws {
+        let allowsSceneReflection = sceneRenderQuality.reflections == .enabled
+        let supportsInPlaceReflectionChange = allowsSceneReflection
+            && !context.runtimeInput.renderDescriptor.persistsSceneColor
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
             shadowsDisabled: sceneRenderQuality.shadows == .disabled,
             allowsProjectedSpotVolume: sceneRenderQuality.volumeLighting.isEnabled,
-            allowsSceneReflection: sceneRenderQuality.reflections == .enabled)
+            allowsSceneReflection: allowsSceneReflection,
+            supportsInPlaceReflectionChange: supportsInPlaceReflectionChange)
         session.launchRequestID = firstPresentation.requestID
         session.presentation = pendingPresentation
         configure(session)
@@ -98,7 +102,8 @@ extension SceneDesktopWallpaperHost {
             }
             if let handler = self.candidatePreparedHandler {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
-                handler(firstPresentation.requestID, sceneRenderQuality)
+                handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
+                    supportsInPlaceReflectionChange: supportsInPlaceReflectionChange))
             } else { promote() }
         }
         do {

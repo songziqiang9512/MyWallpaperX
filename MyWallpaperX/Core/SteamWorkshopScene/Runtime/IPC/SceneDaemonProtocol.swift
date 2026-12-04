@@ -598,9 +598,16 @@ nonisolated enum SceneDaemonProtocol {
         payload["antiAliasingMode"] = quality.antiAliasing.rawValue
     }
 
-    static func preparedRenderQuality(_ payload: [String: Any]) -> SceneRenderQuality? {
-        guard payload["textureQuality"] != nil, payload["antiAliasingMode"] != nil else { return nil }
-        return renderQuality(payload)
+    static func writeRenderPreparation(_ preparation: SceneRenderPreparation, to payload: inout [String: Any]) {
+        writeRenderQuality(preparation.quality, to: &payload)
+        payload["supportsInPlaceReflectionChange"] = preparation.supportsInPlaceReflectionChange
+    }
+
+    static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
+        guard payload["textureQuality"] != nil, payload["antiAliasingMode"] != nil,
+              let quality = renderQuality(payload) else { return nil }
+        return .init(quality: quality,
+            supportsInPlaceReflectionChange: boolean(payload["supportsInPlaceReflectionChange"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

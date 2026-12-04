@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39719
+      "bytes": 39980
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48327
+      "bytes": 48385
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 297686
+      "bytes": 299230
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 295375
+      "bytes": 297438
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 87873
+      "bytes": 88218
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "058b3db245c51096a5236cff41d33301cb409d5db5d756e9b8c9014713009380",
-      "after": "2fc6e7ab90ac587ccd48379f2c8c544648c7cdccf1e26322dd5c4de6af6b37de",
+      "before": "2fc6e7ab90ac587ccd48379f2c8c544648c7cdccf1e26322dd5c4de6af6b37de",
+      "after": "41c8f4e645ae763a7d9a3690bd32edc826dc605be44ec9f8e65194a6e17cf0a8",
       "owner": "wallpaper-quality",
-      "reason": "定位图集同一捕获和按需环境快照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "baf2b8029b03c40b14f09d7a34a4aa8408f6585e30d325ce2a6ad2ebc3b5dc9f",
-      "after": "871384f1bd930e84b0c6057e246158379d397d37d3973432061978e2fa36af3d",
+      "before": "871384f1bd930e84b0c6057e246158379d397d37d3973432061978e2fa36af3d",
+      "after": "6b91661cb82aae32c1650e43762d635f225d7ba085fdb0a0431d53f3cbdedc71",
       "owner": "wallpaper-quality",
-      "reason": "定位图集直接光的 Pose 顶点发布和共用材质片元。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c1d21dfcaf8af8bc5ab162a19356303a8924c8a98fefa421237c1458b0c7bd30",
-      "after": "424554d36e7fc9054c5982c7c3d282eb47a6ff8aa79cd517bb50304ccafd81a1",
+      "before": "424554d36e7fc9054c5982c7c3d282eb47a6ff8aa79cd517bb50304ccafd81a1",
+      "after": "918957f610ce1913e34053f6490f465df08fdc533ff8696bea059dbfe0b16835",
       "owner": "wallpaper-quality",
-      "reason": "同步 Puppet 图集的直接项与环境开关独立。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "620740b330e615832c4ba0edafff4390cfabf422a4479c897c2410e8c0466819",
-      "after": "1472c120f2ae3910fd4bac599f6d3dbc9e4145cfcbc15f9e137e5ff2205fea77",
+      "before": "1472c120f2ae3910fd4bac599f6d3dbc9e4145cfcbc15f9e137e5ff2205fea77",
+      "after": "3b43e49c9537d8bebe35e81661c1b42465ead849f8e7bdef42b0bcb78363caa8",
       "owner": "wallpaper-quality",
-      "reason": "登记 XYZ 顶点复用、图集 LightV1 响应和验收范围。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+      "reason": "记录原位反射实窗、正常冷回退、资源和实际覆盖边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "304354c1cb4bab9c42120402f239c0eda27a026e3a196f3fa2d20d69902374f0",
-      "after": "218ff49e9366e9b685b5dc052cc48cbb124c9741e1774fe4cfeeeb0eaab12294",
+      "before": "218ff49e9366e9b685b5dc052cc48cbb124c9741e1774fe4cfeeeb0eaab12294",
+      "after": "691a19b16f729a0ad114c3a7a2a5db753071d2135f7afa2e5a033357c8aad288",
       "owner": "wallpaper-quality",
-      "reason": "留存体积光时钟控制和作者纹理覆盖的原件对照。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-volume-caster-footprint-screen"
+      "reason": "记录原位反射实窗、正常冷回退、资源和实际覆盖边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
     },
     {
       "section": "bodies",

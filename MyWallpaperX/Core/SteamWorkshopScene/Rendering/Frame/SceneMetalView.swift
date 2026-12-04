@@ -684,9 +684,15 @@ class SceneMetalView: NSView {
     var onRenderInvalidated: (() -> Void)?
     var onDisplayOutputChanged: (() -> Void)?
 
+    func retireReflectionSnapshots() {
+        renderer.imageCompositor.resolvedMaterialRuntime?.submissions.retireReflectionSnapshots(in: offscreenTexturePool)
+    }
+
     func renderFrame(
         simulationFrame: SimulationFrame?,
         bloom: SceneBloomConfiguration,
+        sceneReflectionEnabled: Bool? = nil,
+        onReflectionSnapshotPublished: (() -> Void)? = nil,
         dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot? = nil,
         collectsInitialVideoReadiness: Bool = false,
         textureUseRevision: UInt64? = nil,
@@ -850,6 +856,8 @@ performanceTelemetry?.recordPreparation(
             particlePipeline: particlePipeline,
             offscreenTexturePool: offscreenTexturePool,
             frameContext: frameContext, bloom: bloom,
+            sceneReflectionEnabled: sceneReflectionEnabled,
+            onReflectionSnapshotPublished: onReflectionSnapshotPublished,
             cameraFrame: cameraFrame,
             freeBackdrop: freeBackdropRGB.flatMap { rgb in solidLayerTexture.map { (rgb, $0) } },
             encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in

@@ -7,7 +7,7 @@ extension SceneMetalRenderer {
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
         worldFrames: [Int: simd_float4x4], snapshot: SceneDynamicSnapshot,
         layerByID: [Int: SceneRenderDescriptor.Layer], cameraFrame: SceneParticleCameraFrame,
-        modelFrame: StaticModelFrame
+        modelFrame: StaticModelFrame, allowsSceneReflection: Bool
     ) -> Int? {
         guard let pipeline = staticModelResources.pipeline,
               let draws = modelFrame.prepared ?? precomputed ?? shadowDrawCandidates(orderedLayers: orderedLayers,
@@ -18,7 +18,7 @@ extension SceneMetalRenderer {
               }) else { return nil }
         modelFrame.prepared = draws
         let missingAdditive = pipeline.hasMissingMultisampleAdditive
-        let missingReflection = pipeline.hasMissingMultisampleReflection
+        let missingReflection = allowsSceneReflection && pipeline.hasMissingMultisampleReflection
         if missingAdditive || missingReflection {
             let incompatible = draws.contains { id, parts in
                 let checksReflection = missingReflection
@@ -839,7 +839,8 @@ extension SceneMetalRenderer {
                     }
                     if framePlans[layer.id] == nil, ["image", "solid", "text"].contains(layer.contentKind) {
                         let resolution: SceneLitCapturePayloadResolution
-                        if let profile = baseMaterialProviderBindings.lightingProfile(for: layer), profile.surfaceEnabled {
+                        if let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
+                           profile.drawsSurface(allowsSceneReflection: environmentSource != nil) {
                             let model = imageModelMatrix(for: layer, worldFramesByLayerID: worldFrames,
                                 renderSizeOverride: imageTextures.layerSourceRenderSize(for: layer.id),
                                 textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
@@ -858,7 +859,8 @@ extension SceneMetalRenderer {
                         } else { resolution = .miss(.profileMissing) }
                         guard let dimensions = compositionScratchDimensions(for: layer, pool: pool,
                             imageTextures: imageTextures, frameContext: frameContext, worldFrames: worldFrames,
-                            cameraFrame: cameraFrame, parallax: parallax, lightingResolution: resolution),
+                            cameraFrame: cameraFrame, parallax: parallax,
+                            allowsSceneReflection: environmentSource != nil, lightingResolution: resolution),
                               let targets = pool.reserveCompositionTargets(dimensions: dimensions, commandBuffer: commandBuffer)
                         else { return nil }
                         targets.forEach { mainPass.retainCompositionPin($0.pin) }

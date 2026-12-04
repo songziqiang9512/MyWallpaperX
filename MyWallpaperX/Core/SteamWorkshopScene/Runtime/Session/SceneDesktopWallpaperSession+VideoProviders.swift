@@ -4,7 +4,8 @@ extension SceneDesktopWallpaperSession {
     func setPlaybackPaused(_ paused: Bool) {
         let paused = paused || !isOutputActive
         let hostTime = CACurrentMediaTime()
-        if paused != sceneClock.isPaused {
+        let changesPlayback = paused != sceneClock.isPaused
+        if changesPlayback {
             pausedFrameRetryDeadline = nil
             for surface in surfaces.values { surface.pendingPausedFrame = nil }
         }
@@ -26,6 +27,10 @@ extension SceneDesktopWallpaperSession {
             }
             videoTextureSourceRegistry?.pause(hostTime: hostTime)
             soundPlaybackRegistry?.pause()
+            if changesPlayback, isVisible, isOutputActive,
+               surfaces.values.contains(where: { $0.simulationFrame != nil && !$0.didSubmitSimulationFrame }) {
+                startFrameDriver()
+            }
         } else {
             guard sceneClock.isPaused else { return }
             sceneClock.resume(hostTime: hostTime)

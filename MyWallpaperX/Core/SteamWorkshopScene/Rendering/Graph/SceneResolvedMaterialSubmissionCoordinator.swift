@@ -91,12 +91,14 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     }
 
     struct Emission {
+        var reflectionSnapshotPublications: [() -> Void] = []
 #if DEBUG
         var observations: [SceneGraphExecutionObservation] = []
         var diagnostics: [String] = []
 #endif
 
         mutating func append(_ other: Self) {
+            reflectionSnapshotPublications.append(contentsOf: other.reflectionSnapshotPublications)
 #if DEBUG
             observations.append(contentsOf: other.observations)
             diagnostics.append(contentsOf: other.diagnostics)

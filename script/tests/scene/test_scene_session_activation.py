@@ -20,13 +20,20 @@ final class SceneTextureDecodeCacheBudget {
 struct SceneUserPropertyTextureLoadResult { let identity = UUID() }
 final class SceneFirstFramePresentationRegistration { let requestID=UUID() }
 final class SceneScriptLocalStorageSession {
+    static func reset(recordID: String, owner: SceneScriptLocalStorageSession?) throws -> Bool { false }
     func retirePersistence() {}
     func activatePersistence(replacing: SceneScriptLocalStorageSession?) {}
 }
 final class SoundRegistry {func setMuted(_ muted:Bool) {}}
 final class SceneParticlePlaybackState {}
 final class SceneResolvedMaterialRuntimeBridge {}
-struct SceneDesktopWallpaperLaunchContext { let sceneScriptStorageSession: SceneScriptLocalStorageSession? = nil }
+// PLAYBACK_PRESENTATION
+struct SceneDesktopWallpaperLaunchContext {
+    struct RenderDescriptor { var persistsSceneColor = false }
+    struct RuntimeInput { var renderDescriptor = RenderDescriptor() }
+    let sceneScriptStorageSession: SceneScriptLocalStorageSession? = nil
+    var runtimeInput = RuntimeInput()
+}
 final class SceneAudioSpectrumInbox {
     static let shared = SceneAudioSpectrumInbox()
     var demand = false
@@ -53,13 +60,23 @@ final class SceneDesktopWallpaperSession {
     var activeRecordID:String? { nil }
     var audioDemand = (spectrum:false,currentProcess:false)
     var isOutputActive = true
+    var presentation = ScenePlaybackPresentation()
     var visible = false
     var paused = false
     var stopped = false
     var drains: [@MainActor (Bool)->Void] = []
     var drainResult:Bool?
     var fitsCanvas = false
-    let scenePostProcessing: ScenePostProcessingMode
+    private(set) var scenePostProcessing: ScenePostProcessingMode
+    let allowsSceneReflection: Bool
+    let supportsInPlaceReflectionChange: Bool
+    var appliedReflection: SceneReflectionQuality?
+    var screenTopology: [SceneScreenTopology] = []
+    var onAudioDemandChanged: (() -> Void)?
+    var onDisplayQualityChanged: (() -> Void)?
+    func applyScenePostProcessing(_ mode: ScenePostProcessingMode) { scenePostProcessing = mode }
+    func applySceneReflection(_ quality: SceneReflectionQuality) { appliedReflection = quality }
+    func setPlaybackPaused(_ value: Bool) { paused = value }
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     var displayCadenceLimit: Double?
     var displayConfigurations = 0
@@ -70,8 +87,11 @@ final class SceneDesktopWallpaperSession {
     func applyDisplayConfiguration(_ topology: [SceneScreenTopology]) { displayConfigurations += 1 }
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget, surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode = .ultra, shadowsDisabled _: Bool = false,
-         allowsProjectedSpotVolume _: Bool = true, allowsSceneReflection _: Bool = true) {
+         allowsProjectedSpotVolume _: Bool = true, allowsSceneReflection: Bool = true,
+         supportsInPlaceReflectionChange: Bool = false) {
         self.scenePostProcessing = scenePostProcessing
+        self.allowsSceneReflection = allowsSceneReflection
+        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
     }
     func activate(_ context: SceneDesktopWallpaperLaunchContext,
                   preparedSurfaces: [PreparedSurface],
@@ -103,7 +123,8 @@ final class SceneDesktopWallpaperSession {
     var presentationDeadline:DispatchWorkItem?
     var candidateCompletion:((Result<Void,Error>)->Void)?
     let launchPreparationQueue=DispatchQueue(label:"test-preparation")
-    var candidatePreparedHandler:((UUID,SceneRenderQuality)->Void)?
+    var candidatePreparedHandler:((UUID,SceneRenderPreparation)->Void)?
+    var displayQualityChangedHandler: (() -> Void)?
     var requestResourcesReleasedHandler:((UUID,Bool)->Void)?
     var launchCancellation:Bool?
     var pendingLaunchCompletion:(()->Void)?
@@ -111,8 +132,9 @@ final class SceneDesktopWallpaperSession {
     var unconfirmedPromotion:(requestID:UUID,previous:SceneDesktopWallpaperSession?)?
     var launchState:SceneWallpaperLaunchState?
     func cancelPendingLaunch() { discardCandidate() }
-    var paused=false
-    func configure(_ session:SceneDesktopWallpaperSession) {session.paused=paused}
+    var playbackPaused = false
+    var pendingPresentation = ScenePlaybackPresentation()
+    private(set) var sceneRenderQuality = SceneRenderQuality()
     func stop() { discardCandidate();if let activeSession {self.activeSession=nil;retire(activeSession)} }
 }
 @main enum Harness {
@@ -123,13 +145,17 @@ final class SceneDesktopWallpaperSession {
         var preparedSurfaces:[SceneDesktopWallpaperSession.PreparedSurface]=[]
         let preparedQuality=SceneRenderQuality(postProcessing:.ultraDisplayHDR,shadows:.medium,
             volumeLighting:.ultra,reflections:.disabled,textures:.performance,antiAliasing:.msaa4)
-        func begin(quality:SceneRenderQuality = .init(postProcessing:.enabled,shadows:.medium)) throws -> SceneDesktopWallpaperSession {
+        func begin(quality:SceneRenderQuality = .init(postProcessing:.enabled,shadows:.medium),
+                   persistsSceneColor:Bool=false) throws -> SceneDesktopWallpaperSession {
             let presentation=SceneFirstFramePresentationRegistration()
             preparedSurfaces = ([1,2] as [CGDirectDisplayID]).map {
                 .init(displayID:$0,playback:.init(),materialRuntime:.init())
             }
             host.launchState = .init(requestID:presentation.requestID,recordID:nil,phase:.preparingModel,message:"")
-            try host.beginCandidate(.init(),sceneRenderQuality:quality,preparedSurfaces:preparedSurfaces,
+            var context = SceneDesktopWallpaperLaunchContext()
+            context.runtimeInput.renderDescriptor.persistsSceneColor = persistsSceneColor
+            host.applySceneRenderQuality(quality)
+            try host.beginCandidate(context,sceneRenderQuality:quality,preparedSurfaces:preparedSurfaces,
                 userPropertyTextureLoad:preparedTextures,firstPresentation:presentation) { result in
                 if case .success=result {outcomes.append(true)} else {outcomes.append(false)}
             }
@@ -210,7 +236,7 @@ final class SceneDesktopWallpaperSession {
         host.discardCandidate();late(1,true);late(2,true)
         result["cancelCannotLaterReplaceCurrent"] = host.activeSession === c && c.visible && cancelled.stopped
         cancelled.finishDrain()
-        var admitted:[(id:UUID,quality:SceneRenderQuality)]=[]
+        var admitted:[(id:UUID,preparation:SceneRenderPreparation)]=[]
         var released:[UUID]=[]
         host.candidatePreparedHandler={admitted.append(($0,$1))}
         host.requestResourcesReleasedHandler={if $1 {released.append($0)}}
@@ -220,7 +246,9 @@ final class SceneDesktopWallpaperSession {
         revoked.onFirstFrameCompletion?(2,true)
         let revokedID=revoked.launchRequestID!
         result["GPUReadyWaitsForParentAdmission"] = admitted.map(\.id) == [revokedID] && host.activeSession === c && !revoked.visible
-        result["PreparedReceiptCarriesCandidateQuality"] = admitted.map(\.quality) == [preparedQuality]
+        result["PreparedReceiptCarriesCandidateQuality"] = admitted.map(\.preparation) ==
+            [.init(quality:preparedQuality,supportsInPlaceReflectionChange:false)]
+            && !revoked.allowsSceneReflection && !revoked.supportsInPlaceReflectionChange
         host.commitCandidate(requestID:UUID())
         result["WrongRequestCannotCommit"] = host.activeSession === c && !revoked.visible
         host.cancelCandidate(requestID:revokedID)
@@ -229,16 +257,31 @@ final class SceneDesktopWallpaperSession {
         result["RevokedLeaseWaitsForGPUDrain"] = !released.contains(revokedID)
         revoked.finishDrain()
         result["RevokedLeaseReleasedAfterGPUDrain"] = released.contains(revokedID)
+        let persistence=try begin(persistsSceneColor:true)
+        persistence.onFirstFrameCompletion?(1,true);persistence.onFirstFrameCompletion?(2,true)
+        result["PersistentSceneColorRemainsCold"] = persistence.allowsSceneReflection
+            && !persistence.supportsInPlaceReflectionChange
+            && admitted.last?.id == persistence.launchRequestID
+            && admitted.last?.preparation.supportsInPlaceReflectionChange == false
+        host.cancelCandidate(requestID:persistence.launchRequestID!)
+        persistence.finishDrain()
         let rollback=try begin()
         rollback.onFirstFrameCompletion?(1,true);rollback.onFirstFrameCompletion?(2,true)
         let rollbackID=rollback.launchRequestID!
+        result["ReflectionReadyCandidateAdvertisesInPlaceChanges"] = rollback.allowsSceneReflection
+            && rollback.supportsInPlaceReflectionChange
+            && admitted.last?.id == rollbackID && admitted.last?.preparation.supportsInPlaceReflectionChange == true
         host.commitCandidate(requestID:rollbackID)
         result["CommitKeepsRollbackStandby"] = host.activeSession === rollback && rollback.visible && !c.visible && !c.stopped
-        host.paused=true
+        host.playbackPaused=true
+        var latestQuality = host.sceneRenderQuality
+        latestQuality.reflections = .disabled
+        host.applySceneRenderQuality(latestQuality)
         host.cancelCandidate(requestID:rollbackID)
         host.finalizeCandidate(requestID:rollbackID)
         result["SupersedeAfterCommitRestoresPrevious"] = host.activeSession === c && c.visible && !c.stopped && rollback.stopped
         result["RollbackReplaysCurrentPausePolicy"] = c.paused
+        result["RollbackReplaysCurrentReflection"] = c.appliedReflection == .disabled
         rollback.finishDrain()
         let unpresented=try begin()
         unpresented.onFirstFrameCompletion?(1,true);unpresented.onFirstFrameCompletion?(2,true)
@@ -429,9 +472,14 @@ class SceneSessionActivationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-session-activation-') as temp:
             host = SOURCE.with_name('SceneDesktopWallpaperHost.swift').read_text()
             rate_methods = "\n".join(method(host, signature) for signature in (
-                "var screenTopology:", "init(quality:", "func applyAnimationFrameRate(", "func applyDisplayConfiguration("))
+                "var screenTopology:", "init(quality:", "func applyAnimationFrameRate(", "func applyDisplayConfiguration(",
+                "func applySceneRenderQuality(", "func configure("))
             root=Path(temp); main=root/'main.swift'
-            main.write_text(HARNESS.replace("// HOST_FRAME_RATE", rate_methods))
+            commands = ROOT / "MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift"
+            presentation = method(commands.read_text(),
+                "nonisolated struct ScenePlaybackPresentation: Codable, Equatable, Sendable")
+            main.write_text(HARNESS.replace("// HOST_FRAME_RATE", rate_methods)
+                .replace("// PLAYBACK_PRESENTATION", presentation))
             binary=root/'test'
             quality = ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
             topology = SOURCE.parents[1] / "Frame/SceneScreenTopology.swift"

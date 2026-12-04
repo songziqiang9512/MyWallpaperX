@@ -155,9 +155,10 @@ extension Notification.Name {
 
 HARNESS = r'''
 @main enum Harness {
-    static func preparedPayload(_ request:UUID,_ quality:SceneRenderQuality)->[String:Any] {
+    static func preparedPayload(_ request:UUID,_ quality:SceneRenderQuality, supportsReflectionChange:Bool?=nil)->[String:Any] {
         var payload:[String:Any]=["requestID":request.uuidString]
         SceneDaemonProtocol.writeRenderQuality(quality,to:&payload)
+        payload["supportsInPlaceReflectionChange"]=supportsReflectionChange
         return payload
     }
 
@@ -182,16 +183,17 @@ HARNESS = r'''
         var observed=0
         client.switchPrepared={observed += 1;precondition($0 == ticket);endpoint=$1}
         let sdrQuality=SceneRenderQuality(shadows:.medium,volumeLighting:.ultra,
-            reflections:.disabled,textures:.performance,antiAliasing:.msaa4)
+            reflections:.enabled,textures:.performance,antiAliasing:.msaa4)
         var hdrQuality=sdrQuality;hdrQuality.postProcessing = .ultraDisplayHDR
-        client.handleCandidatePrepared(preparedPayload(UUID(),hdrQuality))
+        var reflectionsOff=hdrQuality;reflectionsOff.reflections = .disabled
+        client.handleCandidatePrepared(preparedPayload(UUID(),hdrQuality,supportsReflectionChange:true))
         precondition(endpoint == nil && client.pendingSwitchExecution == nil && client.sent.isEmpty)
-        client.handleCandidatePrepared(preparedPayload(id,hdrQuality))
+        client.handleCandidatePrepared(preparedPayload(id,hdrQuality,supportsReflectionChange:true))
         let first=endpoint!
         client.handleCandidatePrepared(preparedPayload(id,.init()))
         precondition(observed == 1 && client.sent.isEmpty,"prepared cannot activate itself")
-        precondition(client.pendingSwitchExecution?.preparationQuality == sdrQuality
-            && client.activePreparedRenderQuality == nil,"first prepared fact is frozen and HDR shares the SDR Ultra domain")
+        precondition(client.pendingSwitchExecution?.renderPreparation == .init(quality:sdrQuality,supportsInPlaceReflectionChange:true)
+            && client.activeRenderPreparation == nil,"first prepared fact is frozen and HDR shares the SDR Ultra domain")
         first.finalize()
         precondition(client.sent.isEmpty,"finalize before actual presentation is rejected")
         first.activate();first.activate()
@@ -210,9 +212,10 @@ HARNESS = r'''
         first.finalize()
         precondition(client.activeRequestID == id && client.activeSwitchTicket == ticket
             && client.pendingIntent == nil && client.sent.last?["cmd"] as? String == "finalizeCandidate"
-            && client.activePreparedRenderQuality == sdrQuality)
+            && client.activePreparedRenderQuality == sdrQuality
+            && client.activeRenderPreparation?.satisfies(reflectionsOff) == true)
         client.activeRequestID=oldID
-        precondition(client.activePreparedRenderQuality == nil,"another request cannot inherit a quality fact")
+        precondition(client.activeRenderPreparation == nil,"another request cannot inherit the reflection capability")
         client.activeRequestID=id
 
         var activity:Bool?
@@ -233,8 +236,10 @@ HARNESS = r'''
         client.pendingIntent = .init(recordID:"second");client.pendingRequestID=secondID
         client.pendingSwitchTicket=next
         client.switchPrepared={_,value in endpoint=value}
-        client.handleCandidatePrepared(preparedPayload(secondID,.init()))
+        client.handleCandidatePrepared(preparedPayload(secondID,sdrQuality))
         let second=endpoint!
+        precondition(client.pendingSwitchExecution?.renderPreparation?.satisfies(reflectionsOff) == false,
+            "legacy receipt with a full vector matches only its prepared reflection setting")
         precondition(client.activePreparedRenderQuality == sdrQuality,"pending replacement does not own active quality")
         second.activate()
         var cancelled=0
@@ -245,11 +250,14 @@ HARNESS = r'''
         let thirdID=UUID()
         client.pendingIntent = .init(recordID:"third");client.pendingRequestID=thirdID
         client.pendingSwitchTicket=next // same product, newer native execution
-        var legacyPrepared=preparedPayload(thirdID,.init())
+        client.handleCandidatePrepared(preparedPayload(secondID,sdrQuality,supportsReflectionChange:true))
+        precondition(client.pendingSwitchExecution == nil && endpoint?.id == second.id,
+            "a revoked wire request cannot qualify its same-ticket replacement")
+        var legacyPrepared=preparedPayload(thirdID,.init(),supportsReflectionChange:true)
         legacyPrepared.removeValue(forKey:"antiAliasingMode")
         client.handleCandidatePrepared(legacyPrepared)
         let third=endpoint!
-        precondition(client.pendingSwitchExecution?.preparationQuality == nil
+        precondition(client.pendingSwitchExecution?.renderPreparation == nil
             && client.activePreparedRenderQuality == sdrQuality)
         second.cancel{cancelled += 1}
         let repeated=client.sent.last!
@@ -344,7 +352,7 @@ HARNESS = r'''
                 generation:"11111111-1111-4111-8111-111111111111"))
             let sourceClient=SceneDaemonClient()
             let visible=SceneDaemonClient.SwitchExecution(ticket:a,requestID:UUID(),generation:1,
-                transport:sourceClient.transport!,quality:nil)
+                transport:sourceClient.transport!,preparation:nil)
             visible.presented=true;sourceClient.pendingSwitchExecution=visible
             var selected=ScenePlaybackLoadRequest(recordID:"same-path");selected.source=capturedSource
             sourceClient.prepareSwitch(selected,ticket:b,resourceLifetime:lease)
@@ -472,7 +480,7 @@ HARNESS = r'''
         let (queued,_,queuedChild)=active(),visibleID=UUID(),queuedLease=PlaybackResourceLifetime()
         queued.pendingIntent = .init(recordID:"B");queued.pendingSwitchTicket=b;queued.pendingRequestID=visibleID
         let visible=SceneDaemonClient.SwitchExecution(ticket:b,requestID:visibleID,generation:1,
-            transport:queuedChild,quality:nil)
+            transport:queuedChild,preparation:nil)
         visible.presented=true;queued.pendingSwitchExecution=visible
         queued.prepareSwitch(.init(recordID:"C"),ticket:c,resourceLifetime:queuedLease)
         queuedChild.isRunning=false;queued.handleTermination(status:1,generation:1)
@@ -497,7 +505,7 @@ class SceneSwitchEndpointTests(unittest.TestCase):
         protocol = (IPC / "SceneDaemonProtocol.swift").read_text()
         support = SUPPORT.replace("// PROTOCOL_METHODS", "\n".join(method(protocol, signature) for signature in (
             "static func boolean(_ raw: Any?) -> Bool?",
-            "static func preparedRenderQuality(_ payload: [String: Any]) -> SceneRenderQuality?",
+            "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
             "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             "static func writeRenderQuality(_ quality: SceneRenderQuality, to payload: inout [String: Any])",
         )))
@@ -569,14 +577,20 @@ struct Context {
     var sceneScriptDynamicLayerRuntime=LayerTopology()
     func requiresSystemMedia(excludingLayerIDs:Set<Int>)->Bool{usesSystemMedia}
 }
+enum SceneReflectionQuality { case disabled, enabled }
+final class MetalView { var retired = 0; func retireReflectionSnapshots() { retired += 1 } }
 final class Surface {
+    let metalView = MetalView()
     var pendingPausedFrame: Int?
+    var onReflectionSnapshotPublished: (() -> Void)?
     var simulationFrame: Int? = 1
     var didSubmitSimulationFrame = true
 }
 @MainActor final class SceneDesktopWallpaperSession {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
+    let supportsInPlaceReflectionChange = true
+    var sceneReflectionEnabled = true
     var soundPlaybackRegistry:Sound?=Sound();var videoTextureSourceRegistry:Video?=Video()
     let sceneClock=Clock();var pausedFrameRetryDeadline:Double?
     var surfaces:[Int:Surface]=[:];var frameTimer:Timer?;var frameDriverDeadline:Double?
@@ -634,12 +648,28 @@ final class Surface {
         session.reconcileSystemMediaDemand()
         precondition(SceneSystemMediaDemandRegistry.shared.consumers.contains(session.lifecycleID),
             "consumer recovery reacquires the same visible-session lease")
+        session.applySceneReflection(.disabled)
+        precondition(surface.metalView.retired == 1 && !surface.didSubmitSimulationFrame
+            && surface.onReflectionSnapshotPublished == nil)
+        session.applySceneReflection(.enabled)
+        let published = surface.onReflectionSnapshotPublished!
+        host.setPlaybackPaused(false)
+        precondition(surface.onReflectionSnapshotPublished != nil && !session.sceneClock.isPaused,
+            "resume leaves the first reflection snapshot eligible for a following pause")
+        host.setPlaybackPaused(true)
+        let startsBeforePublication = session.frameDriverStarts
+        published()
+        published()
+        precondition(surface.onReflectionSnapshotPublished == nil && !surface.didSubmitSimulationFrame
+            && session.frameDriverStarts == startsBeforePublication + 1,
+            "only publication of the pending reflection snapshot redraws the frozen frame")
         print("scene-output-activity-ok")
     }
 }
 '''
         support = support.replace("// SESSION", "\n".join((
             method(session, "func setOutputActive(_ active: Bool, playbackPaused: Bool)"),
+            method(session, "func applySceneReflection(_ quality: SceneReflectionQuality)"),
             method(session, "func reconcileSystemMediaDemand(requestID: UUID? = nil)"),
             method(providers, "func setPlaybackPaused(_ paused: Bool)"),
         )))

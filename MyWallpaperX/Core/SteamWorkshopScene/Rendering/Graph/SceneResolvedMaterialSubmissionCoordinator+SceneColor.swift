@@ -33,6 +33,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         var renderUse: SceneFrameRenderUse? = nil
         var displayMapped: Bool? = nil
         var snapshotCopied = false
+        var onSnapshotPublished: (() -> Void)?
         /// Detached candidates never publish, but their pins stay in the
         /// existing pending submission until the buffer reaches terminal.
         var snapshotPublicationDetached = false
@@ -157,7 +158,8 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         return true
     }
 
-    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {
+    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer,
+                                onPublished: (() -> Void)? = nil) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard commandBuffer.status == .notEnqueued,
@@ -167,7 +169,19 @@ extension SceneResolvedMaterialSubmissionCoordinator {
               preparedSceneColor?.snapshotCopied == false,
               preparedSceneColor?.snapshotPublicationDetached == false else { return false }
         preparedSceneColor?.snapshotCopied = true
+        preparedSceneColor?.onSnapshotPublished = onPublished
         return true
+    }
+
+    func retireReflectionSnapshots(in pool: SceneOffscreenTexturePool) {
+        lock.lock()
+        defer { lock.unlock() }
+        if completedSceneColor?.persistenceReservation == nil { completedSceneColor = nil }
+        if preparedSceneColor?.intent == .snapshot { preparedSceneColor?.snapshotPublicationDetached = true }
+        for index in pendingSubmissions.indices where pendingSubmissions[index].sceneColor?.intent == .snapshot {
+            pendingSubmissions[index].sceneColor?.snapshotPublicationDetached = true
+        }
+        pool.retireReflectionSnapshots()
     }
 
     @discardableResult

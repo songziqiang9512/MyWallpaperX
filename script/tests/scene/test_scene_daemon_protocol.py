@@ -194,18 +194,35 @@ import Foundation
             return decode(invalid) == .failure(.invalidPayload("setSceneRenderQuality"))
         }
         var preparedPayload: [String: Any] = ["event": "candidatePrepared", "requestID": UUID().uuidString]
-        SceneDaemonProtocol.writeRenderQuality(antiAliasQuality, to: &preparedPayload)
-        let preparedQualityRoundTrips = SceneDaemonProtocol.preparedRenderQuality(preparedPayload) == antiAliasQuality
+        var preparedReflection = antiAliasQuality
+        preparedReflection.reflections = .enabled
+        let capable = SceneRenderPreparation(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        SceneDaemonProtocol.writeRenderPreparation(capable, to: &preparedPayload)
+        let encodedPreparation = try JSONSerialization.data(withJSONObject: preparedPayload)
+        let wirePreparation = try JSONSerialization.jsonObject(with: encodedPreparation) as! [String: Any]
+        let preparedQualityRoundTrips = SceneDaemonProtocol.renderPreparation(wirePreparation) == capable
+            && capable.quality == preparedReflection.preparationQuality && capable.satisfies(antiAliasQuality)
+        var differentColdQuality = antiAliasQuality
+        differentColdQuality.textures = .full
+        let coldDifferencesStillRequirePreparation = !capable.satisfies(differentColdQuality)
+        let deniedCapabilities: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
+        let unqualifiedPreparationRemainsCold = deniedCapabilities.allSatisfy { value in
+            var unsupported = preparedPayload
+            unsupported["supportsInPlaceReflectionChange"] = value
+            guard let decoded = SceneDaemonProtocol.renderPreparation(unsupported) else { return false }
+            return !decoded.supportsInPlaceReflectionChange && decoded.satisfies(preparedReflection)
+                && !decoded.satisfies(antiAliasQuality)
+        }
         let allPreparedQualityFieldsRequired = allQualityKeys.allSatisfy { key in
             var incomplete = preparedPayload
             incomplete.removeValue(forKey: key)
-            return SceneDaemonProtocol.preparedRenderQuality(incomplete) == nil
+            return SceneDaemonProtocol.renderPreparation(incomplete) == nil
         }
         let malformedPreparedQualityRejected = allQualityKeys.allSatisfy { key in
             invalidQualityValues.allSatisfy { value in
                 var invalid = preparedPayload
                 invalid[key] = value
-                return SceneDaemonProtocol.preparedRenderQuality(invalid) == nil
+                return SceneDaemonProtocol.renderPreparation(invalid) == nil
             }
         }
         let presentation = ScenePlaybackPresentation(alignment: .free, position: 0, zoom: 150, listensToAudio: false,
@@ -784,6 +801,8 @@ import Foundation
             "malformedQualityRejected": malformedQualityRejected,
             "incompleteQualityUpdateRejected": incompleteQualityUpdateRejected,
             "preparedQualityRoundTrips": preparedQualityRoundTrips,
+            "coldDifferencesStillRequirePreparation": coldDifferencesStillRequirePreparation,
+            "unqualifiedPreparationRemainsCold": unqualifiedPreparationRemainsCold,
             "allPreparedQualityFieldsRequired": allPreparedQualityFieldsRequired,
             "malformedPreparedQualityRejected": malformedPreparedQualityRejected,
             "storageResetPreservesRecordAndOperation": storageResetPreservesRecordAndOperation,

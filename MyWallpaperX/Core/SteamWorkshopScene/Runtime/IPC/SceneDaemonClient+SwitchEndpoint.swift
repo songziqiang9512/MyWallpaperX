@@ -50,18 +50,19 @@ extension SceneDaemonClient {
         let requestID: UUID
         let generation: UInt64
         let transport: DaemonProcessTransport
-        let preparationQuality: SceneRenderQuality?
+        let renderPreparation: SceneRenderPreparation?
+        var preparationQuality: SceneRenderQuality? { renderPreparation?.quality }
         var activated = false
         var presented = false
         var outputActive = true
 
         init(ticket: PlaybackSwitchTicket, requestID: UUID, generation: UInt64,
-             transport: DaemonProcessTransport, quality: SceneRenderQuality?) {
+             transport: DaemonProcessTransport, preparation: SceneRenderPreparation?) {
             self.ticket = ticket
             self.requestID = requestID
             self.generation = generation
             self.transport = transport
-            preparationQuality = quality?.preparationQuality
+            renderPreparation = preparation
         }
     }
 
@@ -202,18 +203,20 @@ extension SceneDaemonClient {
         }
     }
 
-    var activePreparedRenderQuality: SceneRenderQuality? {
+    var activePreparedRenderQuality: SceneRenderQuality? { activeRenderPreparation?.quality }
+
+    var activeRenderPreparation: SceneRenderPreparation? {
         guard let execution = activeSwitchExecution, activeRequestID == execution.requestID,
               sessionGeneration == execution.generation else { return nil }
-        return execution.preparationQuality
+        return execution.renderPreparation
     }
 
-    func reportPreparedSwitch(requestID: UUID, quality: SceneRenderQuality? = nil) -> Bool {
+    func reportPreparedSwitch(requestID: UUID, preparation: SceneRenderPreparation? = nil) -> Bool {
         guard let ticket = pendingSwitchTicket, let prepared = switchPrepared,
               let transport else { return false }
         guard pendingSwitchExecution == nil else { return true }
         let execution = SwitchExecution(ticket: ticket, requestID: requestID,
-                                        generation: sessionGeneration, transport: transport, quality: quality)
+                                        generation: sessionGeneration, transport: transport, preparation: preparation)
         pendingSwitchExecution = execution
         let endpoint = PlaybackSwitchEndpoint(id: execution.id,
             activate: { [weak self] in self?.activateSwitch(execution) },

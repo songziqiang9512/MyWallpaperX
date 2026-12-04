@@ -64,6 +64,8 @@ struct SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         bloom: SceneBloomConfiguration,
+        sceneReflectionEnabled: Bool? = nil,
+        onReflectionSnapshotPublished: (() -> Void)? = nil,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)? = nil,
         encodeSourceUpdates: ((
@@ -222,6 +224,7 @@ struct SceneMetalRenderer {
                 particlePipeline: particlePipeline,
                 offscreenTexturePool: offscreenTexturePool,
                 frameContext: frameContext, bloom: bloom,
+                allowsSceneReflection: sceneReflectionEnabled ?? allowsSceneReflection,
                 cameraFrame: cameraFrame,
                 freeBackdrop: freeBackdrop,
                 encodeSourceUpdates: encodeSourceUpdates,
@@ -252,7 +255,7 @@ struct SceneMetalRenderer {
         let hubCompositorSealStart = ProcessInfo.processInfo.systemUptime
 #endif
         if let failure = encodeReflectionSnapshot(reflectionFrame, source: mainTarget,
-            commandBuffer: commandBuffer) { return failure }
+            commandBuffer: commandBuffer, onPublished: onReflectionSnapshotPublished) { return failure }
         let renderUse = sceneColor?.requiresDraw == false ? sceneColor?.renderUse : SceneFrameRenderUse(
             rasterSampleCount: mainPassForSubmission?.submittedRasterSampleCount,
             didFailMultisamplePreparation: mainPassForSubmission?.didFailMultisamplePreparation == true,

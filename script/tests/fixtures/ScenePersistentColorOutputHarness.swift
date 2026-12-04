@@ -432,7 +432,8 @@ import Metal
 
         func snapshot(_ runtime: Coordinator, _ cache: SceneOffscreenTexturePool,
                       index: UInt64, epoch: UInt64, size: Int = 4,
-                      color: MTLClearColor, copyFault: Bool = false)
+                      color: MTLClearColor, copyFault: Bool = false,
+                      onPublished: (() -> Void)? = nil)
             -> (Coordinator.SceneColorReservation, MTLCommandBuffer) {
             begin(runtime, index, size, frameEpoch: epoch)
             let buffer = queue.makeCommandBuffer()!
@@ -451,7 +452,7 @@ import Metal
             if copyFault { MWXArmBlitFault(buffer, 1) }
             let copied = renderer.copySceneColor(source, to: value.raw, commandBuffer: buffer, generatesMipmaps: true)
             if copyFault { MWXArmBlitFault(buffer, 0) }
-            if copied { precondition(runtime.markSceneColorSnapshot(on: buffer)) }
+            if copied { precondition(runtime.markSceneColorSnapshot(on: buffer, onPublished: onPublished)) }
             else { precondition(runtime.detachPreparedSceneColorSnapshot(on: buffer)) }
             precondition(runtime.sealFrame(on: buffer)); _ = runtime.endFrame()
             return (value, buffer)
@@ -606,6 +607,46 @@ import Metal
         completeOn(detachedOwner, detachBuffer)
         checks["detachCannotPublishAndReleasesAtTerminal"] = detachedOwner.completedSceneColor == nil
             && detachedPool.residentByteCost == 0 && !detachedOwner.shouldDeferFrame
+
+        let toggledOwner = coordinator(), toggledPool = pool()
+        let (_, warmBuffer) = snapshot(toggledOwner, toggledPool, index: 1, epoch: 201, color: red)
+        completeOn(toggledOwner, warmBuffer)
+        var retiredPublications = 0
+        let (stale, retiredBuffer) = snapshot(toggledOwner, toggledPool, index: 2, epoch: 202, color: red,
+            onPublished: { retiredPublications += 1 })
+        let staleID = ObjectIdentifier(retiredBuffer)
+        let staleObservation = toggledOwner.commandBufferRecords[staleID]!.observationID
+        let inFlight = device.makeSharedEvent()!
+        retiredBuffer.encodeWaitForEvent(inFlight, value: 1)
+        retiredBuffer.commit()
+        let resetEpoch = toggledPool.sceneColorResetEpoch
+        toggledOwner.retireReflectionSnapshots(in: toggledPool)
+        checks["reflectionOffClearsHistoryAndRetainsSubmittedSnapshot"] = stale.previous != nil
+            && toggledOwner.completedSceneColor == nil
+            && toggledOwner.pendingSubmissions.first?.sceneColor?.snapshotPublicationDetached == true
+            && toggledPool.sceneColorResetEpoch == resetEpoch
+            && toggledPool.allocationCache.allocation(for: stale.lease.key) == nil
+            && toggledPool.residentTextureCount == 2
+        var freshPublications = 0
+        let (fresh, freshBuffer) = snapshot(toggledOwner, toggledPool, index: 2, epoch: 203, color: green,
+            onPublished: { freshPublications += 1 })
+        checks["reflectionOnCannotReadOldHistoryBeforeItCompletes"] = fresh.previousReceipt == nil
+            && fresh.raw !== stale.raw && toggledPool.residentTextureCount == 4
+        inFlight.signaledValue = 1
+        retiredBuffer.waitUntilCompleted()
+        precondition(retiredBuffer.status == .completed && retiredBuffer.error == nil)
+        toggledOwner.completeCommandBuffer(identity: staleID, observationID: staleObservation, status: .completed)
+        checks["retiredSnapshotNeverPublishesAndReleasesOnCompletion"] = toggledOwner.completedSceneColor == nil
+            && retiredPublications == 0 && freshPublications == 0 && toggledPool.residentTextureCount == 2
+        completeOn(toggledOwner, freshBuffer)
+        let (afterToggle, afterToggleBuffer) = snapshot(toggledOwner, toggledPool,
+            index: 2, epoch: 204, color: red)
+        checks["freshSnapshotPublishesOnceAndBecomesReadable"] = freshPublications == 1
+            && afterToggle.previousReceipt == fresh.producerReceipt && afterToggle.previous === fresh.raw
+        toggledOwner.cancelUnsubmittedFrame(on: afterToggleBuffer)
+        toggledOwner.retireReflectionSnapshots(in: toggledPool)
+        checks["reflectionOffReleasesIdleSnapshot"] = toggledOwner.completedSceneColor == nil
+            && toggledPool.residentTextureCount == 0
 
         let exactPersistence = pool(4 * 4 * 8 * 3)
         let exactPersistenceLease = exactPersistence.reserveSceneColor(width: 4, height: 4)

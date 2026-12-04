@@ -79,7 +79,7 @@ enum DebugPlaybackCoexistenceRunner {
                             result: inout [String: Any]) async throws {
         guard let sceneID, let webID, let workspace = MyWallpaperXApplication.libraryWorkspace,
               phase == "switch" || phase == "restore" || phase == "quality-import"
-                || phase == "scene-reapply" || phase == "scene-selection-edit"
+                || phase == "scene-reapply" || phase == "scene-selection-edit" || phase == "scene-reflection-in-place"
         else { throw Failure("invalid phase or product library unavailable") }
         let manager = WallpaperManager.shared
         let mux = PlaybackCommandMultiplexer.shared
@@ -115,12 +115,22 @@ enum DebugPlaybackCoexistenceRunner {
         settings.pauseWhenIdle = false
         settings.syncSystemWallpaper = false
         manager.settings = settings
+        if phase == "scene-reflection-in-place" {
+            preference.scene.reflections = .disabled
+            preference.scene.shadows = .disabled
+        }
         mux.applyQualityPreference(preference)
         let workshop = SteamWorkshopService.shared
         workshop.reloadInstalledItems()
         guard await DebugWebPlaybackRunner.awaitInstalledRecord(sceneID, using: workshop)?.contentType == .scene,
-              await DebugWebPlaybackRunner.awaitInstalledRecord(webID, using: workshop)?.contentType == .web,
-              let videoURL = BundledVideoLibrary.videoURL(named: "Video2") else { throw Failure("installed fixtures unavailable") }
+              await DebugWebPlaybackRunner.awaitInstalledRecord(webID, using: workshop)?.contentType == .web
+        else { throw Failure("installed fixtures unavailable") }
+        if phase == "scene-reflection-in-place" {
+            result["sceneReflectionInPlace"] = try await switchSceneReflection(scene, web: web,
+                workspace: workspace, directory: directory)
+            return
+        }
+        guard let videoURL = BundledVideoLibrary.videoURL(named: "Video2") else { throw Failure("bundled Video unavailable") }
         let video = try await wait("real bundled video index") {
             manager.wallpapers.first { URL(fileURLWithPath: $0.path).standardizedFileURL == videoURL.standardizedFileURL }
         }
@@ -756,6 +766,125 @@ enum DebugPlaybackCoexistenceRunner {
               let time = resumed["sceneTime"] as? Double, time > frozen else { throw Failure("Scene clock did not resume") }
         return ["requestedFPS": fps, "effectiveFPS": cadence.effectiveFPS, "paused": first,
             "still": still, "resumed": resumed]
+    }
+
+    private static func switchSceneReflection(_ scene: WallpaperReference, web: WallpaperReference,
+                                              workspace: WallpaperLibraryWorkspace, directory: URL) async throws -> [String: Any] {
+        let expected = DebugScenePlaybackRunner.argumentValue(after: "--mwx-debug-scene-reflection-use")
+        guard let expected, let enabledUse = SceneReflectionUse(rawValue: expected),
+              enabledUse == .live || enabledUse == .inactive else { throw Failure("expected live or inactive reflection") }
+        let daemon = SceneDaemonClient.shared
+        let mux = PlaybackCommandMultiplexer.shared
+        let controller = SettingsWindowController.shared
+        guard let window = controller.window, workspace.presentation.switchPage(.downloads)
+        else { throw Failure("native Scene reflection control unavailable") }
+        window.contentViewController?.loadViewIfNeeded()
+        window.orderBack(nil)
+        let (_, settings) = try selectQualitySettings(in: window)
+        let control = settings.sceneReflectionsSwitch
+        let label = settings.sceneReflectionUseLabel
+        let prefixObserver = daemon.debugStartupPrefixObserver
+        let wireObserver = daemon.debugStartupWireObserver
+        defer {
+            daemon.debugStartupPrefixObserver = prefixObserver
+            daemon.debugStartupWireObserver = wireObserver
+            window.close()
+        }
+        var loads: [String] = []
+        typealias Completion = (request: String, pid: Int32, generation: UInt64, time: UInt64,
+                                displays: [SceneRasterDisplayStatus])
+        var completed: Completion?
+        var frameStats: [[String: Any]] = []
+        daemon.debugStartupPrefixObserver = { observation in
+            prefixObserver?(observation)
+            if observation.phase == .loadEnqueueAttempted, let request = observation.requestID {
+                loads.append(request.uuidString)
+            }
+        }
+        daemon.debugStartupWireObserver = { generation, pid, time, payload in
+            wireObserver?(generation, pid, time, payload)
+            if payload["event"] as? String == "animationCadenceChanged", let pid,
+               let request = payload["requestID"] as? String,
+               let displays = SceneDaemonProtocol.rasterDisplayStatuses(payload["rasterDisplays"]) {
+                completed = (request, pid, generation, time, displays)
+            } else if payload["event"] as? String == "frameStats", let pid, let request = daemon.activeRequestID {
+                var row = payload.filter { ["gpuAllocatedBytes", "renderTargetPoolBytes", "rendered"].contains($0.key) }
+                row["activeRequest"] = request.uuidString
+                row["pid"] = pid
+                row["generation"] = generation
+                row["uptimeMicros"] = time
+                frameStats.append(row)
+            }
+        }
+
+        var observations: [[String: Any]] = []
+        let enabledTitle = enabledUse == .live
+            ? String(localized: "Live scene reflection", table: "SceneQuality")
+            : String(localized: "No scene reflection sampled", table: "SceneQuality")
+        func observe(_ name: String, _ quality: SceneReflectionQuality, toggle: Bool,
+                     collectStats: Bool = false, pausesImmediately: Bool = false) async throws -> Receipt {
+            let state: NSControl.StateValue = quality == .enabled ? .on : .off
+            let use: SceneReflectionUse = quality == .enabled ? enabledUse : .disabled
+            let title = quality == .enabled ? enabledTitle : String(localized: "Disabled")
+            let start = UInt64(ProcessInfo.processInfo.systemUptime * 1_000_000)
+            if toggle {
+                control.state = state
+                guard control.sendAction(control.action, to: control.target),
+                      PlaybackQualityPreference.current.scene.reflections == quality
+                else { throw Failure("Settings did not save reflection \(quality.rawValue)") }
+                if pausesImmediately { mux.dispatch(.pause) }
+            }
+            let event: Completion = try await wait("\(name) completed reflection \(use.rawValue)") {
+                guard let completed, !toggle || completed.time >= start,
+                      daemon.activeRequestID?.uuidString == completed.request,
+                      completed.displays == daemon.activeRasterDisplayStatuses, completed.displays.count == 1,
+                      completed.displays.first?.reflection == use, control.state == state,
+                      !label.isHiddenOrHasHiddenAncestor, label.stringValue == title,
+                      settings.reapplySceneQualityButton.isHiddenOrHasHiddenAncestor else { return nil }
+                return completed
+            }
+            let current = try await receipt(for: scene, runtime: .scene, after: nil)
+            guard current.evidence["request"] as? String == event.request, current.pid == event.pid else {
+                throw Failure("\(name) completed reflection belonged to another Scene execution")
+            }
+            let capture = try await captureScene("reflection-" + name, receipt: current, directory: directory)
+            var row: [String: Any] = ["name": name, "selected": quality.rawValue, "readout": label.stringValue,
+                "displays": event.displays.map(\.wireObject), "generation": event.generation, "completedUptimeMicros": event.time,
+                "capture": capture, "execution": current.evidence]
+            if toggle { row["appliedMilliseconds"] = Double(event.time - start) / 1_000 }
+            if collectStats {
+                let sampleStart = frameStats.endIndex
+                let settled: [[String: Any]] = try await wait("\(name) steady Scene frame counters") {
+                    let matching = frameStats.dropFirst(sampleStart).filter {
+                        $0["activeRequest"] as? String == event.request && $0["pid"] as? Int32 == event.pid
+                            && $0["generation"] as? UInt64 == event.generation
+                    }
+                    return matching.count >= 2 ? Array(matching.prefix(2)) : nil
+                }
+                row["frameStats"] = settled
+            }
+            observations.append(row)
+            return current
+        }
+
+        workspace.play(scene)
+        _ = try await observe("cold-disabled", .disabled, toggle: false, collectStats: true)
+        _ = try await observe("playing-enabled", .enabled, toggle: true, collectStats: true)
+        _ = try await observe("playing-disabled", .disabled, toggle: true, collectStats: true)
+        _ = try await observe("playing-restored", .enabled, toggle: true, collectStats: true)
+        _ = try await observe("paused-after-disable", .disabled, toggle: true, pausesImmediately: true)
+        _ = try await observe("paused-enabled", .enabled, toggle: true)
+        _ = try await observe("paused-disabled", .disabled, toggle: true)
+        let last = try await observe("paused-restored", .enabled, toggle: true)
+
+        mux.dispatch(.resume)
+        workspace.play(web)
+        _ = try await receipt(for: web, runtime: .web, after: last)
+        _ = try await wait("reflection result cleared on Web takeover") {
+            daemon.activeRasterDisplayStatuses.isEmpty && label.isHidden ? true : nil
+        }
+        return ["observations": observations, "sceneLoads": loads, "clearedOnWeb": true,
+                "language": Bundle.main.preferredLocalizations.first ?? ""]
     }
 
     private static func captureScene(_ name: String, receipt: Receipt, directory: URL) async throws -> [String: Any] {

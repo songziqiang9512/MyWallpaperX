@@ -210,6 +210,7 @@ extension SceneMetalRenderer {
         imageTextures: SceneBaseImageTextureSnapshot, frameContext: SceneFrameContext,
         worldFrames: [Int: simd_float4x4], cameraFrame: SceneParticleCameraFrame,
         parallax: SceneLayerParallax.Configuration,
+        allowsSceneReflection: Bool,
         lightingResolution: SceneLitCapturePayloadResolution? = nil
     ) -> [(width: Int, height: Int)]? {
         // Only these authored kinds enter the plain image compositor. Model,
@@ -225,10 +226,9 @@ extension SceneMetalRenderer {
         case .payload(_)?: lightingNeedsCapture = true
         case .miss(_)?: lightingNeedsCapture = false
         case nil:
-            // The original F5 batch precedes reflection admission. Its existing
-            // capacity policy is unchanged; the ordered path supplies the actual
-            // post-admission producer result, including a plain/direct miss.
-            lightingNeedsCapture = profile?.surfaceEnabled == true && imageTextures.geometryProducts[layer.id] == nil
+            // Batch admission precedes the resolved lighting payload.
+            lightingNeedsCapture = profile?.drawsSurface(allowsSceneReflection: allowsSceneReflection) == true
+                && imageTextures.geometryProducts[layer.id] == nil
         }
         let needsCapture = lightingNeedsCapture || blendMode > 0
         guard needsCapture,
@@ -269,10 +269,11 @@ extension SceneMetalRenderer {
         imageTextures: SceneBaseImageTextureSnapshot,
         framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
         visibleLayerIDs: Set<Int>, orderedLayers: [SceneRenderDescriptor.Layer],
-        cameraFrame: SceneParticleCameraFrame, groupMembers: [Int: Int]
+        cameraFrame: SceneParticleCameraFrame, groupMembers: [Int: Int], includesBuiltin: Bool
     ) -> ImageReflectionDemand {
         var demand = ImageReflectionDemand()
-        let preparesPuppet = pipelineRepository.puppetReflection != nil
+        guard includesBuiltin || !framePlans.isEmpty else { return demand }
+        let preparesPuppet = includesBuiltin && pipelineRepository.puppetReflection != nil
         for layer in orderedLayers {
             if demand.material && (demand.puppet || !preparesPuppet) { break }
             guard visibleLayerIDs.contains(layer.id) || framePlans[layer.id] != nil else { continue }
@@ -281,7 +282,7 @@ extension SceneMetalRenderer {
                 demand.material = true
                 continue
             }
-            guard let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
+            guard includesBuiltin, let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
                   profile.reflection != nil else { continue }
             let geometry = imageTextures.geometryProducts[layer.id]
             if profile.reflectsFromPuppetGeometry {
@@ -307,6 +308,7 @@ extension SceneMetalRenderer {
         visibleLayerIDs: Set<Int>, orderedLayers: [SceneRenderDescriptor.Layer],
         worldFrames: [Int: simd_float4x4], cameraFrame: SceneParticleCameraFrame,
         parallax: SceneLayerParallax.Configuration, terminalExtent: (width: Int, height: Int)?,
+        allowsSceneReflection: Bool,
         commandBuffer: MTLCommandBuffer
     ) -> [SceneOffscreenTexturePool.PinnedTexture]? {
         var dimensions: [(width: Int, height: Int)] = []
@@ -314,7 +316,8 @@ extension SceneMetalRenderer {
         for layer in orderedLayers where visibleLayerIDs.contains(layer.id) && framePlans[layer.id] == nil {
             guard let required = compositionScratchDimensions(for: layer, pool: pool,
                 imageTextures: imageTextures, frameContext: frameContext, worldFrames: worldFrames,
-                cameraFrame: cameraFrame, parallax: parallax) else { return nil }
+                cameraFrame: cameraFrame, parallax: parallax,
+                allowsSceneReflection: allowsSceneReflection) else { return nil }
             dimensions.append(contentsOf: required)
         }
         return pool.reserveCompositionTargets(dimensions: dimensions, commandBuffer: commandBuffer)

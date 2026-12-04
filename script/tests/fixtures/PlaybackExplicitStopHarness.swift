@@ -10,12 +10,13 @@ import QuartzCore
     struct Execution {
         let ticket: PlaybackSwitchTicket
         let presented: Bool
-        let preparationQuality: SceneRenderQuality?
+        let renderPreparation: SceneRenderPreparation?
     }
     static let shared=SceneDaemonClient()
     let activeSwitchExecution: Execution? = nil
     let pendingSwitchExecution: Execution? = nil
-    let activePreparedRenderQuality: SceneRenderQuality? = nil
+    let activeRenderPreparation: SceneRenderPreparation? = nil
+    func repreparePendingSwitch(_ ticket: PlaybackSwitchTicket) { preconditionFailure("No Scene request is pending") }
     func cancelSwitch(ticket:PlaybackSwitchTicket,completion:@escaping()->Void){completion()}
     func stop(){}
 }

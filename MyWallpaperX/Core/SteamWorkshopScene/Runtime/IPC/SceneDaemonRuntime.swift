@@ -299,10 +299,10 @@ final class SceneDaemonRuntime {
             // first-present transaction. Standalone legacy diagnostics retain
             // the direct Host behavior when no request identity was supplied.
             host.candidatePreparedHandler = requestID.map { _ in
-                { [weak self] preparedID, quality in
+                { [weak self] preparedID, preparation in
                     var payload: [String: Any] = ["v": SceneDaemonProtocol.version,
                         "event": "candidatePrepared", "requestID": preparedID.uuidString]
-                    SceneDaemonProtocol.writeRenderQuality(quality, to: &payload)
+                    SceneDaemonProtocol.writeRenderPreparation(preparation, to: &payload)
                     self?.emit(payload)
                 }
             }

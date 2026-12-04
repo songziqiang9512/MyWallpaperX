@@ -62,11 +62,18 @@ extension AppKitSettingsContainerView {
             && displays.contains { $0.volume != nil }
         refreshSceneEffectReadout(sceneVolumeUseLabel, details: volumeDetails, names: names,
                                   waiting: waiting, previous: previousVolume, hidden: hidden)
-        let reflectionDetails = displays.map { $0.reflection.map(reflectionUseDescription) ?? waiting }
-        let previousReflection = prepared.map { $0.reflections != requested.reflections } == true
-            && displays.contains { $0.reflection != nil }
+        let wantsReflection = requested.reflections == .enabled
+        let reflectionReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let use = display.reflection else { return (waiting, false) }
+            return (reflectionUseDescription(use), use.isEnabled != wantsReflection)
+        }
+        let allReflectionPrevious = !reflectionReadouts.isEmpty && reflectionReadouts.allSatisfy(\.previous)
+        let reflectionDetails = reflectionReadouts.map { readout in
+            readout.previous && !allReflectionPrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
         refreshSceneEffectReadout(sceneReflectionUseLabel, details: reflectionDetails, names: names,
-                                  waiting: waiting, previous: previousReflection, hidden: hidden)
+                                  waiting: waiting, previous: allReflectionPrevious, hidden: hidden)
     }
 
     private func reflectionUseDescription(_ use: SceneReflectionUse) -> String {

@@ -17,6 +17,21 @@ extension SceneOffscreenTexturePool {
 
     var sceneColorResetEpoch: UUID { allocationCache.locked { allocationCache.resetEpoch } }
 
+    func retireReflectionSnapshots() {
+        allocationCache.locked {
+            let keys = allocationCache.residents.keys.filter {
+                if case .current(.sceneColor(_, _, _, .snapshot)) = $0 { return true }
+                return false
+            }
+            for key in keys {
+                if let entry = allocationCache.residents.removeValue(forKey: key), entry.isPinned {
+                    allocationCache.residents[.retired(entry.allocation.generation)] = entry
+                }
+            }
+            if !keys.isEmpty { allocationCache.revision = UUID() }
+        }
+    }
+
     /// Surface-local storage in the existing residency domain. Only the
     /// submission coordinator decides which raw member is completed/current.
     struct SceneColorTargets {

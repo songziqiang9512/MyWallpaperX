@@ -35,6 +35,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame?
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
         var qualityStatus = SurfaceQualityStatus()
@@ -149,7 +150,8 @@ final class SceneDesktopWallpaperSession {
     private(set) var scenePostProcessing: ScenePostProcessingMode
     let allowsProjectedSpotVolume: Bool
     let shadowsDisabled: Bool
-    let allowsSceneReflection: Bool
+    let supportsInPlaceReflectionChange: Bool
+    private(set) var sceneReflectionEnabled: Bool
     var fitsCanvas = false {
         didSet {
             guard presentation.fitsCanvas(systemFit: oldValue) != presentation.fitsCanvas(systemFit: fitsCanvas) else { return }
@@ -184,6 +186,33 @@ final class SceneDesktopWallpaperSession {
             }
         }
         if redraw { startFrameDriver() }
+    }
+
+    func applySceneReflection(_ quality: SceneReflectionQuality) {
+        let enabled = quality == .enabled
+        guard supportsInPlaceReflectionChange, enabled != sceneReflectionEnabled else { return }
+        sceneReflectionEnabled = enabled
+        var hasFrameToRedraw = false
+        for (displayID, surface) in surfaces {
+            if enabled {
+                surface.onReflectionSnapshotPublished = { [weak self, weak surface] in
+                    guard let self, let surface, surface.onReflectionSnapshotPublished != nil,
+                          self.surfaces[displayID] === surface else { return }
+                    surface.onReflectionSnapshotPublished = nil
+                    surface.didSubmitSimulationFrame = false
+                    if self.sceneClock.isPaused, self.isVisible, self.isOutputActive {
+                        self.startFrameDriver()
+                    }
+                }
+            } else {
+                surface.onReflectionSnapshotPublished = nil
+                surface.metalView.retireReflectionSnapshots()
+            }
+            guard surface.simulationFrame != nil else { continue }
+            surface.didSubmitSimulationFrame = false
+            hasFrameToRedraw = true
+        }
+        if hasFrameToRedraw, sceneClock.isPaused, isVisible, isOutputActive { startFrameDriver() }
     }
 
     func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
@@ -246,6 +275,7 @@ final class SceneDesktopWallpaperSession {
          scenePostProcessing: ScenePostProcessingMode,
          shadowsDisabled: Bool = false, allowsProjectedSpotVolume: Bool = true,
          allowsSceneReflection: Bool = true,
+         supportsInPlaceReflectionChange: Bool = false,
          userShortcutOpener: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         self.userShortcutOpener = userShortcutOpener
         self.textureDecodeCacheBudget = textureDecodeCacheBudget
@@ -253,7 +283,8 @@ final class SceneDesktopWallpaperSession {
         self.scenePostProcessing = scenePostProcessing
         self.allowsProjectedSpotVolume = allowsProjectedSpotVolume
         self.shadowsDisabled = shadowsDisabled
-        self.allowsSceneReflection = allowsSceneReflection
+        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+        self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
     }
 
