@@ -128,13 +128,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "三引擎退出、可见交接与唯一产品事务实施且有界验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5d31c0849c08cf05e23a7d95dfcbe3b7956dd319bbc3db844ec9eb1955933867",
+        "sourceSHA256": "62c4ca83cb406fe65d2842cb2dcb505bbc6002a0e688cc3c8b185fd17a178d89",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "scope": "复核空窗海报持续到首个可见提交及原位窗口语义。",
+        "limitations": "原生证据来自单屏 helper 窗。窗层遮挡、物理呈现时序和功耗未验。"
       }
     },
     {
@@ -193,9 +193,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "10dfc2138061412a8e407f028589273c00f88170db886badbf6341f5aad34c80",
+        "sourceSHA256": "39f95e0de53b258149e61e2a089530fa45492fbbac4b50d8026f59300f4574d6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核模型底色回显与粒子出生、振荡尺寸上界的 Auto 选级。",
+        "scope": "复核粒子尺寸选级、模型回显和 Video 取景与首次可见交接的入口。",
         "limitations": "纹理证据来自 M4 单内屏的独立原作，跨屏及持续能耗未复验。"
       }
     },

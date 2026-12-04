@@ -130,8 +130,6 @@ extension WallpaperDaemon {
         CATransaction.setDisableActions(true)
         if targetFrame != .zero { incomingLayer.frame = targetFrame }
         incomingLayer.opacity = 0
-        fallbackLayer.contents = nil
-        fallbackLayer.opacity = 0
         CATransaction.commit()
 
         commitVisualSwitchWhenReady(incomingLayer: incomingLayer, targetFrame: targetFrame, requestID: requestID, videoPath: videoPath)

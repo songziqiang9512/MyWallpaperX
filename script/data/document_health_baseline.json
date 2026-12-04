@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
-      "bytes": 10079
+      "bytes": 10130
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 36107
+      "bytes": 36223
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 46272
+      "bytes": 46374
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 267886
+      "bytes": 268194
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 260839
+      "bytes": 261709
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -377,11 +377,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "e56b8e4ce789db2bda9ecaa41fcbd46ee093bd19dad70317e488289216b74d8c",
-      "after": "d8d3658510b6aa32cee87fb431fb9968f43df8fa5f1f199f1c1060677d344aae",
-      "owner": "video-playback",
-      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
+      "before": "d8d3658510b6aa32cee87fb431fb9968f43df8fa5f1f199f1c1060677d344aae",
+      "after": "c4d1ce5b9622546f7f9e28fa5e7aebe4f9e5e797006fc78a16673ef60bc2df9b",
+      "owner": "播放交接合同",
+      "reason": "首帧显示与候选海报释放共用同一次提交。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#二可交接确认"
     },
     {
       "section": "bodies",
@@ -692,38 +692,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "89eeb4c83dcbb9996ff4989719c6a305f64cfa38d79f4d349b1fc5da681e6862",
-      "after": "a0ffc9c831e8530c0228515f72589a38380fcad0aafb2ad8dc02ddce9de20d50",
-      "owner": "Scene 源码地图",
-      "reason": "定位粒子尺寸上界的现役 owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-oscillating-size"
+      "before": "a0ffc9c831e8530c0228515f72589a38380fcad0aafb2ad8dc02ddce9de20d50",
+      "after": "44af6231a3848f57d192fdd1f72e50e79af3c3ab3a3dca9c337f27b7d177fbcb",
+      "owner": "Video 源码地图",
+      "reason": "修正首帧海报实际释放位置。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-candidate-poster"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "274fca2871bd5aa7737e99114f86ddd9a470dda807ea5a27889c2e590bee2e93",
-      "after": "e7e7dbc474dad98984cbfed498c4c63ecaa7f611da9091fd589e7abffc7989cd",
-      "owner": "壁纸画质合同",
-      "reason": "明确三档合格模型底色回执来自实际采样。",
-      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-textures"
+      "before": "e7e7dbc474dad98984cbfed498c4c63ecaa7f611da9091fd589e7abffc7989cd",
+      "after": "f3e0dd5c4ea0d8d44d73b0b12bb111001eb0d70342cadbd20e9ee85b8ef64147",
+      "owner": "壁纸质量合同",
+      "reason": "将 Video 取景附属的首帧交接转到唯一播放合同。",
+      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-other-engines"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "d3b0bf0824e83db8e711c32fa2018d6cb85f1de8694079fdffd4552f4f87f784",
-      "after": "0f0c18c4fcd210ea27add56a1817daf09dcef44051d9ceba06516b86854ed682",
-      "owner": "Video 派生设计",
-      "reason": "定义同一原始末帧、相邻时间与原素材回退。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-derivative-terminal-frame"
+      "before": "0f0c18c4fcd210ea27add56a1817daf09dcef44051d9ceba06516b86854ed682",
+      "after": "ff73d1531b71b75a9b4764fc8da6cd670577eb5e7e6684dcdb33a1f8e0e12744",
+      "owner": "Video 窗口所有权",
+      "reason": "更新空窗海报与首次可见提交的责任边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-candidate-poster"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c31f6914a23e35ab3841aafefc301d9f5ea8773ddd598b7b0509c817524837ff",
-      "after": "08d4ab4ea3b3b8b9690a2e9e6bd7362e2b4565459dc886cedb3d0fd0e988efe5",
-      "owner": "Video 真实循环实测",
-      "reason": "记录保留原末帧后的接缝、时基、原音轨与签名窗口证据。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#video-derivative-terminal-frame-result"
+      "before": "08d4ab4ea3b3b8b9690a2e9e6bd7362e2b4565459dc886cedb3d0fd0e988efe5",
+      "after": "d2a5eb6bd9c10b33548cda98665a11bc958ea92b58a2734ebb11ce290a919ffd",
+      "owner": "Video 原生冷交接实测",
+      "reason": "记录两部不同取景原作的待提交画面与同一首帧。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-cold-poster-visible-result"
     },
     {
       "section": "bodies",

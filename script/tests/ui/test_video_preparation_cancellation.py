@@ -267,6 +267,7 @@ import QuartzCore
         }
         writePoster(poster, size: NSSize(width: 128, height: 64))
         writePoster(squarePoster, size: NSSize(width: 64, height: 64))
+        var coldPosterHeld = true
         var coldPosterReleased = true
         for paused in [true, false] {
             daemon.cancelVideoPreparation()
@@ -315,6 +316,7 @@ import QuartzCore
             daemon.play(videoPath: fixture.path, framePath: squarePoster.path, fillMode: paused ? "aspectFit" : "aspectFill",
                 shouldLoopCurrentItem: false, requestID: 8)
             let coldPosterFrame = daemon.fallbackLayer.frame
+            let coldPoster = daemon.fallbackLayer.contents as AnyObject?
             if paused {
                 let bounds = daemon.window.contentView!.bounds
                 let side = min(bounds.width, bounds.height)
@@ -330,14 +332,20 @@ import QuartzCore
             }
             precondition(daemon.videoPreparation?.isPrepared == true, "real layer readiness failed, paused=\(paused)")
             precondition(daemon.currentVideoPath == nil && daemon.inactivePlayer.volume == 0)
-            coldPosterReleased = coldPosterReleased
-                && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             let preparedTime = daemon.inactivePlayer.currentTime().seconds
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
             precondition(preparedTime < 0.03 && abs(daemon.inactivePlayer.currentTime().seconds - preparedTime) < 0.01,
                 "short candidate ran to its end before commit")
             setFillMode("aspectFit")
+            let pendingFrame = daemon.fallbackLayer.frame
+            let pendingBounds = daemon.window.contentView!.bounds
+            let posterSide = min(pendingBounds.width, pendingBounds.height)
+            coldPosterHeld = coldPosterHeld
+                && daemon.fallbackLayer.opacity == 1 && (daemon.fallbackLayer.contents as AnyObject?) === coldPoster
+                && abs(pendingFrame.width - posterSide) < 0.01 && abs(pendingFrame.height - posterSide) < 0.01
             daemon.commitVideoPreparation(requestID: 8)
+            coldPosterReleased = coldPosterReleased
+                && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             if paused {
                 renderingFacts["coldPosterMatchesDecodedVideo"] = framesMatch(coldPosterFrame, daemon.activeLayer.frame)
             }
@@ -429,7 +437,8 @@ import QuartzCore
             daemon.videoPreparation?.requestID == 10 && daemon.activePlayer.currentItem === committedItem
                 && framesMatch(daemon.activeLayer.frame, committedFrame)
                 && daemon.activeLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
-        renderingFact("readyReleasesColdPoster", coldPosterReleased)
+        renderingFact("preparedKeepsColdPosterAndLatestFit", coldPosterHeld)
+        renderingFact("firstVisibleCommitReleasesColdPoster", coldPosterReleased)
         let failureDeadline = Date().addingTimeInterval(9)
         while daemon.videoPreparation != nil && Date() < failureDeadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
@@ -569,7 +578,8 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "playingResizePreservesFillGeometry", "pausedColdPosterLoads", "playingColdPosterLoads",
                     "screenReflowKeepsCommittedItemAndFit", "screenReflowKeepsRetainedFitDuringCandidatePreparation",
                     "screenReflowRetainsBothSlotsDuringFade",
-                    "warmCandidateKeepsOriginalBorder", "readyReleasesColdPoster", "coldCancellationReleasesPoster",
+                    "warmCandidateKeepsOriginalBorder", "preparedKeepsColdPosterAndLatestFit",
+                    "firstVisibleCommitReleasesColdPoster", "coldCancellationReleasesPoster",
                     "pendingWidePosterFollowsFit", "pendingPosterFitsAfterScreenResize", "pendingPosterFillsAgain",
                     "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo"}.issubset(rendering))
                 self.assertTrue(all(rendering.values()), rendering)
