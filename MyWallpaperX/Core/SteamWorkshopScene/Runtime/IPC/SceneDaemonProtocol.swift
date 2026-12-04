@@ -602,7 +602,7 @@ nonisolated enum SceneDaemonProtocol {
         writeRenderQuality(preparation.quality, to: &payload)
         payload["supportsInPlaceReflectionChange"] = preparation.supportsInPlaceReflectionChange
         payload["supportsInPlaceStandardBloomChange"] = preparation.supportsInPlaceStandardBloomChange
-        payload["supportsInPlaceStandardVolumeChange"] = preparation.supportsInPlaceStandardVolumeChange
+        payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
     }
 
     static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
@@ -611,7 +611,8 @@ nonisolated enum SceneDaemonProtocol {
         return .init(quality: quality,
             supportsInPlaceReflectionChange: boolean(payload["supportsInPlaceReflectionChange"]) == true,
             supportsInPlaceStandardBloomChange: boolean(payload["supportsInPlaceStandardBloomChange"]) == true,
-            supportsInPlaceStandardVolumeChange: boolean(payload["supportsInPlaceStandardVolumeChange"]) == true)
+            inPlaceVolumeSupport: (payload["inPlaceVolumeSupport"] as? String)
+                .flatMap(SceneVolumeInPlaceSupport.init(rawValue:)) ?? .none)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

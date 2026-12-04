@@ -151,7 +151,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var supportsInPlaceStandardBloomChange = false
     let preparedVolumeLighting: SceneVolumeLightingQuality
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
-    private(set) var supportsInPlaceStandardVolumeChange = false
+    private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let shadowsDisabled: Bool
     let supportsInPlaceReflectionChange: Bool
     private(set) var sceneReflectionEnabled: Bool
@@ -182,15 +182,16 @@ final class SceneDesktopWallpaperSession {
         let changesBloom = changesPreparation && supportsInPlaceStandardBloomChange
             && (postProcessing == .enabled || postProcessing == .disabled)
         let changesDisplayHDR = !changesPreparation && postProcessing != scenePostProcessing
-        let changesVolume = supportsInPlaceStandardVolumeChange
-            && quality.volumeLighting != sceneVolumeLighting && quality.volumeLighting != .ultra
+        let changesVolume = quality.volumeLighting != sceneVolumeLighting
+            && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
+        let changesVolumeOutput = changesVolume && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
+        if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
-        let changesRenderedEffects = changesBloom || changesVolume || changesReflection
+        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection
         guard changesRenderedEffects || changesDisplayHDR else { return }
 
         if changesBloom || changesDisplayHDR { scenePostProcessing = postProcessing }
-        if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         if changesReflection { sceneReflectionEnabled = reflectionEnabled }
 
         let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
@@ -370,11 +371,22 @@ final class SceneDesktopWallpaperSession {
                     && surface.metalView.renderer.bloomPostProcess != nil
             }
         // Scene reflection can sample the previous frame's volume.
-        supportsInPlaceStandardVolumeChange = preparedVolumeLighting == .enabled
-            && context.rasterSamples.requested == 1 && surfaces.values.allSatisfy {
-                let renderer = $0.metalView.renderer
-                return renderer.hasPreparedCanvasFourPointVolume && !renderer.hasPreparedReflectionConsumers
+        if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
+            let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
+            let volumeSupport: SceneVolumeInPlaceSupport
+            if preparedVolumeLighting == .enabled, renderers.allSatisfy(\.hasPreparedCanvasFourPointVolume) {
+                volumeSupport = .standardCanvas
+            } else if descriptor.camera.clearEnabled,
+                      renderers.allSatisfy(\.hasPreparedSpotWithoutPreviousOutput),
+                      !descriptor.layers.contains(where: { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }) {
+                volumeSupport = .spotlight
+            } else {
+                volumeSupport = .none
             }
+            if volumeSupport != .none, !renderers.contains(where: \.hasPreparedReflectionConsumers) {
+                inPlaceVolumeSupport = volumeSupport
+            }
+        }
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=activate-surfaces elapsedMs=%.0f", (CACurrentMediaTime() - activateStageStart) * 1000)
 #endif

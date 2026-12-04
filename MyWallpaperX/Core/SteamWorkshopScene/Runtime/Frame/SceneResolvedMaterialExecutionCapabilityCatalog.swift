@@ -256,6 +256,23 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         Set(capabilitiesByLayerID.keys)
     }
 
+    var mayKeepCapturedSceneColorHistory: Bool {
+        capabilitiesByLayerID.values.contains { capability in
+            let canReadSceneColor = capability.sourceRoute == .capturedMainTargetTexture
+                || capability.sceneBackgroundRequirement != nil
+            let canReadNamedColor: Bool
+            switch capability.dependencyOwnership {
+            case .externalPrimary, .externalAggregate: canReadNamedColor = true
+            case .none, .graphInternal: canReadNamedColor = false
+            }
+            return (canReadSceneColor || canReadNamedColor) && capability.admittedProducts.contains {
+                let graph = $0.graph
+                return graph.renderTargets.contains(where: \.declaredUnique)
+                    || SceneGraphRenderTargetPlan.boundedFeedbackHistoryProfile(in: graph) != nil
+            }
+        }
+    }
+
     var scalableEffectColorLayerIDs: Set<Int> {
         Set(capabilitiesByLayerID.values.lazy.filter { $0.capturesOrdinaryLayerColor() }.map(\.layerID))
     }

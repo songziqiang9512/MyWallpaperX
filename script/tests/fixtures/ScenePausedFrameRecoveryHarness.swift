@@ -280,7 +280,9 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
-    var supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false, supportsInPlaceReflectionChange = false
+    var supportsInPlaceStandardBloomChange = false, supportsInPlaceReflectionChange = false
+    var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    var preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
     var sceneReflectionEnabled = false
     var screenReconciliationWorkItem: WorkItem?
     var screenTopology: [Int] = []
@@ -952,7 +954,9 @@ final class SceneDesktopWallpaperSession {
         case "standardBloomOutput":
             standardBloomOutputChanges()
             standardBloomChangesBeforeNextPlayingTick()
-        case "standardVolumeOutput": standardVolumeOutputChanges()
+        case "standardVolumeOutput":
+            standardVolumeOutputChanges()
+            sharedSpotlightVolumeOutputChanges()
         case "combinedQualityOutput":
             combinedQualityOutputChanges()
             displayHDRAndVolumeChangeTogether()

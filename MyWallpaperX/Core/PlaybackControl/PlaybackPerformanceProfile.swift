@@ -190,19 +190,34 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
     }
 }
 
+nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
+    case none
+    case standardCanvas
+    case spotlight
+
+    func satisfies(_ requested: SceneVolumeLightingQuality, prepared: SceneVolumeLightingQuality) -> Bool {
+        if requested == prepared { return true }
+        switch self {
+        case .none: return false
+        case .standardCanvas: return prepared == .enabled && requested == .disabled
+        case .spotlight: return prepared.isEnabled
+        }
+    }
+}
+
 nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
     let supportsInPlaceReflectionChange: Bool
     let supportsInPlaceStandardBloomChange: Bool
-    let supportsInPlaceStandardVolumeChange: Bool
+    let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
 
     init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
          supportsInPlaceStandardBloomChange: Bool = false,
-         supportsInPlaceStandardVolumeChange: Bool = false) {
+         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
-        self.supportsInPlaceStandardVolumeChange = supportsInPlaceStandardVolumeChange
+        self.inPlaceVolumeSupport = inPlaceVolumeSupport
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
@@ -212,8 +227,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     }
 
     func satisfiesVolumeLighting(_ requested: SceneVolumeLightingQuality) -> Bool {
-        quality.volumeLighting == requested
-            || (supportsInPlaceStandardVolumeChange && quality.volumeLighting == .enabled && requested == .disabled)
+        inPlaceVolumeSupport.satisfies(requested, prepared: quality.volumeLighting)
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {

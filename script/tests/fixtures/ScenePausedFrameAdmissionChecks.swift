@@ -140,7 +140,7 @@ extension Harness {
         let surface = owner.attach(), view = surface.metalView
         let high = SceneVolumeUse.rendered(.init(point: .fourPoint, spot: true))
         let shadow = SceneShadowUse.active([.init(family: .point, face: 0, limit: .receiverExtent)])
-        owner.supportsInPlaceStandardVolumeChange = true
+        owner.inPlaceVolumeSupport = .standardCanvas
         owner.onDisplayQualityChanged = {}
         view.renderQuality = (1, shadow)
         view.renderVolumeUse = high
@@ -174,6 +174,31 @@ extension Harness {
         stopped(owner)
     }
 
+    static func sharedSpotlightVolumeOutputChanges() {
+        let owner = SceneDesktopWallpaperSession()
+        owner.inPlaceVolumeSupport = .spotlight
+        owner.onDisplayQualityChanged = {}
+        owner.setPlaybackPaused(true)
+        let surface = owner.attach(), view = surface.metalView
+        let paused = owner.sceneClock.snapshot()
+        view.renderVolumeUse = .rendered(.init(spot: true))
+        owner.startFrameDriver()
+        complete(view, 0, true)
+
+        owner.applySceneRenderQuality(.init(volumeLighting: .ultra))
+        precondition(owner.sceneVolumeLighting == .ultra && view.commits == 1)
+        view.renderVolumeUse = .disabled
+        owner.applySceneRenderQuality(.init(volumeLighting: .disabled))
+        complete(view, 1, true)
+        view.renderVolumeUse = .rendered(.init(spot: true))
+        owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
+        complete(view, 2, true)
+        precondition(view.qualityInputs.map(\.volume) == [true, false, true])
+        precondition(surface.qualityStatus.completed?.volume == .rendered(.init(spot: true)))
+        frozen(owner, paused)
+        stopped(owner)
+    }
+
     static func combinedQualityOutputChanges() {
         for hasReflectionHistory in [true, false] {
             let on = SceneRenderQuality(postProcessing: .enabled,
@@ -188,11 +213,11 @@ extension Harness {
             owner.scenePostProcessing = .enabled
             owner.sceneReflectionEnabled = hasReflectionHistory
             owner.supportsInPlaceStandardBloomChange = true
-            owner.supportsInPlaceStandardVolumeChange = !hasReflectionHistory
+            owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .standardCanvas
             owner.supportsInPlaceReflectionChange = hasReflectionHistory
             let prepared = SceneRenderPreparation(quality: on,
                 supportsInPlaceReflectionChange: hasReflectionHistory, supportsInPlaceStandardBloomChange: true,
-                supportsInPlaceStandardVolumeChange: !hasReflectionHistory)
+                inPlaceVolumeSupport: owner.inPlaceVolumeSupport)
             precondition(prepared.satisfies(off) == !hasReflectionHistory,
                          "volume-off remains a cold requirement when the prepared scene owns reflection history")
 
@@ -235,7 +260,7 @@ extension Harness {
         let hdr = owner.attach(1), sdr = owner.attach(2)
         hdr.window.screen = Screen(maximumPotentialExtendedDynamicRangeColorComponentValue: 4)
         sdr.window.screen = Screen()
-        owner.supportsInPlaceStandardVolumeChange = true
+        owner.inPlaceVolumeSupport = .standardCanvas
         let paused = owner.sceneClock.snapshot()
         owner.startFrameDriver()
         complete(hdr.metalView, 0, true)

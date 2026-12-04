@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 40906
+      "bytes": 41236
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 49224
+      "bytes": 49485
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 304323
+      "bytes": 305565
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 304954
+      "bytes": 305890
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 89677
+      "bytes": 89904
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "d64067a76ea74b85ffddbb352f46b2df34d5cf536ce31b4669dc834a6fdc404a",
-      "after": "46684c7d96467da9ce7da3d74a6a0cdd57b907d4dbb48fd731564a1beb4566b9",
+      "before": "46684c7d96467da9ce7da3d74a6a0cdd57b907d4dbb48fd731564a1beb4566b9",
+      "after": "5afc92a27d9c96027070ef7a7cf63885057c030750420e00f9957b03d6203af0",
       "owner": "wallpaper-quality",
-      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
+      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c5f5a6323188a9ab45c200bbe2904c219fe1bd8762a0976859fc08b759c36d46",
-      "after": "cde244650a79558222fab1a3c5f1cc0b6c2cb445ff7b3605dea8dcbd6337a791",
+      "before": "cde244650a79558222fab1a3c5f1cc0b6c2cb445ff7b3605dea8dcbd6337a791",
+      "after": "be181130c4a9b20ef57a0d6c353fdcbf5f1518a52cde5151c7e58b696c09df13",
       "owner": "wallpaper-quality",
-      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "0e6ac6cd170f143228578f788d6065a81bdf8c57c0df64d6cdc5b197c51bccbe",
-      "after": "4c88f31a1d91864cbafea45ada006e4a0851de59f2de136e4ad1a6ab96f4fbc1",
-      "owner": "wallpaper-quality",
-      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
+      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "02425acf7389f40476ff82add705bb7b4688210d4becc8dee0f5ee8b80f92fb2",
-      "after": "b51d13f82b85265f06ecb17d66361767154a437dd85b8288af1ad0780bb6b7bb",
+      "before": "b51d13f82b85265f06ecb17d66361767154a437dd85b8288af1ad0780bb6b7bb",
+      "after": "7035a31e92b392963a887cbc52520fbaa48b095f417e1e82ef2a9306eb52d6e9",
       "owner": "wallpaper-quality",
-      "reason": "登记两组原作的正式链路测量及当前验收边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#quality-q4-original-handoff"
+      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f1e562af8b159dc4ca8a5b92e21696fd637a902af68e81d05171060883047741",
-      "after": "bb74483a4149113db853f6dbd4d86f30eb6a44ccfcb5c85390be40702e80c012",
+      "before": "bb74483a4149113db853f6dbd4d86f30eb6a44ccfcb5c85390be40702e80c012",
+      "after": "ef767729f28ccb9825c5860f66bc22545876ae468ff58f010dca4d06402ba33e",
       "owner": "wallpaper-quality",
-      "reason": "复核两部 Scene 原作在两种签名构建的 15／30 档实呈及粒子阶段。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#quality-q4-original-handoff-result"
+      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "4c88f31a1d91864cbafea45ada006e4a0851de59f2de136e4ad1a6ab96f4fbc1",
+      "after": "382606ccb92fd2f824e91f79e743f7efae2d17bda45d37e019825d840a4e15db",
+      "owner": "wallpaper-quality",
+      "reason": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-in-place-trial"
     }
   ]
 }

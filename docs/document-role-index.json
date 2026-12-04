@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "98a767d0ce02bd49a0f17fad1a2aae60a06e4a42c8aeee46e0babcec3794b2e7",
+        "sourceSHA256": "c82e11388ae31cd28da3960ac936c4ec0efcf6e08099884aedcdd5dbb608c804",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
-        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
+        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "43870f005304c12fa3d221993a541c48c3c973579b3d9451373190238fb96379",
+        "sourceSHA256": "0d4f1e00a88ccd2c2d7eb07a09f0f2397d08d5306d25d135fabc225c2cb596fd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
-        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
+        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9b78b07d9bd7d2d5f9464f06641ca3d27d7c61344bb091af49c23241bdd50ff5",
+        "sourceSHA256": "e7c7455983eaacdadcbd4a78874b634a3b1b37c838289b509bcad391da5e79e4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核三引擎两组原作的原生切档、暂停导入和运行身份。",
-        "limitations": "M4 单内屏，第二部 Scene 短窗低于已接纳上限，需稳态归因。未取多屏、功耗或可见帧 PTS。"
+        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "94d44cb48715664f8839ac979b4c25e82b5434736a1c9cb1ea3caf102056a380",
+        "sourceSHA256": "1be1a0202af9162a3008cd1653811cf208018e304844783ef69ec91e1089650f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核两部 Scene 原作在两种签名构建的 15／30 档实呈及粒子阶段。",
-        "limitations": "M4 单内屏、同原包的 direct-host 短窗；两构建 Metal 库不同，未封闭宿主负荷。"
+        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e54c7cf5f678192363a57c95345815155b76903708ac0d4eba56a2f9aeb898db",
+        "sourceSHA256": "725a733ce8c262f890017b402f6f5416258a5bf3589dce19ee1489cebab32ad5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
-        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
+        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
+        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
       }
     },
     {

@@ -479,6 +479,8 @@ final class SceneResolvedMaterialRuntimeBridge {
         capabilities.preparedNamedInputBindingsByConsumerLayerID
     }
 
+    var mayKeepCapturedSceneColorHistory: Bool { capabilities.mayKeepCapturedSceneColorHistory }
+
     func requiresSceneEnvironment(layerID: Int) -> Bool {
         capabilities.requiresSceneEnvironment(layerID: layerID)
     }

@@ -94,17 +94,28 @@ extension SceneMetalRenderer {
             for plan in plans where availableExecutionLayerIDs.contains(plan.layerID) {
                 points[plan.layerID] = plan.triggerLayerID
                 if plan.kind == .composition,
-                   dependencyRuntime.requiresGraphOutputCapture(for: plan.layerID),
                    !visibleLayerIDs.contains(plan.layerID),
-                   let layer = layersByID[plan.layerID],
-                   layer.parentID == nil, layer.childLayerIDs.isEmpty,
-                   layer.utilityLayer?.framebufferSource == nil {
+                   let layer = layersByID[plan.layerID], supportsPreviousNamedUtilityOutput(layer) {
                     previousEligible.insert(plan.layerID)
                 }
             }
         }
         return (points, previousEligible, previousEligible.isEmpty ? []
             : Set(utilityExecution.memberRootsByLayerID.keys))
+    }
+
+    var hasPreparedSpotWithoutPreviousOutput: Bool {
+        guard spotLightRuntime?.plansByLayerID.isEmpty == false,
+              imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory != true
+        else { return false }
+        return !renderDescriptor.layers.contains {
+            $0.utilityLayer?.kind == .composition && supportsPreviousNamedUtilityOutput($0)
+        }
+    }
+
+    private func supportsPreviousNamedUtilityOutput(_ layer: SceneRenderDescriptor.Layer) -> Bool {
+        layer.parentID == nil && layer.childLayerIDs.isEmpty && layer.utilityLayer?.framebufferSource == nil
+            && dependencyRuntime.requiresGraphOutputCapture(for: layer.id)
     }
 
     func prepareLocalTerminalRaster(on mainPass: SceneMainPassEncoder, pool: SceneOffscreenTexturePool,

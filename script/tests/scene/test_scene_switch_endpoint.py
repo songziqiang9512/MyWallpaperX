@@ -167,7 +167,7 @@ HARNESS = r'''
         let off = SceneRenderQuality(volumeLighting: .disabled)
         let ultra = SceneRenderQuality(volumeLighting: .ultra)
         let warm = SceneRenderPreparation(quality: high, supportsInPlaceReflectionChange: false,
-            supportsInPlaceStandardVolumeChange: true)
+            inPlaceVolumeSupport: .standardCanvas)
         var anotherPreparation = off
         anotherPreparation.antiAliasing = .msaa4
         var payload: [String: Any] = [:]
@@ -179,12 +179,20 @@ HARNESS = r'''
         precondition(!warm.satisfies(ultra) && !warm.satisfies(anotherPreparation),
                      "an existing four-point preparation cannot change integration order or raster sample count")
 
-        let unavailableClaims: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
+        let unavailableClaims: [Any?] = [nil, false, NSNumber(value: 1), "unknown", NSNull()]
         for value in unavailableClaims {
-            payload["supportsInPlaceStandardVolumeChange"] = value
+            payload["inPlaceVolumeSupport"] = value
             let unqualified = SceneDaemonProtocol.renderPreparation(payload)
-            precondition(unqualified?.supportsInPlaceStandardVolumeChange == false
+            precondition(unqualified?.inPlaceVolumeSupport == SceneVolumeInPlaceSupport.none
                 && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
+        }
+        for quality in [high, ultra] {
+            let spot = SceneRenderPreparation(quality: quality, supportsInPlaceReflectionChange: false,
+                inPlaceVolumeSupport: .spotlight)
+            SceneDaemonProtocol.writeRenderPreparation(spot, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == spot)
+            precondition(spot.satisfies(high) && spot.satisfies(ultra) && spot.satisfies(off)
+                && !spot.satisfies(anotherPreparation))
         }
         let cold = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
         precondition(cold.satisfies(off) && !cold.satisfies(high),
@@ -628,7 +636,9 @@ final class Surface {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
     let supportsInPlaceReflectionChange = true
-    let supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false
+    let supportsInPlaceStandardBloomChange = false
+    let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
     var sceneReflectionEnabled = true
     var scenePostProcessing: ScenePostProcessingMode = .ultra
     var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
