@@ -47,6 +47,7 @@ extension SceneMetalRenderer {
         let normalMatrix: simd_float3x3
         let material: SceneStaticModelMaterial
         let alpha: Float
+        var ordinaryTextureUse: SceneTextureUse.Binding? = nil
     }
 
     /// Pass-scoped scene depth in one command buffer. Models and qualified
@@ -111,9 +112,13 @@ extension SceneMetalRenderer {
         var shadowUse: SceneShadowUse?
         var pins: [SceneGraphRenderTargetResidencyPin] = []
 
-        init(commandBuffer: MTLCommandBuffer, volumeOcclusion: VolumeOcclusion = .inactive) {
+        let observesTextureUse: Bool
+
+        init(commandBuffer: MTLCommandBuffer, volumeOcclusion: VolumeOcclusion = .inactive,
+             observesTextureUse: Bool = false) {
             self.commandBuffer = commandBuffer
             self.volumeOcclusion = volumeOcclusion
+            self.observesTextureUse = observesTextureUse
         }
 
         func cameraClipProjection(for layer: SceneRenderDescriptor.Layer,
@@ -255,6 +260,7 @@ extension SceneMetalRenderer {
         let normalMatrix = parts.contains { $0.material.requiresSurfaceNormal }
             ? SceneStaticModelPipeline.normalMatrix(for: world) : nil
         var hasMissingInput = false
+        let observesTextureUse = state?.observesTextureUse == true
         let draws: [StaticModelDraw] = parts.compactMap { entry in
             let material = entry.material.resolvingDynamicValues(
                 layerID: layer.id, materialPath: entry.dynamicMaterialPath, snapshot: snapshot
@@ -274,6 +280,7 @@ extension SceneMetalRenderer {
             let frame: SceneTextureUVTransform
             let sampling: SceneTextureSampling
             let premultiplied: Bool
+            var ordinaryTextureUse: SceneTextureUse.Binding?
             let userAlbedo: SceneTextureCandidate?
             if let property = entry.userAlbedoProperty {
                 switch textureRegistry.lookup(.materialUserProperty(property)) {
@@ -294,6 +301,7 @@ extension SceneMetalRenderer {
                     texture = candidate.texture; frame = candidate.uvTransform
                     sampling = candidate.sampling
                     premultiplied = candidate.content == .color(.resolved(.premultipliedAlpha))
+                    if observesTextureUse { ordinaryTextureUse = candidate.ordinaryTextureUse }
                 case let .named(reference):
                     guard let albedo = dependencyRuntime.staticModelNamedAlbedo(
                         for: layer.id, materialPath: entry.materialPath,
@@ -309,7 +317,8 @@ extension SceneMetalRenderer {
             }
             return StaticModelDraw(entry: entry, mesh: mesh, texture: texture, textureFrame: frame,
                 sampling: sampling, premultiplied: premultiplied,
-                world: world, normalMatrix: partNormalMatrix, material: material, alpha: alpha)
+                world: world, normalMatrix: partNormalMatrix, material: material, alpha: alpha,
+                ordinaryTextureUse: ordinaryTextureUse)
         }
         return (draws, !hasMissingInput)
     }
@@ -462,11 +471,8 @@ extension SceneMetalRenderer {
                     String(describing: ObjectIdentifier(commandBuffer)), String(encoded), world)
             }
 #endif
-            if encoded, pass.textureUse != nil,
-               case let .asset(identity) = draw.entry.albedoSource,
-               let source = textureRegistry.resource(for: .asset(identity))?.publication.candidate,
-               source.texture === draw.texture {
-                pass.recordOrdinaryTextureUse(source.ordinaryTextureUse)
+            if encoded, let ordinaryTextureUse = draw.ordinaryTextureUse {
+                pass.recordOrdinaryTextureUse(ordinaryTextureUse)
             }
             encodedLit = encodedLit || (encoded && draw.material.receivesLighting)
             encodedDepthWriter = encodedDepthWriter || (encoded && draw.entry.writesDepth)

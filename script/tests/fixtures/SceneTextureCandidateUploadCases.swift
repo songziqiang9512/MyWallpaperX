@@ -128,16 +128,24 @@ extension Harness {
         let asset = SceneAssetTextureIdentity(virtualPath: "shared-color", purpose: .straightAlbedo)!
         let alias = SceneAssetTextureIdentity(virtualPath: "nested-stock/materials/shared-color.tex", purpose: .straightAlbedo)!
         let aliases: Set<SceneAssetTextureIdentity> = [asset, alias]
-        for (width, smaller): (Int, Set<SceneAssetTextureIdentity>) in [(8, [asset]), (4, aliases)] {
+        let smallerMip = SceneOrdinaryImageMipSelection.modelAlbedo(minimumBaseLongEdge: 8)
+        let policies: [(String, Set<SceneAssetTextureIdentity>, SceneOrdinaryImageMipSelection?, SceneTextureUse.Reason, Int)] = [
+            ("full", [asset], nil, .highQuality, 8),
+            ("auto", [asset], nil, .preservedPixels, 8),
+            ("sharedExact", [asset], smallerMip, .preservedPixels, 8),
+            ("smaller", aliases, smallerMip, .preservedPixels, 4),
+        ]
+        for (name, ordinary, selection, retained, width) in policies {
             let aliasedCatalog = try SceneMaterialAssetTextureCatalog(demands: aliases, resourceView: view,
-                descriptor: .init(), modelAlbedoMips: (smaller, .modelAlbedo(minimumBaseLongEdge: 8)),
-                device: device)
+                descriptor: .init(), modelAlbedo: (ordinary, selection, retained), device: device)
             let states = aliasedCatalog.makeFrameProvider().states(sceneTime: 0)
             if case let .ready(first) = states[asset], case let .ready(second) = states[alias] {
-                contracts["albedoSameFileSelection-\(width)"] = first.texture === second.texture
+                contracts["albedoSameFileSelection-\(name)"] = first.texture === second.texture
                     && first.texture.width == width && first.candidate.identity == second.candidate.identity
+                    && first.candidate.ordinaryTextureUse?.reason == (width == 8 ? retained : .authoredMip)
+                    && second.candidate.ordinaryTextureUse?.reason == (width == 8 ? nil : .authoredMip)
             } else {
-                contracts["albedoSameFileSelection-\(width)"] = false
+                contracts["albedoSameFileSelection-\(name)"] = false
             }
         }
         return ["contracts":contracts,"rows":rows,"longDuration":longRows]

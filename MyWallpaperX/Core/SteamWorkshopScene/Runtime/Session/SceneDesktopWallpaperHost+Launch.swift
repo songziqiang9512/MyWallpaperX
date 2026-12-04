@@ -530,22 +530,21 @@ extension SceneDesktopWallpaperHost {
             )
         let modelMaterialPlan = try ScenePreparedStaticModelResources.compileMaterialPlan(
             descriptor: runtimeInput.renderDescriptor, resourceView: model.resourceView,
-            preparesAlbedoMips: sceneRenderQuality.textures.ordinaryColorMipLongEdge != nil,
             shadowsEnabled: sceneRenderQuality.shadows.directionalDimensionLimit != nil,
             cancellationCheck: { try cancellation?.check() })
         let lightingDemands = Set(baseMaterialProviderBindings.lightingProfileByLayerID.values
             .flatMap { [$0.normalAsset, $0.mapAsset].compactMap { $0 } })
         let materialAssetDemands = resolvedMaterialCatalog.assetDemands
         let otherDemands = materialAssetDemands.union(lightingDemands).union(baseMaterialProviderBindings.assetDemands)
-        let modelMipAssets = modelMaterialPlan.colorOnlyAlbedoAssets.subtracting(otherDemands)
+        let ordinaryModelAlbedo = modelMaterialPlan.colorOnlyAlbedoAssets.subtracting(otherDemands)
         let materialAssetCatalog = try SceneMaterialAssetTextureCatalog(
             demands: otherDemands.union(modelMaterialPlan.assetDemands),
             resourceView: model.resourceView,
             descriptor: runtimeInput.renderDescriptor,
             conditionalDemands: materialAssetDemands,
-            modelAlbedoMips: sceneRenderQuality.textures.ordinaryColorMipLongEdge.flatMap { minimum in
-                modelMipAssets.isEmpty ? nil : (modelMipAssets, .modelAlbedo(minimumBaseLongEdge: minimum))
-            },
+            modelAlbedo: (ordinaryModelAlbedo, sceneRenderQuality.textures.ordinaryColorMipLongEdge.map {
+                .modelAlbedo(minimumBaseLongEdge: $0)
+            }, sceneRenderQuality.textures == .full ? .highQuality : .preservedPixels),
             capturedSourceFormats: resolvedMaterialCatalog.capturedSourceFormats,
             matchesCondition: { $0.matches(runtimeInput.effectivePropertyValues) },
             textureUploadCommandQueue: textureUploadCommandQueue,

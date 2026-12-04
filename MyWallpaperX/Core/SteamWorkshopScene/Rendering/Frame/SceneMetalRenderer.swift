@@ -170,7 +170,8 @@ struct SceneMetalRenderer {
             && frameLightSnapshot.point.contains { $0.volume != nil && $0.color != .zero }
         let modelFrame = StaticModelFrame(
             commandBuffer: commandBuffer,
-            volumeOcclusion: needsVolumeOcclusion ? (pointVolumePipeline == nil ? .witness : .replay) : .inactive
+            volumeOcclusion: needsVolumeOcclusion ? (pointVolumePipeline == nil ? .witness : .replay) : .inactive,
+            observesTextureUse: textureUseRevision != nil
         )
         defer { if !didTransferFrameOwnership { modelFrame.cancel() } }
         beginTextureFrame(imageTextures, userPropertyTextures, userPropertyTextureStates,

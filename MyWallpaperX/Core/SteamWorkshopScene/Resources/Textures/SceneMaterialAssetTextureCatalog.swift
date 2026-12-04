@@ -192,7 +192,8 @@ final class SceneMaterialAssetTextureCatalog {
         resourceView: SceneResourceView,
         descriptor: SceneRenderDescriptor,
         conditionalDemands: Set<SceneAssetTextureIdentity> = [],
-        modelAlbedoMips: (assets: Set<SceneAssetTextureIdentity>, selection: SceneOrdinaryImageMipSelection)? = nil,
+        modelAlbedo: (assets: Set<SceneAssetTextureIdentity>, selection: SceneOrdinaryImageMipSelection?,
+                      retainedReason: SceneTextureUse.Reason)? = nil,
         capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat] = [:],
         matchesCondition: (SceneTexContainer.Condition) -> Bool = { _ in false },
         textureUploadCommandQueue: SceneTextureUploadCommandQueue = .init(),
@@ -226,9 +227,10 @@ final class SceneMaterialAssetTextureCatalog {
         var albedoSources: [SceneAssetTextureIdentity: (input: SceneResourceView.FileInput,
                                                         source: SceneTextureLoader.SourceKey)] = [:]
         var originalAlbedoSources: Set<SceneTextureLoader.SourceKey> = []
-        if let modelAlbedoMips, orderedDemands.contains(where: {
-            $0.purpose == .straightAlbedo && !modelAlbedoMips.assets.contains($0)
-        }) {
+        if let modelAlbedo, modelAlbedo.selection != nil, !modelAlbedo.assets.isEmpty,
+           orderedDemands.contains(where: {
+               $0.purpose == .straightAlbedo && !modelAlbedo.assets.contains($0)
+           }) {
             for identity in orderedDemands where identity.purpose == .straightAlbedo {
                 try checkCancellation?()
                 let captured = capturedSourceFormats[identity.path]
@@ -237,7 +239,7 @@ final class SceneMaterialAssetTextureCatalog {
                       let source = try captured?.identity ?? loader.sourceKey(for: input, checkCancellation: checkCancellation)
                 else { continue }
                 albedoSources[identity] = (input, source)
-                if !modelAlbedoMips.assets.contains(identity) { originalAlbedoSources.insert(source) }
+                if !modelAlbedo.assets.contains(identity) { originalAlbedoSources.insert(source) }
             }
         }
         for identity in orderedDemands {
@@ -335,14 +337,16 @@ final class SceneMaterialAssetTextureCatalog {
             } else {
                 conditional = nil
             }
+            let ordinaryModel = modelAlbedo.flatMap { policy in
+                prepared != nil && container?.conditionalVariants.isEmpty != false && policy.assets.contains(identity)
+                    ? policy : nil
+            }
             let outcome: SceneTextureCandidateLoadOutcome
             if let prepared, let reused = conditionalCandidates[prepared.source]?[identity.purpose],
                conditional != nil {
                 outcome = .loaded(reused)
             } else if let prepared {
-                let selection = modelAlbedoMips.flatMap {
-                    $0.assets.contains(identity) && !originalAlbedoSources.contains(prepared.source) ? $0.selection : nil
-                }
+                let selection = originalAlbedoSources.contains(prepared.source) ? nil : ordinaryModel?.selection
                 outcome = try loader.loadCandidate(from: prepared, purpose: identity.purpose,
                     device: device, conditionalVariantIDs: conditional?.selection,
                     mipSelection: selection, checkCancellation: checkCancellation)
@@ -357,7 +361,10 @@ final class SceneMaterialAssetTextureCatalog {
                 try failure.rethrowResourceReadFailure()
                 loaded[identity] = .unavailable
                 launchStates[identity] = .unavailable
-            case let .loaded(candidate):
+            case .loaded(var candidate):
+                if let ordinaryModel, candidate.ordinaryMipReason == nil, candidate.physicalSize == candidate.mappedSize {
+                    candidate.ordinaryMipReason = ordinaryModel.retainedReason
+                }
                 let request = SceneFrameTextureIdentity.asset(identity)
                 let publication = SceneTextureProviderPublication(
                     requestIdentity: request,

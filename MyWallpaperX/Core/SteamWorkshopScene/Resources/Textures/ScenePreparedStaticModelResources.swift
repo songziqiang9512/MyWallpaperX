@@ -164,7 +164,6 @@ struct ScenePreparedStaticModelResources {
     static func compileMaterialPlan(
         descriptor: SceneRenderDescriptor,
         resourceView: SceneResourceView,
-        preparesAlbedoMips: Bool = false,
         shadowsEnabled: Bool = true,
         cancellationCheck: () throws -> Void
     ) throws -> MaterialPlan {
@@ -208,30 +207,25 @@ struct ScenePreparedStaticModelResources {
             layer.directionalLight?.shadowCastIntent == .enabled || layer.spotLight?.castsShadow == true
                 || layer.pointLight.map { $0.illuminatesStaticModels && $0.castsShadow == true } == true
         }
-        let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
-        if preparesAlbedoMips {
-            var casterMaterials: Set<SceneVFSAssetPath> = []
-            if shadowsEnabled && hasPotentialShadowLights {
-                let castingModels = Set(descriptor.layers.lazy.compactMap { layer in
-                    layer.modelShadowCastIntent?.modelCastsShadow != false
-                        ? layer.staticModelPath.flatMap(SceneVFSAssetPath.init) : nil
-                })
-                casterMaterials = Set(descriptor.modelMaterialLinks.lazy.compactMap { link in
-                    guard let path = SceneVFSAssetPath(link.modelPath), castingModels.contains(path)
-                    else { return nil }
-                    return link.materialPath.flatMap(SceneVFSAssetPath.init)
-                })
-            }
-            colorOnlyAlbedoAssets = demands.subtracting(materials.compactMap { path, item in
-                guard case let .asset(asset) = item.albedoSource,
-                      item.materialBlending != .normal || item.material.textureAlphaIsTintMask
-                        || (item.material.textureAlphaIsOpacity && casterMaterials.contains(path))
-                else { return nil }
-                return asset
+        var casterMaterials: Set<SceneVFSAssetPath> = []
+        if shadowsEnabled && hasPotentialShadowLights {
+            let castingModels = Set(descriptor.layers.lazy.compactMap { layer in
+                layer.modelShadowCastIntent?.modelCastsShadow != false
+                    ? layer.staticModelPath.flatMap(SceneVFSAssetPath.init) : nil
             })
-        } else {
-            colorOnlyAlbedoAssets = []
+            casterMaterials = Set(descriptor.modelMaterialLinks.lazy.compactMap { link in
+                guard let path = SceneVFSAssetPath(link.modelPath), castingModels.contains(path)
+                else { return nil }
+                return link.materialPath.flatMap(SceneVFSAssetPath.init)
+            })
         }
+        let colorOnlyAlbedoAssets = demands.subtracting(materials.compactMap { path, item in
+            guard case let .asset(asset) = item.albedoSource,
+                  item.materialBlending != .normal || item.material.textureAlphaIsTintMask
+                    || (item.material.textureAlphaIsOpacity && casterMaterials.contains(path))
+            else { return nil }
+            return asset
+        })
         return .init(materialsByPath: materials, assetDemands: demands,
             colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, hasPotentialShadowLights: hasPotentialShadowLights)
     }
