@@ -41,8 +41,8 @@
       "bytes": 63364
     },
     "docs/development/immersive-ui-design.md": {
-      "lines": 249,
-      "bytes": 33776
+      "lines": 251,
+      "bytes": 34782
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 65,
-      "bytes": 15582
+      "bytes": 15700
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "c8fb6bd7ec518b1a6292d91afb33cb796b91d3be5c2047cc92faf2489f0fc442",
-      "after": "99800c21e968ccd1d31ce743d60f99c4d8e8f4f5e3a90bc1d79848d538f1ee56",
-      "owner": "Scene 脚本存储",
-      "reason": "同步 Scene 作者默认值与本地脚本存储恢复。",
-      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+      "before": "16eab04a578159c019440348937243d6cf8f9461bf1fa47d47439e6047970b94",
+      "after": "50d299bfd20d15a698b743b1d8be6b6fffee7fe9019cbce3be2922d28814ab08",
+      "owner": "主界面后续改造",
+      "reason": "同步主仓播放条的最新实施状态与路由。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     },
     {
       "section": "bodies",
@@ -782,10 +782,10 @@
     {
       "section": "bodies",
       "path": "docs/development/immersive-ui-design.md",
-      "before": "e8b7031e159b2afe5be08878bf021783dee7012c18155e1e1178556a52e83ebb",
-      "after": "0517af127e4d9659cddcaa1b81957555b60ad1ac87b292d761279b6449b57d30",
-      "owner": "AppKit 网格行为门",
-      "reason": "明确网格行为门的真实 App 和 LaunchServices 输入入口。",
+      "before": "0517af127e4d9659cddcaa1b81957555b60ad1ac87b292d761279b6449b57d30",
+      "after": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
+      "owner": "原生播放条",
+      "reason": "同步主仓双状态播放条的真实职责和验收入口。",
       "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     }
   ]

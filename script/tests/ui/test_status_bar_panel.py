@@ -65,6 +65,8 @@ class StatusBarPanelTests(unittest.TestCase):
             harness = work / "Checks.swift"
             controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
             template = (ROOT / "script/tests/fixtures/StatusBarPanelHarness.swift").read_text()
+            settings = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift").read_text()
+            template = template.replace("    // PRODUCTION_MANAGER_CYCLE", method(settings, "    func cyclePlaybackMode("))
             for marker, signature in [
                 ("PRODUCTION_CAPTURE", "    private func capturePresentation("),
                 ("PRODUCTION_TOGGLE", "    private func togglePlayback("),

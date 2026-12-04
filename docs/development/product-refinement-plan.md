@@ -26,7 +26,7 @@
 
 ## 播放控件、关于和资源
 
-4. **主窗播放条。** 已交付原生玻璃叠层及「界面」中的总开关和两个独立显隐条件。签名 Debug 实测 Scene 3601964477 与独立视频 3839330920 暂停后仍可恢复，下一张首帧前保留当前标题，停止后按活动条件隐藏。9 张视频卡片的真实网格中，下滚至底收起、上滚至顶升起，顶边再上滚保持可见。原生夹具另验证触控式事件的延迟位移、惯性、横滚与程序恢复，以及播放序列编辑通知与旧设置读取。记录归 `.artifacts/main-window-playback-bar-20261204/manifest.json`。 [播放条合同](immersive-ui-design.md#focus-and-playback)
+4. **主窗播放条。** 已交付确认效果图的紧凑状态胶囊与完整玻璃条，以及「界面」中的总开关和两个独立显隐条件。对照签名 Debug 的短名、长名和 900 pt 窄窗画面，绿黄点和无后缀标题分别落在收起态，完整条保留作品命令及尾部音量。最终版按住播放键 2.15 秒后释放，视频仍处于当前会话；普通单击可暂停。三档模式、收藏、作品菜单、音量及固定预览各按原命令验证。设计与结果归 `.artifacts/main-window-playback-disclosure-20261204/manifest.json`。播放提交、9 张视频网格正反滚动与惯性反例见 `.artifacts/main-window-playback-bar-20261204/manifest.json`。 [播放条合同](immersive-ui-design.md#focus-and-playback)
 
 12. **菜单栏长按停止。** 已交付短按播放或暂停、0.5 秒停止方块和环、2 秒沿原事务停播。3174321827 签名 Debug 实测短按暂停与恢复，0.93 秒、1.84 秒松手及拖出均维持播放，按满时鼠标抬起前会话已退场。换票据取消和辅助功能动作由原生夹具覆盖。证据归 `.artifacts/status-panel-hold-stop-20261204/manifest.json`。 [状态栏面板](status-bar-panel-redesign.md)
 

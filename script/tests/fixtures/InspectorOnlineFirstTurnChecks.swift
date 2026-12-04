@@ -65,8 +65,8 @@ import Combine
         let coordinator = WallpaperLibraryInspectorCoordinator(workspace: workspace, manager: WallpaperManager(),
             images: SILService(), steam: SteamWorkshopService(), pixabay: PixabayService(),
             makePrimaryAction: { item in factories += 1; return { applied.append(item.reference) } },
-            makeFavoriteAction: { _ in nil }, canOrganize: { false },
-            availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _ in })
+            makeFavoriteAction: { _, _ in nil }, canOrganize: { false },
+            availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
         let probe = InspectorProbe()
         var checks: [String: Bool] = [:], receipts: [String: [String: Any]] = [:]
         func currentView() throws -> OnlineImageInspectorView {

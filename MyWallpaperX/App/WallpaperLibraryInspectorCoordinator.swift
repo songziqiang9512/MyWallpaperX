@@ -10,6 +10,7 @@ import QuickLookUI
         let token: InspectorCardToken
         var content: WallpaperContentItem
         let view: NSView
+        var tracksSelection: Bool
         var isMounted = false
     }
     private let workspace: WallpaperLibraryWorkspace
@@ -18,15 +19,16 @@ import QuickLookUI
     private let steam: SteamWorkshopService
     private let pixabay: PixabayService
     private let makePrimaryAction: (WallpaperContentItem) -> (() -> Void)?
-    private let makeFavoriteAction: (WallpaperContentItem) -> (() -> Void)?
+    private let makeFavoriteAction: (WallpaperContentItem, Bool) -> (() -> Void)?
     private let canOrganize: () -> Bool
-    private let onChoosePlaylist: (WallpaperReference, NSView?) -> Void
+    private let onChoosePlaylist: (WallpaperReference, NSView?, Bool) -> Void
     var onMoveSelection: ((UInt16) -> Void)?
     private var inspection: Inspection?
     private var subscriptions = Set<AnyCancellable>()
     private var observedResetEpoch: UUID
     private weak var ownedPreviewPanel: QLPreviewPanel?
     private(set) var previewReference: WallpaperReference?
+    private var previewTracksSelection = true
     var isSwitching: ((WallpaperReference) -> Bool)?
     var onOnlineImageAuthor: ((OnlineImageAuthor) -> Void)?
     private(set) var previewURL: URL?
@@ -51,10 +53,10 @@ import QuickLookUI
     init(workspace: WallpaperLibraryWorkspace, manager: WallpaperManager, images: SILService,
          steam: SteamWorkshopService, pixabay: PixabayService,
          makePrimaryAction: @escaping (WallpaperContentItem) -> (() -> Void)?,
-         makeFavoriteAction: @escaping (WallpaperContentItem) -> (() -> Void)?,
+         makeFavoriteAction: @escaping (WallpaperContentItem, Bool) -> (() -> Void)?,
          canOrganize: @escaping () -> Bool,
          availabilityChanges: AnyPublisher<Void, Never>,
-         onChoosePlaylist: @escaping (WallpaperReference, NSView?) -> Void) {
+         onChoosePlaylist: @escaping (WallpaperReference, NSView?, Bool) -> Void) {
         self.workspace = workspace; self.manager = manager; self.images = images
         self.observedResetEpoch = workspace.relationships.resetEpoch
         self.steam = steam; self.pixabay = pixabay
@@ -95,8 +97,8 @@ import QuickLookUI
         availabilityChanges.sink { [weak self] in self?.refreshInspectedContent() }.store(in: &subscriptions)
     }
 
-    func inspect(content: WallpaperContentItem) {
-        inspect(content: content, artwork: nil, onAuthor: nil)
+    func inspect(content: WallpaperContentItem, tracksSelection: Bool = true) {
+        inspect(content: content, artwork: nil, onAuthor: nil, tracksSelection: tracksSelection)
     }
 
     func inspectPixabayItem(_ item: PixabayVideoItem) {
@@ -125,13 +127,15 @@ import QuickLookUI
         inspect(content: content, artwork: artwork, onAuthor: onAuthor)
     }
 
-    private func inspect(content: WallpaperContentItem, artwork: OnlineImageArtwork?, onAuthor: ((OnlineImageAuthor) -> Void)?, pixabayItem: PixabayVideoItem? = nil, presentsCurrent: Bool = true) {
+    private func inspect(content: WallpaperContentItem, artwork: OnlineImageArtwork?, onAuthor: ((OnlineImageAuthor) -> Void)?,
+                         pixabayItem: PixabayVideoItem? = nil, presentsCurrent: Bool = true, tracksSelection: Bool = true) {
         _ = revokeForResetIfNeeded()
         let current = resolved(content)
         if let previous = inspection, previous.content.reference == current.reference,
            previous.content.providerReference == current.providerReference,
            matchesSourceView(previous.view, content: current) {
             inspection?.content = current
+            inspection?.tracksSelection = tracksSelection
             updateActions(on: previous.view, content: current, token: previous.token,
                 previousContent: previous.content, pixabayItem: pixabayItem)
             if presentsCurrent { present(content: current, token: previous.token) }
@@ -140,7 +144,7 @@ import QuickLookUI
         if let previous = inspection { releaseSourceInspection(previous.content) }
         let module = module(for: current.providerReference.provider)
         let token = InspectorCardToken(module: module, cardID: current.reference.storageKey + ":" + UUID().uuidString)
-        let actions = actions(for: current, token: token)
+        let actions = actions(for: current, token: token, tracksSelection: tracksSelection)
         let hosted: NSView
         if let assetID = OnlineImageAssetID(reference: current.providerReference) {
             let record = OnlineImageLibrary.shared.record(for: current.providerReference)
@@ -150,14 +154,14 @@ import QuickLookUI
                 author: current.metadata.author, authorID: record?.authorID)
             let view = OnlineImageInspectorView(artwork: value, library: .shared,
                 makeLibraryActions: { [weak self] reference in
-                    guard let self, self.inspection?.token == token,
+                    guard let self, let inspection = self.inspection, inspection.token == token,
                           let local = OnlineImageLibrary.shared.content(for: reference) else { return nil }
-                    return self.actions(for: local, token: token)
+                    return self.actions(for: local, token: token, tracksSelection: inspection.tracksSelection)
                 }, onAuthor: onAuthor ?? onOnlineImageAuthor, initialPageIndex: assetID.pageIndex)
             view.updateLibraryActions(actions)
             hosted = view
         } else { hosted = makeView(for: current, actions: actions, pixabayItem: pixabayItem) }
-        inspection = Inspection(token: token, content: current, view: hosted)
+        inspection = Inspection(token: token, content: current, view: hosted, tracksSelection: tracksSelection)
         present(content: current, token: token)
     }
 
@@ -171,9 +175,14 @@ import QuickLookUI
     /// Called with the accepted fixed-ref selection. Catalog events never open
     /// a hidden Inspector or preview; they can only update an existing lease.
     func syncSelection(content: WallpaperContentItem?, artwork: OnlineImageArtwork? = nil, onAuthor: ((OnlineImageAuthor) -> Void)? = nil, pixabayItem: PixabayVideoItem? = nil) {
-        guard let content else { closeInspector(); closePreview(); return }
-        if inspection != nil { inspect(content: content, artwork: artwork, onAuthor: onAuthor, pixabayItem: pixabayItem, presentsCurrent: false) }
-        if previewReference != nil { updateVisiblePreview(content: content) }
+        if inspection?.tracksSelection == true {
+            if let content { inspect(content: content, artwork: artwork, onAuthor: onAuthor, pixabayItem: pixabayItem, presentsCurrent: false) }
+            else { closeInspector() }
+        }
+        if previewReference != nil, previewTracksSelection {
+            if let content { updateVisiblePreview(content: content) }
+            else { closePreview() }
+        }
     }
 
     func closeInspector() {
@@ -235,7 +244,9 @@ import QuickLookUI
 
     private func refreshInspectedContent() {
         guard !revokeForResetIfNeeded() else { return }
-        if let inspection { inspect(content: inspection.content, artwork: nil, onAuthor: nil, presentsCurrent: false) }
+        if let inspection {
+            inspect(content: inspection.content, artwork: nil, onAuthor: nil, presentsCurrent: false, tracksSelection: inspection.tracksSelection)
+        }
         if let previewReference, let content = remotePreview != nil
             ? OnlineImageLibrary.shared.content(for: previewReference)
             : (try? workspace.content(for: previewReference)) {
@@ -243,7 +254,7 @@ import QuickLookUI
         }
     }
 
-    private func actions(for content: WallpaperContentItem, token: InspectorCardToken) -> WallpaperInspectorActions {
+    private func actions(for content: WallpaperContentItem, token: InspectorCardToken, tracksSelection: Bool) -> WallpaperInspectorActions {
         let reference = content.reference
         let relationships = workspace.relationships
         let epoch = relationships.resetEpoch
@@ -253,7 +264,7 @@ import QuickLookUI
         let members = relationships.members.filter { (aliases[$0.reference] ?? $0.reference) == canonical }.map(\.playlistID)
         let names = relationships.playlists.filter { members.contains($0.id) }.map(\.name)
         let primary = makePrimaryAction(content)
-        let favorite = makeFavoriteAction(content)
+        let favorite = makeFavoriteAction(content, tracksSelection)
         let state = WallpaperInspectorActions.State(isPlaying: workspace.isPlaying(reference), isSwitching: isSwitching?(reference) == true, isFavorite: workspace.isFavorite(reference),
             canPerformPrimary: primary != nil && isSwitching?(reference) != true, canFavorite: favorite != nil,
             canOrganize: canOrganize() && content.capabilities.contains(.organize), playlistNames: names)
@@ -266,13 +277,13 @@ import QuickLookUI
         }, onChoosePlaylist: { [weak self] anchor in
             guard let self, self.inspection?.token == token, self.workspace.relationships.resetEpoch == epoch, self.canOrganize(),
                   let latest = try? self.workspace.content(for: reference), latest.capabilities.contains(.organize) else { return }
-            self.onChoosePlaylist(reference, anchor)
+            self.onChoosePlaylist(reference, anchor, tracksSelection)
         })
     }
 
     private func updateActions(on view: NSView, content: WallpaperContentItem, token: InspectorCardToken,
                                previousContent: WallpaperContentItem, pixabayItem: PixabayVideoItem?) {
-        let actions = actions(for: content, token: token)
+        let actions = actions(for: content, token: token, tracksSelection: inspection?.tracksSelection ?? true)
         switch view {
         case let view as VideoLibraryInspectorView:
             let available = content.publishedAvailability.isAvailable
@@ -363,9 +374,10 @@ import QuickLookUI
     }
 
     @discardableResult
-    func preview(content: WallpaperContentItem) -> Bool {
+    func preview(content: WallpaperContentItem, tracksSelection: Bool = true) -> Bool {
         _ = revokeForResetIfNeeded()
         if previewTask != nil { closePreview(); return true }
+        previewTracksSelection = tracksSelection
         let current = resolved(content)
         if previewReference == current.reference, isPreviewVisible {
             if let local = quickLookURL(current) {
@@ -383,8 +395,9 @@ import QuickLookUI
         if let url = quickLookURL(current) { return presentPreview(reference: current.reference, url: url, revision: current.metadata.resourceRevision) }
         guard current.kind == .image, current.capabilities.contains(.quickLook),
               let assetID = OnlineImageAssetID(reference: current.providerReference) else {
+            let tracksSelection = previewTracksSelection
             closePreview()
-            inspect(content: current)
+            inspect(content: current, tracksSelection: tracksSelection)
             return false
         }
         let library = OnlineImageLibrary.shared
@@ -509,6 +522,7 @@ import QuickLookUI
         // not reattach this selection while the panel is being ordered out.
         ownedPreviewPanel = nil
         previewReference = nil
+        previewTracksSelection = true
         previewURL = nil
         previewRevision = nil
         if let panel {
@@ -551,7 +565,9 @@ import QuickLookUI
               event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
         switch event.keyCode {
         case 49, 53: closePreview(); return true
-        case 123, 124, 125, 126: onMoveSelection?(event.keyCode); return true
+        case 123, 124, 125, 126:
+            guard previewTracksSelection else { return false }
+            onMoveSelection?(event.keyCode); return true
         default: return false
         }
     }

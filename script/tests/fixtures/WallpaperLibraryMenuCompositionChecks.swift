@@ -94,11 +94,12 @@ private extension SteamWorkshopService {
     let pixabay = 0
     var canOrganize = true
     func hostWindow() -> NSWindow? { nil }
-    var onInspect: ((WallpaperContentItem) -> Void)?
-    var onPreview: ((WallpaperContentItem) -> Void)?
+    var onInspect: ((WallpaperContentItem, Bool) -> Void)?
+    var onPreview: ((WallpaperContentItem, Bool) -> Void)?
     var sourceItems: [WallpaperReference: WallpaperContentItem] = [:]
     var favoriteProjectionCalls = 0, resolveCalls = 0
     var favoriteRequests: [([WallpaperReference], Bool?)] = []
+    var favoriteTracksSelection: Bool? = nil
     var revealed: [[URL]] = []
     func favoriteActionState(for items: [WallpaperContentItem]) -> WallpaperLibraryFavoriteActionState {
         favoriteProjectionCalls += 1
@@ -109,11 +110,12 @@ private extension SteamWorkshopService {
         resolveCalls += 1
         return references.map { $0.compactMap { sourceItems[$0] } }
     }
-    func toggleFavorite(_ references: [WallpaperReference], expectingRemoval: Bool?) {
+    func toggleFavorite(_ references: [WallpaperReference], expectingRemoval: Bool?, tracksSelection: Bool = true) {
         favoriteRequests.append((references, expectingRemoval))
+        favoriteTracksSelection = tracksSelection
     }
     func stop(_ reference: WallpaperReference, expectedTicket: UUID) {}
-    func makePlaylistMenu(_ references: [WallpaperReference]) -> NSMenu? { NSMenu() }
+    func makePlaylistMenu(_ references: [WallpaperReference], tracksSelection: Bool = true) -> NSMenu? { NSMenu() }
     func reveal(_ items: [WallpaperContentItem]) { revealed.append(items.compactMap(\.fileURL)) }
     func removalTitle(for page: LibraryMenuWorkspace.Page) -> String { "移除" }
     func remove(_ items: [WallpaperContentItem], from page: LibraryMenuWorkspace.Page) {}
@@ -175,6 +177,14 @@ private extension SteamWorkshopService {
     let localMenu = commands.contextMenu(for: [video])!
     precondition(revealItems(localMenu).count == 1 && revealItems(localMenu)[0].isEnabled
         && !localMenu.items.contains { $0.title == String(localized: "View Author’s Workshop") }, "local video keeps the same single shared reveal")
+    let playbackMenu = commands.contextMenu(for: [video], tracksSelection: false)!
+    var inspected: (WallpaperReference, Bool)?
+    commands.onInspect = { content, tracksSelection in inspected = (content.reference, tracksSelection) }
+    invoke(playbackMenu.items.first { $0.title == String(localized: "Get Info") }!)
+    precondition(inspected?.0 == local && inspected?.1 == false && !playbackMenu.items.contains { $0.title == "移除" })
+    invoke(playbackMenu.items.first { $0.title == String(localized: "Favorite") }!)
+    precondition(commands.favoriteRequests.last?.0 == [local] && commands.favoriteTracksSelection == false)
+    commands.favoriteRequests.removeLast()
     let mixed = commands.contextMenu(for: [downloaded, video])!
     precondition(revealItems(mixed).count == 1, "multi-provider selection exposes one shared reveal")
     invoke(revealItems(mixed)[0])

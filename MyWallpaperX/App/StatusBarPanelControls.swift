@@ -3,7 +3,7 @@ import AppKit
 /// Standard buttons retain AppKit keyboard/AX behavior; only their surface and
 /// SF Symbol sizing are customized to match the compact control panel.
 class StatusBarPanelSymbolButton: NSButton {
-    enum Surface { case plain, favorite, subtle, overlay, primary }
+    enum Surface { case plain, favorite, subtle, overlay, primary, glassWell }
     let surface: Surface
 
     init(symbol: String, help: String, surface: Surface = .plain, size: CGFloat = 16) {
@@ -31,8 +31,13 @@ class StatusBarPanelSymbolButton: NSButton {
         case .favorite:
             layer?.backgroundColor = NSColor.clear.cgColor
             contentTintColor = state == .on ? .systemRed : .labelColor
-        case .subtle:
-            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
+        case .subtle, .glassWell:
+            let outlined = surface == .glassWell
+            layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(outlined ? 0.10 : 0.07).cgColor
+            if outlined {
+                layer?.borderColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor
+                layer?.borderWidth = 0.75
+            }
             contentTintColor = .labelColor
         case .overlay:
             layer?.backgroundColor = NSColor.black.withAlphaComponent(0.50).cgColor

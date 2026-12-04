@@ -50,6 +50,7 @@ final class WallpaperManager {
     func setLoopPlaybackEnabled(_ enabled: Bool) { mode = .loop }
     func setSequentialPlaybackEnabled(_ enabled: Bool) { mode = .sequential }
     func setRandomPlaybackEnabled(_ enabled: Bool) { mode = .random }
+    // PRODUCTION_MANAGER_CYCLE
     struct Ticket { let id: UUID }
     struct Selection { let ticket: Ticket }
     struct Transaction { var committed: Selection?; var pending: Selection? }
