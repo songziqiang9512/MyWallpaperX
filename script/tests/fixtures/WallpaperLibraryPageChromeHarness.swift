@@ -36,7 +36,7 @@ extension Notification.Name { static let inspectorHostCloseRequested = Self("chr
 @MainActor private final class OnlineImageLibrary {
     static let shared = OnlineImageLibrary()
     var refreshes = 0
-    func refreshLocal() { refreshes += 1 }
+    func refreshLocal(_ sources: Set<OnlineImageSource>) { if !sources.isEmpty { refreshes += 1 } }
 }
 @MainActor private final class ChromePixabay {
     var refreshes = 0
@@ -182,7 +182,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         probe.apply(local); settle()
         checks["independent-recovery-and-operation-error-are-both-visible-and-accessible"] = label(recovery)?.accessibilityLabel() == recovery
             && label(operationError)?.accessibilityLabel() == operationError
-        let oldClear = button("清除筛选")!
+        let oldClear = button("清空筛选")!
         send(oldClear)
         checks["current-empty-filter-action-routes-through-the-original-query-owner"] = probe.workspace.presentation.queries.count == 1
             && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == 0
@@ -418,20 +418,19 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         probe.apply(state(.downloads))
         checks["all-successful-empty-download-providers-have-known-zero"] = grid.scrollView.pullCountText == "共 0 张壁纸"
         var adultOnly = state(.downloads)
-        adultOnly.query = .init(providers: [.steamWorkshop, .pixiv], kinds: [.image, .scene], statuses: [.playable, .unavailable], sort: .name, preferredColumns: 4, showsAdultContent: false)
+        adultOnly.query = .init(providers: [.steamWorkshop, .pixiv], kinds: [.image, .scene],
+            ratings: [.safe, .sensitive], resolutions: [.fhd], sort: .name, preferredColumns: 4)
         probe.apply(adultOnly); settle()
         checks["all-adult-downloads-hidden-by-filter-have-a-recoverable-filtered-empty-state"] = label("没有符合条件的壁纸") != nil
-            && label("下载的壁纸将显示在这里") == nil && button("清除筛选") != nil
+            && label("下载的壁纸将显示在这里") == nil && button("清空筛选") != nil
         let beforeAdultClear = probe.workspace.presentation.queries.count
-        send(button("清除筛选")!)
-        checks["explicit-clear-restores-download-adult-default-and-preserves-sort-density"] = probe.workspace.presentation.queries.count == beforeAdultClear + 1
-            && probe.workspace.presentation.queryState.showsAdultContent && probe.workspace.presentation.queryState.statuses.isEmpty
-            && probe.workspace.presentation.queryState.providers.isEmpty && probe.workspace.presentation.queryState.kinds.isEmpty
+        send(button("清空筛选")!)
+        checks["explicit-clear-restores-all-download-facets-and-preserves-sort-density"] = probe.workspace.presentation.queries.count == beforeAdultClear + 1
+            && !probe.workspace.presentation.queryState.hasFacets
             && probe.workspace.presentation.queryState.sort == .name && probe.workspace.presentation.queryState.preferredColumns == 4
-        var unrelatedAdultFlag = state(.favorites); unrelatedAdultFlag.query.showsAdultContent = false
-        probe.apply(unrelatedAdultFlag); settle()
-        checks["download-only-adult-flag-does-not-filter-an-unrelated-relationship-empty-state"] = label("标记为特别喜爱的壁纸将显示在这里") != nil
-            && button("清除筛选") == nil
+        probe.apply(state(.favorites)); settle()
+        checks["download-facets-do-not-leak-into-an-unrelated-relationship-empty-state"] = label("标记为特别喜爱的壁纸将显示在这里") != nil
+            && button("清空筛选") == nil
         let manifestError = "Controlled shared image manifest failure"
         let imageFailure = WallpaperSourceScanStatus(phase: .failed(message: manifestError), hasSuccessfulScan: false)
         probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = imageFailure
@@ -524,7 +523,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.isEmpty
         var filteredForModal = state(.videos); filteredForModal.query.search = "unmatched"
         probe.apply(filteredForModal); settle()
-        let initialClearButton = button("清除筛选")!
+        let initialClearButton = button("清空筛选")!
         let clearPoint = initialClearButton.convert(NSPoint(x: initialClearButton.bounds.midX, y: initialClearButton.bounds.midY), to: nil)
         checks["empty-filter-control-keeps-its-native-hit-target"] = nativeHit(clearPoint) === initialClearButton
         let beforeNativeClear = probe.workspace.presentation.queries.count
@@ -533,7 +532,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             probe.workspace.presentation.queries.count == beforeNativeClear + 1 && probe.workspace.presentation.queryState.search.isEmpty
             && probe.commands.imports == importsBeforeWheel
         probe.apply(filteredForModal); settle()
-        let clearButton = button("清除筛选")!
+        let clearButton = button("清空筛选")!
         func makeInputModal() -> WallpaperLibraryModalPanel {
             let panel = WallpaperLibraryModalPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 240),
                 styleMask: [.borderless], backing: .buffered, defer: false)

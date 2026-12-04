@@ -36,7 +36,7 @@ extension SteamWorkshopService {
         )
         if let ageRating = facetFilters.ageRating.activeDisplayName { parts.append(ageRating) }
         parts.append(
-            contentsOf: SteamWorkshopResolutionFilter.allCases
+            contentsOf: WallpaperContentResolution.workshopChoices
                 .filter { facetFilters.resolutions.contains($0) }
                 .map(\.displayName)
         )

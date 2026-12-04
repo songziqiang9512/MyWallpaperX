@@ -14,6 +14,7 @@ GATE_SOURCES = [CONTROL / name for name in (
     "PlaybackSwitchTransaction.swift", "ImportedVideoPlaybackAdmission.swift",
     "WallpaperPlaybackSequence.swift", "WallpaperRotationDeadline.swift", "PlaybackPerformanceProfile.swift",
 )] + [REPO_ROOT / "MyWallpaperX/Models/WallpaperReference.swift",
+     REPO_ROOT / "MyWallpaperX/Models/WallpaperContent.swift",
      REPO_ROOT / "MyWallpaperX/Models/WallpaperLibraryPage.swift"]
 
 # Storage, persistence, native endpoint actions and process IPC are leaves.

@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 class WallpaperPlaybackSequenceTests(unittest.TestCase):
     def test_sequence_commits_navigation_and_monotonic_budget(self):
-        paths = ["MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperLibraryPage.swift",
+        paths = ["MyWallpaperX/Models/WallpaperReference.swift", "MyWallpaperX/Models/WallpaperContent.swift",
+                 "MyWallpaperX/Models/WallpaperLibraryPage.swift",
                  "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
                  "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
                  "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",

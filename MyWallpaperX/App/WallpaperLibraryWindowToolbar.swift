@@ -427,11 +427,6 @@ import Combine
 
     @objc private func toggleFilter() {
         guard enabled(.filter), let item = items[.filter], let anchor = window?.contentView else { return }
-        if workspace.presentation.page == .downloads {
-            let view = item.view?.window == nil ? nil : item.view
-            ToolbarMenu.popUp(anchor: view, menu: makeDownloadFilterMenu())
-            return
-        }
         if filterPopover.isShown { filterPopover.performClose(nil); return }
         filterPage = workspace.presentation.page
         let panel = makeFilterPanel()
@@ -572,18 +567,24 @@ import Combine
     }
 
     private var filterSummary: String {
-        let page = workspace.presentation.page, query = workspace.presentation.queryState
-        var filters: [String] = []
-        for provider in WallpaperProvider.allCases where query.providers.contains(provider) { filters.append(provider.libraryDisplayName) }
-        for kind in [WallpaperMediaKind.image, .video, .web, .scene, .unknown] where query.kinds.contains(kind) {
-            filters.append([WallpaperMediaKind.image: String(localized: "Images"), .video: String(localized: "Videos"), .web: "Web", .scene: "Scene", .unknown: String(localized: "Unknown Type")][kind] ?? kind.rawValue)
+        let query = workspace.presentation.queryState
+        guard query.hasFacets else { return String(localized: "All Content") }
+        return (WallpaperProvider.allCases.filter(query.providers.contains).map(\.libraryDisplayName)
+            + Self.filterKinds.filter(query.kinds.contains).map(Self.filterTitle)
+            + WallpaperContentRating.allCases.filter(query.ratings.contains).map(\.displayName)
+            + WallpaperContentResolution.allCases.filter(query.resolutions.contains).map(\.displayName)).joined(separator: "、")
+    }
+
+    private static let filterKinds: [WallpaperMediaKind] = [.image, .video, .web, .scene, .unknown]
+
+    private static func filterTitle(_ kind: WallpaperMediaKind) -> String {
+        switch kind {
+        case .image: String(localized: "Images")
+        case .video: String(localized: "Videos")
+        case .web: "Web"
+        case .scene: "Scene"
+        case .unknown: String(localized: "Unknown Type")
         }
-        for status in [WallpaperLibraryStatusFilter.playable, .unavailable, .transferring, .failed] where query.statuses.contains(status) {
-            filters.append([WallpaperLibraryStatusFilter.playable: String(localized: "Playable"), .unavailable: String(localized: "Unavailable"),
-                .transferring: String(localized: "Downloading or Updating"), .failed: String(localized: "Download or Update Failed")][status] ?? status.rawValue)
-        }
-        if page == .downloads, !query.showsAdultContent { filters.append(String(localized: "Hide Adult Content")) }
-        return filters.isEmpty ? String(localized: "All Content") : filters.joined(separator: "、")
     }
 
     private func makeSortMenu() -> NSMenu {
@@ -624,76 +625,36 @@ import Combine
 
     private func filterSections(page: WallpaperLibraryPage, epoch: UUID) -> [WallpaperFilterPanelController.Section] {
         let workspace = workspace
-        func option(_ title: String, selected: @escaping (WallpaperLibraryQueryState) -> Bool,
-                    mutate: @escaping (inout WallpaperLibraryQueryState) -> Void) -> WallpaperFilterPanelController.Option {
-            .init(title: title, isSelected: { [weak workspace] in
-                workspace.map { selected($0.presentation.queryState) } ?? false
-            }, toggle: { [weak self] in self?.editFilter(page: page, epoch: epoch, mutate) })
-        }
-        var sources = [option(String(localized: "All Sources"), selected: { $0.providers.isEmpty }) { $0.providers.removeAll() }]
-        let providers: [WallpaperProvider] = page == .downloads ? [.steamWorkshop, .wallhaven, .pixiv, .pixabay] : WallpaperProvider.allCases
-        for provider in providers {
-            sources.append(option(provider.libraryDisplayName, selected: { $0.providers.contains(provider) }) { query in
-                if page == .downloads { query.providers.formSymmetricDifference([provider]) }
-                else { query.providers = [provider] }
-            })
-        }
-        let counts = workspace.presentation.mediaKindCounts
-        var kinds = [option(String(localized: "All Types (\(counts.values.reduce(0, +)))"), selected: { $0.kinds.isEmpty }) { $0.kinds.removeAll() }]
-        for (kind, title) in [(WallpaperMediaKind.image, String(localized: "Images")), (.video, String(localized: "Videos")), (.web, "Web"), (.scene, "Scene")] {
-            kinds.append(option("\(title)（\(counts[kind, default: 0])）", selected: { $0.kinds.contains(kind) }) { query in
-                if page == .downloads { query.kinds.formSymmetricDifference([kind]) }
-                else { query.kinds = [kind] }
-            })
-        }
-        var statuses = [option(String(localized: "All Statuses"), selected: { $0.statuses.isEmpty }) { $0.statuses.removeAll() }]
-        var choices = [(WallpaperLibraryStatusFilter.playable, String(localized: "Playable")), (.unavailable, String(localized: "Unavailable"))]
-        if page != .downloads { choices += [(.transferring, String(localized: "Downloading or Updating")), (.failed, String(localized: "Download or Update Failed"))] }
-        for (status, title) in choices {
-            statuses.append(option(title, selected: { $0.statuses.contains(status) }) { query in
-                if page == .downloads { query.statuses.formSymmetricDifference([status]) }
-                else { query.statuses = [status] }
-            })
-        }
-        var sections: [WallpaperFilterPanelController.Section] = [
-            .init(title: String(localized: "Source"), columns: 2, options: sources), .init(title: String(localized: "Type"), columns: 2, options: kinds),
-            .init(title: String(localized: "Status"), columns: 2, options: statuses)
-        ]
-        if page == .downloads {
-            sections.append(.init(title: String(localized: "Content"), columns: 1, options: [
-                option(String(localized: "Show Adult Content"), selected: { $0.showsAdultContent }) { $0.showsAdultContent.toggle() }
-            ]))
-        }
-        return sections
-    }
-
-    private var hasFilters: Bool {
-        let query = workspace.presentation.queryState
-        return !query.providers.isEmpty || !query.kinds.isEmpty || !query.statuses.isEmpty
-            || (workspace.presentation.page == .downloads && !query.showsAdultContent)
-    }
-
-    private func clearFilters(page: WallpaperLibraryPage, epoch: UUID) {
-        editFilter(page: page, epoch: epoch) { query in
-            query.providers.removeAll(); query.kinds.removeAll(); query.statuses.removeAll()
-            if page == .downloads { query.showsAdultContent = true }
-        }
-    }
-
-    private func makeDownloadFilterMenu() -> NSMenu {
-        let epoch = workspace.relationships.resetEpoch
-        var rows: [ToolbarMenu.Row] = []
-        for section in filterSections(page: .downloads, epoch: epoch) {
-            if !rows.isEmpty { rows.append(.separator()) }
-            rows += section.options.map { option in
-                .init(title: option.title, kind: .action, isChecked: option.isSelected(), handler: option.toggle)
+        func options<Value: Hashable>(_ values: [Value], key: WritableKeyPath<WallpaperLibraryQueryState, Set<Value>>,
+                                      all: String, title: (Value) -> String) -> [WallpaperFilterPanelController.Option] {
+            func option(_ title: String, value: Value?) -> WallpaperFilterPanelController.Option {
+                .init(title: title, isSelected: { [weak workspace] in
+                    guard let current = workspace?.presentation.queryState[keyPath: key] else { return false }
+                    return value.map(current.contains) ?? current.isEmpty
+                }, toggle: { [weak self] in
+                    self?.editFilter(page: page, epoch: epoch) { query in
+                        if let value { query[keyPath: key].formSymmetricDifference([value]) }
+                        else { query[keyPath: key].removeAll() }
+                    }
+                })
             }
+            return [option(all, value: nil)] + values.map { option(title($0), value: $0) }
         }
-        rows.append(.separator())
-        rows.append(.init(title: String(localized: "Clear Filters"), kind: .action, isEnabled: hasFilters, handler: { [weak self] in
-            self?.clearFilters(page: .downloads, epoch: epoch)
-        }))
-        return ToolbarMenu.makeMenu(rows: rows)
+        let providers: [WallpaperProvider] = page == .downloads ? [.steamWorkshop, .wallhaven, .pixiv, .pixabay] : WallpaperProvider.allCases
+        let counts = workspace.presentation.mediaKindCounts
+        let sources = options(providers, key: \.providers, all: String(localized: "All Sources"), title: \.libraryDisplayName)
+        let kinds = options(Self.filterKinds, key: \.kinds, all: String(localized: "All Types (\(counts.values.reduce(0, +)))")) {
+            "\(Self.filterTitle($0))（\(counts[$0, default: 0])）"
+        }
+        let ratings = options(WallpaperContentRating.allCases, key: \.ratings, all: String(localized: "All Ages"), title: \.displayName)
+        let resolutions = options(WallpaperContentResolution.allCases, key: \.resolutions,
+            all: String(localized: "All Resolutions"), title: \.displayName)
+        return [
+            .init(title: String(localized: "Source"), columns: 2, options: sources),
+            .init(title: String(localized: "Type"), columns: 2, options: kinds),
+            .init(title: String(localized: "Rating"), columns: 1, options: ratings),
+            .init(title: String(localized: "Resolution"), columns: 2, options: resolutions)
+        ]
     }
 
     private func makeFilterPanel() -> WallpaperFilterPanelController {
@@ -701,8 +662,8 @@ import Combine
         return WallpaperFilterPanelController(sections: { [weak self] in
             self?.filterSections(page: page, epoch: epoch) ?? []
         }, summary: { [weak self] in self?.filterSummary ?? String(localized: "All Content") },
-            canClear: { [weak self] in self?.hasFilters == true }, clear: { [weak self] in
-                self?.clearFilters(page: page, epoch: epoch)
+            canClear: { [weak self] in self?.workspace.presentation.queryState.hasFacets == true }, clear: { [weak self] in
+                self?.editFilter(page: page, epoch: epoch) { $0.clearFacets() }
             })
     }
 }

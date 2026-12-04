@@ -159,7 +159,8 @@
     var query = state.query; query.search = "Changed"; queryVariants.append(query)
     query = state.query; query.providers = [.pixabay, .steamWorkshop]; queryVariants.append(query)
     query = state.query; query.kinds = [.image, .video]; queryVariants.append(query)
-    query = state.query; query.statuses = [.unavailable, .failed]; queryVariants.append(query)
+    query = state.query; query.ratings = [.safe, .unknown]; queryVariants.append(query)
+    query = state.query; query.resolutions = [.qhd, .portrait2k]; queryVariants.append(query)
     query = state.query; query.sort = .name; queryVariants.append(query)
     query = state.query; query.ascending = false; queryVariants.append(query)
     checks["card-data-key-keeps-every-playback-query-field"] = queryVariants.allSatisfy { query in

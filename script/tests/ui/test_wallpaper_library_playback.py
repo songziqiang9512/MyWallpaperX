@@ -149,7 +149,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-library-playback-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             paths = []
-            for original in [*GATE_SOURCES, ROOT / 'MyWallpaperX/Models/WallpaperContent.swift',
+            for original in [*GATE_SOURCES,
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift',
                              ROOT / 'MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift',
                              ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift',

@@ -108,18 +108,52 @@ private struct SavedPlayback: Codable {
         }
         do {
             let p=RestorationProbe();defer{p.close()}
-            let id=UUID();var query=WallpaperLibraryQueryState();query.search="filtered";query.kinds = [.video, .image];query.providers = [.videoLibrary, .steamWorkshop];query.statuses = [.playable, .unavailable];query.preferredColumns=3;query.scrollAnchor=p.b;query.scrollOffset = -21.5;query.scrollAtTop = false
+            let id = UUID()
+            let query = WallpaperLibraryQueryState(search: "filtered", providers: [.videoLibrary, .steamWorkshop],
+                kinds: [.video, .image], ratings: [.safe, .unknown], resolutions: [.fhd, .qhd],
+                preferredColumns: 3, scrollAnchor: p.b, scrollOffset: -21.5, scrollAtTop: false)
             p.save(source:.page(.playlist(id)),ref:p.a,query:query)
             p.snapshot=try .init(source:.page(.playlist(id)),revision:2,entries:[.init(reference:p.a,runtime:.video,isPlayable:true)],sourceQuery:query)
             p.start();p.ready(ids:[id])
             checks["filtered-source-is-preserved-without-full-list-expansion"] = p.requests.first?.proposal.snapshot.source == .page(.playlist(id)) && p.requests.first?.proposal.snapshot.entries.count == 1 && p.snapshotQueries.first??.search == "filtered"
-            checks["restored-source-retains-all-three-multiselect-dimensions"] = p.requests.first?.proposal.snapshot.sourceQuery?.providers == query.providers
+            checks["restored-source-retains-all-four-multiselect-dimensions"] = p.requests.first?.proposal.snapshot.sourceQuery?.providers == query.providers
                 && p.requests.first?.proposal.snapshot.sourceQuery?.kinds == query.kinds
-                && p.requests.first?.proposal.snapshot.sourceQuery?.statuses == query.statuses
+                && p.requests.first?.proposal.snapshot.sourceQuery?.ratings == query.ratings
+                && p.requests.first?.proposal.snapshot.sourceQuery?.resolutions == query.resolutions
             checks["view-only-query-fields-normalized"] = p.requests.first?.proposal.snapshot.sourceQuery?.preferredColumns == 5
                 && p.requests.first?.proposal.snapshot.sourceQuery?.scrollAnchor == nil
                 && p.requests.first?.proposal.snapshot.sourceQuery?.scrollOffset == nil
                 && p.requests.first?.proposal.snapshot.sourceQuery?.scrollAtTop == nil
+        }
+        let legacyPlaylist = UUID()
+        for page in [WallpaperLibraryPage.downloads, .playlist(legacyPlaylist)] {
+            let probe = RestorationProbe(); defer { probe.close() }
+            let source = WallpaperPlaybackSequence.Source.page(page)
+            let query = WallpaperLibraryQueryState(search: "saved", providers: [.steamWorkshop], kinds: [.web], sort: .name)
+            probe.save(source: source, ref: probe.web, query: query)
+            let key = WallpaperLibraryPlaybackRestoration.storageKey
+            var snapshotJSON = try JSONSerialization.jsonObject(with: probe.defaults.data(forKey: key)!) as! [String: Any]
+            var oldQuery = snapshotJSON["sourceQuery"] as! [String: Any]
+            oldQuery.removeValue(forKey: "ratings")
+            oldQuery.removeValue(forKey: "resolutions")
+            oldQuery["statuses"] = ["playable", "unavailable", "future-value"]
+            oldQuery["showsAdultContent"] = false
+            snapshotJSON["sourceQuery"] = oldQuery
+            probe.defaults.set(try JSONSerialization.data(withJSONObject: snapshotJSON), forKey: key)
+            var migrated = query
+            if page == .downloads { migrated.ratings = [.safe, .sensitive, .unknown] }
+            probe.snapshot = try .init(source: source, revision: 1,
+                entries: [.init(reference: probe.web, runtime: .web, isPlayable: true)], sourceQuery: migrated)
+            probe.start(); probe.ready(ids: [legacyPlaylist])
+            let request = probe.requests.first
+            checks["legacy-playback-source-restores-only-its-valid-facets-" + page.persistenceKey] = probe.requests.count == 1
+                && probe.snapshotQueries.first == .some(migrated) && request?.proposal.snapshot.source == source
+                && request?.proposal.snapshot.sourceQuery == migrated
+            probe.endpoints.last?.show(probe.manager)
+            let saved = try JSONSerialization.jsonObject(with: probe.defaults.data(forKey: key)!) as! [String: Any]
+            let newQuery = saved["sourceQuery"] as? [String: Any]
+            checks["successful-restored-playback-writes-the-canonical-query-" + page.persistenceKey] =
+                probe.stored()?.sourceQuery == migrated && newQuery?["statuses"] == nil && newQuery?["showsAdultContent"] == nil
         }
         do {
             let p=RestorationProbe();defer{p.close()}
@@ -341,7 +375,8 @@ private struct SavedPlayback: Codable {
         }
         do {
             let p = RestorationProbe(); defer { p.close() }
-            let query = WallpaperLibraryQueryState(providers: [.steamWorkshop, .pixiv], kinds: [.web, .scene], statuses: [.playable, .unavailable])
+            let query = WallpaperLibraryQueryState(providers: [.steamWorkshop, .pixiv], kinds: [.web, .scene],
+                ratings: [.safe, .unknown], resolutions: [.fhd, .portrait2k])
             p.save(source: .page(.downloads), ref: p.web, query: query)
             p.snapshot = try .init(source: .page(.downloads), revision: 1,
                 entries: [.init(reference: p.web, runtime: .web, isPlayable: true)], sourceQuery: query)

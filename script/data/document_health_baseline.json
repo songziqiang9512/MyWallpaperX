@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 35059
+      "bytes": 35148
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -42,7 +42,7 @@
     },
     "docs/development/immersive-ui-design.md": {
       "lines": 247,
-      "bytes": 33199
+      "bytes": 33099
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -65,16 +65,16 @@
       "bytes": 22460
     },
     "docs/development/main-window-playlists-redesign.md": {
-      "lines": 556,
-      "bytes": 103625
+      "lines": 559,
+      "bytes": 103172
     },
     "docs/development/pixiv-online-browser-design.md": {
       "lines": 166,
       "bytes": 23241
     },
     "docs/development/product-refinement-plan.md": {
-      "lines": 61,
-      "bytes": 14281
+      "lines": 65,
+      "bytes": 15731
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -89,8 +89,8 @@
       "bytes": 43570
     },
     "docs/development/ui-quality-audit.md": {
-      "lines": 178,
-      "bytes": 37435
+      "lines": 176,
+      "bytes": 36139
     },
     "docs/development/validation-simplification-plan.md": {
       "lines": 102,
@@ -394,15 +394,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/immersive-ui-design.md",
-      "before": "dc82c296fa06f08ccfe64b7facf57e674f7fe10ea1551ae46fad70906baa205f",
-      "after": "29dee8e41edd8cf1ddbd96efc02727d79057224d6d6f4515f423a3030a7f0efb",
-      "owner": "播放偏好和对应执行端",
-      "reason": "在原能力清单记录质量设置及其迁移入口。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#execution"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/immersive-ui-execution-plan.md",
       "before": "b89c7df2ade0e4b58c2176560beabd20c7576a5751f315aa5b342d4267e6bbb5",
       "after": "bb6adc2f0e1e5d95052bce759af6f90c02ec8c948d70f8fdb5363cb4ff7777f7",
@@ -445,15 +436,6 @@
       "owner": "屏保发布",
       "reason": "明确可变文件的当前取证与纯选项复用",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#video-inspector-source-recovery"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/main-window-playlists-redesign.md",
-      "before": "5faaabce0e3682e8b2e4106326450920a2d0a57dd771c3497c862ce45f9f51e3",
-      "after": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
-      "owner": "App/Shell immersive UI design",
-      "reason": "User-requested complete P0 visual specification, function map and execution/retirement plan plus reviewed generated proposals. Replace old visual authority; product UI implementation remains blocked until user approval.",
-      "decision": "docs/development/immersive-ui-execution-plan.md#entry"
     },
     {
       "section": "bodies",
@@ -727,24 +709,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/product-refinement-plan.md",
-      "before": "6275f80e059b03416d5ce60a14f6fc54179cc914fdf913718e99c3b6569c1c53",
-      "after": "648f42a8c30b3641f487aee16f2c8048b84ce8c8f287f5f40b87b4b44a66c1fc",
-      "owner": "AppKit 在线图库",
-      "reason": "同步主仓 95c9ef6be 的 Steam Workshop 与 Pixabay 范围选择文档。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "d418c23c7283c57baee6195ea1232a0f5e29afcf67120ac4c6ca57684d43be11",
-      "after": "a661701a8b5735db7753fb346c51a149a5b2a15f43747e3953e2c0cbada12fa5",
-      "owner": "Scene 点光体积",
-      "reason": "核对点光准备、实体见证、D32 和完成回执的源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
       "before": "92ca50edf5a183e9e5ac08a130194337b422bee375a54e1e85ad333399fb6056",
       "after": "e5cdbc4406e37c38112c4540c0deeea2d23ed55ee4fa83f30df18aff14c39687",
@@ -778,6 +742,33 @@
       "owner": "Scene 点光体积",
       "reason": "明确点光资源准备、遮挡重放及失败见证的唯一职责。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "a661701a8b5735db7753fb346c51a149a5b2a15f43747e3953e2c0cbada12fa5",
+      "after": "b340507d5521d1900fd00a2c76f90659be21c2f122aee5c0753b78df724a4c4b",
+      "owner": "AppKit 壁纸资料库",
+      "reason": "同步本地资料库筛选的源码入口，保画质运行导航。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/main-window-playlists-redesign.md",
+      "before": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
+      "after": "b01c27027695cf7ef1a3577b7611a42fd881c4b1dd1320e21ba37bf0bdc7ec00",
+      "owner": "AppKit 壁纸资料库",
+      "reason": "同步本地筛选分面和各页面偏好。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/product-refinement-plan.md",
+      "before": "648f42a8c30b3641f487aee16f2c8048b84ce8c8f287f5f40b87b4b44a66c1fc",
+      "after": "c8fb6bd7ec518b1a6292d91afb33cb796b91d3be5c2047cc92faf2489f0fc442",
+      "owner": "AppKit 壁纸资料库",
+      "reason": "同步资料库筛选查询的用户行为和回归入口。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     }
   ]
 }

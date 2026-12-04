@@ -36,7 +36,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     var directoryScrollAnchor: UUID? { state.directoryScrollAnchor }
     var directoryScrollOffset: Double? { state.directoryScrollOffset }
     var directoryScrollAtTop: Bool? { state.directoryScrollAtTop }
-    /// Type facets share the exact page/search/provider/status contract. The
+    /// Type counts honor the other facets and search. The
     /// active type is removed only for these counts; no source owner is read.
     var mediaKindCounts: [WallpaperMediaKind: Int] {
         guard let catalog, let relationships else { return [:] }
@@ -74,6 +74,18 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     private struct SavedQuery: Codable {
         let page: WallpaperLibraryPage
         let query: WallpaperLibraryQueryState
+
+        private enum CodingKeys: String, CodingKey { case page, query }
+
+        init(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState) {
+            self.page = page; self.query = query
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            page = try values.decode(WallpaperLibraryPage.self, forKey: .page)
+            query = try WallpaperLibraryQueryState(from: values.superDecoder(forKey: .query), migratingAdultFilter: page == .downloads)
+        }
     }
     private struct SavedState: Codable {
         let version = 4
@@ -449,8 +461,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             var session = sessions[requestedPage] ?? Session()
             let clearsSelection = entering || session.selection.isSelecting && (
                 query.search != session.query.search || query.providers != session.query.providers
-                || query.kinds != session.query.kinds || query.statuses != session.query.statuses
-                || query.showsAdultContent != session.query.showsAdultContent)
+                || query.kinds != session.query.kinds || query.ratings != session.query.ratings
+                || query.resolutions != session.query.resolutions)
             session.query = query
             if let catalog, let relationships {
                 result = try project(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)

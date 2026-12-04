@@ -10,7 +10,7 @@ import Foundation
                   size: Int64? = nil, date: Date? = nil, legacyUse: Date? = nil,
                   update: WallpaperContentTransferState = .idle, path: String? = nil,
                   author: String? = nil, summary: String? = nil, description: String? = nil,
-                  tags: [String] = [], rating: WallpaperContentRating? = nil,
+                  tags: [String] = [], rating: WallpaperContentRating? = nil, resolution: String? = nil,
                   acquisition: WallpaperContentTransferState = .idle,
                   availability: WallpaperPublishedAvailability = .available,
                   capabilities: WallpaperContentCapabilities = [.inspect, .play, .organize]) -> WallpaperContentItem {
@@ -18,7 +18,8 @@ import Foundation
                                  locator: WallpaperLocator(path: path, titleHint: title, mediaKind: kind), title: title, kind: kind,
                                  publishedAvailability: availability, capabilities: capabilities,
                                  metadata: WallpaperContentMetadata(author: author, summary: summary, descriptionText: description,
-                                    sourceTags: tags, contentRating: rating, fileSizeBytes: size, createdAt: date, lastUsedAt: legacyUse),
+                                    sourceTags: tags, contentRating: rating, fileSizeBytes: size,
+                                    resolutionText: resolution, createdAt: date, lastUsedAt: legacyUse),
                                  acquisition: acquisition, update: update, aliases: [])
         }
         let v = ref(.videoLibrary, "1"), image = ref(.staticImageLibrary, "1"), steam = ref(.steamWorkshop, "1")
@@ -54,17 +55,27 @@ import Foundation
                 item(adultWH, "NSFW", rating: .adult), item(adultPX, "R18", rating: .adult),
                 item(sensitive, "Sketchy", rating: .sensitive), item(safe, "Everyone", rating: .safe),
                 item(unknown, "Unknown", rating: .unknown), item(legacy, "Legacy without rating")])
-            let hidden = WallpaperLibraryQueryState(showsAdultContent: false)
+            let hidden = WallpaperLibraryQueryState(ratings: [.safe, .sensitive, .unknown])
             let result = try WallpaperLibraryQuery.project(page: .downloads, state: hidden, catalog: rated, relationships: relations)
-            checks["downloads-adult-filter-uses-one-cross-source-query-and-keeps-sensitive-unknown-and-legacy"] = Set(result.items.map(\.reference))
-                == Set([sensitive, safe, unknown, legacy]) && result.unfilteredCount == 4
-            checks["show-adult-restores-all-three-sources-without-changing-explicit-playback-or-favorites"] =
+            checks["downloads-rating-facet-keeps-explicit-and-missing-unknown-across-sources"] = Set(result.items.map(\.reference))
+                == Set([sensitive, safe, unknown, legacy]) && result.unfilteredCount == 7
+            checks["empty-rating-facet-restores-all-sources-without-changing-explicit-playback"] =
                 try WallpaperLibraryQuery.project(page: .downloads, state: .init(), catalog: rated, relationships: relations).items.count == 7
                 && WallpaperLibraryQuery.resolve([steam, adultWH, adultPX], catalog: rated, relationships: relations).allSatisfy { $0.capabilities.contains(.play) }
-                && WallpaperLibraryQuery.project(page: .favorites, state: hidden, catalog: rated, relationships: relations).items.contains { $0.reference == steam }
             let oneSource = try WallpaperLibraryQuery.project(page: .downloads,
-                state: .init(providers: [.pixiv], showsAdultContent: false), catalog: rated, relationships: relations)
-            checks["provider-filter-still-composes-with-the-shared-adult-filter"] = oneSource.items.map(\.reference) == [unknown]
+                state: .init(providers: [.pixiv], ratings: [.unknown]), catalog: rated, relationships: relations)
+            checks["provider-filter-composes-with-the-unknown-rating-facet"] = oneSource.items.map(\.reference) == [unknown]
+        }
+        do {
+            let dimensions: [(String?, WallpaperContentResolution)] = [
+                ("3840 x 2160", .uhd4k), ("2560X1440", .qhd), ("1920 × 1080", .fhd),
+                ("2160×3840", .portrait4k), (" 1440 x 2560 ", .portrait2k),
+                ("1920×1200", .other), ("1080×1920", .other),
+                (nil, .unknown), ("Dynamic resolution", .unknown), ("1920×0", .unknown),
+                ("1920xx1080", .unknown), ("1920×1080 pixels", .unknown)
+            ]
+            checks["resolution-facts-match-exact-orientations-and-distinguish-other-from-missing"] =
+                dimensions.allSatisfy { WallpaperContentResolution(metadataText: $0.0) == $0.1 }
         }
         func project(_ page: WallpaperLibraryPage, _ state: WallpaperLibraryQueryState = .init()) throws -> WallpaperLibraryPageResult {
             try WallpaperLibraryQuery.project(page: page, state: state, catalog: catalog, relationships: relations)
@@ -74,9 +85,9 @@ import Foundation
         do {
             let decoder = JSONDecoder(), encoder = JSONEncoder()
             let selected = WallpaperLibraryQueryState(search: "Café", providers: [.wallhaven, .steamWorkshop, .pixabay],
-                kinds: [.video, .scene, .image], statuses: [.transferring, .playable, .failed], sort: .name,
+                kinds: [.video, .scene, .image], ratings: [.unknown, .adult], resolutions: [.other, .fhd, .portrait2k], sort: .name,
                 ascending: false, preferredColumns: 4, scrollAnchor: steam,
-                scrollOffset: -15.5, scrollAtTop: false, showsAdultContent: false)
+                scrollOffset: -15.5, scrollAtTop: false)
             let encoded = try encoder.encode(selected)
             let object = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
             checks["new-filter-sets-round-trip-with-all-original-preferences"] = try decoder.decode(
@@ -84,24 +95,26 @@ import Foundation
             checks["new-filter-encoding-is-stably-sorted-and-retires-single-value-keys"] =
                 object["providers"] as? [String] == ["pixabay", "steamWorkshop", "wallhaven"]
                 && object["kinds"] as? [String] == ["image", "scene", "video"]
-                && object["statuses"] as? [String] == ["failed", "playable", "transferring"]
+                && object["ratings"] as? [String] == ["adult", "unknown"]
+                && object["resolutions"] as? [String] == ["1440 x 2560", "1920 x 1080", "other"]
                 && object["provider"] == nil && object["kind"] == nil && object["status"] == nil
-            let newEmpty = Data(#"{"search":"","providers":[],"kinds":[],"statuses":[],"provider":"pixabay","kind":"video","status":"failed","ascending":true}"#.utf8)
-            checks["explicit-new-empty-sets-take-precedence-over-retired-single-values"] = try decoder.decode(
-                WallpaperLibraryQueryState.self, from: newEmpty) == WallpaperLibraryQueryState()
-            let repeated = Data(#"{"search":"","providers":["pixabay","pixabay"],"kinds":["video","video"],"statuses":["failed","failed"],"ascending":true}"#.utf8)
+                && object["statuses"] == nil && object["showsAdultContent"] == nil
+            let legacy = Data(#"{"search":"","providers":[],"kinds":[],"statuses":{"obsolete":true},"provider":"pixabay","kind":"video","status":"failed","showsAdultContent":false,"ascending":true}"#.utf8)
+            checks["standalone-query-ignores-retired-fields-and-leaves-adult-migration-to-page-owner"] = try decoder.decode(
+                WallpaperLibraryQueryState.self, from: legacy) == WallpaperLibraryQueryState()
+            let repeated = Data(#"{"search":"","providers":["pixabay","pixabay"],"kinds":["video","video"],"ratings":["safe","safe"],"resolutions":["1920 x 1080","1920 x 1080"],"ascending":true}"#.utf8)
             checks["new-filter-arrays-decode-to-one-selection-per-value"] = try decoder.decode(
                 WallpaperLibraryQueryState.self, from: repeated)
-                == WallpaperLibraryQueryState(providers: [.pixabay], kinds: [.video], statuses: [.failed])
+                == WallpaperLibraryQueryState(providers: [.pixabay], kinds: [.video], ratings: [.safe], resolutions: [.fhd])
             for (name, json) in [
-                ("new-invalid", #"{"search":"","providers":[],"kinds":[],"statuses":["unknown"],"ascending":true}"#),
-                ("new-retired-all", #"{"search":"","providers":[],"kinds":[],"statuses":["all"],"ascending":true}"#)
+                ("rating", #"{"search":"","providers":[],"kinds":[],"ratings":["all"],"ascending":true}"#),
+                ("resolution", #"{"search":"","providers":[],"kinds":[],"resolutions":["1920x1080"],"ascending":true}"#)
             ] {
                 do {
                     _ = try decoder.decode(WallpaperLibraryQueryState.self, from: Data(json.utf8))
-                    checks["invalid-status-still-rejected-\(name)"] = false
+                    checks["invalid-current-facet-is-rejected-\(name)"] = false
                 } catch DecodingError.dataCorrupted {
-                    checks["invalid-status-still-rejected-\(name)"] = true
+                    checks["invalid-current-facet-is-rejected-\(name)"] = true
                 }
             }
         }
@@ -168,59 +181,69 @@ import Foundation
         checks["typeFilterIsMetadataNotSourceIdentity"] = try project(.downloads, state).items.map(\.reference) == [steam]
         state = WallpaperLibraryQueryState(providers: [.pixabay])
         checks["providerFilterKeepsOnlyTargetSource"] = try project(.downloads, state).items.map(\.reference) == [pixabay]
-        state = WallpaperLibraryQueryState(statuses: [.failed])
-        let failed = try project(.downloads, state)
-        checks["failedUpdateKeepsPublishedPlayableItem"] = failed.items.map(\.reference) == [steam] && failed.items[0].capabilities.contains(.play)
+        let failed = try WallpaperLibraryQuery.resolve([steam], catalog: catalog, relationships: relations).first
+        checks["failedUpdateKeepsPublishedPlayableItem"] = failed?.update.phase == .failed
+            && failed?.capabilities.contains(.play) == true
         do {
             let a = ref(.steamWorkshop, "filter-scene"), b = ref(.steamWorkshop, "filter-acquisition")
             let c = ref(.pixabay, "filter-image"), d = ref(.pixabay, "filter-failed")
             let e = ref(.wallhaven, "filter-update"), f = ref(.pixiv, "filter-unavailable")
-            let g = ref(.steamWorkshop, "filter-idle")
+            let g = ref(.steamWorkshop, "filter-idle"), h = ref(.pixabay, "filter-portrait")
             let mixed = WallpaperLibraryCatalog(downloads: [
-                item(a, "A", kind: .scene, update: .init(phase: .failed), capabilities: [.inspect]),
-                item(b, "B", acquisition: .init(phase: .queued), availability: .unavailable, capabilities: [.inspect]),
-                item(c, "C", kind: .image),
-                item(d, "D", acquisition: .init(phase: .failed), availability: .unavailable, capabilities: [.inspect]),
-                item(e, "E", update: .init(phase: .publishing)),
+                item(a, "A", kind: .scene, update: .init(phase: .failed), rating: .safe, resolution: "1920 x 1080"),
+                item(b, "B", rating: .sensitive, resolution: "1440×2560",
+                    acquisition: .init(phase: .queued), availability: .unavailable, capabilities: [.inspect]),
+                item(c, "C", kind: .image, rating: .sensitive, resolution: "1920×1080"),
+                item(d, "D", rating: .adult, resolution: "1440 x 2560",
+                    acquisition: .init(phase: .failed), availability: .unavailable, capabilities: [.inspect]),
+                item(e, "E", update: .init(phase: .publishing), rating: .safe, resolution: "1920 × 1080"),
                 item(f, "F", kind: .web, availability: .unavailable, capabilities: [.inspect]),
-                item(g, "G")])
+                item(g, "G", rating: .safe, resolution: "2560 x 1440"),
+                item(h, "H", rating: .safe, resolution: "1440 x 2560")])
             func filtered(_ selection: WallpaperLibraryQueryState) throws -> WallpaperLibraryPageResult {
                 try WallpaperLibraryQuery.project(page: .downloads, state: selection, catalog: mixed, relationships: relations)
             }
-            var selection = WallpaperLibraryQueryState(providers: [.steamWorkshop, .pixabay], kinds: [.scene, .video],
-                statuses: [.failed, .transferring], sort: .sourceOrder)
+            let facets = WallpaperLibraryQueryState(providers: [.steamWorkshop, .pixabay], kinds: [.scene, .video],
+                ratings: [.safe, .sensitive], resolutions: [.fhd, .portrait2k], sort: .sourceOrder)
+            var selection = facets
             let selected = try filtered(selection)
-            checks["three-filter-groups-use-or-within-and-between-without-changing-unfiltered-count"] =
-                selected.items.map(\.reference) == [a, b, d] && selected.unfilteredCount == 7
-            selection.statuses.remove(.failed)
-            checks["removing-one-selected-status-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [b]
-            selection.statuses.remove(.transferring)
-            checks["removing-final-status-restores-unrestricted-status-with-other-groups-intact"] =
-                try filtered(selection).items.map(\.reference) == [a, b, d, g]
-            selection.statuses = [.failed, .transferring]
+            checks["four-facets-use-or-within-and-between-and-keep-transfer-facts"] =
+                selected.items.map(\.reference) == [a, b, h] && selected.unfilteredCount == 8
+                && selected.items.first?.update.phase == .failed && selected.items[1].acquisition.phase == .queued
+            selection.ratings.remove(.safe)
+            checks["removing-one-selected-rating-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [b]
+            selection.ratings.remove(.sensitive)
+            checks["removing-final-rating-restores-all-ratings-with-other-facets-intact"] =
+                try filtered(selection).items.map(\.reference) == [a, b, d, h]
+            selection = facets
+            selection.resolutions.remove(.fhd)
+            checks["removing-landscape-resolution-keeps-portrait"] = try filtered(selection).items.map(\.reference) == [b, h]
+            selection.resolutions.remove(.portrait2k)
+            checks["removing-final-resolution-restores-all-dimensions-with-other-facets-intact"] =
+                try filtered(selection).items.map(\.reference) == [a, b, g, h]
+            selection = facets
             selection.kinds.remove(.scene)
-            checks["removing-one-selected-kind-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [b, d]
+            checks["removing-one-selected-kind-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [b, h]
             selection.kinds.remove(.video)
             checks["removing-final-kind-restores-unrestricted-kinds-with-other-groups-intact"] =
-                try filtered(selection).items.map(\.reference) == [a, b, d]
-            selection.kinds = [.scene, .video]
+                try filtered(selection).items.map(\.reference) == [a, b, c, h]
+            selection = facets
             selection.providers.remove(.steamWorkshop)
-            checks["removing-one-selected-provider-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [d]
+            checks["removing-one-selected-provider-keeps-the-other"] = try filtered(selection).items.map(\.reference) == [h]
             selection.providers.remove(.pixabay)
             checks["removing-final-provider-restores-unrestricted-providers-with-other-groups-intact"] =
-                try filtered(selection).items.map(\.reference) == [a, b, d, e]
-            selection.kinds.removeAll(); selection.statuses.removeAll()
+                try filtered(selection).items.map(\.reference) == [a, b, e, h]
+            selection.clearFacets()
             checks["clearing-all-filter-groups-restores-original-source-order-and-count"] =
-                try filtered(selection).items.map(\.reference) == [a, b, c, d, e, f, g]
-            let statusCases: [(Set<WallpaperLibraryStatusFilter>, [WallpaperReference])] = [
-                ([.playable], [c, e, g]), ([.unavailable], [b, d, f]),
-                ([.transferring], [b, e]), ([.failed], [a, d]),
-                ([.playable, .transferring], [b, c, e, g]), ([.unavailable, .failed], [a, b, d, f])]
-            for (statuses, expected) in statusCases {
-                let name = statuses.map(\.rawValue).sorted().joined(separator: "+")
-                checks["status-set-retains-original-facts-and-never-duplicates-overlap-\(name)"] = try filtered(
-                    .init(statuses: statuses, sort: .sourceOrder)).items.map(\.reference) == expected
-            }
+                try filtered(selection).items.map(\.reference) == [a, b, c, d, e, f, g, h] && !selection.hasFacets
+            let custom = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist],
+                members: [h, c, a, d, b, e, g, f].enumerated().map {
+                    .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: playlist.createdAt)
+                }, favorites: [], recent: [], aliases: [], locators: [])
+            let playlistResult = try WallpaperLibraryQuery.project(page: .playlist(playlist.id), state: facets,
+                catalog: mixed, relationships: custom)
+            checks["same-facets-on-a-custom-playlist-keep-manual-order-and-membership"] =
+                playlistResult.items.map(\.reference) == [h, a, b] && playlistResult.unfilteredCount == 8 && custom.members.count == 8
         }
         for ascending in [true, false] {
             state = WallpaperLibraryQueryState(sort: .fileSize, ascending: ascending)
@@ -350,9 +373,9 @@ import Foundation
         checks["download-readiness-includes-local-online-publications-and-respects-provider-filter"] = try WallpaperLibraryQuery.requiredProviders(
             page: .downloads, state: .init(), relationships: relations) == [.steamWorkshop, .pixabay, .wallhaven, .pixiv]
             && WallpaperLibraryQuery.requiredProviders(page: .downloads, state: .init(providers: [.pixiv]), relationships: relations) == [.pixiv]
-        checks["multi-provider-readiness-intersects-page-sources-and-ignores-media-and-status-visibility"] =
+        checks["multi-provider-readiness-intersects-page-sources-and-ignores-other-facets"] =
             try WallpaperLibraryQuery.requiredProviders(page: .downloads,
-                state: .init(providers: [.steamWorkshop, .pixabay, .videoLibrary], kinds: [.image], statuses: [.failed]),
+                state: .init(providers: [.steamWorkshop, .pixabay, .videoLibrary], kinds: [.image], ratings: [.adult], resolutions: [.portrait4k]),
                 relationships: relations) == [.steamWorkshop, .pixabay]
             && WallpaperLibraryQuery.requiredProviders(page: .images, state: .init(providers: [.pixabay]), relationships: relations).isEmpty
         checks["mixed-page-readiness-unions-canonical-members-then-intersects-selected-providers"] =
@@ -363,7 +386,8 @@ import Foundation
                 == [.steamWorkshop, .staticImageLibrary]
         for (name, state) in [("provider", WallpaperLibraryQueryState(providers: [.steamWorkshop])),
                               ("kind", WallpaperLibraryQueryState(kinds: [.video])),
-                              ("status", WallpaperLibraryQueryState(statuses: [.playable]))] {
+                              ("rating", WallpaperLibraryQueryState(ratings: [.safe])),
+                              ("resolution", WallpaperLibraryQueryState(resolutions: [.fhd]))] {
             do {
                 _ = try WallpaperLibraryQuery.directory(state: state, catalog: catalog, relationships: relations)
                 checks["directory-still-rejects-unsupported-filter-group-\(name)"] = false
@@ -568,7 +592,7 @@ import Foundation
             let cases: [(String, [WallpaperLibraryPage], WallpaperLibraryQueryState)] = [
                 ("default", [.videos, .images, .downloads], .init()),
                 ("filtered", [.videos, .images, .downloads], .init(search: "batch", providers: [.videoLibrary, .steamWorkshop],
-                    kinds: [.video], statuses: [.playable], sort: .name, ascending: false)),
+                    kinds: [.video], ratings: [.unknown], resolutions: [.unknown], sort: .name, ascending: false)),
                 ("mixed-repeat", [.workshop, .downloads, .playlists, .videos, .images, .downloads, .pixiv], .init())]
             for (name, pages, state) in cases {
                 let single = try pages.flatMap { try WallpaperLibraryQuery.project(page: $0, state: state,
@@ -700,7 +724,8 @@ import Foundation
             let pages: [(String, WallpaperLibraryPage)] = [("playlist", .playlist(id)), ("favorites", .favorites), ("recent", .recent)]
             let empty = WallpaperLibraryCatalog()
             var warm = empty
-            warm.videos = [item(local, "Warm local"), item(warmBacking, "Warm backing")]
+            warm.videos = [item(local, "Warm local", resolution: "1920x1080"),
+                item(warmBacking, "Warm backing", resolution: "1280x720")]
             var loadedVideo = warm; loadedVideo.loadedProviders = [.steamWorkshop]
             var loadedBoth = loadedVideo; loadedBoth.loadedProviders.insert(.staticImageLibrary)
             let stages: [(String, WallpaperLibraryCatalog, [WallpaperReference])] = [
@@ -727,13 +752,16 @@ import Foundation
                 relationships: pendingRelations, omitsPendingMembers: true).items
             checks["unloaded-canonical-provider-does-not-hide-a-real-backing-owner"] = warmItems.last?.reference == canonical
                 && warmItems.last?.providerReference == warmBacking && warm.loadedProviders.isEmpty
-            checks["pending-members-do-not-become-unavailable-filter-matches"] = try WallpaperLibraryQuery.project(page: .playlist(id),
-                state: .init(statuses: [.unavailable]), catalog: warm, relationships: pendingRelations, omitsPendingMembers: true).items.isEmpty
+            checks["pending-members-do-not-become-unknown-resolution-filter-matches"] = try WallpaperLibraryQuery.project(page: .playlist(id),
+                state: .init(resolutions: [.unknown]), catalog: warm, relationships: pendingRelations, omitsPendingMembers: true).items.isEmpty
             var unavailableRow = warm
             unavailableRow.videos[0] = item(local, "Known unavailable", availability: .unavailable, capabilities: [.inspect])
-            checks["actual-unavailable-row-remains-visible-before-provider-completion"] = try WallpaperLibraryQuery.project(page: .playlist(id),
-                state: .init(statuses: [.unavailable]), catalog: unavailableRow, relationships: pendingRelations,
+            checks["actual-unavailable-row-with-missing-size-remains-visible-before-provider-completion"] = try WallpaperLibraryQuery.project(page: .playlist(id),
+                state: .init(resolutions: [.unknown]), catalog: unavailableRow, relationships: pendingRelations,
                 omitsPendingMembers: true).items.map(\.reference) == [local]
+            checks["other-resolution-includes-a-known-unlisted-size-and-excludes-missing"] = try WallpaperLibraryQuery.project(page: .playlist(id),
+                state: .init(resolutions: [.other]), catalog: unavailableRow, relationships: pendingRelations,
+                omitsPendingMembers: true).items.map(\.reference) == [canonical]
             checks["readiness-still-includes-pending-canonical-provider-dependencies"] = try WallpaperLibraryQuery.requiredProviders(
                 page: .playlist(id), state: .init(), relationships: pendingRelations) == [.videoLibrary, .steamWorkshop, .staticImageLibrary]
             let recentSubset = WallpaperLibraryCatalog(videos: [item(ref(.videoLibrary, "0"), "Older outside cap"), item(ref(.videoLibrary, "51"), "Newest")])

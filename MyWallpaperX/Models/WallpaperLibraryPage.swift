@@ -75,16 +75,12 @@ nonisolated enum WallpaperLibrarySort: String, Codable, Sendable {
     case sourceOrder, name, fileSize, createdAt, modifiedAt, lastUsed, addedAt, favoritedAt
 }
 
-nonisolated enum WallpaperLibraryStatusFilter: String, Codable, Sendable {
-    case playable, unavailable, transferring, failed
-}
-
 nonisolated struct WallpaperLibraryQueryState: Codable, Equatable, Sendable {
     var search = ""
     var providers: Set<WallpaperProvider> = []
     var kinds: Set<WallpaperMediaKind> = []
-    var statuses: Set<WallpaperLibraryStatusFilter> = []
-    var showsAdultContent = true
+    var ratings: Set<WallpaperContentRating> = []
+    var resolutions: Set<WallpaperContentResolution> = []
     /// nil selects the page's default. Recent always retains success order.
     var sort: WallpaperLibrarySort? = nil
     var ascending = true
@@ -94,30 +90,42 @@ nonisolated struct WallpaperLibraryQueryState: Codable, Equatable, Sendable {
     var scrollOffset: Double? = nil
     var scrollAtTop: Bool? = nil
 
+    var hasFacets: Bool { !providers.isEmpty || !kinds.isEmpty || !ratings.isEmpty || !resolutions.isEmpty }
+
+    mutating func clearFacets() {
+        providers = []; kinds = []; ratings = []; resolutions = []
+    }
+
     init(search: String = "", providers: Set<WallpaperProvider> = [], kinds: Set<WallpaperMediaKind> = [],
-         statuses: Set<WallpaperLibraryStatusFilter> = [], sort: WallpaperLibrarySort? = nil,
+         ratings: Set<WallpaperContentRating> = [], resolutions: Set<WallpaperContentResolution> = [],
+         sort: WallpaperLibrarySort? = nil,
          ascending: Bool = true,
          preferredColumns: Int = 5, scrollAnchor: WallpaperReference? = nil,
-         scrollOffset: Double? = nil, scrollAtTop: Bool? = nil, showsAdultContent: Bool = true) {
-        self.search = search; self.providers = providers; self.kinds = kinds; self.statuses = statuses
+         scrollOffset: Double? = nil, scrollAtTop: Bool? = nil) {
+        self.search = search; self.providers = providers; self.kinds = kinds
+        self.ratings = ratings; self.resolutions = resolutions
         self.sort = sort; self.ascending = ascending
         self.preferredColumns = preferredColumns; self.scrollAnchor = scrollAnchor
         self.scrollOffset = scrollOffset; self.scrollAtTop = scrollAtTop
-        self.showsAdultContent = showsAdultContent
     }
 
     private enum CodingKeys: String, CodingKey {
-        case search, providers, kinds, statuses, showsAdultContent, sort, ascending
+        case search, providers, kinds, ratings, resolutions, showsAdultContent, sort, ascending
         case preferredColumns, scrollAnchor, scrollOffset, scrollAtTop
     }
 
-    init(from decoder: Decoder) throws {
+    init(from decoder: Decoder) throws { try self.init(from: decoder, migratingAdultFilter: false) }
+
+    init(from decoder: Decoder, migratingAdultFilter: Bool) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         search = try values.decode(String.self, forKey: .search)
         providers = try values.decode(Set<WallpaperProvider>.self, forKey: .providers)
         kinds = try values.decode(Set<WallpaperMediaKind>.self, forKey: .kinds)
-        statuses = try values.decode(Set<WallpaperLibraryStatusFilter>.self, forKey: .statuses)
-        showsAdultContent = try values.decodeIfPresent(Bool.self, forKey: .showsAdultContent) ?? true
+        let savedRatings = try values.decodeIfPresent(Set<WallpaperContentRating>.self, forKey: .ratings)
+        let hidesAdult = migratingAdultFilter && savedRatings == nil
+            ? try values.decodeIfPresent(Bool.self, forKey: .showsAdultContent) == false : false
+        ratings = savedRatings ?? (hidesAdult ? [.safe, .sensitive, .unknown] : [])
+        resolutions = try values.decodeIfPresent(Set<WallpaperContentResolution>.self, forKey: .resolutions) ?? []
         sort = try values.decodeIfPresent(WallpaperLibrarySort.self, forKey: .sort)
         ascending = try values.decode(Bool.self, forKey: .ascending)
         preferredColumns = try values.decodeIfPresent(Int.self, forKey: .preferredColumns) ?? 5
@@ -134,8 +142,8 @@ nonisolated struct WallpaperLibraryQueryState: Codable, Equatable, Sendable {
         try values.encode(search, forKey: .search)
         try values.encode(providers.sorted { $0.rawValue < $1.rawValue }, forKey: .providers)
         try values.encode(kinds.sorted { $0.rawValue < $1.rawValue }, forKey: .kinds)
-        try values.encode(statuses.sorted { $0.rawValue < $1.rawValue }, forKey: .statuses)
-        try values.encode(showsAdultContent, forKey: .showsAdultContent)
+        try values.encode(ratings.sorted { $0.rawValue < $1.rawValue }, forKey: .ratings)
+        try values.encode(resolutions.sorted { $0.rawValue < $1.rawValue }, forKey: .resolutions)
         try values.encodeIfPresent(sort, forKey: .sort)
         try values.encode(ascending, forKey: .ascending)
         try values.encode(preferredColumns, forKey: .preferredColumns)

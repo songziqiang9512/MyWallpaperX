@@ -51,7 +51,8 @@ extension PersonalSettingsImportHarness {
         try WallpaperIndexStore.shared.saveWallpapers(manager.wallpapers)
         refresh()
         let videoQuery = WallpaperLibraryQueryState(search: "Original", providers: [.videoLibrary, .steamWorkshop], kinds: [.video, .scene],
-            statuses: [.playable, .unavailable], sort: .fileSize, ascending: false, preferredColumns: 3, scrollAnchor: ref("A"), scrollOffset: -12.5, scrollAtTop: false)
+            ratings: [.safe, .unknown], resolutions: [.fhd, .other], sort: .fileSize, ascending: false,
+            preferredColumns: 3, scrollAnchor: ref("A"), scrollOffset: -12.5, scrollAtTop: false)
         presentation.setQueryState(videoQuery)
         presentation.switchPage(.images)
         presentation.setQueryState(.init(search: "private image filter", preferredColumns: 6, scrollAnchor: ref("image-view"), scrollOffset: 18, scrollAtTop: true))
@@ -76,7 +77,8 @@ extension PersonalSettingsImportHarness {
             && json["playbackSource"] == nil && prefsJSON["search"] == nil && prefsJSON["zoomOffset"] == nil
             && prefsJSON["preferredColumns"] == nil && prefsJSON["scrollAnchor"] == nil && prefsJSON["scrollOffset"] == nil
             && prefsJSON["scrollAtTop"] == nil && prefsJSON["page"] == nil
-            && prefsJSON["providers"] == nil && prefsJSON["kinds"] == nil && prefsJSON["statuses"] == nil
+            && prefsJSON["providers"] == nil && prefsJSON["kinds"] == nil
+            && prefsJSON["ratings"] == nil && prefsJSON["resolutions"] == nil && prefsJSON["statuses"] == nil
 
         var settings = WallpaperSettings.defaults
         settings.volume = 37
@@ -103,9 +105,9 @@ extension PersonalSettingsImportHarness {
                 && presentation.videoSortPreference() == preference && presentation.page == .images && presentation.queryState == imageQuery
         }
         presentation.switchPage(.videos)
-        checks["SortPatchPreservesVideoSearchProviderKindDensityAndScroll"] = presentation.queryState.search == videoQuery.search
+        checks["SortPatchPreservesVideoSearchFacetsDensityAndScroll"] = presentation.queryState.search == videoQuery.search
             && presentation.queryState.providers == videoQuery.providers && presentation.queryState.kinds == videoQuery.kinds
-            && presentation.queryState.statuses == videoQuery.statuses
+            && presentation.queryState.ratings == videoQuery.ratings && presentation.queryState.resolutions == videoQuery.resolutions
             && presentation.queryState.preferredColumns == videoQuery.preferredColumns && presentation.queryState.scrollAnchor == videoQuery.scrollAnchor
             && presentation.queryState.scrollOffset == videoQuery.scrollOffset && presentation.queryState.scrollAtTop == videoQuery.scrollAtTop
         checks["SortOnlyImportDoesNotStopPlayback"] = playbackBarriers == barriersBeforeSort
