@@ -97,7 +97,7 @@ extension SceneRenderDescriptor {
     }
 }
 
-private extension SceneRenderDescriptor.Layer {
+extension SceneRenderDescriptor.Layer {
     func hasTransformWriter(_ host: SceneDocument.SceneObjectTimeline.Host) -> Bool {
         let script: Bool
         switch host {

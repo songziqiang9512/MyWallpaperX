@@ -181,12 +181,13 @@ final class ScenePreparedFirstSurfaceRuntime {
 extension ScenePreparedBaseImageResources {
     static func automaticParticleColorUses(
         _ assets: SceneParticleAssetGraph, descriptor: SceneRenderDescriptor,
-        potentiallyVisible: Set<Int>, preserving: Set<Int>
-    ) -> [SceneResourceView.FileInput: [Int: Double]] {
-        let widths = assets.automaticColorWorldWidths(in: descriptor, preserving: preserving)
+        potentiallyVisible: Set<Int>, preserving: Set<Int>, changingTransforms: Set<Int>
+    ) -> [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] {
+        let projections = assets.automaticColorProjections(in: descriptor, preserving: preserving,
+            changingTransforms: changingTransforms)
         let visible = SceneLayerVisibility.visibleLayerIDs(in: descriptor).union(potentiallyVisible)
         let children = Set(assets.assetsByPath.values.flatMap(\.childPaths))
-        var uses: [SceneResourceView.FileInput: [Int: Double]] = [:]
+        var uses: [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] = [:]
         var exact: Set<SceneResourceView.FileInput> = []
         for asset in assets.assetsByPath.values {
             if children.contains(asset.relativePath), case let .file(input)? = asset.textureSource { exact.insert(input) }
@@ -195,8 +196,8 @@ extension ScenePreparedBaseImageResources {
         for layer in descriptor.layers where visible.contains(layer.id) {
             guard let path = layer.particlePath.map(SceneParticleAssetGraphLoader.normalizedPath),
                   case let .file(input)? = assets.assetsByPath[path]?.textureSource else { continue }
-            if let width = widths[layer.id] {
-                uses[input, default: [:]][layer.id] = width
+            if let projection = projections[layer.id] {
+                uses[input, default: [:]][layer.id] = projection
             } else {
                 exact.insert(input)
             }

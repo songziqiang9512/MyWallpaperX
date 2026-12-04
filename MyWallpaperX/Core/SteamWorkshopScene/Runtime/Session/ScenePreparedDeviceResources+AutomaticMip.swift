@@ -18,7 +18,7 @@ extension ScenePreparedBaseImageResources {
         var preservedLayerIDs: Set<Int>
         let exactSources: Set<SceneTextureLoader.SourceKey>
         var animatedTransformIDs: Set<Int> = []
-        var particleColorUses: [SceneResourceView.FileInput: [Int: Double]] = [:]
+        var particleColorUses: [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] = [:]
     }
 
     struct AutomaticMipGroupPlacement {
@@ -76,22 +76,25 @@ extension ScenePreparedBaseImageResources {
 
     struct AutomaticParticleColorSource {
         let input: SceneResourceView.FileInput
-        var widths: [Int: Double]
+        var projections: [Int: SceneParticleColorProjection]
     }
 
     static func resolveAutomaticParticleColors(
-        _ uses: [SceneResourceView.FileInput: [Int: Double]], loader: SceneTextureLoader,
+        _ uses: [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]], loader: SceneTextureLoader,
         cancellationCheck: () throws -> Void
     ) throws -> [SceneTextureLoader.SourceKey: AutomaticParticleColorSource] {
         var sources: [SceneTextureLoader.SourceKey: AutomaticParticleColorSource] = [:]
-        for (input, widths) in uses {
+        for (input, projections) in uses {
             try cancellationCheck()
             guard let source = try? loader.sourceKey(for: input) else { continue }
             if let current = sources[source] {
-                if widths.isEmpty { sources[source]?.widths.removeAll() }
-                else if !current.widths.isEmpty { sources[source]?.widths.merge(widths, uniquingKeysWith: max) }
+                if projections.isEmpty {
+                    sources[source]?.projections.removeAll()
+                } else if !current.projections.isEmpty {
+                    sources[source]?.projections.merge(projections) { first, _ in first }
+                }
             } else {
-                sources[source] = .init(input: input, widths: widths)
+                sources[source] = .init(input: input, projections: projections)
             }
         }
         return sources
@@ -102,17 +105,19 @@ extension ScenePreparedBaseImageResources {
         preserving: Set<SceneTextureLoader.SourceKey>, cancellationCheck: @escaping () throws -> Void
     ) throws {
         let nativeBC = device.supportsBCTextureCompression
-        for (source, request) in sources where !request.widths.isEmpty && !preserving.contains(source) {
+        for (source, request) in sources where !request.projections.isEmpty && !preserving.contains(source) {
             try cancellationCheck()
             defer { textureLoader.evictDecodedCaches() }
             guard let prepared = try? textureLoader.prepareTexSource(from: request.input,
                       capturedSource: source, colorMipPreparation: .init(nativeBC: nativeBC),
                       checkCancellation: cancellationCheck),
                   let original = Self.automaticParticleOriginalSize(prepared),
-                  let maxWidth = request.widths.values.max() else { continue }
-            let extent = SIMD2(maxWidth, maxWidth * Double(original.height / original.width))
+                  let maxWidth = request.projections.values.lazy.map(\.width).max() else { continue }
+            let aspect = Float(original.width / original.height)
+            let heightRatio = SceneParticleGPUInstance.validAspect(aspect) ? Double(original.height / original.width) : 1
+            let extent = SIMD2(maxWidth, maxWidth * heightRatio)
             let use = SceneAutomaticTextureProjection.Source(worldExtent: extent,
-                layerIDs: request.widths.keys.sorted())
+                layerIDs: request.projections.keys.sorted())
             guard let minimum = use.minimumExtent(for: cover),
                   case let .loaded(candidate)? = try? textureLoader.loadCandidate(from: prepared,
                     purpose: .straightAlbedo, device: device, mipSelection: .minimumExtent(minimum),
@@ -124,6 +129,11 @@ extension ScenePreparedBaseImageResources {
             if candidate.authoredBaseMip > 0 {
                 automaticMipTails[source] = .init(use: use, input: request.input,
                     promotionThreshold: use.maximumCoverScale(forMappedSize: candidate.mappedSize), isParticle: true)
+                for projection in request.projections.values {
+                    for ancestor in projection.ancestors {
+                        automaticMipSourcesByAncestor[ancestor, default: []].insert(source)
+                    }
+                }
             }
         }
     }

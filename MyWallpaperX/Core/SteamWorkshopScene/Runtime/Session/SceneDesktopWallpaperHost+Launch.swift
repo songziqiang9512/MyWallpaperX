@@ -720,7 +720,8 @@ extension SceneDesktopWallpaperHost {
                 exactSources: materialAssetCatalog.preparedSourceIdentities) else { return nil }
             constraints.particleColorUses = ScenePreparedBaseImageResources.automaticParticleColorUses(
                 preparedParticleAssets, descriptor: runtimeInput.renderDescriptor,
-                potentiallyVisible: preparedParticleVisibilityLayerIDs, preserving: constraints.preservedLayerIDs)
+                potentiallyVisible: preparedParticleVisibilityLayerIDs, preserving: constraints.preservedLayerIDs,
+                changingTransforms: constraints.animatedTransformIDs)
             return constraints
         }
         let assetLaunchStates = materialAssetCatalog.launchStates

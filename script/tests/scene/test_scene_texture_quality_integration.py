@@ -121,14 +121,24 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         entries = {}
         color = (230, 28, 22)
         sizes = ((2560, 512), (1280, 256))
-        objects = [{"id": 20, "image": "models/util/composelayer.json", "copybackground": False,
-                    "origin": "128 50 0", "size": "48 48"}]
+        objects = [
+            {"id": 20, "image": "models/util/composelayer.json", "copybackground": False,
+             "origin": "128 50 0", "size": "48 48"},
+            {"id": 40, "name": "Renamed local rig", "origin": "50 45 0",
+             "scale": "28 -1 0.9", "angles": "0 0 31"},
+            {"id": 41, "name": "Renamed world rig", "origin": "205 45 0",
+             "scale": "28 -1 0.9", "angles": "0 0 -31"},
+            {"id": 42, "name": "Aspect rig", "origin": "205 120 0"},
+        ]
         entries["models/util/composelayer.json"] = json.dumps({"width": 48, "height": 48}).encode()
         for index, name, origin, levels, parent in (
             (10, "paint", "128 128 0", sizes, None),
             (11, "renamed-paint", "128 200 0", sizes, None),
             (12, "renamed-paint", "175 150 0", sizes, None),
             (13, "large-instance", "180 172 0", sizes, None),
+            (14, "local-rig-color", "0 0 0", sizes, 40),
+            (15, "world-rig-color", "0 0 0", sizes, 41),
+            (17, "extreme-aspect", "0 0 0", ((2048, 16), (1024, 8)), 42),
             (21, "paint", "0 0 0", sizes, 20),
             (30, "single", "180 200 0", sizes[:1], None),
         ):
@@ -141,7 +151,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                 material_data["passes"][0]["shader"] = "genericparticle"
                 entries[texture_material] = json.dumps(material_data).encode()
             entries[path] = json.dumps({
-                "material": texture_material, "maxcount": 1, "starttime": .1,
+                "material": texture_material, "maxcount": 1, "starttime": .1, "flags": int(index == 15),
                 "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1,
                              "distancemin": 0, "distancemax": 0}],
                 "initializer": [{"name": "lifetimerandom", "min": 30, "max": 30},
@@ -172,7 +182,8 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                          if row["kind"] == "particle" and row["outcome"] == "draw-encoded" and row["slot"] == 0}
                 self.assertEqual({layer: source["width"] for layer, source in draws.items()},
                                  {10: root_width, 11: independent_width, 12: independent_width,
-                                  13: 1280 if mode == "performance" else 2560, 21: 2560, 30: 2560})
+                                  13: 1280 if mode == "performance" else 2560, 14: 2560,
+                                  15: 1280 if mode == "auto" else 2560, 17: 2048, 21: 2560, 30: 2560})
                 self.assertEqual(draws[11]["textureToken"], draws[12]["textureToken"])
                 self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(all(source["uv"] == [1, 1] for source in draws.values()))
@@ -199,31 +210,37 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             "operator": [{"name": "sizechange", "startvalue": 1, "endvalue": 1}],
         }).encode()
         peer = image_model(entries, "keeper", (22, 180, 60), sizes=((64, 64),))
-        for action, last_width in (
-            ("sprite.instance.size=3;sprite.emitParticles(1);", 1024),
-            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", None),
+        for action, parented, startup, last_width in (
+            ("sprite.instance.size=3;sprite.emitParticles(1);", False, False, 1024),
+            ("thisScene.getLayer('Rig').scale=new Vec3(3,2,1);sprite.emitParticles(1);", True, False, 1024),
+            ("thisScene.getLayer('Rig').angles=new Vec3(0,0,17);", True, True, 1024),
+            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", False, False, None),
         ):
             with self.subTest(action=action):
-                origin = {"value": "20 20 0", "script": (
+                sprite = {"id": 10, "name": "Sprite", "particle": "particles/root.json", "origin": "128 128 0"}
+                ancestry = [{"id": 12, "name": "Rig", "origin": "128 128 0"}] if parented else []
+                if parented:
+                    sprite.update(parent=12, origin="0 0 0")
+                script = (f"export function init(v){{{action}return v;}}" if startup else
                     "let done=false;export function update(v){if(!done&&engine.runtime>=2){done=true;"
-                    "let sprite=thisScene.getLayer('Sprite');" + action + "}return v;}")}
+                    "let sprite=thisScene.getLayer('Sprite');" + action + "}return v;}")
+                origin = {"value": "20 20 0", "script": script}
                 entries["scene.json"] = json.dumps({
                     "version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
-                    "objects": [{"id": 10, "name": "Sprite", "particle": "particles/root.json", "origin": "128 128 0"},
-                                {"id": 11, "image": peer, "origin": origin, "size": "8 8"}],
+                    "objects": [*ancestry, sprite, {"id": 11, "image": peer, "origin": origin, "size": "8 8"}],
                 }).encode()
                 rows, picture, log = self.run_sample(project, entries, mode="auto")
                 self.assertNotIn("failure=exception", log)
                 particles = [row for row in rows if row["kind"] == "particle" and row.get("layerID") == 10
                              and row.get("slot") == 0 and row["outcome"] == "draw-encoded"]
                 widths = [row["source"]["width"] for row in particles]
-                self.assertEqual(widths[0], 512)
+                self.assertEqual(widths[0], 1024 if startup else 512)
                 self.assertIn("phase=automatic-script-mip requested=1", log)
                 with Image.open(picture) as image:
                     pixel = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
                 if last_width:
                     self.assertEqual(widths[-1], last_width)
-                    self.assertEqual(int(particles[-1]["details"]["instanceCount"]), 2)
+                    self.assertEqual(int(particles[-1]["details"]["instanceCount"]), 1 if startup else 2)
                     self.assertGreater(pixel[0] - pixel[1], 120, pixel)
                 else:
                     self.assertEqual(set(widths), {512})

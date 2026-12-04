@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37436
+      "bytes": 37424
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47307
+      "bytes": 47338
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 278673
+      "bytes": 280201
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 270477
+      "bytes": 271679
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84765
+      "bytes": 84873
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -162,7 +162,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
-      "bytes": 90660
+      "bytes": 90714
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
@@ -727,24 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "1d53bdd8c220ef5b84236ed9011003b6779913f729817f01969771be835858be",
-      "after": "75b3cea837aee4c149317fd130c3bd5b240bb51738a63bdf881af2819c81aafb",
-      "owner": "scene-runtime",
-      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "f77f3b3c7774609630d98c018abb43e05002fb9ed0381ebc909c120b5fd2499a",
-      "after": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
-      "owner": "scene-runtime",
-      "reason": "同步冻结帧与终端更新的职责、类型输入及恢复边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
       "before": "c4d1ce5b9622546f7f9e28fa5e7aebe4f9e5e797006fc78a16673ef60bc2df9b",
       "after": "790e4f7d247d9d0f655027a2553ed6e5fc237525456f4fdf28220fb8533ab159",
@@ -763,39 +745,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "89de2fe9c992cb49376a73b11acda0d6ae043022929ac30b99e12498b073cac4",
-      "after": "16fcfb51dd79af8d72f0adf8725c2f2d894f2a31657437323a9545ab26b7b7c8",
-      "owner": "web-playback",
-      "reason": "连接作者画质的现役宿主与本地资源交付。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1fd41e00c766b1f73ffb2320d7dc7886a3c08c46bd2350fd9a9ad092b6de2a6e",
-      "after": "3de8849c40b530e806b05d343b71c7b31dd4bfd04a68f1c947e63e3b919894a7",
-      "owner": "web-playback",
-      "reason": "记录完整资源阈值、旧行为和实测门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "fe38f32818445d45b46bda0f157a50f2c93d0f684f87eb27eb6e62a44df78b04",
-      "after": "f44c86de5071ac233a61038ac56acfbbee3ed3a7efd26920b865da99b7a6d571",
-      "owner": "web-playback",
-      "reason": "记录两部独立原作的画面及传输期内存。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
       "after": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
       "owner": "web-playback",
       "reason": "同步完整静态资源、范围与授权的现役发送边界。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "16fcfb51dd79af8d72f0adf8725c2f2d894f2a31657437323a9545ab26b7b7c8",
+      "after": "63b45b06cfaf401a5f7aa9c21b91969a02e7d8aca8bfdb6cfb9b62259f9377f2",
+      "owner": "scene-runtime",
+      "reason": "纳入静态父链和真实着色纵横比的 Auto 执行与精确用途。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "3de8849c40b530e806b05d343b71c7b31dd4bfd04a68f1c947e63e3b919894a7",
+      "after": "b5ca665819c01675fd79eca4eb2f4f7ea5f935ebdbba6c94643eab3222764f6a",
+      "owner": "scene-runtime",
+      "reason": "记录两种粒子空间、父链尺寸上界及热写验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "f44c86de5071ac233a61038ac56acfbbee3ed3a7efd26920b865da99b7a6d571",
+      "after": "0f536ff0c3873d9746afcd9a5808dc0cda5e6817e4c4ca852a758c716cc70c1a",
+      "owner": "scene-runtime",
+      "reason": "记录两部独立作者终图、实际 Metal 分配、同窗升档与最近门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
+      "after": "40ada7267585906571d0989d3a74b98f6b4bcc1958368a0a5eb42e5c92bf11b6",
+      "owner": "scene-runtime",
+      "reason": "同步父链一次准备、祖先变更提交和实际纹理发布。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "75b3cea837aee4c149317fd130c3bd5b240bb51738a63bdf881af2819c81aafb",
+      "after": "e43ce10faf30722b201840ef12e7a9c3685a6a11d7e5a094313cabab6b37ff2c",
+      "owner": "scene-runtime",
+      "reason": "同步有限尺寸算子与真实父链尺寸语义。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
     }
   ]
 }

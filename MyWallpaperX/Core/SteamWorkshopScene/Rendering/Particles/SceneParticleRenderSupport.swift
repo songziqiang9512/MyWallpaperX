@@ -460,7 +460,7 @@ nonisolated struct SceneParticleGPUInstance: Sendable {
         )
     }
 
-    private static func validAspect(_ value: Float) -> Bool {
+    static func validAspect(_ value: Float) -> Bool {
         value.isFinite && value >= 1.0 / 64.0 && value <= 64
     }
 }

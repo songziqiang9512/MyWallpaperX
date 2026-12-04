@@ -417,7 +417,7 @@ final class SceneParticleRuntime {
                 path: path,
                 hasChildSystems: retainedChildRuntime != nil,
                 colorMipSelection: layer.parentID == nil ? colorMipSelection : nil,
-                automaticColor: layer.parentID == nil ? automaticColors[layer.id] : nil,
+                automaticColor: automaticColors[layer.id],
                 layerImageMap: layerImageMap,
                 worldSpaceFrame: worldSpaceFrame,
                 rootWorldTranslation: translation?.plan,

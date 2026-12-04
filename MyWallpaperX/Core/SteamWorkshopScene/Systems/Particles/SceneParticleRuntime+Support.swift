@@ -1,24 +1,26 @@
 import Foundation
 import simd
 
+nonisolated struct SceneParticleColorProjection {
+    let width: Double
+    let ancestors: Set<Int>
+}
+
 extension SceneParticleAssetGraph {
-    nonisolated func automaticColorWorldWidths(
-        in descriptor: SceneRenderDescriptor, preserving layerIDs: Set<Int>
-    ) -> [Int: Double] {
+    nonisolated func automaticColorProjections(
+        in descriptor: SceneRenderDescriptor, preserving layerIDs: Set<Int>,
+        changingTransforms: Set<Int>
+    ) -> [Int: SceneParticleColorProjection] {
         let camera = descriptor.camera
         guard camera.authoredOrthographicProjectionActive == true,
               let width = camera.orthoWidth, let height = camera.orthoHeight,
               width.isFinite, height.isFinite, width > 0, height > 0 else { return [:] }
-        return descriptor.layers.reduce(into: [:]) { widths, layer in
+        let byID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        return descriptor.layers.reduce(into: [:]) { projections, layer in
             guard layer.contentKind == "particle", !layerIDs.contains(layer.id),
-                  layer.parentID == nil, layer.childLayerIDs.isEmpty,
-                  layer.attachmentName == nil, layer.parentAttachmentBindFrame == nil,
-                  layer.usesPerspective != true, layer.utilityLayer == nil,
+                  layer.childLayerIDs.isEmpty, layer.utilityLayer == nil,
                   layer.effects.isEmpty, layer.effectFiles.isEmpty,
                   layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
-                  layer.scaleHasScript != true, layer.anglesHasScript != true,
-                  !layer.timelines.contains(where: { $0.host == .scale || $0.host == .angles }),
-                  !layer.timelineDiagnostics.contains(where: { $0.hasPrefix("scale:") || $0.hasPrefix("angles:") }),
                   !layer.particleTimelines.contains(where: { $0.field == .size }),
                   layer.particleTimelineDiagnostics.isEmpty,
                   let path = layer.particlePath,
@@ -33,13 +35,28 @@ extension SceneParticleAssetGraph {
                   let size = asset.definition.automaticSpriteSizeUpperBound(instance: layer.particleInstanceOverride)
             else { return }
 
-            // Root rotations preserve length even when a particle rotates independently.
-            // World-space sizes already use scene units.
-            let scale = SIMD3<Float>(layer.scaleXYZ ?? [], fill: 1)
-            let stretch = asset.definition.flags.isWorldSpace
-                ? 1 : max(abs(Double(scale.x)), abs(Double(scale.y)), abs(Double(scale.z)))
-            let width = size * stretch
-            if width.isFinite, width > 0 { widths[layer.id] = width }
+            var width = size
+            var chain: Set<Int> = []
+            var member = layer
+            while true {
+                guard chain.insert(member.id).inserted, !changingTransforms.contains(member.id),
+                      member.attachmentName == nil, member.parentAttachmentBindFrame == nil,
+                      member.usesPerspective != true, member.utilityLayer?.kind != .composition,
+                      !member.hasTransformWriter(.scale), !member.hasTransformWriter(.angles)
+                else { return }
+                if !asset.definition.flags.isWorldSpace {
+                    // Each TRS rotation preserves length. The product bounds shear from the composed basis.
+                    let scale = SIMD3<Float>(member.scaleXYZ ?? [], fill: 1)
+                    width *= max(abs(Double(scale.x)), abs(Double(scale.y)), abs(Double(scale.z)))
+                }
+                guard let parentID = member.parentID else { break }
+                guard let parent = byID[parentID] else { return }
+                member = parent
+            }
+            if width.isFinite, width > 0 {
+                chain.remove(layer.id)
+                projections[layer.id] = .init(width: width, ancestors: chain)
+            }
         }
     }
 }
