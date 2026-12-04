@@ -22,12 +22,11 @@ extension WallpaperManager {
 
     func existingStaticFramePath(for url: URL) -> String? {
         let normalized = normalizedPath(url.path)
-        let key = cacheKey(forNormalizedPath: normalized)
-        return existingStaticFramePath(forNormalizedPath: normalized, key: key)
+        guard let revision = VideoStillFrame.sourceRevision(at: normalized) else { return nil }
+        return existingStaticFramePath(forKey: cacheKey(forNormalizedPath: normalized), sourceRevision: revision)
     }
 
-    func existingStaticFramePath(forNormalizedPath path: String, key: String) -> String? {
-        guard let revision = VideoStillFrame.sourceRevision(at: path) else { return nil }
+    func existingStaticFramePath(forKey key: String, sourceRevision revision: String) -> String? {
         let output = staticFrameCacheSlot(forKey: key).appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
         return pathExists(output.path) ? output.path : nil
     }
@@ -85,7 +84,7 @@ extension WallpaperManager {
         let output = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
         if pathExists(output.path) { return output.path }
         if case .thumbnailFallback(let request) = preparation,
-           let thumbnailPath = existingThumbnailPath(for: url),
+           let thumbnailPath = existingThumbnailPath(forKey: key, sourceRevision: revision),
            let pixels = thumbnailPixelSize(at: thumbnailPath),
            request?.isCovered(by: pixels) ?? true { return nil }
 
@@ -104,7 +103,7 @@ extension WallpaperManager {
         catch { return nil }
         guard rename(staged.path, output.path) == 0 else { return nil }
         if let previous = try? files.contentsOfDirectory(at: slot, includingPropertiesForKeys: nil) {
-            for old in previous where old != output { try? files.removeItem(at: old) }
+            for old in previous where old.lastPathComponent != output.lastPathComponent { try? files.removeItem(at: old) }
         }
         return output.path
     }

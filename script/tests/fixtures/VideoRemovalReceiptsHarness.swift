@@ -79,6 +79,7 @@ private final class SceneDaemonClient {
 
 private final class WallpaperManager {
     var protectedSystemDesktopURLs = Set<URL>()
+    let cacheGenerationLock = NSLock()
     let deletionQueue = DispatchQueue(label: "mwx.tests.video-removal", qos: .utility)
     let probe = DerivedFileProbe()
     private var storedWallpapers: [VideoWallpaper] = []
@@ -107,6 +108,7 @@ private final class WallpaperManager {
     func pathExists(_ path: String) -> Bool { probe.exists(path) }
     func thumbnailOutputURL(forKey key: String) -> URL { URL(fileURLWithPath: key).appendingPathExtension("generated-thumb") }
     let staticFrameCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("frames")
+    let thumbnailCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("thumbs")
     // ACTUAL_STATIC_SLOT_METHODS
     func cacheKey(forNormalizedPath path: String) -> String { path }
     func clearThumbnailGenerationFailure(for path: String) {}
@@ -527,6 +529,7 @@ private final class SILService {
         let key = manager.cacheKey(forNormalizedPath: value.path)
         return [value.thumbnailPath!, value.staticFramePath!, url.appendingPathExtension("generated-thumb").path,
                 manager.legacyStaticFrameURL(forKey: key).path,
-                manager.staticFrameCacheSlot(forKey: key).appendingPathComponent("current.jpg").path]
+                manager.staticFrameCacheSlot(forKey: key).appendingPathComponent("current.jpg").path,
+                manager.thumbnailCacheSlot(forKey: key).appendingPathComponent("current.jpg").path]
     }
 }

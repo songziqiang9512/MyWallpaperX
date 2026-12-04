@@ -384,7 +384,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
                      "read-only relationship state cannot queue a favorite write")
         workspace.presentation.canEditCollections = true
         let controller = StatusBarPanelViewController()
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         precondition(AppKitThumbnailProvider.completions.isEmpty, "opening only enqueues cache preparation")
         pumpUntil { AppKitThumbnailProvider.completions.count == 1 }
         var actions: [String] = []
@@ -408,7 +408,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         window.contentView = controller.view
         let panel = controller.panel
         func layout(_ state: StatusBarPanelPresentation, appearance: NSAppearance.Name) {
-            controller.apply(state, refreshToken: 0)
+            controller.apply(state, refreshToken: 0, playbackTicketID: nil)
             window.setContentSize(NSSize(width: 303, height: state.preferredHeight))
             panel.appearance = NSAppearance(named: appearance)
             panel.applyMetrics(SystemStats())
@@ -447,7 +447,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(appTitle.stringValue == WallpaperInterfaceSettings.defaultStatusPanelTitle)
         let fullTitle = String(repeating: "A long personalized title ", count: 6).trimmingCharacters(in: .whitespaces)
         preferences.update { $0.statusPanelTitle = fullTitle }
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         panel.applyMetrics(SystemStats())
         panel.layoutSubtreeIfNeeded()
         precondition(appTitle.stringValue == fullTitle && appTitle.toolTip == fullTitle
@@ -473,20 +473,20 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(!panel.settings.isBordered && panel.settings.title == "打开设置")
         precondition(panel.volume.doubleValue == 0 && snapshot().volume == 50 && panel.subviews.compactMap { $0 as? NSTextField }.contains { $0.stringValue == "0%" }, "muting moves the visible slider to zero without changing stored gain")
         PlaybackMuteState.shared.isMuted = false
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         pumpUntil { AppKitThumbnailProvider.completions.count == 1 }
         precondition(panel.volume.doubleValue == 50, "unmuting restores the retained slider position")
         manager.settings.volume = 73
         PlaybackMuteState.shared.isMuted = true
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         precondition(panel.volume.doubleValue == 0 && snapshot().volume == 73)
         PlaybackMuteState.shared.isMuted = false
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         precondition(panel.volume.doubleValue == 73)
         manager.settings.volume = 50
         precondition(panel.playback.frame.midX == panel.bounds.midX)
         precondition(panel.cover.properties.isHidden && !panel.volume.isHidden)
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         precondition(AppKitThumbnailProvider.completions.count == 1, "metric ticks cannot reload an unchanged cover")
         controller.thumbnailBecameReady(at: "/fixture/another.mp4")
         precondition(AppKitThumbnailProvider.completions.count == 1, "another video's ready cannot reload this cover")
@@ -499,13 +499,13 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         pumpUntil { AppKitThumbnailProvider.completions.count == 2 }
         precondition(AppKitThumbnailProvider.completions.count == 2)
         collections.snapshot.favorites = [.init(reference: reference)]
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         panel.favorite.updateLayer()
         precondition(panel.favorite.state == .on && panel.favorite.contentTintColor == .systemRed,
                      "confirmed favorites use a red heart")
         precondition(AppKitThumbnailProvider.completions.count == 2, "favorite feedback does not reload the cover")
         collections.snapshot.favorites = []
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         panel.favorite.updateLayer()
         precondition(panel.favorite.state == .off && panel.favorite.contentTintColor == .labelColor)
         let readyImage = solidImage(CGColor(red: 0, green: 0, blue: 1, alpha: 1), size: NSSize(width: 40, height: 30))
@@ -606,7 +606,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(AppKitThumbnailProvider.completions.count == 2, "closed panel releases ready demand")
         AppKitThumbnailProvider.completions[0](imageA)
         precondition(imageView.image == nil, "closed panel cannot accept stale images")
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         pumpUntil { FixtureImageLoads.completions.count == 2 }
         precondition(FixtureImageLoads.cancellations[0].cancelled, "reopen gets a fresh consumer")
         FixtureImageLoads.completions[0](readyImage)
@@ -619,7 +619,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         var withRemoteFallback = record
         withRemoteFallback.browserItem = .init(previewImageURL: URL(string: "https://example.invalid/cover.jpg"))
         service.downloads = [withRemoteFallback]
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         pumpUntil { FixtureImageLoads.completions.count == 3 }
         FixtureImageLoads.completions[2](nil)
         pumpUntil { SteamWorkshopPreviewState.requests == 1 }
@@ -627,7 +627,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         var remoteOnly = record
         remoteOnly.previewURL = URL(string: "https://example.invalid/remote-only.jpg")
         service.downloads = [remoteOnly]
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         pumpUntil { SteamWorkshopPreviewState.requests == 2 }
         let obsoleteRemote = SteamWorkshopPreviewState.lastConfigured!
         let obsoleteRemoteChange = obsoleteRemote.onChange!
@@ -679,7 +679,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         manager.playbackSwitch.committed = committed
         manager.switchSelections[committed.ticket.id] = .video(video)
         controller.releasePreview()
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         let readsBeforeMiss = AppKitThumbnailProvider.completions.count
         pumpUntil { AppKitThumbnailProvider.completions.count > readsBeforeMiss }
         let cacheMiss = AppKitThumbnailProvider.completions.last!
@@ -700,7 +700,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(manager.thumbnailGenerationCallbacks.count == generationsBefore && imageView.image == nil,
                      "a failed derived image read must not recurse into generation")
         controller.releasePreview()
-        controller.apply(snapshot(), refreshToken: 0)
+        controller.apply(snapshot(), refreshToken: 0, playbackTicketID: nil)
         let readsBeforeDelayed = AppKitThumbnailProvider.completions.count
         pumpUntil { AppKitThumbnailProvider.completions.count > readsBeforeDelayed }
         let delayedRead = AppKitThumbnailProvider.completions.last!
@@ -716,7 +716,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         func applyCover(_ content: StatusBarPanelPresentation.Content, token: Int = 17) {
             coverController.apply(.init(content: content, isStandby: false, playbackMode: .loop,
                 isPlaying: true, isUserPaused: false, isSystemPaused: false, isSwitching: false,
-                isRotating: false, isMuted: false, volume: 50, canNavigate: false), refreshToken: token)
+                isRotating: false, isMuted: false, volume: 50, canNavigate: false), refreshToken: token, playbackTicketID: nil)
         }
         let firstVideoRead = AppKitThumbnailProvider.completions.count
         applyCover(.video(video))
@@ -917,6 +917,17 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         panel.cover.setImage(nil)
         precondition(imageView.image == nil && imageView.layer?.animation(forKey: StatusBarPanelCoverView.transitionKey) == nil,
                      "explicit clear retires a pending cover animation")
+        let sameFile = snapshot()
+        let coverTicket = UUID()
+        let count = AppKitThumbnailProvider.completions.count
+        controller.apply(sameFile, refreshToken: 0, playbackTicketID: coverTicket)
+        pumpUntil { AppKitThumbnailProvider.completions.count == count + 1 }
+        controller.apply(sameFile, refreshToken: 0, playbackTicketID: coverTicket)
+        precondition(AppKitThumbnailProvider.completions.count == count + 1)
+        controller.apply(sameFile, refreshToken: 0, playbackTicketID: UUID())
+        pumpUntil { AppKitThumbnailProvider.completions.count == count + 2 }
+        precondition(AppKitThumbnailProvider.cancellations[count].cancelled,
+                     "a new playback ticket refreshes the same source's cover")
         print("status-panel-checks-passed")
     }
 }

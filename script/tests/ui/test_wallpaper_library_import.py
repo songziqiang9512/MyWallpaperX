@@ -26,9 +26,13 @@ def video_import_cache_methods(tree=ROOT):
     cache = (core / 'WallpaperManager+CachePipeline.swift').read_text()
     static = (core / 'WallpaperManager+StaticFramePipeline.swift').read_text()
     return '\n'.join(declaration(cache, marker) for marker in (
-        '    func cacheKey(', '    func thumbnailOutputURL(', '    func existingThumbnailPath(')) + '\n' + '\n'.join(
-        declaration(static, marker) for marker in ('    func staticFrameCacheSlot(', '    func existingStaticFramePath(for url:',
-            '    func existingStaticFramePath(forNormalizedPath path:'))
+        '    func cacheKey(', '    func thumbnailCacheSlot(',
+        '    func thumbnailOutputURL(forKey key: String, revision:',
+        '    func existingThumbnailPath(forKey key:'
+    )) + '\n' + '\n'.join(declaration(static, marker) for marker in (
+        '    func staticFrameCacheSlot(', '    func existingStaticFramePath(forKey key:'
+    ))
+
 
 
 def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tree=None, *, observe_request_work=False,
@@ -127,12 +131,12 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     leaves = '\n'.join(declaration(manager, marker) for marker in (
         '    func normalizedPath(', '    func pathExists(', '    func isReadablePath(')) + '\n' + video_import_cache_methods(tree)
     if observe_request_work:
-        metrics = {'normalizedPath': 'normalize', 'cacheKey': 'key', 'thumbnailOutputURL': 'thumbnailOutput',
+        metrics = {'normalizedPath': 'normalize', 'cacheKey': 'key', 'thumbnailCacheSlot': 'thumbnailOutput',
                    'staticFrameCacheSlot': 'staticFrameOutput', 'pathExists': 'exists'}
         for name, metric in metrics.items():
             method = declaration(leaves, '    func ' + name + '(')
             observed = method.replace('{', '{\n        ImportRequestWorkProbe.shared.record("' + metric + '")', 1)
-            if name in ('normalizedPath', 'pathExists', 'thumbnailOutputURL', 'staticFrameCacheSlot'):
+            if name in ('normalizedPath', 'pathExists', 'thumbnailCacheSlot', 'staticFrameCacheSlot'):
                 lines = observed.splitlines()
                 lines[-2] = lines[-2].replace('        ', '        return ', 1)
                 observed = '\n'.join(lines)

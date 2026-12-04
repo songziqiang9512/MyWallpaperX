@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "76fea320a883e90ba35eeb7a9559231ca92361e9929442fd8becf094a20da405",
+        "sourceSHA256": "e6475fc072242ae21dd5337b53ed283e976d862bfc78abe03cbc5ea5b194ace1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静帧缓存、系统同步和原视频命令的源码入口。",
-        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
+        "scope": "复核当前文件版本从 Video 静帧及独立缩略图到现役原生消费者的路径。",
+        "limitations": "证据限现役 Video 已采集的源文件替换及预览链。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5caccbc8837f1ea2cb3cb807cb40839dfffdc7d28baf1ab0a81717421023945d",
+        "sourceSHA256": "31e1cdfe3796673d0e8e4e8d073a2b19b9f62164cf8e113c5ac8624c5ce27d10",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 下载换档的源路径和冷启动海报版本。",
-        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
+        "scope": "复核下载换规格后的原播放票据、海报和独立缩略图版本。",
+        "limitations": "证据限现役 Video 已采集的源文件替换及预览链。"
       }
     },
     {
@@ -399,9 +399,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f57ad468935ea1522d159a4d6806d89bcbe6d541827a46347e10f1c834180418",
+        "sourceSHA256": "97d55321dbd8f6151e32d6a31b5e973ef177fcd1a5aebd7b1f4cebde8c423699",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对原作阴影低中档的实际图规格与终图证据，以及 Video 同源换版静帧。",
+        "scope": "核对当前源两种派生预览的实际换版，以及原始 Scene 阴影档位的实配。",
         "limitations": "阴影取签名 M4 两部原作的冻结相位，记录逻辑 D32 与终图差分；未测整机功耗。"
       }
     },

@@ -139,6 +139,7 @@ final class WallpaperManager: ObservableObject {
     let thumbnailCacheDirectory = FileManager.default.temporaryDirectory
 
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
+                                        expectedGeneration: UInt64? = nil,
         completion: ((VideoThumbnailAsset?) -> Void)? = nil) { completion?(nil) }
 
     /// 源路径 -> 已解析缩略图路径。主线程写、后台队列读，锁保护。
@@ -201,6 +202,12 @@ final class WallpaperManager: ObservableObject {
         resolveLog.append("\(wallpaper.lastComponent) -> \(result.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "nil")")
         resolveLogLock.unlock()
         return result
+    }
+
+    func currentCacheGeneration() -> UInt64 { 0 }
+
+    func resolvedThumbnailAsset(for wallpaper: VideoWallpaper) -> VideoThumbnailAsset? {
+        resolvedThumbnailPath(for: wallpaper).map { .init(path: $0, nativeSize: nil, isGenerated: false) }
     }
 
     func normalizedPath(_ path: String) -> String {

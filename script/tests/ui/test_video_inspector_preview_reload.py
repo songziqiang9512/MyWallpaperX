@@ -82,7 +82,8 @@ def prepare_inspector_sources(workdir: pathlib.Path, *, observe: bool = True) ->
             content = "import AppKit\nimport Foundation\n" + declaration(content, "final class AppKitThumbnailProvider")
         elif source == PIPELINE_SOURCE:
             content = "import AppKit\nimport CryptoKit\nimport ImageIO\n" + declaration(content, "nonisolated struct VideoThumbnailAsset") + "\nextension WallpaperManager {\n" + "\n".join(
-                declaration(content, signature) for signature in ("    func cacheKey(forNormalizedPath", "    func thumbnailOutputURL(", "    func thumbnailPixelSize(")) + "\n}\n"
+                declaration(content, signature) for signature in ("    func cacheKey(forNormalizedPath", "    func thumbnailCacheSlot(", "    func thumbnailOutputURL(forKey key: String) ->",
+                    "    func thumbnailOutputURL(forKey key: String, revision:", "    func isGeneratedThumbnailPath(", "    func thumbnailPixelSize(")) + "\n}\n"
         elif source == MANAGER_SOURCE:
             content = "import Foundation\nextension WallpaperManager {\n" + "\n".join(
                 declaration(content, signature) for signature in ("    func pathExists(", "    func normalizedSourcePathExists(")) + "\n}\n"

@@ -31,7 +31,11 @@ final class WallpaperManager: @unchecked Sendable {
         lock.lock(); previewCalls.append(value.path); checksOffMain = checksOffMain && !Thread.isMainThread; lock.unlock()
         return value.thumbnailPath
     }
-    func ensurePreviewAssetsForWallpaper(_ value: VideoWallpaper, request: ThumbnailRequest? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparationOnMain = preparationOnMain && Thread.isMainThread; prepared.append(value.id); completion?(nil) }
+    func resolvedThumbnailAsset(for value: VideoWallpaper) -> VideoThumbnailAsset? {
+        resolvedThumbnailPath(for: value).map { VideoThumbnailAsset(path: $0, nativeSize: nil, isGenerated: false) }
+    }
+    func currentCacheGeneration() -> UInt64 { 0 }
+    func ensurePreviewAssetsForWallpaper(_ value: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparationOnMain = preparationOnMain && Thread.isMainThread; prepared.append(value.id); completion?(nil) }
 }
 
 @main enum VideoVisiblePreviewRepairChecks {
@@ -89,6 +93,20 @@ final class WallpaperManager: @unchecked Sendable {
             manager.release.signal(); spin()
             checks[mutation + "-rejects-old-preview-repair-at-main-commit"] = entered && manager.prepared == before
         }
+        let revised = VideoWallpaper(id: "revised", path: "/revised", thumbnailPath: nil)
+        let revisedID = Data(revised.id.utf8)
+        let beforeRevision = manager.prepared
+        let beforeRevisionProbe = manager.observations.0.count
+        manager.wallpapers = [revised]
+        manager.block(revised.path)
+        provider.updateVisiblePreviewDemand(with: [revised], sourceRevisions: [revisedID: "old"])
+        let revisionEntered = manager.entered.wait(timeout: .now() + 2) == .success
+        provider.updateVisiblePreviewDemand(with: [revised], sourceRevisions: [revisedID: "new"])
+        manager.release.signal()
+        checks["revision-replaces-visible-lease-and-only-latest-prepares"] = revisionEntered
+            && pump { manager.prepared.count > beforeRevision.count }
+            && manager.prepared == beforeRevision + [revised.id]
+            && Array(manager.observations.0.dropFirst(beforeRevisionProbe)) == [revised.path, revised.path]
         let reordered = VideoWallpaper(id: "reordered", path: "/reordered", thumbnailPath: nil)
         manager.wallpapers = [reordered, ready]; manager.block(reordered.path)
         provider.updateVisiblePreviewDemand(with: [reordered])

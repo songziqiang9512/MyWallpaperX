@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import CryptoKit
+import Darwin
 import Foundation
 import ImageIO
 
@@ -8,6 +9,11 @@ import ImageIO
 // original path methods and actual clearPreviewCacheArtifacts body are compiled.
 nonisolated final class WallpaperManager: @unchecked Sendable {
     var protectedSystemDesktopURLs = Set<URL>()
+    func versionedThumbnailURL(for url: URL) -> URL {
+        let normalized = normalizedPath(url.path)
+        return thumbnailOutputURL(forKey: cacheKey(forNormalizedPath: normalized),
+            revision: VideoStillFrame.sourceRevision(at: normalized)!)
+    }
     // ACTUAL_CACHE_FIELDS
     let thumbnailCacheDirectory: URL
     let staticFrameCacheDirectory: URL
@@ -48,6 +54,7 @@ nonisolated final class VideoThumbnailObservations: @unchecked Sendable {
     private var allDecodeOffMain = true
     private var attempts: [String: Int] = [:]
     private var holds: [String: DecodeHold] = [:]
+    private var resultHolds: [String: DecodeHold] = [:]
     func normalized() { lock.lock(); normalizations += 1; lock.unlock() }
     func hashed() { lock.lock(); hashes += 1; lock.unlock() }
     var work: [String: Int] {
@@ -59,6 +66,11 @@ nonisolated final class VideoThumbnailObservations: @unchecked Sendable {
     func holdNext(_ url: URL) -> DecodeHold {
         let hold = DecodeHold()
         lock.lock(); holds[path(url)] = hold; lock.unlock()
+        return hold
+    }
+    func holdNextResult(_ url: URL) -> DecodeHold {
+        let hold = DecodeHold()
+        lock.lock(); resultHolds[path(url)] = hold; lock.unlock()
         return hold
     }
     func beginDecode(_ generator: AVAssetImageGenerator) {
@@ -75,7 +87,17 @@ nonisolated final class VideoThumbnailObservations: @unchecked Sendable {
             precondition(hold.release.wait(timeout: .now() + 15) == .success, "owned decode gate timed out")
         }
     }
-    func endDecode() { lock.lock(); active -= 1; lock.unlock() }
+    func endDecode(_ generator: AVAssetImageGenerator) {
+        let key = path((generator.asset as! AVURLAsset).url)
+        lock.lock()
+        let hold = resultHolds.removeValue(forKey: key)
+        lock.unlock()
+        if let hold {
+            hold.arrive()
+            precondition(hold.release.wait(timeout: .now() + 15) == .success, "owned decode result gate timed out")
+        }
+        lock.lock(); active -= 1; lock.unlock()
+    }
     func count(_ url: URL) -> Int { lock.lock(); defer { lock.unlock() }; return attempts[path(url), default: 0] }
     var boundedOffMain: Bool {
         lock.lock(); defer { lock.unlock() }
@@ -126,11 +148,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             while !predicate(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.003)) }
             return predicate()
         }
-        func expectedOutput(_ url: URL) -> URL {
-            let canonical = url.resolvingSymlinksInPath().standardizedFileURL.path
-            let key = SHA256.hash(data: Data(canonical.utf8)).map { String(format: "%02x", $0) }.joined()
-            return manager.thumbnailCacheDirectory.appendingPathComponent(key + "_thumb.jpg")
-        }
+        func expectedOutput(_ url: URL) -> URL { manager.versionedThumbnailURL(for: url) }
         func recordJPEGFailure(_ facts: [String: Any], path: String?) -> Bool {
             var facts = facts
             if let proof = ProcessInfo.processInfo.environment["MWX_VIDEO_THUMBNAIL_GENERATOR_PROOF_DIR"],
@@ -188,8 +206,9 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             }
         }
         checks["startsWithoutJPEG"] = !fm.fileExists(atPath: expectedOutput(first).path)
-        let frameName = expectedOutput(first).lastPathComponent.replacingOccurrences(of: "_thumb.jpg", with: "")
-        let frameKey = manager.cacheKey(forNormalizedPath: manager.normalizedPath(first.path))
+        let firstCanonical = manager.normalizedPath(first.path)
+        let frameName = SHA256.hash(data: Data(firstCanonical.utf8)).map { String(format: "%02x", $0) }.joined()
+        let frameKey = manager.cacheKey(forNormalizedPath: firstCanonical)
         checks["staticFrameCallerRetainsNamespaceAndScopesTheSource"] = manager.staticFrameCacheSlot(forKey: frameKey).path
             == manager.staticFrameCacheDirectory.appendingPathComponent(frameName).path
         let firstHold = observed.holdNext(first)
@@ -218,21 +237,26 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         checks["memoryHitWithoutDecode"] = results.count("memory") == 1 && observed.count(first) == 1
             && results.path("memory") == results.path("cold")
         let freshManager = try WallpaperManager(root: root.appendingPathComponent("cache"))
-        freshManager.markThumbnailGenerationFailure(for: first.resolvingSymlinksInPath().standardizedFileURL.path)
         observed.resetWork()
         request("disk", first, using: freshManager)
         work["diskHit"] = observed.work
-        checks["diskHitWithoutDecodeAndClearsFailure"] = results.count("disk") == 1 && observed.count(first) == 1
+        checks["diskHitWithoutDecode"] = results.count("disk") == 1 && observed.count(first) == 1
             && results.path("disk") == results.path("cold")
-            && freshManager.recentThumbnailGenerationFailureDate(for: first.resolvingSymlinksInPath().standardizedFileURL.path) == nil
         let diskResolver = try WallpaperManager(root: root.appendingPathComponent("cache"))
         observed.resetWork()
         let resolvedDisk = diskResolver.resolvedThumbnailPath(for: .init(id: "disk", title: "owned", path: first.path))
         work["resolvedDisk"] = observed.work
         checks["resolvedMemoryAndDiskUseSameOutput"] = resolvedDisk == expectedOutput(first).path
             && manager.resolvedThumbnailPath(for: .init(id: "memory", title: "owned", path: first.path)) == resolvedDisk
-        checks["configuredThumbnailWins"] = manager.resolvedThumbnailPath(for: .init(id: "configured", title: "owned",
-            path: missing.path, thumbnailPath: expectedOutput(second).path)) == expectedOutput(second).path
+        let unmanaged = root.appendingPathComponent("explicit.jpg")
+        try firstJPEG.write(to: unmanaged)
+        let configured = VideoWallpaper(id: "configured", title: "owned", path: missing.path, thumbnailPath: unmanaged.path)
+        let explicit = manager.resolvedThumbnailAsset(for: configured)
+        checks["explicitCoverWinsWhenVideoUnavailable"] = explicit?.path == unmanaged.path && explicit?.isGenerated == false
+        let foreign = VideoWallpaper(id: "foreign", title: "owned", path: first.path, thumbnailPath: expectedOutput(second).path)
+        let foreignCover = manager.resolvedThumbnailAsset(for: foreign)
+        checks["configuredForeignManagedCoverWins"] = foreignCover?.path == expectedOutput(second).path
+            && foreignCover?.isGenerated == false
         checks["missingConfiguredThumbnailUsesRealCache"] = manager.resolvedThumbnailPath(for: .init(id: "fallback",
             title: "owned", path: first.path, thumbnailPath: root.appendingPathComponent("absent.jpg").path)) == resolvedDisk
         checks["warmJPEGBytesUnchanged"] = try Data(contentsOf: expectedOutput(first)) == firstJPEG
@@ -254,7 +278,18 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         request("invalid", invalid)
         checks["invalidSourceCompletesNilAndRecordsFailure"] = pump { results.count("invalid") == 1 }
             && results.path("invalid") == nil && observed.count(invalid) == 5
-            && !manager.shouldRetryThumbnailGeneration(for: invalid.resolvingSymlinksInPath().standardizedFileURL.path)
+        request("invalid-cooldown", invalid)
+        checks["sameInvalidVersionStaysInCooldown"] = pump { results.count("invalid-cooldown") == 1 }
+            && results.path("invalid-cooldown") == nil && observed.count(invalid) == 5
+
+        let invalidRecovery = root.appendingPathComponent("invalid-recovery.mp4")
+        try fm.copyItem(at: first, to: invalidRecovery)
+        precondition(rename(invalidRecovery.path, invalid.path) == 0)
+        request("recovered-invalid", invalid)
+        checks["previouslyInvalidPathGeneratesForNewSource"] = pump { results.count("recovered-invalid") == 1 }
+            && observed.count(invalid) == 6 && realJPEG(results.path("recovered-invalid"))
+
+        try sourceRevisionChecks(root: root, manager: manager, results: results, checks: &checks)
 
         let stale = root.appendingPathComponent("stale.mp4")
         let staleHold = observed.holdNext(stale)
@@ -349,6 +384,125 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         print(String(data: try JSONSerialization.data(withJSONObject: output, options: [.sortedKeys]), encoding: .utf8)!)
     }
 
+    @MainActor static func sourceRevisionChecks(
+        root: URL, manager: WallpaperManager, results: ThumbnailCompletions, checks: inout [String: Bool]
+    ) throws {
+        let fm = FileManager.default
+        let observed = VideoThumbnailObservations.shared
+        let source = root.appendingPathComponent("revision.mp4")
+        let next = root.appendingPathComponent("revision-next.mp4")
+        let originalLink = root.appendingPathComponent("revision-original.mp4")
+        try fm.linkItem(at: source, to: originalLink)
+        func request(_ name: String, size: ThumbnailRequest? = nil) {
+            manager.generateThumbnail(for: source, request: size) { results.record(name, $0?.path) }
+        }
+        func pump(_ predicate: () -> Bool) -> Bool {
+            let deadline = Date().addingTimeInterval(5)
+            while !predicate(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.003)) }
+            return predicate()
+        }
+        func pixels(at path: String?) -> NSColor? {
+            guard let path, let jpeg = NSImage(contentsOfFile: path),
+                  let image = jpeg.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            return NSBitmapImageRep(cgImage: image).colorAt(x: image.width / 2, y: image.height / 2)?
+                .usingColorSpace(.deviceRGB)
+        }
+        func red(_ path: String?) -> Bool {
+            guard let color = pixels(at: path) else { return false }
+            return color.redComponent > 0.7 && color.blueComponent < 0.25
+        }
+        func blue(_ path: String?) -> Bool {
+            guard let color = pixels(at: path) else { return false }
+            return color.blueComponent > 0.7 && color.redComponent < 0.25
+        }
+        let sourcePath = manager.normalizedPath(source.path)
+        let key = manager.cacheKey(forNormalizedPath: sourcePath)
+        let legacy = manager.thumbnailOutputURL(forKey: key)
+        let original = manager.versionedThumbnailURL(for: source)
+        let legacyJPEG = try Data(contentsOf: manager.versionedThumbnailURL(for: root.appendingPathComponent("first.mp4")))
+        try legacyJPEG.write(to: legacy)
+        let legacyRow = VideoWallpaper(id: "legacy", title: "legacy", path: sourcePath, thumbnailPath: legacy.path)
+        checks["ownLegacyJPEGIsAMissEvenWhenIndexed"] = manager.resolvedThumbnailAsset(for: legacyRow) == nil
+        request("revision-original")
+        let originalCompleted = pump { results.count("revision-original") == 1 }
+        checks["firstRealVersionPublishesRedInsteadOfLegacy"] = originalCompleted && red(results.path("revision-original"))
+            && results.path("revision-original") == original.path
+            && manager.resolvedThumbnailAsset(for: legacyRow)?.path == original.path
+        let legacyCover = VideoWallpaper(id: "legacy-cover", title: "legacy cover",
+            path: root.appendingPathComponent("other.mp4").path, thumbnailPath: legacy.path)
+        let explicitCover = manager.resolvedThumbnailAsset(for: legacyCover)
+        checks["firstVersionKeepsLegacyJPEGAvailableAsAnotherRowsExplicitCover"] = explicitCover?.path == legacy.path
+            && explicitCover?.isGenerated == false && (try? Data(contentsOf: legacy)) == legacyJPEG
+        request("revision-original-warm")
+        checks["firstVersionReusesRealJPEG"] = results.path("revision-original-warm") == original.path
+            && observed.count(source) == 1
+
+        let oldHold = observed.holdNextResult(source)
+        request("old-revision-AV", size: .init(width: 256, height: 256, mode: .fill))
+        let oldEntered = pump { oldHold.didEnter }
+        var oldStat = stat(), newStat = stat()
+        precondition(stat(sourcePath, &oldStat) == 0 && stat(next.path, &newStat) == 0)
+        precondition(rename(next.path, sourcePath) == 0)
+        checks["atomicReplacementRetainsLengthAndNanosecondMTIME"] = oldStat.st_dev == newStat.st_dev
+            && oldStat.st_size == newStat.st_size && oldStat.st_ino != newStat.st_ino
+            && oldStat.st_mtimespec.tv_sec == newStat.st_mtimespec.tv_sec
+            && oldStat.st_mtimespec.tv_nsec == newStat.st_mtimespec.tv_nsec
+        let replacement = manager.versionedThumbnailURL(for: source)
+        let indexedOld = VideoWallpaper(id: "old", title: "old", path: sourcePath, thumbnailPath: original.path)
+        let diskResolver = try WallpaperManager(root: root.appendingPathComponent("cache"))
+        checks["oldOwnJPEGIsNotServedAfterSourceReplacement"] = replacement != original
+            && fm.fileExists(atPath: original.path) && diskResolver.resolvedThumbnailPath(for: indexedOld) == nil
+        let replacementHold = observed.holdNext(source)
+        request("new-revision-AV")
+        let newEntered = pump { replacementHold.didEnter }
+        checks["newVersionSettlesOldWaiterBeforeLateAVReturns"] = oldEntered && newEntered
+            && pump { results.count("old-revision-AV") == 1 } && results.path("old-revision-AV") == nil
+        oldHold.release.signal()
+        let oldDrained = pump {
+            guard manager.thumbnailGenerationLimiter.wait(timeout: .now()) == .success else { return false }
+            manager.thumbnailGenerationLimiter.signal()
+            return true
+        }
+        checks["lateOldAVCannotConsumeNewWaiterOrJPEG"] = newEntered && oldDrained
+            && results.count("new-revision-AV") == 0 && !fm.fileExists(atPath: replacement.path)
+        replacementHold.release.signal()
+        checks["replacementPublishesBlueAndPrunesOldVersion"] = pump { results.count("new-revision-AV") == 1 }
+            && blue(results.path("new-revision-AV")) && results.path("new-revision-AV") == replacement.path
+            && results.count("old-revision-AV") == 1 && !fm.fileExists(atPath: original.path)
+            && (try? fm.contentsOfDirectory(atPath: replacement.deletingLastPathComponent().path)) == [replacement.lastPathComponent]
+            && manager.resolvedThumbnailAsset(for: indexedOld)?.path == replacement.path
+        request("revision-replacement-warm")
+        checks["replacementIsWarmWithoutNewAV"] = results.path("revision-replacement-warm") == replacement.path
+            && observed.count(source) == 3
+
+        precondition(rename(originalLink.path, sourcePath) == 0)
+        let restored = manager.versionedThumbnailURL(for: source)
+        request("revision-restored")
+        checks["restoredOriginalRegeneratesRedAndRetiresReplacement"] = pump { results.count("revision-restored") == 1 }
+            && restored == original && red(results.path("revision-restored")) && observed.count(source) == 4
+            && !fm.fileExists(atPath: replacement.path)
+
+        for retire in ["replace-source", "remove-slot"] {
+            let deferred = root.appendingPathComponent(retire + "-after-publication.mp4")
+            try fm.copyItem(at: source, to: deferred)
+            let publication = manager.versionedThumbnailURL(for: deferred)
+            manager.generateThumbnail(for: deferred) { results.record(retire, $0?.path) }
+            // Hold this Main turn while the real worker publishes the JPEG and queues delivery.
+            let deadline = Date().addingTimeInterval(5)
+            while !fm.fileExists(atPath: publication.path), Date() < deadline { Thread.sleep(forTimeInterval: 0.003) }
+            let publishedBeforeDelivery = fm.fileExists(atPath: publication.path) && results.count(retire) == 0
+            if retire == "replace-source" {
+                let other = root.appendingPathComponent("publication-next.mp4")
+                try fm.copyItem(at: root.appendingPathComponent("renamed.mp4"), to: other)
+                precondition(rename(other.path, deferred.path) == 0)
+            } else if publishedBeforeDelivery {
+                try fm.removeItem(at: publication.deletingLastPathComponent())
+            }
+            checks[retire + "-rejects-stale-main-delivery-after-a-real-JPEG-was-written"] = publishedBeforeDelivery
+                && pump { results.count(retire) == 1 } && results.path(retire) == nil
+        }
+    }
+
     @MainActor static func adaptiveChecks(root: URL) throws {
         let fm = FileManager.default, observed = VideoThumbnailObservations.shared
         let manager = try WallpaperManager(root: root.appendingPathComponent("adaptive-cache"))
@@ -384,7 +538,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         checks["sameSourceSeriallyUpgradesCanonicalJPEG"] = observed.count(large) == 2
             && results.path("default") == results.path("large") && results.path("large") == results.path("joined-small")
             && shortSide(results.path("large")) >= 576
-        let upgradedURL = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(large.path)))
+        let upgradedURL = manager.versionedThumbnailURL(for: large)
         let upgradedBytes = try? Data(contentsOf: upgradedURL)
         request("smaller-later", large, 384)
         let smallerCompleted = pump { results.count("smaller-later") == 1 }
@@ -430,13 +584,14 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         checks["actual225PixelsRelease128Before576Finishes"] = baseEntered && upgradeEntered
             && pump { originalDeliveriesDrained } && results.count("isolation-small") == 1
             && dimensions["isolation-small", default: 0] >= 128 && results.count("isolation-large") == 0
-        let isolationURL = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(isolation.path)))
+        let isolationURL = manager.versionedThumbnailURL(for: isolation)
         let isolatedBytes = try? Data(contentsOf: isolationURL)
         do {
-            let permissions = try fm.attributesOfItem(atPath: manager.thumbnailCacheDirectory.path)[.posixPermissions]!
-            defer { try? fm.setAttributes([.posixPermissions: permissions], ofItemAtPath: manager.thumbnailCacheDirectory.path) }
-            try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: manager.thumbnailCacheDirectory.path)
-            checks["ownedJPEGDirectoryIsReadOnlyForUpgradeFailure"] = !fm.isWritableFile(atPath: manager.thumbnailCacheDirectory.path)
+            let slotPath = isolationURL.deletingLastPathComponent().path
+            let permissions = try fm.attributesOfItem(atPath: slotPath)[.posixPermissions]!
+            defer { try? fm.setAttributes([.posixPermissions: permissions], ofItemAtPath: slotPath) }
+            try fm.setAttributes([.posixPermissions: 0o500], ofItemAtPath: slotPath)
+            checks["ownedJPEGDirectoryIsReadOnlyForUpgradeFailure"] = !fm.isWritableFile(atPath: slotPath)
             upgradeHold.release.signal()
             let failed = pump { results.count("isolation-large") == 1 }
             let retained = try? Data(contentsOf: isolationURL)
@@ -467,14 +622,17 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         try fm.copyItem(at: large, to: failure)
         request("failure-base", failure, nil)
         let failureBaseCompleted = pump { results.count("failure-base") == 1 }
-        let previousURL = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(failure.path)))
+        let previousURL = manager.versionedThumbnailURL(for: failure)
         let previousBytes = try? Data(contentsOf: previousURL)
         try Data("owned invalid replacement".utf8).write(to: failure)
         request("failed-upgrade", failure, 576)
         let failureCompleted = pump { results.count("failed-upgrade") == 1 }
         let retainedBytes = try? Data(contentsOf: previousURL)
-        checks["failedUpgradeKeepsOriginalValidJPEG"] = failureBaseCompleted && failureCompleted && previousBytes != nil
-            && results.path("failed-upgrade") == nil && shortSide(previousURL.path) > 0 && retainedBytes == previousBytes
+        let failingRow = VideoWallpaper(id: "failed-replacement", title: "failed replacement", path: failure.path,
+            thumbnailPath: previousURL.path)
+        checks["failedReplacementDoesNotPublishTheOriginalJPEG"] = failureBaseCompleted && failureCompleted
+            && results.path("failed-upgrade") == nil && manager.resolvedThumbnailPath(for: failingRow) == nil
+            && previousBytes != nil && retainedBytes == previousBytes
         let fitSource = root.appendingPathComponent("rect-fit.mp4")
         try fm.copyItem(at: large, to: fitSource)
         var fitAsset: VideoThumbnailAsset?, fitFinals: [Bool] = []
@@ -488,7 +646,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && abs(Double(fitImage?.width ?? 0) - Double(fitImage?.height ?? 0) * 16.0 / 9.0) <= 1
             && fitAsset?.nativeSize == CGSize(width: 1280, height: 720) && observed.count(fitSource) == 1
         let fitAttemptsAfterFirst = observed.count(fitSource)
-        let fitCanonical = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(fitSource.path)))
+        let fitCanonical = manager.versionedThumbnailURL(for: fitSource)
         let fitStoredAfterFirst = NSImage(contentsOf: fitCanonical)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
         var fittingRectangle: VideoThumbnailAsset?, rectangleFinals: [Bool] = []
         manager.generateThumbnail(for: fitSource, request: ThumbnailRequest(width: 480, height: 320, mode: .fill)) {
@@ -534,7 +692,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && mixedDefault?.path == mixedFit?.path && mixedFit?.path == mixedFill?.path
             && (mixedImage?.width ?? 0) >= 800 && (mixedImage?.height ?? 0) >= 576
             && observed.count(mixedSource) == 2
-        checks["mixedTargetUpgradeLoadsNativeMetadataOnce"] = manager.importStages.count("native-" + mixedSource.path) == 1
+        checks["mixedTargetUpgradeLoadsNativeMetadataOnce"] = manager.importStages.count("native-" + manager.normalizedPath(mixedSource.path)) == 1
         let cleared = root.appendingPathComponent("adaptive-clear.mp4")
         try fm.copyItem(at: large, to: cleared)
         let clearHold = observed.holdNext(cleared)
@@ -546,7 +704,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         clearHold.release.signal()
         let drained = DecodeHold()
         manager.thumbnailQueue.async(flags: .barrier) { drained.arrive() }
-        let clearURL = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(cleared.path)))
+        let clearURL = manager.versionedThumbnailURL(for: cleared)
         checks["clearPreventsLateAdaptiveJPEG"] = pump { drained.didEnter } && !fm.fileExists(atPath: clearURL.path)
         checks["adaptiveWorkStaysBoundedOffMain"] = observed.boundedOffMain && results.onceOnMain
         let output: [String: Any] = ["checks": checks, "callbackShortSides": dimensions,

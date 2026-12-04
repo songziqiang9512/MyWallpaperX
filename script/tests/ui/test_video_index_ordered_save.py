@@ -11,6 +11,7 @@ import unittest
 import uuid
 
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.ui.test_wallpaper_library_import import video_import_cache_methods
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -59,9 +60,11 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
                       "    private func makeImportSummary("]:
         methods += "\n" + declaration(imports, signature)
     methods += "\n" + declaration(presentation, "    func importFailureBreakdown(")
+    methods += "\n" + video_import_cache_methods(tree)
     methods += "\n" + declaration(manager, "    private func mergeWallpaper(")
     support = (core / "WallpaperLibrarySupport.swift").read_text()
-    import_types = declaration(support, "struct ImportSummary") + "\n" + declaration(support, "enum ImportContext")
+    still_frame = tree / "MyWallpaperX/Shared/VideoStillFrame.swift"
+    import_types = still_frame.read_text() + "\n" + declaration(support, "struct ImportSummary") + "\n" + declaration(support, "enum ImportContext")
     playback = tree / "MyWallpaperX/Core/PlaybackControl"
     import_types += "\n" + (playback / "PlaybackResourceLifetime.swift").read_text()
     import_types += "\n" + (tree / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
@@ -152,7 +155,8 @@ extension WallpaperIndexStore {
         "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
         "WallpaperManager+InitialIndexLoad.swift", "WallpaperManager+ImportProcessing.swift",
         "WallpaperManager+ImportPresentation.swift", "WallpaperLibrarySupport.swift")]
-    inputs += [Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
+    inputs += [still_frame, core / "WallpaperManager+CachePipeline.swift", core / "WallpaperManager+StaticFramePipeline.swift",
+        Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",
         tree / "MyWallpaperX/Models/WallpaperSourceImportResult.swift"]
     inputs += [playback / name for name in (

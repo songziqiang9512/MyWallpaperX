@@ -9,7 +9,11 @@ nonisolated enum VideoStillFrame {
     static func sourceRevision(at path: String) -> String? {
         var file = stat()
         guard stat(path, &file) == 0 else { return nil }
-        return "\(file.st_dev)-\(file.st_ino)-\(file.st_size)-\(file.st_mtimespec.tv_sec)-\(file.st_mtimespec.tv_nsec)"
+        return sourceRevision(of: file)
+    }
+
+    static func sourceRevision(of file: stat) -> String {
+        "\(file.st_dev)-\(file.st_ino)-\(file.st_size)-\(file.st_mtimespec.tv_sec)-\(file.st_mtimespec.tv_nsec)"
     }
 
     static func cacheFileName(for revision: String) -> String { "\(revision).jpg" }

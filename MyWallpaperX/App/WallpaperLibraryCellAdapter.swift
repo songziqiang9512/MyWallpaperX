@@ -82,13 +82,17 @@ import Combine
         let prefetch = prefetch.filter { $0.publishedAvailability.isAvailable }
         let wanted = Set((visible + prefetch).map(\.providerReference))
         let sources = resolveSources(for: wanted)
+        var videoRevisions: [Data: String] = [:]
         func video(_ content: WallpaperContentItem) -> VideoWallpaper? {
-            if case .video(let value) = sources[content.providerReference, default: .missing] { return value }
-            return nil
+            guard case .video(let value) = sources[content.providerReference, default: .missing] else { return nil }
+            if let revision = content.metadata.resourceRevision { videoRevisions[Data(value.id.utf8)] = revision }
+            return value
         }
         let visibleVideos = visible.compactMap(video)
-        videoThumbnails.replacePrefetch(with: prefetch.compactMap(video), retainingVisible: visibleVideos, request: request)
-        videoThumbnails.updateVisiblePreviewDemand(with: visibleVideos)
+        let prefetchedVideos = prefetch.compactMap(video)
+        videoThumbnails.replacePrefetch(with: prefetchedVideos, retainingVisible: visibleVideos, request: request,
+                                        sourceRevisions: videoRevisions)
+        videoThumbnails.updateVisiblePreviewDemand(with: visibleVideos, sourceRevisions: videoRevisions)
         for reference in Array(prefetches.keys) where !wanted.contains(reference) {
             prefetches.removeValue(forKey: reference)?.cancel()
         }
@@ -304,7 +308,7 @@ import Combine
             if reloadContent || thumbnailRequestChanged {
                 card.configure(wallpaper: row, isSelected: state.isSelected, isPlaying: playing,
                     multiSelectMode: state.isSelecting, thumbnailRequest: state.thumbnailRequest,
-                    wallpaperManager: manager, thumbnailProvider: videoThumbnails)
+                    sourceRevision: content.metadata.resourceRevision, wallpaperManager: manager, thumbnailProvider: videoThumbnails)
             } else {
                 card.applySelectionState(isSelected: state.isSelected, multiSelectMode: state.isSelecting)
                 card.applyPlayingState(isPlaying: playing)

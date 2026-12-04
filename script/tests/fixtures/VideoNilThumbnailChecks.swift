@@ -19,7 +19,8 @@ final class WallpaperManager {
     init(_ directory: URL) { thumbnailCacheDirectory = directory }
     func isThumbnailGenerationInFlight(for path: String) -> Bool { false }
     func hasRecentThumbnailGenerationFailure(for path: String) -> Bool { false }
-    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); preparedRequests.append(request); completion?(nil) }
+    func currentCacheGeneration() -> UInt64 { 0 }
+    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); preparedRequests.append(request); completion?(nil) }
     // ACTUAL_PATH_METHODS
 }
 
@@ -35,7 +36,9 @@ final class WallpaperManager {
         let nilRecord = VideoWallpaper(id: "historical-nil", title: "nil", path: source.path)
         manager.wallpapers = [nilRecord]
         let key = manager.cacheKey(forNormalizedPath: manager.normalizedPath(source.path))
-        let derived = manager.thumbnailOutputURL(forKey: key)
+        let revision = VideoStillFrame.sourceRevision(at: source.path)!
+        let derived = manager.thumbnailOutputURL(forKey: key, revision: revision)
+        try FileManager.default.createDirectory(at: derived.deletingLastPathComponent(), withIntermediateDirectories: true)
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 40, pixelsHigh: 30,
             bitsPerSample: 8, samplesPerPixel: 3, hasAlpha: false, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -50,7 +53,7 @@ final class WallpaperManager {
         var controls: [String: Bool] = [:]
         var observations: [String: Bool] = [:]
         var warm: NSImage?
-        let warmLease = provider.loadThumbnail(for: nilRecord) { warm = $0 }
+        let warmLease = provider.loadThumbnail(for: nilRecord, sourceRevision: revision) { warm = $0 }
         controls["realResolverLoadsNilRecordDerivedJPEG"] = pump { warm != nil }
         controls["canonicalSourcePath"] = source.path == manager.normalizedPath(source.path)
         controls["recordStillHasNoPersistedThumbnailPath"] = nilRecord.thumbnailPath == nil
@@ -66,13 +69,13 @@ final class WallpaperManager {
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         provider.decodeQueue.async { entered.signal(); release.wait() }
         controls["originalSerialValidationQueueIsHeld"] = entered.wait(timeout: .now() + 2) == .success
-        func configure(_ record: VideoWallpaper, _ card: VideoCardProbe) {
+        func configure(_ record: VideoWallpaper, _ card: VideoCardProbe, sourceRevision: String? = nil) {
             card.configure(wallpaper: record, isSelected: false, isPlaying: false,
-                multiSelectMode: false, wallpaperManager: manager, thumbnailProvider: provider)
+                multiSelectMode: false, sourceRevision: sourceRevision, wallpaperManager: manager, thumbnailProvider: provider)
         }
         let syncBefore = VideoPathObservations.shared.counts
         let nilCard = VideoCardProbe()
-        configure(nilRecord, nilCard)
+        configure(nilRecord, nilCard, sourceRevision: revision)
         observations["nilPathReadyInConfigureTurn"] = warm != nil && nilCard.thumbnailImageView.image === warm
         observations["nilPathLoadingLabelHiddenInConfigureTurn"] = nilCard.placeholderLabel.isHidden
         let explicitCard = VideoCardProbe()
@@ -82,7 +85,7 @@ final class WallpaperManager {
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: source)
         let aliasRecord = VideoWallpaper(id: "alias", title: "alias", path: alias.path)
         let aliasCard = VideoCardProbe()
-        configure(aliasRecord, aliasCard)
+        configure(aliasRecord, aliasCard, sourceRevision: revision)
         controls["aliasRawKeyDiffersFromNormalizedSourceKey"] = manager.cacheKey(forNormalizedPath: alias.path) != key
         controls["noncanonicalAliasSafelyMissesBeforeValidation"] = aliasCard.thumbnailImageView.image == nil
         let previousCWD = FileManager.default.currentDirectoryPath
@@ -90,12 +93,13 @@ final class WallpaperManager {
         defer { _ = FileManager.default.changeCurrentDirectoryPath(previousCWD) }
         let relativeRecord = VideoWallpaper(id: "relative", title: "relative", path: "source.mp4")
         let relativeCard = VideoCardProbe()
-        configure(relativeRecord, relativeCard)
+        configure(relativeRecord, relativeCard, sourceRevision: revision)
         controls["relativeRawKeyDiffersFromNormalizedSourceKey"] = manager.cacheKey(forNormalizedPath: relativeRecord.path) != key
         controls["relativePathSafelyMissesBeforeValidation"] = relativeCard.thumbnailImageView.image == nil
         let syncAfter = VideoPathObservations.shared.counts
         controls["warmConfigureDoesNotNormalizePaths"] = syncBefore["normalized", default: 0] == syncAfter["normalized", default: 0]
         controls["warmConfigureDoesNotCheckPathExistence"] = syncBefore["exists", default: 0] == syncAfter["exists", default: 0]
+        controls["warmConfigureDoesNotReadSourceRevision"] = syncBefore["revision", default: 0] == syncAfter["revision", default: 0]
         release.signal()
         controls["originalAsyncValidationCompletesAllCards"] = pump {
             !nilCard.thumbnailRequestIsPending && !explicitCard.thumbnailRequestIsPending
@@ -108,7 +112,7 @@ final class WallpaperManager {
         provider.decodeQueue.async { deletedEntered.signal(); deletedRelease.wait() }
         controls["deletionValidationQueueIsHeld"] = deletedEntered.wait(timeout: .now() + 2) == .success
         let deletedCard = VideoCardProbe()
-        configure(nilRecord, deletedCard)
+        configure(nilRecord, deletedCard, sourceRevision: revision)
         observations["readyPixelsBeforeDerivedDeletion"] = deletedCard.thumbnailImageView.image === warm
         try FileManager.default.removeItem(at: derived)
         controls["deletionRetainsMemoryForFinalValidationCounterexample"] = warm != nil
@@ -119,9 +123,10 @@ final class WallpaperManager {
         VideoLibraryThumbnailStore.sharedCache.remove(forKey: derived.path)
         let clearedCard = VideoCardProbe()
         clearedCard.setThumbnailVisible(false)
-        configure(nilRecord, clearedCard)
+        configure(nilRecord, clearedCard, sourceRevision: revision)
         controls["explicitCacheRemovalCannotSupplyReadyPixels"] = clearedCard.thumbnailImageView.image == nil
         controls["fixtureDoesNotBackfillModelOrPublishSourceRows"] = manager.wallpapers == [nilRecord]
+        VideoLibraryThumbnailStore.sharedCache.remove(forKey: configuredPath.path)
         var square: NSImage?
         let squareLease = provider.loadThumbnail(for: explicit, request: ThumbnailRequest(width: 64, height: 64, mode: .fill)) { square = $0 }
         controls["explicitNativeSmallImageCompletesRequestedSquare"] = pump { square != nil }
@@ -133,9 +138,11 @@ final class WallpaperManager {
         controls["requestedSquareIsReadyInHiddenConfigureTurn"] = square != nil && squareCard.thumbnailImageView.image === square
         controls["largerSquareSatisfiesSmallerGridRequest"] = square != nil
             && provider.cachedThumbnail(for: explicit, request: ThumbnailRequest(width: 32, height: 32, mode: .fill)) === square
-        let uncropped = provider.cachedThumbnail(for: explicit)
-        controls["squareDoesNotMasqueradeAsUncroppedRole"] = uncropped === configuredWarm && uncropped !== square
-            && uncropped?.size == NSSize(width: 40, height: 30)
+        controls["squareDoesNotMasqueradeAsUncroppedRole"] = provider.cachedThumbnail(for: explicit) == nil
+        var uncropped: NSImage?
+        let uncroppedLease = provider.loadThumbnail(for: explicit) { uncropped = $0 }
+        controls["separateUncroppedRequestRetainsNativeFrame"] = pump { uncropped != nil }
+            && uncropped !== square && uncropped?.size == NSSize(width: 40, height: 30)
         let beforePrefetch = manager.preparedIDs.count
         provider.replacePrefetch(with: [nilRecord], request: ThumbnailRequest(width: 128, height: 128, mode: .fill))
         var prefetchDrained = false
@@ -148,7 +155,7 @@ final class WallpaperManager {
         controls["visibleMissHandsRequestedSideToOriginalGeneratorOnce"] = pump { visibleMissCompleted }
             && manager.preparedIDs.count == beforePrefetch + 1 && manager.preparedRequests.last! == ThumbnailRequest(width: 128, height: 128, mode: .fill)
         provider.cancelAllPrefetch()
-        withExtendedLifetime((squareLease, adaptiveMissLease)) {}
+        withExtendedLifetime((squareLease, uncroppedLease, adaptiveMissLease)) {}
         withExtendedLifetime((warmLease, configuredLease)) {}
         let result: [String: Any] = ["controls": controls, "observations": observations,
             "work": ["beforeWarmConfigure": syncBefore, "afterWarmConfigure": syncAfter],

@@ -41,7 +41,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
 }
 
 @MainActor final class StatusVideoCoverProbe {
-    enum CoverSource { case video(VideoWallpaper) }
+    enum CoverSource { case video(VideoWallpaper, ticketID: UUID?) }
     struct Panel { let cover = StatusCoverSink(frame: .zero) }
     struct ResetLeaf { func reset() {} }
     let panel = Panel()
@@ -88,8 +88,8 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let b = VideoWallpaper(id: "b", title: "B", path: bURL.path)
         manager.wallpapers = [a, b]
         let originalRows = manager.wallpapers
-        let aJPEG = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(a.path)))
-        let bJPEG = manager.thumbnailOutputURL(forKey: manager.cacheKey(forNormalizedPath: manager.normalizedPath(b.path)))
+        let aJPEG = manager.versionedThumbnailURL(for: aURL)
+        let bJPEG = manager.versionedThumbnailURL(for: bURL)
         let observed = VideoThumbnailObservations.shared
         let aHold = observed.holdNext(aURL), bHold = observed.holdNext(bURL)
         var releasedA = false, releasedB = false
@@ -128,6 +128,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let card = VideoCardProbe(); card.observationName = "waiting-A"
         func configure(_ value: VideoCardProbe) {
             value.configure(wallpaper: a, isSelected: false, isPlaying: false, multiSelectMode: false,
+                sourceRevision: VideoStillFrame.sourceRevision(at: a.path),
                 wallpaperManager: manager, thumbnailProvider: provider)
         }
         func drainProvider() -> Bool {
@@ -196,7 +197,8 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let warmAVCalls = observed.count(aURL)
         var warmAsset: VideoThumbnailAsset?
         manager.ensurePreviewAssetsForWallpaper(a) { warmAsset = $0 }
-        checks["warmUIPreparationReturnsReadyThumbnailWithoutSchedulingStaticFrame"] = warmAsset?.path == aJPEG.path
+        checks["warmUIPreparationReturnsReadyThumbnailWithoutSchedulingStaticFrame"] = pump { warmAsset != nil }
+            && warmAsset?.path == aJPEG.path
             && manager.importStages.count("schedule-static-" + a.path) == warmScheduleCalls
             && observed.count(aURL) == warmAVCalls
         var recoveryFacts: [String: Any] = [:]
@@ -261,7 +263,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             var generated: String?
             owner.generateThumbnail(for: source) { generated = $0?.path }
             controls[name + "-initial-real-generation"] = pump { generated != nil }
-            let outputPath = owner.thumbnailOutputURL(forKey: owner.cacheKey(forNormalizedPath: owner.normalizedPath(source.path)))
+            let outputPath = owner.versionedThumbnailURL(for: source)
             var oldImage: NSImage?
             let oldFinishes = deliveryObservation.snapshot(outputPath.path).finishes
             let oldLease = currentProvider.loadThumbnail(for: row) { oldImage = $0 }
@@ -282,29 +284,63 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             }
             let diskExisted = fm.fileExists(atPath: diskURL.path)
             controls[name + "-legacy-real-cache-disk-copy-exists"] = diskExisted
+            let oldRevision = VideoStillFrame.sourceRevision(at: source.path)!
+            let watchedCard = VideoCardProbe(); watchedCard.observationName = name + "-revised"
+            func configureRevision(_ revision: String) {
+                watchedCard.configure(wallpaper: row, isSelected: false, isPlaying: false, multiSelectMode: false,
+                    sourceRevision: revision, wallpaperManager: owner, thumbnailProvider: currentProvider)
+            }
+            configureRevision(oldRevision)
+            controls[name + "-existing-card-has-old-red"] = pump { !watchedCard.thumbnailRequestIsPending }
+                && pixel(watchedCard.thumbnailImageView.image).first.map { $0 > 180 } == true
             if diskOnly { cache.imageCache.removeAllObjects() }
             controls[name + "-selected-cache-layer-is-controlled"] = (cache.cachedImage(forKey: outputPath.path) == nil) == diskOnly
-            try fm.removeItem(at: outputPath)
-            try fm.removeItem(at: source); try fm.copyItem(at: bURL, to: source)
+            let providerHold = DecodeHold()
+            currentProvider.decodeQueue.async {
+                providerHold.arrive()
+                precondition(providerHold.release.wait(timeout: .now() + 15) == .success)
+            }
+            controls[name + "-old-card-request-can-be-queued-before-source-replacement"] = pump { providerHold.didEnter }
+            configureRevision(oldRevision)
+            let retiredCardLease = watchedCard.imageCancellation
+            let replacement = root.appendingPathComponent(name + "-next.mov")
+            try fm.copyItem(at: bURL, to: replacement)
+            precondition(rename(replacement.path, source.path) == 0)
+            let newRevision = VideoStillFrame.sourceRevision(at: source.path)!
+            let replacementOutput = owner.versionedThumbnailURL(for: source)
+            controls[name + "-old-JPEG-remains-until-new-version-publishes"] = outputPath != replacementOutput
+                && fm.fileExists(atPath: outputPath.path) && !fm.fileExists(atPath: replacementOutput.path)
             generated = nil
             let hold = observed.holdNext(source)
             owner.generateThumbnail(for: source) { generated = $0?.path }
             controls[name + "-replacement-real-AV-held"] = pump { hold.didEnter }
             var firstDone = false, firstImage: NSImage?
-            let replacementLease = currentProvider.loadThumbnail(for: row) { firstImage = $0; firstDone = true }
+            configureRevision(newRevision)
+            checks[name + "-same-row-card-invalidates-previous-revision-immediately"] =
+                watchedCard.thumbnailImageView.image == nil && watchedCard.thumbnailRequestIsPending
+                && retiredCardLease?.cancelled == true
+            providerHold.release.signal()
+            let replacementLease = currentProvider.loadThumbnail(for: row, sourceRevision: newRevision) { firstImage = $0; firstDone = true }
             controls[name + "-missing-request-processed"] = drained(currentProvider)
             hold.release.signal()
-            controls[name + "-replacement-JPEG-created-and-request-final"] = pump { generated != nil && firstDone }
-                && jpegFacts(outputPath)["decoded"] as? Bool == true
+            controls[name + "-replacement-JPEG-created-and-request-final"] = pump {
+                generated != nil && firstDone && !watchedCard.thumbnailRequestIsPending
+                    && deliveryObservation.snapshot(replacementOutput.path).finishes > 0
+            } && generated == replacementOutput.path && jpegFacts(replacementOutput)["decoded"] as? Bool == true
             let firstPixel = pixel(firstImage)
+            let cardPixel = pixel(watchedCard.thumbnailImageView.image)
+            checks[name + "-same-row-card-receives-the-current-revision"] = cardPixel == firstPixel && cardPixel.count == 4
+                && VideoReadyDeliveryTrace.cardFinals[watchedCard.observationName] == [true, true]
             var secondDone = false, secondImage: NSImage?
-            let secondLease = currentProvider.loadThumbnail(for: row) { secondImage = $0; secondDone = true }
+            let secondLease = currentProvider.loadThumbnail(for: row, sourceRevision: newRevision) { secondImage = $0; secondDone = true }
             controls[name + "-post-generation-request-completes"] = pump { secondDone }
             let secondPixel = pixel(secondImage)
             checks[name + "-handoff-uses-new-blue-not-old-cache"] = firstPixel.count == 4 && firstPixel[2] > 180 && firstPixel[0] < 60
             checks[name + "-following-cache-hit-is-new-blue"] = secondPixel.count == 4 && secondPixel[2] > 180 && secondPixel[0] < 60
-            checks[name + "-prepared-replacement-does-not-recreate-legacy-copy"] = !fm.fileExists(atPath: diskURL.path)
-            controls[name + "-one-replacement-decode-and-no-model-write"] = observed.count(source) == 2 && owner.wallpapers == [row]
+            checks[name + "-prepared-replacement-uses-one-bitmap-decode-and-no-new-cache-copy"] =
+                deliveryObservation.snapshot(replacementOutput.path).finishes == 1
+                && firstImage === secondImage && !fm.fileExists(atPath: cache.diskCacheURL(for: replacementOutput.path).path)
+            controls[name + "-one-replacement-AV-and-no-model-write"] = observed.count(source) == 2 && owner.wallpapers == [row]
             recoveryFacts[name] = ["firstRGBA": firstPixel, "nextRGBA": secondPixel,
                 "realAVCalls": observed.count(source), "legacyCacheSeeded": legacySeeded, "cacheDiskBeforeReplacement": diskExisted,
                 "staticAndModelLeaves": owner.importStages.recordedCounts]
@@ -328,7 +364,8 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             let largeLease = currentProvider.loadThumbnail(for: row, request: ThumbnailRequest(width: 256, height: 256, mode: .fill)) { largeImage = $0 }
             controls["upgrade-large-real-AV-is-held"] = pump { hold.didEnter }
             checks["upgrade-keeps-compatible-small-ready-pixels"] = smallImage != nil
-                && currentProvider.cachedThumbnail(for: row, request: smallRequest) === smallImage
+                && currentProvider.cachedThumbnail(for: row, request: smallRequest,
+                    sourceRevision: VideoStillFrame.sourceRevision(at: row.path)) === smallImage
                 && initial.flatMap { try? Data(contentsOf: URL(fileURLWithPath: $0.path)) } == previousBytes
             var duringImage: NSImage?
             let duringLease = currentProvider.loadThumbnail(for: row, request: smallRequest) { duringImage = $0 }
@@ -361,7 +398,12 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             let owner = try WallpaperManager(root: root.appendingPathComponent(name + "-cache"))
             let row = VideoWallpaper(id: name, title: name, path: source.path)
             owner.wallpapers = [row]
-            if name == "cooldown" { owner.markThumbnailGenerationFailure(for: owner.normalizedPath(source.path)) }
+            if name == "cooldown" {
+                let normalized = owner.normalizedPath(source.path)
+                owner.cacheGenerationLock.withLock {
+                    owner.thumbnailGenerationFailures[normalized] = (VideoStillFrame.sourceRevision(at: normalized)!, Date())
+                }
+            }
             let currentProvider = AppKitThumbnailProvider(wallpaperManager: owner)
             var finals: [Bool] = []
             let lease = currentProvider.loadThumbnail(for: row, priority: name == "prefetch" ? .prefetch : .visible) { finals.append($0 != nil) }
@@ -411,12 +453,47 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             else {
                 checks["clear-keeps-final-nil-and-no-late-image"] = VideoReadyDeliveryTrace.cardFinals[name] == [false]
                     && waitingCard.thumbnailImageView.image == nil
-                    && owner.existingThumbnailPath(for: source) == nil
+                    && owner.resolvedThumbnailPath(for: row) == nil
             }
             recoveryFacts[name] = ["callbacks": callbackCount, "callbacksBeforeCancel": callbacksBeforeCancel,
                 "cardFinals": VideoReadyDeliveryTrace.cardFinals[name, default: []], "realAVCalls": observed.count(source),
                 "leaves": owner.importStages.recordedCounts]
             withExtendedLifetime((lease, waitingCard)) {}
+        }
+        do {
+            let source = try ownedSource("queued-clear")
+            let owner = try WallpaperManager(root: root.appendingPathComponent("queued-clear-cache"))
+            let row = VideoWallpaper(id: "queued-clear", title: "queued clear", path: source.path)
+            let queued = DecodeHold()
+            owner.thumbnailQueue.async(flags: .barrier) {
+                queued.arrive()
+                precondition(queued.release.wait(timeout: .now() + 15) == .success)
+            }
+            controls["queued-clear-owns-original-thumbnail-queue"] = pump { queued.didEnter }
+            var finals: [Bool] = []
+            owner.ensurePreviewAssetsForWallpaper(row) { finals.append($0 != nil) }
+            owner.clearPreviewCacheArtifacts()
+            queued.release.signal()
+            checks["pre-clear-queued-demand-completes-nil-without-restarting-generation"] =
+                pump { !finals.isEmpty } && finals == [false] && observed.count(source) == 0
+                && owner.resolvedThumbnailPath(for: row) == nil
+                && owner.importStages.count("schedule-static-" + source.path) == 0
+
+            let provider = AppKitThumbnailProvider(wallpaperManager: owner)
+            let decodeQueued = DecodeHold()
+            provider.decodeQueue.async {
+                decodeQueued.arrive()
+                precondition(decodeQueued.release.wait(timeout: .now() + 15) == .success)
+            }
+            controls["queued-clear-owns-original-provider-queue"] = pump { decodeQueued.didEnter }
+            var providerFinals: [Bool] = []
+            let demand = provider.loadThumbnail(for: row) { providerFinals.append($0 != nil) }
+            owner.clearPreviewCacheArtifacts()
+            decodeQueued.release.signal()
+            checks["pre-clear-provider-demand-cannot-reopen-retired-generation"] =
+                pump { !providerFinals.isEmpty } && providerFinals == [false] && observed.count(source) == 0
+                && owner.resolvedThumbnailPath(for: row) == nil
+            withExtendedLifetime(demand) {}
         }
         let output: [String: Any] = ["controls": controls, "checks": checks, "recovery": recoveryFacts,
             "observations": ["beforeReady": beforeReady, "afterReady": afterReady, "afterRepair": afterRepair,
@@ -447,7 +524,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         func open(_ row: VideoWallpaper) -> (StatusVideoCoverProbe, StatusReadySubscription) {
             let panel = StatusVideoCoverProbe(manager: manager)
             let subscription = StatusReadySubscription(manager: manager, panel: panel)
-            panel.displayedCoverSource = .video(row); panel.imageGeneration = 1
+            panel.displayedCoverSource = .video(row, ticketID: nil); panel.imageGeneration = 1
             panel.loadVideoCover(row, generation: panel.imageGeneration)
             return (panel, subscription)
         }
@@ -459,8 +536,8 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             }
             return pump { done.didEnter }
         }
-        func red(_ image: NSImage?) -> Bool {
-            guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return false }
+        func color(_ image: NSImage?) -> [UInt8] {
+            guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return [] }
             var rgba = [UInt8](repeating: 0, count: 4)
             rgba.withUnsafeMutableBytes { bytes in
                 let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
@@ -468,7 +545,11 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
                 context.draw(cg, in: CGRect(x: 0, y: 0, width: 1, height: 1))
             }
-            return rgba[0] > 180 && rgba[2] < 60
+            return rgba
+        }
+        func red(_ image: NSImage?) -> Bool {
+            let rgba = color(image)
+            return rgba.count == 4 && rgba[0] > 180 && rgba[2] < 60
         }
         func receipt(_ panel: StatusVideoCoverProbe, _ url: URL) -> [String: Any] {
             ["finals": panel.finals, "loadStarts": panel.loadStarts, "matchingReady": panel.matchingReadyCount,
@@ -499,6 +580,26 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         facts["warmAndExternalReady"] = receipt(warm, coldURL)
         warm.releasePreview()
 
+        let (revisedURL, revisedRow) = try source("revised")
+        let (revised, revisionSubscription) = open(revisedRow)
+        controls["same-path-cover-first-displays-real-red"] = pump { red(revised.panel.cover.image) }
+        let (replacementURL, _) = try source("revision-replacement", blue: true)
+        precondition(rename(replacementURL.path, revisedURL.path) == 0)
+        let replacementOutput = manager.versionedThumbnailURL(for: revisedURL)
+        let revisionStarts = revised.loadStarts
+        let revisionEvents = revised.matchingReadyCount
+        var replacementPath: String?
+        manager.generateThumbnail(for: revisedURL) { replacementPath = $0?.path }
+        controls["same-path-cover-replacement-JPEG-publishes"] = pump { replacementPath != nil }
+            && replacementPath == replacementOutput.path
+        controls["same-source-ready-event-revalidates-cover"] = pump { revised.finals.count >= 2 || revised.readyOverflow }
+            && revised.matchingReadyCount == revisionEvents + 1
+        let newColor = color(revised.panel.cover.image)
+        checks["same-path-cover-uses-current-blue-JPEG"] = newColor.count == 4 && newColor[2] > 180 && newColor[0] < 60
+            && revised.finals == [true, true] && revised.loadStarts == revisionStarts + 1 && observed.count(revisedURL) == 2
+        facts["sourceRevision"] = receipt(revised, revisedURL)
+        revised.releasePreview()
+
         let (clearURL, clearRow) = try source("clear")
         let clearHold = observed.holdNext(clearURL)
         let (cleared, clearSubscription) = open(clearRow)
@@ -522,7 +623,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let (switched, switchSubscription) = open(switchRow)
         controls["switch-enters-real-held-AV"] = pump { switchHold.didEnter }
         switched.videoCancellation?.cancel()
-        switched.imageGeneration &+= 1; switched.displayedCoverSource = .video(coldRow)
+        switched.imageGeneration &+= 1; switched.displayedCoverSource = .video(coldRow, ticketID: nil)
         switched.loadVideoCover(coldRow, generation: switched.imageGeneration)
         controls["switch-current-red-final-arrives"] = pump { red(switched.panel.cover.image) }
         let currentReadyCount = switched.matchingReadyCount
@@ -575,13 +676,13 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         failed.releasePreview()
         var weakProbe: StatusVideoCoverProbe? = StatusVideoCoverProbe(manager: manager)
         weak var releasedProbe = weakProbe
-        weakProbe?.displayedCoverSource = .video(coldRow)
+        weakProbe?.displayedCoverSource = .video(coldRow, ticketID: nil)
         weakProbe?.imageGeneration = 1
         weakProbe?.loadVideoCover(coldRow, generation: 1)
         weakProbe = nil
         checks["queued-cover-work-does-not-retain-released-consumer"] = pump { releasedProbe == nil }
         withExtendedLifetime((coldSubscription, warmSubscription, clearSubscription, switchSubscription,
-                              closeSubscription, missingSubscription, failureSubscription)) {
+                              closeSubscription, missingSubscription, failureSubscription, revisionSubscription)) {
             let output: [String: Any] = ["controls": controls, "checks": checks, "status": facts,
                 "events": VideoReadyDeliveryTrace.events,
                 "scope": "Actual Status four methods and original ready receive/sink/store chain, Provider, Core, cache and owned AV. NSImageView sink and field-only carriers; static/model leaves. Eight matching ready events release the actual consumer as a bounded failure observation. No full Status window, controller lifecycle, Catalog, DB or visible rendering proof."]

@@ -28,6 +28,7 @@ final class AppKitThumbnailProvider {
     private struct Prefetch {
         let path: String
         let thumbnailPath: String?
+        let sourceRevision: String?
         let request: ThumbnailRequest?
         let cancellation: ThumbnailCacheRequestCancellation
         var readyKey: String?
@@ -36,9 +37,13 @@ final class AppKitThumbnailProvider {
 
     private final class VisiblePreview {
         let wallpaper: VideoWallpaper
+        let sourceRevision: String?
         let cancellation = ThumbnailCacheRequestCancellation()
         var isChecking = false
-        init(_ wallpaper: VideoWallpaper) { self.wallpaper = wallpaper }
+        init(_ wallpaper: VideoWallpaper, sourceRevision: String?) {
+            self.wallpaper = wallpaper
+            self.sourceRevision = sourceRevision
+        }
     }
     private var visiblePreviews: [Data: VisiblePreview] = [:]
 
@@ -49,7 +54,7 @@ final class AppKitThumbnailProvider {
 
     /// Visibility grants this provider permission to repair its derived asset.
     /// Repeated geometry/state input retains the same lease and does no I/O.
-    func updateVisiblePreviewDemand(with wallpapers: [VideoWallpaper]) {
+    func updateVisiblePreviewDemand(with wallpapers: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) {
         let wanted = Set(wallpapers.map { Data($0.id.utf8) })
         for id in Array(visiblePreviews.keys) where !wanted.contains(id) {
             visiblePreviews.removeValue(forKey: id)?.cancellation.cancel()
@@ -57,9 +62,9 @@ final class AppKitThumbnailProvider {
         for wallpaper in wallpapers {
             let id = Data(wallpaper.id.utf8)
             if let old = visiblePreviews[id], old.wallpaper.path == wallpaper.path,
-               old.wallpaper.thumbnailPath == wallpaper.thumbnailPath { continue }
+               old.wallpaper.thumbnailPath == wallpaper.thumbnailPath, old.sourceRevision == sourceRevisions[id] { continue }
             visiblePreviews.removeValue(forKey: id)?.cancellation.cancel()
-            let demand = VisiblePreview(wallpaper)
+            let demand = VisiblePreview(wallpaper, sourceRevision: sourceRevisions[id])
             visiblePreviews[id] = demand
             checkVisiblePreview(demand, identity: id)
         }
@@ -77,6 +82,7 @@ final class AppKitThumbnailProvider {
         let manager = wallpaperManager
         let snapshot = demand.wallpaper
         let cancellation = demand.cancellation
+        let generation = manager.currentCacheGeneration()
         decodeQueue.async { [weak self, weak demand] in
             guard !cancellation.cancelled else { return }
             let exists = manager.normalizedSourcePathExists(snapshot.path)
@@ -87,40 +93,49 @@ final class AppKitThumbnailProvider {
                 guard !cancellation.cancelled, self.visiblePreviews[identity] === demand, needsPreview,
                       let current = manager.wallpapers.first(where: { $0.id.utf8.elementsEqual(snapshot.id.utf8) }),
                       current.path == snapshot.path, current.thumbnailPath == snapshot.thumbnailPath else { return }
-                manager.ensurePreviewAssetsForWallpaper(current)
+                manager.ensurePreviewAssetsForWallpaper(current, expectedGeneration: generation)
             }
         }
     }
 
-    func cachedThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil) -> NSImage? {
-        let path = wallpaper.thumbnailPath ?? wallpaperManager.thumbnailOutputURL(
-            forKey: wallpaperManager.cacheKey(forNormalizedPath: wallpaper.path)
-        ).path
-        return cache.cachedImage(forKey: path, request: request)
+    func cachedThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
+                         sourceRevision: String? = nil) -> NSImage? {
+        guard wallpaper.thumbnailPath != nil || sourceRevision != nil else { return nil }
+        let key = wallpaperManager.cacheKey(forNormalizedPath: wallpaper.path)
+        if let configured = wallpaper.thumbnailPath, !wallpaperManager.isGeneratedThumbnailPath(configured, forKey: key) {
+            return cache.cachedImage(forKey: configured, request: request)
+        }
+        guard let sourceRevision else { return nil }
+        let output = wallpaperManager.thumbnailOutputURL(forKey: key, revision: sourceRevision)
+        return cache.cachedImage(forKey: output.path, request: request)
     }
 
     @discardableResult
     func loadThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, fallbackImagePath: String? = nil,
-                       priority: ThumbnailCacheRequestPriority = .visible,
+                       sourceRevision: String? = nil, priority: ThumbnailCacheRequestPriority = .visible,
                        completion: @escaping (NSImage?) -> Void) -> ThumbnailCacheRequestCancellation {
         let cancellation = ThumbnailCacheRequestCancellation()
-        loadThumbnail(for: wallpaper, request: request, fallbackImagePath: fallbackImagePath, priority: priority, cancellation: cancellation) { image, _ in completion(image) }
+        loadThumbnail(for: wallpaper, request: request, fallbackImagePath: fallbackImagePath, sourceRevision: sourceRevision,
+                      priority: priority, cancellation: cancellation) { image, _ in completion(image) }
         return cancellation
     }
 
     private func loadThumbnail(for wallpaper: VideoWallpaper, request: ThumbnailRequest?, fallbackImagePath: String?,
-                               priority: ThumbnailCacheRequestPriority,
+                               sourceRevision: String?, priority: ThumbnailCacheRequestPriority,
                                cancellation: ThumbnailCacheRequestCancellation, completion: @escaping (NSImage?, String?) -> Void) {
+        let generation = wallpaperManager.currentCacheGeneration()
         decodeQueue.async { [weak self] in
             guard let self, !cancellation.cancelled else { return }
-            let load: ((path: String, input: ThumbnailInput)?) -> Void = { [weak self] asset in
+            let load: (VideoThumbnailAsset?) -> Void = { [weak self] asset in
                 guard let self, !cancellation.cancelled else { return }
                 guard let asset else {
                     DispatchQueue.main.async { if !cancellation.cancelled { completion(nil, nil) } }
                     return
                 }
+                let url = URL(filePath: asset.path, directoryHint: .notDirectory)
+                let input: ThumbnailInput = asset.isGenerated ? .preparedFile(url, nativeSize: asset.nativeSize) : .sourceFile(url)
                 self.cache.load(forKey: asset.path, request: request, priority: priority, cancellation: cancellation,
-                    input: asset.input, completion: { image in
+                    input: input, completion: { image in
                     if Thread.isMainThread {
                         if !cancellation.cancelled { completion(image, asset.path) }
                     } else {
@@ -129,64 +144,51 @@ final class AppKitThumbnailProvider {
                 })
             }
 
-            // A memory hit still validates the derived file, as clear/rebuild can remove it.
-            var normalized: String?
-            var canonicalPath: String?
-            if let thumbPath = self.wallpaperManager.resolvedThumbnailPath(for: wallpaper) {
-                if request == nil || self.cache.cachedImage(forKey: thumbPath, request: request) != nil {
-                    load((thumbPath, .preparedFile(URL(filePath: thumbPath, directoryHint: .notDirectory), nativeSize: nil)))
-                    return
-                }
-                let path = self.wallpaperManager.normalizedPath(wallpaper.path)
-                let canonical = self.wallpaperManager.thumbnailOutputURL(
-                    forKey: self.wallpaperManager.cacheKey(forNormalizedPath: path)).path
-                normalized = path
-                canonicalPath = canonical
-                if thumbPath != canonical,
-                   self.wallpaperManager.normalizedPath(thumbPath) != self.wallpaperManager.normalizedPath(canonical) {
-                    load((thumbPath, .sourceFile(URL(filePath: thumbPath, directoryHint: .notDirectory))))
-                    return
-                }
-                if let request, let pixels = self.wallpaperManager.thumbnailPixelSize(at: thumbPath), request.isCovered(by: pixels) {
-                    load((thumbPath, .preparedFile(URL(filePath: thumbPath, directoryHint: .notDirectory), nativeSize: nil)))
+            guard self.wallpaperManager.currentCacheGeneration() == generation else { load(nil); return }
+            let asset = self.wallpaperManager.resolvedThumbnailAsset(for: wallpaper)
+            if let asset {
+                if !asset.isGenerated || request == nil || self.cache.cachedImage(forKey: asset.path, request: request) != nil
+                    || request.map({ demand in
+                        self.wallpaperManager.thumbnailPixelSize(at: asset.path).map { demand.isCovered(by: $0) } == true
+                    }) == true {
+                    load(asset)
                     return
                 }
             } else if let fallbackImagePath = VideoStillFrame.currentCachedPath(fallbackImagePath, forSource: wallpaper.path,
                       allowUnavailableSource: true) {
-                load((fallbackImagePath, .sourceFile(URL(filePath: fallbackImagePath, directoryHint: .notDirectory))))
+                load(.init(path: fallbackImagePath, nativeSize: nil, isGenerated: false))
                 return
             }
-            guard priority == .visible else { load(nil); return }
-            let sourcePath = normalized ?? self.wallpaperManager.normalizedPath(wallpaper.path)
-            guard self.wallpaperManager.pathExists(sourcePath) else { load(nil); return }
-            let key = canonicalPath ?? self.wallpaperManager.thumbnailOutputURL(
-                forKey: self.wallpaperManager.cacheKey(forNormalizedPath: sourcePath)).path
-            if canonicalPath == nil { self.cache.remove(forKey: key) }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, !cancellation.cancelled else { return }
-                self.wallpaperManager.ensurePreviewAssetsForWallpaper(wallpaper, request: request) { asset in
-                    load(asset.map { ($0.path, .preparedFile(URL(filePath: $0.path, directoryHint: .notDirectory), nativeSize: $0.nativeSize)) })
-                }
+            guard priority == .visible, self.wallpaperManager.normalizedSourcePathExists(wallpaper.path) else { load(nil); return }
+            if asset == nil, let sourceRevision {
+                let key = self.wallpaperManager.cacheKey(forNormalizedPath: wallpaper.path)
+                self.cache.remove(forKey: self.wallpaperManager.thumbnailOutputURL(forKey: key, revision: sourceRevision).path)
             }
+            guard !cancellation.cancelled else { return }
+            self.wallpaperManager.ensurePreviewAssetsForWallpaper(wallpaper, request: request,
+                                                                expectedGeneration: generation, completion: load)
         }
     }
 
     /// A grid owns one desired set. Removed consumers release their lease;
     /// another visible consumer of the same derived path remains unaffected.
-    func replacePrefetch(with wallpapers: [VideoWallpaper], retainingVisible visible: [VideoWallpaper] = [], request: ThumbnailRequest? = nil) {
+    func replacePrefetch(with wallpapers: [VideoWallpaper], retainingVisible visible: [VideoWallpaper] = [],
+                         request: ThumbnailRequest? = nil, sourceRevisions: [Data: String] = [:]) {
         let wanted = Set((wallpapers + visible).map { Data($0.id.utf8) })
         for id in Array(prefetches.keys) where !wanted.contains(id) { prefetches.removeValue(forKey: id)?.cancellation.cancel() }
         for (wallpaper, startsIfMissing) in wallpapers.map({ ($0, true) }) + visible.map({ ($0, false) }) {
             let identity = Data(wallpaper.id.utf8)
+            let revision = sourceRevisions[identity]
             if let old = prefetches[identity], old.path == wallpaper.path,
-               old.thumbnailPath == wallpaper.thumbnailPath, old.request == request,
+               old.thumbnailPath == wallpaper.thumbnailPath, old.sourceRevision == revision, old.request == request,
                old.readyKey.map({ cache.hasCachedResult(forKey: $0, request: request) }) ?? true { continue }
             cancelPrefetch(id: wallpaper.id)
             guard startsIfMissing else { continue }
             let cancellation = ThumbnailCacheRequestCancellation()
-            prefetches[identity] = Prefetch(path: wallpaper.path, thumbnailPath: wallpaper.thumbnailPath, request: request,
+            prefetches[identity] = Prefetch(path: wallpaper.path, thumbnailPath: wallpaper.thumbnailPath,
+                                               sourceRevision: revision, request: request,
                                                cancellation: cancellation, readyKey: nil)
-            loadThumbnail(for: wallpaper, request: request, fallbackImagePath: nil, priority: .prefetch, cancellation: cancellation) { [weak self] image, key in
+            loadThumbnail(for: wallpaper, request: request, fallbackImagePath: nil, sourceRevision: revision, priority: .prefetch, cancellation: cancellation) { [weak self] image, key in
                 guard let self, !cancellation.cancelled, image != nil,
                       self.prefetches[identity]?.cancellation === cancellation else { return }
                 self.prefetches[identity]?.readyKey = key

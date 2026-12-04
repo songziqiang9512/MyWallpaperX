@@ -193,7 +193,6 @@ final class VideoLibraryInspectorView: NSView {
         // 与网格（AppKitLibraryGridView）同一刷新通道：按标准化路径过滤后重载预览，
         // resolvedThumbnailPath 每次重新解析磁盘，补齐后的文件可直接命中。
         wallpaperManager.thumbnailReadyPublisher
-            .receive(on: DispatchQueue.main)
             .sink { [weak self] changedPath in
                 guard let self, self.window != nil, self.previewCancellation == nil else { return }
                 let wallpaper = self.currentWallpaper

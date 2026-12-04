@@ -2327,7 +2327,7 @@
       "owner": "Existing thumbnail/source owners, Presentation/Grid admission and Shell Inspector responder",
       "status": "approved",
       "designDoc": "docs/development/thumbnail-delivery-design.md",
-      "design_notes": "Shared二维请求、覆盖和同源交付服务网格/详情/picker，来源HTTP/账户/raw与预算仍归原owner。Video静帧full与UI thumbnailFallback由原延迟worker按实际像素覆盖分流，显式播放/导入/桌面同步消费及失败回退保留；不新增任务、中心或来源表。当前组件验证与完整呈现未结项归专项，不能外推全下载/Photos级；Git遵循本轮用户明确授权，未授权推送；Scene引擎不改。 R131 Video完整模板只建一次，原位回填实际字段；Style同步绑定既有valueField，无新UI owner/cache，真实Host动画中回填验证另列上限。 图片Ready与可选派生文件分离仍用同Request/worker和原槽；publishedImage复用原worker已有就绪图，撤权/新hook时才开新代，原bytes/sourcePublication先于交图，失败先retire，clear/remove沿原身份撤写，不增队列/epoch。 Ready不承诺可选文件已落盘；不兼容target在tail窄窗仍可沿原来源再准备，不扩母图cache，真实盘回访门等提交后保持零源增量。",
+      "design_notes": "Video 同路径换版的缩略图身份、单源在途槽与实际消费见 docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision。 Shared二维请求、覆盖和同源交付服务网格/详情/picker，来源HTTP/账户/raw与预算仍归原owner。Video静帧full与UI thumbnailFallback由原延迟worker按实际像素覆盖分流，显式播放/导入/桌面同步消费及失败回退保留；不新增任务、中心或来源表。当前组件验证与完整呈现未结项归专项，不能外推全下载/Photos级；Git遵循本轮用户明确授权，未授权推送；Scene引擎不改。 R131 Video完整模板只建一次，原位回填实际字段；Style同步绑定既有valueField，无新UI owner/cache，真实Host动画中回填验证另列上限。 图片Ready与可选派生文件分离仍用同Request/worker和原槽；publishedImage复用原worker已有就绪图，撤权/新hook时才开新代，原bytes/sourcePublication先于交图，失败先retire，clear/remove沿原身份撤写，不增队列/epoch。 Ready不承诺可选文件已落盘；不兼容target在tail窄窗仍可沿原来源再准备，不扩母图cache，真实盘回访门等提交后保持零源增量。",
       "matchPatterns": [
         "MyWallpaperX/Shared/UI/ThumbnailCache.swift",
         "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift",
@@ -2382,7 +2382,7 @@
       "owner": "App/Shell and existing module UI owners",
       "status": "blocked-pending-design",
       "designDoc": "docs/development/immersive-ui-design.md",
-      "design_notes": "P0 only: reference research, complete design specification, capability map, execution/retirement plan and image_gen mockups. User explicitly requires approval of visual proposals before product UI edits. Execution authority: docs/development/immersive-ui-execution-plan.md. Keep one Workspace/Presentation and original services/playback/output owners; retire old presentation in the corresponding stage, no classic-UI fallback. Approval and native feasibility/runtime gates remain pending. Existing settings forms, the three Pixabay download entries and the two video source facts entries and their existing preview source identity remain owned by their feature contracts. Inspector Coordinator's nonvisual source availability delivery is routed to wallpaper-quality-settings. The Video grid artwork provider only changes the source-backed preview lookup under unified-thumbnail-delivery. App window, Shell, other module UI and shared visual entry points retain this gate. The standalone Web property editor and its shared slider follow the authored value contract. This routing does not approve changes to the immersive main window or its presentation.",
+      "design_notes": "P0 only: reference research, complete design specification, capability map, execution/retirement plan and image_gen mockups. User explicitly requires approval of visual proposals before product UI edits. Execution authority: docs/development/immersive-ui-execution-plan.md. Keep one Workspace/Presentation and original services/playback/output owners; retire old presentation in the corresponding stage, no classic-UI fallback. Approval and native feasibility/runtime gates remain pending. Existing settings forms, the three Pixabay download entries and the two video source facts entries and their existing preview source identity remain owned by their feature contracts. Inspector Coordinator's nonvisual source availability delivery is routed to wallpaper-quality-settings. The existing Video grid cell, its adapter and the status-panel controller use their original nonvisual preview requests under unified-thumbnail-delivery. App window, Shell, other module UI and shared visual entry points retain this gate. The standalone Web property editor and its shared slider follow the authored value contract. This routing does not approve changes to the immersive main window or its presentation.",
       "matchPatterns": [
         "MyWallpaperX/Shell/*.swift",
         "MyWallpaperX/App/*Window*.swift",
@@ -2405,6 +2405,9 @@
         "MyWallpaperX/Modules/Pixabay/UI/PixabayBrowserView.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
         "MyWallpaperX/Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift",
+        "MyWallpaperX/App/WallpaperLibraryCellAdapter.swift",
+        "MyWallpaperX/App/StatusBarPanelViewController.swift",
+        "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridItemView.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/VideoLibraryInspectorView.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet.swift",

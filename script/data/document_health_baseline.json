@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 36510
+      "bytes": 36982
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 46639
+      "bytes": 46831
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -85,8 +85,8 @@
       "bytes": 18582
     },
     "docs/development/thumbnail-delivery-design.md": {
-      "lines": 180,
-      "bytes": 43570
+      "lines": 191,
+      "bytes": 46018
     },
     "docs/development/ui-quality-audit.md": {
       "lines": 176,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 263527
+      "bytes": 264225
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -754,24 +754,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "44af6231a3848f57d192fdd1f72e50e79af3c3ab3a3dca9c337f27b7d177fbcb",
-      "after": "a995e30c2b1b0f7dd05eae67d3354a4683e0a1e0173e1e5a9c2c13d9e0995998",
-      "owner": "wallpaper-quality",
-      "reason": "核对静帧缓存、系统同步和原视频命令的源码入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-static-frame-revision"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "f3e0dd5c4ea0d8d44d73b0b12bb111001eb0d70342cadbd20e9ee85b8ef64147",
-      "after": "55f705644c122b293b37fe890cefcf130986e01216c62518511623703786a1d4",
-      "owner": "wallpaper-quality",
-      "reason": "核对 Video 下载换档的源路径和冷启动海报版本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-static-frame-revision"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "ff73d1531b71b75a9b4764fc8da6cd670577eb5e7e6684dcdb33a1f8e0e12744",
       "after": "28dfcbb4716de21dd5ac408fd9e610773abbc99aac67f9c5af4c60e44662fef9",
@@ -781,12 +763,39 @@
     },
     {
       "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "a995e30c2b1b0f7dd05eae67d3354a4683e0a1e0173e1e5a9c2c13d9e0995998",
+      "after": "5e1d008bef37d71f80bf01a96384c44794f194b6cd68732f31e477bb49c6fea9",
+      "owner": "thumbnail-delivery",
+      "reason": "复核当前文件版本从 Video 静帧及独立缩略图到现役原生消费者的路径。",
+      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "55f705644c122b293b37fe890cefcf130986e01216c62518511623703786a1d4",
+      "after": "b00c876ade89c7c8b230ecf90de5fa34440428f0ccc54dc73cd0dc3e5f1eb9fd",
+      "owner": "thumbnail-delivery",
+      "reason": "复核下载换规格后的原播放票据、海报和独立缩略图版本。",
+      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/thumbnail-delivery-design.md",
+      "before": "af6609f3e0b876bbde5fb2fbe918d8af146627c2339575c4080580e0bb2f3edf",
+      "after": "73bbc61d25d41f6b5d4589a1b05d63897d2b618f991c2711f095c795e4f444fb",
+      "owner": "thumbnail-delivery",
+      "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
+      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
+    },
+    {
+      "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "dc1ed406d2d54809e804d0ab775e5913b226c13eff72f331641f6a40a2119ca2",
-      "after": "3dae16aa1c96b6b69f1d705a7343068f01bb0316307d011e8dcc17a7fc975d08",
-      "owner": "wallpaper-quality",
-      "reason": "记录现役低中阴影原作终图和实际影图规格。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-low-medium-originals"
+      "before": "3dae16aa1c96b6b69f1d705a7343068f01bb0316307d011e8dcc17a7fc975d08",
+      "after": "0f866fb582324ecb48f2e8c7a4b83389ab05c29967493304bf91bed6daabfab4",
+      "owner": "thumbnail-delivery",
+      "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
+      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
     }
   ]
 }
