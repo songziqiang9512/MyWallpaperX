@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39094
+      "bytes": 39103
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48075
+      "bytes": 48132
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 290959
+      "bytes": 292870
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 286649
+      "bytes": 288125
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 87102
+      "bytes": 87331
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "1e27bd9e349549e34332e244bc1553b0287c2cd885ac36984ff543dce126aca9",
-      "after": "3f344afefe897e7c6297743d7e16a05f764caaa407db0c9c8abf202d97959bfa",
-      "owner": "SceneStaticModelPipeline",
-      "reason": "记录两部原作的模型灯槽筛查、退出依据和实际 HDR 验证口径。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
+      "before": "3f344afefe897e7c6297743d7e16a05f764caaa407db0c9c8abf202d97959bfa",
+      "after": "3248f34170df80c546789f999dfbc7509468c57fd2cbf78e0034e1b166668ce6",
+      "owner": "scene-runtime",
+      "reason": "接入根 Sprite 的现役选级和绑定复用职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "f50c87830a43d1392741426e7b01b635fe1473192b8ccca1f646669faa36e412",
-      "after": "b7db051cce6eb09502ae2a7fea3ee8ddfe407cbb3bfa842dbf0f7a545827b62c",
-      "owner": "video-playback",
-      "reason": "定位 Video 首帧准备 owner。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
+      "before": "b7db051cce6eb09502ae2a7fea3ee8ddfe407cbb3bfa842dbf0f7a545827b62c",
+      "after": "dfa3ae64b77d3a2bd27c9ae1aad4e4de778ea41ff7d34bbcfa9db2af7dfb3dd7",
+      "owner": "scene-runtime",
+      "reason": "定位普通 Sprite 的同源选级和实际绑定发布。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "e4f7fcba0ae47abddfba46745e1ea3cff5538e5d70c144ec5db2eeacab5d169c",
-      "after": "45e4a1608ed0bb7cd31559ab9417189e404bbfe84c027f5c84d9f11ecb410a5b",
-      "owner": "video-playback",
-      "reason": "连接原片与暂停首帧交接合同。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
+      "before": "45e4a1608ed0bb7cd31559ab9417189e404bbfe84c027f5c84d9f11ecb410a5b",
+      "after": "930adcbef59ff79300ee80b59843584e16e852cce165748cfb22d4ea7568a0db",
+      "owner": "scene-runtime",
+      "reason": "同步高性能 Sprite 根源、超限与混用规则。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "719f3eac6fd27cd92d2521e9c0fbb4194486ce9b42fab1b72e54d1953f75e82c",
-      "after": "918cb0060bf05ccca3cb5fc099a132e7b5da9d4f242a4e5d08b3ce6e5c99e326",
-      "owner": "video-playback",
-      "reason": "将原片准备成本评估接入现役设计。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
+      "before": "918cb0060bf05ccca3cb5fc099a132e7b5da9d4f242a4e5d08b3ce6e5c99e326",
+      "after": "c13a87d4f7922d3109841c2bc1f2359749d828df4728459f8676832d3d6ad5d0",
+      "owner": "scene-runtime",
+      "reason": "落实门内根 Sprite 的设计、备选及验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "adb12cbd69975d04123e3e270183dce5e139e7967097afa385d80a3b0f0ce371",
-      "after": "b7e0a20758d2e84a4db1b260d1954886da703c0272a3431f7939ee46624c3ca8",
-      "owner": "video-playback",
-      "reason": "登记实测 Video 零点首帧交接。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
+      "before": "b7e0a20758d2e84a4db1b260d1954886da703c0272a3431f7939ee46624c3ca8",
+      "after": "9f5112358d53babe951a59bbdaeffabc804ed1e0efa81691fa4b0cb8beb4d8c6",
+      "owner": "scene-runtime",
+      "reason": "记录根 Sprite 原作对照、资源实绑与平台设置交付。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
     },
     {
       "section": "bodies",

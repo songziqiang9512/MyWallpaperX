@@ -210,11 +210,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
     def test_sprite_automatic_mip_handles_script_size_and_retirement(self):
         project = {"type": "scene", "file": "scene.json"}
         entries = {}
-        image_model(entries, "authored-sprite", (230, 28, 22), sizes=((1024, 1024), (512, 512)))
         sprite_material = "materials/authored-sprite.json"
-        material_data = json.loads(entries[sprite_material])
-        material_data["passes"][0]["shader"] = "genericparticle"
-        entries[sprite_material] = json.dumps(material_data).encode()
         entries["particles/root.json"] = json.dumps({
             "material": sprite_material, "maxcount": 4, "starttime": .1,
             "emitter": [{"name": "sphererandom", "rate": 0, "instantaneous": 1,
@@ -226,14 +222,24 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         }).encode()
         peer = image_model(entries, "keeper", (22, 180, 60), sizes=((64, 64),))
         parent_scale = "thisScene.getLayer('Rig').scale=new Vec3(3,2,1);sprite.emitParticles(1);"
-        for action, parented, startup, last_width, mode in (
-            ("sprite.instance.size=3;sprite.emitParticles(1);", False, False, 1024, "auto"),
-            (parent_scale, True, False, 1024, "auto"),
-            (parent_scale, True, False, 1024, "performance"),
-            ("thisScene.getLayer('Rig').angles=new Vec3(0,0,17);", True, True, 1024, "auto"),
-            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');", False, False, None, "auto"),
+        sprite_size = "sprite.instance.size=3;sprite.emitParticles(1);"
+        ordinary_mips = ((1024, 1024), (512, 512))
+        oversized_mips = ((2560, 640), (1280, 320), (640, 160))
+        for action, parented, startup, levels, first_width, last_width, mode in (
+            (sprite_size, False, False, ordinary_mips, 512, 1024, "auto"),
+            (sprite_size, False, False, ordinary_mips, 512, 1024, "performance"),
+            (sprite_size, False, False, oversized_mips, 1280, 1280, "performance"),
+            (parent_scale, True, False, ordinary_mips, 512, 1024, "auto"),
+            (parent_scale, True, False, ordinary_mips, 512, 1024, "performance"),
+            ("thisScene.getLayer('Rig').angles=new Vec3(0,0,17);", True, True, ordinary_mips, 1024, 1024, "auto"),
+            ("thisScene.setCameraTransforms({zoom:1.05});thisScene.destroyLayer('Sprite');",
+             False, False, ordinary_mips, 512, None, "auto"),
         ):
-            with self.subTest(action=action, mode=mode):
+            with self.subTest(action=action, mode=mode, levels=levels):
+                image_model(entries, "authored-sprite", (230, 28, 22), sizes=levels)
+                material_data = json.loads(entries[sprite_material])
+                material_data["passes"][0]["shader"] = "genericparticle"
+                entries[sprite_material] = json.dumps(material_data).encode()
                 sprite = {"id": 10, "name": "Sprite", "particle": "particles/root.json", "origin": "128 128 0"}
                 ancestry = [{"id": 12, "name": "Rig", "origin": "128 128 0"}] if parented else []
                 if parented:
@@ -251,8 +257,13 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                 particles = [row for row in rows if row["kind"] == "particle" and row.get("layerID") == 10
                              and row.get("slot") == 0 and row["outcome"] == "draw-encoded"]
                 widths = [row["source"]["width"] for row in particles]
-                self.assertEqual(widths[0], 1024 if startup else 512)
-                self.assertIn("phase=automatic-script-mip requested=1", log)
+                self.assertEqual(widths[0], first_width)
+                if levels == oversized_mips:
+                    self.assertNotIn("phase=automatic-script-mip requested=1", log)
+                    self.assertEqual(set(widths), {first_width})
+                    self.assertEqual(len({row["source"]["textureToken"] for row in particles}), 1)
+                else:
+                    self.assertIn("phase=automatic-script-mip requested=1", log)
                 with Image.open(picture) as image:
                     pixel = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
                 if last_width:

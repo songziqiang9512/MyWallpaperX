@@ -436,20 +436,14 @@ nonisolated final class SceneTextureLoader {
         decodeCacheLease.releaseAll()
     }
 
-    /// Removes GPU-cached textures whose identity matches, so a texture
-    /// whose deferred publication could not be proven is never served again
-    /// by a later load: affected sources re-decode and re-upload on their
-    /// next load — the pre-batch single-texture fail-soft recovery. The
-    /// prepare pass invokes this with the identities a batch flush reported
-    /// as failed.
+    /// Retires published or failed uploads by texture identity, including shared representations.
     @discardableResult
-    func evictTextures(containedIn failedTextures: [MTLTexture]) -> Int {
-        guard !failedTextures.isEmpty else { return 0 }
-        let evictedKeys = textures.keys.filter { key in
-            guard let texture = textures[key]?.texture else { return false }
-            return failedTextures.contains { $0 === texture }
+    func evictTextures(containedIn retiredTextures: [MTLTexture]) -> Int {
+        guard !retiredTextures.isEmpty else { return 0 }
+        let identities = Set(retiredTextures.map(ObjectIdentifier.init))
+        let evictedKeys = textures.compactMap { key, cached in
+            identities.contains(ObjectIdentifier(cached.texture)) ? key : nil
         }
-        guard !evictedKeys.isEmpty else { return 0 }
         for key in evictedKeys {
             textures.removeValue(forKey: key)
         }

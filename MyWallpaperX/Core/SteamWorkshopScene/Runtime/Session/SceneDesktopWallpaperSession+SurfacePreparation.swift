@@ -546,10 +546,9 @@ extension SceneDesktopWallpaperSession {
 
     private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
         -> ScenePreparedBaseImageResources.AutomaticMipPublication {
-        { [weak self, weak images] updates, spriteUpdates, resumesScriptFrame in
+        { [weak self, weak images] updates, colors, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
-            let colors = spriteUpdates.compactMapValues(SceneParticleAutomaticColor.init(candidate:))
             var affectsOutput = false
             for surface in self.surfaces.values {
                 let view = surface.metalView

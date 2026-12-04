@@ -211,13 +211,6 @@ extension ScenePreparedBaseImageResources {
     }
 
     func automaticParticleColorBindings() -> [Int: SceneParticleAutomaticColor] {
-        deferredLock.withLock { automaticParticleColors }.compactMapValues(SceneParticleAutomaticColor.init(candidate:))
-    }
-}
-
-extension SceneParticleAutomaticColor {
-    init?(candidate: SceneTextureCandidate) {
-        guard let size = candidate.originalMappedSize else { return nil }
-        self.init(candidate: candidate, authoredAspect: Float(size.width / size.height))
+        deferredLock.withLock { automaticParticleColors }
     }
 }

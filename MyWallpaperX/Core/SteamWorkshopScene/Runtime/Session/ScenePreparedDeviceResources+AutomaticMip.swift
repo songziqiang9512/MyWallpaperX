@@ -4,7 +4,7 @@ import simd
 
 extension ScenePreparedBaseImageResources {
     typealias AutomaticMipPublication = @MainActor (
-        [Int: SceneBaseImageTextureLoad.Loaded], [Int: SceneTextureCandidate], Bool
+        [Int: SceneBaseImageTextureLoad.Loaded], [Int: SceneParticleAutomaticColor], Bool
     ) -> Void
 
     struct ImagePlanning {
@@ -102,34 +102,48 @@ extension ScenePreparedBaseImageResources {
 
     func prepareAutomaticParticleColors(
         _ sources: [SceneTextureLoader.SourceKey: AutomaticParticleColorSource], cover: Double,
-        preserving: Set<SceneTextureLoader.SourceKey>, includesRootSprites: Bool,
+        preserving: Set<SceneTextureLoader.SourceKey>, performanceLongEdge: Int?,
         cancellationCheck: @escaping () throws -> Void
     ) throws -> Bool {
         let nativeBC = device.supportsBCTextureCompression
         var hasReducedColor = false
+        var publishedTextures: [MTLTexture] = []
+        defer { textureLoader.evictTextures(containedIn: publishedTextures) }
         for (source, request) in sources where !request.projections.isEmpty && !preserving.contains(source) {
-            guard includesRootSprites || request.projections.values.allSatisfy({ !$0.ancestors.isEmpty }) else { continue }
+            let isRootSource = request.projections.values.first?.ancestors.isEmpty == true
+            if performanceLongEdge != nil,
+               request.projections.values.contains(where: { $0.ancestors.isEmpty != isRootSource }) { continue }
             try cancellationCheck()
             defer { textureLoader.evictDecodedCaches() }
             guard let prepared = try? textureLoader.prepareTexSource(from: request.input,
                       capturedSource: source, colorMipPreparation: .init(nativeBC: nativeBC),
                       checkCancellation: cancellationCheck),
-                  let original = Self.automaticParticleOriginalSizes(prepared),
-                  let maxWidth = request.projections.values.lazy.map(\.width).max() else { continue }
-            let aspect = Float(original.physical.width / original.physical.height)
-            let heightRatio = SceneParticleGPUInstance.validAspect(aspect) ? Double(1 / aspect) : 1
-            let extent = SIMD2(maxWidth, maxWidth * heightRatio)
-            let use = SceneAutomaticTextureProjection.Source(worldExtent: extent,
-                layerIDs: request.projections.keys.sorted())
-            guard let minimum = use.minimumExtent(for: cover),
-                  case let .loaded(candidate)? = try? textureLoader.loadCandidate(from: prepared,
-                    purpose: .straightAlbedo, device: device, mipSelection: .minimumExtent(minimum),
+                  let original = Self.automaticParticleOriginalSizes(prepared) else { continue }
+
+            let selection: SceneOrdinaryImageMipSelection
+            let projected: SceneAutomaticTextureProjection.Source?
+            if isRootSource, let performanceLongEdge,
+               max(original.physical.width, original.physical.height) > CGFloat(performanceLongEdge) {
+                selection = .maximumLongEdge(performanceLongEdge)
+                projected = nil
+            } else {
+                guard let maxWidth = request.projections.values.lazy.map(\.width).max() else { continue }
+                let aspect = Float(original.physical.width / original.physical.height)
+                let heightRatio = SceneParticleGPUInstance.validAspect(aspect) ? Double(1 / aspect) : 1
+                let use = SceneAutomaticTextureProjection.Source(worldExtent: SIMD2(maxWidth, maxWidth * heightRatio),
+                    layerIDs: request.projections.keys.sorted())
+                guard let minimum = use.minimumExtent(for: cover) else { continue }
+                selection = .minimumExtent(minimum)
+                projected = use
+            }
+            guard case let .loaded(candidate)? = try? textureLoader.loadCandidate(from: prepared,
+                    purpose: .straightAlbedo, device: device, mipSelection: selection,
                     checkCancellation: cancellationCheck) else { continue }
-            var color = candidate
-            color.originalMappedSize = original.mapped
-            for id in use.layerIDs { automaticParticleColors[id] = color }
-            textureLoader.evictTextures(containedIn: [candidate.texture])
-            if candidate.authoredBaseMip > 0 {
+            publishedTextures.append(candidate.texture)
+            guard let color = SceneParticleAutomaticColor(candidate: candidate,
+                originalAspect: Float(original.mapped.width / original.mapped.height)) else { continue }
+            for id in request.projections.keys { automaticParticleColors[id] = color }
+            if let use = projected, candidate.authoredBaseMip > 0 {
                 hasReducedColor = true
                 automaticMipTails[source] = .init(use: use, input: request.input,
                     promotionThreshold: use.maximumCoverScale(forMappedSize: candidate.mappedSize), isParticle: true)
@@ -386,7 +400,7 @@ extension ScenePreparedBaseImageResources {
                 func requireLayer(_ id: Int) {
                     if let source = entries[id]?.source, automaticMipTails[source]?.use.layerIDs.contains(id) == true {
                         scriptMipPromotions.insert(source)
-                    } else if automaticParticleColors[id]?.authoredBaseMip ?? 0 > 0 {
+                    } else if automaticParticleColors[id]?.ordinaryTextureUse.baseMip ?? 0 > 0 {
                         for (source, tail) in automaticMipTails where tail.isParticle && tail.use.layerIDs.contains(id) {
                             scriptMipPromotions.insert(source)
                         }
@@ -432,20 +446,22 @@ extension ScenePreparedBaseImageResources {
                 guard let self else { return }
                 self.preparingAutomaticMips = false
                 var updates: [Int: SceneBaseImageTextureLoad.Loaded] = [:]
-                var spriteUpdates: [Int: SceneTextureCandidate] = [:]
+                var spriteUpdates: [Int: SceneParticleAutomaticColor] = [:]
                 let resumesScriptFrame: Bool? = self.deferredLock.withLock {
                     guard !self.cancelled else { return nil }
                     let hadScriptWait = !self.scriptMipPromotions.isEmpty
                     for (source, product) in prepared {
                         guard var tail = requests[source] else { continue }
-                        if case .particle(var candidate) = product {
-                            guard self.automaticMipTails[source] != nil else { continue }
-                            candidate.originalMappedSize = tail.use.layerIDs.lazy.compactMap {
-                                self.automaticParticleColors[$0]?.originalMappedSize
-                            }.first
+                        if case let .particle(candidate) = product {
+                            guard self.automaticMipTails[source] != nil,
+                                  let aspect = tail.use.layerIDs.lazy.compactMap({
+                                      self.automaticParticleColors[$0]?.originalAspect
+                                  }).first,
+                                  let color = SceneParticleAutomaticColor(candidate: candidate,
+                                      originalAspect: aspect) else { continue }
                             for id in tail.use.layerIDs where self.automaticParticleColors[id] != nil {
-                                spriteUpdates[id] = candidate
-                                self.automaticParticleColors[id] = candidate
+                                spriteUpdates[id] = color
+                                self.automaticParticleColors[id] = color
                             }
                             tail.promotionThreshold = max(cover,
                                 tail.use.maximumCoverScale(forMappedSize: candidate.mappedSize))

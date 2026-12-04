@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2605d9f3d1ca702663cf3ee835f9b86c7779a435fdf10a0991f3b947df89ad49",
+        "sourceSHA256": "ef5aa50a220e17c0108c1fd1246e22444ee8834421a0c7fdd71a6613eb4e54a2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位 Video 首帧准备 owner。",
-        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
+        "scope": "定位普通 Sprite 的同源选级和实际绑定发布。",
+        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c0f8f1eb93da9a93568f16eafe135dde027b6ff8a538f8c105b363d5c5cc50cb",
+        "sourceSHA256": "721094b6cc12451a00627946f1d6f5c386942f91faf1e0127550cfcec00741b9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "连接原片与暂停首帧交接合同。",
-        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
+        "scope": "同步高性能 Sprite 根源、超限与混用规则。",
+        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8f5086e6b3605bb6e430b5d503e8f7ee10a81fdd926100c999dd5c7c76ca5ba2",
+        "sourceSHA256": "e4a3e18c500ede237b7666fce804ec75d4386743028ca1922c461a28b0f44c80",
         "method": "document_registry --audit + document_health --check",
-        "scope": "将原片准备成本评估接入现役设计。",
-        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
+        "scope": "落实门内根 Sprite 的设计、备选及验收。",
+        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "521f076f1214b521398106ae808515998e63eff66c664e93a4d5508dcd63e8f7",
+        "sourceSHA256": "355dc178097e1d3e90846dde7863584ed7b73a53432941f81284d164c4bff55b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记实测 Video 零点首帧交接。",
-        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
+        "scope": "记录根 Sprite 原作对照、资源实绑与平台设置交付。",
+        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9781339e37c4e761349e45984cc8a62cc6eb77d6996723f75b44e3ce1a6b8514",
+        "sourceSHA256": "c77848c3765c2dd2eda60f2129530da0d99524b3504d144fe2ceb133304fe30a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录两部原作的模型灯槽筛查、退出依据和实际 HDR 验证口径。",
-        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
+        "scope": "接入根 Sprite 的现役选级和绑定复用职责。",
+        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
       }
     },
     {

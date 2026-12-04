@@ -6,10 +6,11 @@ nonisolated struct SceneParticleAutomaticColor {
     let uvScale: SIMD2<Float>
     let sampling: SceneParticleTextureSampling
     let ordinaryTextureUse: SceneTextureUse.Binding
+    let originalAspect: Float
     let authoredAspect: Float
 
-    init?(candidate: SceneTextureCandidate, authoredAspect: Float) {
-        guard !candidate.isSpriteSheet, authoredAspect.isFinite, authoredAspect > 0,
+    init?(candidate: SceneTextureCandidate, originalAspect: Float) {
+        guard !candidate.isSpriteSheet, originalAspect.isFinite, originalAspect > 0,
               let mappedUV = candidate.axisAlignedMappedUVScale(expectedPurpose: .straightAlbedo),
               let texture = SceneParticleColorTextureAdapter.adapt(candidate.texture) else { return nil }
         let physicalUV = SIMD2<Float>(repeating: 1)
@@ -18,7 +19,8 @@ nonisolated struct SceneParticleAutomaticColor {
         sampling = candidate.sampling
         ordinaryTextureUse = candidate.ordinaryTextureUse ?? .init(width: texture.width, height: texture.height,
             baseMip: candidate.authoredBaseMip, mipCount: texture.mipmapLevelCount, reason: .projection)
-        self.authoredAspect = mappedUV == physicalUV ? authoredAspect : Float(texture.width) / Float(texture.height)
+        self.originalAspect = originalAspect
+        authoredAspect = mappedUV == physicalUV ? originalAspect : Float(texture.width) / Float(texture.height)
     }
 }
 

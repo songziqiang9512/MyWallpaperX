@@ -42,7 +42,7 @@ nonisolated enum SceneDeferredBaseImageStatus: Equatable {
 final class ScenePreparedBaseImageResources {
     var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
     var automaticMipDemand: Double
-    var automaticParticleColors: [Int: SceneTextureCandidate] = [:]
+    var automaticParticleColors: [Int: SceneParticleAutomaticColor] = [:]
     var preparingAutomaticMips = false
     var scriptMipPromotions: Set<SceneTextureLoader.SourceKey> = []
     private(set) var watchesScriptMipProjection: Bool
@@ -601,7 +601,7 @@ final class ScenePreparedBaseImageResources {
             if let automaticCover, let constraints, !particleSources.isEmpty {
                 let hasReducedColor = try resources.prepareAutomaticParticleColors(particleSources, cover: automaticCover,
                     preserving: exactSources.union(constraints.exactSources).union(entries.values.map(\.source)),
-                    includesRootSprites: performanceSelection == nil, cancellationCheck: cancellationCheck)
+                    performanceLongEdge: ordinaryColorMipLongEdge, cancellationCheck: cancellationCheck)
                 resources.watchesScriptMipProjection = resources.watchesScriptMipProjection || hasReducedColor
             }
             return resources
