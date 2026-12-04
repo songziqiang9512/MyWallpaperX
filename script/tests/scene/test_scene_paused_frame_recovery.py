@@ -30,9 +30,9 @@ DISPLAY_OUTPUT_SCENARIO = r'''
         owner.startFrameDriver()
         complete(hdr.metalView, 0, true)
         complete(sdr.metalView, 0, true)
-        owner.applyScenePostProcessing(.enabled)
+        owner.applySceneRenderQuality(.init(postProcessing: .enabled))
         precondition(owner.scenePostProcessing == .ultra && hdr.metalView.draws == 1)
-        owner.applyScenePostProcessing(.ultraDisplayHDR)
+        owner.applySceneRenderQuality(.init(postProcessing: .ultraDisplayHDR))
         precondition(hdr.metalView.draws == 2 && hdr.metalView.metalLayer.wantsExtendedDynamicRangeContent)
         precondition(sdr.metalView.draws == 1 && !sdr.metalView.metalLayer.wantsExtendedDynamicRangeContent)
         complete(hdr.metalView, 1, true)
@@ -41,7 +41,7 @@ DISPLAY_OUTPUT_SCENARIO = r'''
         DispatchQueue.main.drain()
         precondition(hdr.metalView.draws == 3 && hdr.metalView.displayOutput.uniform == 3)
         complete(hdr.metalView, 2, true)
-        owner.applyScenePostProcessing(.ultra)
+        owner.applySceneRenderQuality(.init(postProcessing: .ultra))
         precondition(hdr.metalView.draws == 4 && !hdr.metalView.metalLayer.wantsExtendedDynamicRangeContent)
         precondition(hdr.metalView.displayOutput.uniform == 1 && sdr.metalView.draws == 1)
         complete(hdr.metalView, 3, true)
@@ -56,9 +56,9 @@ DISPLAY_OUTPUT_SCENARIO = r'''
         pending.startFrameDriver()
         complete(view, 0, true)
         precondition(pending.initialPresentationCohort.hasDelivered && deliveries == [true])
-        pending.applyScenePostProcessing(.disabled)
+        pending.applySceneRenderQuality(.init(postProcessing: .disabled))
         precondition(pending.scenePostProcessing == .ultra && view.draws == 1)
-        pending.applyScenePostProcessing(.ultraDisplayHDR)
+        pending.applySceneRenderQuality(.init(postProcessing: .ultraDisplayHDR))
         pendingSurface.window.screen!.maximumExtendedDynamicRangeColorComponentValue = 2
         view.refreshDisplayOutputForScreenChange()
         DispatchQueue.main.drain()
@@ -69,7 +69,7 @@ DISPLAY_OUTPUT_SCENARIO = r'''
 
         let (ordinary, surface, _) = fixture()
         ordinary.scenePostProcessing = .enabled
-        ordinary.applyScenePostProcessing(.disabled)
+        ordinary.applySceneRenderQuality(.init(postProcessing: .disabled))
         precondition(ordinary.scenePostProcessing == .enabled && surface.metalView.draws == 0)
     }
 '''
@@ -199,6 +199,7 @@ def production_harness(sources=None):
 
     driver = read("Runtime/Session/SceneDesktopWallpaperSession+FrameDriver.swift")
     session = read("Runtime/Session/SceneDesktopWallpaperSession.swift")
+    host = read("Runtime/Session/SceneDesktopWallpaperHost.swift")
     submission = read("Runtime/Session/SceneDesktopWallpaperSession+SurfaceSubmission.swift")
     pause = read("Runtime/Session/SceneDesktopWallpaperSession+VideoProviders.swift")
     teardown = read("Runtime/Session/SceneDesktopWallpaperSession+SurfaceTeardown.swift")
@@ -241,8 +242,7 @@ def production_harness(sources=None):
         method(session, "func enqueueMediaThumbnailPublication("),
         method(session, "var effectiveAnimationFPS:"),
         method(session, "func applyAnimationFrameRate("),
-        method(session, "func applyScenePostProcessing("),
-        method(session, "func applySceneVolumeLighting("),
+        method(session, "func applySceneRenderQuality("),
         method(session, "func invalidatePausedDisplayOutput("),
         method(driver, "func refreshPausedMediaPublications("),
         method(teardown, "func teardownSurface("),
@@ -259,6 +259,7 @@ def production_harness(sources=None):
     harness = harness.replace("// DISPLAY_OUTPUT_SCENARIO", DISPLAY_OUTPUT_SCENARIO)
     harness = harness.replace("// CONTINUOUS_RATE_SCENARIO", CONTINUOUS_RATE_SCENARIO)
     harness += "\n" + FIXTURE.with_name("ScenePausedFrameAdmissionChecks.swift").read_text()
+    harness = harness.replace("// HOST_QUALITY_METHOD", method(host, "func applySceneRenderQuality("))
     bloom = read("Rendering/Composition/SceneBloomPostProcess.swift")
     harness = harness.replace("// STANDARD_TARGET_RETIREMENT_METHODS", "\n".join([
         method(bloom, "func setStandardTargetsRetiring("),
@@ -274,16 +275,7 @@ def production_harness(sources=None):
     harness = harness.replace("// PRODUCTION_FRAME_PREFIX", "\n".join([
         method(submission, "enum SceneFrameDriverAttempt"),
         read("Runtime/Session/SceneInitialPresentationCohort.swift"),
-        method(quality, "nonisolated struct AnimationFrameRate:"),
-        method(quality, "nonisolated enum ScenePostProcessingMode:"),
-        method(quality, "nonisolated enum SceneVolumeLightingQuality:"),
-        method(quality, "nonisolated enum SceneShadowUse:"),
-        method(quality, "nonisolated enum SceneVolumeUse:"),
-        method(quality, "nonisolated enum SceneReflectionUse:"),
-        method(quality, "nonisolated struct ScenePostProcessingUse:"),
-        method(quality, "nonisolated struct SceneTextureUse:"),
-        method(quality, "nonisolated struct SceneTextureUseSample:"),
-        method(quality, "nonisolated struct SceneFrameRenderUse:"),
+        quality,
         "enum SceneDisplayMappingPostProcess {\n" + swift_declaration(display, "enum Output:") + "\n}",
     ]))
     return harness.replace("// PRODUCTION_FRAME_TYPES", "\n".join([
@@ -381,6 +373,9 @@ class ScenePausedFrameRecoveryTests(unittest.TestCase):
 
     def test_standard_bloom_switch_redraws_frozen_output_while_paused_and_at_pause_boundary(self):
         self.run_scenario("standardBloomOutput")
+
+    def test_combined_scene_quality_submits_one_accepted_frozen_vector(self):
+        self.run_scenario("combinedQualityOutput")
 
     def test_standard_volume_quality_promotes_completed_frames_without_advancing_the_paused_clock(self):
         self.run_scenario("standardVolumeOutput")

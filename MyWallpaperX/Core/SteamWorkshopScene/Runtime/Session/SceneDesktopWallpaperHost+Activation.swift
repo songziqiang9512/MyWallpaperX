@@ -116,8 +116,7 @@ extension SceneDesktopWallpaperHost {
             throw error
         }
         pendingScreens = Set(session.surfaces.keys)
-        session.applyScenePostProcessing(self.sceneRenderQuality.postProcessing)
-        session.applySceneVolumeLighting(self.sceneRenderQuality.volumeLighting)
+        session.applySceneRenderQuality(self.sceneRenderQuality)
         let deadline = DispatchWorkItem { [weak self, weak session] in
             guard let self, let session, self.candidateSession === session else { return }
             self.finishCandidate(.failure(SceneDesktopWallpaperHostLaunchError.firstFrameTimeout))

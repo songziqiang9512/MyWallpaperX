@@ -196,41 +196,12 @@ final class SceneMetalView {
     var drawnTextGenerations: [Int] = []
     var drawnFrameIndices: [UInt64] = []
     var drawnMediaGenerations: [UInt64] = []
-    var volumeLightingInputs: [Bool] = []
+    var qualityInputs: [RenderQualityInput] = []
+    let reflection = ReflectionHistoryTransport()
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
     var candidates: [SceneMetalRenderer.PreparedFrame] = []
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, volumeLightingEnabled: Bool,
-                     sceneReflectionEnabled _: Bool, onReflectionSnapshotPublished _: (() -> Void)?,
-                     dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
-                     collectsInitialVideoReadiness: Bool,
-                     textureUseRevision: UInt64?,
-                     performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
-        draws += 1
-        volumeLightingInputs.append(volumeLightingEnabled)
-        bloomPostProcess?.submittedSuppressions.append(bloom.suppressedByQuality == true)
-        requestedTextureUseRevisions.append(textureUseRevision)
-        drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
-        drawnMediaGenerations.append(simulationFrame!.mediaThumbnail.generation)
-        preparedTextSnapshot = dynamicTextSnapshot
-        drawnTextGenerations.append(dynamicTextSnapshot?.generation ?? -1)
-        onRender?()
-        if plan == .synchronousDrop { return .dropped(reasonCode: "controlled-sync-failure") }
-        if plan == .deferred || submissions.blocked { return .deferred(reasonCode: "controlled-in-flight") }
-        let buffer = MTLCommandBuffer()
-        let candidate = SceneMetalRenderer.PreparedFrame(commandBuffer: buffer,
-            initialVideoPresentation: collectsInitialVideoReadiness ? (videoPresentation ?? .init()) : nil,
-            renderUse: .init(rasterSampleCount: renderQuality.samples,
-                didFailMultisamplePreparation: false, shadow: renderQuality.shadow,
-                volume: renderVolumeUse, textures: renderTextureUse, postProcessing: bloomPostProcess?.renderUse),
-            submit: { [self] present in commits += 1; presentationFlags.append(present); buffer.commit() },
-            cancel: { [self] in cancels += 1 })
-        buffers.append(buffer)
-        candidates.append(candidate)
-        if plan == .cancelled { candidate.cancel() }
-        return .prepared(candidate)
-    }
     func commitPreparedMaterialAssetFrame() { publicationCommits += 1 }
     func commitPreparedFrameTexturePublication() {}
     func discardPreparedMaterialAssetFrame() { publicationDiscards += 1 }
@@ -309,7 +280,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
-    var supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false
+    var supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false, supportsInPlaceReflectionChange = false
     var sceneReflectionEnabled = false
     var screenReconciliationWorkItem: WorkItem?
     var screenTopology: [Int] = []
@@ -982,6 +953,9 @@ final class SceneDesktopWallpaperSession {
             standardBloomOutputChanges()
             standardBloomChangesBeforeNextPlayingTick()
         case "standardVolumeOutput": standardVolumeOutputChanges()
+        case "combinedQualityOutput":
+            combinedQualityOutputChanges()
+            displayHDRAndVolumeChangeTogether()
         case "candidateGPUFailure": candidateGPUFailure(false)
         case "staleGPUFailureAfterDelivery": candidateGPUFailure(true)
         case "activePausedText": activePausedText()

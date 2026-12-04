@@ -74,12 +74,16 @@ final class SceneDesktopWallpaperSession {
     let supportsInPlaceStandardBloomChange = false
     let supportsInPlaceStandardVolumeChange = false
     var appliedReflection: SceneReflectionQuality?
+    var appliedQualityRequests: [SceneRenderQuality] = []
     var screenTopology: [SceneScreenTopology] = []
     var onAudioDemandChanged: (() -> Void)?
     var onDisplayQualityChanged: (() -> Void)?
-    func applyScenePostProcessing(_ mode: ScenePostProcessingMode) { scenePostProcessing = mode }
-    func applySceneVolumeLighting(_ quality: SceneVolumeLightingQuality) { sceneVolumeLighting = quality }
-    func applySceneReflection(_ quality: SceneReflectionQuality) { appliedReflection = quality }
+    func applySceneRenderQuality(_ quality: SceneRenderQuality) {
+        appliedQualityRequests.append(quality)
+        scenePostProcessing = quality.postProcessing
+        sceneVolumeLighting = quality.volumeLighting
+        appliedReflection = quality.reflections
+    }
     func setPlaybackPaused(_ value: Bool) { paused = value }
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     var displayCadenceLimit: Double?
@@ -277,6 +281,18 @@ final class SceneDesktopWallpaperSession {
             && clearedHDR.supportsInPlaceReflectionChange
             && admitted.last?.id == clearedHDR.launchRequestID
             && admitted.last?.preparation == .init(quality: hdrQuality, supportsInPlaceReflectionChange: true)
+        var mixedQuality = hdrQuality
+        mixedQuality.postProcessing = .ultraDisplayHDR
+        mixedQuality.reflections = .disabled
+        mixedQuality.antiAliasing = .msaa4
+        let activeQualityCount = c.appliedQualityRequests.count
+        let pendingQualityCount = clearedHDR.appliedQualityRequests.count
+        host.applySceneRenderQuality(mixedQuality)
+        host.applySceneRenderQuality(mixedQuality)
+        result["MixedQualityReachesActiveAndPendingOnce"] = host.candidateSession === clearedHDR
+            && Array(c.appliedQualityRequests.dropFirst(activeQualityCount)) == [mixedQuality]
+            && Array(clearedHDR.appliedQualityRequests.dropFirst(pendingQualityCount)) == [mixedQuality]
+            && admitted.last?.preparation.satisfies(mixedQuality) == false
         host.cancelCandidate(requestID: clearedHDR.launchRequestID!)
         clearedHDR.finishDrain()
         let rollback=try begin()

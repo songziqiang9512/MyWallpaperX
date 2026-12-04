@@ -176,67 +176,55 @@ final class SceneDesktopWallpaperSession {
         retuneFrameDriver()
     }
 
-    func applyScenePostProcessing(_ mode: ScenePostProcessingMode) {
-        let changesPreparation = mode.preparationMode != scenePostProcessing.preparationMode
-        guard mode != scenePostProcessing,
-              !changesPreparation || supportsInPlaceStandardBloomChange
-                && (mode == .enabled || mode == .disabled) else { return }
-        scenePostProcessing = mode
-        var redraw = false
-        for surface in surfaces.values {
-            if changesPreparation {
-                surface.metalView.renderer.bloomPostProcess?.setStandardTargetsRetiring(mode == .disabled)
-                guard surface.simulationFrame != nil else { continue }
-                // Pausing may stop the timer before it submits the new mode.
-                surface.didSubmitSimulationFrame = false
-                redraw = true
-            } else if surface.metalView.setDisplayHDRRequested(mode.requestsDisplayHDR),
-                      invalidatePausedDisplayOutput(for: surface) {
-                redraw = true
-            }
-        }
-        if redraw, !changesPreparation || (sceneClock.isPaused && isVisible && isOutputActive) {
-            startFrameDriver()
-        }
-    }
+    func applySceneRenderQuality(_ quality: SceneRenderQuality) {
+        let postProcessing = quality.postProcessing
+        let changesPreparation = postProcessing.preparationMode != scenePostProcessing.preparationMode
+        let changesBloom = changesPreparation && supportsInPlaceStandardBloomChange
+            && (postProcessing == .enabled || postProcessing == .disabled)
+        let changesDisplayHDR = !changesPreparation && postProcessing != scenePostProcessing
+        let changesVolume = supportsInPlaceStandardVolumeChange
+            && quality.volumeLighting != sceneVolumeLighting && quality.volumeLighting != .ultra
+        let reflectionEnabled = quality.reflections == .enabled
+        let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
+        let changesRenderedEffects = changesBloom || changesVolume || changesReflection
+        guard changesRenderedEffects || changesDisplayHDR else { return }
 
-    func applySceneVolumeLighting(_ quality: SceneVolumeLightingQuality) {
-        guard supportsInPlaceStandardVolumeChange, quality != sceneVolumeLighting, quality != .ultra else { return }
-        sceneVolumeLighting = quality
-        var redraw = false
-        for surface in surfaces.values where surface.simulationFrame != nil {
-            // A pause can stop the driver before the next playing frame.
-            surface.didSubmitSimulationFrame = false
-            redraw = true
-        }
-        if redraw, sceneClock.isPaused, isVisible, isOutputActive { startFrameDriver() }
-    }
+        if changesBloom || changesDisplayHDR { scenePostProcessing = postProcessing }
+        if changesVolume { sceneVolumeLighting = quality.volumeLighting }
+        if changesReflection { sceneReflectionEnabled = reflectionEnabled }
 
-    func applySceneReflection(_ quality: SceneReflectionQuality) {
-        let enabled = quality == .enabled
-        guard supportsInPlaceReflectionChange, enabled != sceneReflectionEnabled else { return }
-        sceneReflectionEnabled = enabled
-        var hasFrameToRedraw = false
+        let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
+        var redraw = false
         for (displayID, surface) in surfaces {
-            if enabled {
-                surface.onReflectionSnapshotPublished = { [weak self, weak surface] in
-                    guard let self, let surface, surface.onReflectionSnapshotPublished != nil,
-                          self.surfaces[displayID] === surface else { return }
-                    surface.onReflectionSnapshotPublished = nil
-                    surface.didSubmitSimulationFrame = false
-                    if self.sceneClock.isPaused, self.isVisible, self.isOutputActive {
-                        self.startFrameDriver()
-                    }
-                }
-            } else {
-                surface.onReflectionSnapshotPublished = nil
-                surface.metalView.retireReflectionSnapshots()
+            if changesBloom {
+                surface.metalView.renderer.bloomPostProcess?.setStandardTargetsRetiring(postProcessing == .disabled)
             }
-            guard surface.simulationFrame != nil else { continue }
-            surface.didSubmitSimulationFrame = false
-            hasFrameToRedraw = true
+            if changesReflection {
+                if reflectionEnabled {
+                    surface.onReflectionSnapshotPublished = { [weak self, weak surface] in
+                        guard let self, let surface, surface.onReflectionSnapshotPublished != nil,
+                              self.surfaces[displayID] === surface else { return }
+                        surface.onReflectionSnapshotPublished = nil
+                        surface.didSubmitSimulationFrame = false
+                        if self.sceneClock.isPaused, self.isVisible, self.isOutputActive {
+                            self.startFrameDriver()
+                        }
+                    }
+                } else {
+                    surface.onReflectionSnapshotPublished = nil
+                    surface.metalView.retireReflectionSnapshots()
+                }
+            }
+            if changesDisplayHDR, surface.metalView.setDisplayHDRRequested(postProcessing.requestsDisplayHDR),
+               invalidatePausedDisplayOutput(for: surface) {
+                redraw = true
+            } else if changesRenderedEffects, surface.simulationFrame != nil {
+                // Pausing may stop the timer before it submits these modes.
+                surface.didSubmitSimulationFrame = false
+                if canRedrawEffects { redraw = true }
+            }
         }
-        if hasFrameToRedraw, sceneClock.isPaused, isVisible, isOutputActive { startFrameDriver() }
+        if redraw { startFrameDriver() }
     }
 
     func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],

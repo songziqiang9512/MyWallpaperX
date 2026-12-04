@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "13e06dba3857db75f97ea38a5e3490372dcf1498f6258d355fd98fa00cc5ca2a",
+        "sourceSHA256": "98a767d0ce02bd49a0f17fad1a2aae60a06e4a42c8aeee46e0babcec3794b2e7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
-        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
+        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
+        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1afa3018c185afc6a7f187cf8233340ebb4f20882e242b180fda3b2126d60d08",
+        "sourceSHA256": "43870f005304c12fa3d221993a541c48c3c973579b3d9451373190238fb96379",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
-        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
+        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
+        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d24ec8f447bdc76e1898a83636c7824a45d635fccc1b291e2de522b3b9687b18",
+        "sourceSHA256": "533ae458d37afe532ccbd84bb4ff710b3584584a0a57631c3ab298b9ad2ff4c5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
-        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
+        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
+        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "450dfaf10b3b40cfa44a91126c4fa4a20858a7312b58650b041f74e0819366e7",
+        "sourceSHA256": "fd60c716f0082f203315813040a394cecaf48f3d2138519efcd2231d3bafc842",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
-        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
+        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
+        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "012683793caf7265b21037515c3fe034c020b36af23abfc6c581ec89f13e88ab",
+        "sourceSHA256": "e54c7cf5f678192363a57c95345815155b76903708ac0d4eba56a2f9aeb898db",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
-        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
+        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
+        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
       }
     },
     {

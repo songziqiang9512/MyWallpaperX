@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 40719
+      "bytes": 40906
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 49098
+      "bytes": 49224
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 303413
+      "bytes": 304310
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 302133
+      "bytes": 303044
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 89500
+      "bytes": 89677
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "003f8f3690c126c094239be4b2996e3b640367559509f5a04edb14da5c785bcc",
-      "after": "d64067a76ea74b85ffddbb352f46b2df34d5cf536ce31b4669dc834a6fdc404a",
+      "before": "d64067a76ea74b85ffddbb352f46b2df34d5cf536ce31b4669dc834a6fdc404a",
+      "after": "46684c7d96467da9ce7da3d74a6a0cdd57b907d4dbb48fd731564a1beb4566b9",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
+      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "fa56c5bef19c89dff73358e78c2eccd52c81564b7aa4082f8ab79025ad82c271",
-      "after": "c5f5a6323188a9ab45c200bbe2904c219fe1bd8762a0976859fc08b759c36d46",
+      "before": "c5f5a6323188a9ab45c200bbe2904c219fe1bd8762a0976859fc08b759c36d46",
+      "after": "cde244650a79558222fab1a3c5f1cc0b6c2cb445ff7b3605dea8dcbd6337a791",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
+      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "32abc6504bfd78ab6893d58cb0fb34ee985936840901d20b9461d2c58fd59012",
-      "after": "5f40b13e2226a46247585fb28ee53fbb28c476325cc39d49f9074808d74c184d",
+      "before": "5f40b13e2226a46247585fb28ee53fbb28c476325cc39d49f9074808d74c184d",
+      "after": "02425acf7389f40476ff82add705bb7b4688210d4becc8dee0f5ee8b80f92fb2",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
+      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1058d9dd7f4220257465c608a7ad25f95d125cc52dba65593d9e5c66be97657e",
-      "after": "89023588bd463921f3d88203a8471399f0bda59c0302121e37913096d7ae6335",
+      "before": "89023588bd463921f3d88203a8471399f0bda59c0302121e37913096d7ae6335",
+      "after": "b208627ea3225ae41615a4e084b0827b752408f6c5d973970d6eb39278a2d1bd",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
+      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "36d90f31a26f3a180237a0d92ab3e0d8fbf4024a4c8858e4fd9a0849ef6a846f",
-      "after": "0e6ac6cd170f143228578f788d6065a81bdf8c57c0df64d6cdc5b197c51bccbe",
+      "before": "0e6ac6cd170f143228578f788d6065a81bdf8c57c0df64d6cdc5b197c51bccbe",
+      "after": "4c88f31a1d91864cbafea45ada006e4a0851de59f2de136e4ad1a6ab96f4fbc1",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
+      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
     }
   ]
 }

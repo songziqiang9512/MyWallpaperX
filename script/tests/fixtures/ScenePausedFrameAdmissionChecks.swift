@@ -1,4 +1,10 @@
-enum SceneDesktopWallpaperHost { static let usesDebugEvidenceWindow = false }
+final class SceneDesktopWallpaperHost {
+    static let usesDebugEvidenceWindow = false
+    var sceneRenderQuality = SceneRenderQuality()
+    var activeSession: SceneDesktopWallpaperSession?
+    var candidateSession: SceneDesktopWallpaperSession?
+    // HOST_QUALITY_METHOD
+}
 enum SceneFramePerformanceTelemetry { static let debugEvidence: Int? = nil }
 enum SceneGraphExecutionResetReason { case testTeardown }
 
@@ -12,9 +18,60 @@ struct SceneBloomConfiguration {
 final class BloomAttachmentTransport {
     private(set) var standardTargets: Int? = 1
     private(set) var pendingStandardTargetRetirement: UUID?
-    var submittedSuppressions: [Bool] = []
     var renderUse: ScenePostProcessingUse?
     // STANDARD_TARGET_RETIREMENT_METHODS
+}
+
+struct RenderQualityInput: Equatable {
+    let bloom: Bool
+    let reflection: Bool
+    let volume: Bool
+}
+
+final class ReflectionHistoryTransport {
+    var renderUse: SceneReflectionUse?
+    var retirements = 0
+    var publish: (() -> Void)?
+}
+
+extension SceneMetalView {
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, volumeLightingEnabled: Bool,
+                     sceneReflectionEnabled: Bool, onReflectionSnapshotPublished: (() -> Void)?,
+                     dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
+                     collectsInitialVideoReadiness: Bool,
+                     textureUseRevision: UInt64?,
+                     performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
+        draws += 1
+        qualityInputs.append(.init(bloom: bloom.suppressedByQuality != true,
+            reflection: sceneReflectionEnabled, volume: volumeLightingEnabled))
+        requestedTextureUseRevisions.append(textureUseRevision)
+        drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
+        drawnMediaGenerations.append(simulationFrame!.mediaThumbnail.generation)
+        preparedTextSnapshot = dynamicTextSnapshot
+        drawnTextGenerations.append(dynamicTextSnapshot?.generation ?? -1)
+        onRender?()
+        if plan == .synchronousDrop { return .dropped(reasonCode: "controlled-sync-failure") }
+        if plan == .deferred || submissions.blocked { return .deferred(reasonCode: "controlled-in-flight") }
+        let buffer = MTLCommandBuffer()
+        let candidate = SceneMetalRenderer.PreparedFrame(commandBuffer: buffer,
+            initialVideoPresentation: collectsInitialVideoReadiness ? (videoPresentation ?? .init()) : nil,
+            renderUse: .init(rasterSampleCount: renderQuality.samples,
+                didFailMultisamplePreparation: false, shadow: renderQuality.shadow,
+                volume: renderVolumeUse, textures: renderTextureUse, postProcessing: bloomPostProcess?.renderUse,
+                reflection: reflection.renderUse),
+            submit: { [self] present in
+                commits += 1
+                presentationFlags.append(present)
+                reflection.publish = onReflectionSnapshotPublished
+                buffer.commit()
+            },
+            cancel: { [self] in cancels += 1 })
+        buffers.append(buffer)
+        candidates.append(candidate)
+        if plan == .cancelled { candidate.cancel() }
+        return .prepared(candidate)
+    }
+    func retireReflectionSnapshots() { reflection.retirements += 1 }
 }
 
 extension Harness {
@@ -31,9 +88,9 @@ extension Harness {
         complete(view, 0, true)
 
         bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .disabled, display: .sdr)
-        owner.applyScenePostProcessing(.disabled)
+        owner.applySceneRenderQuality(.init(postProcessing: .disabled))
         let retirement = bloom.pendingStandardTargetRetirement
-        precondition(retirement != nil && bloom.submittedSuppressions == [false, true])
+        precondition(retirement != nil && view.qualityInputs.map(\.bloom) == [true, false])
         complete(view, 1, false)
         precondition(bloom.pendingStandardTargetRetirement == retirement && bloom.standardTargets != nil)
         precondition(RunLoop.main.fireNext())
@@ -41,9 +98,9 @@ extension Harness {
         precondition(bloom.pendingStandardTargetRetirement == nil && bloom.standardTargets == nil)
 
         bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .standard, display: .sdr)
-        owner.applyScenePostProcessing(.enabled)
+        owner.applySceneRenderQuality(.init(postProcessing: .enabled))
         complete(view, 3, true)
-        precondition(bloom.submittedSuppressions == [false, true, true, false])
+        precondition(view.qualityInputs.map(\.bloom) == [true, false, false, true])
         frozen(owner, before)
         stopped(owner)
     }
@@ -66,11 +123,11 @@ extension Harness {
         let playingTimer = owner.frameTimer
 
         bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .disabled, display: .sdr)
-        owner.applyScenePostProcessing(.disabled)
+        owner.applySceneRenderQuality(.init(postProcessing: .disabled))
         precondition(view.draws == 1 && owner.frameTimer === playingTimer)
         owner.setPlaybackPaused(true)
         let paused = owner.sceneClock.snapshot()
-        precondition(simulatedFrames == 1 && bloom.submittedSuppressions == [false, true],
+        precondition(simulatedFrames == 1 && view.qualityInputs.map(\.bloom) == [true, false],
                      "pausing before the next playing tick must display the already frozen frame with Bloom disabled")
         complete(view, 1, true)
         precondition(bloom.standardTargets == nil && surface.didSubmitSimulationFrame)
@@ -98,21 +155,99 @@ extension Harness {
         let playingTimer = owner.frameTimer
 
         view.renderVolumeUse = .disabled
-        owner.applySceneVolumeLighting(.disabled)
+        owner.applySceneRenderQuality(.init(volumeLighting: .disabled))
         precondition(view.draws == 1 && owner.frameTimer === playingTimer)
         owner.setPlaybackPaused(true)
         let paused = owner.sceneClock.snapshot()
-        precondition(simulatedFrames == 1 && view.volumeLightingInputs == [true, false])
+        precondition(simulatedFrames == 1 && view.qualityInputs.map(\.volume) == [true, false])
         precondition(surface.qualityStatus.completed?.volume == high, "quality tracks the last completed frame")
         complete(view, 1, true)
         precondition(surface.qualityStatus.completed?.volume == .disabled
             && surface.qualityStatus.completed?.shadow == shadow)
 
         view.renderVolumeUse = high
-        owner.applySceneVolumeLighting(.enabled)
+        owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
         complete(view, 2, true)
-        precondition(view.volumeLightingInputs == [true, false, true] && simulatedFrames == 1)
+        precondition(view.qualityInputs.map(\.volume) == [true, false, true] && simulatedFrames == 1)
         precondition(surface.qualityStatus.completed?.volume == high && surface.qualityStatus.completed?.shadow == shadow)
+        frozen(owner, paused)
+        stopped(owner)
+    }
+
+    static func combinedQualityOutputChanges() {
+        for hasReflectionHistory in [true, false] {
+            let on = SceneRenderQuality(postProcessing: .enabled,
+                reflections: hasReflectionHistory ? .enabled : .disabled)
+            let off = SceneRenderQuality(postProcessing: .disabled, volumeLighting: .disabled, reflections: .disabled)
+            let host = SceneDesktopWallpaperHost(), owner = SceneDesktopWallpaperSession()
+            owner.setPlaybackPaused(true)
+            let surface = owner.attach(), view = surface.metalView
+            let paused = owner.sceneClock.snapshot()
+            host.sceneRenderQuality = on
+            host.activeSession = owner
+            owner.scenePostProcessing = .enabled
+            owner.sceneReflectionEnabled = hasReflectionHistory
+            owner.supportsInPlaceStandardBloomChange = true
+            owner.supportsInPlaceStandardVolumeChange = !hasReflectionHistory
+            owner.supportsInPlaceReflectionChange = hasReflectionHistory
+            let prepared = SceneRenderPreparation(quality: on,
+                supportsInPlaceReflectionChange: hasReflectionHistory, supportsInPlaceStandardBloomChange: true,
+                supportsInPlaceStandardVolumeChange: !hasReflectionHistory)
+            precondition(prepared.satisfies(off) == !hasReflectionHistory,
+                         "volume-off remains a cold requirement when the prepared scene owns reflection history")
+
+            let inputOn = RenderQualityInput(bloom: true, reflection: hasReflectionHistory, volume: true)
+            let inputOff = RenderQualityInput(bloom: false, reflection: false, volume: hasReflectionHistory)
+            owner.startFrameDriver()
+            complete(view, 0, true)
+            host.applySceneRenderQuality(off)
+            precondition(host.sceneRenderQuality == off && view.qualityInputs == [inputOn, inputOff]
+                && view.presentationFlags == [true, true], "one accepted vector must submit one combined frame")
+            precondition(view.reflection.retirements == (hasReflectionHistory ? 1 : 0))
+            complete(view, 1, true)
+            stopped(owner)
+
+            view.reflection.renderUse = hasReflectionHistory ? .waitingForHistory : nil
+            host.applySceneRenderQuality(on)
+            precondition(view.qualityInputs == [inputOn, inputOff, inputOn] && view.commits == 3)
+            complete(view, 2, true)
+            stopped(owner)
+            if hasReflectionHistory {
+                let publish = view.reflection.publish!
+                view.reflection.renderUse = .live
+                publish()
+                publish()
+                precondition(view.qualityInputs == [inputOn, inputOff, inputOn, inputOn] && view.commits == 4,
+                             "only the pending reflection publication adds a follow-up frame")
+                complete(view, 3, true)
+            }
+            let settled = view.commits
+            host.applySceneRenderQuality(on)
+            precondition(view.commits == settled && surface.onReflectionSnapshotPublished == nil)
+            frozen(owner, paused)
+            stopped(owner)
+        }
+    }
+
+    static func displayHDRAndVolumeChangeTogether() {
+        let owner = SceneDesktopWallpaperSession()
+        owner.setPlaybackPaused(true)
+        let hdr = owner.attach(1), sdr = owner.attach(2)
+        hdr.window.screen = Screen(maximumPotentialExtendedDynamicRangeColorComponentValue: 4)
+        sdr.window.screen = Screen()
+        owner.supportsInPlaceStandardVolumeChange = true
+        let paused = owner.sceneClock.snapshot()
+        owner.startFrameDriver()
+        complete(hdr.metalView, 0, true)
+        complete(sdr.metalView, 0, true)
+
+        owner.applySceneRenderQuality(.init(postProcessing: .ultraDisplayHDR, volumeLighting: .disabled))
+        precondition(hdr.metalView.metalLayer.wantsExtendedDynamicRangeContent
+            && !sdr.metalView.metalLayer.wantsExtendedDynamicRangeContent)
+        for view in [hdr.metalView, sdr.metalView] {
+            precondition(view.qualityInputs.map(\.volume) == [true, false] && view.commits == 2)
+            complete(view, 1, true)
+        }
         frozen(owner, paused)
         stopped(owner)
     }

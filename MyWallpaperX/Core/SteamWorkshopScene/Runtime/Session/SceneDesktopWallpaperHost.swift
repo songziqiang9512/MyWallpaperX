@@ -106,20 +106,10 @@ final class SceneDesktopWallpaperHost {
     }
 
     func applySceneRenderQuality(_ quality: SceneRenderQuality) {
-        let previous = sceneRenderQuality
+        guard quality != sceneRenderQuality else { return }
         sceneRenderQuality = quality
-        if quality.postProcessing != previous.postProcessing {
-            activeSession?.applyScenePostProcessing(quality.postProcessing)
-            candidateSession?.applyScenePostProcessing(quality.postProcessing)
-        }
-        if quality.volumeLighting != previous.volumeLighting {
-            activeSession?.applySceneVolumeLighting(quality.volumeLighting)
-            candidateSession?.applySceneVolumeLighting(quality.volumeLighting)
-        }
-        if quality.reflections != previous.reflections {
-            activeSession?.applySceneReflection(quality.reflections)
-            candidateSession?.applySceneReflection(quality.reflections)
-        }
+        activeSession?.applySceneRenderQuality(quality)
+        candidateSession?.applySceneRenderQuality(quality)
     }
 
     func setCanvasFit(_ fits: Bool) {
@@ -257,9 +247,7 @@ final class SceneDesktopWallpaperHost {
 
     func configure(_ session: SceneDesktopWallpaperSession) {
         session.applyAnimationFrameRate(animationFrameRate, displayLimit: displayCadenceLimit)
-        session.applyScenePostProcessing(sceneRenderQuality.postProcessing)
-        session.applySceneVolumeLighting(sceneRenderQuality.volumeLighting)
-        session.applySceneReflection(sceneRenderQuality.reflections)
+        session.applySceneRenderQuality(sceneRenderQuality)
         session.fitsCanvas = fitsCanvas
         session.screenTopology = screenTopology
         session.setPlaybackPaused(playbackPaused)

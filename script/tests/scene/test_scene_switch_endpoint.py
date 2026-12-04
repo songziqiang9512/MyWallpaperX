@@ -588,6 +588,7 @@ class SceneSwitchEndpointTests(unittest.TestCase):
         session = (SESSION / "SceneDesktopWallpaperSession.swift").read_text()
         providers = (SESSION / "SceneDesktopWallpaperSession+VideoProviders.swift").read_text()
         host = (SESSION / "SceneDesktopWallpaperHost.swift").read_text()
+        quality = ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
         support = r'''
 import Foundation
 import QuartzCore
@@ -608,8 +609,14 @@ struct Context {
     var sceneScriptDynamicLayerRuntime=LayerTopology()
     func requiresSystemMedia(excludingLayerIDs:Set<Int>)->Bool{usesSystemMedia}
 }
-enum SceneReflectionQuality { case disabled, enabled }
-final class MetalView { var retired = 0; func retireReflectionSnapshots() { retired += 1 } }
+final class MetalView {
+    struct UnusedBloom { func setStandardTargetsRetiring(_ retiring: Bool) { preconditionFailure("no Bloom was prepared") } }
+    var renderer: MetalView { self }
+    let bloomPostProcess: UnusedBloom? = nil
+    var retired = 0
+    func retireReflectionSnapshots() { retired += 1 }
+    func setDisplayHDRRequested(_ requested: Bool) -> Bool { preconditionFailure("no HDR edit was requested") }
+}
 final class Surface {
     let metalView = MetalView()
     var pendingPausedFrame: Int?
@@ -621,7 +628,10 @@ final class Surface {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
     let supportsInPlaceReflectionChange = true
+    let supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false
     var sceneReflectionEnabled = true
+    var scenePostProcessing: ScenePostProcessingMode = .ultra
+    var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var soundPlaybackRegistry:Sound?=Sound();var videoTextureSourceRegistry:Video?=Video()
     let sceneClock=Clock();var pausedFrameRetryDeadline:Double?
     var surfaces:[Int:Surface]=[:];var frameTimer:Timer?;var frameDriverDeadline:Double?
@@ -679,10 +689,10 @@ final class Surface {
         session.reconcileSystemMediaDemand()
         precondition(SceneSystemMediaDemandRegistry.shared.consumers.contains(session.lifecycleID),
             "consumer recovery reacquires the same visible-session lease")
-        session.applySceneReflection(.disabled)
+        session.applySceneRenderQuality(.init(reflections: .disabled))
         precondition(surface.metalView.retired == 1 && !surface.didSubmitSimulationFrame
             && surface.onReflectionSnapshotPublished == nil)
-        session.applySceneReflection(.enabled)
+        session.applySceneRenderQuality(.init(reflections: .enabled))
         let published = surface.onReflectionSnapshotPublished!
         host.setPlaybackPaused(false)
         precondition(surface.onReflectionSnapshotPublished != nil && !session.sceneClock.isPaused,
@@ -700,7 +710,8 @@ final class Surface {
 '''
         support = support.replace("// SESSION", "\n".join((
             method(session, "func setOutputActive(_ active: Bool, playbackPaused: Bool)"),
-            method(session, "func applySceneReflection(_ quality: SceneReflectionQuality)"),
+            method(session, "func applySceneRenderQuality(_ quality: SceneRenderQuality)"),
+            method(session, "func invalidatePausedDisplayOutput(for surface: Surface) -> Bool"),
             method(session, "func reconcileSystemMediaDemand(requestID: UUID? = nil)"),
             method(providers, "func setPlaybackPaused(_ paused: Bool)"),
         )))
@@ -715,7 +726,7 @@ final class Surface {
             source.write_text(support)
             executable = directory / "harness"
             built = subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library",
-                                    str(source), "-o", str(executable)],
+                                    str(quality), str(source), "-o", str(executable)],
                                    capture_output=True, text=True, timeout=60)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=10)
