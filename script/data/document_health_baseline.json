@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 255859
+      "bytes": 256404
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -719,11 +719,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "e2f5944c27875e84df5d2f3ca6dda6277b4fea97368486a8ab24fb77e0507140",
-      "after": "f7b147cced2f3024b96149041587cf02c90e500d0f72f0999d03460bba0173d7",
-      "owner": "壁纸画质实测",
-      "reason": "记录已退出的 JPEG 和 Web 文本试验，避免为微小代价增加职责。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#quality-single-jpeg-and-web-mutation-screening"
+      "before": "f7b147cced2f3024b96149041587cf02c90e500d0f72f0999d03460bba0173d7",
+      "after": "2d8cec67bed44134cf3156993586b707e8bc0d602f752badeced1e3ff47d2cc1",
+      "owner": "Scene 抗锯齿实测",
+      "reason": "核对普通末图的真实主色附件和现有终端采样，记录扩域停止条件。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-local-terminal-image-screening"
     },
     {
       "section": "bodies",
