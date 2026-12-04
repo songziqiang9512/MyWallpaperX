@@ -233,6 +233,9 @@ extension SceneDesktopWallpaperSession {
         )
         let screensByID = Dictionary(uniqueKeysWithValues: surfaceScreens.map { ($0.1, $0.0) })
         let automaticColors = launchContext.preparedDeviceResources.baseImages.automaticParticleColorBindings()
+        let descriptor = launchContext.runtimeInput.renderDescriptor
+        let bloomPreparation = descriptor.camera.bloom.preparation(
+            for: descriptor.colorTargetFormat.metalPixelFormat, definitions: launchContext.dynamicDefinitionIndex)
         for prepared in preparedSurfaces {
             let screenID = prepared.displayID
             guard let screen = screensByID[screenID] else {
@@ -249,7 +252,7 @@ extension SceneDesktopWallpaperSession {
                 declaredIdentities: Set(launchContext.materialAssetCatalog.videoDeclarations.keys),
                 visibilityTargets: materialVideoVisibility)
             guard let metalView = SceneMetalView(
-                renderDescriptor: launchContext.runtimeInput.renderDescriptor,
+                renderDescriptor: descriptor,
                 utilitySourceRoutes: launchContext.frameSchema.utilitySourceRoutes,
                 verifiedXRayStageKeys: launchContext.effectAdmissionCatalog.verifiedXRayStageKeys,
                 baseMaterialProviderBindings:
@@ -259,8 +262,7 @@ extension SceneDesktopWallpaperSession {
                     launchContext.preparedDeviceResources.staticModels,
                 allowsProjectedSpotVolume: allowsProjectedSpotVolume,
                 allowsSceneReflection: allowsSceneReflection,
-                hasDynamicBloom: launchContext.runtimeInput.propertyBindingProgram
-                    .instructions.contains { $0.target == .scene(.bloomEnabled) },
+                bloomPreparation: bloomPreparation,
                 instantiatedSceneScriptTargets: Set(
                     (launchContext.sceneScriptScalarProgram.definitions
                         + launchContext.propertyVectorScriptProgram.definitions).map(\.target)

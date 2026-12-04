@@ -27,7 +27,7 @@ extension SceneMetalRenderer {
         ordinaryRasterSampleCount: Int = 1,
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
-        hasDynamicBloom: Bool = false,
+        preparesBloom: Bool,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
         pipelineRepository: SceneImageEffectPipelineRepository,
@@ -43,7 +43,7 @@ extension SceneMetalRenderer {
         self.commandQueue = commandQueue
         self.renderDescriptor = renderDescriptor
         let bloom = renderDescriptor.camera.bloom
-        self.bloomPostProcess = bloom.allowsBloom && (bloom.enabled || hasDynamicBloom)
+        self.bloomPostProcess = preparesBloom
             ? SceneBloomPostProcess(
                 device: device,
                 pixelFormat: renderDescriptor.colorTargetFormat.metalPixelFormat,

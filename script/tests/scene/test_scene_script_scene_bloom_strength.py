@@ -162,6 +162,15 @@ HARNESS = r'''
             && excluded.constructionReport.expectedScalarTargets.isEmpty
         let ordinary = try candidate(scene, bindings(document(pass, withPeer: true)))
         facts["layer-keeps-real-source"] = ordinary.scalarProgram.bindings.first { $0.target == peer }?.layerID == 41
+        var zero = scene
+        zero.camera.bloom = .init(enabled: true, strength: 0, threshold: 0.65, tint: SIMD3(1, 1, 1))
+        let writer = try candidate(zero, bindings(document("export function update(v){return v+.8;}", value: 0))).scalarProgram
+        let written = writer.evaluate(inputs: [target: .scalar(0)], frame: frame())
+        let definitions = SceneDynamicSnapshotResolver.prepare(definitions: writer.definitions)
+        let resolved = zero.camera.bloom.resolving(snapshot(writer.definitions, written.values))
+        facts["zero-seed-keeps-live-writer"] = zero.camera.bloom.preparation(for: .bgra8Unorm, definitions: definitions) == .pipeline
+            && written.failures.isEmpty && close(written.values[target], 0.8)
+            && resolved.standardContributes(to: .bgra8Unorm)
         return facts
     }
     static func failureFacts() throws -> [String: Bool] {

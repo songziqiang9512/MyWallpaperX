@@ -130,6 +130,26 @@ enum SceneStandardBloomResizeChecks {
             ("black tint", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 0.1, tint: .zero)),
             ("brightness ceiling", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 1, tint: SIMD3(1, 0.25, 0.5))),
         ] {
+            let staticDefinitions = SceneDynamicSnapshotResolver.prepare(definitions: [])
+            check(config.preparation(for: .bgra8Unorm, definitions: staticDefinitions) == .zeroContribution,
+                  "cold \(label) needs no pipelines")
+            check(config.preparation(for: .rgba16Float, definitions: staticDefinitions) == .pipeline,
+                  "cold \(label) leaves float preparation unchanged")
+            let dynamicInputs: [SceneDynamicTargetDefinition] = [
+                .init(target: .scene(.bloomStrength), valueType: .scalar, authoredValue: .scalar(2)),
+                .init(target: .scene(.bloomThreshold), valueType: .scalar, authoredValue: .scalar(1)),
+                .init(target: .scene(.bloomTint), valueType: .vector3, authoredValue: .vector3(1, 1, 1)),
+            ]
+            for input in dynamicInputs {
+                let definitions = SceneDynamicSnapshotResolver.prepare(definitions: [input])
+                check(config.preparation(for: .bgra8Unorm, definitions: definitions) == .pipeline,
+                      "cold \(label) keeps planned writer \(input.target)")
+            }
+            let enableDefinitions = SceneDynamicSnapshotResolver.prepare(definitions: [
+                .init(target: .scene(.bloomEnabled), valueType: .bool, authoredValue: .bool(true)),
+            ])
+            check(config.preparation(for: .bgra8Unorm, definitions: enableDefinitions) == .zeroContribution,
+                  "an enable switch cannot restore cold \(label)")
             autoreleasepool {
                 let owner = SceneBloomPostProcess(device: device)!
                 let initialBudget = budget.snapshot.residentBytes

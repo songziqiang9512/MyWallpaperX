@@ -4,6 +4,10 @@ import Metal
 /// `general` bloom keys (user-directed 2026-09-26; reference: the
 /// MirageWallpaper `__bloom` LDR post-process chain).
 nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
+    enum Preparation {
+        case disabled, zeroContribution, pipeline
+    }
+
     /// Authored HDR Bloom parameters. Display EDR is a separate terminal policy.
     nonisolated struct HDR: Codable, Equatable, Sendable {
         let strength: Float
@@ -26,6 +30,17 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 
     var allowsBloom: Bool { suppressedByQuality != true }
     var hdrTintIsBlack: Bool { tint == .zero }
+
+    func preparation(for pixelFormat: MTLPixelFormat,
+                     definitions: SceneDynamicSnapshotDefinitionIndex) -> Preparation {
+        guard allowsBloom, enabled || definitions.contains(.scene(.bloomEnabled)) else { return .disabled }
+        guard hdr == nil, pixelFormat == .bgra8Unorm, !standardContributes(to: pixelFormat) else { return .pipeline }
+        if definitions.contains(.scene(.bloomStrength)) || definitions.contains(.scene(.bloomThreshold))
+            || definitions.contains(.scene(.bloomTint)) {
+            return .pipeline
+        }
+        return .zeroContribution
+    }
 
     func standardContributes(to pixelFormat: MTLPixelFormat) -> Bool {
         guard strength != 0 else { return false }

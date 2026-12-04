@@ -115,7 +115,7 @@ class SceneMetalView: NSView {
         staticModelResources: ScenePreparedStaticModelResources = .empty,
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
-        hasDynamicBloom: Bool = false,
+        bloomPreparation: SceneBloomConfiguration.Preparation,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
         pipelineRepository: SceneImageEffectPipelineRepository,
@@ -143,7 +143,7 @@ class SceneMetalView: NSView {
             ordinaryRasterSampleCount: imageLayerPipeline.multisampleRasterSampleCount,
             allowsProjectedSpotVolume: allowsProjectedSpotVolume,
             allowsSceneReflection: allowsSceneReflection,
-            hasDynamicBloom: hasDynamicBloom,
+            preparesBloom: bloomPreparation == .pipeline,
             instantiatedSceneScriptTargets: instantiatedSceneScriptTargets,
             scriptSourceEvidence: scriptSourceEvidence,
             pipelineRepository: pipelineRepository, resolvedMaterialRuntime: resolvedMaterialRuntime
@@ -172,9 +172,12 @@ class SceneMetalView: NSView {
             ? CGColorSpace.extendedLinearSRGB : CGColorSpace.sRGB)
         // HDR terminal export needs blits even when optional mapping pipeline
         // preparation fails: accumulating scenes safely export retained raw.
+        // Removing Bloom's PSOs must preserve readability for an existing MSAA color continuation.
+        let rootMaySeedFromBloomDrawable = bloomPreparation == .zeroContribution && renderer.multisampleTargets != nil
         layer.framebufferOnly = !renderDescriptor.persistsSceneColor
             && !renderer.hasPreparedReflectionConsumers
             && renderer.bloomPostProcess == nil
+            && !rootMaySeedFromBloomDrawable
             && renderer.displayMappingPostProcess == nil
             && !renderDescriptor.requiresReadableFramebuffer(
             sceneBackgroundLayerIDs: resolvedMaterialRuntime.sceneBackgroundLayerIDs,
