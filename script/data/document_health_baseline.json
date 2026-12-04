@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 41986
+      "bytes": 42253
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 50145
+      "bytes": 50239
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 313365
+      "bytes": 314664
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 312375
+      "bytes": 313388
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 91034
+      "bytes": 91243
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -754,15 +754,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
-      "after": "f5d40e5b8292ce391645ea593196768da218f78439407ca0306d0d97029bec8a",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
       "before": "970699b466a2113002600db12e0d2fd0eab5062dffdef4ce4d66f96278574b37",
       "after": "525354edc35ddbfaa41a7edb5dab26f0a15283817cae25a42808e18d0cf3ab1b",
@@ -773,38 +764,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "87b93b38c3455b10ea27314a0f7724fffe5b6be0dc017881de6c854c5fc32e4e",
-      "after": "df031cf0343777c5f2f1de0819b35b9adde1892cb6102f3dd2b42737aa17850a",
+      "before": "df031cf0343777c5f2f1de0819b35b9adde1892cb6102f3dd2b42737aa17850a",
+      "after": "9818c99da7b4827d8d31e0a4da4b27e7c7bc3b167ec7a8b3ff33cd9e7f9c3282",
       "owner": "wallpaper-quality",
-      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "0a88151658653d1bbc319dfc8c6f6a309a8b937f5a3ef038960bd0faded1da0d",
-      "after": "1521d805072db6a9b27c6323fd49102be433bfe912d129760218dc225dfcdb70",
+      "before": "1521d805072db6a9b27c6323fd49102be433bfe912d129760218dc225dfcdb70",
+      "after": "afe0ec0a35ec26331bdc335c13d51e5fcf057f34fcf5063de93c4a6fbf58127f",
       "owner": "wallpaper-quality",
-      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e208046bcc674beaa9b7249986e31419cab08c15e3770236aaa2354fb484a07e",
-      "after": "9fce0d91b05176af7863ed48c98ac3bb9134ee32367cf3a9eebd24378f28bba7",
+      "before": "9fce0d91b05176af7863ed48c98ac3bb9134ee32367cf3a9eebd24378f28bba7",
+      "after": "5b692f4db696e242091d1d0b76a2aa72638ad253f793b9f7c6af913b3b75a66f",
       "owner": "wallpaper-quality",
-      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "183900078959878003faf1245725ba5a835dadbbdad78b034221d630eeb8dc22",
-      "after": "11821a2acf3ff21ffbaedc263e9c83e1a0e646cf8518508d0ee678328e6609d3",
+      "before": "11821a2acf3ff21ffbaedc263e9c83e1a0e646cf8518508d0ee678328e6609d3",
+      "after": "f945b34c2c27f773cdfa1a7cb8f577b9a011c6824b25b643462840e9b8cf20df",
       "owner": "wallpaper-quality",
-      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "f5d40e5b8292ce391645ea593196768da218f78439407ca0306d0d97029bec8a",
+      "after": "69aa5dec6c82fc841e2a4673127b5711de70abc6381c5d1b4fdda954dddae2b6",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
     }
   ]
 }

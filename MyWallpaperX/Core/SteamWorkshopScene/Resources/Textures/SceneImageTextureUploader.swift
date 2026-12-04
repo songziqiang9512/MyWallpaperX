@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -887,12 +888,24 @@ nonisolated enum SceneImageTextureUploader {
               CFDataGetLength(provider) >= sourceBytes.partialValue,
               let bytes = CFDataGetBytePtr(provider) else { return nil }
         let data = withExtendedLifetime(provider) {
-            // Canonical, tightly packed straight RGBA at the requested extent
-            // already is the output. Preserve its bytes without identity filtering.
-            if rgb, bits == 8, alpha == .last, !little,
-               outputWidth == image.width, outputHeight == image.height,
-               image.bytesPerRow == rowBytes.partialValue {
-                return Data(bytes: bytes, count: sourceBytes.partialValue)
+            if rgb, bits == 8, !little, outputWidth == image.width, outputHeight == image.height {
+                if alpha == .last, image.bytesPerRow == rowBytes.partialValue {
+                    return Data(bytes: bytes, count: sourceBytes.partialValue)
+                }
+                if alpha == .noneSkipLast {
+                    var rgba = Data(count: outputPixels.partialValue * 4)
+                    let status = rgba.withUnsafeMutableBytes { output in
+                        let height = vImagePixelCount(outputHeight), width = vImagePixelCount(outputWidth)
+                        var source = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes),
+                            height: height, width: width, rowBytes: image.bytesPerRow)
+                        var target = vImage_Buffer(data: output.baseAddress,
+                            height: height, width: width, rowBytes: outputWidth * 4)
+                        // RGBX uses the physical last byte for opaque alpha.
+                        return vImageOverwriteChannelsWithScalar_ARGB8888(
+                            255, &source, &target, 0x1, vImage_Flags(kvImageDoNotTile))
+                    }
+                    if status == kvImageNoError { return rgba }
+                }
             }
             return premultipliedBoxResampledRGBA(
                 sourceWidth: image.width, sourceHeight: image.height,

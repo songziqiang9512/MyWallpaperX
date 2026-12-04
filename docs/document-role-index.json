@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "92a2d2d3d802a0767edb9fd7523029184489fa765141b312c42524c211d02975",
+        "sourceSHA256": "dee55829763fc4c772654e20af1b14a1068f8e5ad6ad6fbf8702476d31430079",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-        "limitations": "两部独立作者原作，签名 Debug M4 单内屏。逐屏代表值及原窗取样，未测逐刷新或功耗。"
+        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "737eedee541b009f4dbb92e71d708e76fccab7ec7b0d6f4fec8d9d5b69ff781c",
+        "sourceSHA256": "8973508fb440ddd5e1f01afa89e04e0c7c564c95612c01d4b1ebf62f8f71b39f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-        "limitations": "两部独立作者原作，签名 Debug M4 单内屏。逐屏代表值及原窗取样，未测逐刷新或功耗。"
+        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2178be952df05ac98d0d22de1d59876b1fe0e682695df7842bfbf766cfa85a80",
+        "sourceSHA256": "7c9308510b76773cf501984628631b0af131acd8eafbed4336bffe70886d4b83",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-        "limitations": "两部独立作者原作，签名 Debug M4 单内屏。逐屏代表值及原窗取样，未测逐刷新或功耗。"
+        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "462978b89f11bc6c916aabca5e1c591d878cdc89793aa4b9ca2d113a5919d22d",
+        "sourceSHA256": "438d73231a90ebf01a2b8f3c3694308cfe4b9af252d562d836c428edfb1acff9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-        "limitations": "两部独立作者原作，签名 Debug M4 单内屏。逐屏代表值及原窗取样，未测逐刷新或功耗。"
+        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2c16b2dc661df436f0b4fd67e9cec48036bc455225472ff7000d91c9e05d5ae1",
+        "sourceSHA256": "8603ab34c144bf8dd87ec24bd063a93365cd686c34f7a49e0e7354fc66622d2a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
+        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
+        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
       }
     },
     {

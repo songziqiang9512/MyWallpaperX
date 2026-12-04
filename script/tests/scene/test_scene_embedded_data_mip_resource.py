@@ -334,6 +334,9 @@ private enum EmbeddedDataMipHarness {
                 channels: 2, gray: true, alpha: .noneSkipLast), gray),
             ("rgb-padding-first-little", image([203,91,17,9,200,128,64,9, 73,9,221,9,89,173,31,9],
                 channels: 4, alpha: .noneSkipFirst, order: .byteOrder32Little), rgb),
+            ("rgbx-strided", image([17,91,203,0,64,128,200,128,9,9,9,9,
+                                    221,9,73,255,31,173,89,37,9,9,9,9],
+                channels: 4, rowBytes: 12, alpha: .noneSkipLast), rgb),
             ("rgba-transparent-strided", image([17,91,203,0,64,128,200,128,9,9,9,9,
                                               221,9,73,255,31,173,89,37,9,9,9,9],
                 channels: 4, rowBytes: 12, alpha: .last), rgba),
@@ -785,7 +788,7 @@ class SceneEmbeddedDataMipResourceTests(unittest.TestCase):
         layouts = self.result["packedLayouts"]
         self.assertEqual(set(layouts), {
             "rgb24-strided", "gray8-strided", "gray-alpha-last", "gray-alpha-first-little",
-            "gray-padding-last", "rgb-padding-first-little", "rgba-transparent-strided",
+            "gray-padding-last", "rgb-padding-first-little", "rgbx-strided", "rgba-transparent-strided",
             "rgba-first-little", "rejected",
         })
         for name, facts in layouts.items():
