@@ -35,8 +35,13 @@ final class WallpaperGridHoverTracking {
     }
 }
 
+@MainActor protocol WallpaperGridScrollHost: AnyObject {
+    /// Zero marks a direct gesture boundary, not an elastic-only change.
+    var onDirectGridScroll: ((WallpaperGridScrollView, CGFloat, TimeInterval) -> Void)? { get }
+}
+
 final class WallpaperGridScrollView: NSScrollView {
-    // The wheel override only observes phases and forwards the original event.
+    // The wheel override observes phases and forwards the original event.
     // Keep AppKit's responsive scrolling, which overrides otherwise opt out of.
     override class var isCompatibleWithResponsiveScrolling: Bool { true }
 
@@ -73,6 +78,7 @@ final class WallpaperGridScrollView: NSScrollView {
     /// scroll-phase owner, rather than serializing preferences on every pixel.
     var onScrollSettled: (() -> Void)?
     private var wheelEndWork: DispatchWorkItem?
+    private var directWheel: (origin: CGFloat, time: TimeInterval)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -165,6 +171,8 @@ final class WallpaperGridScrollView: NSScrollView {
             name: NSScrollView.willStartLiveScrollNotification, object: self)
         NotificationCenter.default.addObserver(self, selector: #selector(liveScrollEnded),
             name: NSScrollView.didEndLiveScrollNotification, object: self)
+        NotificationCenter.default.addObserver(self, selector: #selector(reportDirectVerticalMotion),
+            name: NSScrollView.didLiveScrollNotification, object: self)
     }
 
     @objc private func liveScrollStarted() {
@@ -184,12 +192,45 @@ final class WallpaperGridScrollView: NSScrollView {
         wheelEndWork?.cancel()
         wheelEndWork = nil
         setScrolling(true)
+        let observer = event.momentumPhase.isEmpty ? directScrollObserver : nil
+        if event.phase.contains(.began) { observer?(self, 0, event.timestamp) }
+        let ending = !event.phase.intersection([.ended, .cancelled]).isEmpty
+        directWheel = observer != nil && !ending && abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
+            ? (clampedVerticalOrigin, event.timestamp) : nil
         super.scrollWheel(with: event)
+        // A plain wheel can move in this call. Responsive scrolling can move
+        // later and calls the same observer with the remaining displacement.
+        if directWheel != nil { reportDirectVerticalMotion() }
+        if ending { observer?(self, 0, event.timestamp) }
         if (event.phase.isEmpty && event.momentumPhase.isEmpty)
             || !event.phase.intersection([.ended, .cancelled]).isEmpty
             || !event.momentumPhase.intersection([.ended, .cancelled]).isEmpty {
             scheduleScrollEnd()
         }
+    }
+
+    @objc private func reportDirectVerticalMotion() {
+        guard let wheel = directWheel, let observer = directScrollObserver else { return }
+        let origin = clampedVerticalOrigin
+        guard origin != wheel.origin else { return }
+        directWheel = (origin, wheel.time)
+        observer(self, (origin - wheel.origin) * (contentView.isFlipped ? 1 : -1), wheel.time)
+    }
+
+    private var directScrollObserver: ((WallpaperGridScrollView, CGFloat, TimeInterval) -> Void)? {
+        var ancestor = superview
+        while let view = ancestor {
+            if let host = view as? WallpaperGridScrollHost { return host.onDirectGridScroll }
+            ancestor = view.superview
+        }
+        return nil
+    }
+
+    private var clampedVerticalOrigin: CGFloat {
+        let lower = -(contentView.isFlipped ? contentInsets.top : contentInsets.bottom)
+        let upper = max(lower, (documentView?.frame.maxY ?? 0) - contentView.bounds.height
+                        + (contentView.isFlipped ? contentInsets.bottom : contentInsets.top))
+        return min(upper, max(lower, contentView.bounds.minY))
     }
 
     private func scheduleScrollEnd() {
@@ -267,6 +308,7 @@ final class WallpaperGridScrollView: NSScrollView {
     private func setScrolling(_ scrolling: Bool) {
         guard isGridScrolling != scrolling else { return }
         isGridScrolling = scrolling
+        if !scrolling { directWheel = nil }
         updatePullCount()
         if let collection = documentView as? NSCollectionView {
             for case let item as WallpaperGridHoverItem in collection.visibleItems() {

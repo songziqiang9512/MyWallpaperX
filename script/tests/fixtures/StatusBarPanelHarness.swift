@@ -160,7 +160,8 @@ final class AppKitThumbnailProvider {
     static var cancellations: [ThumbnailCacheRequestCancellation] = []
     static var wallpapers: [VideoWallpaper] = []
     init(wallpaperManager: WallpaperManager) {}
-    func loadThumbnail(for item: VideoWallpaper, completion: @escaping (NSImage?) -> Void) -> ThumbnailCacheRequestCancellation {
+    func loadThumbnail(for item: VideoWallpaper, request: ThumbnailRequest?, completion: @escaping (NSImage?) -> Void) -> ThumbnailCacheRequestCancellation {
+        precondition(request == nil, "the larger menu cover keeps its original demand")
         let cancellation = ThumbnailCacheRequestCancellation()
         Self.cancellations.append(cancellation)
         Self.completions.append(completion)
@@ -429,6 +430,15 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         let legacy = WallpaperInterfaceSettings(defaults: defaults)
         precondition(legacy.values.statusIcon == .icon && legacy.values.statusPanelTitle == nil,
             "an existing snapshot without a custom title must keep its other values")
+        precondition(legacy.values.playbackBar == .init(), "old interface snapshots inherit the playback bar defaults")
+        preferences.update {
+            $0.playbackBar.followsScrolling = true
+            $0.playbackBar.enabled = false
+        }
+        let reopenedInterface = WallpaperInterfaceSettings(defaults: defaults).values
+        precondition(!reopenedInterface.playbackBar.enabled && reopenedInterface.playbackBar.requiresWallpaper
+            && reopenedInterface.playbackBar.followsScrolling && reopenedInterface.statusIcon == .icon)
+        preferences.update { $0.playbackBar = .init() }
         let changes = preferences.publisher(for: \.statusPanelTitle).sink {
             panel.applyTitle($0 ?? WallpaperInterfaceSettings.defaultStatusPanelTitle)
         }

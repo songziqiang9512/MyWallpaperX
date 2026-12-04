@@ -189,60 +189,6 @@ private func wheel(phase: Int64 = 0, momentum: Int64 = 0,
     return native
 }
 
-private final class PullCountDocument: NSView {
-    override var isFlipped: Bool { true }
-}
-
-/// Only the controlled geometry mode selects this before the original product
-/// observers attach. Native input and every older mode use AppKit's normal clip.
-enum GridScrollClipProbe { static var usesControlledGeometry = false }
-final class GridScrollGeometryClip: NSClipView {
-    override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect { proposedBounds }
-}
-
-private final class PullCountToolbar: NSObject, NSToolbarDelegate {
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.init("count")] }
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.init("count")] }
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
-        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.view = NSButton(title: "Native toolbar", target: nil, action: nil)
-        return item
-    }
-}
-
-private final class PullCountFixture {
-    let window = PointerWindow(contentRect: NSRect(x: 100, y: 100, width: 420, height: 320),
-        styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
-    let scroll = WallpaperGridScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 320))
-    let document: PullCountDocument
-    let toolbarDelegate = PullCountToolbar()
-    var permitsInput = true
-
-    init(height: CGFloat) throws {
-        document = PullCountDocument(frame: NSRect(x: 0, y: 0, width: 400, height: height))
-        window.isReleasedWhenClosed = false
-        window.toolbarStyle = .unified
-        let toolbar = NSToolbar(identifier: "pull-count-native")
-        toolbar.delegate = toolbarDelegate
-        window.toolbar = toolbar
-        window.contentView = scroll
-        window.setContentSize(NSSize(width: 420, height: 320))
-        scroll.hasVerticalScroller = true
-        scroll.hasHorizontalScroller = false
-        scroll.documentView = document
-        scroll.permitsPullCountInput = { [weak self] in self?.permitsInput == true }
-        scroll.pullCountText = "共 42 张壁纸"
-        window.orderFrontRegardless(); window.makeKey(); NSApp.activate()
-        pump(0.1)
-        scroll.layoutSubtreeIfNeeded()
-        guard window.screen != nil, label != nil else { throw FixtureFailure.unavailable("native pull-count surface") }
-    }
-
-    var label: NSTextField? { scroll.subviews.compactMap { $0 as? NSTextField }.first }
-    func cleanup() { scroll.removeFromSuperview(); window.orderOut(nil); window.close() }
-}
-
 struct Checks {
     static var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     var values: [String: Bool] = [:]
@@ -953,6 +899,8 @@ struct Checks {
             }
         }
     }
+
+
 }
 
 @main
@@ -984,6 +932,7 @@ private enum GridScrollChecks {
         case "native-refresh": try checks.nativeRefresh()
         case "pull-count-geometry": try checks.pullCountGeometry()
         case "pull-count-native-input": try checks.pullCountNativeInput()
+        case "playback-bar-wheel": try checks.playbackBarWheel()
         default: throw FixtureFailure.unavailable("unknown native test case")
         }
         var result: [String: Any] = ["checks": checks.values, "details": checks.details, "observations": checks.observations,

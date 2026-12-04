@@ -22,6 +22,12 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
         case workshop, wallhaven, pixiv, pixabay
     }
 
+    struct PlaybackBar: Codable, Equatable {
+        var enabled = true
+        var requiresWallpaper = true
+        var followsScrolling = false
+    }
+
     var workshopPreview: WorkshopPreview = .hoverAndDetails
     var startupPage: StartupPage = .lastPage
     var startupPlaylist: UUID?
@@ -30,10 +36,16 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
     var statusIcon: StatusIcon = .gpuUsage
     var statusPanelTitle: String?
     var hiddenSources: Set<Source> = []
+    private var configuredPlaybackBar: PlaybackBar?
 
     var iconAppearance: Appearance {
         get { fixedIconAppearance ?? .system }
         set { fixedIconAppearance = newValue == .system ? nil : newValue }
+    }
+
+    var playbackBar: PlaybackBar {
+        get { configuredPlaybackBar ?? .init() }
+        set { configuredPlaybackBar = newValue == .init() ? nil : newValue }
     }
 }
 

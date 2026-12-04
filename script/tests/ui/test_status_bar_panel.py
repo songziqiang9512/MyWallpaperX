@@ -78,8 +78,9 @@ class StatusBarPanelTests(unittest.TestCase):
             harness.write_text(template)
             sources = [ROOT / "MyWallpaperX/App" / name for name in [
                 "StatusBarPanelPresentation.swift", "StatusBarPanelControls.swift",
-                "StatusBarPanelView.swift", "StatusBarPanelViewController.swift"]]
+                "StatusBarPanelView.swift", "StatusBarPanelViewController.swift", "CurrentWallpaperCoverRequest.swift"]]
             sources.append(ROOT / "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift")
+            sources.append(ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift")
             build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
                                     "-module-cache-path", str(work / "modules"),
                                     *map(str, sources),

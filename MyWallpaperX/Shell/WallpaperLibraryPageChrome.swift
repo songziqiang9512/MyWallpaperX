@@ -15,7 +15,7 @@ final class WallpaperLibraryPageChrome: NSViewController {
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
     override func loadView() {
-        view = NSView()
+        view = WallpaperLibraryChromeView()
         addChild(content)
         let child = content.view
         child.translatesAutoresizingMaskIntoConstraints = false
@@ -67,6 +67,11 @@ final class WallpaperLibraryPageChrome: NSViewController {
     }
 
     func setNoticeTrailingOcclusion(_ width: CGFloat) { notice.setTrailingOcclusion(width) }
+    func setNoticeBottomClearance(_ clearance: CGFloat) { notice.setBottomClearance(clearance) }
+    var onDirectGridScroll: ((WallpaperGridScrollView, CGFloat, TimeInterval) -> Void)? {
+        get { (view as? WallpaperLibraryChromeView)?.onDirectGridScroll }
+        set { (view as? WallpaperLibraryChromeView)?.onDirectGridScroll = newValue }
+    }
 
     /// Only the current enabled notice controls may cross the Inspector's
     /// dimming surface. Content, empty-state actions and removed controls do not.
@@ -82,6 +87,9 @@ final class WallpaperLibraryPageChrome: NSViewController {
 
 }
 
+private final class WallpaperLibraryChromeView: NSView, WallpaperGridScrollHost {
+    var onDirectGridScroll: ((WallpaperGridScrollView, CGFloat, TimeInterval) -> Void)?
+}
 
 final class WallpaperPlaylistHeaderView: NSView {
     private let cover = WallpaperPlaylistHeaderCoverView()
