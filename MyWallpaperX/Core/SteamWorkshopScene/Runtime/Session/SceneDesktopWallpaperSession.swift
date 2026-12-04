@@ -189,7 +189,8 @@ final class SceneDesktopWallpaperSession {
         let changesDisplayHDR = !changesPreparation && postProcessing != scenePostProcessing
         let changesVolume = quality.volumeLighting != sceneVolumeLighting
             && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
-        let changesVolumeOutput = changesVolume && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
+        let changesVolumeOutput = changesVolume && inPlaceVolumeSupport != .noProducer
+            && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
@@ -409,19 +410,29 @@ final class SceneDesktopWallpaperSession {
         } else {
             .none
         }
-        // Scene reflection can sample the previous frame's volume.
-        if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
+        var hasPotentialPointVolume = false
+        var hasPotentialSpotVolume = false
+        for layer in descriptor.layers {
+            hasPotentialPointVolume = hasPotentialPointVolume
+                || layer.pointLight?.volumeContribution(withoutOccluders: true) != nil
+            hasPotentialSpotVolume = hasPotentialSpotVolume || layer.spotLight?.castsVolumetrics == true
+            if hasPotentialPointVolume && hasPotentialSpotVolume { break }
+        }
+        if !hasPotentialPointVolume && !hasPotentialSpotVolume {
+            inPlaceVolumeSupport = .noProducer
+        } else if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
             let volumeSupport: SceneVolumeInPlaceSupport
             let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
             if renderers.allSatisfy({ $0.preparedCanvasVolumePointCount == pointCount }) {
                 volumeSupport = .canvas
             } else if descriptor.camera.clearEnabled,
                       renderers.allSatisfy(\.hasPreparedSpotlight),
-                      !descriptor.layers.contains(where: { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }) {
+                      !hasPotentialPointVolume {
                 volumeSupport = .spotlight
             } else {
                 volumeSupport = .none
             }
+            // Scene reflection can sample the previous frame's volume.
             if volumeSupport != .none, renderers.allSatisfy({
                 !$0.hasPreparedReflectionConsumers && !($0.hasPreparedSpotlight && $0.mayKeepRenderedColorHistory)
             }) {

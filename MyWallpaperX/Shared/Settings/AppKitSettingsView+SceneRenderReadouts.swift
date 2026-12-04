@@ -69,10 +69,12 @@ extension AppKitSettingsContainerView {
                                   waiting: waiting, previous: allShadowPrevious, hidden: hidden)
         let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false
         let requestsDisabledVolume = requested.volumeLighting == .disabled
+        let volumeWithoutProducer: SceneVolumeUse? = preparation?.inPlaceVolumeSupport == .noProducer
+            ? (requestsDisabledVolume ? .disabled : .rendered(.init())) : nil
         let volumeReadouts = displays.map { display -> (detail: String, previous: Bool) in
             guard let use = display.volume else { return (waiting, false) }
-            return (volumeUseDescription(use, prepared: prepared?.volumeLighting),
-                volumeColdPending || (use == .disabled) != requestsDisabledVolume)
+            return (volumeUseDescription(volumeWithoutProducer ?? use, prepared: prepared?.volumeLighting),
+                volumeColdPending || (volumeWithoutProducer == nil && (use == .disabled) != requestsDisabledVolume))
         }
         let allVolumePrevious = !volumeReadouts.isEmpty && volumeReadouts.allSatisfy(\.previous)
         let volumeDetails = volumeReadouts.map { readout in

@@ -204,6 +204,12 @@ HARNESS = r'''
         let cold = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
         precondition(cold.satisfies(off) && !cold.satisfies(high),
                      "a session first prepared with volume disabled must prepare the High pipeline")
+        let noProducer = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false,
+            inPlaceVolumeSupport: .noProducer)
+        SceneDaemonProtocol.writeRenderPreparation(noProducer, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == noProducer)
+        precondition(noProducer.satisfies(off) && noProducer.satisfies(high) && noProducer.satisfies(ultra)
+            && !noProducer.satisfies(anotherPreparation))
     }
 
     static func shadowPreparation() throws {

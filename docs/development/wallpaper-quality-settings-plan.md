@@ -243,7 +243,7 @@ LZ4 同步消费 TEX 快照中已验证的输入区间，省压缩数据复制�
 
 画面另行固定作者时钟，以禁用图定位阴影，逐档重复并量边缘位置及相邻相位。无可定位差异的作品只提供实际影图接收和呈现证据。能耗另走物理测量门。18 个固定相位的签名收据和首个 30 FPS 有效桌面窗见[工作卡](wallpaper-quality-work-card.md#scene-shadow-steady-prior)。独立复核与裁片归 `.artifacts/wallpaper-quality-shadow-frozen-repeats`。
 
-<a id="scene-volume-quality"></a>
+<a id="scene-no-volume-producer"></a> **无体积光生产者的切档。** 准备时一次读取 typed 点光和聚光声明。沿两种生产者的现势字段，包含现在隐藏、由脚本或时间轴改强度或位置的作者灯。动态层目前只发布资源叶与文本，无法新增体积灯。以现有体积热切回执描述结构上无生产者，并在启用／禁用冷准备和任一 AA 请求下共用该结论。保存用户选中的原档和当前会话意图。原位采用且无需为该字段发画帧，避免因为一张重复画面扰动累积色或历史。设置只对已确认的当前会话复用这个准备事实，沿原描述显示禁用或无体积出画，需改变真实体积的场景继续等完成帧。先用非体积聚光的 3477054430 与有普通点光和定向影图的 3589454154 做确认；用真实点体积冷关和组内聚光保原决定。验原样本重建差异、设置 0/高/超高、暂停提交计数、媒体时钟和窗口终图相同，以及同时改 AA 等冷字段仍重载。现役由[原作实测](wallpaper-quality-work-card.md#scene-no-volume-producer-result)验收，保低／中档的原收益验收。<br><a id="scene-volume-quality"></a>
 ### 体积照明
 
 **选型为点光保当前球内有限视线的分段 Gauss–Legendre 求积，聚光保自己的有序光锥绘制。** 点光从透视实体深度或无遮挡正交画布取得视线。在球界内按距光心最近点分段，高档每段用四点，超高用六点，指数零直接用线段长度。聚光当前是按作者 TRS 及材质参数绘制的锥形覆盖，沿根层、父层和组 source 位置合成。两者已有真实链证据，通用照明、多重散射及更广聚光遮挡须各自验收。 [点光合同](../scene/capabilities/advanced-object-coverage.md#point-light-volume) · [点光 MSL](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Lighting/ScenePointVolume.metal) · [实际遮挡生产](../../MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+StaticModels.swift) · [聚光锥合同](../scene/capabilities/advanced-object-coverage.md#spot-light-frame) · [代表实播证据](../scene/capabilities/runtime-evidence-current.md#point-light-volume) · [官方点光／聚光作者控制](https://docs.wallpaperengine.io/en/scene/models/lighting.html)

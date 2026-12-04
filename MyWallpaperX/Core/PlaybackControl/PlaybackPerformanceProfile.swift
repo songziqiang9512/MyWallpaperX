@@ -204,6 +204,7 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
 
 nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
     case none
+    case noProducer
     case canvas
     case spotlight
 
@@ -211,6 +212,7 @@ nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
         if requested == prepared { return true }
         switch self {
         case .none: return false
+        case .noProducer: return true
         case .canvas: return prepared.isEnabled && requested == .disabled
         case .spotlight: return prepared.isEnabled
         }
