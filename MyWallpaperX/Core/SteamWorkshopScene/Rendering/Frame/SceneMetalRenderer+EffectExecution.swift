@@ -104,13 +104,16 @@ extension SceneMetalRenderer {
             : Set(utilityExecution.memberRootsByLayerID.keys))
     }
 
-    var hasPreparedSpotWithoutPreviousOutput: Bool {
-        guard spotLightRuntime?.plansByLayerID.isEmpty == false,
-              imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory != true
-        else { return false }
-        return !renderDescriptor.layers.contains {
-            $0.utilityLayer?.kind == .composition && supportsPreviousNamedUtilityOutput($0)
-        }
+    var hasPreparedSpotlight: Bool {
+        spotLightRuntime?.plansByLayerID.isEmpty == false
+    }
+
+    var preparedSpotlightMayLeaveColorHistory: Bool {
+        guard hasPreparedSpotlight else { return false }
+        return imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory == true
+            || renderDescriptor.layers.contains {
+                $0.utilityLayer?.kind == .composition && supportsPreviousNamedUtilityOutput($0)
+            }
     }
 
     private func supportsPreviousNamedUtilityOutput(_ layer: SceneRenderDescriptor.Layer) -> Bool {

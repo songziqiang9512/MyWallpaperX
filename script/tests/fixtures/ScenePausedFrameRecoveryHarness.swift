@@ -955,7 +955,8 @@ final class SceneDesktopWallpaperSession {
             standardBloomOutputChanges()
             standardBloomChangesBeforeNextPlayingTick()
         case "standardVolumeOutput":
-            standardVolumeOutputChanges()
+            canvasVolumeOutputChanges(.enabled, rendered: .init(point: .fourPoint, spot: true))
+            canvasVolumeOutputChanges(.ultra, rendered: .init(point: .sixPoint))
             sharedSpotlightVolumeOutputChanges()
         case "combinedQualityOutput":
             combinedQualityOutputChanges()

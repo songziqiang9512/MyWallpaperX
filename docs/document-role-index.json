@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0d4f1e00a88ccd2c2d7eb07a09f0f2397d08d5306d25d135fabc225c2cb596fd",
+        "sourceSHA256": "36dcc8b9376daedc09a03f7c48cd078862b14c2220deaca168cf8afa859a0fe5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
+        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
+        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e7c7455983eaacdadcbd4a78874b634a3b1b37c838289b509bcad391da5e79e4",
+        "sourceSHA256": "94b3568e759fd2e12a04ffddd9761beeefb6d81e0f492871273338613254ffda",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
+        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
+        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1be1a0202af9162a3008cd1653811cf208018e304844783ef69ec91e1089650f",
+        "sourceSHA256": "fff91d0a9dba7383976b40e45d1c8b1694c1cf836960a2ddbfba24955527cdb7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
+        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
+        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "725a733ce8c262f890017b402f6f5416258a5bf3589dce19ee1489cebab32ad5",
+        "sourceSHA256": "f541d191206c51318aa393c41f9561aa8cf674e1ada2259018bca6c671bd4e26",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核已准备纯聚光的原位资格、执行与两部原生设置对照。",
-        "limitations": "签名 Debug、M4 单内屏、两部清屏原作，跨帧颜色消费沿原候选，未采整机功耗。"
+        "scope": "复核原画布六点积分的同阶原位关开、混合聚光历史与两部原作对照。",
+        "limitations": "签名 Debug 的 M4 单内屏正交画布。跨积分阶、实际回退及有历史的组合保原候选。"
       }
     },
     {

@@ -192,14 +192,14 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
 
 nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
     case none
-    case standardCanvas
+    case canvas
     case spotlight
 
     func satisfies(_ requested: SceneVolumeLightingQuality, prepared: SceneVolumeLightingQuality) -> Bool {
         if requested == prepared { return true }
         switch self {
         case .none: return false
-        case .standardCanvas: return prepared == .enabled && requested == .disabled
+        case .canvas: return prepared.isEnabled && requested == .disabled
         case .spotlight: return prepared.isEnabled
         }
     }

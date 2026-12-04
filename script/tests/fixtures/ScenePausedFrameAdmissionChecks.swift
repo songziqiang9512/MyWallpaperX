@@ -135,12 +135,14 @@ extension Harness {
         stopped(owner)
     }
 
-    static func standardVolumeOutputChanges() {
+    static func canvasVolumeOutputChanges(_ prepared: SceneVolumeLightingQuality, rendered: SceneVolumeUse.Rendered) {
         let owner = SceneDesktopWallpaperSession()
         let surface = owner.attach(), view = surface.metalView
-        let high = SceneVolumeUse.rendered(.init(point: .fourPoint, spot: true))
+        let high = SceneVolumeUse.rendered(rendered)
         let shadow = SceneShadowUse.active([.init(family: .point, face: 0, limit: .receiverExtent)])
-        owner.inPlaceVolumeSupport = .standardCanvas
+        owner.preparedVolumeLighting = prepared
+        owner.sceneVolumeLighting = prepared
+        owner.inPlaceVolumeSupport = .canvas
         owner.onDisplayQualityChanged = {}
         view.renderQuality = (1, shadow)
         view.renderVolumeUse = high
@@ -166,7 +168,7 @@ extension Harness {
             && surface.qualityStatus.completed?.shadow == shadow)
 
         view.renderVolumeUse = high
-        owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
+        owner.applySceneRenderQuality(.init(volumeLighting: prepared))
         complete(view, 2, true)
         precondition(view.qualityInputs.map(\.volume) == [true, false, true] && simulatedFrames == 1)
         precondition(surface.qualityStatus.completed?.volume == high && surface.qualityStatus.completed?.shadow == shadow)
@@ -213,7 +215,7 @@ extension Harness {
             owner.scenePostProcessing = .enabled
             owner.sceneReflectionEnabled = hasReflectionHistory
             owner.supportsInPlaceStandardBloomChange = true
-            owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .standardCanvas
+            owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .canvas
             owner.supportsInPlaceReflectionChange = hasReflectionHistory
             let prepared = SceneRenderPreparation(quality: on,
                 supportsInPlaceReflectionChange: hasReflectionHistory, supportsInPlaceStandardBloomChange: true,
@@ -260,7 +262,7 @@ extension Harness {
         let hdr = owner.attach(1), sdr = owner.attach(2)
         hdr.window.screen = Screen(maximumPotentialExtendedDynamicRangeColorComponentValue: 4)
         sdr.window.screen = Screen()
-        owner.inPlaceVolumeSupport = .standardCanvas
+        owner.inPlaceVolumeSupport = .canvas
         let paused = owner.sceneClock.snapshot()
         owner.startFrameDriver()
         complete(hdr.metalView, 0, true)

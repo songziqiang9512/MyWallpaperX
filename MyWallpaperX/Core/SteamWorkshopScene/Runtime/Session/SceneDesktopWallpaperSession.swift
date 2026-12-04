@@ -374,16 +374,19 @@ final class SceneDesktopWallpaperSession {
         if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
             let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
             let volumeSupport: SceneVolumeInPlaceSupport
-            if preparedVolumeLighting == .enabled, renderers.allSatisfy(\.hasPreparedCanvasFourPointVolume) {
-                volumeSupport = .standardCanvas
+            let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
+            if renderers.allSatisfy({ $0.preparedCanvasVolumePointCount == pointCount }) {
+                volumeSupport = .canvas
             } else if descriptor.camera.clearEnabled,
-                      renderers.allSatisfy(\.hasPreparedSpotWithoutPreviousOutput),
+                      renderers.allSatisfy(\.hasPreparedSpotlight),
                       !descriptor.layers.contains(where: { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }) {
                 volumeSupport = .spotlight
             } else {
                 volumeSupport = .none
             }
-            if volumeSupport != .none, !renderers.contains(where: \.hasPreparedReflectionConsumers) {
+            if volumeSupport != .none, renderers.allSatisfy({
+                !$0.hasPreparedReflectionConsumers && !$0.preparedSpotlightMayLeaveColorHistory
+            }) {
                 inPlaceVolumeSupport = volumeSupport
             }
         }

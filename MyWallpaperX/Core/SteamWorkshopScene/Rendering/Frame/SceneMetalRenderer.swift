@@ -34,8 +34,8 @@ struct SceneMetalRenderer {
     let spotLightRuntime: SceneSpotLightRuntime?
     let pointVolumePipeline: ScenePointVolumePipeline?
     let drawsCanvasPointVolume: Bool
-    var hasPreparedCanvasFourPointVolume: Bool {
-        drawsCanvasPointVolume && pointVolumePipeline?.quadraturePointCount == 4
+    var preparedCanvasVolumePointCount: Int? {
+        drawsCanvasPointVolume ? pointVolumePipeline?.quadraturePointCount : nil
     }
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()

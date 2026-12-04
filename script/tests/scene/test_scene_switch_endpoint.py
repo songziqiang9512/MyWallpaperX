@@ -162,12 +162,12 @@ HARNESS = r'''
         return payload
     }
 
-    static func standardVolumePreparation() throws {
+    static func volumePreparation() throws {
         let high = SceneRenderQuality(volumeLighting: .enabled)
         let off = SceneRenderQuality(volumeLighting: .disabled)
         let ultra = SceneRenderQuality(volumeLighting: .ultra)
         let warm = SceneRenderPreparation(quality: high, supportsInPlaceReflectionChange: false,
-            inPlaceVolumeSupport: .standardCanvas)
+            inPlaceVolumeSupport: .canvas)
         var anotherPreparation = off
         anotherPreparation.antiAliasing = .msaa4
         var payload: [String: Any] = [:]
@@ -186,6 +186,13 @@ HARNESS = r'''
             precondition(unqualified?.inPlaceVolumeSupport == SceneVolumeInPlaceSupport.none
                 && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
         }
+        let sixPointCanvas = SceneRenderPreparation(quality: ultra, supportsInPlaceReflectionChange: false,
+            inPlaceVolumeSupport: .canvas)
+        SceneDaemonProtocol.writeRenderPreparation(sixPointCanvas, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == sixPointCanvas)
+        precondition(sixPointCanvas.satisfies(off) && sixPointCanvas.satisfies(ultra))
+        precondition(!sixPointCanvas.satisfies(high) && !sixPointCanvas.satisfies(anotherPreparation),
+                     "a six-point canvas cannot apply the four-point tier or change its raster sample count")
         for quality in [high, ultra] {
             let spot = SceneRenderPreparation(quality: quality, supportsInPlaceReflectionChange: false,
                 inPlaceVolumeSupport: .spotlight)
@@ -200,7 +207,7 @@ HARNESS = r'''
     }
 
     @MainActor static func main() throws {
-        try standardVolumePreparation()
+        try volumePreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
         let next=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
         let oldID=UUID(),id=UUID()
