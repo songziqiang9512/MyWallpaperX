@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 38730
+      "bytes": 38852
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47970
+      "bytes": 48051
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 290736
+      "bytes": 290844
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 286307
+      "bytes": 286408
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -217,12 +217,12 @@
       "bytes": 6677
     },
     "docs/web/current-state.md": {
-      "lines": 147,
-      "bytes": 56154
+      "lines": 150,
+      "bytes": 57602
     },
     "docs/web/dedicated-host-process-design.md": {
-      "lines": 92,
-      "bytes": 19894
+      "lines": 99,
+      "bytes": 21450
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -530,11 +530,11 @@
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "0deb8ade3de8344685f03798e3dcc1166013e78e175760e889770ed9fde3f721",
-      "after": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
-      "owner": "web-playback-host",
-      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
+      "before": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
+      "after": "9b83a4173029805a71c7db27bac1a43857baca9a9556e6c47634c5b5962912d9",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "明确小完整响应同一文件描述符预取、授权变化和验收。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     },
     {
       "section": "bodies",
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "ad4e29d0683ed3c9d8bde3fa678956662ef48e1a66a4eb8be81015e76be0a469",
-      "after": "bfd599f3b34816a489e8c745305dba1a1f0e4555178fd2cf72e0144bcbff9bcd",
-      "owner": "Scene 纹理 / 画质",
-      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "bfd599f3b34816a489e8c745305dba1a1f0e4555178fd2cf72e0144bcbff9bcd",
+      "after": "9bc8f116d6bea494f24ad49ba4252aaf9aff289b5e7a9d6b05cf02dc86ec984f",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "定位自定义 scheme 静态资源交付的实际 owner。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "3c9486db3d01f2bca2f87f9bf60419c606bbb7958f0343e3d2e46635d594f9d8",
-      "after": "8b26a449211c88514883c1412ab61c0c3691982eea5ce3326e1df48652cee6f6",
-      "owner": "Scene 纹理 / 画质",
-      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "8b26a449211c88514883c1412ab61c0c3691982eea5ce3326e1df48652cee6f6",
+      "after": "e4f7fcba0ae47abddfba46745e1ea3cff5538e5d70c144ec5db2eeacab5d169c",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "从 Web 质量合同定位本地资源准备的现役边界。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "94614ce379ea1039ddede3501124c287888c098f48b60c2bff523b034a822f5c",
-      "after": "c87851860e3a4619d6d7c12a3c4bd2abb49d58b8148cd7e81753eb409dbac4bd",
-      "owner": "Scene 纹理 / 画质",
-      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "c87851860e3a4619d6d7c12a3c4bd2abb49d58b8148cd7e81753eb409dbac4bd",
+      "after": "719f3eac6fd27cd92d2521e9c0fbb4194486ce9b42fab1b72e54d1953f75e82c",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "从三引擎评估引到 Web 小正文的专项设计。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c34c73900f3a22a82fffc4ea25e37f738531446e13bf8e8b652b7c7bf37a5d20",
-      "after": "00600292cd8fae79b0e6e2545251998eda2113e37599df6d9cffd0912eb0c6c4",
-      "owner": "Scene 纹理 / 画质",
-      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "00600292cd8fae79b0e6e2545251998eda2113e37599df6d9cffd0912eb0c6c4",
+      "after": "a4f6062ebc40b6014aec9f509928c8b929f8d55f5bfa82a3793fa3c2eba48bbe",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "将小资源实际交付收据接入现役路线。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     },
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "0e94047529e75bc4e9feca4af19058f68250d40efb8ddb8b9d576fddce949432",
-      "after": "1bf45614c4331fdac2d956b1a86204e61bdd62b006839d0f177a9f6bbf1bd6d9",
-      "owner": "web-runtime",
-      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+      "before": "27af03ced1d716e3294b46849c8830e0bf32c89a50d5c4dedff7abc63ca19c28",
+      "after": "cfb81105ec65f86e9ccd344a04b21c64e1653309e2ce97e45a2e425c7d91a794",
+      "owner": "WebWallpaperLocalSchemeHandler",
+      "reason": "登记正常选档、原作交付、资源边界与签名实窗结果。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
     }
   ]
 }

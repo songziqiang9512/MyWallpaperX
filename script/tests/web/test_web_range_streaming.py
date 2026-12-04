@@ -207,6 +207,78 @@ final class TCP {
         check(resourceIOTrace.count("prepare") == 0 && resourceIOTrace.count("open") == 0
             && cancelled.response == nil && !cancelled.done && cancelled.bytes.isEmpty,
             "stopped queued task has zero preparation/read/callback work")
+
+        let script = external.appendingPathComponent("small script.js")
+        let limit = WebWallpaperLocalSchemeHandler.inlineBodyLimit
+        let scriptBytes = Data(body.prefix(limit))
+        try scriptBytes.write(to: script)
+        let scriptURL = absolute(script)
+        let scriptGrant = WebWallpaperResourceGrant(kind: .file, url: script)
+        handler.updateResourceGrants([grant, scriptGrant])
+        resourceIOTrace.reset()
+        let buffered = SchemeTask(scriptURL)
+        var headerCount = 0
+        buffered.onResponse = {
+            headerCount += 1
+            check(resourceIOTrace.count("schemeRead") == 1 && resourceIOTrace.count("preparedClose") == 1,
+                "small full GET reads and closes its original FD before headers")
+            handler.updateResourceGrants([scriptGrant])
+        }
+        _ = deliver(buffered)
+        check(headerCount == 1 && buffered.response?.statusCode == 200
+            && buffered.response?.value(forHTTPHeaderField: "Content-Length") == "\(limit)"
+            && buffered.chunks == [limit] && buffered.bytes == scriptBytes
+            && resourceIOTrace.count("schemeRead") == 1 && resourceIOTrace.count("revalidate") == 1,
+            "an unrelated grant change preserves the single response and exact buffered body")
+        let revokedSmall = SchemeTask(scriptURL)
+        revokedSmall.onResponse = { handler.updateResourceGrants([]) }
+        _ = deliver(revokedSmall)
+        check(revokedSmall.failures == 1 && revokedSmall.finishes == 0 && revokedSmall.bytes.isEmpty,
+            "revocation in the header callback blocks buffered bytes")
+        handler.updateResourceGrants([grant, scriptGrant])
+        for stopAtHeader in [true, false] {
+            let stoppedSmall = SchemeTask(scriptURL)
+            if stopAtHeader { stoppedSmall.onResponse = { handler.webView(view, stop: stoppedSmall) } }
+            else { stoppedSmall.onChunk = { handler.webView(view, stop: stoppedSmall) } }
+            handler.webView(view, start: stoppedSmall)
+            spin { stoppedSmall.response != nil && handler.cancellation(for: stoppedSmall) == nil }
+            check(!stoppedSmall.done && stoppedSmall.bytes == (stopAtHeader ? Data() : scriptBytes),
+                "stop at header or body suppresses later buffered callbacks")
+        }
+        for (method, range) in [("GET", nil), ("GET", "bytes=1-13"), ("POST", nil)] as [(String, String?)] {
+            let bytes = method == "GET" && range == nil ? Data(body.prefix(limit + 1)) : scriptBytes
+            try bytes.write(to: script)
+            resourceIOTrace.reset()
+            let streamed = SchemeTask(scriptURL, method: method, range: range)
+            streamed.onResponse = {
+                check(resourceIOTrace.count("schemeRead") == 0, "larger GET, Range and POST read after headers")
+            }
+            _ = deliver(streamed)
+            check(streamed.bytes == (range == nil ? bytes : Data(bytes[1...13])),
+                "larger GET, Range and POST preserve their bytes")
+        }
+        try Data().write(to: script)
+        resourceIOTrace.reset()
+        let empty = deliver(SchemeTask(scriptURL))
+        check(empty.finishes == 1 && empty.bytes.isEmpty && resourceIOTrace.count("schemeRead") == 0,
+            "a file opened empty is successful without a read")
+        for size in [0, 137, limit + 138] {
+            try scriptBytes.write(to: script)
+            resourceIOTrace.reset()
+            resourceIOTrace.arm("after", at: script) {
+                let writer = try! FileHandle(forWritingTo: script)
+                try! writer.truncate(atOffset: UInt64(size))
+                try! writer.close()
+            }
+            let changedFile = deliver(SchemeTask(scriptURL))
+            check(changedFile.bytes == scriptBytes.prefix(size)
+                && (size < limit ? changedFile.failures == 1 : changedFile.finishes == 1)
+                && resourceIOTrace.count("schemeRead") == (size == 137 ? 2 : 1)
+                && resourceIOTrace.count("open") == 1,
+                "a short prefetch continues on the same FD until EOF; growth never exceeds the measured length")
+        }
+        handler.updateResourceGrants([grant])
+
         resourceIOTrace.reset()
         let ranged = deliver(SchemeTask(url, range: "bytes=137-"))
         check(ranged.response?.statusCode == 206 && ranged.bytes == body.dropFirst(137), "scheme exact seek/body")
@@ -772,6 +844,10 @@ class WebRangeStreamingTests(unittest.TestCase):
                 ("    static func httpDateString(from date: Date) -> String {",
                  '    static func httpDateString(from date: Date) -> String {\n        resourceIOTrace.record("httpDate")')],
             "WebWallpaperLocalSchemeHandler+IO.swift": [
+                ("            guard let bytes = try? handle.read(upToCount: count),",
+                 '            resourceIOTrace.record("schemeRead")\n            guard let bytes = try? handle.read(upToCount: count),'),
+                ("            defer { if !transferredHandle { try? opened.handle.close() } }",
+                 '            defer { if !transferredHandle { try? opened.handle.close(); resourceIOTrace.record("preparedClose") } }'),
                 ("        let outcome = resolveResource(for: requestURL)",
                  '        resourceIOTrace.record("prepare")\n        let outcome = resolveResource(for: requestURL)'),
                 ("        var descriptor = Darwin.open(resource.fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)",

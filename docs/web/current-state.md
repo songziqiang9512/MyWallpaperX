@@ -43,6 +43,12 @@ project.json / Workshop directory
 
 <a id="web-loopback-resource-delivery"></a> 非转换 Range 由 scheme／loopback 用同一已打开句柄定长、定位和按剩余字节发送。loopback 上无需重写的完整 GET 超过 4 MiB 时复用分块链。每次最多读 1 MiB，按发送完成推进。完整文件超过 64 MiB 保原发送完关闭，小文件保原连接及流水。HEAD／304 沿元数据快路。`WebWallpaperResponseTransformer` 统一两种入口的正文处理。HTML 无潜在 ASCII link 时原样交付 Data，已有标记由 `WebWallpaperHTMLTransformer` 判定，从首个真实改写起才建立结果副本。需要转码的 HTML 和 CSS 仍整份处理。系统认作 HTML 的别名保原会话 Cookie。连接 owner 登记存活连接，stop 撤销接受身份并取消已接连接。真实 scheme 回调和 TCP 覆盖短读、撤权、截断、取消及重启。每块申请量与端到端内存分别验证，现有 [两部原作的大文件传输收据](../development/wallpaper-quality-work-card.md#web-loopback-full-resource-stream-result)只测 Web daemon。
 
+<a id="web-scheme-resource-delivery"></a> 本地 scheme 用同一已授权 FD 读取无需转换、正文不超过 64 KiB 的完整 GET。读满或 EOF 在交付头部前关闭，短读用原 FD 续读。主线程共用正文与流式块的取消、授权代次及完成检查。头部回调内撤权时不交付正文，取消时不再回调。此路径减少一次 IO／主线程往返，每次预取有界。它把少量数据从头部后提前至头部前，主线程忙时可短暂排队。变换、大文件、Range、HEAD 和 304 继续使用各自的响应路径。 [设计](dedicated-host-process-design.md#web-scheme-small-resource-delivery) · [实测](#web-scheme-small-resource-delivery-result)
+
+<a id="web-scheme-small-resource-delivery-result"></a> **小资源的实际交付。** 在 M4 上，3800269484 与 3773266546 的签名产品正常选中 `standard/customScheme`。用等样的前版→候选→候选→前版原生 WKWebView 观察两部原作。每轮在首次导航完成前成功交付 12／7 个小完整响应，共 193,472／361,816 B。每资源少一次队列往返，实际请求的状态、长度和正文摘要逐项一致。各前版轮头部至首块的中位等待分别为 2.145／5.901 ms 和 4.124／2.434 ms，各候选轮约为 0.010 ms。按请求开始至头部的重叠区间推算，同批等候发表的小正文总量上界分别为 162,939／361,816 B，口径限于候选待交付正文。
+
+两部签名桌面窗口实取 3024×1964 输出。3800269484 的星球、彗尾和星场持续运动，两臂约 2.41%／2.50% 像素跨两帧变化。3773266546 的原布局最大单通道差一个码值，四轮 WK 快照逐像素一致。整页首画面时间随取证轮次变化。1509243786 因静态资源超过兼容扫描上限走 loopback，作为相邻入口对照。验证使用隔离作者副本，设备偏好摘要一致。收据归 `.artifacts/wallpaper-quality-web-scheme-20261204`。
+
 启动身份由应用包的 `LSUIElement=YES` 从进程注册时声明；主窗口打开时由既有 coordinator 升为普通 App 并显示 Dock 入口，关闭回后台。Web/Scene 子角色不再经历普通 App 注册后隐藏图标的过程；Web 仍禁止激活。
 
 物理 Space 仍有未闭合边界：用户实际切换时，在暂停转换为 0 的观测窗口出现约 0.56–0.73s RAF 间隔，而子进程原生循环最大间隔约 24–60ms。进程隔离不等于消除 WebKit/窗口系统调度停顿；全样本、长稳与多屏热插拔未作通过声明。启动分阶段日志区分作品准备、进程初始化、网页准备与交接，单次冷启动改善不作普遍性能承诺。
@@ -80,10 +86,7 @@ Web Combo 按原 option identity 选择与提交，可保留同标题不同值�
 
 | 结论 | 当前证据 | 可表述范围 |
 |---|---|---|
-| 四层 project/runtime 模型存在 | 当前 Swift 类型和调用链 | 可称“源码已实现”，不能据此称所有项目可运行 |
 | 生产 Web 宿主唯一 | `WallpaperEngine.dedicatedWebHostAdapter` 的唯一装配（`WallpaperEngine.swift:73`）与 `WebWallpaperHostAdapter` 协议 | 可称“当前代码只有一个生产 Web 宿主”，不能据此称多显示器或发布环境无回归 |
-| 本地资源、属性、输入、音频与生命周期实现存在 | 当前 Core/Host 源码 | 只能证明对应路径存在，用户可见兼容仍以运行门为准 |
-| 2026-07 固定、完整和外部样本结果 | [统一历史索引](../history/README.md)中的 dated roadmap 与 baseline | 只作为历史比较基线，不代表当前 HEAD PASS |
 | 共享暂停执行（2026-09-28 身份） | `test_playback_policy`、`test_playback_policy_delivery`，以及 `test_web_playback_pause` 中真实 WKWebView + 生产兼容脚本 + 原生媒体门 | 该身份上已验证设置持久化与组合、暂停/恢复、iframe、媒体不能自行重启、作者暂停保留；该身份之后兼容脚本与宿主文件已被 aee7c08a、229a6b25 等批改动，重新表述当前 HEAD 必须先重跑 `test_web_playback_pause`（本批未运行）。物理电源/锁屏/多显示器与任意远程网页仍未验收 |
 | 2026-09-30 Web 宿主缺陷批（F01/F02/F04/F19/F20/F29/F37/F40） | 229a6b25 提交记录（含免签名 Debug checkpoint 构建退出码 0、F01/F29/F40 的 node vm 实跑）与 c5719a0d（F02 DEBUG-only 运行时探针，checkpoint 构建 exit 0）；F 编号源 [2026-09-30 UI 代码审查](../history/cross-topic/ui-code-review-2026-09-30.md)，该文声明修复结果以工作树与提交历史为准 | 可称“八项缺陷已按批落地并附探针”；该批没有在同一身份跑运行门，修复效果不能称已验证 |
 | 2026-09-30 导航/兼容脚本收敛批 + 收尾修复（本批，工作树未提交） | 收尾修复批实跑 `test_web_compat_parity.py`（F01/F19/F29/F40/frames 五场景，真实 WKWebView）、`test_web_playback_pause.py`（含新增的 AudioContext 暂停回合断言）、`test_web_navigation_policy.py`、`test_web_response_transformer.py`、`test_web_static_content_signals.py`、`test_web_display_conditions.py`；`scene_validation_gates.json` 的 `web-host-lifecycle` 现覆盖 Support 目录（scheme handler / loopback server 与 connection）、Modules web 运行时缓存与校验路径 | 可称“资源服务、暂停/恢复、frame 边界与属性路径已有可复跑断言，并进入宿主文件的 focused 选择”；**未运行** App 构建、`swiftc` 类型检查与任何样本门。资源服务批（scheme handler / loopback keep-alive / 流式交付）没有专属测试模块，只由 focused 组的既有 Web 模块间接覆盖；本批以 checkpoint 档起步 |

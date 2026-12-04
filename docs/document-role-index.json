@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bcfe6243d0653730bd3ae9b52848a9ab06d58e2fc5399c0c981e2b31e4efd78b",
+        "sourceSHA256": "a329a46acca64090db5d86d83c7b3c304f264ebc9e2b566299a5fc4457b01a44",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位独立叶图的物理投影及升档。",
+        "scope": "定位自定义 scheme 静态资源交付的实际 owner。",
         "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
@@ -193,9 +193,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6beaeed557368745f37edd160cca6239f113ebf1c897c3965c901c01d01d79cb",
+        "sourceSHA256": "36139fc9572d1c7f39d3c190d71c80a6add008e5418a89add2c72fee11a9dd51",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对高性能投影用途、固定用途和动态升档的边界。",
+        "scope": "从 Web 质量合同定位本地资源准备的现役边界。",
         "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
@@ -385,9 +385,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a3ca86a07eb5e4655a3c619510065b9cda39f3f230844d9fb7c42389a7b5ed00",
+        "sourceSHA256": "6b8035653f7a46a1c05c1721817520c9540c08b17109439c161a9acdb168d62b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "确定冷画质候选同批根粒子预热结果的复用与验收。",
+        "scope": "从三引擎评估引到 Web 小正文的专项设计。",
         "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
@@ -399,9 +399,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fff43d117bfacc05fb72a1f6eee4e34c058286403144b0904c2a522f5b32fbc1",
+        "sourceSHA256": "57e602a0f8d6990ce59d7718dcce838f510522cf82367bba7d582e6ef3fc2582",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两部原作多 Surface 优化对照、状态与实际切档回归。",
+        "scope": "将小资源实际交付收据接入现役路线。",
         "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
@@ -1162,9 +1162,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1ec5cae6e17b7de1c68e2dd0e704ea7cfcf4dc14204d59b0afadcc31696f3407",
+        "sourceSHA256": "9a9ff50928587471b67e3a046a82062aa41842ae6afde4d18eff22a6e55d9e31",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 loopback、scheme 共用原 HTML 字节快路与原连接职责。",
+        "scope": "登记正常选档、原作交付、资源边界与签名实窗结果。",
         "limitations": "M4 三部原作与真实协议回归。量化收益限独立正文阶段。"
       }
     },
@@ -1173,12 +1173,12 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a985a5c33824d1a8b19430a32ce61cadeae95463aac101cce0ec81d04477ecee",
+        "sourceSHA256": "a5654d801ea9b46b738a81af1bf7e07d65ee43cfb22be408d1f41544e68b0f48",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
+        "scope": "明确小完整响应同一文件描述符预取、授权变化和验收。",
         "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
       }
     },
