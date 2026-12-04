@@ -159,7 +159,7 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a9e2dfd6e1af261b0444c9fa0346af2e89af444a138611e22fb0ef9a576a4326",
+        "sourceSHA256": "c098d76c38adb5f5efc9532c02c58dbdc83ee31ba13f23900e292291908e849e",
         "method": "document_registry --audit + document_health --check",
         "scope": "核对三类工坊实际入口、必需的宿主关系与已发布身份。",
         "limitations": "签名本机以真实副本和隔离变体验证，未发起 Steam 账号下载。"

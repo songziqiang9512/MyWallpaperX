@@ -10,7 +10,7 @@
 
 2. **光照形态。** 3766387484 的 Sun rays 是第 80 层的 `lightshafts` 二维效果。先固定亮度、时间、比例和开关，量光束起点、方向、半高宽、羽化和重叠强度。沿绑定、坐标、采样、混合查第一个差异，加 `DIRECTDRAW=0` 对照。用 3781757083/344 核无相机视差、3719111841/188+384 核多束，也验不经过这个材质的三维灯。
 
-3. **主窗详情引起掉帧。** 工坊详情订阅宽泛的播放状态变动。重建短路只覆盖详情恰好也是当前 Scene 的路径。固定播放样本和帧率，交错比较无详情、只开同材质空壳、实际静态封面和启用动图，区分首次打开与稳态。分别量 Scene 实呈间隔、App/daemon/WindowServer 工作和控件重建频率。若命中重建，将现有值差量推广到不同作品的详情，原预览和滚动位置复用。若首断点是解码或窗口合成，分别沿缩略图队列或原生叠层修正。再测同作品、切换、关闭和连续浏览。 [主窗口设计](immersive-ui-design.md)
+3. **主窗详情引起掉帧。** 已移除旧式下载详情在缓存内容相同时的同步重读，保留实际元数据变化的持久化和资料库投影。剩余呈现波动按[开放队列](../scene/roadmap/scene-open-breakpoint-queue.md#user-feedback)取证。 [详情缓存合同](../architecture/steam-workshop-acquisition-contract.md#downloaded-detail-cache-reuse) · [实呈对照](../scene/capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene)
 
 8. **完整显示的位置和自由模式底色。** 完整显示和可清色作品的自由留边色已交付。签名 Debug 在同一 3024×1964 屏上确认 3174321827 仅水平移动约 881 px，3750813609 仅垂直移动 263 px，均保持画幅大小。真实色井把 3174321827 灰边 RGB (182,182,188) 改为 (86,181,149)，恢复默认回到原值；3750813609 重开采用保存的颜色。证据归 `.artifacts/scene-fit-position-20261204/manifest.json` 和 `.artifacts/scene-free-backdrop-20261204/manifest.json`。 [作品取景合同](../scene/architecture/runtime-architecture.md#scene-work-presentation)
 
