@@ -21,6 +21,11 @@ import simd
         }
         let gravity = try read(#"{"se":true,"t":true,"ge":true,"m":5,"gd":"0 -1 0","ts":150,"tf":20,"ti":0,"tm":1000}"#)
         let equivalentGravity = try read(#"{"se":true,"t":true,"ge":true,"m":5e0,"gd":" 0e0\t-1e0  +0.0 ","ts":1.5e2,"tf":2e1,"ti":0,"tm":1e3}"#)
+        let combined = try read(#"{"r":true,"raz":true,"rs":500,"se":true,"t":true,"tm":1e3,"ti":0,"tf":20,"ts":150,"gd":"0 -1 0","m":5,"ge":true}"#)
+        let rigid = try read(#"{"re":true,"t":true,"tf":10,"tm":75}"#)
+        let rigidWithRotation = try read(#"{"r":true,"re":true,"t":true,"rf":20,"tf":10,"tm":75}"#)
+        let rotationOnly = try SceneMdlPuppetRig.TranslationPhysics.read(
+            metadata: Data(#"{"se":true,"r":true,"t":false}"#.utf8))
         let disabledGravity = try read(#"{"re":true,"t":true,"ge":false,"m":"unused","gd":[1,2]}"#)
         let large = try read(#"{"se":true,"t":true,"ts":1500000,"tf":2000000,"ti":3000000,"tm":4000000}"#)
         func rejectsGravity(_ fields: String, missing: Bool = false) -> Bool {
@@ -38,7 +43,6 @@ import simd
             "overflowMass": rejectsGravity(#""m":1e100,"gd":"0 -1 0""#),
             "nonfiniteDirection": rejectsGravity(#""m":5,"gd":"0 nan 0""#),
             "shortDirection": rejectsGravity(#""m":5,"gd":"0 -1""#),
-            "rotation": rejectsGravity(#""m":5,"gd":"0 -1 0","r":true"#),
             "ik": rejectsGravity(#""m":5,"gd":"0 -1 0","ik":true"#),
         ]
         func simulate(hz: Int, friction: Float = 8, spring: Bool = true) -> [Double] {
@@ -185,6 +189,8 @@ import simd
             "parameters": [config.stiffness, config.friction, config.inertia, config.maxDistance],
             "gravityDeclaration": ["value":xyz(gravity.gravity),
                 "equivalent":gravity == equivalentGravity,
+                "combined":combined == gravity,"rigidWithRotation":rigidWithRotation == rigid,
+                "rotationOnly":rotationOnly == nil,
                 "disabled":xyz(disabledGravity.gravity),"legacy":xyz(config.gravity),
                 "largeParameters":[large.stiffness,large.friction,large.inertia,large.maxDistance],
                 "rejected":rejectedGravity] as [String:Any],
@@ -298,6 +304,9 @@ class PuppetTranslationPhysicsTests(unittest.TestCase):
         facts = self.result['gravityDeclaration']
         self.assertEqual(facts['value'], [0, -5000, 0])
         self.assertTrue(facts['equivalent'])
+        self.assertTrue(facts['combined'])
+        self.assertTrue(facts['rigidWithRotation'])
+        self.assertTrue(facts['rotationOnly'])
         self.assertEqual(facts['disabled'], [0, 0, 0])
         self.assertEqual(facts['legacy'], [0, 0, 0])
         self.assertEqual(facts['largeParameters'], [1500000, 2000000, 3000000, 4000000])

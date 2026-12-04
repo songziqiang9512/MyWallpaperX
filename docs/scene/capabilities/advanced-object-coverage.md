@@ -382,6 +382,13 @@ Reader 保 mesh/rig、weights、clips、TRS、alpha、events、reference 与 aux
 
 Surface 退休已销毁成员的 CPU/GPU/clock 引用，重建不复活；准备模板与共享资产保留。Puppet geometry storage 与 paint/PSO 准备分开，出生只读准备结果，不重新读取 paint 或编译 clipping pipeline。
 
+<a id="puppet-translation-with-rotation"></a>
+### 骨骼约束的平移通道
+
+按[官方骨骼约束](https://docs.wallpaperengine.io/en/scene/puppet-warp/boneconstraints.html)，平移和旋转分别有开关及参数。Reader 以启用的平移和 Spring/Rigid 选择原 TranslationPhysics，同一骨骼的旋转开关只描述旋转。松手停止脚本写入后，Spring 沿原 Surface 求解器回弹，Rigid 沿原惯性、摩擦、重力和限距演进。旋转继续消费原作者姿态，IK 耦合及非法平移参数沿现有局部失败边界。只退出 Reader 的旋转否决，复用原骨骼姿态、时钟、积分器和 GPU 发布。
+
+验收核同一组平移参数在旋转开关前后的等价性、只启用旋转及 IK 的反例、实际拖动后可见回弹和未抓取时的静止。独立原包校验已有平移交互。[运行证据](model-runtime-evidence.md#puppet-translation-with-rotation)
+
 源码：[Selection](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationSelection.swift)、[Evaluator](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationEvaluator.swift)、[Surface 装配](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppets.swift)。
 
 <a id="puppet-dense-bind-reference-tracks"></a>
