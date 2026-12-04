@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 38688
+      "bytes": 38730
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47775
+      "bytes": 47970
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 290562
+      "bytes": 290736
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 285180
+      "bytes": 286307
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 85702
+      "bytes": 85839
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "ea2444f180b1fe9f81e00903cf33b7c39bfcc7c9246e3f5c9a720a0d87d703d4",
-      "after": "227b0cc17602a61b43f7b3bf071e3f6c0dc27f765578f57fe32762ba5a00ee8b",
+      "before": "227b0cc17602a61b43f7b3bf071e3f6c0dc27f765578f57fe32762ba5a00ee8b",
+      "after": "1e27bd9e349549e34332e244bc1553b0287c2cd885ac36984ff543dce126aca9",
       "owner": "Scene 纹理 / 画质",
-      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
+      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "8934922e896edf7df9cc3b0b6c04ea528aa42d79ce18f7bb62c6963cb615033a",
-      "after": "ad4e29d0683ed3c9d8bde3fa678956662ef48e1a66a4eb8be81015e76be0a469",
+      "before": "ad4e29d0683ed3c9d8bde3fa678956662ef48e1a66a4eb8be81015e76be0a469",
+      "after": "bfd599f3b34816a489e8c745305dba1a1f0e4555178fd2cf72e0144bcbff9bcd",
       "owner": "Scene 纹理 / 画质",
-      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
+      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "755a3587a8f475dfee6f8d1fd9e23e6bcd6792f5bd91b879759fdf2c08444647",
-      "after": "3c9486db3d01f2bca2f87f9bf60419c606bbb7958f0343e3d2e46635d594f9d8",
+      "before": "3c9486db3d01f2bca2f87f9bf60419c606bbb7958f0343e3d2e46635d594f9d8",
+      "after": "8b26a449211c88514883c1412ab61c0c3691982eea5ce3326e1df48652cee6f6",
       "owner": "Scene 纹理 / 画质",
-      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
+      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "0198281a80ad2795ed7a0ea7feb4600d42d3686adb640e15c96a4fb5606b2b97",
-      "after": "94614ce379ea1039ddede3501124c287888c098f48b60c2bff523b034a822f5c",
+      "before": "94614ce379ea1039ddede3501124c287888c098f48b60c2bff523b034a822f5c",
+      "after": "c87851860e3a4619d6d7c12a3c4bd2abb49d58b8148cd7e81753eb409dbac4bd",
       "owner": "Scene 纹理 / 画质",
-      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
+      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a4aee409a0133b2da4b43fb513d317e91b0855bdf8739e65f0114fce5f0a658d",
-      "after": "c34c73900f3a22a82fffc4ea25e37f738531446e13bf8e8b652b7c7bf37a5d20",
+      "before": "c34c73900f3a22a82fffc4ea25e37f738531446e13bf8e8b652b7c7bf37a5d20",
+      "after": "00600292cd8fae79b0e6e2545251998eda2113e37599df6d9cffd0912eb0c6c4",
       "owner": "Scene 纹理 / 画质",
-      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
+      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
     },
     {
       "section": "bodies",

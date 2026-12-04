@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4d3e70ed7c0a19bec2226f924cad82561a46e696ce1b773b1aeb29f35605aa52",
+        "sourceSHA256": "bcfe6243d0653730bd3ae9b52848a9ab06d58e2fc5399c0c981e2b31e4efd78b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通 BC 的冷索引、投影与扩窗热升。",
-        "limitations": "签名 M4 两部原作、隔离实际 Metal 分配与终图证据见工作卡。"
+        "scope": "定位独立叶图的物理投影及升档。",
+        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1c0caa463aa12fd496c1b71c530d3100084bcca69260a965c864a80fcf5d7102",
+        "sourceSHA256": "6beaeed557368745f37edd160cca6239f113ebf1c897c3965c901c01d01d79cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对高性能固定 BC 与门内投影的实际执行边界。",
-        "limitations": "签名 M4 两部原作、隔离实际 Metal 分配与终图证据见工作卡。"
+        "scope": "核对高性能投影用途、固定用途和动态升档的边界。",
+        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7bb738e3319820ab00ff84f284fa78f01ae7dba1a6a50cd993ecbb503ac3c195",
+        "sourceSHA256": "3bb4f1ee78cbc7e240faafbf3399664bf1905544327100c742139e5255c494da",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位纹理物理首级、作者有效图幅和热升职责。",
-        "limitations": "签名 M4 两部原作、隔离实际 Metal 分配与终图证据见工作卡。"
+        "scope": "核对根图与独立叶图热升和同源参与层索引。",
+        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
     {

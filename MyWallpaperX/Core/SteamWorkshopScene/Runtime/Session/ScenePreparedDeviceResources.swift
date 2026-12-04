@@ -207,7 +207,7 @@ final class ScenePreparedBaseImageResources {
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
             var automaticGroupCandidates: [SceneRenderDescriptor.Layer] = []
-            var mipProjectionEligibility: [Int: Bool] = [:]
+            var mipEligibility: [Int: (fixedLongEdge: Int?, projects: Bool)] = [:]
             let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
             let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
                 ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
@@ -219,13 +219,14 @@ final class ScenePreparedBaseImageResources {
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
-                let allowsMip = (ordinaryColorMipLongEdge != nil || automaticCover != nil)
+                let fixedLongEdge = layer.colorMipSource == .projectedOrdinary ? nil : ordinaryColorMipLongEdge
+                let allowsMip = (fixedLongEdge != nil || automaticCover != nil)
                     && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
                         highPerformance: ordinaryColorMipLongEdge != nil)
                 let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = if !allowsMip {
                     nil
-                } else if let ordinaryColorMipLongEdge {
-                    .maximumLongEdge(ordinaryColorMipLongEdge)
+                } else if let fixedLongEdge {
+                    .maximumLongEdge(fixedLongEdge)
                 } else {
                     automaticCover == nil ? nil : .projection(minimumExtent: nil)
                 }
@@ -273,16 +274,16 @@ final class ScenePreparedBaseImageResources {
                     conditionalAtlases[source]?.layerIDs.insert(layer.id)
                     continue
                 }
-                if automaticCover != nil, ordinaryColorMipLongEdge == nil, allowsMip,
+                if automaticCover != nil, fixedLongEdge == nil, allowsMip,
                    layer.parentID != nil, layer.usesPerspective != true,
                    naturalSizeWH != nil,
                    (preparedTex?.resource.indexedColor?.index.mips.count ?? container?.mips.count ?? 0) > 1 {
                     automaticGroupCandidates.append(layer)
                 }
                 if allowsMip, let preparedTex {
-                    mipProjectionEligibility[layer.id] = ordinaryColorMipLongEdge.map {
+                    mipEligibility[layer.id] = (fixedLongEdge, fixedLongEdge.map {
                         Self.permitsInBudgetMipProjection(layer, source: preparedTex, preparation: colorMipPreparation, longEdge: $0)
-                    } ?? true
+                    } ?? true)
                 }
                 if deferredBaseImageLayerIDs.contains(layer.id) {
                     deferredLayerIDs.insert(layer.id)
@@ -346,15 +347,15 @@ final class ScenePreparedBaseImageResources {
             let automaticGroups = Self.automaticMipGroupPlacements(automaticGroupCandidates, descriptor: descriptor)
             for layer in descriptor.layers {
                 var mipReason = defaultMipReason
-                if let projectsMip = mipProjectionEligibility[layer.id], let entry = entries[layer.id], let size = entry.naturalSizeWH {
-                    if let ordinaryColorMipLongEdge {
-                        if size.contains(where: { $0 > Float(ordinaryColorMipLongEdge) }) {
+                if let eligibility = mipEligibility[layer.id], let entry = entries[layer.id], let size = entry.naturalSizeWH {
+                    if let fixedLongEdge = eligibility.fixedLongEdge {
+                        if size.contains(where: { $0 > Float(fixedLongEdge) }) {
                             mipTailLayers.append((layer, true))
                             continue
                         }
                         mipReason = .alreadyFits
                     }
-                    if projectsMip, let automaticCover,
+                    if eligibility.projects, let automaticCover,
                        let use = Self.automaticMipUse(layer, size: geometry[layer.id], originalSize: size,
                            group: automaticGroups[layer.id]),
                        let required = SceneAutomaticTextureProjection.minimumExtent(worldExtent: use.world, coverScale: automaticCover) {
@@ -558,7 +559,7 @@ final class ScenePreparedBaseImageResources {
                 let pose = puppets.defaultPose(for: layer)
                 guard layer.puppetMeshPath == nil || pose != nil else { continue }
                 let product: ScenePreparedDynamicImageResource.Product
-                if automaticMipTails[entry.source] != nil, let naturalSize = entry.naturalSizeWH {
+                if automaticMipTails[entry.source]?.use.layerIDs.contains(layer.id) == true, let naturalSize = entry.naturalSizeWH {
                     guard planning.retainsModelDefaultAliases else { continue }
                     product = .ordinaryAlias(layerID: layer.id, sizeWH: naturalSize)
                 } else {

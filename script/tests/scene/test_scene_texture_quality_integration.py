@@ -488,6 +488,7 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         scene["objects"].extend((child, original_root))
         for mode, source, expected_child, expected_root in (
                 ("auto", separate, sizes[1], sizes[0]), ("auto", provider["image"], sizes[0], sizes[0]),
+                ("performance", separate, sizes[1], sizes[1]),
                 ("performance", provider["image"], sizes[0], sizes[1])):
             with self.subTest(mode=mode, source=source):
                 child["image"] = source
@@ -635,7 +636,7 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         for mode, expected in (
                 ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560, 50: 2048, 52: 4096, 53: 1536, 55: 1536, 56: 2560}),
                 ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280, 50: 1024, 52: 2048, 53: 768, 55: 768, 56: 1280}),
-                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560, 50: 1024, 52: 4096, 53: 768, 55: 768, 56: 2560})):
+                ("performance", {10: 1280, 11: 1280, 20: 1280, 21: 1280, 50: 1024, 52: 4096, 53: 768, 55: 768, 56: 2560})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"] for row in rows
@@ -646,7 +647,7 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 self.assertEqual(draws[53]["pixelFormat"], 134)
                 self.assertAlmostEqual(draws[53]["uv"][2], 1500 / 1536)
                 self.assertAlmostEqual(draws[53]["uv"][5], 500 / 512)
-                self.assertEqual(draws[20]["textureToken"] == draws[21]["textureToken"], mode != "performance")
+                self.assertEqual(draws[20]["textureToken"], draws[21]["textureToken"])
                 self.assertTrue(any(row.get("layerID") == 31 and row["kind"] == "ordinary"
                                     and row["outcome"] == "draw-encoded" and row.get("source")
                                     and row["source"].get("width") == 2560 for row in rows))
@@ -715,6 +716,47 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         red, green, blue = alpha_pixels[0]
         self.assertGreater(green, max(red, blue) + 30)
         self.assertLess(green, 220)
+
+    def test_computed_fixed_model_alias_leaves_independent_projection_on_its_tail(self):
+        project = {"type": "scene", "file": "scene.json"}
+        entries = {}
+        sizes = ((2560, 256), (1280, 128))
+        fixed = image_model(entries, "fixed-color", (232, 28, 19), sizes=sizes)
+        leaf = "models/leaf-color.json"
+        entries[leaf] = entries[fixed]
+        entries[fixed] = json.dumps(dict(json.loads(entries[fixed]), autosize=True)).encode()
+        parent = image_model(entries, "drawn-parent", (22, 97, 168), sizes=((64, 64),))
+        seed = image_model(entries, "script-seed", (24, 170, 36), sizes=((64, 64),))
+        script = """
+            let created = false;
+            export function update(value) {
+                if (!created && engine.runtime > 1) {
+                    created = true;
+                    const model = 'models/' + ['fixed', '-color'].join('') + '.json';
+                    const child = thisScene.createLayer({image: model, origin: '128 128 0'});
+                    if (child && child.size.x === 2560 && child.size.y === 256) {
+                        child.scale = new Vec3(24 / 2560, 8 / 256, 1);
+                    }
+                }
+                return value;
+            }
+        """
+        entries["scene.json"] = json.dumps({"version": 3, "general": {
+            "orthogonalprojection": {"width": 256, "height": 256}, "parallax": False
+        }, "objects": [
+            {"id": 10, "image": fixed, "origin": "62 82 0", "scale": "0.0125 0.03125 1"},
+            {"id": 20, "image": parent, "origin": "190 140 0", "size": "28 28"},
+            {"id": 21, "parent": 20, "image": leaf, "origin": "0 0 0", "size": "16 7"},
+            {"id": 30, "image": seed, "origin": "90 176 0", "size": "12 12",
+             "visible": {"value": True, "script": script}},
+        ]}).encode()
+        rows, picture, _ = self.run_sample(project, entries, mode="performance")
+        draws = {row["layerID"]: row["source"]["width"] for row in rows
+                 if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"}
+        self.assertEqual((draws[10], draws[21]), (1280, 1280))
+        self.assertTrue(any(layer < 0 and width == 1280 for layer, width in draws.items()))
+        with Image.open(picture) as image:
+            self.assertEqual(image.convert("RGB").getpixel((image.width // 2, image.height // 2)), (232, 28, 19))
 
     def test_prepared_model_default_keeps_script_size_and_shares_selected_texture(self):
         project = {"title": "Owned texture quality alias", "type": "scene", "file": "scene.json"}

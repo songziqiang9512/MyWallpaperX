@@ -186,7 +186,7 @@ extension ScenePreparedBaseImageResources {
         case .ordinary:
             return blend == 0 || (blend == 31 && highPerformance && !layer.effects.isEmpty)
         case .projectedOrdinary:
-            return !highPerformance && blend == 0
+            return blend == 0
         case .litCapture:
             return blend == 0 || (highPerformance && blend == 31)
         case .userPropertyFallback:
@@ -384,7 +384,7 @@ extension ScenePreparedBaseImageResources {
                 scriptMipPromotions.formUnion(automaticMipTails.keys)
             } else {
                 func requireLayer(_ id: Int) {
-                    if let source = entries[id]?.source, automaticMipTails[source] != nil {
+                    if let source = entries[id]?.source, automaticMipTails[source]?.use.layerIDs.contains(id) == true {
                         scriptMipPromotions.insert(source)
                     } else if automaticParticleColors[id]?.authoredBaseMip ?? 0 > 0 {
                         for (source, tail) in automaticMipTails where tail.isParticle && tail.use.layerIDs.contains(id) {
