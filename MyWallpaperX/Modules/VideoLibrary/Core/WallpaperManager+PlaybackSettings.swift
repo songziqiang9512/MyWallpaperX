@@ -82,7 +82,12 @@ extension WallpaperManager {
     var canReapplySceneQuality: Bool { sceneQualityReloadSession != nil }
 
     struct SceneQualityReload {
-        let base: PlaybackSwitchTicket
+        enum Source: Equatable {
+            case selection
+            case replacement(base: PlaybackSwitchTicket)
+        }
+
+        let source: Source
         let candidate: PlaybackSwitchTicket
         var quality: SceneRenderQuality?
     }
@@ -95,20 +100,40 @@ extension WallpaperManager {
         let quality = PlaybackQualityPreference.current.scene.preparationQuality
         let daemon = SceneDaemonClient.shared
         let pendingExecution = daemon.pendingSwitchExecution
-        if var reload = sceneQualityReload {
+        if var reload = sceneQualityReload, case let .replacement(base) = reload.source {
             reload.quality = quality
             sceneQualityReload = reload
             if pendingExecution?.ticket == reload.candidate,
                pendingExecution?.renderPreparation?.satisfies(quality) == true { return }
-            withdrawSceneQualityReload(reload, continueAfterCancellation: true)
-        } else if let pending = playbackSwitch.pending,
-                  pending.phase == .preparing, pending.selection.ticket.runtime == .scene {
-            if pendingExecution?.ticket == pending.selection.ticket,
-               pendingExecution?.renderPreparation?.satisfies(quality) == true { return }
-            daemon.repreparePendingSwitch(pending.selection.ticket)
+            withdrawSceneQualityReload(reload, base: base, continueAfterCancellation: true)
+        } else if let pending = playbackSwitch.pending, pending.selection.ticket.runtime == .scene {
+            let ticket = pending.selection.ticket
+            if pending.phase == .preparing {
+                if pendingExecution?.ticket == ticket,
+                   pendingExecution?.renderPreparation?.satisfies(quality) == true { return }
+                daemon.repreparePendingSwitch(ticket)
+            } else {
+                sceneQualityReload = .init(source: .selection, candidate: ticket, quality: quality)
+            }
+        } else if let ticket = playbackSwitch.committed?.ticket,
+                  pendingExecution?.ticket == ticket || sceneQualityReload?.candidate == ticket {
+            sceneQualityReload = .init(source: .selection, candidate: ticket, quality: quality)
         } else {
             startSceneQualityReload(quality)
         }
+    }
+
+    func finishSceneQualitySelection(_ selection: PlaybackSwitchTransaction.Selection) {
+        guard let reload = sceneQualityReload, reload.source == .selection,
+              reload.candidate == selection.ticket else { return }
+        sceneQualityReload = nil
+        guard let quality = reload.quality, quality == PlaybackQualityPreference.current.scene.preparationQuality,
+              SceneDaemonClient.shared.activeSwitchExecution?.id == selection.executionID else { return }
+        startSceneQualityReload(quality)
+    }
+
+    func discardDeferredSceneQualityEdit() {
+        if sceneQualityReload?.source == .selection { sceneQualityReload = nil }
     }
 
     private func startSceneQualityReload(_ quality: SceneRenderQuality) {
@@ -118,23 +143,24 @@ extension WallpaperManager {
             : daemon.pendingSwitchExecution.flatMap { $0.ticket == session.ticket && $0.presented ? $0.renderPreparation : nil }
         guard prepared?.satisfies(quality) != true else { return }
         if let ticket = reloadLibrarySession(session), playbackSwitch.pending?.selection.ticket == ticket {
-            sceneQualityReload = .init(base: session.ticket, candidate: ticket, quality: quality)
+            sceneQualityReload = .init(source: .replacement(base: session.ticket), candidate: ticket, quality: quality)
         }
     }
 
     func acceptsSceneQualityReload(_ ticket: PlaybackSwitchTicket) -> Bool {
-        guard let reload = sceneQualityReload, reload.candidate == ticket,
-              playbackSwitch.pending?.selection.ticket == ticket else { return true }
+        guard let reload = sceneQualityReload, case let .replacement(base) = reload.source,
+              reload.candidate == ticket, playbackSwitch.pending?.selection.ticket == ticket else { return true }
         let prepared = SceneDaemonClient.shared.pendingSwitchExecution?.renderPreparation
         guard let quality = reload.quality, quality == PlaybackQualityPreference.current.scene.preparationQuality,
               prepared?.satisfies(quality) != false else {
-            withdrawSceneQualityReload(reload, continueAfterCancellation: false)
+            withdrawSceneQualityReload(reload, base: base, continueAfterCancellation: false)
             return false
         }
         return true
     }
 
-    private func withdrawSceneQualityReload(_ reload: SceneQualityReload, continueAfterCancellation: Bool) {
+    private func withdrawSceneQualityReload(_ reload: SceneQualityReload, base: PlaybackSwitchTicket,
+                                            continueAfterCancellation: Bool) {
         let effects = playbackSwitch.withdraw(reload.candidate)
         guard !effects.isEmpty else { return }
         _ = libraryPlaybackSequence.cancel(reload.candidate)
@@ -144,13 +170,13 @@ extension WallpaperManager {
             guard let self, self.playbackIntentEpoch == reload.candidate.epoch else { return }
             if let latest = self.sceneQualityReload, latest.candidate == reload.candidate {
                 self.sceneQualityReload = nil
-                if let quality = latest.quality, self.playbackSwitch.committed?.ticket == latest.base,
+                if let quality = latest.quality, self.playbackSwitch.committed?.ticket == base,
                    PlaybackQualityPreference.current.scene.preparationQuality == quality {
                     self.startSceneQualityReload(quality)
                 }
             }
             if self.playbackIntentEpoch == reload.candidate.epoch,
-               self.playbackSwitch.committed?.ticket == reload.base, self.playbackSwitch.pending == nil {
+               self.playbackSwitch.committed?.ticket == base, self.playbackSwitch.pending == nil {
                 self.libraryRotationDeadline.preparationFailed(now: CACurrentMediaTime())
                 self.refreshAutoSwitchTimerIfNeeded()
                 self.libraryPlaybackPendingChanged?()

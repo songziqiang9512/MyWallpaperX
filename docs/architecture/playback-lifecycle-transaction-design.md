@@ -43,7 +43,7 @@ Scene进程保留服务于已提交Web/Video后的短时重入：只有真实han
 
 - Video 多屏 cohort、Web surface generation、Scene wire UUID/实际呈现保持各自权威，由事务绑定，不使用路径或 recordID 单独作为完成身份。
 - 已提交内容的崩溃恢复、同内容属性重建和拓扑重建沿同一用户选择权威更新执行代际，待准备的新意图仍由原事务管理。Video 保持健康且连续在场的同一目标集合时，原 helper 原位更新窗口和已解码图层。准备中的候选实际目标或确认几何变化、以及旧执行目标改变时，沿原撤单和恢复。目标断线重连沿既有 cohort，旧几何的回执继续失效。 [同一目标的布局](../development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity)
-- Settings 直接改变 Scene 的冷准备向量时复用同源重载。仅撤回同一次自动重载的精确 pending 票据，沿原取消确认和活动恢复，保已提交选择。后续编辑可在该确认后继续原快照。新的选择、停止或真实失败撤销自动意图。便携导入不另起重载。 [设置入口和回退](../development/wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)
+- Settings 直接改变 Scene 的冷准备向量时复用同源重载。仅撤回同一次自动重载的精确 pending 票据，沿原取消确认和活动恢复，保已提交选择。后续编辑可在该确认后继续原快照。普通 Scene 选片端点已登记时，最后一次有效直接冷编辑在该执行 finalize 后交给同一入口。新的选择、停止或真实失败撤销自动意图。改变冷向量的便携导入清除等待中的直接意图，保存到原导入偏好。 [设置入口和回退](../development/wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)
 - 候选失败与已提交输出最终丢失分别报告。后者仅结算匹配的已提交票据，保留更新选择；退休屏障未完成时保留一次性可见证明，等待后再提交，不能丢证明或越过退出屏障。
 - 同内容健康复用也结算事务；已结束 Video 必须建立新播放身份。暂停、自动切换、ended、失败回退、删除/停止及启动恢复仍沿同一选择权威。
 - 静态图片应用纳入同一提交出口；先收集每屏实际成功结果。全部失败不退休动态输出，部分失败必须明确保留/恢复政策，不能用 try? 后无条件提交。

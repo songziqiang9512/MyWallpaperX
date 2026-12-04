@@ -31,7 +31,12 @@ struct VideoWallpaper {let path:String;var id:String{path}}
 @MainActor final class WebDaemonHostAdapter {var hasPendingRequest=false}
 @MainActor final class SceneDaemonClient {
     static let shared=SceneDaemonClient()
-    struct Execution { let ticket: PlaybackSwitchTicket; let renderPreparation: SceneRenderPreparation?; let presented: Bool }
+    struct Execution {
+        let ticket: PlaybackSwitchTicket
+        let renderPreparation: SceneRenderPreparation?
+        let presented: Bool
+        var id = UUID()
+    }
     var activeSwitchExecution: Execution?, pendingSwitchExecution: Execution?
     var activeRenderPreparation: SceneRenderPreparation? { activeSwitchExecution?.renderPreparation }
     func repreparePendingSwitch(_ ticket: PlaybackSwitchTicket) {}
@@ -130,13 +135,16 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     var activations=0,finalizations=0,cancellations=0,retirements=0
     var replacements:[PlaybackSwitchTicket?]=[]
     var onCancel:(()->Void)?,onFinalize:(()->Void)?
+    var onRetire: ((@escaping () -> Void) -> Void)?
     init(_ ticket:PlaybackSwitchTicket){self.ticket=ticket}
     var endpoint:PlaybackSwitchEndpoint {
         .init(id:id,activate:{[self] in activations += 1},finalize:{[self] in
             finalizations += 1;onFinalize?()
         },cancel:{[self] done in cancellations += 1;onCancel?();done()},
         setOutputActive:{_,done in done(true)},retire:{[self] replacement,done in
-            replacements.append(replacement);retirements += 1;done()})
+            replacements.append(replacement);retirements += 1
+            if let onRetire { onRetire(done) } else { done() }
+        })
     }
     func show(_ manager:WallpaperManager){manager.switchVisible(ticket,executionID:id)}
 }
@@ -197,6 +205,7 @@ def product_harness():
         "func startAutoSwitchTimer()", "func stopAutoSwitchTimer()",
         "func refreshAutoSwitchTimerIfNeeded(",
         "struct SceneQualityReload", "func reapplyEditedSceneQuality()", "func acceptsSceneQualityReload(",
+        "func finishSceneQualitySelection(", "func discardDeferredSceneQualityEdit()",
         "private func withdrawSceneQualityReload(", "private func startSceneQualityReload(",
         "private var sceneQualityReloadSession:", "private func reloadLibrarySession(",
     )]
@@ -339,6 +348,83 @@ final class PreferenceWrites: UserDefaults {
             && manager.sceneQualityReload != nil,
             "a legacy active receipt without the capability must prepare a replacement")
         manager.stopAutoSwitchTimer()
+
+        enum LastAction { case auto, finalizing, revert, importRoundTrip, newerSelection, fail }
+        for action in [LastAction.auto, .finalizing, .revert, .importRoundTrip, .newerSelection, .fail] {
+            let host = WallpaperManager()
+            let prior = candidate(host, .video)
+            prior.show(host)
+            var retirePrior: (() -> Void)?
+            prior.onRetire = { retirePrior = $0 }
+            let selected = candidate(host, .scene)
+            requested.scene = enabledQuality
+            apply(requested)
+
+            let prepared = SceneDaemonClient.Execution(ticket: selected.ticket,
+                renderPreparation: .init(quality: enabledQuality, supportsInPlaceReflectionChange: false),
+                presented: false, id: selected.id)
+            daemon.pendingSwitchExecution = prepared
+            selected.onFinalize = {
+                daemon.pendingSwitchExecution = nil
+                daemon.activeSwitchExecution = prepared
+                if action == .finalizing {
+                    requested.scene.textures = .automatic
+                    apply(requested)
+                    host.reapplyEditedSceneQuality()
+                }
+            }
+            let originalProposal = host.libraryPlaybackSequence.pending!.proposal
+            precondition(host.playbackSwitch.pending?.phase == .activating)
+            requested.scene.textures = .performance
+            apply(requested)
+            host.reapplyEditedSceneQuality()
+            precondition(host.playbackSwitch.pending?.selection.ticket == selected.ticket
+                && host.acceptsSceneQualityReload(selected.ticket))
+
+            if action == .fail {
+                host.switchFailed(selected.ticket, reason: "candidate lost")
+                precondition(host.sceneQualityReload == nil && host.playbackSwitch.committed?.ticket == prior.ticket)
+                host.stopAutoSwitchTimer()
+                continue
+            }
+
+            selected.show(host)
+            precondition(selected.finalizations == 0 && retirePrior != nil
+                && host.playbackSwitch.pending == nil && host.playbackSwitch.committed?.ticket == selected.ticket)
+            switch action {
+            case .auto, .revert:
+                requested.scene.textures = action == .auto ? .automatic : .full
+                apply(requested)
+                host.reapplyEditedSceneQuality()
+            case .importRoundTrip:
+                host.discardDeferredSceneQualityEdit()
+                requested.scene.textures = .automatic
+                apply(requested)
+                requested.scene.textures = .performance
+                apply(requested)
+            case .newerSelection:
+                _ = candidate(host, .web)
+            case .finalizing:
+                break
+            case .fail:
+                preconditionFailure("failure already settled")
+            }
+
+            retirePrior?()
+            if action == .auto || action == .finalizing {
+                let replacement = host.libraryPlaybackSequence.pending
+                precondition(selected.finalizations == 1
+                    && replacement?.ticket != selected.ticket
+                    && replacement?.proposal.entry.reference == originalProposal.entry.reference
+                    && replacement?.proposal.snapshot == originalProposal.snapshot
+                    && replacement?.proposal.cause == .settingsReload
+                    && host.sceneQualityReload?.quality?.textures == .automatic)
+            } else {
+                precondition(host.sceneQualityReload == nil
+                    && host.playbackSwitch.pending?.selection.ticket.runtime != .scene)
+            }
+            host.stopAutoSwitchTimer()
+        }
         print("scene-quality-reuse-pass")
     }
 }

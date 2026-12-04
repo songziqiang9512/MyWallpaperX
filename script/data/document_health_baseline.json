@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
-      "bytes": 12245
+      "bytes": 12424
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 41773
+      "bytes": 41986
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 50040
+      "bytes": 50145
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 312260
+      "bytes": 313365
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 311233
+      "bytes": 312375
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -709,15 +709,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "790e4f7d247d9d0f655027a2553ed6e5fc237525456f4fdf28220fb8533ab159",
-      "after": "970699b466a2113002600db12e0d2fd0eab5062dffdef4ce4d66f96278574b37",
-      "owner": "video-playback",
-      "reason": "同步暂停首帧准备、旧候选 seek 退役及原作实窗证据。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
       "before": "d47222a5755eb36c573b02510349c1c3695d7416e33a06eabd1ac0c1d19a945d",
       "after": "d9cec2574d7b0011b996659f654151d81bb4972601b623661821df144178ddbe",
@@ -763,48 +754,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "19208e3156cfe0e6cbbdf90b0e4c7071f5f772be297d9852796b555046f06a8d",
-      "after": "87b93b38c3455b10ea27314a0f7724fffe5b6be0dc017881de6c854c5fc32e4e",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c98c27abe0e380c6b38da5fe9d4c82c131c7765c62f88bcd23064926364b8006",
-      "after": "0a88151658653d1bbc319dfc8c6f6a309a8b937f5a3ef038960bd0faded1da0d",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "d41c61bcfca9a5d789fb08cb7298a1aaca3d09293f3e569c0173de17b678bec6",
-      "after": "e208046bcc674beaa9b7249986e31419cab08c15e3770236aaa2354fb484a07e",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "4854eb686bada69b36f00171f18c6fe76b6c47d5a12b70da16dac5800f3a3a9a",
-      "after": "183900078959878003faf1245725ba5a835dadbbdad78b034221d630eeb8dc22",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
       "after": "f5d40e5b8292ce391645ea593196768da218f78439407ca0306d0d97029bec8a",
       "owner": "wallpaper-quality",
       "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
+      "before": "970699b466a2113002600db12e0d2fd0eab5062dffdef4ce4d66f96278574b37",
+      "after": "525354edc35ddbfaa41a7edb5dab26f0a15283817cae25a42808e18d0cf3ab1b",
+      "owner": "wallpaper-quality",
+      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "87b93b38c3455b10ea27314a0f7724fffe5b6be0dc017881de6c854c5fc32e4e",
+      "after": "df031cf0343777c5f2f1de0819b35b9adde1892cb6102f3dd2b42737aa17850a",
+      "owner": "wallpaper-quality",
+      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "0a88151658653d1bbc319dfc8c6f6a309a8b937f5a3ef038960bd0faded1da0d",
+      "after": "1521d805072db6a9b27c6323fd49102be433bfe912d129760218dc225dfcdb70",
+      "owner": "wallpaper-quality",
+      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "e208046bcc674beaa9b7249986e31419cab08c15e3770236aaa2354fb484a07e",
+      "after": "9fce0d91b05176af7863ed48c98ac3bb9134ee32367cf3a9eebd24378f28bba7",
+      "owner": "wallpaper-quality",
+      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "183900078959878003faf1245725ba5a835dadbbdad78b034221d630eeb8dc22",
+      "after": "11821a2acf3ff21ffbaedc263e9c83e1a0e646cf8518508d0ee678328e6609d3",
+      "owner": "wallpaper-quality",
+      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
     }
   ]
 }

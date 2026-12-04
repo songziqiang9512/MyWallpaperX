@@ -345,6 +345,9 @@ import ImageIO
             keepsLegacySceneDecodeLimit: current.keepsLegacySceneDecodeLimit
         )
         if current != next {
+            if current.scene.preparationQuality != next.scene.preparationQuality {
+                manager.discardDeferredSceneQualityEdit()
+            }
             PlaybackCommandMultiplexer.shared.applyQualityPreference(next)
         }
     }

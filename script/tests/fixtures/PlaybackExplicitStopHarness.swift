@@ -8,6 +8,7 @@ import QuartzCore
 }
 @MainActor final class SceneDaemonClient {
     struct Execution {
+        let id: UUID
         let ticket: PlaybackSwitchTicket
         let presented: Bool
         let renderPreparation: SceneRenderPreparation?

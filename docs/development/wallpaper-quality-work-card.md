@@ -460,7 +460,7 @@ AppKit 动作接入 WallpaperManager 的现有 settingsReload。首次自动准�
 
 两组再从准备中的另一纹理档退回已应用档。原 C 请求、窗口、暂停时钟和像素都保留，无附加实呈。随后热改 25 FPS 保相同执行；恢复后作者各前进约 0.57 秒。用实际 Web、Video 各改一项 Scene 设置，原输出仍在。同包走便携导入后 Scene 保原时钟并采纳 25，Web 保原文档收到 30，Video 保原执行且排序改变后的桌面图运动率 26.38%。截图、身份与独立复核归 `.artifacts/wallpaper-quality-scene-auto-apply`。
 
-原生门覆盖准确撤单、过期回包、旧活动恢复、较新选择、已排队取消的终态、直接控件和同域热更。实际 GPU 失败回滚沿[原签名收据](#scene-cold-quality-receipt)及最近端点门。本片两作者为显式操作，未实施同一帧写入导入和实呈的定时注入，未外推当前遮挡、混合屏或官版时序。五语 Help 同成品包逐字节核对。 [当前实施与边界](wallpaper-quality-settings-plan.md#scene-cold-auto-adoption) · [普通选片期间的冷档实测](wallpaper-quality-settings-plan.md#scene-cold-ordinary-preparation)
+原生门覆盖准确撤单、过期回包、旧活动恢复、较新选择、已排队取消的终态、直接控件和同域热更。实际 GPU 失败回滚沿[原签名收据](#scene-cold-quality-receipt)及最近端点门。本片两作者为显式操作，未实施同一帧写入导入和实呈的定时注入，未外推当前遮挡、混合屏或官版时序。五语 Help 同成品包逐字节核对。 [当前实施与边界](wallpaper-quality-settings-plan.md#scene-cold-auto-adoption) · [普通选片期间的冷档实测](wallpaper-quality-settings-plan.md#scene-cold-ordinary-preparation) <a id="scene-late-texture-finalize-result"></a> **接管中修改纹理。** 签名 M4 单内屏从 Video 原生窗口选片，3593806120、3025906564 两部独立作者原作在首呈回执前的已激活场景保存高性能。旧版只呈现原请求，逐屏仍实绑高质量 L0 并显示先前档。候选在原端点完成后自动同源重载一次，首次画面按原票据接管，下一候选准备完毕时原窗仍可见。两作保持库快照、位置和历史，父端收到第二次首呈回执时旧窗已不可见，最终确认退出。逐屏实绑 4864×3328 L0→2432×1664 L1、3000×1774 L0→1500×887 L1，第二部另有依投影保留的 1962×1581 L0。约 0.46／12.08 秒收到最终绑定，待应用提示收起。后续直接编辑、A 回位、导入往返、前端点退休迟到、端点完成回调和失败由原事务门覆盖。首选 3453144799 在旧版资源准备到达原 40 秒截止，换用轻源原作完成对照。捕获的是代表绑定和正常窗口，实际逐刷新、全池字节及功耗另取证。收据 `.artifacts/wallpaper-quality-scene-late-texture-20261205/receipts.zip`。
 
 <a id="scene-cold-quality-receipt"></a>
 ### 待重新应用的 Scene 画质
