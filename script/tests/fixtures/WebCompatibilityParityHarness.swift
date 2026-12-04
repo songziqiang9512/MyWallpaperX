@@ -254,9 +254,13 @@ final class PageHost {
         documentURL: URL? = nil,
         initialGeneralPropertiesJSON: String = "{}",
         awaitCurrentGeneralProperties: Bool = false,
-        initiallyPaused: Bool = false
+        initiallyPaused: Bool = false,
+        enableCanvasFilters: Bool = false
     ) {
         let configuration = WKWebViewConfiguration()
+        if enableCanvasFilters {
+            Adapter.enableCanvasFilters(configuration.preferences)
+        }
         let generationToken = "mwx-parity-\(UUID().uuidString)"
         self.generationToken = generationToken
         self.adapter = adapter ?? Adapter()
@@ -366,6 +370,7 @@ enum Scenarios {
         case "empty-source": try await emptySourceLateAssignment()
         case "f01": try await shadowRootMediaTakeover()
         case "f40": try await domContentLoadedListenerIdentity()
+        case "canvas-filters": try await canvasFilterPixels()
         case "f29": try await dynamicMediaVolumeBackfill()
         case "audio-output": try await audioOutputVolume()
         case "f19": try await networkBridgeBinaryRestore()
@@ -430,6 +435,37 @@ enum Scenarios {
         document.getElementById('label').textContent = 'Removed the media element';
         """)
         try await host.waitUntil("window.mediaCallbackReads > 0", seconds: 1.5, label: "element removal refresh")
+    }
+
+    static func canvasFilterPixels() async throws {
+        let host = PageHost(html: "<canvas width='320' height='192'></canvas>", enableCanvasFilters: true)
+        defer { host.close() }
+        try await host.open()
+        let passed = try await host.script("""
+        (() => {
+            const canvas = document.querySelector('canvas');
+            const context = canvas.getContext('2d');
+            const source = document.createElement('canvas');
+            source.width = 320; source.height = 192;
+            const paint = source.getContext('2d');
+            paint.fillStyle = 'black'; paint.fillRect(0, 0, 160, 192);
+            paint.fillStyle = 'white'; paint.fillRect(160, 0, 160, 192);
+            const sample = x => context.getImageData(x, 96, 1, 1).data[0];
+
+            context.save();
+            context.filter = 'blur(36px) brightness(0.9) saturate(1.2)';
+            context.filter = 'not-a-filter';
+            context.drawImage(source, 0, 0);
+            const left = sample(150);
+            const right = sample(170);
+            context.restore();
+            context.clearRect(0, 0, 320, 192);
+            context.drawImage(source, 0, 0);
+            return left > 70 && right < 165 && right > left
+                && context.filter === 'none' && sample(150) === 0 && sample(170) === 255;
+        })()
+        """) as? Bool
+        expect(passed == true, "Canvas filters must change the edge pixels and restore unfiltered drawing")
     }
 
     static func emptySourceLateAssignment() async throws {

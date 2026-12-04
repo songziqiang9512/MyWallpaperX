@@ -85,6 +85,8 @@ class WebCompatibilityParityTests(unittest.TestCase):
         ).read_text()
         adapter = method(types_source, "static func webCompatibilityScript(")
         adapter += "\n" + method(runtime_source, "func applyVolume(")
+        surface_source = (host / "DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text()
+        adapter += "\n" + method(surface_source, "static func enableCanvasFilters(")
         # D5：推送投递面与序号包装随 applyVolume 一起提取（拆分后从
         # FrameReply.swift 提取，sequencedPushScript 已放宽 internal），harness
         # 内的 WebWallpaperFrameEndpointRegistry 桩提供其依赖表面。
@@ -165,6 +167,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
 
     def test_f40_dom_content_loaded_listener_identity(self) -> None:
         self.scenario("f40")
+
+    def test_canvas_filters_affect_pixels_and_restore_state(self) -> None:
+        self.scenario("canvas-filters")
 
     def test_f29_dynamic_media_volume_backfill(self) -> None:
         self.scenario("f29")

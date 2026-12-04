@@ -8,6 +8,7 @@ import AppKit
 import WebKit
 import CoreGraphics
 import CryptoKit
+import ObjectiveC
 
 extension DedicatedWebWallpaperHostPlaceholderAdapter {
     func installDocumentStartScripts(in controller: WKUserContentController, screenID: CGDirectDisplayID) {
@@ -133,6 +134,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         configuration.allowsAirPlayForMediaPlayback = false
         configuration.websiteDataStore = websiteDataStore(for: request, screenID: screenID)
         configuration.setURLSchemeHandler(schemeHandler, forURLScheme: WebWallpaperHostSupport.localScheme)
+        Self.enableCanvasFilters(configuration.preferences)
         let webView = WKWebView(frame: contentView.bounds, configuration: configuration)
         let mediaPlaybackGate = WebMediaPlaybackGate { [weak webView] suspended, completion in
             guard let webView else { completion(); return }
@@ -164,6 +166,29 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         debugStartupSurfaceTimings?[screenID]?.creationCompletedAt = ProcessInfo.processInfo.systemUptime
 #endif
         return surface
+    }
+
+    private static func enableCanvasFilters(_ preferences: WKPreferences) {
+        // WebKit supplies the native Canvas state and filter pipeline, but the
+        // preference is not in the public SDK yet.
+        let featuresSelector = NSSelectorFromString("_features")
+        let enableSelector = NSSelectorFromString("_setEnabled:forFeature:")
+        guard let featureList = class_getClassMethod(WKPreferences.self, featuresSelector),
+              let enableFeature = class_getInstanceMethod(WKPreferences.self, enableSelector) else { return }
+
+        typealias ListFeatures = @convention(c) (AnyClass, Selector) -> Unmanaged<AnyObject>?
+        let list = unsafeBitCast(method_getImplementation(featureList), to: ListFeatures.self)
+        guard let features = list(WKPreferences.self, featuresSelector)?.takeUnretainedValue() as? [NSObject]
+        else { return }
+        let keySelector = NSSelectorFromString("key")
+        guard let feature = features.first(where: {
+            $0.responds(to: keySelector)
+                && $0.perform(keySelector)?.takeUnretainedValue() as? String == "CanvasFiltersEnabled"
+        }) else { return }
+
+        typealias EnableFeature = @convention(c) (WKPreferences, Selector, ObjCBool, NSObject) -> Void
+        let enable = unsafeBitCast(method_getImplementation(enableFeature), to: EnableFeature.self)
+        enable(preferences, enableSelector, true, feature)
     }
 
     func teardownHostSurfaces() {

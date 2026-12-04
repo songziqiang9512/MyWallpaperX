@@ -1,12 +1,6 @@
 # MyWallpaperX Web 现役状态
 
-> 状态：Web 当前状态唯一入口
->
-> 源码复核：2026-10-26（共享目录监听与 Release 纯日志剥离，当前验证边界见[精简方案](../development/validation-simplification-plan.md)）；2026-10-22（未接入会话模型退役）；2026-10-18（独立播放进程）；共享暂停链路复核：2026-09-28；宿主缺陷与导航合同：2026-09-30；收尾修复（loopback 会话因子 / frame 硬门 / 暂停回合 / store 回收归文档）：2026-09-30；Web 引擎缺口批（mwx-local 百分号合同 / fetchall 去抖 / XHR open 清理 / loopback 上限 / @import 限定符）：2026-10-09
->
-> 证据边界：2026-09-28 共享暂停批已完成 Debug 构建、实际 WKWebView 暂停测试与隔离 Scene 子进程验证；没有重跑 Web 样本矩阵。2026-09-30 宿主缺陷批按 229a6b25 / c5719a0d 的记录完成免签名 Debug checkpoint 构建（退出码 0）与 F01/F29/F40 的 node vm 拼接 15 段注入脚本实跑，但没有在同一身份跑运行门（无 App 运行、无样本门）。导航/兼容脚本收敛批与收尾修复批（同一工作树，未提交）批内实际执行：`py_compile`、`swiftc -parse`、门禁选择器干跑（inner/checkpoint），以及**真实 WKWebView harness 实跑**——`test_web_compat_parity`（F01/F19/F29/F40/frames 全过）、`test_web_playback_pause`（暂停/恢复、帧边界与 AudioContext 暂停回合）、`test_web_navigation_policy`、`test_web_response_transformer`、`test_web_static_content_signals`、`test_web_display_conditions`。未执行 App 构建、`swiftc` 类型检查（只有语法解析）、`checkpoint` 构建与任何样本门。
-
-本页回答 Web 当前生产路径由谁拥有、哪些结论只有源码证据、哪些发布项仍未闭合。长期语言、进程与性能边界统一由[技术栈与架构路线边界](../architecture/technology-stack-boundaries.md)规定；测试证据口径由[Web 壁纸运行能力评测标准](web-wallpaper-benchmark-standard.md)规定。
+本文记录 Web 生产所有权和验收范围。长期边界见[技术栈合同](../architecture/technology-stack-boundaries.md)，运行口径见[评测标准](web-wallpaper-benchmark-standard.md)，共享监听与诊断见[验证精简](../development/validation-simplification-plan.md)。
 
 2026-10-25 [Scene 保留/空预备合同](dedicated-host-process-design.md#启动优化有界空宿主与最小首帧探测)原空预备互斥不变，真实Web不受阻，无退休WebView复用。普通GUI运行记录覆盖普通GUI六方向、两真实作者有限属性/输出；原政策分别证typed standard/customScheme/workshopPersistent与highCompatibility/httpLoopback/scopedPersistent暂停/恢复。标准同请求有非零实音，模块原请求实音0、Stop后新请求另证7窗非零，不能合成一次全程通过。模块IMG空thumbnail/fallback交互错误保留，唯一运行时归因未证，不授作者零错。本段旧运行未覆盖F12/focus或OS恢复；Web OS恢复仍未验，具体范围以专项完成记录为准；P5/P6 STOP非开发债，性能未过。
 
@@ -54,6 +48,11 @@ project.json / Workshop directory
 物理 Space 仍有未闭合边界：用户实际切换时，在暂停转换为 0 的观测窗口出现约 0.56–0.73s RAF 间隔，而子进程原生循环最大间隔约 24–60ms。进程隔离不等于消除 WebKit/窗口系统调度停顿；全样本、长稳与多屏热插拔未作通过声明。启动分阶段日志区分作品准备、进程初始化、网页准备与交接，单次冷启动改善不作普遍性能承诺。
 
 ## 2. 稳定实现合同
+
+<a id="canvas-2d-filters"></a>
+**Canvas 2D 滤镜。** 默认 WKWebView 对 `ctx.filter` 可接受普通对象属性赋值，像素未经滤镜。[Web 壁纸 surface](../../MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter%2BSurface.swift) 在创建时启用 WebKit 的 `CanvasFiltersEnabled`。原生 Canvas 管状态栈、绘制、混合与读回。该设置目前只在 WebKit 运行时提供，特性或入口缺席时沿系统行为。系统默认提供或有公开接口后，撤销兼容调用。作者的绘制及属性仍走既有入口。 [WebKit Canvas 滤镜声明](https://raw.githubusercontent.com/WebKit/WebKit/main/Source/WTF/Scripts/Preferences/UnifiedWebPreferences.yaml#L1414)
+
+**运行证据。** 签名 Debug `8213372b…050a` 在 macOS 27.3 的附着 Canvas 色卡使作者的三段滤镜生效。Wallpaper Engine 2.8.0.42 同色卡的八个亮暗读点最大相差 8 色阶，未滤边缘读点相同。3848480845 原包的 480×312 背景画布水平相邻色差均值由 4.43 降至 0.54，前景仍由原 WebGL 绘出。含只读探针的原页副本在同一次页面导航中实际通过属性面板从毛玻璃热切到纯色，读回纯色画布相邻色差为零。独立 3847420763 原包可播，其副本 `blur(23px) saturate(1.25)` 走原生状态栈。原生像素门覆盖无效赋值与恢复。尚未验证早期系统及反向热切，未附着目的画布的直接赋值在本机独立探针中仍返回 `none`。证据和截图见 `.artifacts/web-canvas-frost-20261204`。
 
 Web 帧率是 `applyGeneralProperties.fps` 建议值。应用偏好可选随屏幕（最高 60）或跟随动画帧率。宿主把设定交给已提交、候选及延后请求。Web daemon 意外退出时，已提交会话的恢复输入继续接收 FPS、暂停、音量与倍速命令。新 daemon 启动采用这份输入，原请求沿票据完成交接。活动会话在设置指令中按目标屏比较实际建议，只给数值有变化的页面投递。每个文档的实时 hello、DOM 就绪与监听器回放共享一份原生属性包。相同监听对象和方法对此包只调用一次，作者收到独立的兼容值。主文档启动、作者的主框架 `location.reload()` 与 WebContent 退出后复用窗口时，均在新文档启动前用该屏已生效的建议和当前暂停更新文档种子。迟到的首个实时包和已用 seed 等值时合并，后注册或更换回调收到当前值。暂停期保存最新意愿，在原恢复回调前交付已改变的建议。实际绘制频率由作者与 WebKit 决定。 [Web 帧率 API](https://docs.wallpaperengine.io/en/web/performance/fps.html) · [源码地图](../architecture/repository-map.md#wallpaper-quality) · [实绘验收](../development/wallpaper-quality-work-card.md#web-effective-fps-delivery) · [真实作者实窗](../development/wallpaper-quality-work-card.md#web-authored-live-draw)
 

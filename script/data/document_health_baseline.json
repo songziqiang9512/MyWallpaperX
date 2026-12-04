@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 65,
-      "bytes": 15700
+      "bytes": 15698
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -217,8 +217,8 @@
       "bytes": 6677
     },
     "docs/web/current-state.md": {
-      "lines": 148,
-      "bytes": 56323
+      "lines": 147,
+      "bytes": 56154
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
