@@ -1032,9 +1032,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e77d2b5eac73ed872e1b4d0bddf4d871709c271fff0ee689cac28edd6fc862c2",
+        "sourceSHA256": "25c9b353d303949c00c86ae83cb2cbb3451f56156c0b78d4f50c97b755654977",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留主仓数值缩放的官版色卡、两个原作和实际接管证据。",
+        "scope": "保留主仓固定光束的官版注册、幅度与动态验收边界。",
         "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
       }
     },

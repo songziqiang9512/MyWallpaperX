@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 452443
+      "bytes": 453773
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 66,
-      "bytes": 12013
+      "lines": 67,
+      "bytes": 12032
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -692,11 +692,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "0dc310d616311409d8c1bc25dcb7ba507bf9cf697f469c8ba1c88c28444f3d17",
-      "after": "049d598c849bfd61c88e570162ba06fd7213e767325f297c54f1d39f4a8cc07b",
-      "owner": "scene-script",
-      "reason": "保留主仓数值缩放的官版色卡、两个原作和实际接管证据。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+      "before": "049d598c849bfd61c88e570162ba06fd7213e767325f297c54f1d39f4a8cc07b",
+      "after": "c8e03e0075738ba388fbe21d39ce21b7698539708035720ca2a2ece7cedc0f53",
+      "owner": "scene-runtime",
+      "reason": "并入主仓固定光束的官版证据和下一轮注册运动对照。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#lightshaft-fixed-376"
     },
     {
       "section": "bodies",
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "36a292b323b36e91e87de928850ed2da1109a96ee47ebb8276756447f54c2491",
-      "after": "9bdbaca675dc46b2312b3d2ac8a27184be00338ac44defad73b3f8b8db606ab8",
+      "before": "9bdbaca675dc46b2312b3d2ac8a27184be00338ac44defad73b3f8b8db606ab8",
+      "after": "c95dc5639ba394b531a16a5ea1fefaa82dc3916a36b360f25c1d34b03b1d0328",
       "owner": "scene-runtime",
-      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
-      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
+      "reason": "并入主仓固定光束的官版证据和下一轮注册运动对照。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#lightshaft-fixed-376"
     },
     {
       "section": "bodies",
