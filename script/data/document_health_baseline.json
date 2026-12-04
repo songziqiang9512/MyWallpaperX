@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 288051
+      "bytes": 287799
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 281758
+      "bytes": 281728
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 455680
+      "bytes": 455397
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
