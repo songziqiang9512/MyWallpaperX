@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "001e7bf1d7dc9259894dca644beb67afa66bc8d7919781459e31364fb3cf18d0",
+        "sourceSHA256": "9cc963fe58276eed6c828addcb097be1d7975f63fc74e3603d4713ec7ba6b81c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "原路径换入不同文件版本时的静帧、索引与消费边界。",
-        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
+        "scope": "记录两个 Puppet 原作及顺序反例的前段采样试验和退出条件。",
+        "limitations": "签名 M4 的固定相位收据；候选终图与隔离检查仍待闭合。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "97d55321dbd8f6151e32d6a31b5e973ef177fcd1a5aebd7b1f4cebde8c423699",
+        "sourceSHA256": "420fc7a6fb3e6e5894b3a64d0174925329906d507f8291eaf3b3868eab43e229",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对当前源两种派生预览的实际换版，以及原始 Scene 阴影档位的实配。",
-        "limitations": "阴影取签名 M4 两部原作的冻结相位，记录逻辑 D32 与终图差分；未测整机功耗。"
+        "scope": "记录实际网格绑定、终图差异和偏好隔离检查，区分基线与退出候选。",
+        "limitations": "签名 M4 的固定相位收据；候选终图与隔离检查仍待闭合。"
       }
     },
     {

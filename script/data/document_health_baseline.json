@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 269878
+      "bytes": 271592
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 264225
+      "bytes": 265269
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -727,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "ff73d1531b71b75a9b4764fc8da6cd670577eb5e7e6684dcdb33a1f8e0e12744",
-      "after": "28dfcbb4716de21dd5ac408fd9e610773abbc99aac67f9c5af4c60e44662fef9",
-      "owner": "wallpaper-quality",
-      "reason": "原路径换入不同文件版本时的静帧、索引与消费边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-static-frame-revision"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "a995e30c2b1b0f7dd05eae67d3354a4683e0a1e0173e1e5a9c2c13d9e0995998",
       "after": "5e1d008bef37d71f80bf01a96384c44794f194b6cd68732f31e477bb49c6fea9",
@@ -757,15 +748,6 @@
       "path": "docs/development/thumbnail-delivery-design.md",
       "before": "af6609f3e0b876bbde5fb2fbe918d8af146627c2339575c4080580e0bb2f3edf",
       "after": "73bbc61d25d41f6b5d4589a1b05d63897d2b618f991c2711f095c795e4f444fb",
-      "owner": "thumbnail-delivery",
-      "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
-      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "3dae16aa1c96b6b69f1d705a7343068f01bb0316307d011e8dcc17a7fc975d08",
-      "after": "0f866fb582324ecb48f2e8c7a4b83389ab05c29967493304bf91bed6daabfab4",
       "owner": "thumbnail-delivery",
       "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
       "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
@@ -796,6 +778,24 @@
       "owner": "scene-script",
       "reason": "记录按钮恢复后仍需复查的会话内容与隐藏控件资格。",
       "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "28dfcbb4716de21dd5ac408fd9e610773abbc99aac67f9c5af4c60e44662fef9",
+      "after": "b71c280caa32bc2d66d2787918d32f6d085c56ffb92331071efc8792a55a3b74",
+      "owner": "wallpaper-quality",
+      "reason": "记录两个 Puppet 原作及顺序反例的前段采样试验和退出条件。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "0f866fb582324ecb48f2e8c7a4b83389ab05c29967493304bf91bed6daabfab4",
+      "after": "01bc1022c80bba6eec25a12d40eb0321f3ee941992d73f460417bfe9305abb90",
+      "owner": "wallpaper-quality",
+      "reason": "记录实际网格绑定、终图差异和偏好隔离检查，区分基线与退出候选。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
     }
   ]
 }
