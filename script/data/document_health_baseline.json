@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 267140
+      "bytes": 267886
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 259977
+      "bytes": 260839
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -710,20 +710,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1ba17b8a3213625f7dbc56c411b08aee46a12d250a19f6a6aa4b2f1c3b8d632e",
-      "after": "d3b0bf0824e83db8e711c32fa2018d6cb85f1de8694079fdffd4552f4f87f784",
-      "owner": "Scene 纹理准备",
-      "reason": "规定可有界的粒子尺寸变化和复用渲染链。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-oscillating-size"
+      "before": "d3b0bf0824e83db8e711c32fa2018d6cb85f1de8694079fdffd4552f4f87f784",
+      "after": "0f0c18c4fcd210ea27add56a1817daf09dcef44051d9ceba06516b86854ed682",
+      "owner": "Video 派生设计",
+      "reason": "定义同一原始末帧、相邻时间与原素材回退。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-derivative-terminal-frame"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ba42dbaf9cc22c953b1fd048722ed531a0c0cdd9534baa5e0c4c6b0feab1d80b",
-      "after": "c31f6914a23e35ab3841aafefc301d9f5ea8773ddd598b7b0509c817524837ff",
-      "owner": "Scene 粒子实测",
-      "reason": "写入两部独立原作的实际绑定、定相画面、分配和扩窗。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-particle-auto-oscillating-size-result"
+      "before": "c31f6914a23e35ab3841aafefc301d9f5ea8773ddd598b7b0509c817524837ff",
+      "after": "08d4ab4ea3b3b8b9690a2e9e6bd7362e2b4565459dc886cedb3d0fd0e988efe5",
+      "owner": "Video 真实循环实测",
+      "reason": "记录保留原末帧后的接缝、时基、原音轨与签名窗口证据。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-derivative-terminal-frame-result"
     },
     {
       "section": "bodies",
