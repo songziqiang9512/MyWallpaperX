@@ -113,13 +113,17 @@ struct SceneParticlePreparedRenderer {
             let usesSceneCamera = SceneParticlePipelineRenderStateCompiler.usesSceneCamera(
                 renderer: plan.renderer, materialPass: asset.materialPass
             )
+            let physicalUVScale = SIMD2<Float>(repeating: 1)
+            let usesPhysicalSprite = plan.renderer.kind == .sprite && view.refraction == nil
+                && view.animation == nil && view.uvScale != physicalUVScale
             var output = SceneParticlePreparedRenderer(
                 index: plan.index, trail: plan.trail, rope: plan.rope,
                 ropeTrail: plan.ropeTrail, snapshotPolicy: plan.snapshotPolicy,
-                texture: view.texture, colorUVScale: view.uvScale,
+                texture: view.texture, colorUVScale: usesPhysicalSprite ? physicalUVScale : view.uvScale,
                 colorSampling: view.sampling, refraction: view.refraction,
                 renderState: state, spriteAnimation: view.animation,
-                staticSpriteAspect: view.staticAspect,
+                staticSpriteAspect: usesPhysicalSprite
+                    ? Float(view.texture.width) / Float(view.texture.height) : view.staticAspect,
                 orientation: rootUsesWorldSpace && usesSceneCamera && orientation == .screen
                     ? .worldScreen : orientation,
                 orientationAxis: plan.renderer.axis.map {

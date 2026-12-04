@@ -215,7 +215,7 @@ class SceneParticleRuntimeTests(
         self.assertEqual(result["childParticles"], 1)
 
 
-    def test_static_sprite_geometry_uses_mapped_color_extent_in_root_and_child(self) -> None:
+    def test_static_sprite_geometry_uses_physical_color_extent_in_root_and_child(self) -> None:
         result = self.run_harness("sprite-geometry-synthetic")
         self.assertEqual(result["active"], [1, 2, 3, 4, 5, 6])
         self.assertEqual(
@@ -223,15 +223,19 @@ class SceneParticleRuntimeTests(
         )
         for name in ["embedded", "refract", "child", "trail"]:
             self.assertEqual(result[name]["orientation"], "screen", name)
-        for name in ["raw", "embedded", "atlas", "refract", "child", "child-refract"]:
+        for name in ["atlas", "refract", "child-refract"]:
             with self.subTest(name=name):
                 self.assertEqual(result[name]["aspect"], [0.25, 0.25])
                 self.assertEqual(result[name]["pixels"], [4, 16, 63, 63])
-        self.assertEqual(result["raw"]["textureSize"], [8, 8])
-        self.assertEqual(result["raw"]["uvScale"], [0.25, 1])
+        for name in ["raw", "embedded", "child"]:
+            with self.subTest(name=name):
+                self.assertEqual(result[name]["textureSize"], [8, 8])
+                self.assertEqual(result[name]["uvScale"], [1, 1])
+                self.assertEqual(result[name]["aspect"], [1, 1])
+                self.assertEqual(result[name]["pixels"], [1, 4, 60, 63])
         self.assertEqual(result["atlas"]["textureSize"], [8, 8])
         self.assertEqual(result["atlas"]["uvScale"], [1, 1])
-        for name in ["embedded", "refract", "child", "child-refract"]:
+        for name in ["refract", "child-refract"]:
             self.assertEqual(result[name]["textureSize"], [8, 8])
             self.assertEqual(result[name]["uvScale"], [0.25, 1])
         for name in ["trail", "trail-refract", "child-trail", "child-trail-refract"]:

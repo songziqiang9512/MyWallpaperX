@@ -393,6 +393,13 @@ RopeTrail复用[公共renderer Worldspace选项](https://docs.wallpaperengine.io
 
 验证扩真实冷准备与原生产 Metal 像素门：省略/显式默认、资源/ID改名、另一组有序阈值与 opacity、阈值上下/中点、raw alpha 超过 1、LA8/normal/背景、HDR/overbright/PMA 次序及 inactive 常量。保坏类型/动态值、未资格阈值、潜在灯和健康 peer。因 fragment ABI 改变，本批补原 L0、ambient 与双面实际作者；主作者按实际获准推进、自然出生和非零 batch 选窗，核真实 color/normal/background→main/seal/GPU及画面。供货、覆盖或位置先失败时回到首错，不调作者参数补图；不由此授四层逐输入像素、完整光照或官方一致性。
 
+<a id="static-sprite-physical-extent"></a>
+### 静态 Sprite 的物理贴图尺寸
+
+普通静态 Sprite 读取已上传的整张物理贴图，宽高比来自该贴图，UV 覆盖整张图。TEX 声明的有效尺寸不能把实际透明补边从 Sprite 的采样与几何中移除。冷准备复用同一纹理，在现有 Renderer 选择处替换 UV 和比例。已只有有效像素的上传、SpriteFrame、折射、Trail 与 Rope 继续消费各自的准备结果。无新纹理、帧计算或资源缓存。
+
+[尾焰运行证据](runtime-evidence-current.md#static-sprite-physical-extent)覆盖只修改有效宽度的 TEX、作者的非均匀缩放和独立原包。验收复用真实根／子 Sprite 的 GPU 轮廓，核改名、有效尺寸等于物理尺寸、单帧图集与相邻 Renderer。
+
 <a id="rope-span-uv"></a>
 ### Rope 同位采样的逐段 UV
 
