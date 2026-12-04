@@ -258,6 +258,11 @@ def production_harness(sources=None):
     harness = harness.replace("// DISPLAY_OUTPUT_SCENARIO", DISPLAY_OUTPUT_SCENARIO)
     harness = harness.replace("// CONTINUOUS_RATE_SCENARIO", CONTINUOUS_RATE_SCENARIO)
     harness += "\n" + FIXTURE.with_name("ScenePausedFrameAdmissionChecks.swift").read_text()
+    bloom = read("Rendering/Composition/SceneBloomPostProcess.swift")
+    harness = harness.replace("// STANDARD_TARGET_RETIREMENT_METHODS", "\n".join([
+        method(bloom, "func setStandardTargetsRetiring("),
+        method(bloom, "func completeStandardTargetRetirement("),
+    ]))
     harness = harness.replace("// TEXT_FRAME_METHODS", "\n".join(
         method(view, signature) for signature in (
             "func commitPreparedDynamicTextFrame(", "func discardPreparedDynamicTextFrame(")))
@@ -371,6 +376,9 @@ class ScenePausedFrameRecoveryTests(unittest.TestCase):
 
     def test_hdr_output_change_redraws_only_eligible_paused_surface_and_preserves_candidate(self):
         self.run_scenario("displayOutput")
+
+    def test_standard_bloom_switch_redraws_frozen_output_while_paused_and_at_pause_boundary(self):
+        self.run_scenario("standardBloomOutput")
 
     def test_candidate_gpu_failure_survives_text_publication(self):
         self.run_scenario("candidateGPUFailure")

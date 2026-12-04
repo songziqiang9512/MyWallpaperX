@@ -31,6 +31,10 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
     var allowsBloom: Bool { suppressedByQuality != true }
     var hdrTintIsBlack: Bool { tint == .zero }
 
+    var suppressed: Self {
+        Self(enabled: false, strength: strength, threshold: threshold, tint: tint, suppressedByQuality: true)
+    }
+
     func preparation(for pixelFormat: MTLPixelFormat,
                      definitions: SceneDynamicSnapshotDefinitionIndex) -> Preparation {
         guard allowsBloom, enabled || definitions.contains(.scene(.bloomEnabled)) else { return .disabled }
@@ -133,6 +137,7 @@ final class SceneBloomPostProcess {
     private var hdrTargets: HDRTargets?
     private var textureFailureLogged = false
     private var standardTargets: (mip1: MTLTexture, mip2: MTLTexture)?
+    private(set) var pendingStandardTargetRetirement: UUID?
 
     private let pixelFormat: MTLPixelFormat
     var usesHDR: Bool { hdrUpsample != nil }
@@ -219,6 +224,16 @@ final class SceneBloomPostProcess {
         }
         guard configuration.standardContributes(to: pixelFormat) else { return true }
         return intermediateTargets(matching: source) != nil
+    }
+
+    func setStandardTargetsRetiring(_ retiring: Bool) {
+        pendingStandardTargetRetirement = retiring && standardTargets != nil ? UUID() : nil
+    }
+
+    func completeStandardTargetRetirement(_ marker: UUID) {
+        guard pendingStandardTargetRetirement == marker else { return }
+        pendingStandardTargetRetirement = nil
+        standardTargets = nil
     }
 
     private func intermediateTargets(matching source: MTLTexture) -> (mip1: MTLTexture, mip2: MTLTexture)? {

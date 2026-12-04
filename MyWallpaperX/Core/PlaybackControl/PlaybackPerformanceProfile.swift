@@ -193,14 +193,25 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
 nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
     let supportsInPlaceReflectionChange: Bool
+    let supportsInPlaceStandardBloomChange: Bool
 
-    init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool) {
+    init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
+         supportsInPlaceStandardBloomChange: Bool = false) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+        self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
+    }
+
+    func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
+        let needed = requested.preparationMode
+        return quality.postProcessing == needed
+            || (supportsInPlaceStandardBloomChange && quality.postProcessing == .enabled && needed == .disabled)
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {
-        var needed = requested.preparationQuality
+        guard satisfiesPostProcessing(requested.postProcessing) else { return false }
+        var needed = requested
+        needed.postProcessing = quality.postProcessing
         if supportsInPlaceReflectionChange {
             needed.reflections = quality.reflections
         }

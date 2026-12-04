@@ -8,6 +8,7 @@ class SceneMetalView: NSView {
     private let presentationStreamID: UInt64
     let renderer: SceneMetalRenderer
     let metalLayer: CAMetalLayer
+    let requiresReadableDrawableWithoutBloomOrReflection: Bool
     let usesLinearDisplayOutput: Bool
     private(set) var hdrDisplayRequested: Bool
     var fitsCanvas: Bool { cameraAdjustment.layout == .fit }
@@ -172,18 +173,19 @@ class SceneMetalView: NSView {
             ? CGColorSpace.extendedLinearSRGB : CGColorSpace.sRGB)
         // HDR terminal export needs blits even when optional mapping pipeline
         // preparation fails: accumulating scenes safely export retained raw.
+        requiresReadableDrawableWithoutBloomOrReflection = renderDescriptor.persistsSceneColor
+            || renderer.displayMappingPostProcess != nil
+            || renderDescriptor.requiresReadableFramebuffer(
+                sceneBackgroundLayerIDs: resolvedMaterialRuntime.sceneBackgroundLayerIDs,
+                utilityCaptureLayerIDs: renderer.utilityCaptureLayerIDs,
+                dependencyPlan: renderer.dependencyRuntime.plan
+            )
         // Removing Bloom's PSOs must preserve readability for an existing MSAA color continuation.
         let rootMaySeedFromBloomDrawable = bloomPreparation == .zeroContribution && renderer.multisampleTargets != nil
-        layer.framebufferOnly = !renderDescriptor.persistsSceneColor
+        layer.framebufferOnly = !requiresReadableDrawableWithoutBloomOrReflection
             && !renderer.hasPreparedReflectionConsumers
             && renderer.bloomPostProcess == nil
             && !rootMaySeedFromBloomDrawable
-            && renderer.displayMappingPostProcess == nil
-            && !renderDescriptor.requiresReadableFramebuffer(
-            sceneBackgroundLayerIDs: resolvedMaterialRuntime.sceneBackgroundLayerIDs,
-            utilityCaptureLayerIDs: renderer.utilityCaptureLayerIDs,
-            dependencyPlan: renderer.dependencyRuntime.plan
-        )
         #if DEBUG
             debugFrameCapture.configure(layer)
         #endif

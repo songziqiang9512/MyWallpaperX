@@ -1,4 +1,79 @@
+struct SceneBloomConfiguration {
+    static let disabled = Self()
+    var suppressedByQuality: Bool?
+    var suppressed: Self { Self(suppressedByQuality: true) }
+    func resolving(_ snapshot: Int, frozenUserValues: [Int: Int]?) -> Self { self }
+}
+
+final class BloomAttachmentTransport {
+    private(set) var standardTargets: Int? = 1
+    private(set) var pendingStandardTargetRetirement: UUID?
+    var submittedSuppressions: [Bool] = []
+    var renderUse: ScenePostProcessingUse?
+    // STANDARD_TARGET_RETIREMENT_METHODS
+}
+
 extension Harness {
+    static func standardBloomOutputChanges() {
+        let owner = SceneDesktopWallpaperSession()
+        owner.setPlaybackPaused(true)
+        let surface = owner.attach(), view = surface.metalView
+        let before = owner.sceneClock.snapshot()
+        let bloom = BloomAttachmentTransport()
+        view.bloomPostProcess = bloom
+        owner.scenePostProcessing = .enabled
+        owner.supportsInPlaceStandardBloomChange = true
+        owner.startFrameDriver()
+        complete(view, 0, true)
+
+        bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .disabled, display: .sdr)
+        owner.applyScenePostProcessing(.disabled)
+        let retirement = bloom.pendingStandardTargetRetirement
+        precondition(retirement != nil && bloom.submittedSuppressions == [false, true])
+        complete(view, 1, false)
+        precondition(bloom.pendingStandardTargetRetirement == retirement && bloom.standardTargets != nil)
+        precondition(RunLoop.main.fireNext())
+        complete(view, 2, true)
+        precondition(bloom.pendingStandardTargetRetirement == nil && bloom.standardTargets == nil)
+
+        bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .standard, display: .sdr)
+        owner.applyScenePostProcessing(.enabled)
+        complete(view, 3, true)
+        precondition(bloom.submittedSuppressions == [false, true, true, false])
+        frozen(owner, before)
+        stopped(owner)
+    }
+
+    static func standardBloomChangesBeforeNextPlayingTick() {
+        let owner = SceneDesktopWallpaperSession()
+        let surface = owner.attach(), view = surface.metalView
+        let bloom = BloomAttachmentTransport()
+        view.bloomPostProcess = bloom
+        owner.scenePostProcessing = .enabled
+        owner.supportsInPlaceStandardBloomChange = true
+        var simulatedFrames = 0
+        owner.activeSimulationProbe = { [unowned owner] in
+            simulatedFrames += 1
+            return owner.renderSurfaces()
+        }
+        owner.startFrameDriver()
+        complete(view, 0, true)
+        precondition(surface.didSubmitSimulationFrame && simulatedFrames == 1)
+        let playingTimer = owner.frameTimer
+
+        bloom.renderUse = .init(hdrWorkingSpace: false, bloom: .disabled, display: .sdr)
+        owner.applyScenePostProcessing(.disabled)
+        precondition(view.draws == 1 && owner.frameTimer === playingTimer)
+        owner.setPlaybackPaused(true)
+        let paused = owner.sceneClock.snapshot()
+        precondition(simulatedFrames == 1 && bloom.submittedSuppressions == [false, true],
+                     "pausing before the next playing tick must display the already frozen frame with Bloom disabled")
+        complete(view, 1, true)
+        precondition(bloom.standardTargets == nil && surface.didSubmitSimulationFrame)
+        frozen(owner, paused)
+        stopped(owner)
+    }
+
     static func activeAdmission(_ scenario: String) {
         let owner = SceneDesktopWallpaperSession()
         let first = owner.attach(1), second = owner.attach(2)

@@ -394,6 +394,10 @@ class SceneBloomPostProcessTests(unittest.TestCase):
             self.assertEqual(self.result[name]["darkened"], 0)
             self.assertEqual(self.result[name]["changedAlpha"], 0)
 
+    def test_warm_quality_switch_restores_halo_and_releases_budget_after_disabled_completion(self):
+        switch = self.result["standardResize"]["qualitySwitch"]
+        self.assertEqual(switch["failures"], [], switch)
+
     def test_display_mapping_refuses_mismatched_source_and_bypasses_non_hdr_route(self):
         gated = self.result["dmGatedZeroWork"]
         self.assertFalse(gated["encoded"])

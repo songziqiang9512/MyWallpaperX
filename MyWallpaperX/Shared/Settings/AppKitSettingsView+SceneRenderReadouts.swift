@@ -11,7 +11,8 @@ extension AppKitSettingsContainerView {
     func refreshSceneRenderReadouts(_ requested: SceneRenderQuality = PlaybackQualityPreference.current.scene) {
         let daemon = SceneDaemonClient.shared
         let displays = daemon.activeRasterDisplayStatuses
-        let prepared = daemon.activePreparedRenderQuality
+        let preparation = daemon.activeRenderPreparation
+        let prepared = preparation?.quality
         let screens = displays.isEmpty ? [] : AppKit.NSScreen.screens
         let displayScreens = displays.map { display in
             screens.first {
@@ -25,16 +26,16 @@ extension AppKitSettingsContainerView {
         refreshSceneRasterSampleReadout(displays, names: names, waiting: waiting,
             pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false)
         let hidden = displays.isEmpty && prepared == nil
-        let postColdPending = prepared.map {
-            $0.postProcessing.preparationMode != requested.postProcessing.preparationMode
-        } == true
+        let postColdPending = preparation?.satisfiesPostProcessing(requested.postProcessing) == false
+        let requestsDisabledBloom = requested.postProcessing == .disabled
         let requestsDisplayHDR = requested.postProcessing.requestsDisplayHDR
         let postReadouts = zip(displays, displayScreens).map { display, screen -> (detail: String, previous: Bool) in
             guard let use = display.postProcessing else { return (waiting, false) }
             let targetSupportsHDR = screen.map { $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1 }
             let canChangeOutput = use.hdrWorkingSpace && use.display != .unmapped
                 && (targetSupportsHDR == true || use.display == .edr)
-            let previous = postColdPending || (canChangeOutput && use.display.requestedHDR != requestsDisplayHDR)
+            let previous = postColdPending || (use.bloom == .disabled) != requestsDisabledBloom
+                || (canChangeOutput && use.display.requestedHDR != requestsDisplayHDR)
             let detail = postProcessingUseDescription(use, requestsDisplayHDR: previous ? use.display.requestedHDR : requestsDisplayHDR,
                                                      targetSupportsHDR: targetSupportsHDR)
             return (detail, previous)

@@ -121,6 +121,7 @@ extension SceneDesktopWallpaperSession {
         let performanceTelemetry = SceneFramePerformanceTelemetry.debugEvidence
 #endif
         let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
+        let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
@@ -139,8 +140,8 @@ extension SceneDesktopWallpaperSession {
                 && (confirmedTextures?.revision != textureRevision || confirmedTextures?.propertyRevision != propertyRevision
                     || needsFirstBinding || needsFirstReducedBinding)
             let bloom = surface.simulationFrame.map {
-                authoredBloom.resolving($0.context.dynamicValues, frozenUserValues: frozenUserValues)
-            } ?? authoredBloom
+                outputBloom.resolving($0.context.dynamicValues, frozenUserValues: frozenUserValues)
+            } ?? outputBloom
             let frameOutcome = surface.metalView.renderFrame(
                 simulationFrame: surface.simulationFrame, bloom: bloom,
                 sceneReflectionEnabled: sceneReflectionEnabled,
@@ -292,6 +293,8 @@ extension SceneDesktopWallpaperSession {
         surface: Surface, displayID: CGDirectDisplayID,
         attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool
     ) {
+        let bloomRetirement = presentsFrame && candidate.renderUse?.postProcessing?.bloom == .disabled
+            ? surface.metalView.renderer.bloomPostProcess?.pendingStandardTargetRetirement : nil
         let qualityAttempt = onDisplayQualityChanged != nil && presentsFrame
             ? candidate.renderUse.flatMap { use in
                 var textures = use.textures
@@ -305,11 +308,14 @@ extension SceneDesktopWallpaperSession {
             }
             : nil
         guard awaitsInitialPresentation || sceneClock.isPaused
-            || surface.videoSwitchDeadline != nil || qualityAttempt != nil else { return }
+            || surface.videoSwitchDeadline != nil || qualityAttempt != nil || bloomRetirement != nil else { return }
         if sceneClock.isPaused { surface.pendingPausedFrame = candidate }
         candidate.whenCompleted { [weak self, weak surface, weak candidate] succeeded in
             DispatchQueue.main.async {
                 guard let self, let surface, self.surfaces[displayID] === surface else { return }
+                if succeeded, let bloomRetirement {
+                    surface.metalView.renderer.bloomPostProcess?.completeStandardTargetRetirement(bloomRetirement)
+                }
                 if let qualityAttempt, surface.qualityStatus.complete(qualityAttempt, succeeded: succeeded) {
                     self.onDisplayQualityChanged?()
                 }

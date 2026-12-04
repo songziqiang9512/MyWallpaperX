@@ -148,6 +148,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit = SceneScreenTopology.conservativeCadenceLimit
     private(set) var scenePostProcessing: ScenePostProcessingMode
+    private(set) var supportsInPlaceStandardBloomChange = false
     let allowsProjectedSpotVolume: Bool
     let shadowsDisabled: Bool
     let supportsInPlaceReflectionChange: Bool
@@ -174,18 +175,27 @@ final class SceneDesktopWallpaperSession {
     }
 
     func applyScenePostProcessing(_ mode: ScenePostProcessingMode) {
+        let changesPreparation = mode.preparationMode != scenePostProcessing.preparationMode
         guard mode != scenePostProcessing,
-              mode.preparationMode == scenePostProcessing.preparationMode else { return }
+              !changesPreparation || supportsInPlaceStandardBloomChange
+                && (mode == .enabled || mode == .disabled) else { return }
         scenePostProcessing = mode
-        let requestsDisplayHDR = mode.requestsDisplayHDR
         var redraw = false
         for surface in surfaces.values {
-            if surface.metalView.setDisplayHDRRequested(requestsDisplayHDR),
-               invalidatePausedDisplayOutput(for: surface) {
+            if changesPreparation {
+                surface.metalView.renderer.bloomPostProcess?.setStandardTargetsRetiring(mode == .disabled)
+                guard surface.simulationFrame != nil else { continue }
+                // Pausing may stop the timer before it submits the new mode.
+                surface.didSubmitSimulationFrame = false
+                redraw = true
+            } else if surface.metalView.setDisplayHDRRequested(mode.requestsDisplayHDR),
+                      invalidatePausedDisplayOutput(for: surface) {
                 redraw = true
             }
         }
-        if redraw { startFrameDriver() }
+        if redraw, !changesPreparation || (sceneClock.isPaused && isVisible && isOutputActive) {
+            startFrameDriver()
+        }
     }
 
     func applySceneReflection(_ quality: SceneReflectionQuality) {
@@ -217,7 +227,7 @@ final class SceneDesktopWallpaperSession {
 
     func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
                                     in context: SceneDesktopWallpaperLaunchContext) {
-        guard sceneClock.isPaused, isVisible else { return }
+        guard scenePostProcessing.appliesBloom, sceneClock.isPaused, isVisible else { return }
         let authored = context.runtimeInput.renderDescriptor.camera.bloom
         guard authored.allowsBloom else { return }
         var redraw = false
@@ -349,6 +359,13 @@ final class SceneDesktopWallpaperSession {
             stop()
             throw SceneDesktopWallpaperHostLaunchError.noSurface
         }
+        let descriptor = context.runtimeInput.renderDescriptor
+        supportsInPlaceStandardBloomChange = scenePostProcessing == .enabled && context.rasterSamples.requested == 1
+            && descriptor.camera.clearEnabled && !descriptor.hdrEnabled && !context.sceneScriptScalarProgram.hasBloomOwner
+            && surfaces.values.allSatisfy { surface in
+                surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
+                    && surface.metalView.renderer.bloomPostProcess != nil
+            }
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=activate-surfaces elapsedMs=%.0f", (CACurrentMediaTime() - activateStageStart) * 1000)
 #endif

@@ -70,6 +70,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var scenePostProcessing: ScenePostProcessingMode
     let allowsSceneReflection: Bool
     let supportsInPlaceReflectionChange: Bool
+    let supportsInPlaceStandardBloomChange = false
     var appliedReflection: SceneReflectionQuality?
     var screenTopology: [SceneScreenTopology] = []
     var onAudioDemandChanged: (() -> Void)?

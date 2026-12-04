@@ -106,7 +106,7 @@ HARNESS = r'''
                 && report.instantiatedScalarTargets == [target]
                 && report.expectedVectorTargets.isEmpty && report.expectedStringTargets.isEmpty
                 && report.expectedCursorTargets.isEmpty && program.bindings.count == 1
-                && program.bindings.first?.layerID == nil && program.hasAudioConsumers
+                && program.bindings.first?.layerID == nil && program.hasAudioConsumers && program.hasBloomOwner
             let first = program.evaluate(inputs: [target: .scalar(seed)], frame: frame(),
                 audioSpectrum: audio(0.125, 0.375, generation: 1))
             let firstSnapshot = snapshot(program.definitions, first.values)
@@ -153,7 +153,7 @@ HARNESS = r'''
         var facts: [String: Bool] = [:]
         for (name, d, scripts, timeline) in cases {
             let accepted = try candidate(d, scripts, timeline: timeline)
-            facts[name] = accepted.scalarProgram.bindings.isEmpty
+            facts[name] = accepted.scalarProgram.bindings.isEmpty && !accepted.scalarProgram.hasBloomOwner
                 && !accepted.constructionReport.expectedScalarTargets.contains(target)
                 && !accepted.scalarProgram.definitions.contains { $0.target == target }
         }
@@ -161,7 +161,13 @@ HARNESS = r'''
         facts["late-exclusion"] = excluded.scalarProgram.bindings.isEmpty
             && excluded.constructionReport.expectedScalarTargets.isEmpty
         let ordinary = try candidate(scene, bindings(document(pass, withPeer: true)))
-        facts["layer-keeps-real-source"] = ordinary.scalarProgram.bindings.first { $0.target == peer }?.layerID == 41
+        facts["layer-keeps-real-source"] = ordinary.scalarProgram.hasBloomOwner
+            && ordinary.scalarProgram.bindings.first { $0.target == peer }?.layerID == 41
+        var peerDocument = document(pass, withPeer: true)
+        peerDocument.removeValue(forKey: "general")
+        let peerProgram = try candidate(scene, bindings(peerDocument)).scalarProgram
+        facts["unrelated-script-leaves-bloom-unowned"] = !peerProgram.hasBloomOwner
+            && peerProgram.bindings.map(\.target) == [peer]
         var zero = scene
         zero.camera.bloom = .init(enabled: true, strength: 0, threshold: 0.65, tint: SIMD3(1, 1, 1))
         let writer = try candidate(zero, bindings(document("export function update(v){return v+.8;}", value: 0))).scalarProgram
@@ -171,6 +177,8 @@ HARNESS = r'''
         facts["zero-seed-keeps-live-writer"] = zero.camera.bloom.preparation(for: .bgra8Unorm, definitions: definitions) == .pipeline
             && written.failures.isEmpty && close(written.values[target], 0.8)
             && resolved.standardContributes(to: .bgra8Unorm)
+        facts["cold-quality-disabled-omits-bloom-preparation"] =
+            scene.camera.bloom.suppressed.preparation(for: .bgra8Unorm, definitions: definitions) == .disabled
         return facts
     }
     static func failureFacts() throws -> [String: Bool] {

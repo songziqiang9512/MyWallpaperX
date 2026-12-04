@@ -307,8 +307,89 @@ enum SceneStandardBloomResizeChecks {
                 as [String: Any]
         }
 
-        return ["failures": failures, "completedResize": resize, "sameTargets": reused,
-                "inFlight": inFlight, "smallControl": smallControl.facts(small),
+        let resizeFailures = failures
+        failures.removeAll(keepingCapacity: true)
+        let qualitySwitch = autoreleasepool {
+            let original = budget.snapshot
+            let held = budget.maximumBytes - original.residentBytes - expectedSmallCharge
+            precondition(budget.reserve(held, kind: .gpu))
+            defer { budget.release(held, kind: .gpu) }
+            let owner = SceneBloomPostProcess(device: device)!
+            let enabled = pausedBloom
+            let disabled = enabled.suppressed
+            let event = device.makeSharedEvent()!
+            let finalDisabledCommand = queue.makeCommandBuffer()!
+            let (first, skipped, resumed, retirement, finalWork) = autoreleasepool {
+                let oldCommand = queue.makeCommandBuffer()!
+                oldCommand.encodeWaitForEvent(event, value: 1)
+                let old = encode(small, bloom: owner, command: oldCommand, configuration: enabled)
+                oldCommand.commit()
+                check(oldCommand.status == .committed || oldCommand.status == .scheduled,
+                      "original enabled submission is blocked on the GPU event")
+                check(budget.snapshot.residentBytes == budget.maximumBytes, "budget admits exactly the original pair")
+
+                owner.setStandardTargetsRetiring(true)
+                let staleRetirement = owner.pendingStandardTargetRetirement
+                let disabledCommand = queue.makeCommandBuffer()!
+                let skipped = encode(small, bloom: owner, command: disabledCommand, configuration: disabled)
+                disabledCommand.commit()
+
+                owner.setStandardTargetsRetiring(false)
+                check(owner.pendingStandardTargetRetirement == nil, "reopening cancels disabled retirement")
+                let resumedCommand = queue.makeCommandBuffer()!
+                let resumed = encode(small, bloom: owner, command: resumedCommand, configuration: enabled)
+                resumedCommand.commit()
+                check(old.tokens.count == 4 && old.tokens.dropLast() == resumed.tokens.dropLast()
+                    && budget.snapshot.rejectionCount == original.rejectionCount,
+                    "first reopened submission reuses the old in-flight pair without a budget rejection")
+
+                owner.setStandardTargetsRetiring(true)
+                let latestRetirement = owner.pendingStandardTargetRetirement
+                check(staleRetirement != nil && latestRetirement != nil && staleRetirement != latestRetirement,
+                      "each disable has its own completion marker")
+                finalDisabledCommand.encodeWaitForEvent(event, value: 2)
+                let finalDisabled = encode(small, bloom: owner, command: finalDisabledCommand, configuration: disabled)
+                finalDisabledCommand.commit()
+                event.signaledValue = 1
+                let oldOutput = readback(old, command: oldCommand)
+                let skippedOutput = readback(skipped, command: disabledCommand)
+                if skippedOutput.completed, let staleRetirement {
+                    owner.completeStandardTargetRetirement(staleRetirement)
+                }
+                check(owner.pendingStandardTargetRetirement == latestRetirement,
+                      "the old disabled completion leaves the newer retirement pending")
+                return (oldOutput, skippedOutput, readback(resumed, command: resumedCommand),
+                        latestRetirement, finalDisabled)
+            }
+            let beforeCompletion = budget.snapshot.residentBytes - original.residentBytes - held
+            check(beforeCompletion == expectedSmallCharge, "the blocked disabled submission still holds the warm pair")
+            event.signaledValue = 2
+            let final = readback(finalWork, command: finalDisabledCommand)
+            if final.completed, let retirement { owner.completeStandardTargetRetirement(retirement) }
+            let afterCompletion = budget.snapshot.residentBytes - original.residentBytes - held
+            check(owner.pendingStandardTargetRetirement == nil && afterCompletion == 0,
+                  "the current disabled completion returns both intermediate leases")
+
+            owner.setStandardTargetsRetiring(false)
+            let restored = draw(small, bloom: owner, configuration: enabled)
+            for off in [skipped, final] {
+                check(off.work.prepared && !off.work.encoded && off.work.attachments.isEmpty
+                    && off.completed && off.output == small.bgra,
+                    "disabled GPU submission produces no Bloom pass and preserves original BGRA")
+            }
+            for (frame, label) in [(first, "warm enabled"), (resumed, "rapid reopened"), (restored, "reopened after release")] {
+                confirm(frame, small, label)
+                check(frame.output == first.output, "\(label) preserves the same frozen frame halo")
+            }
+            return ["failures": failures, "residentBeforeCompletion": beforeCompletion,
+                    "residentAfterCompletion": afterCompletion,
+                    "enabled": first.facts(small), "disabled": skipped.facts(small),
+                    "rapidReopen": resumed.facts(small), "disabledAfterReopen": final.facts(small),
+                    "reopenedAfterRelease": restored.facts(small)] as [String: Any]
+        }
+
+        return ["failures": resizeFailures, "completedResize": resize, "sameTargets": reused,
+                "inFlight": inFlight, "qualitySwitch": qualitySwitch, "smallControl": smallControl.facts(small),
                 "sameTargetsControl": sameTargetsControl.facts(sameTargets)]
     }
 }

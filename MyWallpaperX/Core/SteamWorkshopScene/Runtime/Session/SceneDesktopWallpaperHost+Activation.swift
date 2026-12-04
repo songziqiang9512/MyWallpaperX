@@ -103,7 +103,8 @@ extension SceneDesktopWallpaperHost {
             if let handler = self.candidatePreparedHandler {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
                 handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
-                    supportsInPlaceReflectionChange: supportsInPlaceReflectionChange))
+                    supportsInPlaceReflectionChange: supportsInPlaceReflectionChange,
+                    supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange))
             } else { promote() }
         }
         do {
@@ -114,6 +115,7 @@ extension SceneDesktopWallpaperHost {
             throw error
         }
         pendingScreens = Set(session.surfaces.keys)
+        session.applyScenePostProcessing(self.sceneRenderQuality.postProcessing)
         let deadline = DispatchWorkItem { [weak self, weak session] in
             guard let self, let session, self.candidateSession === session else { return }
             self.finishCandidate(.failure(SceneDesktopWallpaperHostLaunchError.firstFrameTimeout))

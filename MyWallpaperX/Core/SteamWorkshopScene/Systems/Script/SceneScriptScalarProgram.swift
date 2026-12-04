@@ -91,6 +91,10 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
     let frameLedger = SceneScriptProgramFrameLedger()
     private var scriptPropertiesJSONCache = SceneScriptPropertyInputJSONCache()
 
+    var hasBloomOwner: Bool {
+        bindings.contains { $0.target == .scene(.bloomStrength) }
+    }
+
     var hasAudioConsumers: Bool {
         bindings.contains { !disabledTargets.contains($0.target) && $0.hasAudioRegistration }
     }

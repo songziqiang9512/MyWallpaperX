@@ -139,11 +139,6 @@ final class SceneMediaThumbnailTextureStore {
     }
 }
 
-struct SceneBloomConfiguration {
-    static let disabled = Self()
-    func resolving(_ snapshot: Int, frozenUserValues: [Int: Int]?) -> Self { self }
-}
-
 final class SceneMetalView {
     final class AdmissionTransport {
         var blocked = false
@@ -161,6 +156,7 @@ final class SceneMetalView {
     }
     let submissions = AdmissionTransport()
     var renderer: SceneMetalView { self }
+    var bloomPostProcess: BloomAttachmentTransport?
     var imageCompositor: SceneMetalView { self }
     var resolvedMaterialRuntime: SceneMetalView? { self }
     var shouldDeferResolvedMaterialFrame: Bool { submissions.blocked }
@@ -207,11 +203,14 @@ final class SceneMetalView {
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
     var candidates: [SceneMetalRenderer.PreparedFrame] = []
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration,
+                     sceneReflectionEnabled _: Bool, onReflectionSnapshotPublished _: (() -> Void)?,
+                     dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
                      textureUseRevision: UInt64?,
                      performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
         draws += 1
+        bloomPostProcess?.submittedSuppressions.append(bloom.suppressedByQuality == true)
         requestedTextureUseRevisions.append(textureUseRevision)
         drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
         drawnMediaGenerations.append(simulationFrame!.mediaThumbnail.generation)
@@ -225,7 +224,7 @@ final class SceneMetalView {
             initialVideoPresentation: collectsInitialVideoReadiness ? (videoPresentation ?? .init()) : nil,
             renderUse: .init(rasterSampleCount: renderQuality.samples,
                 didFailMultisamplePreparation: false, shadow: renderQuality.shadow,
-                volume: renderVolumeUse, textures: renderTextureUse),
+                volume: renderVolumeUse, textures: renderTextureUse, postProcessing: bloomPostProcess?.renderUse),
             submit: { [self] present in commits += 1; presentationFlags.append(present); buffer.commit() },
             cancel: { [self] in cancels += 1 })
         buffers.append(buffer)
@@ -257,6 +256,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame? = .init()
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
         var qualityStatus = SurfaceQualityStatus()
@@ -310,6 +310,8 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
+    var supportsInPlaceStandardBloomChange = false
+    var sceneReflectionEnabled = false
     var screenReconciliationWorkItem: WorkItem?
     var screenTopology: [Int] = []
     var drainStarted = false
@@ -977,6 +979,9 @@ final class SceneDesktopWallpaperSession {
         case "heldTextTwoSurfaces": heldPublications(2)
         case "realInvalidation": realInvalidation()
         case "displayOutput": displayOutputChanges()
+        case "standardBloomOutput":
+            standardBloomOutputChanges()
+            standardBloomChangesBeforeNextPlayingTick()
         case "candidateGPUFailure": candidateGPUFailure(false)
         case "staleGPUFailureAfterDelivery": candidateGPUFailure(true)
         case "activePausedText": activePausedText()
