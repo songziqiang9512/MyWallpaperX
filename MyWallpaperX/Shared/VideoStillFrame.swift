@@ -1,10 +1,28 @@
 import AVFoundation
 import AppKit
+import Darwin
 import Foundation
 
 /// The library and screen-saver publisher share the same AVFoundation extraction.
 /// Call from a worker queue; neither decoding nor the bounded wait belongs on UI.
 nonisolated enum VideoStillFrame {
+    static func sourceRevision(at path: String) -> String? {
+        var file = stat()
+        guard stat(path, &file) == 0 else { return nil }
+        return "\(file.st_dev)-\(file.st_ino)-\(file.st_size)-\(file.st_mtimespec.tv_sec)-\(file.st_mtimespec.tv_nsec)"
+    }
+
+    static func cacheFileName(for revision: String) -> String { "\(revision).jpg" }
+
+    static func currentCachedPath(_ path: String?, forSource source: String,
+                                  allowUnavailableSource: Bool = false) -> String? {
+        guard let path else { return nil }
+        if let revision = sourceRevision(at: source) {
+            guard (path as NSString).lastPathComponent == cacheFileName(for: revision) else { return nil }
+        } else if !allowUnavailableSource { return nil }
+        return FileManager.default.fileExists(atPath: path) ? path : nil
+    }
+
     private nonisolated final class ImageResult: @unchecked Sendable {
         let lock = NSLock()
         var image: CGImage?

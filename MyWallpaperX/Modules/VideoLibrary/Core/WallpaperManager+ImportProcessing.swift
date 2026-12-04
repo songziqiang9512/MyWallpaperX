@@ -302,9 +302,8 @@ extension WallpaperManager {
                         knownPaths.insert(normalizedURLPath)
                         let key = cacheKey(forNormalizedPath: normalizedURLPath)
                         let thumbnailPath = thumbnailOutputURL(forKey: key).path
-                        let staticFramePath = staticFrameOutputURL(forKey: key).path
                         let cachedThumbnailPath = pathExists(thumbnailPath) ? thumbnailPath : nil
-                        let cachedStaticFramePath = pathExists(staticFramePath) ? staticFramePath : nil
+                        let cachedStaticFramePath = existingStaticFramePath(forNormalizedPath: normalizedURLPath, key: key)
                         preparedImports.append(
                             PreparedImportEntry(
                                 sourceURL: resolvedURL,

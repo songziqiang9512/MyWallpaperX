@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1cc72f0f2724db274b8856b01bac1702781d0d1cb30de13af6d394054c37969c",
+        "sourceSHA256": "76fea320a883e90ba35eeb7a9559231ca92361e9929442fd8becf094a20da405",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对点光准备、实体见证、D32 和完成回执的源码入口。",
-        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
+        "scope": "核对静帧缓存、系统同步和原视频命令的源码入口。",
+        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "39f95e0de53b258149e61e2a089530fa45492fbbac4b50d8026f59300f4574d6",
+        "sourceSHA256": "5caccbc8837f1ea2cb3cb807cb40839dfffdc7d28baf1ab0a81717421023945d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核粒子尺寸选级、模型回显和 Video 取景与首次可见交接的入口。",
-        "limitations": "纹理证据来自 M4 单内屏的独立原作，跨屏及持续能耗未复验。"
+        "scope": "核对 Video 下载换档的源路径和冷启动海报版本。",
+        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5b075273a3feb6aee5ad20fab2b30f054db1c44b042e4a7cdeffcc97068a6975",
+        "sourceSHA256": "001e7bf1d7dc9259894dca644beb67afa66bc8d7919781459e31364fb3cf18d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对零贡献退出和实际点光需求的资格边界。",
-        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
+        "scope": "原路径换入不同文件版本时的静帧、索引与消费边界。",
+        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c2eff087c092f623888c2066a3abd1405dcad2f710db6d7f7ce16128c140a786",
+        "sourceSHA256": "841ffe5a3eb70322c9dfe26326fa02115f2f6ddb9d27f9e35b0c0d0e27d6df89",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原作的配对画面、附件实配和可选管线故障。",
-        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
+        "scope": "核对两部独立原作在相同路径换入后的实际 JPEG。",
+        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
       }
     },
     {

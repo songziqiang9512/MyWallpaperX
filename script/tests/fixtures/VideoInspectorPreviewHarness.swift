@@ -532,20 +532,38 @@ enum Harness {
         check(backToMissing && !looksGreen(latePixel) && noticeVisible(in: inspector), "s6-stale-async-completion-dropped")
 
         // 同路径静帧后到只发布模型，不发送 thumbnailReady。
+        let revision = VideoStillFrame.sourceRevision(at: videoD)!
+        func cachedPoster(_ label: String, image: String) throws -> String {
+            let slot = root.appendingPathComponent(label, isDirectory: true)
+            try FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            let frame = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
+            try FileManager.default.copyItem(atPath: image, toPath: frame.path)
+            return frame.path
+        }
+        let posterRed = try! cachedPoster("red", image: thumbRed)
+        let posterBlue = try! cachedPoster("blue", image: thumbBlue)
         manager.wallpapers = [VideoWallpaper(
-            id: "card-a", title: "A", path: videoD, staticFramePath: thumbRed
+            id: "card-a", title: "A", path: videoD, staticFramePath: posterRed
         )]
         check(waitFor(timeout: 4.0) { looksRed(centerPixel(in: inspector)) },
               "s8-same-path-static-frame-arrives")
         manager.blockResolvedThumbnail(for: videoD)
         manager.wallpapers = [VideoWallpaper(
-            id: "card-a", title: "A", path: videoD, staticFramePath: thumbBlue
+            id: "card-a", title: "A", path: videoD, staticFramePath: posterBlue
         )]
         drain(0.05)
         check(looksRed(centerPixel(in: inspector)), "s16-derived-path-update-keeps-current-pixels-while-resolving")
         manager.releaseResolvedThumbnail(for: videoD)
         check(waitFor(timeout: 4.0) { looksBlue(centerPixel(in: inspector)) },
               "s8-same-path-static-frame-replaced")
+        let incoming = root.appendingPathComponent("new-version.mp4")
+        try! Data("alternate-video".utf8).write(to: incoming)
+        try! FileManager.default.removeItem(atPath: videoD)
+        inspector.updateLibraryActions(previewActions, sourceAvailable: false)
+        precondition(rename(incoming.path, videoD) == 0)
+        inspector.updateLibraryActions(previewActions, sourceAvailable: true)
+        check(waitFor(timeout: 4.0) { placeholderVisible(in: inspector) && !looksBlue(centerPixel(in: inspector)) },
+              "s8-recovery-does-not-reuse-the-old-poster")
         manager.wallpapers = [VideoWallpaper(id: "card-a", title: "A", path: videoD)]
         check(waitFor(timeout: 4.0) { noticeVisible(in: inspector) && placeholderVisible(in: inspector) },
               "s8-same-path-derived-assets-cleared")

@@ -46,6 +46,7 @@ INSPECTOR_HARNESS_SOURCE = REPOSITORY_ROOT / "script/tests/fixtures/VideoInspect
 HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorHostViewController.swift"
 TOOLBAR_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
 INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
+    REPOSITORY_ROOT / "MyWallpaperX/Shared/VideoStillFrame.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift", PROVIDER_SOURCE, PIPELINE_SOURCE, MANAGER_SOURCE,
     DECODER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift", THUMBNAIL_CACHE_SOURCE,

@@ -318,7 +318,11 @@ extension WallpaperLibraryImportHarness {
             let target = phase == "queuedAliasRetarget" ? b : a
             let canonical = target.resolvingSymlinksInPath().standardizedFileURL.path
             let key = manager.cacheKey(forNormalizedPath: canonical)
-            let thumbnail = manager.thumbnailOutputURL(forKey: key), frame = manager.staticFrameOutputURL(forKey: key)
+            let thumbnail = manager.thumbnailOutputURL(forKey: key)
+            let slot = manager.staticFrameCacheSlot(forKey: key)
+            try FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            let revision = VideoStillFrame.sourceRevision(at: canonical)!
+            let frame = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
             let hasThumbnail = phase == "bothHits" || phase == "thumbnailOnly"
             let hasFrame = phase == "bothHits" || phase == "staticOnly"
             if hasThumbnail { try Data("owned thumbnail locator".utf8).write(to: thumbnail) }
@@ -392,6 +396,10 @@ extension WallpaperLibraryImportHarness {
                 value["id"] = "row:" + row.path
                 value["lastUsed"] = "generated-in-request"
                 value["firstIndexedAt"] = "generated-in-request"
+                if let poster = row.staticFramePath {
+                    // The locator was compared exactly above. The new inode is per run.
+                    value["staticFramePath"] = URL(fileURLWithPath: poster).deletingLastPathComponent().path
+                }
                 return value
             }
             let normalizedItems = try items.map { item -> [String: Any] in

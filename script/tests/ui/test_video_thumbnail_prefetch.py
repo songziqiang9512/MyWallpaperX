@@ -62,7 +62,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     harness = harness.replace('// ACTUAL_PATH_METHODS', normalizer + '\n' + declaration(manager_source, '    func pathExists('))
     harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(persistence.read_text(), '    func clearPreviewCacheArtifacts(')
         + '\n' + declaration(application.read_text(), '    func clearUnprotectedStaticFrameFiles('))
-    harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameOutputURL('))
+    harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
     observed = pipeline.read_text()
     shared_decode = still_frame.read_text()
     entry = '        let result = ImageResult()'
@@ -232,7 +232,7 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
     if len(queues) != 1: raise AssertionError('one actual static frame queue required')
     support = sources[-1]
     body = support.read_text().replace('// ACTUAL_STATIC_QUEUE', queues[0])
-    body = body.replace('// ACTUAL_SYNC_METHOD', declaration(application.read_text(), '    func syncSystemWallpaper('))
+    body = body.replace('// ACTUAL_SYNC_METHOD', declaration(application.read_text(), '    func updateCommittedVideoStill('))
     body = body.replace('// ACTUAL_REMOVAL_METHODS', '\n'.join(declaration(removal.read_text(), name) for name in (
         '    struct RemovalRecord', '    func removeDerivedAssets(', '    private func removeFileIfExists(')))
     body = body.replace('// ACTUAL_DELETION_FAILURE', declaration(types.read_text(), 'struct WallpaperDeletionFailure'))
@@ -282,7 +282,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             actual.write_text('import AppKit\nimport ImageIO\n' + provider + '\n@MainActor final class VideoCardProbe {\n' +
                 (ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift').read_text() + item[start:end] + '\n}')
             shared = ROOT / 'MyWallpaperX/Shared/UI'
-            sources = [actual, shared.parent / 'ThumbnailRequest.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
+            sources = [actual, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
                        shared / 'ThumbnailCache.swift', ROOT / 'script/tests/fixtures/VideoThumbnailPrefetchChecks.swift']
             prepared_fixture = work / 'VideoThumbnailPrefetchChecks.swift'
             prepared_fixture.write_text(with_actual_video_cache_paths(ROOT, sources[-1].read_text()))
@@ -352,7 +352,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             source = work / 'ActualVideoNilThumbnailChecks.swift'
             source.write_text('import ImageIO\n' + declaration(pipeline, 'nonisolated struct VideoThumbnailAsset') + '\n' + provider + '\n@MainActor final class VideoCardProbe {\n' + inputs[4].read_text()
                 + item[start:end] + '\n}\n' + template)
-            sources = [source, shared.parent / 'ThumbnailRequest.swift', ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
+            sources = [source, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
                 *[shared / name for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']]]
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
@@ -382,7 +382,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             work = Path(directory)
             source = work / 'Provider.swift'; source.write_text(support)
             shared = ROOT / 'MyWallpaperX/Shared/UI'
-            sources = [source, shared.parent / 'ThumbnailRequest.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
+            sources = [source, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', shared / 'GridThumbnailDecoder.swift', shared / 'DecodedThumbnailMemoryCache.swift',
                 shared / 'ThumbnailCache.swift', ROOT / 'script/tests/fixtures/VideoVisiblePreviewRepairChecks.swift']
             prepared_fixture = work / 'VideoVisiblePreviewRepairChecks.swift'
             normalizer = declaration((ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift').read_text(), '    func normalizedPath(')
@@ -417,7 +417,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             work = Path(directory)
             actual = work / 'ActualCard.swift'
             actual.write_text(leaves + '\n' + provider + '\n' + card)
-            sources = [actual, shared.parent / 'ThumbnailRequest.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift',
+            sources = [actual, shared.parent / 'ThumbnailRequest.swift', shared.parent / 'VideoStillFrame.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift', ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift',
                        ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardControlsView.swift', fixtures / 'VideoCardInteractionHarness.swift',
                        fixtures / 'GridCardInteractionChecks.swift', fixtures / 'NativeAppHarness.swift', *[shared / name for name in [
@@ -647,7 +647,7 @@ class VideoStaticFramePipelineTests(unittest.TestCase):
                 for name, passed in result['checks'].items():
                     with self.subTest(configuration=configuration, check=name): self.assertIs(passed, True, result)
                 self.assertEqual(result['work'], {
-                    'scheduleTwoSynchronousMisses': {'normalizations': 2, 'hashes': 2},
+                    'scheduleTwoSynchronousMisses': {'normalizations': 2, 'hashes': 0},
                     'systemSyncSynchronousMiss': {'normalizations': 1, 'hashes': 1},
                     'derivedRemoval': {'normalizations': 1, 'hashes': 1}})
                 self.assertEqual(hashes, {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in hashes})

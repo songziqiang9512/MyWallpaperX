@@ -106,7 +106,8 @@ private final class WallpaperManager {
     func saveWallpapers() { saves.append(Thread.isMainThread) }
     func pathExists(_ path: String) -> Bool { probe.exists(path) }
     func thumbnailOutputURL(forKey key: String) -> URL { URL(fileURLWithPath: key).appendingPathExtension("generated-thumb") }
-    func staticFrameOutputURL(forKey key: String) -> URL { URL(fileURLWithPath: key).appendingPathExtension("generated-frame") }
+    let staticFrameCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("frames")
+    // ACTUAL_STATIC_SLOT_METHODS
     func cacheKey(forNormalizedPath path: String) -> String { path }
     func clearThumbnailGenerationFailure(for path: String) {}
     func removeThumbnailInFlight(for path: String) {}
@@ -158,7 +159,7 @@ private final class SILService {
     static func pump() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
     static func file(_ url: URL, _ bytes: [UInt8] = [17, 23]) throws { try Data(bytes).write(to: url) }
     static func main() throws {
-        let root = URL(fileURLWithPath: CommandLine.arguments[1])
+        let root = URL(fileURLWithPath: CommandLine.arguments[1]).resolvingSymlinksInPath().standardizedFileURL
         var checks: [String: Bool] = [:]
         var work: [String: Int] = [:]
         var imageWork: [String: Int] = [:]
@@ -171,7 +172,11 @@ private final class SILService {
                 thumbnailPath: url.appendingPathExtension("captured-thumb").path,
                 staticFramePath: url.appendingPathExtension("captured-frame").path)
             try file(url)
-            for path in derived(value) { try file(URL(fileURLWithPath: path), [31]) }
+            for path in derived(value) {
+                let asset = URL(fileURLWithPath: path)
+                try FileManager.default.createDirectory(at: asset.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try file(asset, [31])
+            }
             return value
         }
         func intact(_ value: VideoWallpaper) -> Bool { (try? Data(contentsOf: URL(fileURLWithPath: value.path))) == Data([17, 23]) }
@@ -518,7 +523,10 @@ private final class SILService {
 
     static func derived(_ value: VideoWallpaper) -> [String] {
         let url = URL(fileURLWithPath: value.path)
+        let manager = WallpaperManager()
+        let key = manager.cacheKey(forNormalizedPath: value.path)
         return [value.thumbnailPath!, value.staticFramePath!, url.appendingPathExtension("generated-thumb").path,
-                url.appendingPathExtension("generated-frame").path]
+                manager.legacyStaticFrameURL(forKey: key).path,
+                manager.staticFrameCacheSlot(forKey: key).appendingPathComponent("current.jpg").path]
     }
 }

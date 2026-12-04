@@ -188,10 +188,10 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             }
         }
         checks["startsWithoutJPEG"] = !fm.fileExists(atPath: expectedOutput(first).path)
-        let frameName = expectedOutput(first).lastPathComponent.replacingOccurrences(of: "_thumb.jpg", with: "_frame.jpg")
+        let frameName = expectedOutput(first).lastPathComponent.replacingOccurrences(of: "_thumb.jpg", with: "")
         let frameKey = manager.cacheKey(forNormalizedPath: manager.normalizedPath(first.path))
-        checks["staticFrameCallerRetainsOriginalKeyAndNamespace"] = manager.staticFrameOutputURL(forKey: frameKey)
-            == manager.staticFrameCacheDirectory.appendingPathComponent(frameName)
+        checks["staticFrameCallerRetainsNamespaceAndScopesTheSource"] = manager.staticFrameCacheSlot(forKey: frameKey).path
+            == manager.staticFrameCacheDirectory.appendingPathComponent(frameName).path
         let firstHold = observed.holdNext(first)
         observed.resetWork()
         request("cold", first)

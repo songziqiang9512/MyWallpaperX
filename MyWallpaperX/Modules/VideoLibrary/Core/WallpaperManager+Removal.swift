@@ -94,7 +94,9 @@ extension WallpaperManager {
         let normalized = normalizedPath(fileURL.path)
         let cacheKey = cacheKey(forNormalizedPath: normalized)
         removeFileIfExists(atPath: thumbnailOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-        removeFileIfExists(atPath: staticFrameOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
+        removeFileIfExists(atPath: staticFrameCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
+        let legacyFrame = legacyStaticFrameURL(forKey: cacheKey)
+        removeFileIfExists(atPath: legacyFrame.path, title: record.title, failures: &failures)
 
         clearThumbnailGenerationFailure(for: normalized)
         removeThumbnailInFlight(for: normalized)

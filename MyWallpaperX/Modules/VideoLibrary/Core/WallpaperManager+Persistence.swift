@@ -343,10 +343,10 @@ extension WallpaperManager {
         do { try FileManager.default.moveItem(at: thumbnailCacheDirectory, to: retired); detached = true }
         catch { detached = false }
         try? FileManager.default.createDirectory(at: thumbnailCacheDirectory, withIntermediateDirectories: true)
-        cacheGenerationLock.unlock()
         // Desktop/restoration URLs retain their existing synchronous protection.
         clearUnprotectedStaticFrameFiles()
         try? FileManager.default.createDirectory(at: staticFrameCacheDirectory, withIntermediateDirectories: true)
+        cacheGenerationLock.unlock()
         deletionQueue.async {
             if detached { try? FileManager.default.removeItem(at: retired) }
             if let completion { DispatchQueue.main.async(execute: completion) }

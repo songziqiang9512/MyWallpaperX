@@ -96,6 +96,7 @@ extension WallpaperEngine {
         videoExecutions[execution.id] = execution
         videoCandidate = execution
         guard !displays.isEmpty else { failVideoExecution(execution, message: "No target display"); return }
+        let framePath = VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: execution.path)
         for display in displays {
             guard let session = ensureSession(for: display) else {
                 failVideoExecution(execution, message: String(localized: "Couldn’t start the video playback process")); return
@@ -109,7 +110,7 @@ extension WallpaperEngine {
             session.latestReadyPlayRequestID = nil
 #endif
             var command = DaemonCommand(action: "play", videoPath: execution.path,
-                framePath: wallpaper.staticFramePath, propertiesJSON: nil,
+                framePath: framePath, propertiesJSON: nil,
                 fillMode: videoFillMode, shouldLoopCurrentItem: shouldLoopCurrentItem,
                 volume: effectiveVolumeNormalized, playbackRate: targetPlaybackRate,
                 spectrumEnabled: currentSystemAudioSpectrumEnabled,

@@ -21,13 +21,14 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def video_import_cache_methods(tree=ROOT):
-    """The original five cache-key/output/query leaves shared by importer gates."""
+    """The cache slot and version queries used by the original importer."""
     core = Path(tree) / 'MyWallpaperX/Modules/VideoLibrary/Core'
     cache = (core / 'WallpaperManager+CachePipeline.swift').read_text()
     static = (core / 'WallpaperManager+StaticFramePipeline.swift').read_text()
     return '\n'.join(declaration(cache, marker) for marker in (
         '    func cacheKey(', '    func thumbnailOutputURL(', '    func existingThumbnailPath(')) + '\n' + '\n'.join(
-        declaration(static, marker) for marker in ('    func staticFrameOutputURL(', '    func existingStaticFramePath('))
+        declaration(static, marker) for marker in ('    func staticFrameCacheSlot(', '    func existingStaticFramePath(for url:',
+            '    func existingStaticFramePath(forNormalizedPath path:'))
 
 
 def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tree=None, *, observe_request_work=False,
@@ -37,7 +38,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     fixture_tree = Path(fixture_tree) if fixture_tree is not None else tree
     paths = ['MyWallpaperX/' + p for p in (
         'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/VideoWallpaper.swift',
-        'Models/WallpaperLibraryPage.swift', 'Models/WallpaperSourceImportResult.swift',
+        'Models/WallpaperLibraryPage.swift', 'Models/WallpaperSourceImportResult.swift', 'Shared/VideoStillFrame.swift',
         'Core/LibraryCollections/WallpaperLibraryQuery.swift', 'Core/LibraryCollections/UserCollectionsStore.swift',
         'Core/LibraryCollections/UserCollectionsController.swift', 'Core/PlaybackControl/PlaybackResourceLifetime.swift',
         'Core/PlaybackControl/WallpaperRuntimeSwitch.swift', 'Core/PlaybackControl/PlaybackSwitchTransaction.swift',
@@ -127,11 +128,11 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         '    func normalizedPath(', '    func pathExists(', '    func isReadablePath(')) + '\n' + video_import_cache_methods(tree)
     if observe_request_work:
         metrics = {'normalizedPath': 'normalize', 'cacheKey': 'key', 'thumbnailOutputURL': 'thumbnailOutput',
-                   'staticFrameOutputURL': 'staticFrameOutput', 'pathExists': 'exists'}
+                   'staticFrameCacheSlot': 'staticFrameOutput', 'pathExists': 'exists'}
         for name, metric in metrics.items():
             method = declaration(leaves, '    func ' + name + '(')
             observed = method.replace('{', '{\n        ImportRequestWorkProbe.shared.record("' + metric + '")', 1)
-            if name in ('normalizedPath', 'pathExists', 'thumbnailOutputURL', 'staticFrameOutputURL'):
+            if name in ('normalizedPath', 'pathExists', 'thumbnailOutputURL', 'staticFrameCacheSlot'):
                 lines = observed.splitlines()
                 lines[-2] = lines[-2].replace('        ', '        return ', 1)
                 observed = '\n'.join(lines)

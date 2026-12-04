@@ -474,7 +474,7 @@ extension WallpaperManager {
             refreshAutoSwitchTimerIfNeeded()
         } else { stopAutoSwitchTimer() }
         switch value {
-        case let .video(wallpaper): if settings.syncSystemWallpaper { syncSystemWallpaper(with: wallpaper) }
+        case let .video(wallpaper): updateCommittedVideoStill(with: wallpaper)
         case let .web(recordID): if let recordID { scheduleRuntimeFrameSystemWallpaperSync(kind: .web, recordID: recordID) }
         case let .scene(recordID): if let recordID { scheduleRuntimeFrameSystemWallpaperSync(kind: .scene, recordID: recordID) }
         case .systemStill: break

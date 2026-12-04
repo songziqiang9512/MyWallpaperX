@@ -466,6 +466,11 @@ final class VideoLibraryInspectorView: NSView {
         libraryActions = actions
         if playlistsChanged { refreshPlaylistContent() }
         if sourceReplaced { loadedDetailsPath = nil }
+        if sourceReplaced || sourceAvailable == true {
+            lastPreviewLoadIdentity = nil
+            previewSurface.updateImage(nil, missing: false)
+            loadPreviewImage()
+        }
         if let sourceAvailable { refreshDetails(for: currentWallpaper, sourceAvailable: sourceAvailable) }
         refreshFooterActions()
     }

@@ -151,7 +151,8 @@ final class AppKitThumbnailProvider {
                     load((thumbPath, .preparedFile(URL(filePath: thumbPath, directoryHint: .notDirectory), nativeSize: nil)))
                     return
                 }
-            } else if let fallbackImagePath, self.wallpaperManager.pathExists(fallbackImagePath) {
+            } else if let fallbackImagePath = VideoStillFrame.currentCachedPath(fallbackImagePath, forSource: wallpaper.path,
+                      allowUnavailableSource: true) {
                 load((fallbackImagePath, .sourceFile(URL(filePath: fallbackImagePath, directoryHint: .notDirectory))))
                 return
             }

@@ -54,7 +54,11 @@
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             }
             let cacheKey = manager.cacheKey(forNormalizedPath: manager.normalizedPath(firstURL.path))
-            let thumbnail = manager.thumbnailOutputURL(forKey: cacheKey), frame = manager.staticFrameOutputURL(forKey: cacheKey)
+            let thumbnail = manager.thumbnailOutputURL(forKey: cacheKey)
+            let slot = manager.staticFrameCacheSlot(forKey: cacheKey)
+            try FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            let revision = VideoStillFrame.sourceRevision(at: firstURL.path)!
+            let frame = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
             try Data("owned cached thumbnail".utf8).write(to: thumbnail)
             try Data("owned cached static frame".utf8).write(to: frame)
             service.downloadedIDs = []
