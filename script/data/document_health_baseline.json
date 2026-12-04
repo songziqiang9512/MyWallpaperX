@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 35383
+      "bytes": 35224
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 46131
+      "bytes": 46112
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 264018
+      "bytes": 264900
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 254176
+      "bytes": 255142
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 84330
+      "bytes": 84398
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -710,20 +710,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "619983a3d44a86e057e18d1695f677ae8137d2c7564530c85902bc352c5d2075",
-      "after": "514e185c06810d4e0e53c6bbd9e81413fbadbda6deaf6fb0f013f9aa324a5a30",
-      "owner": "Web 作者属性编辑",
-      "reason": "核对作者步长交互、保存、缓存及验收合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+      "before": "514e185c06810d4e0e53c6bbd9e81413fbadbda6deaf6fb0f013f9aa324a5a30",
+      "after": "612e574432143f933a3b975cc914dd1f74fa0d445db412d3414e4b2022a67760",
+      "owner": "Scene HDR 泛光",
+      "reason": "核对作者纯黑的冷容量、热切、实际编码和同源终端输出。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-black-tint"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "240a43dee7068c46e5373381fa2c6959377d2af3acce2aee124a79927edd6d0d",
-      "after": "adc318bf93c77958f5c65dd5daec59c4eda9180919db06f6052c96f20f7dd91a",
-      "owner": "Web 作者属性编辑",
-      "reason": "复核两部独立原作的实际画布规格、写入与终图。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+      "before": "adc318bf93c77958f5c65dd5daec59c4eda9180919db06f6052c96f20f7dd91a",
+      "after": "e2f5944c27875e84df5d2f3ca6dda6277b4fea97368486a8ab24fb77e0507140",
+      "owner": "Scene HDR 泛光",
+      "reason": "核对作者纯黑的冷容量、热切、实际编码和同源终端输出。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-black-tint"
     },
     {
       "section": "bodies",
@@ -746,11 +746,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "dfe65b9a37b5c5519de74b5298f37ec1d943896ea337185f0c3b91e44116d62f",
-      "after": "230c9512df59157e21188266c88b449cb43cf583cb749582675c41a82d5a1939",
-      "owner": "Scene 脚本存储",
-      "reason": "同步随原 Scene 候选提交的作者本地存储处理，保留点光卷积运行职责。",
-      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+      "before": "230c9512df59157e21188266c88b449cb43cf583cb749582675c41a82d5a1939",
+      "after": "bb060c1d269f3d4c38b91dbb4eb9d9ac4a35320b68b0baa951e4ab795bf6fc40",
+      "owner": "Scene HDR 泛光",
+      "reason": "核对作者纯黑的冷容量、热切、实际编码和同源终端输出。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-black-tint"
     },
     {
       "section": "bodies",

@@ -11,6 +11,11 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
         let scatter: Float
         let feather: Float
         let iterations: Float
+
+        var canBuildPyramid: Bool {
+            strength > 0 && strength.isFinite && threshold.isFinite && scatter.isFinite
+                && feather.isFinite && iterations >= 2 && iterations.isFinite
+        }
     }
     let enabled: Bool
     let strength: Float
@@ -20,6 +25,7 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
     var suppressedByQuality: Bool? = nil
 
     var allowsBloom: Bool { suppressedByQuality != true }
+    var hdrTintIsBlack: Bool { tint == .zero }
 
     func standardContributes(to pixelFormat: MTLPixelFormat) -> Bool {
         guard strength != 0 else { return false }
@@ -179,8 +185,9 @@ final class SceneBloomPostProcess {
         guard configuration.enabled else { return true }
         guard source.pixelFormat == pixelFormat, source.device === device else { return false }
         if usesHDR {
-            guard let hdr = configuration.hdr, hdr.strength != 0 else { return true }
-            guard let plan = hdrPlan(hdr, source: source) else { return true }
+            guard let hdr = configuration.hdr,
+                  let plan = hdrPlan(hdr, tintIsBlack: configuration.hdrTintIsBlack, source: source)
+            else { return true }
             return prepareHDRTargets(plan.dimensions) != nil
         }
         guard configuration.standardContributes(to: pixelFormat) else { return true }
@@ -346,10 +353,9 @@ final class SceneBloomPostProcess {
     /// The logical level count still determines energy when zero scatter
     /// makes the fine attachment an exact reconstruction of the pyramid.
     private func hdrPlan(
-        _ hdr: SceneBloomConfiguration.HDR, source: MTLTexture
+        _ hdr: SceneBloomConfiguration.HDR, tintIsBlack: Bool, source: MTLTexture
     ) -> (dimensions: [SIMD2<Int>], logicalLevelCount: Int)? {
-        guard [hdr.strength, hdr.threshold, hdr.scatter, hdr.feather, hdr.iterations].allSatisfy(\.isFinite),
-              hdr.strength > 0, hdr.iterations >= 2 else { return nil }
+        guard !tintIsBlack, hdr.canBuildPyramid else { return nil }
         var size = SIMD2(source.width, source.height)
         let maximumEdge = max(size.x, size.y)
         let maximumLevelCount = max(1, Int.bitWidth - maximumEdge.leadingZeroBitCount - 1)
@@ -444,7 +450,7 @@ final class SceneBloomPostProcess {
         guard configuration.enabled, let hdr = configuration.hdr,
               source.pixelFormat == pixelFormat, source.device === device,
               let upsample = hdrUpsample,
-              let plan = hdrPlan(hdr, source: source),
+              let plan = hdrPlan(hdr, tintIsBlack: configuration.hdrTintIsBlack, source: source),
               let targets = prepareHDRTargets(plan.dimensions) else { return false }
         var uniforms = HDRUniforms(threshold: hdr.threshold, feather: hdr.feather,
             reconstructionScale: 1, strength: hdr.strength, tint: configuration.tint)

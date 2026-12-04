@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bfeea317b8d59eb0128987857a637ac154416380844ffa9db9fa749e0a3ec09f",
+        "sourceSHA256": "b5d5ac6d368fa871584f6d896f30006d13386b1dcc827f36c41f5e14145e9129",
         "method": "document_registry --audit + document_health --check",
-        "scope": "明示作者步长经原 Web 属性消费者生效。",
-        "limitations": "实测限工作卡的两部原作、原 AppKit 动作与签名 WebKit 窗口。"
+        "scope": "复核作者纯黑泛光跳过、低迭代语义和显示所有权。",
+        "limitations": "扩展 EDR 由原生 Metal 对照验证，原作测于单内屏。"
       }
     },
     {
