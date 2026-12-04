@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5ae13a6b3edb26d5b8e710116ed90c0f80f9caebf1e9298dcf67daf858d4b913",
+        "sourceSHA256": "70cc987c259a511694d0172e7d824e23d249148dfffdc91f6124b56db45fb02c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
+        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ecd213e15b522942a1966be20b2a1385ca1c6e0220c499e688c541ff4b4269c2",
+        "sourceSHA256": "a7ae0593a030be9b1313f1c2403ae76ffdb0aad2e0585237fe02263e90d106eb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
+        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c446971bc37c0001930a01f6432c81818a60131fa37be35e8d49d6c194a8024d",
+        "sourceSHA256": "ba3b626479c8a8bfbb46fcc86d5e5f4875552b59ce63680141171b57f536432b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-        "limitations": "M4 单内屏，签名 Debug 两部同作者独立原作，另有合成同源 mip 反例。未量整机功耗和物理多屏。"
+        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
       }
     },
     {

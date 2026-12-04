@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 42645
+      "bytes": 42815
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 50422
+      "bytes": 50524
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 315981
+      "bytes": 318432
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 314752
+      "bytes": 315894
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 91810
+      "bytes": 92028
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,47 +746,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "5b692f4db696e242091d1d0b76a2aa72638ad253f793b9f7c6af913b3b75a66f",
-      "after": "b79874bbc0cd31d8d1c86ac3f16ec667c1bea3f5a2655f1f01cb8112dc223764",
+      "before": "b79874bbc0cd31d8d1c86ac3f16ec667c1bea3f5a2655f1f01cb8112dc223764",
+      "after": "fac167d237ef840fc1c6de19e430ad752de2a900387e06405338ff5fb5a6b202",
       "owner": "wallpaper-quality",
-      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
+      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "69aa5dec6c82fc841e2a4673127b5711de70abc6381c5d1b4fdda954dddae2b6",
-      "after": "90e5093ccf0074429cc588291b5fe51beeb90549498d05aa65f895d217647787",
+      "before": "90e5093ccf0074429cc588291b5fe51beeb90549498d05aa65f895d217647787",
+      "after": "6ec6d8c011f21cbcd398e4b27c2cc8fcbe068590b4a37f83310011f3d53e526b",
       "owner": "wallpaper-quality",
-      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
+      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "fe696b2c10369601ac77aa26737c4b67aa37e7e3d06a6aa570efc3278ea43ae8",
-      "after": "15520e60fc3a93785fbb114efa3756899e232db9728fe75ed775dedd6135e8e4",
+      "before": "15520e60fc3a93785fbb114efa3756899e232db9728fe75ed775dedd6135e8e4",
+      "after": "2058cf129c6d24716a7c1f2d49f474b8e5a698fae07f7ff6ee6aabc106992308",
       "owner": "wallpaper-quality",
-      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
+      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "2c1400e8fdf941e0fa11e40d8c05203d6d9a1f00104c30e24bc43c78cc2a9d78",
-      "after": "5b0fb0e235e1975cf13234772aeeb88d7dac96e60d0c26d359af00143c821764",
+      "before": "5b0fb0e235e1975cf13234772aeeb88d7dac96e60d0c26d359af00143c821764",
+      "after": "a398d2dd7d559964e1fa19de007431fbbc4dbccf80dc62ba5eafbbe147921bb8",
       "owner": "wallpaper-quality",
-      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
+      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b50d8f0f7fd7cea88e72fa3bbdafd926e2c7d777b16271d8ee8f1bf1c7ac98c5",
-      "after": "e861c0ee28ade42b7202378082fc52c2836fb8149652b1e0a3115fb51761e215",
+      "before": "e861c0ee28ade42b7202378082fc52c2836fb8149652b1e0a3115fb51761e215",
+      "after": "814b680530b56e7850f454cef11eed553f2cd68cc6575e1c0dec1ada44bec453",
       "owner": "wallpaper-quality",
-      "reason": "记录高性能纹理与阴影关开的准备资格、实际绑图、交互和同源 mip 反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-performance-texture-preflight"
+      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
     },
     {
       "section": "bodies",

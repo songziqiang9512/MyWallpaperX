@@ -247,15 +247,17 @@ extension SceneDesktopWallpaperSession {
                 )
                 self.pendingUserTextureUpdates.removeValue(forKey: generation)
                 guard !self.drainStarted, !work.cancellation.isCancelled, !Task.isCancelled else { return }
+                var published = false
                 if case let .ready(current)? = self.userPropertyTextureLoad.providerStates[identity],
                    current.isSameAtom(as: inHand), loaded.hasCompletePublications(for: [identity]) {
                     self.userPropertyTextureLoad = self.userPropertyTextureLoad.replacing(
                         propertyKeys: [key], with: loaded)
                     self.publishUserPropertyTextureBindings(registry: registry,
                         device: context.preparedDeviceResources.device, resetsPausedColorHistory: true)
+                    published = true
                 }
                 self.promoteAutomaticUserTexturesIfNeeded()
-                if self.sceneClock.isPaused || work.blocksScriptFrame { self.startFrameDriver() }
+                if work.blocksScriptFrame || (published && self.sceneClock.isPaused) { self.startFrameDriver() }
             }
         }
     }

@@ -336,8 +336,9 @@ final class SceneDesktopWallpaperSession {
     static func fixture() -> (SceneDesktopWallpaperSession,
                               SceneDesktopWallpaperSession.Surface, SceneClock.State) {
         let owner = SceneDesktopWallpaperSession()
-        let surface = owner.attach()
         owner.setPlaybackPaused(true)
+        let surface = owner.attach()
+        precondition(surface.metalView.draws == 0 && owner.frameTimer == nil)
         return (owner, surface, owner.sceneClock.snapshot())
     }
     static func frozen(_ owner: SceneDesktopWallpaperSession, _ before: SceneClock.State) {

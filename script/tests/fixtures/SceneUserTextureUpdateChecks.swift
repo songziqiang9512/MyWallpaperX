@@ -538,7 +538,7 @@ final class SceneDesktopWallpaperSession {
         }
         let active = prepared()
         let old = active.userPropertyTextureLoad.textures[key]
-        active.promoteAutomaticUserTextures(keys: [key], blocksScriptFrame: true)
+        active.promoteAutomaticUserTextures(keys: [key])
         active.cancelPendingUserTextureUpdates(includingPromotions: false)
         wait(active)
         guard case let .ready(ready)? = active.userPropertyTextureLoad.providerStates[identity] else {
@@ -555,9 +555,24 @@ final class SceneDesktopWallpaperSession {
         stopped.promoteAutomaticUserTextures(keys: [key])
         stopped.cancelPendingUserTextureUpdates()
         wait(stopped)
+        var failedPromotions: [String: Bool] = [:]
+        for blocksScriptFrame in [false, true] {
+            let failed = prepared()
+            let inHand = failed.userPropertyTextureLoad.textures[key]
+            failed.userPropertyTextureLoad.projectionReloadURLs[key] = URL(fileURLWithPath: "/fixture/broken.png")
+            failed.promoteAutomaticUserTextures(keys: [key])
+            if blocksScriptFrame { failed.promoteAutomaticUserTextures(keys: [key], blocksScriptFrame: true) }
+            let retainedWorker = failed.pendingUserTextureUpdates.count == 1
+            wait(failed)
+            failedPromotions["failedPromotionRequestsFrameOnlyWhenScriptIsWaiting-\(blocksScriptFrame)"] =
+                retainedWorker && failed.pendingUserTextureUpdates.isEmpty && failed.userPropertyTextureLoad.textures[key] === inHand
+                && failed.surfaces.values.allSatisfy(\.didSubmitSimulationFrame)
+                && failed.staticFrameRequests == (blocksScriptFrame ? 1 : 0)
+        }
         return [
             "automaticPromotionPublishesNewAtom": ready.texture !== old && ready.contentGeneration == 2
-                && active.latestUserTextureRevisions.isEmpty && active.userPropertyTextureLoad.projectionReloadURLs.isEmpty,
+                && active.latestUserTextureRevisions.isEmpty && active.userPropertyTextureLoad.projectionReloadURLs.isEmpty
+                && active.staticFrameRequests == 1,
             "frozenPersistentColorRetiresPriorReceipt": active.surfaces.values.allSatisfy {
                 $0.metalView.colorInvalidations == 1 && $0.metalView.snapshot.textures[key] === ready.texture
             },
@@ -565,7 +580,7 @@ final class SceneDesktopWallpaperSession {
                 && cleared.userPropertyTextureLoad.textures[key] == nil,
             "cancelledAutomaticPromotionDoesNotPublish": stopped.userPropertyTextureLoad.textures[key] === stoppedAtom
                 && stopped.retiringSurfaceDrain.wait(timeout: .now()) == .success,
-        ]
+        ].merging(failedPromotions) { first, _ in first }
     }
 
     static func initialPreparationChecks() -> [String: Bool] {
