@@ -48,6 +48,7 @@ final class SceneImageEffectPipelineRepository {
         ScenePipelineSlot<SceneLayerColorBlendPipelineState>
     private let spotLightSlot: ScenePipelineSlot<SceneSpotLightPipeline>
     private let pointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
+    private let canvasPointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
     private let directDrawSlot: ScenePipelineSlot<SceneImageLayerPipeline>
     private let litImageLayerSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
     private let puppetReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
@@ -60,14 +61,19 @@ final class SceneImageEffectPipelineRepository {
             SceneLayerColorBlendPipelineState(device: device, pixelFormat: pixelFormat)
         }
         spotLightSlot = .init { SceneSpotLightPipeline(device: device, pixelFormat: pixelFormat) }
-        pointVolumeSlot = .init {
-            guard let library = device.makeDefaultLibrary() else { return nil }
-            if usesSixPointQuadrature, let pipeline = ScenePointVolumePipeline(device: device, library: library,
-                    pixelFormat: pixelFormat, usesSixPointQuadrature: true) {
-                return pipeline
+        func makePointVolumeSlot(usesDepth: Bool) -> ScenePipelineSlot<ScenePointVolumePipeline> {
+            .init {
+                guard let library = device.makeDefaultLibrary() else { return nil }
+                if usesSixPointQuadrature, let pipeline = ScenePointVolumePipeline(device: device, library: library,
+                        pixelFormat: pixelFormat, usesSixPointQuadrature: true, usesDepth: usesDepth) {
+                    return pipeline
+                }
+                return ScenePointVolumePipeline(device: device, library: library,
+                    pixelFormat: pixelFormat, usesDepth: usesDepth)
             }
-            return ScenePointVolumePipeline(device: device, library: library, pixelFormat: pixelFormat)
         }
+        pointVolumeSlot = makePointVolumeSlot(usesDepth: true)
+        canvasPointVolumeSlot = makePointVolumeSlot(usesDepth: false)
         directDrawSlot = .init {
             SceneImageLayerPipeline(device: device, pixelFormat: pixelFormat, blendMode: .alphaWeightedAdditive)
         }
@@ -88,7 +94,9 @@ final class SceneImageEffectPipelineRepository {
     }
 
     func spotLight() -> SceneSpotLightPipeline? { spotLightSlot.resolve() }
-    func pointVolume() -> ScenePointVolumePipeline? { pointVolumeSlot.resolve() }
+    func pointVolume(usesDepth: Bool = true) -> ScenePointVolumePipeline? {
+        (usesDepth ? pointVolumeSlot : canvasPointVolumeSlot).resolve()
+    }
 
     /// Preparation is launch-only. Frame consumers never invoke a PSO factory.
     func prepareLitImageLayer() -> Bool { litImageLayerSlot.resolve() != nil }

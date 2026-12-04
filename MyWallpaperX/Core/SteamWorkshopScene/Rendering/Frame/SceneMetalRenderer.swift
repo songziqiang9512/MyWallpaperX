@@ -33,6 +33,7 @@ struct SceneMetalRenderer {
     let allowsSceneReflection: Bool
     let spotLightRuntime: SceneSpotLightRuntime?
     let pointVolumePipeline: ScenePointVolumePipeline?
+    let drawsCanvasPointVolume: Bool
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()
     let utilityCaptureTelemetry = SceneGPUCompletionTelemetry(phase: "utility-capture")
@@ -164,7 +165,8 @@ struct SceneMetalRenderer {
             candidateLayerIDs: frameProjection.lightLayerIDs,
             layersByID: frameProjection.layersByID,
             visibleLayerIDs: frameVisibleLayerIDs,
-            directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0)
+            directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0),
+            pointVolumeWithoutOccluders: drawsCanvasPointVolume
         )
         let needsVolumeOcclusion = staticModelResources.requestsPointVolumeDepth
             && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil

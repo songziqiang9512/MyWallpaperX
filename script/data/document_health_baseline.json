@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37992
+      "bytes": 38047
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47437
+      "bytes": 47460
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 286747
+      "bytes": 286665
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 281361
+      "bytes": 281966
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 85257
+      "bytes": 85405
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -146,7 +146,7 @@
     },
     "docs/scene/capabilities/advanced-object-coverage.md": {
       "lines": 560,
-      "bytes": 127729
+      "bytes": 128004
     },
     "docs/scene/capabilities/effect-execution-coverage.md": {
       "lines": 110,
@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 455133
+      "bytes": 455240
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -692,11 +692,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/advanced-object-coverage.md",
-      "before": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
-      "after": "65ecce08c3844dfc8f2e7ef64198c435cde0b9539075368cf01469a022380722",
-      "owner": "scene-runtime",
-      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
-      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
+      "before": "65ecce08c3844dfc8f2e7ef64198c435cde0b9539075368cf01469a022380722",
+      "after": "91fded2c993adb8562b038115f5e382da4ffc39435fe284a5e30e2d3eba47965",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",
@@ -728,20 +728,20 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "c4f421bf9fa34bdb2fad1de0577b5064de273cc6111aec6f6c3bbde7f7354479",
-      "after": "3a0dc05955d05681e424b144067ad747f244c050a7326f932d056daad56e7974",
-      "owner": "scene-runtime",
-      "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
+      "before": "d47222a5755eb36c573b02510349c1c3695d7416e33a06eabd1ac0c1d19a945d",
+      "after": "d9cec2574d7b0011b996659f654151d81bb4972601b623661821df144178ddbe",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
-      "after": "d3afdd3ebf229a0397e1b4eabd57275259be276f04d96d65c7be2ea3354a93b6",
-      "owner": "scene-runtime",
-      "reason": "同步初始多 Surface 根预热与增量加屏的边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+      "before": "7036776baa6229eb912f78b1ead123cc6feeecfcd2866a9b6e3afd836d7b15d4",
+      "after": "89035c08fc863cad96e65914bd3dddef7ca3b429fbb524e2ac565b720f2cda5a",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",
@@ -755,20 +755,20 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2b472c8187b06c089590e63bf42a7420748c5c07ac4b1863203db3d63a7f4ca5",
-      "after": "0fec868f01ec9242b26019076821034c6c4e46209a005ff90b046fbc98d3f094",
-      "owner": "web-runtime",
-      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+      "before": "9de218030c76f2f277de9148ca3ce226c567424f3fb5f7ea164934443717f56b",
+      "after": "622467a4934ef5dd884111f24276948c2954eef7ddb10ac149861ba33f07f35c",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "6337593de5c1c7436b588ff93ab4248796bb0cedfb8e6a297b016400267634e9",
-      "after": "f724f24f43df708596d81f44c84e5ea5ddd0de1fe1a9baf4b8a0c1b75229c747",
-      "owner": "web-runtime",
-      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+      "before": "4240171158321619d1637cd46f524f9a8347131ded9f3192ce6ee7d6364a4720",
+      "after": "0cad5b54ec57b2ba402b59813523384fbd846cfaf8b028aa88cf88e554e3c4c0",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "6b36ac8a60eaf689c30fa31464983c6414ae4f99984bdfa94dc0625303d68f3c",
-      "after": "455345ecb8bf01a4715edd5892e9d75dda1b99863a5fa7aef0a655d2cbd02517",
-      "owner": "web-runtime",
-      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+      "before": "835369724da0f8fbde31a927cde348c8a23ffdadef1e37cefd0aaebb41ea5701",
+      "after": "8361c980dde18cceaeea0d0ce736d57c47afc01244456d2937aa513e2c3a4d9c",
+      "owner": "Scene 点体积与画质交付",
+      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
     },
     {
       "section": "bodies",

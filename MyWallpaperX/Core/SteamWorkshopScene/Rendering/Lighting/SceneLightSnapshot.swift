@@ -101,7 +101,8 @@ struct SceneLightSnapshot {
         candidateLayerIDs: [Int]? = nil,
         layersByID: [Int: SceneRenderDescriptor.Layer]? = nil,
         visibleLayerIDs: Set<Int>? = nil,
-        directLightSlots: (point: Int, spot: Int) = (0, 0)
+        directLightSlots: (point: Int, spot: Int) = (0, 0),
+        pointVolumeWithoutOccluders: Bool = false
     ) -> SceneLightSnapshot {
         let resolvedLayersByID = layersByID ?? Dictionary(
             uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) }
@@ -209,7 +210,8 @@ struct SceneLightSnapshot {
             }
             if isLegacyPoint, let light = point(
                 layer: layer, frame: frame, dynamicColor: dynamicColor,
-                intensity: intensity, radius: radius
+                intensity: intensity, radius: radius,
+                volumeWithoutOccluders: pointVolumeWithoutOccluders
             ) {
                 pointLights.append(light)
                 continue
@@ -227,7 +229,8 @@ struct SceneLightSnapshot {
                 }
             } else if let light = point(
                 layer: layer, frame: frame, dynamicColor: dynamicColor,
-                intensity: intensity, radius: radius
+                intensity: intensity, radius: radius,
+                volumeWithoutOccluders: pointVolumeWithoutOccluders
             ) {
                 authoredLighting.appendDirectPoint(position: light.position, color: light.color,
                     intensity: light.intensity, radius: light.radius, exponent: light.falloffExponent)
@@ -429,7 +432,8 @@ struct SceneLightSnapshot {
         frame: simd_float4x4,
         dynamicColor: SIMD3<Float>?,
         intensity: Float?,
-        radius: Float?
+        radius: Float?,
+        volumeWithoutOccluders: Bool
     ) -> Point? {
         guard let definition = layer.pointLight,
               let intensity,
@@ -446,7 +450,7 @@ struct SceneLightSnapshot {
             intensity: intensity,
             radius: radius,
             falloffExponent: definition.exponent ?? 2,
-            volume: intensity > 0 ? definition.unshadowedVolume : nil
+            volume: intensity > 0 ? definition.volumeContribution(withoutOccluders: volumeWithoutOccluders) : nil
         )
     }
 

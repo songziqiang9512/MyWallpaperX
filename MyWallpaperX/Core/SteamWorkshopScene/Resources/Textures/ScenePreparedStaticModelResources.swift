@@ -403,7 +403,7 @@ struct ScenePreparedStaticModelResources {
             }) : []
             let shadowDimensionLimit = materialPlan.hasPotentialShadowLights ? directionalShadowDimensionLimit : nil
             let requestsPointVolumeDepth = pointVolumeEnabled && descriptor.camera.clearEnabled
-                && descriptor.layers.contains { $0.pointLight?.unshadowedVolume != nil }
+                && descriptor.layers.contains { $0.pointLight?.volumeContribution() != nil }
             guard let pipeline = SceneStaticModelPipeline(
                 device: device, colorPixelFormat: descriptor.colorTargetFormat.metalPixelFormat,
                 preparesReflection: preparesReflection,

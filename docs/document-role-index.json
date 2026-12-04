@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6a2757d9e53319594d22752e9df930b4854a4313bcfe52cc29b583de1bdd0c83",
+        "sourceSHA256": "a9684d97240e3a4828ff13cb638e8b53b0e7b3ce2d7608cd6cc38e95c58ff636",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三引擎画质合同、门内原始色投影与作者属性逐屏回执。",
-        "limitations": "导航审计核合同及源码入口。真实选级、热升和分配见工作卡。"
+        "scope": "核对三引擎画质合同、正交点体积、透视遮挡及实际回执入口。",
+        "limitations": "导航审计核合同和源码。运行与资源证据见工作卡。"
       }
     },
     {

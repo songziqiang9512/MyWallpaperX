@@ -722,25 +722,43 @@ extension SceneMetalRenderer {
         guard mainPass.finishCroppedColorSuffix() else {
             return .dropped(reasonCode: "scene-color-suffix-writeback-unavailable")
         }
-        if !stopsAfterClaimedFailure, modelFrame.hasVolumeOccluder, let farPlane = cameraFrame.nativeFarPlane,
-           let volume = ScenePointVolumePipeline.prepare(
-                lights: frameLightSnapshot.point,
-                camera: .init(
-                    origin: cameraFrame.perspectiveEyePosition,
-                    near: frameProjection.descriptor.camera.nearZ,
-                    forward: cameraFrame.cameraForward, far: farPlane.z,
-                    horizontal: cameraFrame.cameraRight * (farPlane.x / farPlane.z),
-                    vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z)
-                ), viewport: mainPass.targetExtent) {
+        let volumeCamera: ScenePointVolumePipeline.Camera?
+        if stopsAfterClaimedFailure {
+            volumeCamera = nil
+        } else if drawsCanvasPointVolume {
+            volumeCamera = .init(orthographicViewProjection:
+                mainPass.rasterClipProjection(cameraFrame.orthographicViewProjection))
+        } else if modelFrame.hasVolumeOccluder, let farPlane = cameraFrame.nativeFarPlane {
+            volumeCamera = .init(
+                origin: cameraFrame.perspectiveEyePosition,
+                near: frameProjection.descriptor.camera.nearZ,
+                forward: cameraFrame.cameraForward, far: farPlane.z,
+                horizontal: cameraFrame.cameraRight * (farPlane.x / farPlane.z),
+                vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z))
+        } else {
+            volumeCamera = nil
+        }
+        if let volumeCamera, let volume = ScenePointVolumePipeline.prepare(
+            lights: frameLightSnapshot.point, camera: volumeCamera, viewport: mainPass.targetExtent
+        ) {
             volumeUse.point = .unavailable
             if let pointVolumePipeline {
-                let footprint = ScenePointVolumePipeline.DepthFootprint(
-                    coverage: volume.scissor, extent: mainPass.targetExtent)
-                if let depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
-                    footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
-                    needsTerminalScratch: needsTerminalScratch),
-                   let encoder = mainPass.encoder(required: false) {
-                    pointVolumePipeline.draw(volume, depth: depth, depthOrigin: footprint.origin, encoder: encoder)
+                var depth: MTLTexture?
+                var depthOrigin = SIMD2<UInt32>.zero
+                let readyForDraw: Bool
+                if drawsCanvasPointVolume {
+                    readyForDraw = mainPass.resolveForSingleSampleTail()
+                } else {
+                    let footprint = ScenePointVolumePipeline.DepthFootprint(
+                        coverage: volume.scissor, extent: mainPass.targetExtent)
+                    depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
+                        footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
+                        needsTerminalScratch: needsTerminalScratch)
+                    depthOrigin = footprint.origin
+                    readyForDraw = depth != nil
+                }
+                if readyForDraw, let encoder = mainPass.encoder(required: false) {
+                    pointVolumePipeline.draw(volume, depth: depth, depthOrigin: depthOrigin, encoder: encoder)
                     if volume.usesOnlyAnalyticIntegration {
                         volumeUse.point = .analytic
                     } else {
@@ -750,8 +768,9 @@ extension SceneMetalRenderer {
                     if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
                         let coverage = volume.scissor.map { "\($0.x),\($0.y),\($0.width),\($0.height)" } ?? "full"
                         trace.recordComposition(.init(kind: "point-volume",
-                            source: .init(depth, role: "model-camera-depth"),
-                            target: mainPass.compositionTarget, access: "texture-bind", outcome: "draw-encoded",
+                            source: depth.map { .init($0, role: "model-camera-depth") },
+                            target: mainPass.compositionTarget,
+                            access: depth == nil ? "unoccluded-canvas" : "texture-bind", outcome: "draw-encoded",
                             details: ["screenCoverage": coverage,
                                       "quadrature": String(pointVolumePipeline.quadraturePointCount),
                                       "layerIDs": frameLightSnapshot.point.compactMap {

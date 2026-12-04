@@ -48,11 +48,11 @@ final class SceneSpotLightPipeline {
 }
 
 final class ScenePointVolumePipeline {
-    static var attempts: [Bool] = []
+    static var attempts: [[Bool]] = []
 
     init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat,
-          usesSixPointQuadrature: Bool = false) {
-        Self.attempts.append(usesSixPointQuadrature)
+          usesSixPointQuadrature: Bool = false, usesDepth: Bool = true) {
+        Self.attempts.append([usesDepth, usesSixPointQuadrature])
         if usesSixPointQuadrature { return nil }
     }
 }
@@ -161,7 +161,10 @@ enum Harness {
         let ultra = SceneImageEffectPipelineRepository(device: device, usesSixPointQuadrature: true)
         let pointWasUnprepared = ScenePointVolumePipeline.attempts.isEmpty
         let fallback = ultra.pointVolume()
+        let canvasFallback = ultra.pointVolume(usesDepth: false)
         let fallbackWasReused = fallback != nil && ultra.pointVolume() === fallback
+            && canvasFallback != nil && canvasFallback !== fallback
+            && ultra.pointVolume(usesDepth: false) === canvasFallback
 
         let result: [String: Any] = [
             "pointWasUnprepared": pointWasUnprepared,
@@ -205,7 +208,7 @@ class ScenePipelineRepositoryTests(unittest.TestCase):
 
         self.assertTrue(result["pointWasUnprepared"])
         self.assertTrue(result["pointFallbackReused"])
-        self.assertEqual(result["pointAttempts"], [True, False])
+        self.assertEqual(result["pointAttempts"], [[True, True], [True, False], [False, True], [False, False]])
         self.assertTrue(result["litPreparedOnce"])
         self.assertTrue(result["clippingPreparedOnce"])
         self.assertTrue(result["clippingRepositoriesIndependent"])

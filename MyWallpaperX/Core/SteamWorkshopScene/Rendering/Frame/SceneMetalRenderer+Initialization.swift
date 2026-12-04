@@ -90,8 +90,23 @@ extension SceneMetalRenderer {
             scriptSourceEvidence: scriptSourceEvidence,
             pipeline: pipelineRepository.spotLight()
         ) : nil
-        self.pointVolumePipeline = staticModelResources.pipeline?.supportsCameraDepth == true
-            ? pipelineRepository.pointVolume() : nil
+        let camera = renderDescriptor.camera
+        let canvasWidth = camera.orthoWidth ?? 0
+        let canvasHeight = camera.orthoHeight ?? 0
+        let drawsCanvasPointVolume = allowsProjectedSpotVolume && camera.clearEnabled
+            && canvasWidth.isFinite && canvasWidth > 0 && canvasHeight.isFinite && canvasHeight > 0
+            && camera.nearZ.isFinite && camera.farZ.isFinite && camera.farZ > camera.nearZ
+            && staticModelResources.isEmpty && !renderDescriptor.requiresImageDepthAttachment
+            && renderDescriptor.lighting?.distanceFog == nil
+            && !renderDescriptor.layers.contains { $0.staticModelPath != nil || $0.usesPerspective == true }
+            && renderDescriptor.layers.contains { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }
+        self.drawsCanvasPointVolume = drawsCanvasPointVolume
+        if drawsCanvasPointVolume {
+            self.pointVolumePipeline = pipelineRepository.pointVolume(usesDepth: false)
+        } else {
+            self.pointVolumePipeline = staticModelResources.pipeline?.supportsCameraDepth == true
+                ? pipelineRepository.pointVolume() : nil
+        }
         let resolvedMaterialLayerIDs = resolvedMaterialRuntime?.executionLayerIDs ?? []
         let resolvedMaterialVisibleRootLayerIDs =
             resolvedMaterialRuntime?.visibleExecutionRootLayerIDs ?? []

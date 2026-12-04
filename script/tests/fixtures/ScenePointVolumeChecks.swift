@@ -57,33 +57,36 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
                 viewport: extent, clipsScreenCoverage: clipsScreenCoverage)
             let footprint = ScenePointVolumePipeline.DepthFootprint(
                 coverage: cropDepth ? prepared?.scissor : nil, extent: extent)
-            let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: footprint.width, height: footprint.height, mipmapped: false)
-            depthDescriptor.storageMode = .private
-            depthDescriptor.usage = [.shaderRead, .renderTarget]
-            let depth = device.makeTexture(descriptor: depthDescriptor)!
             let outputDescriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: format, width: width, height: height, mipmapped: false)
             outputDescriptor.storageMode = .shared
             outputDescriptor.usage = .renderTarget
             let target = device.makeTexture(descriptor: outputDescriptor)!
-            let depthPass = MTLRenderPassDescriptor()
-            depthPass.depthAttachment.texture = depth
-            depthPass.depthAttachment.loadAction = .clear
-            depthPass.depthAttachment.clearDepth = 0
-            depthPass.depthAttachment.storeAction = .store
-            let writer = command.makeRenderCommandEncoder(descriptor: depthPass)!
-            if let viewport = footprint.viewport { writer.setViewport(viewport) }
-            let projection = SceneMatrix.reversingDepth(SceneMatrix.perspectiveRHMetal(
-                fovYRadians: .pi / 2, aspect: Float(width) / Float(height), near: near, far: far))
-            for (index, distance) in planes.enumerated() {
-                precondition(modelPipeline.drawCameraDepth(mesh: angledOccluder ? angledMesh : mesh,
-                    modelToClip: projection * SceneMatrix.scale(SIMD3(repeating: distance)),
-                    frontFacing: frontFacing, cullMode: cullMode,
-                    testsDepth: planeDepthTests.indices.contains(index) ? planeDepthTests[index] : true,
-                    encoder: writer))
+            var depth: MTLTexture?
+            if !camera.isOrthographic {
+                let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
+                    pixelFormat: .depth32Float, width: footprint.width, height: footprint.height, mipmapped: false)
+                depthDescriptor.storageMode = .private
+                depthDescriptor.usage = [.shaderRead, .renderTarget]
+                depth = device.makeTexture(descriptor: depthDescriptor)!
+                let depthPass = MTLRenderPassDescriptor()
+                depthPass.depthAttachment.texture = depth
+                depthPass.depthAttachment.loadAction = .clear
+                depthPass.depthAttachment.clearDepth = 0
+                depthPass.depthAttachment.storeAction = .store
+                let writer = command.makeRenderCommandEncoder(descriptor: depthPass)!
+                if let viewport = footprint.viewport { writer.setViewport(viewport) }
+                let projection = SceneMatrix.reversingDepth(SceneMatrix.perspectiveRHMetal(
+                    fovYRadians: .pi / 2, aspect: Float(width) / Float(height), near: near, far: far))
+                for (index, distance) in planes.enumerated() {
+                    precondition(modelPipeline.drawCameraDepth(mesh: angledOccluder ? angledMesh : mesh,
+                        modelToClip: projection * SceneMatrix.scale(SIMD3(repeating: distance)),
+                        frontFacing: frontFacing, cullMode: cullMode,
+                        testsDepth: planeDepthTests.indices.contains(index) ? planeDepthTests[index] : true,
+                        encoder: writer))
+                }
+                writer.endEncoding()
             }
-            writer.endEncoding()
 
             let pass = SceneMainPassEncoder(commandBuffer: command, target: target,
                 clearColor: background, clearEnabled: true)
@@ -110,8 +113,8 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
                         from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
                 }
                 result["pixels"] = pixels
-                result["depthBytes"] = depth.allocatedSize
-                result["depthExtent"] = [depth.width, depth.height]
+                result["depthBytes"] = depth?.allocatedSize ?? 0
+                result["depthExtent"] = depth.map { [$0.width, $0.height] } ?? []
                 result["depthOrigin"] = [footprint.origin.x, footprint.origin.y]
                 result["rect"] = prepared.map { draw -> [Int] in
                     guard let scissor = draw.scissor else { return [0, 0, width, height] }
@@ -152,6 +155,37 @@ final class SceneGraphRenderTargetResidencyPin { func release() {} }
                 volume: .init(density: 1, exponent: 0))], format: .rgba16Float, pipeline: hdr),
             "hdrHighExponent": render([point(position, radius: 1.75, intensity: 8,
                 volume: .init(density: 1, exponent: 10))], format: .rgba16Float, pipeline: hdr),
+        ]
+        let canvas = ScenePointVolumePipeline(device: device, library: library,
+            pixelFormat: .rgba16Float, usesSixPointQuadrature: true, usesDepth: false)!
+        let canvasCamera = ScenePointVolumePipeline.Camera(orthographicViewProjection:
+            SceneMatrix.ortho(left: -4, right: 4, bottom: -3, top: 3, near: 0.25, far: 20))
+        let canvasLight = point(SIMD3(1, 0, -5), radius: 1, intensity: 20,
+            volume: .init(density: 1, exponent: 0))
+        let canvasFull = render([canvasLight], format: .rgba16Float, pipeline: canvas,
+            wholeFrame: true, cameraOverride: canvasCamera)
+        let canvasClipped = render([canvasLight], format: .rgba16Float, pipeline: canvas,
+            clipsScreenCoverage: true, wholeFrame: true, cameraOverride: canvasCamera)
+        let farCutCamera = ScenePointVolumePipeline.Camera(orthographicViewProjection:
+            SceneMatrix.ortho(left: -4, right: 4, bottom: -3, top: 3, near: 0.25, far: 5))
+        let nearCutCamera = ScenePointVolumePipeline.Camera(orthographicViewProjection:
+            SceneMatrix.ortho(left: -4, right: 4, bottom: -3, top: 3, near: 5, far: 20))
+        let cuts = [farCutCamera, nearCutCamera].map { camera in
+            render([canvasLight], format: .rgba16Float, pipeline: canvas,
+                clipsScreenCoverage: true, cameraOverride: camera)["shoulder"]!
+        }
+        let clippedAway = point(SIMD3(1, 0, -25), radius: 1)
+        let outside = render([clippedAway], format: .rgba16Float, pipeline: canvas,
+            clipsScreenCoverage: true, cameraOverride: canvasCamera)
+        result["canvas"] = [
+            "sameRGBA": canvasFull["pixels"] as! Data == canvasClipped["pixels"] as! Data,
+            "depthBytes": canvasClipped["depthBytes"]!,
+            "rect": canvasClipped["rect"]!,
+            "lightCenter": canvasClipped["shoulder"]!,
+            "cuts": cuts,
+            "outsideEncoded": outside["encoded"]!,
+            "edge": canvasClipped["center"]!,
+            "background": canvasClipped["outside"]!,
         ]
         let fullAnalytic = point(SIMD3(0, 0, -0.5), radius: 2, volume: .init(density: 1, exponent: 0))
         let clippedNumeric = point(SIMD3(0, 0, -28), radius: 1.75)
