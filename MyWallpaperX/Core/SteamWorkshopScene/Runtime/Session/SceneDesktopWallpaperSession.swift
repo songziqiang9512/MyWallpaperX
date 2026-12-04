@@ -394,7 +394,7 @@ final class SceneDesktopWallpaperSession {
             throw SceneDesktopWallpaperHostLaunchError.noSurface
         }
         let descriptor = context.runtimeInput.renderDescriptor
-        supportsInPlaceStandardBloomChange = scenePostProcessing == .enabled && context.rasterSamples.requested == 1
+        supportsInPlaceStandardBloomChange = scenePostProcessing == .enabled
             && descriptor.camera.clearEnabled && !descriptor.hdrEnabled && !context.sceneScriptScalarProgram.hasBloomOwner
             && surfaces.values.allSatisfy { surface in
                 surface.metalView.requiresReadableDrawableWithoutBloomOrReflection

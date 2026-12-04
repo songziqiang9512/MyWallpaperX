@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "56f5b8c1cfcc370222b32ab25d19dcf539ab2fa3708aee1d5a57aa4ff7e119ca",
+        "sourceSHA256": "c3b650b0d30c9c91ce58df9853753f909f39b2ce51d3c8957b7300e508401eb9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
+        "scope": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+        "limitations": "Apple M4 单屏签名诊断实窗。紧预算邻接效果、重叠提交和混合屏继续按已有证据界定。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "efdbe91f1e6cf96947644b2c18a09bb13941232ad3b3546001a7143754a53406",
+        "sourceSHA256": "7ea1c0a5321d9ee272dae3cd3f0de68aadbb0c327f8e5eab7835ee477cab0020",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
+        "scope": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+        "limitations": "Apple M4 单屏签名诊断实窗。紧预算邻接效果、重叠提交和混合屏继续按已有证据界定。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7fec4de8c55bb13c5147299109c9eb0b77dcdecc0855839239468054887b95e8",
+        "sourceSHA256": "78af6c11b4d773ecc1ab05e72b4a546dcf6baed2b3b91646832427ae0cda50a1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
+        "scope": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+        "limitations": "Apple M4 单屏签名诊断实窗。紧预算邻接效果、重叠提交和混合屏继续按已有证据界定。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "854c52cee3f77a2e8aee6a8785635d8e0ee9657b552e8c2c1fd976c268cea92b",
+        "sourceSHA256": "d7b1855f19d4300468a2db3c3e6c0f58c4f32d05412385751e48993f29ee06d2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
+        "scope": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+        "limitations": "Apple M4 单屏签名诊断实窗。紧预算邻接效果、重叠提交和混合屏继续按已有证据界定。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ba3b626479c8a8bfbb46fcc86d5e5f4875552b59ce63680141171b57f536432b",
+        "sourceSHA256": "144f7f9eeffbfd22c75ae969e51ccc4cb434f657d7a88a852a0621c8c356a980",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
+        "scope": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+        "limitations": "Apple M4 单屏签名诊断实窗。紧预算邻接效果、重叠提交和混合屏继续按已有证据界定。"
       }
     },
     {

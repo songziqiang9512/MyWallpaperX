@@ -198,12 +198,11 @@ import Foundation
         preparedReflection.reflections = .enabled
         let capable = SceneRenderPreparation(quality: preparedReflection, supportsInPlaceReflectionChange: true)
         SceneDaemonProtocol.writeRenderPreparation(capable, to: &preparedPayload)
-        let ordinary = SceneRenderQuality(postProcessing: .enabled)
-        let warm = SceneRenderPreparation(quality: ordinary, supportsInPlaceReflectionChange: false,
-            supportsInPlaceStandardBloomChange: true)
+        let warm = SceneRenderPreparation(quality: .init(postProcessing: .enabled, antiAliasing: .msaa4),
+            supportsInPlaceReflectionChange: false, supportsInPlaceStandardBloomChange: true)
         var warmPayload = preparedPayload
         SceneDaemonProtocol.writeRenderPreparation(warm, to: &warmPayload)
-        let ordinaryOff = SceneRenderQuality(postProcessing: .disabled)
+        let ordinaryOff = SceneRenderQuality(postProcessing: .disabled, antiAliasing: .msaa4)
         let encodedPreparation = try JSONSerialization.data(withJSONObject: ["reflection": preparedPayload, "bloom": warmPayload])
         let wirePreparation = try JSONSerialization.jsonObject(with: encodedPreparation) as! [String: [String: Any]]
         let preparedQualityRoundTrips = SceneDaemonProtocol.renderPreparation(wirePreparation["reflection"]!) == capable
@@ -212,6 +211,7 @@ import Foundation
         var differentColdQuality = antiAliasQuality
         differentColdQuality.textures = .full
         let coldDifferencesStillRequirePreparation = !capable.satisfies(differentColdQuality)
+            && !warm.satisfies(.init(postProcessing: .disabled, antiAliasing: .msaa2))
         let deniedCapabilities: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
         let unqualifiedPreparationRemainsCold = deniedCapabilities.allSatisfy { value in
             var unsupported = preparedPayload
@@ -222,7 +222,7 @@ import Foundation
                   let bloom = SceneDaemonProtocol.renderPreparation(unsupportedBloom) else { return false }
             return !decoded.supportsInPlaceReflectionChange && decoded.satisfies(preparedReflection)
                 && !decoded.satisfies(antiAliasQuality)
-                && !bloom.supportsInPlaceStandardBloomChange && bloom.satisfies(ordinary) && !bloom.satisfies(ordinaryOff)
+                && !bloom.supportsInPlaceStandardBloomChange && bloom.satisfies(warm.quality) && !bloom.satisfies(ordinaryOff)
         }
         let allPreparedQualityFieldsRequired = allQualityKeys.allSatisfy { key in
             var incomplete = preparedPayload

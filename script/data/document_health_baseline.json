@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 42933
+      "bytes": 43069
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 50856
+      "bytes": 50970
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 323158
+      "bytes": 324291
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 318052
+      "bytes": 319317
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 92028
+      "bytes": 92116
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,47 +746,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b5ba4139968802df0bf5e1d1644bbba36f379b06bb03254f838eff0edbf5bd98",
-      "after": "1d85331277b58fcaa9033a0b9f71ba5ee00fa143f9264df1992267f54b0b1026",
+      "before": "1d85331277b58fcaa9033a0b9f71ba5ee00fa143f9264df1992267f54b0b1026",
+      "after": "07fb7ecc5312902524e1bc5c9197db1d71f1eb6baec801e83289eef9a90eb1be",
       "owner": "wallpaper-quality",
-      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
+      "reason": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "90e5093ccf0074429cc588291b5fe51beeb90549498d05aa65f895d217647787",
-      "after": "6ec6d8c011f21cbcd398e4b27c2cc8fcbe068590b4a37f83310011f3d53e526b",
+      "before": "6ec6d8c011f21cbcd398e4b27c2cc8fcbe068590b4a37f83310011f3d53e526b",
+      "after": "266afe1382cfed0219fec11399ed684c0d2dd801b3134cdd971965bd7e6e6fb1",
       "owner": "wallpaper-quality",
-      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
+      "reason": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2058cf129c6d24716a7c1f2d49f474b8e5a698fae07f7ff6ee6aabc106992308",
-      "after": "7c2b292812c35894794d5cb486701439862d0ede450d01aa35b97e1629ce0257",
+      "before": "7c2b292812c35894794d5cb486701439862d0ede450d01aa35b97e1629ce0257",
+      "after": "2763541be5878a3b5ed1f7b55a534babef7f7ccacda2bcd950e48ab2d7589054",
       "owner": "wallpaper-quality",
-      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
+      "reason": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "e5b1a2ef6cd286ef221dff08c70dd97732f818ac7a85b17d188261d0fdc80be3",
-      "after": "ab0445d8d361622289089353242ccab5bfe996507b8acc9ebf2fa87b496fe0e0",
+      "before": "ab0445d8d361622289089353242ccab5bfe996507b8acc9ebf2fa87b496fe0e0",
+      "after": "250ebca7959849f5ddec53aa5c016abcff4961a57d1beb6192836a8cddd8c944",
       "owner": "wallpaper-quality",
-      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
+      "reason": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "3d7aba98550ffb4729dfc6b59cbf3d1539879af8e9641c49ff4b17d95de2a2c4",
-      "after": "700cf6ab66b52ab2a8454583278b0f49458e4165de8a9afdaf7e7278959a1018",
+      "before": "700cf6ab66b52ab2a8454583278b0f49458e4165de8a9afdaf7e7278959a1018",
+      "after": "ba718ab8f73ad1296fd37aa864f84b7305d733f11710f686e2b732a1a870628f",
       "owner": "wallpaper-quality",
-      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
+      "reason": "对齐普通 Bloom 原位资格、根采样与两部原作 4× 的完成帧。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-msaa-in-place"
     },
     {
       "section": "bodies",
