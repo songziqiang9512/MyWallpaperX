@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "533ae458d37afe532ccbd84bb4ff710b3584584a0a57631c3ab298b9ad2ff4c5",
+        "sourceSHA256": "9b78b07d9bd7d2d5f9464f06641ca3d27d7c61344bb091af49c23241bdd50ff5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
-        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
+        "scope": "复核三引擎两组原作的原生切档、暂停导入和运行身份。",
+        "limitations": "M4 单内屏，第二部 Scene 短窗低于已接纳上限，需稳态归因。未取多屏、功耗或可见帧 PTS。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fd60c716f0082f203315813040a394cecaf48f3d2138519efcd2231d3bafc842",
+        "sourceSHA256": "93beb4adc9e1cfde8819cbcfdd7f2b96f9d1c5edc04293bd3f5c76d24c7e6312",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对组合原位设置的单次接纳、暂停提交、快照补呈与实际导入。",
-        "limitations": "M4 单内屏两部原作的泛光与反射组合。混合冷档沿原事务。"
+        "scope": "复核三引擎两组原作的原生切档、暂停导入和运行身份。",
+        "limitations": "M4 单内屏，第二部 Scene 短窗低于已接纳上限，需稳态归因。未取多屏、功耗或可见帧 PTS。"
       }
     },
     {

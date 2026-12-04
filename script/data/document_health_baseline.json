@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 304310
+      "bytes": 304323
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 303044
+      "bytes": 304412
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -772,30 +772,30 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "5f40b13e2226a46247585fb28ee53fbb28c476325cc39d49f9074808d74c184d",
-      "after": "02425acf7389f40476ff82add705bb7b4688210d4becc8dee0f5ee8b80f92fb2",
-      "owner": "wallpaper-quality",
-      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "89023588bd463921f3d88203a8471399f0bda59c0302121e37913096d7ae6335",
-      "after": "b208627ea3225ae41615a4e084b0827b752408f6c5d973970d6eb39278a2d1bd",
-      "owner": "wallpaper-quality",
-      "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "0e6ac6cd170f143228578f788d6065a81bdf8c57c0df64d6cdc5b197c51bccbe",
       "after": "4c88f31a1d91864cbafea45ada006e4a0851de59f2de136e4ad1a6ab96f4fbc1",
       "owner": "wallpaper-quality",
       "reason": "记录整组原位字段的冻结提交职责与真实导入帧证据。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-combined-hot-quality-frame"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "02425acf7389f40476ff82add705bb7b4688210d4becc8dee0f5ee8b80f92fb2",
+      "after": "b51d13f82b85265f06ecb17d66361767154a437dd85b8288af1ad0780bb6b7bb",
+      "owner": "wallpaper-quality",
+      "reason": "登记两组原作的正式链路测量及当前验收边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#quality-q4-original-handoff"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "b208627ea3225ae41615a4e084b0827b752408f6c5d973970d6eb39278a2d1bd",
+      "after": "f1e562af8b159dc4ca8a5b92e21696fd637a902af68e81d05171060883047741",
+      "owner": "wallpaper-quality",
+      "reason": "登记两组原作的正式链路测量及当前验收边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#quality-q4-original-handoff"
     }
   ]
 }

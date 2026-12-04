@@ -486,6 +486,8 @@ M4 内屏用同一团队签名的现役 Video helper 走真实可见接管。在
 <a id="validation"></a>
 ## 验证与度量
 
+<a id="quality-q4-original-handoff"></a> **三引擎真实作品的画质交接。** 用原签名的隔离偏好与便携导入入口，配两组不同作者贡献。Scene 3477054430／3746066933，Web 3829782620／1748506393，Video 2974010050／3821981384。Web 经已有文档属性与原作者绘制探针观察 15→60→15，暂停只保待投递值，恢复时用同一主文档、窗口和执行身份验证实际作者绘制收敛。Video 用库的原文件导入链，跨动画 FPS 或只改画质的设置与导入确认同一原文件、媒体时间持续推进、窗口与画面身份保持。源规格取实际媒体轨道，分别量 Scene 实际渲染及上限、Web 作者绘制、Video 活动请求的媒体时钟及窗口实图。渲染计数低于选档时另做无采集的逐屏实呈稳态验证。两次切换及清退继续使用原产品事务。只对已复现的消费差异修产品；证据未发现差异时保现役。
+
 ### 最近行为门与运行入口
 
 | 边界 | 现有门或入口与应补断言 |
@@ -496,9 +498,7 @@ M4 内屏用同一团队签名的现役 Video helper 走真实可见接管。在
 | Web | `test_web_system_media`、`test_web_compat_parity`、`test_web_playback_pause`，另走正式进程与导航 `web_runtime_switch_benchmark.py` 和 `web_wallpaper_benchmark.py`；包含首个/最终回调、WebContent 重建、忽略建议和作者实际降绘制 |
 | Video | `test_video_inspector_metadata`、`test_video_preparation_cancellation`、`test_playback_visibility`、`test_wallpaper_library_playback`、`test_pixabay_download_transfer`、`test_pixabay_downloaded_content`；沿现有进程隔离基准或正式库入口验证真实格式／PTS、端点收据、尾首音画时间、下一次切换、坏缓存回原片和真实释放。窗口 ready 与实际播放截图／时间采样分别记录。 [进程隔离基准](../../script/web/playback_process_isolation_benchmark.py) |
 
-用 `python3.12 -B script/run_scene_tests.py --module <module>` 选最近门，产品 Swift 变更再跑现有 Debug 构建。先用 `verify_scene_change.py` 预览按 owned path 的门，GPU/生命周期用独立 staged App、HOME、只读素材的隔离副本和新输出目录验证。通过 direct-host 可快速定位，产品声明经正常 App 入口。末次运行后关精确归属的进程，清本批衍生产物，证据只保必要日志与画面。 [仓库验证工作流](repository-workflow.md#并行与验证) · [Scene benchmark](../../script/scene/scene_wallpaper_benchmark.py) · [Scene 性能](../../script/scene/scene_wallpaper_performance.py) · [Web benchmark](../../script/web/web_wallpaper_benchmark.py) · [产物保留规则](../../.agents/skills/mywallpaperx-maintainer/references/artifact-governance.md)
-
-现有 Scene 基准 `--performance-fps` 和转发参数、direct-host／daemon-client 启动、Swift `reset(targetFPS:)` 与报告解析都只接收 30／60，呈现的尾部分位数为多流合计。Q3 先扩展这条同一入口读写合法 FPS，保 30／60 证据兼容。用已有呈现流标识关联实际 Surface／显示 ID，调度与实呈各按实际承诺节奏度量，逐屏输出计数、间隔、漏期和尾部。设备或屏幕代变后开启新测量窗。复用 Debug 观测，发布路径无需每帧收集画质报表。 [基准 CLI](../../script/scene/scene_wallpaper_benchmark.py) · [转发参数](../../script/scene/scene_wallpaper_property_updates.py) · [direct-host](../../MyWallpaperX/App/Debug/DebugScenePlaybackRunner+Performance.swift) · [daemon-client](../../MyWallpaperX/App/Debug/DebugSceneDaemonClientRunner+Startup.swift) · [Telemetry](../../MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneFramePerformanceTelemetry.swift) · [结果解析与稳态资格](../../script/scene/scene_wallpaper_performance.py)
+用 `python3.12 -B script/run_scene_tests.py --module <module>` 选最近门，产品 Swift 变更再跑现有 Debug 构建。先用 `verify_scene_change.py` 预览按 owned path 的门，GPU/生命周期用独立 staged App、HOME、只读素材的隔离副本和新输出目录验证。通过 direct-host 可快速定位，产品声明经正常 App 入口。Scene 基准的 `--performance-fps` 接受 10–120，实际呈现由每个 Surface 的计数及间隔独立说明。末次运行后关精确归属的进程，清本批衍生产物，证据只保必要日志与画面。 [仓库验证工作流](repository-workflow.md#并行与验证) · [Scene benchmark](../../script/scene/scene_wallpaper_benchmark.py) · [Scene 性能](../../script/scene/scene_wallpaper_performance.py) · [Web benchmark](../../script/web/web_wallpaper_benchmark.py) · [产物保留规则](../../.agents/skills/mywallpaperx-maintainer/references/artifact-governance.md)
 
 <a id="quality-release-gates"></a>
 ### 性能与画面门槛
