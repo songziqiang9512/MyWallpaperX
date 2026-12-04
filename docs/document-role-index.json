@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "39753c7e9b09b425fc5e5d9d6d34b1916b1b7e0b372fee45153ccfbd80c04876",
+        "sourceSHA256": "8bba5669c9af4968637b1cac9decc3f1f8feca03a4ead09a4093369999db9064",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
-        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
+        "scope": "核对多段局部颜色现役选级、动态别名保原及反射热切时的原资源边界。",
+        "limitations": "M4 小窗冷档。用户切档、扩大窗口时升档和持续成本另验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c78760d3dc1dfff97dff80eeef936b7cf600f42a24e3c543e5c7862a91905a96",
+        "sourceSHA256": "bef483b2d87be64c439826b170bdbaee9212854345ae3529e6f1feeabb8b46df",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
-        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
+        "scope": "核对多段局部颜色现役选级、动态别名保原及反射热切时的原资源边界。",
+        "limitations": "M4 小窗冷档。用户切档、扩大窗口时升档和持续成本另验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "81172e2d1b607b17bf729e5d5bd2d988e23e391a2b17bc6abfb4bb6f2646d15e",
+        "sourceSHA256": "eea59cdc60096c51a82a22fbf4f0b5a7e193d6ded8cb1095f466818adb1ed430",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
-        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
+        "scope": "核对多段局部颜色现役选级、动态别名保原及反射热切时的原资源边界。",
+        "limitations": "M4 小窗冷档。用户切档、扩大窗口时升档和持续成本另验。"
       }
     },
     {

@@ -76,7 +76,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
         app = Path(value).resolve(strict=True)
         cls.exe = app / "Contents/MacOS/MyWallpaperX" if app.suffix == ".app" else app
 
-    def run_sample(self, project, entries, *, mode="performance", resizes=None, reflections=None):
+    def run_sample(self, project, entries, *, mode="performance", resizes=None, reflections=None, window_scale=None):
         parent = os.environ.get("MWX_SCENE_INTEGRATION_EVIDENCE")
         if parent:
             Path(parent).mkdir(parents=True, exist_ok=True)
@@ -100,8 +100,9 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "10" if resizes else "7",
             "--mwx-debug-scene-after-snapshot-delay", "8" if resizes else "4",
             "-mwx.playback.quality", f"{{ {quality} }}"]
+        if resizes or window_scale is not None:
+            environment["MWX_SCENE_DEBUG_INITIAL_WINDOW_SCALE"] = str(window_scale or 0.20)
         if resizes:
-            environment["MWX_SCENE_DEBUG_INITIAL_WINDOW_SCALE"] = "0.20"
             command += ["--mwx-debug-scene-start-paused", "--mwx-debug-scene-resize-sequence", resizes]
         try:
             completed = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=50)
@@ -456,10 +457,10 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             self.assertEqual(pixels.getpixel((image.width // 2, image.height // 2)), (230, 25, 15))
             self.assertEqual(pixels.getpixel((image.width // 20, image.height // 2)), (15, 50, 225))
 
-    def test_performance_reduces_only_the_prepared_local_additive_color(self):
-        project = {"title": "Owned additive texture quality", "type": "scene", "file": "scene.json"}
+    def test_local_color_quality_keeps_unrelated_computed_model_creation(self):
+        project = {"title": "Local color and computed model quality", "type": "scene", "file": "scene.json"}
         entries = {}
-        sizes = ((4096, 1152), (2048, 576), (1024, 288))
+        sizes = ((4096, 1152), (2048, 576))
         foreground = image_model(entries, "author-color", (85, 15, 30), sizes=sizes)
         background = image_model(entries, "background", (30, 65, 85), sizes=((64, 64),))
         effect_path = "effects/local_color/effect.json"
@@ -480,8 +481,20 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
 """,
         })
         effect = [{"id": 31, "file": effect_path, "visible": True}]
+        constructor = """
+            let created = false;
+            export function update(value) {
+                if (!created) {
+                    created = true;
+                    const path = 'models/' + ['back', 'ground'].join('') + '.json';
+                    thisScene.createLayer({image: path, origin: '350 576 0'});
+                }
+                return value;
+            }
+        """
         layers = [
-            {"id": 10, "image": background, "origin": "2048 576 0", "size": "4096 1152"},
+            {"id": 10, "image": background, "size": "4096 1152",
+             "origin": {"value": "2048 576 0", "script": constructor}},
             {"id": 11, "image": foreground, "origin": "2048 576 0", "size": "512 256",
                 "colorBlendMode": 31, "effects": effect},
         ]
@@ -491,21 +504,27 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
             {"id": 13, "image": foreground, "origin": "1450 576 0", "size": "512 256",
                 "colorBlendMode": 8, "effects": effect},
         ]
-        for mode, expected in (("performance", sizes[1]), ("auto", sizes[0])):
-            with self.subTest(mode=mode):
+        for mode, blend, expected in (("performance", 31, sizes[1]), ("auto", 31, sizes[0]), ("auto", 0, sizes[1])):
+            with self.subTest(mode=mode, blend=blend):
+                layers[1]["colorBlendMode"] = blend
                 entries["scene.json"] = json.dumps({"version": 3,
                     "general": {"orthogonalprojection": {"width": 4096, "height": 1152}, "parallax": False},
                     "objects": layers + (controls if mode == "performance" else []),
                 }).encode()
-                rows, image_path, _ = self.run_sample(project, entries, mode=mode)
+                rows, image_path, _ = self.run_sample(
+                    project, entries, mode=mode, window_scale=0.25 if blend == 0 else None)
                 captures = [r for r in rows if r["kind"] == "sourceCapture" and r["outcome"] == "encoded"]
                 sources = {(r["source"]["width"], r["source"]["height"]) for r in captures if r.get("layerID") == 11}
                 self.assertEqual(sources, {expected})
                 self.assertEqual({(r["target"]["width"], r["target"]["height"])
                     for r in captures if r.get("layerID") == 11}, {(512, 256)})
                 phase = {(r["kind"], r["outcome"]) for r in rows if r.get("layerID") == 11}
-                self.assertIn(("color-blend-background", "draw-encoded"), phase)
+                self.assertEqual(("color-blend-background", "draw-encoded") in phase, blend == 31)
                 self.assertIn(("tail-consume", "terminal-consumed"), phase)
+                aliases = {r["source"]["textureToken"] for r in rows if r.get("layerID", 0) < 0
+                    and r["kind"] == "source-selection" and r.get("source", {}).get("logical") == background}
+                self.assertTrue(any(r["kind"] == "ordinary" and r["outcome"] == "draw-encoded"
+                    and r.get("layerID", 0) < 0 and r["source"]["textureToken"] in aliases for r in rows))
                 if mode == "performance":
                     self.assertEqual({(r["source"]["width"], r["source"]["height"])
                         for r in captures if r.get("layerID") == 13}, {sizes[0]})
@@ -514,7 +533,8 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                         for r in rows))
                 with Image.open(image_path) as image:
                     rgb = image.convert("RGB")
-                    self.assertEqual(rgb.getpixel((image.width // 2, image.height // 2)), (115, 80, 115))
+                    self.assertEqual(rgb.getpixel((image.width // 2, image.height // 2)),
+                                     (115, 80, 115) if blend == 31 else (85, 15, 30))
 
     def test_material_definition_keeps_named_source_at_full_resolution(self):
         project, entries = named_vector_entries("both", forward_nested=True)
