@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 292153
+      "bytes": 293162
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "49cfd42619832160f2b29ccbefbc208f5c086a294272e6fbd160b3d99f3d2a88",
-      "after": "c10022bb52a50d048f5815ee484a3f5c1fe682682c6e881b743ba6de84be778a",
+      "before": "c10022bb52a50d048f5815ee484a3f5c1fe682682c6e881b743ba6de84be778a",
+      "after": "85a8e282cc6b8cddcf32e7b5c59fc0efe631733a1f3f0fae2e8cdea40e8a7f27",
       "owner": "wallpaper-quality",
-      "reason": "登记两部签名原作的实际接收、终图、呈现和渲染目标池。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+      "reason": "保留两项新试验的实际成本及退出条件，避免重复试验。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-volume-unclipped-chord-trial"
     },
     {
       "section": "bodies",
