@@ -463,7 +463,8 @@ nonisolated struct SceneRenderDescriptorBuilder {
             var colorMipSource: SceneRenderDescriptor.ColorMipSource?
             if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment,
                state.alphaWriting == .unspecified || state.alphaWriting == .default {
-                if singleImageInput, pass.combos.allSatisfy({ $0.key == "VERSION" || $0.value == 0 }) {
+                let versionKey = SceneBuiltinShaderIdentity.imageVersionComboKey(in: pass.combos)
+                if singleImageInput, pass.combos.allSatisfy({ $0.key == versionKey || $0.value == 0 }) {
                     if hasNoUserInput { colorMipSource = .ordinary }
                     else if pass.userTextureInputs.first.flatMap({ $0 })?.kind == .property {
                         colorMipSource = .userPropertyFallback

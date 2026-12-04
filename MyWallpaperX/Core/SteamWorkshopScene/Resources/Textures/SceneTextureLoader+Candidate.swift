@@ -535,7 +535,7 @@ nonisolated extension SceneTextureLoader {
         if let index = resource.indexedColor?.index {
             return selectOrdinaryMip(dimensions: index.mips.map { ($0.width, $0.height) },
                 mappedWidth: index.imageWidth, mappedHeight: index.imageHeight,
-                usesNativeBC: index.format != 0, selection: selection)
+                usesNativeBC: index.format != 0, usesRawRGBA: index.format == 0, selection: selection)
         }
         guard let container = resource.container, container.conditionalVariants.isEmpty,
               !container.isVolume, let base = container.mips.first, container.mips.count > 1
@@ -551,23 +551,23 @@ nonisolated extension SceneTextureLoader {
         else { return (0, .preservedPixels, nil) }
         return selectOrdinaryMip(dimensions: container.mips.map { ($0.width, $0.height) },
             mappedWidth: container.imageWidth, mappedHeight: container.imageHeight,
-            usesNativeBC: usesNativeBC, selection: selection)
+            usesNativeBC: usesNativeBC, usesRawRGBA: usesRawRGBA, selection: selection)
     }
 
     private func selectOrdinaryMip(
         dimensions: [(width: Int, height: Int)], mappedWidth: Int, mappedHeight: Int,
-        usesNativeBC: Bool, selection: SceneOrdinaryImageMipSelection
+        usesNativeBC: Bool, usesRawRGBA: Bool, selection: SceneOrdinaryImageMipSelection
     ) -> OrdinaryUploadMip {
         let base = dimensions[0]
         var mappedMipSize: CGSize?
         if base.width != mappedWidth || base.height != mappedHeight {
             if case .modelAlbedo = selection { return (0, .preservedPixels, nil) }
-            let firstTail = dimensions[1]
-            guard usesNativeBC,
-                  mappedWidth > 0, mappedWidth <= base.width, mappedHeight > 0, mappedHeight <= base.height,
-                  base.width == firstTail.width * 2, base.height == firstTail.height * 2
+            let projectsRawPadding = if case .minimumExtent = selection { usesRawRGBA } else { false }
+            guard usesNativeBC || projectsRawPadding,
+                  let mappedTail = SceneTexContainer.halvedMappedSize(
+                      CGSize(width: CGFloat(mappedWidth), height: CGFloat(mappedHeight)),
+                      physical: base, next: dimensions[1])
             else { return (0, .preservedPixels, nil) }
-            let mappedTail = CGSize(width: CGFloat(mappedWidth) / 2, height: CGFloat(mappedHeight) / 2)
             mappedMipSize = mappedTail
             if case let .minimumExtent(minimum) = selection,
                mappedTail.width < CGFloat(minimum.x) || mappedTail.height < CGFloat(minimum.y) {
@@ -579,9 +579,8 @@ nonisolated extension SceneTextureLoader {
         if index > 0 {
             if let mappedMipSize {
                 if index >= 2, case let .minimumExtent(minimum) = selection {
-                    let first = dimensions[1], second = dimensions[2]
-                    let mappedSecond = CGSize(width: mappedMipSize.width / 2, height: mappedMipSize.height / 2)
-                    if first.width == second.width * 2, first.height == second.height * 2,
+                    if let mappedSecond = SceneTexContainer.halvedMappedSize(
+                        mappedMipSize, physical: dimensions[1], next: dimensions[2]),
                        mappedSecond.width >= CGFloat(minimum.x), mappedSecond.height >= CGFloat(minimum.y) {
                         return (2, .authoredMip, mappedSecond)
                     }

@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ebfcf0d1d87fdfb6715f4309a4ce25b7c72ae0fe4c3bb90d2df8ced035d4f792",
+        "sourceSHA256": "f7504b25043b4c1d4d4bff5b5f1550da2a5acc546d637ca8c00d69dd143e95bc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三引擎画质合同及 Web 接管中的作者属性路由。",
-        "limitations": "导航审计覆盖合同和源码入口，画布与经过接管的采样范围见工作卡。"
+        "scope": "核对三引擎画质合同、Scene 带边距原始色图的 Auto 选级及消费者导航。",
+        "limitations": "导航审计覆盖合同与源码入口，实际双轴映射、纹理分配与终图对照见工作卡。"
       }
     },
     {

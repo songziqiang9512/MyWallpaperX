@@ -98,6 +98,15 @@ nonisolated struct SceneTexContainer {
         }
     }
 
+    static func halvedMappedSize(
+        _ mapped: CGSize, physical: (width: Int, height: Int), next: (width: Int, height: Int)
+    ) -> CGSize? {
+        guard mapped.width > 0, mapped.height > 0,
+              mapped.width <= CGFloat(physical.width), mapped.height <= CGFloat(physical.height),
+              physical.width == next.width * 2, physical.height == next.height * 2 else { return nil }
+        return CGSize(width: mapped.width / 2, height: mapped.height / 2)
+    }
+
     struct SpriteFrame {
         let imageIndex: Int
         let duration: Float
@@ -207,15 +216,29 @@ nonisolated struct SceneTexContainerReader {
             case maximumLongEdge(Int)
             case projection(minimumExtent: SIMD2<Int>?)
 
-            func maySkipBase(width: Int, height: Int) -> Bool {
+            func maySkipBase(width: Int, height: Int, imageWidth: Int, imageHeight: Int) -> Bool {
                 switch self {
-                case let .maximumLongEdge(limit): max(width, height) > limit
+                case let .maximumLongEdge(limit):
+                    imageWidth == width && imageHeight == height && max(width, height) > limit
                 case .projection:
-                    selectsTail(width: max(1, width / 2), height: max(1, height / 2))
+                    selectsTail(width: max(1, imageWidth / 2), height: max(1, imageHeight / 2))
                 }
             }
 
-            func selectsTail(width: Int, height: Int) -> Bool {
+            func hasUsableTail(_ records: [MipRecord], imageWidth: Int, imageHeight: Int) -> Bool {
+                let base = records[0]
+                if base.width == imageWidth, base.height == imageHeight {
+                    return records.dropFirst().contains { selectsTail(width: $0.width, height: $0.height) }
+                }
+                let tail = records[1]
+                guard let mapped = SceneTexContainer.halvedMappedSize(
+                    CGSize(width: CGFloat(imageWidth), height: CGFloat(imageHeight)),
+                    physical: (base.width, base.height), next: (tail.width, tail.height)
+                ) else { return false }
+                return selectsTail(width: Int(mapped.width), height: Int(mapped.height))
+            }
+
+            private func selectsTail(width: Int, height: Int) -> Bool {
                 switch self {
                 case let .maximumLongEdge(limit): max(width, height) <= limit
                 case let .projection(minimum):
@@ -417,8 +440,7 @@ nonisolated struct SceneTexContainerReader {
         var conditionalVariants: [SceneTexContainer.ConditionalVariant] = []
         let canIndexColor = colorMipPreparation.permitsIndex(format: format)
             && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
-        let rawMip = format == 0 && freeImageFormat == -1 && imageWidth == textureWidth
-            && imageHeight == textureHeight ? colorMipPreparation.rawRGBA : nil
+        let rawMip = format == 0 && freeImageFormat == -1 ? colorMipPreparation.rawRGBA : nil
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -447,7 +469,8 @@ nonisolated struct SceneTexContainerReader {
                 let first = try nextRecord()
                 if canIndexColor, mipCount > 1, first.isLZ4,
                    format != 0 || rawMip.map({ policy in
-                       policy.maySkipBase(width: first.width, height: first.height)
+                       policy.maySkipBase(width: first.width, height: first.height,
+                                          imageWidth: imageWidth, imageHeight: imageHeight)
                            && first.width == textureWidth && first.height == textureHeight
                            && first.outputByteCount == SceneTexContainer.byteCount2D(
                                width: first.width, height: first.height, bytesPerElement: 4)
@@ -461,7 +484,7 @@ nonisolated struct SceneTexContainerReader {
                     records.append(first)
                     for _ in 1..<mipCount { records.append(try nextRecord()) }
                     if format != 0 || rawMip.map({ policy in
-                        records.dropFirst().contains { policy.selectsTail(width: $0.width, height: $0.height) }
+                        policy.hasUsableTail(records, imageWidth: imageWidth, imageHeight: imageHeight)
                             && SceneTexContainer.valid2DMipDimensions(records.map { ($0.width, $0.height) })
                             && records.allSatisfy { $0.outputByteCount == SceneTexContainer.byteCount2D(
                                 width: $0.width, height: $0.height, bytesPerElement: 4) }

@@ -590,6 +590,14 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         child = image_model(entries, "separate-child", (18, 229, 39), sizes=sizes)
         shared = image_model(entries, "shared-two-draw-source", (24, 40, 227), sizes=sizes)
         captured = image_model(entries, "captured-child", (185, 40, 120), sizes=sizes)
+        ambiguous = image_model(entries, "mixed-version-spellings", (65, 46, 190), sizes=sizes)
+        for name, combos in (("painted-root", {"version": 2}),
+                             ("shared-two-draw-source", {"VERSION": 2}),
+                             ("mixed-version-spellings", {"version": 2, "VERSION": 2})):
+            path = f"materials/{name}.json"
+            definition = json.loads(entries[path])
+            definition["passes"][0]["combos"] = combos
+            entries[path] = json.dumps(definition).encode()
         entries["models/util/composelayer.json"] = json.dumps({"width": 24, "height": 24}).encode()
         scene = {"version": 3, "general": {"orthogonalprojection": {"width": 256, "height": 256}},
                  "objects": [
@@ -600,6 +608,7 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                      {"id": 30, "image": "models/util/composelayer.json", "copybackground": False,
                       "origin": "64 64 0", "size": "24 24"},
                      {"id": 31, "parent": 30, "image": captured, "origin": "0 0 0", "size": "12 12"},
+                     {"id": 40, "image": ambiguous, "origin": "105 208 0", "size": "21 6"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
         for mode, expected in (
@@ -610,8 +619,8 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"] for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                         and row.get("layerID") in (10, 11, 20, 21)}
-                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, expected)
+                         and row.get("layerID") in (10, 11, 20, 21, 40)}
+                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, {**expected, 40: 2560})
                 self.assertEqual(draws[20]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(any(row.get("layerID") == 31 and row["kind"] == "ordinary"
                                     and row["outcome"] == "draw-encoded" and row.get("source")

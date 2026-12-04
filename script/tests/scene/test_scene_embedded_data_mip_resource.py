@@ -87,7 +87,7 @@ private enum EmbeddedDataMipHarness {
 
     static func mipTail(
         root: URL, device: MTLDevice, queue: MTLCommandQueue,
-        raw: [[UInt8]], small: [[UInt8]]
+        raw: [[UInt8]], padded: [[UInt8]], small: [[UInt8]]
     ) throws -> [String: Any] {
         func candidate(
             _ loader: SceneTextureLoader, _ prepared: SceneTextureLoader.PreparedTexSource,
@@ -159,6 +159,28 @@ private enum EmbeddedDataMipHarness {
             "cacheReusesTail": try candidate(rawLoader, rawSource, .minimumExtent(SIMD2(2048, 2))).texture === rawTail.texture,
             "paddedBase": rawPadded.authoredBaseMip, "singleBase": rawSingle.authoredBaseMip,
             "invalidPrefixRejected": invalidPrefixRejected
+        ]
+        let paddedSource = try rawLoader.prepareTexSource(from: root.appendingPathComponent("projected-raw.tex"))!
+        let paddedFull = try candidate(rawLoader, paddedSource, nil)
+        let half = try candidate(rawLoader, paddedSource, .minimumExtent(SIMD2(500, 6)))
+        let quarter = try candidate(rawLoader, paddedSource, .minimumExtent(SIMD2(250, 3)))
+        let wider = try candidate(rawLoader, paddedSource, .minimumExtent(SIMD2(501, 6)))
+        let taller = try candidate(rawLoader, paddedSource, .minimumExtent(SIMD2(500, 7)))
+        let data = try candidate(rawLoader, paddedSource, .minimumExtent(SIMD2(500, 6)), purpose: .mask)
+        let renamedPaddedSource = try rawLoader.prepareTexSource(from: root.appendingPathComponent("renamed-projected-raw.tex"))!
+        let shorterRatioSource = try rawLoader.prepareTexSource(from: root.appendingPathComponent("non-halving-raw.tex"))!
+        let renamedHalf = try candidate(rawLoader, renamedPaddedSource, .minimumExtent(SIMD2(500, 6)))
+        let shorterRatio = try candidate(rawLoader, shorterRatioSource, .minimumExtent(SIMD2(500, 6)))
+        observations["paddedRaw"] = [
+            "half": observe(half, purpose: .straightAlbedo, queue: queue, expected: Array(padded.dropFirst())),
+            "quarter": observe(quarter, purpose: .straightAlbedo, queue: queue, expected: Array(padded.suffix(1))),
+            "renamedHalf": observe(renamedHalf, purpose: .straightAlbedo, queue: queue, expected: Array(padded.dropFirst())),
+            "mappingMatches": half.mappedSize == CGSize(width: 500.5, height: 6.5)
+                && quarter.mappedSize == CGSize(width: 250.25, height: 3.25)
+                && half.uvTransform == paddedFull.uvTransform && quarter.uvTransform == paddedFull.uvTransform
+                && renamedHalf.uvTransform == half.uvTransform,
+            "smallerAllocation": half.texture.allocatedSize < paddedFull.texture.allocatedSize,
+            "negativeBases": [wider, taller, data, shorterRatio].map(\.authoredBaseMip),
         ]
         let validURL = root.appendingPathComponent("authored-data-mips.tex")
         let validTEX = try SceneTexContainerReader().read(data: Data(contentsOf: validURL))
@@ -471,6 +493,7 @@ private enum EmbeddedDataMipHarness {
             "rejected": rejected, "singleSmall": small,
             "mipTail": try mipTail(root: root, device: device, queue: queue,
                 raw: raw.map { $0.map { UInt8($0.intValue) } },
+                padded: (manifest["paddedRaw"] as! [[NSNumber]]).map { $0.map { UInt8($0.intValue) } },
                 small: (manifest["small"] as! [[NSNumber]]).map { $0.map { UInt8($0.intValue) } }),
             "packedLayouts": packedLayouts(device: device, queue: queue),
             "encodedChannels": encodedChannels,
@@ -547,17 +570,24 @@ def prepare_inputs(root: Path) -> None:
         corrupt[level] = (width, height, _png(width, height, raw[level], invalid_filter=True))
         (root / f"corrupt-codec-{level}.tex").write_bytes(_tex(corrupt))
     (root / "authored-data-mips.tex").write_bytes(authored)
-    def raw_tex(payloads, mapped):
-        return (b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 0, 2, *sizes[0], *mapped, 0)
+    def raw_tex(payloads, mapped, extents=sizes):
+        return (b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 0, 2, *extents[0], *mapped, 0)
                 + b"TEXB0004\0" + struct.pack("<4I", 1, 0xffffffff, 0, len(payloads))
                 + b"".join(struct.pack("<5I", width, height, 0, 0, len(payload)) + payload
-                           for (width, height), payload in zip(sizes, payloads)))
+                           for (width, height), payload in zip(extents, payloads)))
     raw_authored = raw_tex(raw, sizes[0])
     for name in ("authored-raw-rgba.tex", "renamed-raw-rgba.tex"):
         (root / name).write_bytes(raw_authored)
     (root / "padded-raw-rgba.tex").write_bytes(raw_tex(raw, (4096, 4)))
     (root / "single-raw-rgba.tex").write_bytes(raw_tex(raw[:1], sizes[0]))
     (root / "malformed-raw-rgba.tex").write_bytes(raw_tex([raw[0][:-1], *raw[1:]], sizes[0]))
+    padded_extents = [(1024, 16), (512, 8), (256, 4)]
+    padded_raw = [_pixels(w, h, i) for i, (w, h) in enumerate(padded_extents)]
+    for name in ("projected-raw.tex", "renamed-projected-raw.tex"):
+        (root / name).write_bytes(raw_tex(padded_raw, (1001, 13), padded_extents))
+    uneven_extents = [(1025, 16), *padded_extents[1:]]
+    (root / "non-halving-raw.tex").write_bytes(
+        raw_tex([_pixels(1025, 16, 0), *padded_raw[1:]], (1001, 13), uneven_extents))
 
     (root / "renamed-signal.tex").write_bytes(authored)
     (root / "padded-authored.tex").write_bytes(_tex(mips, mapped=(4096, 4), physical=(4097, 4)))
@@ -575,6 +605,7 @@ def prepare_inputs(root: Path) -> None:
     (root / "encoded-gray-alpha.png").write_bytes(_png(1, 1, bytes([85, 0]), color_type=4))
     (root / "inputs.json").write_text(json.dumps({
         "raw": [list(data) for data in raw],
+        "paddedRaw": [list(data) for data in padded_raw],
         "associated": [list(_pixels(width, height, level, associated=True))
                        for level, (width, height) in enumerate(sizes)],
         "small": [list(small)],
@@ -683,6 +714,20 @@ class SceneEmbeddedDataMipResourceTests(unittest.TestCase):
         for key in ("smallerAllocation", "cacheReusesTail", "invalidPrefixRejected"):
             self.assertTrue(facts[key], facts)
         self.assertEqual((facts["paddedBase"], facts["singleBase"]), (0, 0), facts)
+
+    def test_auto_padded_raw_keeps_fractional_uv_and_uploads_actual_author_levels(self) -> None:
+        facts = self.result["mipTail"]["paddedRaw"]
+        for role, base, size in (("half", 1, [512, 8]), ("quarter", 2, [256, 4]),
+                                 ("renamedHalf", 1, [512, 8])):
+            with self.subTest(role=role):
+                entry = facts[role]
+                self.assertEqual(entry["authoredBaseMip"], base, entry)
+                self.assertEqual(entry["physical"], size, entry)
+                self.assertEqual(entry["originalMapped"], [1001, 13], entry)
+                self.assertEqual(entry["levelPixelsMatch"], [True] * (3 - base), entry)
+                self.assertTrue(entry["gpuCompleted"], entry)
+        self.assertTrue(facts["mappingMatches"] and facts["smallerAllocation"], facts)
+        self.assertEqual(facts["negativeBases"], [0, 0, 0, 0], facts)
 
     def test_incremental_decode_cache_charges_only_the_new_prefix(self) -> None:
         for admitted, facts in self.result["mipTail"]["cacheAdmissions"].items():
