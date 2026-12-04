@@ -46,7 +46,6 @@
 
 | 样本 | 剩余瓶颈 |
 |---|---|
-| 3786330502 | M4 签名原包冷启和复用局部缓存均触发准备阶段切换超时。206 项材质编译 12190→22 ms。副本只把四份定义的 `starttime` 置零，涉六个默认隐藏实例，同签名和缓存下 21.38 s 首呈回执。原包线程采样命中位置振荡和湍流。两轮生产偏好指纹变化，合并起止相同，限定位。无淡入淡出时省寿命求值，两原作快照摘要一致，重根快 94 ms，未越同臂跨度 233 ms，撤回。保作者时长，续量湍流和材质分析。独立 3601964477 冷启 15.67 s 首呈。收据归 `.artifacts/scene-evidence/runs/` 下 `scene-first-frame-preparation-20261204`、`scene-particle-prewarm-causality-20261204` 和 `scene-particle-oscillation-no-blend-20261204`。 |
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
