@@ -602,6 +602,7 @@ nonisolated enum SceneDaemonProtocol {
         writeRenderQuality(preparation.quality, to: &payload)
         payload["supportsInPlaceReflectionChange"] = preparation.supportsInPlaceReflectionChange
         payload["supportsInPlaceStandardBloomChange"] = preparation.supportsInPlaceStandardBloomChange
+        payload["supportsInPlaceStandardVolumeChange"] = preparation.supportsInPlaceStandardVolumeChange
     }
 
     static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
@@ -609,7 +610,8 @@ nonisolated enum SceneDaemonProtocol {
               let quality = renderQuality(payload) else { return nil }
         return .init(quality: quality,
             supportsInPlaceReflectionChange: boolean(payload["supportsInPlaceReflectionChange"]) == true,
-            supportsInPlaceStandardBloomChange: boolean(payload["supportsInPlaceStandardBloomChange"]) == true)
+            supportsInPlaceStandardBloomChange: boolean(payload["supportsInPlaceStandardBloomChange"]) == true,
+            supportsInPlaceStandardVolumeChange: boolean(payload["supportsInPlaceStandardVolumeChange"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

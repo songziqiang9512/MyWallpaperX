@@ -1,3 +1,7 @@
+enum SceneDesktopWallpaperHost { static let usesDebugEvidenceWindow = false }
+enum SceneFramePerformanceTelemetry { static let debugEvidence: Int? = nil }
+enum SceneGraphExecutionResetReason { case testTeardown }
+
 struct SceneBloomConfiguration {
     static let disabled = Self()
     var suppressedByQuality: Bool?
@@ -70,6 +74,45 @@ extension Harness {
                      "pausing before the next playing tick must display the already frozen frame with Bloom disabled")
         complete(view, 1, true)
         precondition(bloom.standardTargets == nil && surface.didSubmitSimulationFrame)
+        frozen(owner, paused)
+        stopped(owner)
+    }
+
+    static func standardVolumeOutputChanges() {
+        let owner = SceneDesktopWallpaperSession()
+        let surface = owner.attach(), view = surface.metalView
+        let high = SceneVolumeUse.rendered(.init(point: .fourPoint, spot: true))
+        let shadow = SceneShadowUse.active([.init(family: .point, face: 0, limit: .receiverExtent)])
+        owner.supportsInPlaceStandardVolumeChange = true
+        owner.onDisplayQualityChanged = {}
+        view.renderQuality = (1, shadow)
+        view.renderVolumeUse = high
+        var simulatedFrames = 0
+        owner.activeSimulationProbe = { [unowned owner] in
+            simulatedFrames += 1
+            return owner.renderSurfaces()
+        }
+        owner.startFrameDriver()
+        complete(view, 0, true)
+        precondition(surface.qualityStatus.completed?.volume == high && surface.qualityStatus.completed?.shadow == shadow)
+        let playingTimer = owner.frameTimer
+
+        view.renderVolumeUse = .disabled
+        owner.applySceneVolumeLighting(.disabled)
+        precondition(view.draws == 1 && owner.frameTimer === playingTimer)
+        owner.setPlaybackPaused(true)
+        let paused = owner.sceneClock.snapshot()
+        precondition(simulatedFrames == 1 && view.volumeLightingInputs == [true, false])
+        precondition(surface.qualityStatus.completed?.volume == high, "quality tracks the last completed frame")
+        complete(view, 1, true)
+        precondition(surface.qualityStatus.completed?.volume == .disabled
+            && surface.qualityStatus.completed?.shadow == shadow)
+
+        view.renderVolumeUse = high
+        owner.applySceneVolumeLighting(.enabled)
+        complete(view, 2, true)
+        precondition(view.volumeLightingInputs == [true, false, true] && simulatedFrames == 1)
+        precondition(surface.qualityStatus.completed?.volume == high && surface.qualityStatus.completed?.shadow == shadow)
         frozen(owner, paused)
         stopped(owner)
     }

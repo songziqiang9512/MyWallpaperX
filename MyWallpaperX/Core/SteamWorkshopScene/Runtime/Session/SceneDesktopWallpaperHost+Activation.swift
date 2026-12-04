@@ -37,7 +37,7 @@ extension SceneDesktopWallpaperHost {
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
             shadowsDisabled: sceneRenderQuality.shadows == .disabled,
-            allowsProjectedSpotVolume: sceneRenderQuality.volumeLighting.isEnabled,
+            preparedVolumeLighting: sceneRenderQuality.volumeLighting,
             allowsSceneReflection: allowsSceneReflection,
             supportsInPlaceReflectionChange: supportsInPlaceReflectionChange)
         session.launchRequestID = firstPresentation.requestID
@@ -104,7 +104,8 @@ extension SceneDesktopWallpaperHost {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
                 handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
                     supportsInPlaceReflectionChange: supportsInPlaceReflectionChange,
-                    supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange))
+                    supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange,
+                    supportsInPlaceStandardVolumeChange: session.supportsInPlaceStandardVolumeChange))
             } else { promote() }
         }
         do {
@@ -116,6 +117,7 @@ extension SceneDesktopWallpaperHost {
         }
         pendingScreens = Set(session.surfaces.keys)
         session.applyScenePostProcessing(self.sceneRenderQuality.postProcessing)
+        session.applySceneVolumeLighting(self.sceneRenderQuality.volumeLighting)
         let deadline = DispatchWorkItem { [weak self, weak session] in
             guard let self, let session, self.candidateSession === session else { return }
             self.finishCandidate(.failure(SceneDesktopWallpaperHostLaunchError.firstFrameTimeout))

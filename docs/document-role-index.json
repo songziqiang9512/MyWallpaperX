@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "64d04f502f7e101add69f9a76e05da5eedafed25d96163430fa42ac682fb8497",
+        "sourceSHA256": "13e06dba3857db75f97ea38a5e3490372dcf1498f6258d355fd98fa00cc5ca2a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通泛光原位准备、暂停交接、完成帧与实际中间纹理退役。",
-        "limitations": "两部独立原作的 M4 单内屏普通 SDR，物理多屏与长期能耗另验。"
+        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
+        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cb25954369f627559465a5c13764ae4ff39cf867bd24159051144b74b71704cd",
+        "sourceSHA256": "1afa3018c185afc6a7f187cf8233340ebb4f20882e242b180fda3b2126d60d08",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通泛光原位准备、暂停交接、完成帧与实际中间纹理退役。",
-        "limitations": "两部独立原作的 M4 单内屏普通 SDR，物理多屏与长期能耗另验。"
+        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
+        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ed80ad7fd5d688349131dd50b9418b34d8b0f9d1bc35fec1ae7268a5fb34a071",
+        "sourceSHA256": "d24ec8f447bdc76e1898a83636c7824a45d635fccc1b291e2de522b3b9687b18",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通泛光原位准备、暂停交接、完成帧与实际中间纹理退役。",
-        "limitations": "两部独立原作的 M4 单内屏普通 SDR，物理多屏与长期能耗另验。"
+        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
+        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6caf389aa64244e5458069e02edbde07bc08decf8939aa8271b825512c0fc074",
+        "sourceSHA256": "450dfaf10b3b40cfa44a91126c4fa4a20858a7312b58650b041f74e0819366e7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通泛光原位准备、暂停交接、完成帧与实际中间纹理退役。",
-        "limitations": "两部独立原作的 M4 单内屏普通 SDR，物理多屏与长期能耗另验。"
+        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
+        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e66563c08c2c8d7e9671395f3ac23e1357da9dbb94b8bd564515065e9809e720",
+        "sourceSHA256": "012683793caf7265b21037515c3fe034c020b36af23abfc6c581ec89f13e88ab",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通泛光原位准备、暂停交接、完成帧与实际中间纹理退役。",
-        "limitations": "两部独立原作的 M4 单内屏普通 SDR，物理多屏与长期能耗另验。"
+        "scope": "核对已准备正交四点体积的原位资格、实际灯数据、逐屏回执与交互结果。",
+        "limitations": "M4 单内屏两部原件。混合热档、物理多屏和持续功耗另验。"
       }
     },
     {

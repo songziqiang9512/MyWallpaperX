@@ -56,13 +56,20 @@ extension AppKitSettingsContainerView {
         let previousShadow = prepared.map { $0.shadows != requested.shadows } == true && displays.contains { $0.shadow != nil }
         refreshSceneEffectReadout(sceneShadowUseLabel, details: shadowDetails, names: names,
                                   waiting: waiting, previous: previousShadow, hidden: hidden)
-        let volumeDetails = displays.map { display in
-            display.volume.map { volumeUseDescription($0, prepared: prepared?.volumeLighting) } ?? waiting
+        let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false
+        let requestsDisabledVolume = requested.volumeLighting == .disabled
+        let volumeReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let use = display.volume else { return (waiting, false) }
+            return (volumeUseDescription(use, prepared: prepared?.volumeLighting),
+                volumeColdPending || (use == .disabled) != requestsDisabledVolume)
         }
-        let previousVolume = prepared.map { $0.volumeLighting != requested.volumeLighting } == true
-            && displays.contains { $0.volume != nil }
+        let allVolumePrevious = !volumeReadouts.isEmpty && volumeReadouts.allSatisfy(\.previous)
+        let volumeDetails = volumeReadouts.map { readout in
+            readout.previous && !allVolumePrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
         refreshSceneEffectReadout(sceneVolumeUseLabel, details: volumeDetails, names: names,
-                                  waiting: waiting, previous: previousVolume, hidden: hidden)
+                                  waiting: waiting, previous: allVolumePrevious, hidden: hidden)
         let wantsReflection = requested.reflections == .enabled
         let reflectionReadouts = displays.map { display -> (detail: String, previous: Bool) in
             guard let use = display.reflection else { return (waiting, false) }

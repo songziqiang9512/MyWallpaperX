@@ -693,6 +693,7 @@ class SceneMetalView: NSView {
     func renderFrame(
         simulationFrame: SimulationFrame?,
         bloom: SceneBloomConfiguration,
+        volumeLightingEnabled: Bool = true,
         sceneReflectionEnabled: Bool? = nil,
         onReflectionSnapshotPublished: (() -> Void)? = nil,
         dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot? = nil,
@@ -858,6 +859,7 @@ performanceTelemetry?.recordPreparation(
             particlePipeline: particlePipeline,
             offscreenTexturePool: offscreenTexturePool,
             frameContext: frameContext, bloom: bloom,
+            volumeLightingEnabled: volumeLightingEnabled,
             sceneReflectionEnabled: sceneReflectionEnabled,
             onReflectionSnapshotPublished: onReflectionSnapshotPublished,
             cameraFrame: cameraFrame,

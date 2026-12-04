@@ -68,14 +68,17 @@ final class SceneDesktopWallpaperSession {
     var drainResult:Bool?
     var fitsCanvas = false
     private(set) var scenePostProcessing: ScenePostProcessingMode
+    private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     let allowsSceneReflection: Bool
     let supportsInPlaceReflectionChange: Bool
     let supportsInPlaceStandardBloomChange = false
+    let supportsInPlaceStandardVolumeChange = false
     var appliedReflection: SceneReflectionQuality?
     var screenTopology: [SceneScreenTopology] = []
     var onAudioDemandChanged: (() -> Void)?
     var onDisplayQualityChanged: (() -> Void)?
     func applyScenePostProcessing(_ mode: ScenePostProcessingMode) { scenePostProcessing = mode }
+    func applySceneVolumeLighting(_ quality: SceneVolumeLightingQuality) { sceneVolumeLighting = quality }
     func applySceneReflection(_ quality: SceneReflectionQuality) { appliedReflection = quality }
     func setPlaybackPaused(_ value: Bool) { paused = value }
     private(set) var animationFrameRate: AnimationFrameRate = .standard
@@ -88,9 +91,10 @@ final class SceneDesktopWallpaperSession {
     func applyDisplayConfiguration(_ topology: [SceneScreenTopology]) { displayConfigurations += 1 }
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget, surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode = .ultra, shadowsDisabled _: Bool = false,
-         allowsProjectedSpotVolume _: Bool = true, allowsSceneReflection: Bool = true,
+         preparedVolumeLighting: SceneVolumeLightingQuality = .enabled, allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false) {
         self.scenePostProcessing = scenePostProcessing
+        self.sceneVolumeLighting = preparedVolumeLighting
         self.allowsSceneReflection = allowsSceneReflection
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
     }

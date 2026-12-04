@@ -34,6 +34,9 @@ struct SceneMetalRenderer {
     let spotLightRuntime: SceneSpotLightRuntime?
     let pointVolumePipeline: ScenePointVolumePipeline?
     let drawsCanvasPointVolume: Bool
+    var hasPreparedCanvasFourPointVolume: Bool {
+        drawsCanvasPointVolume && pointVolumePipeline?.quadraturePointCount == 4
+    }
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()
     let utilityCaptureTelemetry = SceneGPUCompletionTelemetry(phase: "utility-capture")
@@ -64,6 +67,7 @@ struct SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         bloom: SceneBloomConfiguration,
+        volumeLightingEnabled: Bool = true,
         sceneReflectionEnabled: Bool? = nil,
         onReflectionSnapshotPublished: (() -> Void)? = nil,
         cameraFrame: SceneParticleCameraFrame,
@@ -159,6 +163,8 @@ struct SceneMetalRenderer {
                 ))
             }
         )
+        let drawsCanvasPointVolume = volumeLightingEnabled && self.drawsCanvasPointVolume
+        let activeSpotLight = volumeLightingEnabled ? spotLightRuntime : nil
         let frameLightSnapshot = SceneLightSnapshot.make(
             descriptor: frameProjection.descriptor,
             worldFramesByLayerID: frameProjection.worldFrames,
@@ -168,9 +174,10 @@ struct SceneMetalRenderer {
             layersByID: frameProjection.layersByID,
             visibleLayerIDs: frameVisibleLayerIDs,
             directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0),
-            pointVolumeWithoutOccluders: drawsCanvasPointVolume
+            pointVolumeWithoutOccluders: drawsCanvasPointVolume,
+            includesPointVolume: volumeLightingEnabled
         )
-        let needsVolumeOcclusion = staticModelResources.requestsPointVolumeDepth
+        let needsVolumeOcclusion = volumeLightingEnabled && staticModelResources.requestsPointVolumeDepth
             && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil
             && frameLightSnapshot.point.contains { $0.volume != nil && $0.color != .zero }
         let modelFrame = StaticModelFrame(
@@ -219,6 +226,7 @@ struct SceneMetalRenderer {
                 frameProjection: frameProjection,
                 frameVisibleLayerIDs: frameVisibleLayerIDs,
                 frameLightSnapshot: frameLightSnapshot,
+                drawsCanvasPointVolume: drawsCanvasPointVolume, activeSpotLight: activeSpotLight,
                 preparedParticleBatches: preparedParticleBatches,
                 particlePipeline: particlePipeline,
                 offscreenTexturePool: offscreenTexturePool,
@@ -259,7 +267,8 @@ struct SceneMetalRenderer {
             rasterSampleCount: mainPassForSubmission?.submittedRasterSampleCount,
             didFailMultisamplePreparation: mainPassForSubmission?.didFailMultisamplePreparation == true,
             shadow: modelFrame.shadowUse,
-            volume: .rendered(volumeUse), textures: mainPassForSubmission?.textureUse,
+            volume: volumeLightingEnabled ? .rendered(volumeUse) : .disabled,
+            textures: mainPassForSubmission?.textureUse,
             reflection: reflectionFrame?.use,
             terminalRasterSampleCount: mainPassForSubmission?.localTerminalSampleCount)
         var outputUse = renderUse ?? SceneFrameRenderUse(

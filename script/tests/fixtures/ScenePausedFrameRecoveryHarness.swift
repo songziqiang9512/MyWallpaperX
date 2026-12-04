@@ -84,9 +84,6 @@ final class MTLCommandBuffer {
 }
 
 struct SceneMetalRenderer {}
-enum SceneDesktopWallpaperHost { static let usesDebugEvidenceWindow = false }
-enum SceneFramePerformanceTelemetry { static let debugEvidence: Int? = nil }
-enum SceneGraphExecutionResetReason { case testTeardown }
 final class WorkItem { func cancel() {} }
 struct Screen {
     var maximumPotentialExtendedDynamicRangeColorComponentValue: CGFloat = 1
@@ -199,17 +196,19 @@ final class SceneMetalView {
     var drawnTextGenerations: [Int] = []
     var drawnFrameIndices: [UInt64] = []
     var drawnMediaGenerations: [UInt64] = []
+    var volumeLightingInputs: [Bool] = []
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
     var candidates: [SceneMetalRenderer.PreparedFrame] = []
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, volumeLightingEnabled: Bool,
                      sceneReflectionEnabled _: Bool, onReflectionSnapshotPublished _: (() -> Void)?,
                      dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
                      textureUseRevision: UInt64?,
                      performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
         draws += 1
+        volumeLightingInputs.append(volumeLightingEnabled)
         bloomPostProcess?.submittedSuppressions.append(bloom.suppressedByQuality == true)
         requestedTextureUseRevisions.append(textureUseRevision)
         drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
@@ -299,7 +298,7 @@ final class SceneDesktopWallpaperSession {
     var pausedFrameRetryDeadline: CFTimeInterval?
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?
     var shadowsDisabled = false
-    var allowsProjectedSpotVolume = true
+    var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var onDisplayQualityChanged: (() -> Void)?
     var videoTextureSourceRegistry: VideoProviders?
     var soundPlaybackRegistry: SoundProviders?
@@ -310,7 +309,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
-    var supportsInPlaceStandardBloomChange = false
+    var supportsInPlaceStandardBloomChange = false, supportsInPlaceStandardVolumeChange = false
     var sceneReflectionEnabled = false
     var screenReconciliationWorkItem: WorkItem?
     var screenTopology: [Int] = []
@@ -982,6 +981,7 @@ final class SceneDesktopWallpaperSession {
         case "standardBloomOutput":
             standardBloomOutputChanges()
             standardBloomChangesBeforeNextPlayingTick()
+        case "standardVolumeOutput": standardVolumeOutputChanges()
         case "candidateGPUFailure": candidateGPUFailure(false)
         case "staleGPUFailureAfterDelivery": candidateGPUFailure(true)
         case "activePausedText": activePausedText()

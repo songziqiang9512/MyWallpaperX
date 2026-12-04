@@ -149,7 +149,9 @@ final class SceneDesktopWallpaperSession {
     private var displayCadenceLimit = SceneScreenTopology.conservativeCadenceLimit
     private(set) var scenePostProcessing: ScenePostProcessingMode
     private(set) var supportsInPlaceStandardBloomChange = false
-    let allowsProjectedSpotVolume: Bool
+    let preparedVolumeLighting: SceneVolumeLightingQuality
+    private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
+    private(set) var supportsInPlaceStandardVolumeChange = false
     let shadowsDisabled: Bool
     let supportsInPlaceReflectionChange: Bool
     private(set) var sceneReflectionEnabled: Bool
@@ -196,6 +198,18 @@ final class SceneDesktopWallpaperSession {
         if redraw, !changesPreparation || (sceneClock.isPaused && isVisible && isOutputActive) {
             startFrameDriver()
         }
+    }
+
+    func applySceneVolumeLighting(_ quality: SceneVolumeLightingQuality) {
+        guard supportsInPlaceStandardVolumeChange, quality != sceneVolumeLighting, quality != .ultra else { return }
+        sceneVolumeLighting = quality
+        var redraw = false
+        for surface in surfaces.values where surface.simulationFrame != nil {
+            // A pause can stop the driver before the next playing frame.
+            surface.didSubmitSimulationFrame = false
+            redraw = true
+        }
+        if redraw, sceneClock.isPaused, isVisible, isOutputActive { startFrameDriver() }
     }
 
     func applySceneReflection(_ quality: SceneReflectionQuality) {
@@ -283,7 +297,7 @@ final class SceneDesktopWallpaperSession {
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget,
          surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode,
-         shadowsDisabled: Bool = false, allowsProjectedSpotVolume: Bool = true,
+         shadowsDisabled: Bool = false, preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false,
          userShortcutOpener: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
@@ -291,7 +305,8 @@ final class SceneDesktopWallpaperSession {
         self.textureDecodeCacheBudget = textureDecodeCacheBudget
         self.surfacePreparationQueue = surfacePreparationQueue
         self.scenePostProcessing = scenePostProcessing
-        self.allowsProjectedSpotVolume = allowsProjectedSpotVolume
+        self.preparedVolumeLighting = preparedVolumeLighting
+        self.sceneVolumeLighting = preparedVolumeLighting
         self.shadowsDisabled = shadowsDisabled
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.sceneReflectionEnabled = allowsSceneReflection
@@ -365,6 +380,12 @@ final class SceneDesktopWallpaperSession {
             && surfaces.values.allSatisfy { surface in
                 surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
                     && surface.metalView.renderer.bloomPostProcess != nil
+            }
+        // Scene reflection can sample the previous frame's volume.
+        supportsInPlaceStandardVolumeChange = preparedVolumeLighting == .enabled
+            && context.rasterSamples.requested == 1 && surfaces.values.allSatisfy {
+                let renderer = $0.metalView.renderer
+                return renderer.hasPreparedCanvasFourPointVolume && !renderer.hasPreparedReflectionConsumers
             }
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=activate-surfaces elapsedMs=%.0f", (CACurrentMediaTime() - activateStageStart) * 1000)

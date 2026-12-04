@@ -260,7 +260,7 @@ extension SceneDesktopWallpaperSession {
                 stockNoiseTextures: launchContext.stockNoiseTextures,
                 staticModelResources:
                     launchContext.preparedDeviceResources.staticModels,
-                allowsProjectedSpotVolume: allowsProjectedSpotVolume,
+                allowsProjectedSpotVolume: preparedVolumeLighting.isEnabled,
                 allowsSceneReflection: sceneReflectionEnabled,
                 bloomPreparation: bloomPreparation,
                 instantiatedSceneScriptTargets: Set(

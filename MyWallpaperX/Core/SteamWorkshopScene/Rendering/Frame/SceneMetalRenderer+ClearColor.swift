@@ -80,6 +80,7 @@ extension SceneMetalRenderer {
     func clearRootMultisamplePlan(
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>, graphLayers: Set<Int>,
         utility: SceneUtilityLayerRuntimePlanner.Execution, layersByID: [Int: SceneRenderDescriptor.Layer],
+        activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool,
         canPrepareLocalOutput: (SceneRenderDescriptor.Layer) -> Bool,
         firstModelIndex: () -> Int?,
@@ -99,7 +100,8 @@ extension SceneMetalRenderer {
         }
         if let localOutput,
            orderedLayers.first(where: { graphLayers.contains($0.id) })?.id != localOutput { return nil }
-        guard mainLayersAllowMultisampling(geometry, visible: visible, allowsOrdinaryLayer: allowsOrdinaryLayer),
+        guard mainLayersAllowMultisampling(geometry, visible: visible, activeSpotLight: activeSpotLight,
+                                         allowsOrdinaryLayer: allowsOrdinaryLayer),
               let firstModel = firstModelIndex(), firstModel < rootEnd else { return nil }
         if let cut, orderedLayers.dropFirst(cut + 1).contains(where: tailUsesCameraDepth) { return nil }
         return .clear(localOutput: localOutput, resolvesBeforeUtility: cut.map { orderedLayers[$0].id })
@@ -107,15 +109,17 @@ extension SceneMetalRenderer {
 
     func mainLayersAllowMultisampling(
         _ orderedLayers: some Collection<SceneRenderDescriptor.Layer>, visible: Set<Int>,
+        activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
     ) -> Bool {
         orderedLayers.allSatisfy {
-            mainLayerAllowsMultisampling($0, visible: visible, allowsOrdinaryLayer: allowsOrdinaryLayer)
+            mainLayerAllowsMultisampling($0, visible: visible, activeSpotLight: activeSpotLight,
+                                         allowsOrdinaryLayer: allowsOrdinaryLayer)
         }
     }
 
     func mainLayerAllowsMultisampling(
-        _ layer: SceneRenderDescriptor.Layer, visible: Set<Int>,
+        _ layer: SceneRenderDescriptor.Layer, visible: Set<Int>, activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
     ) -> Bool {
         guard visible.contains(layer.id) else { return true }
@@ -124,7 +128,7 @@ extension SceneMetalRenderer {
             return true
         case "image", "solid", "text", "particle":
             return allowsOrdinaryLayer(layer)
-        case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
+        case "spotLight" where activeSpotLight?.plansByLayerID[layer.id] == nil:
             return true
         default:
             return false

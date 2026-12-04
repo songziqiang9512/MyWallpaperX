@@ -15,8 +15,8 @@ extension SceneMetalRenderer {
         specializedBaseTextureSamplings: [Int: SceneTextureSampling],
         imagePipeline: SceneImageLayerPipeline?,
         frameProjection: SceneMetalRendererFrameWorldProjection,
-        frameVisibleLayerIDs: Set<Int>,
-        frameLightSnapshot: SceneLightSnapshot,
+        frameVisibleLayerIDs: Set<Int>, frameLightSnapshot: SceneLightSnapshot,
+        drawsCanvasPointVolume: Bool, activeSpotLight: SceneSpotLightRuntime?,
         preparedParticleBatches: [SceneParticleDrawBatch],
         particlePipeline: SceneParticleMetalPipeline?,
         offscreenTexturePool: SceneOffscreenTexturePool?,
@@ -255,7 +255,7 @@ extension SceneMetalRenderer {
                 sorting: sortsTransparency, mayOrderText: mayOrderText, modelFrame: modelFrame,
                 visible: frameVisibleLayerIDs, cameraFrame: cameraFrame, snapshot: frameContext.dynamicValues,
                 worldFrames: frameWorldFrames, utility: utilityExecution,
-                backgroundCuts: backgroundCuts, particleBatches: particleBatchesByID) : nil
+                backgroundCuts: backgroundCuts, particleBatches: particleBatchesByID, activeSpotLight: activeSpotLight) : nil
         let orderedLayers = reorderedLayers ?? frameProjection.orderedLayers
         let runtime = imageCompositor.resolvedMaterialRuntime
         let executionLayerIDs = runtime?.executionLayerIDs ?? []
@@ -295,7 +295,7 @@ extension SceneMetalRenderer {
            runtime?.hasSourceMaterialSceneEnvironmentConsumer != true,
            let plan = clearRootMultisamplePlan(orderedLayers: orderedLayers, visible: frameVisibleLayerIDs,
                graphLayers: executionLayerIDs.intersection(frameVisibleLayerIDs),
-               utility: utilityExecution, layersByID: frameLayersByID,
+               utility: utilityExecution, layersByID: frameLayersByID, activeSpotLight: activeSpotLight,
                allowsOrdinaryLayer: { allowsNativeOrdinaryLayer($0, samples: targets.sampleCount) },
                canPrepareLocalOutput: { layer in
                    guard layer.contentKind == "image", ordinaryDepthLayerIDs.contains(layer.id),
@@ -576,11 +576,11 @@ extension SceneMetalRenderer {
                 }
                 func canContinueOrdinaryRaster(_ layer: SceneRenderDescriptor.Layer) -> Bool {
                     hasNoSuffixDependencies(layer) && mainLayerAllowsMultisampling(layer,
-                        visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
+                        visible: frameVisibleLayerIDs, activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer)
                 }
                 if startsAtClear, !requiresMaterialReflection(),
                    mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
-                       allowsOrdinaryLayer: allowsClearOrdinaryLayer),
+                       activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
                     ordinaryRasterProjection = witness.image
@@ -602,7 +602,7 @@ extension SceneMetalRenderer {
                 }
             } else if startsAtClear
                 && mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
-                    allowsOrdinaryLayer: allowsOrdinaryLayer) {
+                    activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer) {
                 if !requiresMaterialReflection(), firstNativeModelLayer(shadowCandidates) != nil,
                    mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
@@ -612,7 +612,7 @@ extension SceneMetalRenderer {
                 let suffix = orderedLayers[start...]
                 if suffix.allSatisfy(hasNoSuffixDependencies)
                     && mainLayersAllowMultisampling(suffix, visible: frameVisibleLayerIDs,
-                    allowsOrdinaryLayer: allowsOrdinaryLayer) {
+                    activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer) {
                     rootMultisample = .afterColor(layerID: orderedLayers[start].id, targets: multisampleTargets)
                 }
             }
@@ -978,7 +978,7 @@ extension SceneMetalRenderer {
             reflection: reflection,
             environmentSource: environmentSource,
             modelFrame: modelFrame,
-            volumeUse: &volumeUse,
+            drawsCanvasPointVolume: drawsCanvasPointVolume, activeSpotLight: activeSpotLight, volumeUse: &volumeUse,
             mainPass: mainPass,
             rootMultisample: rootMultisample,
             ordinaryRasterProjection: ordinaryRasterProjection, boundedSuffix: boundedSuffix,

@@ -242,6 +242,7 @@ def production_harness(sources=None):
         method(session, "var effectiveAnimationFPS:"),
         method(session, "func applyAnimationFrameRate("),
         method(session, "func applyScenePostProcessing("),
+        method(session, "func applySceneVolumeLighting("),
         method(session, "func invalidatePausedDisplayOutput("),
         method(driver, "func refreshPausedMediaPublications("),
         method(teardown, "func teardownSurface("),
@@ -275,6 +276,7 @@ def production_harness(sources=None):
         read("Runtime/Session/SceneInitialPresentationCohort.swift"),
         method(quality, "nonisolated struct AnimationFrameRate:"),
         method(quality, "nonisolated enum ScenePostProcessingMode:"),
+        method(quality, "nonisolated enum SceneVolumeLightingQuality:"),
         method(quality, "nonisolated enum SceneShadowUse:"),
         method(quality, "nonisolated enum SceneVolumeUse:"),
         method(quality, "nonisolated enum SceneReflectionUse:"),
@@ -379,6 +381,9 @@ class ScenePausedFrameRecoveryTests(unittest.TestCase):
 
     def test_standard_bloom_switch_redraws_frozen_output_while_paused_and_at_pause_boundary(self):
         self.run_scenario("standardBloomOutput")
+
+    def test_standard_volume_quality_promotes_completed_frames_without_advancing_the_paused_clock(self):
+        self.run_scenario("standardVolumeOutput")
 
     def test_candidate_gpu_failure_survives_text_publication(self):
         self.run_scenario("candidateGPUFailure")

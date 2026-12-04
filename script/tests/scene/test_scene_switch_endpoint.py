@@ -162,7 +162,37 @@ HARNESS = r'''
         return payload
     }
 
-    @MainActor static func main() {
+    static func standardVolumePreparation() throws {
+        let high = SceneRenderQuality(volumeLighting: .enabled)
+        let off = SceneRenderQuality(volumeLighting: .disabled)
+        let ultra = SceneRenderQuality(volumeLighting: .ultra)
+        let warm = SceneRenderPreparation(quality: high, supportsInPlaceReflectionChange: false,
+            supportsInPlaceStandardVolumeChange: true)
+        var anotherPreparation = off
+        anotherPreparation.antiAliasing = .msaa4
+        var payload: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(warm, to: &payload)
+        let bytes = try JSONSerialization.data(withJSONObject: payload)
+        let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+        let decoded = SceneDaemonProtocol.renderPreparation(wire)
+        precondition(decoded == warm && warm.satisfies(off) && warm.satisfies(high))
+        precondition(!warm.satisfies(ultra) && !warm.satisfies(anotherPreparation),
+                     "an existing four-point preparation cannot change integration order or raster sample count")
+
+        let unavailableClaims: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
+        for value in unavailableClaims {
+            payload["supportsInPlaceStandardVolumeChange"] = value
+            let unqualified = SceneDaemonProtocol.renderPreparation(payload)
+            precondition(unqualified?.supportsInPlaceStandardVolumeChange == false
+                && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
+        }
+        let cold = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
+        precondition(cold.satisfies(off) && !cold.satisfies(high),
+                     "a session first prepared with volume disabled must prepare the High pipeline")
+    }
+
+    @MainActor static func main() throws {
+        try standardVolumePreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
         let next=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
         let oldID=UUID(),id=UUID()
@@ -505,6 +535,7 @@ class SceneSwitchEndpointTests(unittest.TestCase):
         protocol = (IPC / "SceneDaemonProtocol.swift").read_text()
         support = SUPPORT.replace("// PROTOCOL_METHODS", "\n".join(method(protocol, signature) for signature in (
             "static func boolean(_ raw: Any?) -> Bool?",
+            "static func writeRenderPreparation(_ preparation: SceneRenderPreparation, to payload: inout [String: Any])",
             "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
             "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             "static func writeRenderQuality(_ quality: SceneRenderQuality, to payload: inout [String: Any])",

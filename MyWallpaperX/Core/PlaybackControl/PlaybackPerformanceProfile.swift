@@ -194,12 +194,15 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
     let supportsInPlaceReflectionChange: Bool
     let supportsInPlaceStandardBloomChange: Bool
+    let supportsInPlaceStandardVolumeChange: Bool
 
     init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
-         supportsInPlaceStandardBloomChange: Bool = false) {
+         supportsInPlaceStandardBloomChange: Bool = false,
+         supportsInPlaceStandardVolumeChange: Bool = false) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
+        self.supportsInPlaceStandardVolumeChange = supportsInPlaceStandardVolumeChange
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
@@ -208,10 +211,17 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
             || (supportsInPlaceStandardBloomChange && quality.postProcessing == .enabled && needed == .disabled)
     }
 
+    func satisfiesVolumeLighting(_ requested: SceneVolumeLightingQuality) -> Bool {
+        quality.volumeLighting == requested
+            || (supportsInPlaceStandardVolumeChange && quality.volumeLighting == .enabled && requested == .disabled)
+    }
+
     func satisfies(_ requested: SceneRenderQuality) -> Bool {
-        guard satisfiesPostProcessing(requested.postProcessing) else { return false }
+        guard satisfiesPostProcessing(requested.postProcessing),
+              satisfiesVolumeLighting(requested.volumeLighting) else { return false }
         var needed = requested
         needed.postProcessing = quality.postProcessing
+        needed.volumeLighting = quality.volumeLighting
         if supportsInPlaceReflectionChange {
             needed.reflections = quality.reflections
         }

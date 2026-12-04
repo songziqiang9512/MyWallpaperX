@@ -112,6 +112,10 @@ final class SceneDesktopWallpaperHost {
             activeSession?.applyScenePostProcessing(quality.postProcessing)
             candidateSession?.applyScenePostProcessing(quality.postProcessing)
         }
+        if quality.volumeLighting != previous.volumeLighting {
+            activeSession?.applySceneVolumeLighting(quality.volumeLighting)
+            candidateSession?.applySceneVolumeLighting(quality.volumeLighting)
+        }
         if quality.reflections != previous.reflections {
             activeSession?.applySceneReflection(quality.reflections)
             candidateSession?.applySceneReflection(quality.reflections)
@@ -254,6 +258,7 @@ final class SceneDesktopWallpaperHost {
     func configure(_ session: SceneDesktopWallpaperSession) {
         session.applyAnimationFrameRate(animationFrameRate, displayLimit: displayCadenceLimit)
         session.applyScenePostProcessing(sceneRenderQuality.postProcessing)
+        session.applySceneVolumeLighting(sceneRenderQuality.volumeLighting)
         session.applySceneReflection(sceneRenderQuality.reflections)
         session.fitsCanvas = fitsCanvas
         session.screenTopology = screenTopology

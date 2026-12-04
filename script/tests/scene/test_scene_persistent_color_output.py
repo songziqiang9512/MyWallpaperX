@@ -99,13 +99,12 @@ extension SceneImageLayerPipeline {
         fatalError("terminal fixture must not draw a canvas")
     }
 }
-struct TerminalSpotLightRuntime { let plansByLayerID: [Int: Bool] }
+struct SceneSpotLightRuntime { let plansByLayerID: [Int: Bool] }
 struct SceneMetalRenderer {
     let renderDescriptor: TerminalRenderDescriptor
     let imageCompositor: TerminalCompositor
     let bloomPostProcess: SceneBloomPostProcess?
     let displayMappingPostProcess: SceneDisplayMappingPostProcess?
-    var spotLightRuntime: TerminalSpotLightRuntime? { nil }
     static func executesUtilityPlan(_ plan: SceneUtilityLayerRuntimePlan,
                                     framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
                                     layers: [Int: SceneRenderDescriptor.Layer]) -> Bool {

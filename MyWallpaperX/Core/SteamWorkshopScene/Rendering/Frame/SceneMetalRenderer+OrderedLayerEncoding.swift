@@ -46,7 +46,7 @@ extension SceneMetalRenderer {
         visible: Set<Int>, cameraFrame: SceneParticleCameraFrame, snapshot: SceneDynamicSnapshot,
         worldFrames: [Int: simd_float4x4],
         utility: SceneUtilityLayerRuntimePlanner.Execution, backgroundCuts: Set<Int>,
-        particleBatches: [Int: [SceneParticleMetalPipeline.PreparedBatch]]
+        particleBatches: [Int: [SceneParticleMetalPipeline.PreparedBatch]], activeSpotLight: SceneSpotLightRuntime?
     ) -> [SceneRenderDescriptor.Layer]? {
         func drawsOpaqueModel(_ layer: SceneRenderDescriptor.Layer) -> Bool {
             layer.contentKind == "model" && cameraFrame.resolvesPerspective(for: layer)
@@ -61,7 +61,7 @@ extension SceneMetalRenderer {
             if layer.utilityLayer != nil || hasWorldOrderDependency(layer.id, utility: utility) { return true }
             switch layer.contentKind {
             case "container", "sound", "pointLight", "directionalLight", "tubeLight": return false
-            case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
+            case "spotLight" where activeSpotLight?.plansByLayerID[layer.id] == nil:
                 return false
             default: break
             }
@@ -73,7 +73,7 @@ extension SceneMetalRenderer {
             if layer.utilityLayer != nil { return true }
             switch layer.contentKind {
             case "container", "sound", "pointLight", "directionalLight", "tubeLight": return false
-            case "spotLight": return spotLightRuntime?.plansByLayerID[layer.id] != nil
+            case "spotLight": return activeSpotLight?.plansByLayerID[layer.id] != nil
             case "particle":
                 return particleBatches[layer.id]?.contains {
                     $0.draw.refraction != nil || $0.draw.renderState.depthWriteEnabled
@@ -195,7 +195,7 @@ extension SceneMetalRenderer {
         reflection: ReflectionFrame,
         environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?,
         modelFrame: StaticModelFrame,
-        volumeUse: inout SceneVolumeUse.Rendered,
+        drawsCanvasPointVolume: Bool, activeSpotLight: SceneSpotLightRuntime?, volumeUse: inout SceneVolumeUse.Rendered,
         mainPass: SceneMainPassEncoder,
         rootMultisample: RootMultisamplePlan?,
         ordinaryRasterProjection: OrdinaryRasterProjection? = nil,
@@ -638,8 +638,8 @@ extension SceneMetalRenderer {
                     break frameLayers
                 }
             case "spotLight":
-                guard let spotLightRuntime, layer.spotLight?.castsVolumetrics == true else { continue }
-                if spotLightRuntime.render(
+                guard let activeSpotLight, layer.spotLight?.castsVolumetrics == true else { continue }
+                if activeSpotLight.render(
                     layerID: layer.id, worldFrame: frameWorldFrames[layer.id],
                     frame: .init(
                         frameContext: frameContext, cameraFrame: cameraFrame,

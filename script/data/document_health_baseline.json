@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 40416
+      "bytes": 40719
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48831
+      "bytes": 49098
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 302242
+      "bytes": 303413
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 301065
+      "bytes": 302133
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 89151
+      "bytes": 89500
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -755,47 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "b2cdbebab5b832f2e68ae407d1a317d9b3b029ebac319a0ba5471869da816913",
-      "after": "003f8f3690c126c094239be4b2996e3b640367559509f5a04edb14da5c785bcc",
+      "before": "003f8f3690c126c094239be4b2996e3b640367559509f5a04edb14da5c785bcc",
+      "after": "d64067a76ea74b85ffddbb352f46b2df34d5cf536ce31b4669dc834a6fdc404a",
       "owner": "wallpaper-quality",
-      "reason": "登记普通泛光原位开关、冻结帧回归与中间纹理退役的唯一职责和证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-in-place-trial"
+      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "e678617394f9d4a34f72b0cf3ab9074fcdf15dcabde9170f39ef74319e9c2ea3",
-      "after": "fa56c5bef19c89dff73358e78c2eccd52c81564b7aa4082f8ab79025ad82c271",
+      "before": "fa56c5bef19c89dff73358e78c2eccd52c81564b7aa4082f8ab79025ad82c271",
+      "after": "c5f5a6323188a9ab45c200bbe2904c219fe1bd8762a0976859fc08b759c36d46",
       "owner": "wallpaper-quality",
-      "reason": "登记普通泛光原位开关、冻结帧回归与中间纹理退役的唯一职责和证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-in-place-trial"
+      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "5ee5fa960537124e1c3a37b1fe5eff31525dd1f769461f70fc3f736302fc6a13",
-      "after": "32abc6504bfd78ab6893d58cb0fb34ee985936840901d20b9461d2c58fd59012",
+      "before": "32abc6504bfd78ab6893d58cb0fb34ee985936840901d20b9461d2c58fd59012",
+      "after": "5f40b13e2226a46247585fb28ee53fbb28c476325cc39d49f9074808d74c184d",
       "owner": "wallpaper-quality",
-      "reason": "登记普通泛光原位开关、冻结帧回归与中间纹理退役的唯一职责和证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-in-place-trial"
+      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "621c1257b237e7830e2f36f35a20e929dc85a630a252231b08b26c2f4ff1744e",
-      "after": "1058d9dd7f4220257465c608a7ad25f95d125cc52dba65593d9e5c66be97657e",
+      "before": "1058d9dd7f4220257465c608a7ad25f95d125cc52dba65593d9e5c66be97657e",
+      "after": "89023588bd463921f3d88203a8471399f0bda59c0302121e37913096d7ae6335",
       "owner": "wallpaper-quality",
-      "reason": "登记普通泛光原位开关、冻结帧回归与中间纹理退役的唯一职责和证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-in-place-trial"
+      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "cd088b9ad7dfa5bf15c69e95a486fb67a8e7e7e1df0d11a105c9b760faa75cd0",
-      "after": "36d90f31a26f3a180237a0d92ab3e0d8fbf4024a4c8858e4fd9a0849ef6a846f",
+      "before": "36d90f31a26f3a180237a0d92ab3e0d8fbf4024a4c8858e4fd9a0849ef6a846f",
+      "after": "0e6ac6cd170f143228578f788d6065a81bdf8c57c0df64d6cdc5b197c51bccbe",
       "owner": "wallpaper-quality",
-      "reason": "登记普通泛光原位开关、冻结帧回归与中间纹理退役的唯一职责和证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-standard-bloom-in-place-trial"
+      "reason": "同步已准备四点体积的方向资格、灯快照与绘制职责、原作冷暖验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-in-place-trial"
     }
   ]
 }
