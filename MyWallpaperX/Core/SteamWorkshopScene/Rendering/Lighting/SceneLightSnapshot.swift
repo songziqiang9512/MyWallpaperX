@@ -171,10 +171,10 @@ struct SceneLightSnapshot {
             let intensity = dynamicSnapshot.flatMap {
                 SceneDynamicLayerValues.lightIntensity(
                     layerID: layer.id,
-                    authoredValue: authoredIntensity(layer),
+                    authoredValue: layer.authoredLightIntensity,
                     snapshot: $0
                 )
-            } ?? authoredIntensity(layer)
+            } ?? layer.authoredLightIntensity
             let authoredRadius = layer.pointLight?.radius ?? layer.tubeLight?.radius
             let radius = layer.pointLight != nil || isTubeLight
                 ? dynamicSnapshot.flatMap {
@@ -356,7 +356,7 @@ struct SceneLightSnapshot {
         ).reduce(into: Set<SceneDynamicTarget>()) { targets, layerID in
             guard let layer = layersByID[layerID] else { return }
             targets.insert(.layer(layerID: layerID, field: .color))
-            if authoredIntensity(layer) != nil {
+            if layer.authoredLightIntensity != nil {
                 targets.insert(.layer(layerID: layerID, field: .intensity))
             }
             if let point = layer.pointLight,
@@ -393,15 +393,6 @@ struct SceneLightSnapshot {
                 ?? color(definition.colorRGB, fallback: SIMD3(1, 1, 1)),
             intensity: intensity
         )
-    }
-
-    private static func authoredIntensity(
-        _ layer: SceneRenderDescriptor.Layer
-    ) -> Float? {
-        layer.pointLight?.intensity
-            ?? layer.spotLight?.intensity
-            ?? layer.directionalLight?.intensity
-            ?? layer.tubeLight?.intensity
     }
 
     private static func tube(

@@ -317,6 +317,9 @@ private extension SceneDynamicTarget {
         case .layer(_, .radius):
             guard case let .scalar(radius) = value else { return false }
             return SceneDynamicLayerField.acceptsLightRadius(radius)
+        case .layer(_, .intensity):
+            guard case let .scalar(intensity) = value else { return false }
+            return intensity.isFinite && intensity <= Double(Float.greatestFiniteMagnitude)
         default:
             return true
         }

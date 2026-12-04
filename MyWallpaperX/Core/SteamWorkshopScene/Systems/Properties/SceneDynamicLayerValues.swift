@@ -60,8 +60,8 @@ nonisolated enum SceneDynamicLayerValues {
     }
 
     /// Resolves the one typed intensity lane shared by model-lighting and the
-    /// standalone volumetric spot cone. A malformed or out-of-domain value is
-    /// local to this field and falls back to the authored value; snapshot
+    /// standalone volumetric spot cone. A Timeline curve can overshoot zero
+    /// between authored keys. Other out-of-domain inputs use the authored value; snapshot
     /// publication remains the sole previous-current owner.
     static func lightIntensity(
         layerID: Int,
@@ -73,9 +73,8 @@ nonisolated enum SceneDynamicLayerValues {
         )
         if let resolved = snapshot[target],
            case let .scalar(value) = resolved.value,
-           value.isFinite, value >= 0,
-           value <= Double(Float.greatestFiniteMagnitude) {
-            return Float(value)
+           value >= 0 || resolved.source == .timeline {
+            return Float(max(0, value))
         }
         guard let authoredValue,
               authoredValue.isFinite, authoredValue >= 0 else { return nil }

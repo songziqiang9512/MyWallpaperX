@@ -13,8 +13,8 @@
       "bytes": 10247
     },
     "docs/architecture/repository-map.md": {
-      "lines": 72,
-      "bytes": 38047
+      "lines": 74,
+      "bytes": 38459
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 286665
+      "bytes": 288026
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 281966
+      "bytes": 282866
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -173,8 +173,8 @@
       "bytes": 455240
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
-      "lines": 222,
-      "bytes": 39931
+      "lines": 223,
+      "bytes": 40550
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -557,11 +557,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "d5c5352052fc802eeb6a682fbf97f13025112a7b6189a83c2da75440ec5ffe16",
-      "after": "3dec1f918277dcc2dfbf33be5f22c0152cece4a763135f6c79aafb169e4140ee",
-      "owner": "Scene property presentation",
-      "reason": "保留实际入口重复打开的有效验证及未覆盖范围。",
-      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
+      "before": "3dec1f918277dcc2dfbf33be5f22c0152cece4a763135f6c79aafb169e4140ee",
+      "after": "96fd67cc5b53f293a0dc245ebea993e8def51e12aba0062e231e79470d486e93",
+      "owner": "Scene Timeline / 画质",
+      "reason": "补记录作者灯强度从轨道到实绘及零贡献裁区，保持源地图和签名证据一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline"
     },
     {
       "section": "bodies",
@@ -755,11 +755,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "9de218030c76f2f277de9148ca3ce226c567424f3fb5f7ea164934443717f56b",
-      "after": "622467a4934ef5dd884111f24276948c2954eef7ddb10ac149861ba33f07f35c",
-      "owner": "Scene 点体积与画质交付",
-      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
+      "before": "622467a4934ef5dd884111f24276948c2954eef7ddb10ac149861ba33f07f35c",
+      "after": "fb9eff2c767433d297996cbd911f1e1ad0748b2e214e81184ef13eb55e96d785",
+      "owner": "Scene Timeline / 画质",
+      "reason": "补记录作者灯强度从轨道到实绘及零贡献裁区，保持源地图和签名证据一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline"
     },
     {
       "section": "bodies",
@@ -773,20 +773,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "8c80047f7673e7975afd100bbbdcf277c755d5c25f337336f7109749a9aac53b",
-      "after": "c6635df3dfdf88d8cc9e3e17dc5aff383b972e956deb4806d73d7e70bed6c3cf",
-      "owner": "web-runtime",
-      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+      "before": "ff23ca3ca25b0cd5dcb5b29c07d5d6a24d427c7cf95c247be656dd6a71e5c64c",
+      "after": "40495b89dd1cab9f38aef93af31c8a73d604532418f3e2506ccd4f4566023ead",
+      "owner": "Scene Timeline / 画质",
+      "reason": "补记录作者灯强度从轨道到实绘及零贡献裁区，保持源地图和签名证据一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "835369724da0f8fbde31a927cde348c8a23ffdadef1e37cefd0aaebb41ea5701",
-      "after": "8361c980dde18cceaeea0d0ce736d57c47afc01244456d2937aa513e2c3a4d9c",
-      "owner": "Scene 点体积与画质交付",
-      "reason": "接入无遮挡正交点体积，补齐执行边界、源码定位和双原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-orthographic-point"
+      "before": "8361c980dde18cceaeea0d0ce736d57c47afc01244456d2937aa513e2c3a4d9c",
+      "after": "49438408cc372502dd0f4e1418b5bc505b14f7e75ed51bf92168b4955590b6de",
+      "owner": "Scene Timeline / 画质",
+      "reason": "补记录作者灯强度从轨道到实绘及零贡献裁区，保持源地图和签名证据一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline"
     },
     {
       "section": "bodies",

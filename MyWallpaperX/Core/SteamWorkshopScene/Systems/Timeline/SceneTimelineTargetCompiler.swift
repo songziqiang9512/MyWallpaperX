@@ -698,6 +698,9 @@ nonisolated enum SceneTimelineTargetCompiler {
         case .color:
             guard layer.contentKind != "text" else { return nil }
             return vector3(layer: layer, field: .color, authored: layer.colorRGB, fill: 1)
+        case .intensity:
+            guard let intensity = layer.authoredLightIntensity else { return nil }
+            return (.layer(layerID: layer.id, field: .intensity), .scalar, .scalar(Double(intensity)))
         case .maxwidth:
             guard layer.contentKind == "text", let style = layer.textStyle,
                   style.limitWidth else { return nil }
