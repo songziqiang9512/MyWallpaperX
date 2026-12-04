@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 38516
+      "bytes": 38688
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47583
+      "bytes": 47775
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 289448
+      "bytes": 290562
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 284107
+      "bytes": 285180
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 85618
+      "bytes": 85702
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "89035c08fc863cad96e65914bd3dddef7ca3b429fbb524e2ac565b720f2cda5a",
-      "after": "ea2444f180b1fe9f81e00903cf33b7c39bfcc7c9246e3f5c9a720a0d87d703d4",
-      "owner": "Scene 光栅与画质",
-      "reason": "登记全幅种色资源退役、实际出画和资源对照，同时同步现役源码定位。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-full-prefix-direct-seed"
+      "before": "ea2444f180b1fe9f81e00903cf33b7c39bfcc7c9246e3f5c9a720a0d87d703d4",
+      "after": "227b0cc17602a61b43f7b3bf071e3f6c0dc27f765578f57fe32762ba5a00ee8b",
+      "owner": "Scene 纹理 / 画质",
+      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "fb9eff2c767433d297996cbd911f1e1ad0748b2e214e81184ef13eb55e96d785",
-      "after": "8934922e896edf7df9cc3b0b6c04ea528aa42d79ce18f7bb62c6963cb615033a",
-      "owner": "Scene 光栅与画质",
-      "reason": "登记全幅种色资源退役、实际出画和资源对照，同时同步现役源码定位。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-full-prefix-direct-seed"
+      "before": "8934922e896edf7df9cc3b0b6c04ea528aa42d79ce18f7bb62c6963cb615033a",
+      "after": "ad4e29d0683ed3c9d8bde3fa678956662ef48e1a66a4eb8be81015e76be0a469",
+      "owner": "Scene 纹理 / 画质",
+      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "0cad5b54ec57b2ba402b59813523384fbd846cfaf8b028aa88cf88e554e3c4c0",
-      "after": "755a3587a8f475dfee6f8d1fd9e23e6bcd6792f5bd91b879759fdf2c08444647",
-      "owner": "Scene 光栅与画质",
-      "reason": "登记全幅种色资源退役、实际出画和资源对照，同时同步现役源码定位。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-full-prefix-direct-seed"
+      "before": "755a3587a8f475dfee6f8d1fd9e23e6bcd6792f5bd91b879759fdf2c08444647",
+      "after": "3c9486db3d01f2bca2f87f9bf60419c606bbb7958f0343e3d2e46635d594f9d8",
+      "owner": "Scene 纹理 / 画质",
+      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "40495b89dd1cab9f38aef93af31c8a73d604532418f3e2506ccd4f4566023ead",
-      "after": "0198281a80ad2795ed7a0ea7feb4600d42d3686adb640e15c96a4fb5606b2b97",
-      "owner": "Scene 光栅与画质",
-      "reason": "登记全幅种色资源退役、实际出画和资源对照，同时同步现役源码定位。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-full-prefix-direct-seed"
+      "before": "0198281a80ad2795ed7a0ea7feb4600d42d3686adb640e15c96a4fb5606b2b97",
+      "after": "94614ce379ea1039ddede3501124c287888c098f48b60c2bff523b034a822f5c",
+      "owner": "Scene 纹理 / 画质",
+      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "49438408cc372502dd0f4e1418b5bc505b14f7e75ed51bf92168b4955590b6de",
-      "after": "a4aee409a0133b2da4b43fb513d317e91b0855bdf8739e65f0114fce5f0a658d",
-      "owner": "Scene 光栅与画质",
-      "reason": "登记全幅种色资源退役、实际出画和资源对照，同时同步现役源码定位。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-full-prefix-direct-seed"
+      "before": "a4aee409a0133b2da4b43fb513d317e91b0855bdf8739e65f0114fce5f0a658d",
+      "after": "c34c73900f3a22a82fffc4ea25e37f738531446e13bf8e8b652b7c7bf37a5d20",
+      "owner": "Scene 纹理 / 画质",
+      "reason": "登记门内原生 BC 的同链冷选、两作终图、分配与升档，保持执行合同和源码定位一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-within-cap-bc"
     },
     {
       "section": "bodies",

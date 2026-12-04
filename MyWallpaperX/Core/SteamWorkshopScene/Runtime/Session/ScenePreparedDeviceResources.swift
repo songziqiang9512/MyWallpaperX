@@ -229,8 +229,9 @@ final class ScenePreparedBaseImageResources {
                 } else {
                     automaticCover == nil ? nil : .projection(minimumExtent: nil)
                 }
-                let preparedTex = try textureLoader.prepareTexSource(from: url,
-                    colorMipPreparation: .init(nativeBC: preparesNativeBC && allowsMip, rawRGBA: rawRGBA),
+                let colorMipPreparation = SceneTexContainerReader.ColorMipPreparation(
+                    nativeBC: preparesNativeBC && allowsMip, rawRGBA: rawRGBA)
+                let preparedTex = try textureLoader.prepareTexSource(from: url, colorMipPreparation: colorMipPreparation,
                     checkCancellation: cancellationCheck)
                 let direct = try textureLoader.prepareDirectImageSource(from: url, checkCancellation: cancellationCheck)
                 guard let source = preparedTex?.source ?? direct?.source else { continue }
@@ -278,11 +279,9 @@ final class ScenePreparedBaseImageResources {
                    (preparedTex?.resource.indexedColor?.index.mips.count ?? container?.mips.count ?? 0) > 1 {
                     automaticGroupCandidates.append(layer)
                 }
-                if allowsMip, preparedTex != nil {
-                    mipProjectionEligibility[layer.id] = ordinaryColorMipLongEdge.map { limit in
-                        layer.parentID == nil && layer.colorMipSource == .ordinary && layer.colorBlendMode ?? 0 == 0
-                            && container?.format == 0 && (container?.mips.count ?? 0) > 1
-                            && container?.mips.first.map { max($0.width, $0.height) <= limit } == true
+                if allowsMip, let preparedTex {
+                    mipProjectionEligibility[layer.id] = ordinaryColorMipLongEdge.map {
+                        Self.permitsInBudgetMipProjection(layer, source: preparedTex, preparation: colorMipPreparation, longEdge: $0)
                     } ?? true
                 }
                 if deferredBaseImageLayerIDs.contains(layer.id) {

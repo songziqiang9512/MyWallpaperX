@@ -194,6 +194,20 @@ extension ScenePreparedBaseImageResources {
         }
     }
 
+    static func permitsInBudgetMipProjection(
+        _ layer: SceneRenderDescriptor.Layer, source: SceneTextureLoader.PreparedTexSource,
+        preparation: SceneTexContainerReader.ColorMipPreparation, longEdge: Int
+    ) -> Bool {
+        guard layer.parentID == nil, layer.colorMipSource == .ordinary,
+              layer.colorBlendMode ?? 0 == 0 else { return false }
+        if let index = source.resource.indexedColor?.index {
+            return index.mips.count > 1 && max(index.mips[0].width, index.mips[0].height) <= longEdge
+        }
+        guard let container = source.container, preparation.permitsIndex(format: container.format),
+              container.mips.count > 1 else { return false }
+        return max(container.mips[0].width, container.mips[0].height) <= longEdge
+    }
+
     static func automaticMipUse(
         _ layer: SceneRenderDescriptor.Layer, size: [Float]?, originalSize: [Float]?, group: AutomaticMipGroupPlacement?
     ) -> (world: SIMD2<Double>, capture: SIMD2<Int>)? {

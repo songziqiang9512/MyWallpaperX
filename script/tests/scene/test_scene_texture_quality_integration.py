@@ -37,7 +37,7 @@ def image_model(entries, name, rgb, sizes=((4096, 4), (2048, 2), (1024, 1)), *, 
     return model
 
 
-def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None, mapped=None):
+def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None, mapped=None, compress_base=True):
     model = image_model(entries, name, (0, 0, 0), sizes=((4, 4),))
     width, height = sizes[0]
     texture = bytearray(b"TEXV0005\0TEXI0001\0")
@@ -54,6 +54,9 @@ def lz4_image_model(entries, name, sizes, *, corrupt_level, rgba=None, mapped=No
         if level == corrupt_level:
             # Raw RGBA still supplies a complete prefix before the length mismatch.
             data = data[:16] if rgba else b"\x01"
+        if level == 0 and not compress_base:
+            texture.extend(struct.pack("<5I", w, h, 0, expected, len(data)) + data)
+            continue
         if len(data) < 15:
             payload = bytes([len(data) << 4]) + data
         else:
@@ -595,6 +598,13 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         detailed = image_model(entries, "under-cap-magnified", (92, 165, 178), sizes=((2048, 256), (1024, 128)))
         padded = lz4_image_model(entries, "under-cap-mapping-only", ((4096, 256), (2048, 128)),
                                  corrupt_level=None, rgba=bytes((63, 116, 144, 255)), mapped=(2048, 256))
+        native_sizes = ((1536, 512), (768, 256))
+        native = lz4_image_model(entries, "renamed-native-color", native_sizes, corrupt_level=None, mapped=(1500, 500))
+        native_detail = lz4_image_model(entries, "native-needs-full-height", native_sizes, corrupt_level=None)
+        native_full = lz4_image_model(entries, "uncompressed-native-base", native_sizes,
+                                      corrupt_level=None, compress_base=False)
+        native_wide = lz4_image_model(entries, "hidden-physical-width", ((2560, 512), (1280, 256)),
+                                      corrupt_level=None, mapped=(2048, 512))
         for name, combos in (("painted-root", {"version": 2}),
                              ("shared-two-draw-source", {"VERSION": 2}),
                              ("mixed-version-spellings", {"version": 2, "VERSION": 2})):
@@ -616,18 +626,26 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                      {"id": 50, "image": small, "origin": "171 222 0", "size": "30 4"},
                      {"id": 51, "image": detailed, "origin": "40 60 0", "size": "60 100"},
                      {"id": 52, "image": padded, "origin": "221 218 0", "size": "30 4"},
+                     {"id": 53, "image": native, "origin": "203 118 0", "size": "36 12"},
+                     {"id": 54, "image": native_detail, "origin": "36 146 0", "size": "48 35"},
+                     {"id": 55, "image": native_full, "origin": "203 97 0", "size": "36 12"},
+                     {"id": 56, "image": native_wide, "origin": "203 70 0", "size": "36 12"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
         for mode, expected in (
-                ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560, 50: 2048, 52: 4096}),
-                ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280, 50: 1024, 52: 2048}),
-                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560, 50: 1024, 52: 4096})):
+                ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560, 50: 2048, 52: 4096, 53: 1536, 55: 1536, 56: 2560}),
+                ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280, 50: 1024, 52: 2048, 53: 768, 55: 768, 56: 1280}),
+                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560, 50: 1024, 52: 4096, 53: 768, 55: 768, 56: 2560})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"] for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                         and row.get("layerID") in (10, 11, 20, 21, 40, 50, 51, 52)}
-                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, {**expected, 40: 2560, 51: 2048})
+                         and row.get("layerID") in (10, 11, 20, 21, 40, 50, 51, 52, 53, 54, 55, 56)}
+                self.assertEqual({id_: source["width"] for id_, source in draws.items()},
+                                 {**expected, 40: 2560, 51: 2048, 54: 1536})
+                self.assertEqual(draws[53]["pixelFormat"], 134)
+                self.assertAlmostEqual(draws[53]["uv"][2], 1500 / 1536)
+                self.assertAlmostEqual(draws[53]["uv"][5], 500 / 512)
                 self.assertEqual(draws[20]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(any(row.get("layerID") == 31 and row["kind"] == "ordinary"
                                     and row["outcome"] == "draw-encoded" and row.get("source")
@@ -635,7 +653,12 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                 self.assertTrue(any(row.get("layerID") == 30 and row["kind"] == "group"
                                     and row["outcome"] == "draw-encoded" for row in rows))
                 with Image.open(picture) as opened:
-                    red, green, blue = opened.convert("RGB").getpixel((opened.width // 2, opened.height // 2))
+                    pixels = opened.convert("RGB")
+                    red, green, blue = pixels.getpixel((opened.width // 2, opened.height // 2))
+                    scale = max(pixels.size) / 256
+                    native_x = round(pixels.width / 2 + (203 - 128) * scale)
+                    native_y = round(pixels.height / 2 + (128 - 118) * scale)
+                    self.assertEqual(pixels.getpixel((native_x, native_y)), (0, 255, 0))
                 self.assertGreater(green, 170, (red, green, blue))
                 self.assertLess(max(red, blue), 70, (red, green, blue))
 
