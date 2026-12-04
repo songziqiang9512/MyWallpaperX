@@ -6,6 +6,16 @@ import simd
 /// Positions remain local for legacy systems, or in one immutable reference
 /// for admitted root translations. The renderer applies that chosen frame once.
 final class SceneParticleRuntime {
+    /// Cold-preparation values for one frozen input shared by its requested displays.
+    final class RootPrewarmBatch {
+        fileprivate struct Key: Hashable, Sendable {
+            let layerID: Int
+            let snapshotPolicies: [SceneParticleStepSnapshotPolicy]
+        }
+
+        fileprivate var frames: [Key: SceneParticleSimulator.FrameSnapshot] = [:]
+    }
+
     let descriptor: SceneRenderDescriptor
     let visibilityLayersByID: [Int: SceneRenderDescriptor.Layer]
 
@@ -206,6 +216,7 @@ final class SceneParticleRuntime {
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
         destroyedAuthoredLayerIDs: Set<Int> = [],
+        rootPrewarmBatch: RootPrewarmBatch? = nil,
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
         self.device = device
@@ -273,7 +284,8 @@ final class SceneParticleRuntime {
         let builtInTextureRegistry = SceneParticleBuiltInTextureRegistry(device: device)
         var pointerDemands: Set<Int> = []
         var worldSpaceDemandLayerIDs = Set<Int>()
-        var rootPrewarms: [(simulator: SceneParticleSimulator, bounds: SceneParticleCollisionBoundsFrame?)] = []
+        var rootPrewarms: [(simulator: SceneParticleSimulator, bounds: SceneParticleCollisionBoundsFrame?,
+                            key: RootPrewarmBatch.Key?)] = []
 #if DEBUG
         var rootDiagnosticLayers: [(index: Int, handlesAllChildren: Bool)] = []
 #endif
@@ -434,7 +446,11 @@ final class SceneParticleRuntime {
                 builtInTextureRegistry: builtInTextureRegistry
             ) else { continue }
             if defersInitialWarmup {
-                rootPrewarms.append((rootRender.simulator, initialBoundsFrame))
+                let key = rootPrewarmBatch.map { _ in
+                    RootPrewarmBatch.Key(layerID: layer.id,
+                        snapshotPolicies: rootRender.outputs.compactMap(\.renderer.snapshotPolicy))
+                }
+                rootPrewarms.append((rootRender.simulator, initialBoundsFrame, key))
             }
 #if DEBUG
             rootDiagnosticLayers.append((layers.count, childRuntime.handlesAllChildren))
@@ -457,6 +473,13 @@ final class SceneParticleRuntime {
                 worldSpaceDemandLayerIDs.insert(layer.id)
             }
         }
+        if let rootPrewarmBatch {
+            rootPrewarms.removeAll { work in
+                guard let key = work.key, let frame = rootPrewarmBatch.frames[key] else { return false }
+                work.simulator.restoreFrame(frame)
+                return true
+            }
+        }
         let prewarms = rootPrewarms
         let workerCount = min(prewarms.count, 2)
         let timing = SceneParticleFrameTiming(sceneTime: initialSceneTime)
@@ -471,6 +494,11 @@ final class SceneParticleRuntime {
             prewarm(0)
         } else if workerCount > 1 {
             DispatchQueue.concurrentPerform(iterations: workerCount, execute: prewarm)
+        }
+        if let rootPrewarmBatch, !prewarms.isEmpty, shouldCancelPrewarm?() != true {
+            for work in prewarms {
+                if let key = work.key { rootPrewarmBatch.frames[key] = work.simulator.frameSnapshot() }
+            }
         }
 #if DEBUG
         for entry in rootDiagnosticLayers {

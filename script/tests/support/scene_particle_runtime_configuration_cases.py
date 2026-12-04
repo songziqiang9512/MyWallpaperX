@@ -67,6 +67,14 @@ def compile_runtime_configurations(cls, source_root, swift_sources, harness_sour
 
 
 class SceneParticleRuntimeConfigurationCases:
+    def test_shared_root_prewarm_preserves_independent_surfaces_and_renderer_fallback(self) -> None:
+        for configuration in ("debug", "release"):
+            result = self.run_harness("shared-root-prewarm", configuration=configuration)
+            self.assertTrue(result)
+            for name, value in result.items():
+                with self.subTest(configuration=configuration, name=name):
+                    self.assertTrue(value, result)
+
     def test_synthetic_nested_children_follow_depth_limit_and_budget(self) -> None:
         result = self.run_harness("nested-synthetic")
         self.assertEqual(result["trailCounts"], [0, 1, 2, 3, 4, 4])

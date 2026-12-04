@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "15d7fce632a6d275589149941ebec36132ee10fee77bc8a2112a91480ef023c3",
+        "sourceSHA256": "a4fe089596ac798e14a1e0f3c28d9eb8a14684d740567d80abf2a01ba1fec268",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位有父 Sprite 的 Auto 和高性能纹理准备及发布。",
-        "limitations": "签名 M4 两部原作及真实 GPU 运行夹具。收益限实际目标色图。"
+        "scope": "定位冷档粒子预热的同批准备入口和 Runtime owner。",
+        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dcb856ca9198a02e1fb3620b971a971554a78eee9f32a6ba5bb4234a6ee2df71",
+        "sourceSHA256": "f0c9cae9246934e7692a1541a0f5d19c3e9dcbed96ee799dcf0278d2d298de72",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步高性能有父 Sprite 及混合同源的设置语义。",
-        "limitations": "签名 M4 两部原作及真实 GPU 运行夹具。收益限实际目标色图。"
+        "scope": "同步多 Surface 冷档的批内准备与逐屏接管。",
+        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d9f1ea53718a72be1c29088a0f4739abbcfa772e53ef59b7b557af28a1770495",
+        "sourceSHA256": "a3ca86a07eb5e4655a3c619510065b9cda39f3f230844d9fb7c42389a7b5ed00",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定义高性能静态父链 Sprite 的共同投影及物理补边边界。",
-        "limitations": "签名 M4 两部原作及真实 GPU 运行夹具。收益限实际目标色图。"
+        "scope": "确定冷画质候选同批根粒子预热结果的复用与验收。",
+        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4d9f8538239d2315a2354133334cb648c03bb78bd267b45aafe5de4ce681c358",
+        "sourceSHA256": "ffbeafd2d284083ea227a3f15112d1d3de0e65d1001eab7ce52fcaa56ec2d38c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两部原作高性能色图、终图与同窗升档。",
-        "limitations": "签名 M4 两部原作及真实 GPU 运行夹具。收益限实际目标色图。"
+        "scope": "登记两部原作多 Surface 优化对照、状态与实际切档回归。",
+        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e71409856118ccc40cb1bceed18fe35af20dd3851716f59e397d95a3fe905297",
+        "sourceSHA256": "0e63a9401752bfc65d15c5604bbe171863c1a246ed6881bab90fd656b69c6689",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步父层源组共用冷选、热升和物理方形回退。",
-        "limitations": "签名 M4 两部原作及真实 GPU 运行夹具。收益限实际目标色图。"
+        "scope": "同步初始多 Surface 根预热与增量加屏的边界。",
+        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
     {

@@ -118,14 +118,16 @@ struct SceneSurfacePreparationInput {
     let particleColorMipSelection: SceneOrdinaryImageMipSelection?
     let capturesExecutionObservations: Bool
 
-    func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?)
-        throws -> [SceneDesktopWallpaperSession.PreparedSurface] {
+    func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?,
+                 reuseRootPrewarm: Bool = false) throws -> [SceneDesktopWallpaperSession.PreparedSurface] {
         try cancellation?.check()
         let destroyedLayerIDs = topology.destroyedAuthoredLayerIDs
         let particleDescriptor = destroyedLayerIDs.isEmpty ? descriptor : descriptor.applying(topology)
         let layerImage = baseImages.particleLayerImageCompilation(
             descriptor: particleDescriptor, destroyedIDs: destroyedLayerIDs)
         let automaticColors = baseImages.automaticParticleColorBindings()
+        let rootPrewarmBatch = reuseRootPrewarm && displayIDs.count > 1
+            ? SceneParticleRuntime.RootPrewarmBatch() : nil
         var prepared: [SceneDesktopWallpaperSession.PreparedSurface] = []
         do {
             for displayID in displayIDs {
@@ -140,6 +142,7 @@ struct SceneSurfacePreparationInput {
                     initialAudioInput: audioInput,
                     initialSceneTime: sceneTime,
                     destroyedAuthoredLayerIDs: destroyedLayerIDs,
+                    rootPrewarmBatch: rootPrewarmBatch,
                     shouldCancelPrewarm: { cancellation?.isCancelled == true })
                 let material = prepared.isEmpty ? firstMaterialRuntime : nil
                 prepared.append(.init(displayID: displayID, playback: playback,

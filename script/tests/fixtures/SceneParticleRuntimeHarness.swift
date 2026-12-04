@@ -271,6 +271,8 @@ enum Harness {
             try printJSON(playbackControl())
         case "prepared-surface-handoff":
             try printJSON(preparedSurfaceHandoff())
+        case "shared-root-prewarm":
+            try printJSON(sharedRootPrewarm())
         case "authored-retirement":
             try printJSON(authoredRetirement())
         case "delayed-children":

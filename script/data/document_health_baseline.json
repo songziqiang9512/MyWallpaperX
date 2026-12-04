@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37629
+      "bytes": 37956
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47582
+      "bytes": 47669
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 285936
+      "bytes": 286396
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 278036
+      "bytes": 279387
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 339,
-      "bytes": 85085
+      "bytes": 85345
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -162,7 +162,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 458,
-      "bytes": 91610
+      "bytes": 91937
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
@@ -736,15 +736,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "e43ce10faf30722b201840ef12e7a9c3685a6a11d7e5a094313cabab6b37ff2c",
-      "after": "aad8a9e225988ea8925dc5ff5219a751304737a0ee7b47dc0607ae0421f01af9",
-      "owner": "scene-runtime",
-      "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
-      "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
       "before": "c4f421bf9fa34bdb2fad1de0577b5064de273cc6111aec6f6c3bbde7f7354479",
       "after": "3a0dc05955d05681e424b144067ad747f244c050a7326f932d056daad56e7974",
@@ -755,47 +746,56 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2dcb3768273aae7aba006c9ac3c43df9d791ab4dfc5d16a7dc937688a0e73c80",
-      "after": "fbcdc461cd76b3b828a28b5744d0dff42444d437c5cb2180ff6807b009f9c287",
+      "before": "fbcdc461cd76b3b828a28b5744d0dff42444d437c5cb2180ff6807b009f9c287",
+      "after": "f32650c0d86320dbf4a258274910b64e20fab5f89b7fa033c1b0a0f89009d9ed",
       "owner": "scene-runtime",
-      "reason": "定位有父 Sprite 的 Auto 和高性能纹理准备及发布。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+      "reason": "定位冷档粒子预热的同批准备入口和 Runtime owner。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "63b45b06cfaf401a5f7aa9c21b91969a02e7d8aca8bfdb6cfb9b62259f9377f2",
-      "after": "aefddd1d3ac8ae3400559d6cc662c856b48a8cba2fbd3f93e15cc37ace26c344",
+      "before": "aefddd1d3ac8ae3400559d6cc662c856b48a8cba2fbd3f93e15cc37ace26c344",
+      "after": "087cbe5ac1bebe540da989f5e894232563d80d881f88e60097a8624476628add",
       "owner": "scene-runtime",
-      "reason": "同步高性能有父 Sprite 及混合同源的设置语义。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+      "reason": "同步多 Surface 冷档的批内准备与逐屏接管。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "79976c8fed44ed233b65b9208071ac4c99bc935b852a374b86900a4da9719b5c",
-      "after": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
+      "before": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
+      "after": "540c9cf5da557bf28a1d12a71185c250eda6935433899069b21d48c5ae8b50b1",
       "owner": "scene-runtime",
-      "reason": "定义高性能静态父链 Sprite 的共同投影及物理补边边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+      "reason": "确定冷画质候选同批根粒子预热结果的复用与验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "95cee8c30e5be1a488e14488611908533bfde31a9dfd0ba7d40931d76c7e76a9",
-      "after": "520e85cae102b7ca18d6d57cef95f95b612f8885e85d29e72897377909fcc754",
+      "before": "520e85cae102b7ca18d6d57cef95f95b612f8885e85d29e72897377909fcc754",
+      "after": "c1f2025ad129069775a98b66c255beb70c2655a646cb2cd117c33eacd90c924a",
       "owner": "scene-runtime",
-      "reason": "登记两部原作高性能色图、终图与同窗升档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+      "reason": "登记两部原作多 Surface 优化对照、状态与实际切档回归。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "40ada7267585906571d0989d3a74b98f6b4bcc1958368a0a5eb42e5c92bf11b6",
-      "after": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
+      "before": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
+      "after": "d3afdd3ebf229a0397e1b4eabd57275259be276f04d96d65c7be2ea3354a93b6",
       "owner": "scene-runtime",
-      "reason": "同步父层源组共用冷选、热升和物理方形回退。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-parented-sprites"
+      "reason": "同步初始多 Surface 根预热与增量加屏的边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "aad8a9e225988ea8925dc5ff5219a751304737a0ee7b47dc0607ae0421f01af9",
+      "after": "07aaa14ff7c9e353cc58da43b3e227641ca6859c632d91efc147bfa5558cac83",
+      "owner": "scene-runtime",
+      "reason": "同步根预热复用的实际策略匹配、生命周期及首次写时复制。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     }
   ]
 }

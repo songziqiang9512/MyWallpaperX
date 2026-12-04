@@ -955,7 +955,7 @@ extension SceneDesktopWallpaperHost {
         // Before the Session starts, the shared spectrum can belong to the outgoing work.
         let preparedSurfaces = try context.makeSurfacePreparationInput(
             dynamicValues: initialValues, topology: topology, audioInput: .silent
-        ).prepare(displayIDs: surfaceDisplayIDs, cancellation: cancellation)
+        ).prepare(displayIDs: surfaceDisplayIDs, cancellation: cancellation, reuseRootPrewarm: true)
 #if DEBUG
         let preparedFrameCount = (ScenePerformanceCounterHub.shared.snapshot()[.framesRendered] ?? 0)
             - framesBeforeParticlePreparation

@@ -51,6 +51,7 @@ final class SceneParticlePlaybackState {
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
         destroyedAuthoredLayerIDs: Set<Int> = [],
+        rootPrewarmBatch: SceneParticleRuntime.RootPrewarmBatch? = nil,
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
@@ -74,6 +75,7 @@ final class SceneParticlePlaybackState {
             initialPlayback: initialPlayback,
             initialAudioInput: initialAudioInput, initialSceneTime: initialSceneTime,
             destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs,
+            rootPrewarmBatch: rootPrewarmBatch,
             shouldCancelPrewarm: shouldCancelPrewarm
         )
         self.runtime = runtime
