@@ -78,8 +78,8 @@ private final class InspectorCardRouteProbe {
     workspace.publishPresentation()
     let coordinator = WallpaperLibraryInspectorCoordinator(workspace: workspace, manager: WallpaperManager(),
         images: SILService(), steam: steam, pixabay: PixabayService(), makePrimaryAction: { _ in {} },
-        makeFavoriteAction: { _ in nil }, canOrganize: { true },
-        availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _ in })
+        makeFavoriteAction: { _, _ in nil }, canOrganize: { true },
+        availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
     let route = InspectorCardRouteProbe(workspace: workspace, inspector: coordinator)
     route.onInspect(first); await WallpaperLibraryInspectorHarness.pump()
     let firstToken = coordinator.inspectorToken
@@ -125,8 +125,8 @@ private final class InspectorCardRouteProbe {
             preparations += 1
             return workspace.playing == content.reference || content.capabilities.contains(.play) ? {} : nil
         },
-        makeFavoriteAction: { _ in nil }, canOrganize: { workspace.presentation.canEditCollections },
-        availabilityChanges: availability.eraseToAnyPublisher(), onChoosePlaylist: { _, _ in })
+        makeFavoriteAction: { _, _ in nil }, canOrganize: { workspace.presentation.canEditCollections },
+        availabilityChanges: availability.eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
     await WallpaperLibraryInspectorHarness.pump()
     let localProbe = InspectorProbe()
     coordinator.inspect(content: value)
@@ -228,8 +228,8 @@ private final class InspectorCardRouteProbe {
                 else { workspace.playing = content.reference; applies += 1 }
                 workspace.playbackChanges.send()
             }
-        }, makeFavoriteAction: { _ in nil }, canOrganize: { true },
-        availabilityChanges: availability.eraseToAnyPublisher(), onChoosePlaylist: { _, _ in })
+        }, makeFavoriteAction: { _, _ in nil }, canOrganize: { true },
+        availabilityChanges: availability.eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
     let probe = InspectorProbe()
     onlineCoordinator.inspect(content: online)
     await WallpaperLibraryInspectorHarness.pump()
@@ -268,8 +268,8 @@ private final class InspectorCardRouteProbe {
     workspace.publishPresentation()
     let coordinator = WallpaperLibraryInspectorCoordinator(workspace: workspace, manager: manager,
         images: SILService(), steam: SteamWorkshopService(), pixabay: PixabayService(),
-        makePrimaryAction: { _ in nil }, makeFavoriteAction: { _ in nil }, canOrganize: { false },
-        availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _ in })
+        makePrimaryAction: { _ in nil }, makeFavoriteAction: { _, _ in nil }, canOrganize: { false },
+        availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
     let probe = InspectorProbe()
     let host = split.children.flatMap(\.children).compactMap { $0 as? InspectorHostViewController }.first!
     let animationHost = host.view.superview!, overlay = animationHost.superview!

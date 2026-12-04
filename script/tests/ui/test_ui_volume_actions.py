@@ -53,7 +53,7 @@ class UIVolumeActionsTests(unittest.TestCase):
             "// ACTUAL_SETTINGS_VOLUME_HANDLER": declaration(settings.read_text(), "    @objc private func handleVolumeChange("),
             "// ACTUAL_SETTINGS_MUTE_HANDLER": declaration(settings.read_text(), "    @objc private func handleMuteToggle("),
             "// ACTUAL_MANAGER_VOLUME_METHODS": "\n".join(declaration(manager.read_text(), signature) for signature in (
-                "    func updateVolume(", "    func setMuted(")),
+                "    func updateVolume(", "    func setPlaybackVolumeFromControl(", "    func setMuted(")),
             "// ACTUAL_ENGINE_VOLUME_METHOD": declaration(engine.read_text(), "    public func setVolume("),
         }
         scene_handler = declaration(scene.read_text(), "    func handle(")

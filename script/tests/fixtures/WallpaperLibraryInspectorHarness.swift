@@ -246,7 +246,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
                 primaryFactoryCalls += 1
                 let generation = primaryGeneration
                 return { if primaryGeneration == generation { primary.append(content.reference) } }
-            }, makeFavoriteAction: { content in
+            }, makeFavoriteAction: { content, _ in
                 let action = favoriteState(content, workspace: workspace, canEdit: workspace.presentation.canEditCollections)
                 guard action.canExecute else { return nil }
                 return {
@@ -257,7 +257,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
                 }
             }, canOrganize: { workspace.presentation.canEditCollections },
             availabilityChanges: availability.eraseToAnyPublisher(),
-            onChoosePlaylist: { ref, _ in memberships.append(ref) })
+            onChoosePlaylist: { ref, _, _ in memberships.append(ref) })
         windowController.coordinator = coordinator
         let probe = InspectorProbe()
         var checks: [String: Bool] = [:]
@@ -813,7 +813,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         func canEditPolicy() -> Bool { policyWorkspace.presentation.canEditCollections && !policyUndo.isApplyingTransaction }
         let policyCoordinator = WallpaperLibraryInspectorCoordinator(workspace: policyWorkspace,
             manager: manager, images: images, steam: steam, pixabay: pixabay, makePrimaryAction: { _ in nil },
-            makeFavoriteAction: { value in
+            makeFavoriteAction: { value, _ in
                 let action = favoriteState(value, workspace: policyWorkspace, canEdit: canEditPolicy())
                 guard action.canExecute else { return nil }
                 return {
@@ -823,7 +823,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
                     policyFavorites.append(value.reference)
                 }
             }, canOrganize: canEditPolicy, availabilityChanges: policyUndo.applyingChanges.eraseToAnyPublisher(),
-            onChoosePlaylist: { ref, _ in policyMemberships.append(ref) })
+            onChoosePlaylist: { ref, _, _ in policyMemberships.append(ref) })
         policyCoordinator.inspect(content: offlineVideo); await pump()
         let offlineVideoView = probe.mounts.last!.1 as! VideoLibraryInspectorView
         checks["offline-favorite-inspector-keeps-removal-without-granting-playlist-write"] = offlineVideoView.actions.state.isFavorite
@@ -947,6 +947,17 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         coordinator.syncPixabaySelection(nil); await pump()
         checks["cleared-pixabay-selection-releases-current-inspector-without-reopening"] = coordinator.inspectedReference == nil
             && coordinator.previewReference == nil
+        coordinator.inspect(content: secondVideoValue, tracksSelection: false)
+        _ = coordinator.preview(content: secondVideoValue, tracksSelection: false)
+        coordinator.syncSelection(content: imageValue)
+        coordinator.syncSelection(content: nil)
+        var unrelatedMoves = 0
+        coordinator.onMoveSelection = { _ in unrelatedMoves += 1 }
+        let consumedArrow = coordinator.previewPanel(panel, handle: arrow)
+        checks["playback-menu-details-and-preview-keep-their-work-during-grid-selection"] =
+            coordinator.inspectedReference == secondVideo && coordinator.previewReference == secondVideo && unrelatedMoves == 0 && !consumedArrow
+        coordinator.closeInspector()
+        coordinator.closePreview()
         window.orderOut(nil)
         checks.merge(try await inspectorPresentationRefreshChecks(split: split), uniquingKeysWith: { _, new in new })
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)

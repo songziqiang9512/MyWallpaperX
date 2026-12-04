@@ -251,10 +251,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         case .mute:
             PlaybackCommandMultiplexer.shared.dispatch(.setMuted(!PlaybackMuteState.shared.isMuted))
         case let .volume(value):
-            wallpaperManager.updateVolume(value)
-            if PlaybackMuteState.shared.isMuted != (value == 0) {
-                PlaybackCommandMultiplexer.shared.dispatch(.setMuted(value == 0))
-            }
+            wallpaperManager.setPlaybackVolumeFromControl(value)
         case .properties:
             let current = capturePresentation()
             guard case let .workshop(record) = presentation?.content,
@@ -337,11 +334,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
 
     private func cyclePlaybackMode() {
         guard capturePresentation().content != .none else { return }
-        switch wallpaperManager.playbackMode() {
-        case .loop: wallpaperManager.setSequentialPlaybackEnabled(true)
-        case .sequential: wallpaperManager.setRandomPlaybackEnabled(true)
-        case .random: wallpaperManager.setLoopPlaybackEnabled(true)
-        }
+        wallpaperManager.cyclePlaybackMode()
     }
 
 

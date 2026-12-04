@@ -28,6 +28,13 @@ extension WallpaperManager {
         PlaybackCommandMultiplexer.shared.dispatch(.setVolume(Float(clampedVolume)))
     }
 
+    func setPlaybackVolumeFromControl(_ volume: Double) {
+        updateVolume(volume)
+        if PlaybackMuteState.shared.isMuted != (volume == 0) {
+            PlaybackCommandMultiplexer.shared.dispatch(.setMuted(volume == 0))
+        }
+    }
+
     func setMuted(_ muted: Bool) {
         // 静音是独立门，不把公共主音量改成 0；这样 Scene/Web/Video
         // 都能保留同一个可听音量，解除静音只需重新投影该值。
@@ -270,6 +277,14 @@ extension WallpaperManager {
         next.sequentialPlayback = mode == .sequential
         next.autoSwitchEnabled = mode != .loop
         settings = next
+    }
+
+    func cyclePlaybackMode() {
+        switch playbackMode() {
+        case .loop: setSequentialPlaybackEnabled(true)
+        case .sequential: setRandomPlaybackEnabled(true)
+        case .random: setLoopPlaybackEnabled(true)
+        }
     }
 
     func performSystemHotkeyAction(_ action: SystemHotkeyAction) {

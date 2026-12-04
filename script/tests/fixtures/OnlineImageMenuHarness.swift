@@ -122,22 +122,22 @@ private typealias PixabayService = MenuOnline
     let pixabay = MenuOnline()
     var canOrganize = true
     var stops = 0
-    var onInspect: ((WallpaperContentItem) -> Void)?
-    var onPreview: ((WallpaperContentItem) -> Void)?
+    var onInspect: ((WallpaperContentItem, Bool) -> Void)?
+    var onPreview: ((WallpaperContentItem, Bool) -> Void)?
     func hostWindow() -> NSWindow? { nil }
     init(workspace: MenuWorkspace) { self.workspace = workspace }
     func favoriteActionState(for items: [WallpaperContentItem]) -> WallpaperLibraryFavoriteActionState {
         .init(canEdit: canOrganize, hasItems: !items.isEmpty, allFavorite: false,
               allOrganizable: items.allSatisfy { $0.capabilities.contains(.organize) })
     }
-    func makeFavoriteAction(resolved: (items: [WallpaperContentItem], state: WallpaperLibraryFavoriteActionState)) -> (() -> Void)? { nil }
+    func makeFavoriteAction(resolved: (items: [WallpaperContentItem], state: WallpaperLibraryFavoriteActionState), tracksSelection: Bool = true) -> (() -> Void)? { nil }
     func stop(_ reference: WallpaperReference, expectedTicket: UUID) {
         guard workspace.playing == reference, manager.playbackSwitch.committed?.ticket == expectedTicket else { return }
         stops += 1; workspace.playing = nil
     }
     func makeFavoriteAction(_ references: [WallpaperReference]) -> (() -> Void)? { nil }
     func choosePlaylist(_ references: [WallpaperReference], anchor: NSView?) {}
-    func makePlaylistMenu(_ references: [WallpaperReference]) -> NSMenu? { nil }
+    func makePlaylistMenu(_ references: [WallpaperReference], tracksSelection: Bool = true) -> NSMenu? { nil }
     func reveal(_ items: [WallpaperContentItem]) {}
     func removalTitle(for page: MenuPage) -> String { "移除" }
     func remove(_ items: [WallpaperContentItem], from page: MenuPage) {}
@@ -249,7 +249,7 @@ private typealias PixabayService = MenuOnline
             value.workspace.contents[local.reference] = local
             let localMenu = value.menu(local, source: source)!
             var inspected: [WallpaperReference] = []
-            value.commands.onInspect = { inspected.append($0.reference) }
+            value.commands.onInspect = { item, _ in inspected.append(item.reference) }
             perform(localMenu, "查看信息")
             checks["\(source)-published-content-keeps-native-library-actions-without-download-duplicates"] = inspected == [local.reference]
                 && !localMenu.items.contains { ["下载原图", "下载并设为壁纸", "取消下载"].contains($0.title) }

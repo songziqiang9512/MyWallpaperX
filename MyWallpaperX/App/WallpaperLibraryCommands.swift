@@ -11,8 +11,8 @@ import Combine
     let pixabay: PixabayService
     let hostWindow: () -> NSWindow?
     private var browseSelectionOrder: [WallpaperLibraryPage: () -> [WallpaperReference]] = [:]
-    var onInspect: ((WallpaperContentItem) -> Void)?
-    var onPreview: ((WallpaperContentItem) -> Void)?
+    var onInspect: ((WallpaperContentItem, Bool) -> Void)?
+    var onPreview: ((WallpaperContentItem, Bool) -> Void)?
     var onAddWallpapers: ((UUID) -> Void)?
     var onCloseInspector: (() -> Void)?
     private(set) var relationshipUndo: WallpaperLibraryRelationshipUndo?
@@ -68,7 +68,8 @@ import Combine
     }
 
     func makeFavoriteAction(_ references: [WallpaperReference]? = nil,
-                            resolved: (items: [WallpaperContentItem], state: WallpaperLibraryFavoriteActionState)? = nil) -> (() -> Void)? {
+                            resolved: (items: [WallpaperContentItem], state: WallpaperLibraryFavoriteActionState)? = nil,
+                            tracksSelection: Bool = true) -> (() -> Void)? {
         guard let items = resolved?.items ?? resolveSelection(references) else { return nil }
         let action = resolved?.state ?? favoriteActionState(for: items)
         guard action.canExecute else { return nil }
@@ -78,7 +79,7 @@ import Combine
             guard let self, self.workspace.presentation.page == page,
                   self.workspace.relationships.resetEpoch == epoch,
                   self.workspace.presentation.selectionState.sessionID == sessionID else { return }
-            self.toggleFavorite(fixed, expectingRemoval: action.isRemoving)
+            self.toggleFavorite(fixed, expectingRemoval: action.isRemoving, tracksSelection: tracksSelection)
         }
     }
 
@@ -183,14 +184,14 @@ import Combine
         return menu
     }
 
-    func toggleFavorite(_ references: [WallpaperReference]? = nil, expectingRemoval: Bool? = nil) {
+    func toggleFavorite(_ references: [WallpaperReference]? = nil, expectingRemoval: Bool? = nil, tracksSelection: Bool = true) {
         guard canOrganize, let collections = workspace.collections else { return }
         guard let items = resolveSelection(references) else { return }
         let action = favoriteActionState(for: items)
         guard action.canExecute, expectingRemoval == nil || expectingRemoval == action.isRemoving else { return }
         let enabled = !action.isRemoving
         perform(items.map { .setFavorite($0.organizationItem, enabled, Date()) }, name: enabled ? String(localized: "Favorite") : String(localized: "Unfavorite"),
-                page: .favorites, collections: collections, selectedReferences: Set(items.map(\.reference)))
+                page: .favorites, collections: collections, selectedReferences: tracksSelection ? Set(items.map(\.reference)) : [])
     }
 
     private func resolveSelection(_ references: [WallpaperReference]?) -> [WallpaperContentItem]? {
@@ -200,13 +201,14 @@ import Combine
         catch { workspace.presentation.report(error); return nil }
     }
 
-    func choosePlaylist(_ references: [WallpaperReference]? = nil, anchor: NSView? = nil) {
-        guard let menu = makePlaylistMenu(references) else { return }
+    func choosePlaylist(_ references: [WallpaperReference]? = nil, anchor: NSView? = nil, tracksSelection: Bool = true) {
+        guard let menu = makePlaylistMenu(references, tracksSelection: tracksSelection) else { return }
         if let anchor { ToolbarMenu.popUp(anchor: anchor, menu: menu) }
         else if let view = hostWindow()?.contentView { menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.midX, y: view.bounds.midY), in: view) }
     }
 
-    func makePlaylistMenu(_ references: [WallpaperReference]? = nil, permitsAction: (() -> Bool)? = nil) -> NSMenu? {
+    func makePlaylistMenu(_ references: [WallpaperReference]? = nil, permitsAction: (() -> Bool)? = nil,
+                          tracksSelection: Bool = true) -> NSMenu? {
         let requested = references ?? selection.map(\.reference)
         let ordered = requested.count > 1 ? browseSelectionOrder[workspace.presentation.page]?() : nil
         let resolved = ordered.flatMap { Set($0) == Set(requested) ? $0 : nil } ?? requested
@@ -222,7 +224,7 @@ import Combine
                       self.workspace.presentation.page == page, self.workspace.presentation.selectionState.sessionID == session,
                       let current = self.resolveSelection(items.map(\.reference)) else { return }
                 guard current.count == items.count, current.allSatisfy({ $0.capabilities.contains(.organize) }) else { return }
-                let receipt = self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference)))
+                let receipt = tracksSelection ? self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference))) : nil
                 self.playlists?.add(current.map(\.organizationItem), to: list.id) { [weak self] in
                     self?.workspace.presentation.completeOrganizationOperation(receipt, succeeded: true)
                 }
@@ -234,7 +236,7 @@ import Combine
                   self.workspace.presentation.page == page, self.workspace.presentation.selectionState.sessionID == session,
                   let current = self.resolveSelection(items.map(\.reference)) else { return }
             guard current.count == items.count, current.allSatisfy({ $0.capabilities.contains(.organize) }) else { return }
-            let receipt = self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference)))
+            let receipt = tracksSelection ? self.workspace.presentation.beginOrganizationOperation(Set(current.map(\.reference))) : nil
             self.playlists?.create(members: current.map(\.organizationItem)) { [weak self] in
                 self?.workspace.presentation.completeOrganizationOperation(receipt, succeeded: true)
             }
@@ -280,8 +282,8 @@ import Combine
         else { imports.chooseFiles(to: page) }
     }
 
-    func inspectSelection() { if selection.count == 1, let item = selection.first { onInspect?(item) } }
-    func previewSelection() { if selection.count == 1, let item = selection.first { onPreview?(item) } }
+    func inspectSelection() { if selection.count == 1, let item = selection.first { onInspect?(item, true) } }
+    func previewSelection() { if selection.count == 1, let item = selection.first { onPreview?(item, true) } }
     func reveal(_ items: [WallpaperContentItem]? = nil) {
         let urls = (items ?? selection).filter { $0.capabilities.contains(.reveal) }.compactMap { $0.locator.path.map { URL(fileURLWithPath: $0) } }
         if !urls.isEmpty { FinderRevealCoordinator.shared.reveal(urls) }
@@ -571,7 +573,8 @@ import Combine
         }
     }
 
-    func contextMenu(for items: [WallpaperContentItem], includeRecoverySourcePage: Bool = true, includeFavorite: Bool = true) -> NSMenu? {
+    func contextMenu(for items: [WallpaperContentItem], includeRecoverySourcePage: Bool = true, includeFavorite: Bool = true,
+                     tracksSelection: Bool = true) -> NSMenu? {
         guard !items.isEmpty else { return nil }
         let menu = NSMenu(); menu.autoenablesItems = false
         let epoch = workspace.relationships.resetEpoch
@@ -606,8 +609,8 @@ import Combine
                     ScreenSaverWindowController.shared.show(reference: item.reference, relativeTo: self.hostWindow())
                 }
             }
-            add(String(localized: "Get Info"), "info.circle") { [weak self] in self?.onInspect?(item) }
-            add(String(localized: "Preview"), "eye", enabled: item.capabilities.contains(.quickLook) || item.kind == .web || item.kind == .scene) { [weak self] in self?.onPreview?(item) }
+            add(String(localized: "Get Info"), "info.circle") { [weak self] in self?.onInspect?(item, tracksSelection) }
+            add(String(localized: "Preview"), "eye", enabled: item.capabilities.contains(.quickLook) || item.kind == .web || item.kind == .scene) { [weak self] in self?.onPreview?(item, tracksSelection) }
             if WallpaperLibraryImportCoordinator.canRelocate(item, relationships: workspace.relationships) {
                 add(String(localized: "Relocate File…"), "folder.badge.questionmark", enabled: canOrganize) { [weak self] in
                     self?.imports.chooseReplacement(for: item.reference)
@@ -624,12 +627,12 @@ import Combine
         }
         if includeFavorite {
             let state = favoriteActionState(for: items)
-            let action = makeFavoriteAction(resolved: (items, state))
+            let action = makeFavoriteAction(resolved: (items, state), tracksSelection: tracksSelection)
             add(state.title, state.isRemoving ? "heart.fill" : "heart", enabled: state.canExecute) { action?() }
         }
         let playlistItem = NSMenuItem(title: String(localized: "Add to Playlist"), action: nil, keyEquivalent: "")
         playlistItem.image = NSImage(systemSymbolName: "text.badge.plus", accessibilityDescription: nil)
-        playlistItem.submenu = makePlaylistMenu(items.map(\.reference))
+        playlistItem.submenu = makePlaylistMenu(items.map(\.reference), tracksSelection: tracksSelection)
         playlistItem.isEnabled = playlistItem.submenu != nil
         menu.addItem(playlistItem)
         let files = items.compactMap { item -> URL? in
@@ -671,7 +674,7 @@ import Combine
                 }
             }
         }
-        if !workspace.presentation.page.isRemoteBrowse {
+        if tracksSelection && !page.isRemoteBrowse {
             menu.addItem(.separator())
             add(removalTitle(for: page), "trash", enabled: canOrganize) { [weak self] in self?.remove(items, from: page) }
         }

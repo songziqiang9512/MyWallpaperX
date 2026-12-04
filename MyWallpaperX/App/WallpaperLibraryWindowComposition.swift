@@ -129,10 +129,10 @@ import Combine
         makePrimaryAction: { [weak self] content in
             guard let self else { return nil }
             return self.commands.makePrimaryAction(for: content, from: self.sourceSnapshot)
-        }, makeFavoriteAction: { [weak self] in self?.makeCardFavoriteAction($0) },
+        }, makeFavoriteAction: { [weak self] item, tracks in tracks ? self?.makeCardFavoriteAction(item) : self?.commands.makeFavoriteAction([item.reference], tracksSelection: false) },
         canOrganize: { [weak self] in self?.commands.canOrganize == true },
         availabilityChanges: commands.availabilityChanges,
-        onChoosePlaylist: { [weak self] ref, anchor in self?.commands.choosePlaylist([ref], anchor: anchor) })
+        onChoosePlaylist: { [weak self] ref, anchor, tracks in self?.commands.choosePlaylist([ref], anchor: anchor, tracksSelection: tracks) })
     private lazy var adapter: WallpaperLibraryCellAdapter = WallpaperLibraryCellAdapter(manager: manager, images: images, steam: steam, pixabay: pixabay,
         isPlaying: { [weak self] in self?.cardState?.isPlaying($0) ?? false },
         isSwitching: { [weak self] in self?.cardState?.isSwitching($0) ?? false },
@@ -146,7 +146,7 @@ import Combine
         return self.adapter.makeCell(collection: collection, indexPath: path, content: content, state: state)
     }
     private lazy var chrome = WallpaperLibraryPageChrome(content: detail)
-    private lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam)
+    private lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam, workspace: workspace, commands: commands)
     private lazy var steamBrowserContent: AppKitSteamWorkshopBrowserView = {
         let view = AppKitSteamWorkshopBrowserView(selection: workspace.presentation.selectionBinding(for: .workshop))
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
@@ -192,7 +192,7 @@ import Combine
 
     func start() {
         split.loadViewIfNeeded()
-        playbackBar.install(in: chrome, playbackChanges: workspace.playbackChanges)
+        playbackBar.install(in: chrome)
         configureActions()
         manager.$settings.map(\.libraryBackgroundStyle).removeDuplicates()
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
@@ -289,8 +289,8 @@ import Combine
             return { task.cancel() }
         }
         artwork.onCoversChanged = { [weak self] in self?.covers = $0; self?.renderCovers() }
-        commands.onInspect = { [weak self] in self?.inspector.inspect(content: $0) }
-        commands.onPreview = { [weak self] in _ = self?.inspector.preview(content: $0) }
+        commands.onInspect = { [weak self] in self?.inspector.inspect(content: $0, tracksSelection: $1) }
+        commands.onPreview = { [weak self] in _ = self?.inspector.preview(content: $0, tracksSelection: $1) }
         commands.onCloseInspector = { [weak self] in self?.inspector.closeInspector(); self?.inspector.closePreview() }
         commands.onAddWallpapers = { [weak self] in self?.showPicker(for: $0) }
         commands.playlists?.onCreatedFromMembers = { [weak self] id in self?.showCreatedPlaylistNotice(id) }
