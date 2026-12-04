@@ -6,6 +6,7 @@ final class TestScreen {
     static var screens: [TestScreen] { [] }
     let frame: CGRect
     let backingScaleFactor: CGFloat = 1
+    let maximumFramesPerSecond = 60
     var deviceDescription: [NSDeviceDescriptionKey: Any] { [:] }
     init(_ frame: CGRect) { self.frame = frame }
 }
@@ -43,7 +44,13 @@ final class TestTextureLoader: @unchecked Sendable {
 }
 struct TestBaseImages { let textureLoader: TestTextureLoader }
 struct SceneDynamicSnapshot: Equatable { let frameIndex: UInt64; let generation: UInt64 }
-struct SceneParticleAudioInput: Equatable { let left: [Float]; let right: [Float]; let generation: UInt64 }
+struct SceneParticleAudioInput: Equatable {
+    let left: [Float]
+    let right: [Float]
+    let generation: UInt64
+    static let silent = Self(left: [], right: [], generation: 0)
+}
+struct TestScenePresentation { let listensToAudio = true }
 final class SceneAudioSpectrumInbox {
     static let shared = SceneAudioSpectrumInbox()
     var snapshot = SceneParticleAudioInput(left: [0.25], right: [0.5], generation: 7)
@@ -151,6 +158,7 @@ struct TestInstallationBoundary {
     let preparedIDs: Set<CGDirectDisplayID>, screenIDs: Set<CGDirectDisplayID>
 }
 @MainActor final class SceneDesktopWallpaperSession {
+    let presentation = TestScenePresentation()
     final class Surface {
         let window: TestWindow, metalView = TestView()
         var particlePlayback: SceneParticlePlaybackState?

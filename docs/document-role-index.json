@@ -399,7 +399,7 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ffbeafd2d284083ea227a3f15112d1d3de0e65d1001eab7ce52fcaa56ec2d38c",
+        "sourceSHA256": "fff43d117bfacc05fb72a1f6eee4e34c058286403144b0904c2a522f5b32fbc1",
         "method": "document_registry --audit + document_health --check",
         "scope": "登记两部原作多 Surface 优化对照、状态与实际切档回归。",
         "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"

@@ -101,6 +101,7 @@ struct TestPreparedResources {let baseImages:ControlledFontWorker}
 typealias TestLaunchContext = SceneDesktopWallpaperLaunchContext
 extension TestCursorProgram {func restoreEdgeState(_ state:TestCursorState) {}}
 @MainActor final class SceneDesktopWallpaperSession {
+    let presentation = TestScenePresentation()
     var launchContext:TestLaunchContext?
     var dynamicTextTextures:ControlledFontWorker?
     var mediaThumbnailTextures:ControlledFontWorker?
@@ -124,6 +125,7 @@ extension TestCursorProgram {func restoreEdgeState(_ state:TestCursorState) {}}
     var videoTextureSourceRegistry:TestResettable?,soundPlaybackRegistry:TestResettable?
     var firstFramePresentationRegistration:Int?
     var userPropertyTextureLoad=TestUserTextureLoad.empty
+    var hasHeldScriptMipFrame = false
     var debugPointerOverride:Int?
     func releaseUserShortcutScopes() {};func cancelPendingUserTextureUpdates() {};func removePointerEventMonitors() {}
     func teardownSceneScriptOwners(_ context:TestLaunchContext,reason:SceneGraphExecutionResetReason) {}

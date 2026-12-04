@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 279387
+      "bytes": 279495
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -772,15 +772,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "520e85cae102b7ca18d6d57cef95f95b612f8885e85d29e72897377909fcc754",
-      "after": "c1f2025ad129069775a98b66c255beb70c2655a646cb2cd117c33eacd90c924a",
-      "owner": "scene-runtime",
-      "reason": "登记两部原作多 Surface 优化对照、状态与实际切档回归。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
       "after": "d3afdd3ebf229a0397e1b4eabd57275259be276f04d96d65c7be2ea3354a93b6",
@@ -795,6 +786,15 @@
       "after": "07aaa14ff7c9e353cc58da43b3e227641ca6859c632d91efc147bfa5558cac83",
       "owner": "scene-runtime",
       "reason": "同步根预热复用的实际策略匹配、生命周期及首次写时复制。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "c1f2025ad129069775a98b66c255beb70c2655a646cb2cd117c33eacd90c924a",
+      "after": "2156bfe99a687dd1a14586f9f21968832ebd13bb6f6835c681f51927d8d9d27d",
+      "owner": "scene-runtime",
+      "reason": "记录恢复的多屏重配和退出行为门。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     }
   ]
