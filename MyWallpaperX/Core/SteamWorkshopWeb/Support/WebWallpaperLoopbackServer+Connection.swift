@@ -31,8 +31,9 @@ extension WebWallpaperLoopbackServer {
     }
 
     /// 完整响应超过该长度时流式发送；Range 始终以有限窗口分块。
-    static let streamingThreshold: Int64 = 64 * 1024 * 1024
     static let connectionChunkSize = 1 << 20
+    static let maxBufferedResourceBytes = Int64(4 * connectionChunkSize)
+    static let largeFileCloseThreshold: Int64 = 64 * 1024 * 1024
     static let maxRequestsPerConnection = 64
     static let idleConnectionTimeout: TimeInterval = 5
     static let headerTerminator = Data("\r\n\r\n".utf8)
@@ -272,10 +273,11 @@ extension WebWallpaperLoopbackServer {
             return
         }
         if !isHeadRequest, !transformsOpenedResponse,
-           opened.range != nil || opened.stat.fileSize > Self.streamingThreshold {
+           opened.range != nil || opened.stat.fileSize > Self.maxBufferedResourceBytes {
+            let closesForSize = opened.range == nil && opened.stat.fileSize > Self.largeFileCloseThreshold
             transferredHandle = true
             streamFile(opened, mimeType: mimeType, validators: validators, requestURL: requestURL,
-                keepAlive: opened.range != nil && keepAlive, leftover: leftover, on: context)
+                keepAlive: keepAlive && !closesForSize, leftover: leftover, on: context)
             return
         }
         let data = try WebWallpaperLocalSchemeHandler.readResponseData(from: opened.handle,
@@ -353,9 +355,11 @@ extension WebWallpaperLoopbackServer {
             resource = current
         }
         let deliveredResource = resource
+        let sessionCookie = stream.range == nil && stream.stat.fileSize <= Self.largeFileCloseThreshold
+            && mimeType.hasPrefix("text/html") ? accessCookieHeader : nil
         sendHTTPResponse(statusCode: stream.range == nil ? 200 : 206, mimeType: mimeType,
             totalSize: stream.stat.fileSize, range: stream.range, body: Data(), contentLength: stream.length,
-            acceptsRanges: true, validators: validators, keepAlive: keepAlive, sessionCookie: nil,
+            acceptsRanges: true, validators: validators, keepAlive: keepAlive, sessionCookie: sessionCookie,
             on: context, failure: { try? stream.handle.close() }) { [weak self] in
             guard let self else { try? stream.handle.close(); return }
             self.streamNextChunk(from: stream.handle, remaining: stream.length, requestURL: requestURL,
@@ -378,11 +382,6 @@ extension WebWallpaperLoopbackServer {
             context.connection.cancel()
             return
         }
-        guard remaining > 0 else {
-            try? fileHandle.close()
-            finishStream(on: context, keepAlive: keepAlive, leftover: leftover)
-            return
-        }
         let current = schemeHandler.readableRootsSnapshot().generation == resource.authorizationGeneration
             ? resource : schemeHandler.revalidatedResource(resource)
         guard var resource = current else {
@@ -396,19 +395,15 @@ extension WebWallpaperLoopbackServer {
             // 声明长度尚未读满就 EOF（文件在交付中被改写/截断）：与自定义 scheme
             // 路径的 truncatedDuringDelivery 同语义的失败。响应头已发出、无法再改
             // 状态码，只能留诊断并关闭连接，绝不把截断体当正常结束静默交付。
-            if remaining > 0 {
 #if DEBUG
-                diagnosticHandler?(
-                    "loopback.stream.truncated",
-                    .warning,
-                    "truncated_during_delivery remaining=\(remaining)",
-                    requestURL
-                )
+            diagnosticHandler?(
+                "loopback.stream.truncated",
+                .warning,
+                "truncated_during_delivery remaining=\(remaining)",
+                requestURL
+            )
 #endif
-                context.connection.cancel()
-                return
-            }
-            finishStream(on: context, keepAlive: keepAlive, leftover: leftover)
+            context.connection.cancel()
             return
         }
         if schemeHandler.readableRootsSnapshot().generation != resource.authorizationGeneration {
@@ -443,7 +438,7 @@ extension WebWallpaperLoopbackServer {
         })
     }
 
-    /// Range 保原 keep-alive/pipeline 语义；完整大文件保原显式 FIN。
+    /// 按实际响应的连接策略继续原请求队列，或显式写完再关。
     private func finishStream(on context: ConnectionContext, keepAlive: Bool, leftover: Data) {
         if keepAlive {
             continueAfterResponse(on: context, leftover: leftover, keepAlive: true)

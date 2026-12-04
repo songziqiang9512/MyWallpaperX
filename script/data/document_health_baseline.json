@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37299
+      "bytes": 37436
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47224
+      "bytes": 47307
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 277492
+      "bytes": 278673
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 269374
+      "bytes": 270477
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,7 +218,7 @@
     },
     "docs/web/current-state.md": {
       "lines": 148,
-      "bytes": 55307
+      "bytes": 55547
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
@@ -700,15 +700,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "adfcae7ccd92d3ecd62ebb67f57ac0ab4d7fda58ec74b719d917abc595c131d9",
-      "after": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
-      "owner": "web-runtime",
-      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
-      "decision": "docs/web/current-state.md#web-text-media-demand"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/advanced-object-coverage.md",
       "before": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
       "after": "65ecce08c3844dfc8f2e7ef64198c435cde0b9539075368cf01469a022380722",
@@ -764,38 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "c5f75f9c1c5f2467b6d0260df324f574d78325fac41d3ddd1580aab732725500",
-      "after": "598f08c4f3bca4e4ab720385437c11f28c6fd884084d169b2ce94fc32e04c7e8",
-      "owner": "video-playback",
-      "reason": "定位 Video 可见确认中完成信号和现有观察 owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+      "before": "598f08c4f3bca4e4ab720385437c11f28c6fd884084d169b2ce94fc32e04c7e8",
+      "after": "d622d689395090d763ed0faa9097c2869c928cb685b0602598965ee80f9779df",
+      "owner": "web-playback",
+      "reason": "定位复用分块链的 Web 本地资源 owner。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "4a6dc26f1b4934850ad197596d8b93f4ea3e575be4778b8d50ef0496f34643ce",
-      "after": "89de2fe9c992cb49376a73b11acda0d6ae043022929ac30b99e12498b073cac4",
-      "owner": "video-playback",
-      "reason": "关联 Video 原片换片与实际可见确认。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+      "before": "89de2fe9c992cb49376a73b11acda0d6ae043022929ac30b99e12498b073cac4",
+      "after": "16fcfb51dd79af8d72f0adf8725c2f2d894f2a31657437323a9545ab26b7b7c8",
+      "owner": "web-playback",
+      "reason": "连接作者画质的现役宿主与本地资源交付。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b0a9535343309ff72e88391db3c2ad774932a2c28ca0c337b9589631cd1a5617",
-      "after": "1fd41e00c766b1f73ffb2320d7dc7886a3c08c46bd2350fd9a9ad092b6de2a6e",
-      "owner": "video-playback",
-      "reason": "记录 Video 完成回调触发确认、原失败边界和真实双原作验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+      "before": "1fd41e00c766b1f73ffb2320d7dc7886a3c08c46bd2350fd9a9ad092b6de2a6e",
+      "after": "3de8849c40b530e806b05d343b71c7b31dd4bfd04a68f1c947e63e3b919894a7",
+      "owner": "web-playback",
+      "reason": "记录完整资源阈值、旧行为和实测门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "8e5947edfe712f9aaf62ebc150ea646f85c5049c3cd84723775af65db3794676",
-      "after": "fe38f32818445d45b46bda0f157a50f2c93d0f684f87eb27eb6e62a44df78b04",
-      "owner": "video-playback",
-      "reason": "记录双原作稳定终图、系统查询次数与交接时延。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+      "before": "fe38f32818445d45b46bda0f157a50f2c93d0f684f87eb27eb6e62a44df78b04",
+      "after": "f44c86de5071ac233a61038ac56acfbbee3ed3a7efd26920b865da99b7a6d571",
+      "owner": "web-playback",
+      "reason": "记录两部独立原作的画面及传输期内存。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
+      "after": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
+      "owner": "web-playback",
+      "reason": "同步完整静态资源、范围与授权的现役发送边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
     }
   ]
 }

@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f05b5867c27bb3b17cd3c88fde65c2c25fb85ff7f689417746da2545a0e39c8b",
+        "sourceSHA256": "279f7d9c9e0b332c141aed813b3942e390d80298cfa26ef3bf06e547a59110d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位 Video 可见确认中完成信号和现有观察 owner。",
-        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
+        "scope": "定位复用分块链的 Web 本地资源 owner。",
+        "limitations": "签名 M4 两部原作和原生 TCP 回归。内存证据限本地资源传输期 Web daemon。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "52769c32f3df1130ac850fc230338e6e23eab03d66166deadbdd5ed013bc71ba",
+        "sourceSHA256": "570b4136cc2b5542d4f917975f2c3ab962dc1155fb8ab0b4947f6ca31697d1e9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "关联 Video 原片换片与实际可见确认。",
-        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
+        "scope": "连接作者画质的现役宿主与本地资源交付。",
+        "limitations": "签名 M4 两部原作和原生 TCP 回归。内存证据限本地资源传输期 Web daemon。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e22c69b88b93176ef509265b026ba3c2d7749886bcad1bc87cde2fed1a858dbb",
+        "sourceSHA256": "b6fd1ef8ffc6c3e20f09baa8ab50893e69f3f0fe221abad5fa213420601e9015",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录 Video 完成回调触发确认、原失败边界和真实双原作验收。",
-        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
+        "scope": "记录完整资源阈值、旧行为和实测门。",
+        "limitations": "签名 M4 两部原作和原生 TCP 回归。内存证据限本地资源传输期 Web daemon。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "73b27a0e6d6cd2bfb9967b3ea200801dc97f796ad3c290b6d3d1aca7f54c9752",
+        "sourceSHA256": "5dfaafa1282dd3bbcb8ab76899d2caea343bb125ba02af3b126dc69a062567e1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录双原作稳定终图、系统查询次数与交接时延。",
-        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
+        "scope": "记录两部独立原作的画面及传输期内存。",
+        "limitations": "签名 M4 两部原作和原生 TCP 回归。内存证据限本地资源传输期 Web daemon。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2cdc5f117dfcdf12c08e92088b7c0fc9092e0de72bd3bdec88ce48ea995ecb02",
+        "sourceSHA256": "2a4f1f1465f987b3a37e64ff268a840c790c2676c3bc2d18da2e9d511eae28e2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 DOM 文字变化、歌曲需求、主框输入和媒体元素发现的职责与两部原作回执。",
-        "limitations": "M4 非持久 WKWebView 与现有回归。未测整机能耗、物理桌面呈现或完整 Web 样本矩阵。"
+        "scope": "同步完整静态资源、范围与授权的现役发送边界。",
+        "limitations": "签名 M4 两部原作和原生 TCP 回归。内存证据限本地资源传输期 Web daemon。"
       }
     },
     {
