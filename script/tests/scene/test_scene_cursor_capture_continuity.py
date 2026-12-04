@@ -278,7 +278,7 @@ enum Harness {
             "peerOwnerTargetPreserved": peerResult.layerMutations.first?
                 .ownerTarget == .layer(layerID: 10, field: .visibility),
             "peerTextRestoredAcrossCallbacks": peerResult.layerMutations.first?.text == "authored",
-            "peerScaleAccumulatedAcrossCallbacks": peerResult.layerMutations.first?.scale == .init(3, 3, 4),
+            "peerScaleAccumulatedAcrossCallbacks": peerResult.layerMutations.first?.scale == .init(3, 4, 5),
             "peerVisibilityRetainedAcrossCallbacks": peerResult.layerMutations.first?.visible == false,
             "peerFieldsRetainedAcrossCallbacks": peerResult.layerMutations.first?.fields == [.scale, .visibility, .text],
             "peerApplied": peerApplied,
@@ -287,7 +287,7 @@ enum Harness {
             ] == .string("authored"),
             "peerScalePublished": peerTopology.authoredLayerValues[
                 .layer(layerID: 20, field: .scale)
-            ] == .vector3(3, 3, 4),
+            ] == .vector3(3, 4, 5),
             "peerVisibilityPublished": peerTopology.authoredLayerValues[
                 .layer(layerID: 20, field: .visibility)
             ] == .bool(false),
@@ -472,17 +472,23 @@ enum Harness {
         const peer = thisScene.getLayer("owner-20");
         peer.text = "~";
         peer.visible = false;
-        peer.scale = peer.scale.add(new Vec3(1, 0, 0));
+        const growth = 6 / 3;
+        peer.scale = growth;
+        const scale = peer.scale;
+        if (scale.x !== 2 || scale.y !== 2 || scale.z !== 2) {
+            throw new Error("staged uniform scale unavailable");
+        }
         if (peer.text !== "~") throw new Error("staged text unavailable");
     }
     export function cursorMove(event) {
         const peer = thisScene.getLayer("owner-20");
         peer.scale = peer.scale.add(new Vec3(1, 2, 3));
-        if (peer.scale.y !== 3) throw new Error("staged scale unavailable");
+        if (peer.scale.y !== 4) throw new Error("staged scale unavailable");
         if (peer.visible !== false) throw new Error("staged visibility unavailable");
     }
     export function cursorUp(event) {
         const peer = thisScene.getLayer("owner-20");
+        peer.scale = Infinity;
         if (peer.text !== "~" || peer.scale.x !== 3 || peer.visible !== false) {
             throw new Error("cross-callback peer baseline unavailable");
         }
@@ -494,7 +500,7 @@ enum Harness {
     export function cursorDown(event) {
         const peer = thisScene.getLayer("owner-20");
         if (peer.text !== "authored") throw new Error("committed text unavailable");
-        if (peer.scale.x !== 3 || peer.scale.y !== 3 || peer.scale.z !== 4) {
+        if (peer.scale.x !== 3 || peer.scale.y !== 4 || peer.scale.z !== 5) {
             throw new Error("committed scale unavailable");
         }
         if (peer.visible !== false) throw new Error("committed visibility unavailable");

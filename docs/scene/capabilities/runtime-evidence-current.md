@@ -351,6 +351,13 @@ CPU探针用原CoreText加载器与原作者127B文本。保存的Jost-Black产�
 
 3792745102原project/pkg/tree、同(.96,.6666667)指针：前后都实际命中62并触发click，原图停17；当前同回调后frame123将36置true/17置false，后续真实source/材质→main/seal/GPU与PNG切到36。名字、变量、等价guard及两背景模型/材质/纹理路径改名的受控输入，从显式36开始点59后切17；这是另一初始输入的反向验证，非同Session往返。独立真实3087231311保斜带A→B→A、302/288原位置值与named材质消费，未回退刚恢复的能力。各次Ready/停止/Surface释放/排空成立。原输入、失败、PNG与独审归`.artifacts/scene-click-background-20261108/`。合成点击不授桌面物理输入、官方click/全部菜单或性能。
 
+<a id="numeric-layer-scale"></a>
+## 数值缩放与按钮回调
+
+Wallpaper Engine 2.8.0.42 在 960×540 色卡中分别由 `init` 写入 `6 / 3` 和 `new Vec3(2, 2, 2)`。两者的三轴回读均为 2，且均呈 160×160 绿色方块，静态正控为 80×80。本机沿原 [LayerValueHost 变换入口](scenescript-api-coverage.md#numeric-layer-scale)一次归一化。8 项真实 QuickJS 回归通过，包含同回调回读、后继向量累加、忽略非有限数和下帧发布。
+
+3815236471 原包在会话按钮 3126 内悬停时曾因数字赋值抛错，后续按下和释放无该 owner。签名 Debug `5a8bc808…df6247d` 在隔离设置关闭作者说明后，3126 收到 Enter、Down、Up、Click、Leave，截图按钮变亮放大，离开复原。独立 3211615441 的 43 继续完成点击与图层 28、30 换图。工程前后原包摘要一致，GPU 捕获完成。官方原包窗口能出画，说明没有响应来宾点击。本机仍有隐藏层命中，3126 的会话内容没有更新，余项归[开放队列](../roadmap/scene-open-breakpoint-queue.md#user-feedback)。色卡输入和局部截图归 `.artifacts/scene-number-scale-20261204`，本机运行归 `.artifacts/scene-evidence/runs/scene-numeric-scale-20261204`。
+
 <a id="initialization-exception"></a>
 ## 初始化异常与后继切图
 
