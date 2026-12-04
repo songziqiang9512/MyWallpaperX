@@ -15,6 +15,7 @@ from script.tests.scene.test_scene_prepared_script_resource_catalog import swift
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResourcesTask.swift"
 QUALITY = ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
+MIP_SELECTION = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/SceneOrdinaryImageMipSelection.swift"
 
 STUBS = r'''
 import Foundation
@@ -32,23 +33,31 @@ struct SceneRenderDescriptor {
         var utilityLayer: Utility? = nil
     }
     struct Utility { let framebufferSource: Int? }
-    struct Camera { var clearEnabled = true }
+    struct Camera {
+        var clearEnabled = true
+        var orthoWidth: Float?
+        var orthoHeight: Float?
+    }
     var camera = Camera()
-    struct Format { var metalPixelFormat: Int { 0 } }
+    enum PixelFormat { case bgra8Unorm }
+    struct Format { var metalPixelFormat: PixelFormat { .bgra8Unorm } }
     var layers: [Layer] = []
     var colorTargetFormat = Format()
     var requiresImageDepthAttachment = false
     var requiresImageAdditiveRGB = false
     var requiresImageNormalDepth = false
+    var persistsSceneColor = false
 }
 enum SceneDesktopWallpaperHostLaunchError: Error { case requiredImagePipelineUnavailable }
 struct SceneImageLayerPipeline {
-    init?(device: MTLDevice, pixelFormat: Int, preparesDepth: Bool, preparesAdditive: Bool, preparesNormalDepth: Bool, rasterSampleCount: Int, preparesMultisampleSeed: Bool) {
+    init?(device: MTLDevice, pixelFormat: SceneRenderDescriptor.PixelFormat, preparesDepth: Bool,
+          preparesReadOnlyDepth: Bool, preparesAdditive: Bool, preparesNormalDepth: Bool,
+          rasterSampleCount: Int, preparesMultisampleSeed: Bool, preparesMultisampleColorOnly: Bool) {
         if Backend.rejectPipeline { return nil }
     }
 }
 struct SceneImageEffectPipelineRepository {
-    init(device: MTLDevice, pixelFormat: Int, usesSixPointQuadrature: Bool) {}
+    init(device: MTLDevice, pixelFormat: SceneRenderDescriptor.PixelFormat, usesSixPointQuadrature: Bool) {}
     func prepareDirectDraw() -> Bool { true }
     func preparePuppetClipping() -> Bool {
         fatalError("resource handoff must not prepare unrelated Puppet pipelines")
@@ -115,6 +124,7 @@ struct ScenePreparedDeviceResources {
     let spriteTextureLoader: SceneMultiImageSpriteTextureLoader
     let baseImages: ScenePreparedBaseImageResources
     let staticModels: ScenePreparedStaticModelResources
+    let particleColorMipSelection: SceneOrdinaryImageMipSelection?
 }
 enum Backend { static var rejectPipeline = false; static let entered = DispatchSemaphore(value: 0) }
 '''
@@ -123,7 +133,9 @@ HARNESS = r'''
 @main enum Harness {
     static func task() -> ScenePreparedDeviceResourcesTask {
         .init(descriptor: .init(), directionalShadowDimensionLimit: 1024,
-            pointVolumeQuality: .disabled, modelReflectionsEnabled: false, resourceView: .init(), device: .init(), sceneGeneration: 1,
+            pointVolumeQuality: .disabled, modelReflectionsEnabled: false,
+            ordinaryColorMipLongEdge: 2048, automaticMipDensity: 0.5,
+            resourceView: .init(), device: .init(), sceneGeneration: 1,
             cacheDirectory: URL(fileURLWithPath: "/unused-resource-task-cache", isDirectory: true),
             cancellationCheck: {})
     }
@@ -139,6 +151,9 @@ HARNESS = r'''
             scalablePlannedColorLayerIDs: [17], modelMaterialPlan: .init(token: 73), modelAlbedoStates: states))
         let prepared = try t.value()
         out["plannedModels"] = prepared.baseImages.models.sorted()
+        if case let .maximumLongEdge(limit)? = prepared.particleColorMipSelection {
+            out["fixedParticleMipLimit"] = limit
+        }
         out["samePlanningPayload"] = prepared.baseImages.retainsModelDefaultAliases
             && prepared.baseImages.automaticMipSourceCount == 4
             && prepared.baseImages.scalablePlannedColorLayerIDs == [17]
@@ -179,13 +194,13 @@ class SceneScriptResourceTaskTests(unittest.TestCase):
         source.write_text(STUBS+"\n"+task+HARNESS)
         evidence = Path(os.environ["MWX_RESOURCE_TASK_EVIDENCE"]) if os.environ.get("MWX_RESOURCE_TASK_EVIDENCE") else None
         identity = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
-                    for path in [SOURCE, QUALITY, Path(__file__), Path(swift_declaration.__code__.co_filename)]}
+                    for path in [SOURCE, QUALITY, MIP_SELECTION, Path(__file__), Path(swift_declaration.__code__.co_filename)]}
         if evidence:
             evidence.mkdir(parents=True, exist_ok=True)
             (evidence / "Harness.swift").write_bytes(source.read_bytes())
             (evidence / "identity.json").write_text(json.dumps({"sources": identity,
                 "harnessSHA256": hashlib.sha256(source.read_bytes()).hexdigest()}, indent=2))
-        compile = subprocess.run(["xcrun","swiftc","-swift-version","5","-parse-as-library",str(source),str(QUALITY),"-o",str(root/"task")],
+        compile = subprocess.run(["xcrun","swiftc","-swift-version","5","-parse-as-library",str(source),str(QUALITY),str(MIP_SELECTION),"-o",str(root/"task")],
             capture_output=True,text=True,timeout=60)
         if evidence:
             (evidence / "compile.stderr").write_text(compile.stderr)
@@ -206,6 +221,7 @@ class SceneScriptResourceTaskTests(unittest.TestCase):
         self.assertTrue(self.facts["metadata"])
         self.assertTrue(self.facts["waitingReached"])
         self.assertEqual(self.facts["plannedModels"],["models/a.json","models/b.json"])
+        self.assertEqual(self.facts["fixedParticleMipLimit"], 2048)
         self.assertTrue(self.facts["samePlanningPayload"])
 
     def test_empty_final_program_demand_completes_without_waiting_forever(self):

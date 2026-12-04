@@ -207,8 +207,8 @@ final class ScenePreparedBaseImageResources {
             var videoModelPaths: Set<String> = []
             var geometry: [Int: [Float]] = [:]
             var automaticGroupCandidates: [SceneRenderDescriptor.Layer] = []
-            let projectionCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
-            let automaticCover = ordinaryColorMipLongEdge == nil ? projectionCover : nil
+            var mipProjectionEligibility: [Int: Bool] = [:]
+            let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
             let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
                 ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
             let preparesNativeBC = device.supportsBCTextureCompression
@@ -219,7 +219,7 @@ final class ScenePreparedBaseImageResources {
                       let url = resolver.resolvePrimaryTexture(for: layer) else {
                     continue
                 }
-                let allowsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil || automaticCover != nil)
+                let allowsMip = (ordinaryColorMipLongEdge != nil || automaticCover != nil)
                     && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
                         highPerformance: ordinaryColorMipLongEdge != nil)
                 let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = if !allowsMip {
@@ -272,10 +272,18 @@ final class ScenePreparedBaseImageResources {
                     conditionalAtlases[source]?.layerIDs.insert(layer.id)
                     continue
                 }
-                if automaticCover != nil, allowsMip, layer.parentID != nil, layer.usesPerspective != true,
+                if automaticCover != nil, ordinaryColorMipLongEdge == nil, allowsMip,
+                   layer.parentID != nil, layer.usesPerspective != true,
                    naturalSizeWH != nil,
                    (preparedTex?.resource.indexedColor?.index.mips.count ?? container?.mips.count ?? 0) > 1 {
                     automaticGroupCandidates.append(layer)
+                }
+                if allowsMip, preparedTex != nil {
+                    mipProjectionEligibility[layer.id] = ordinaryColorMipLongEdge.map { limit in
+                        layer.parentID == nil && layer.colorMipSource == .ordinary && layer.colorBlendMode ?? 0 == 0
+                            && container?.format == 0 && (container?.mips.count ?? 0) > 1
+                            && container?.mips.first.map { max($0.width, $0.height) <= limit } == true
+                    } ?? true
                 }
                 if deferredBaseImageLayerIDs.contains(layer.id) {
                     deferredLayerIDs.insert(layer.id)
@@ -332,38 +340,35 @@ final class ScenePreparedBaseImageResources {
                     failedCount += 1
                 }
             }
-            var mipTailLayers: [SceneRenderDescriptor.Layer] = []
+            var mipTailLayers: [(layer: SceneRenderDescriptor.Layer, fixedLimit: Bool)] = []
             var automaticSources: [SceneTextureLoader.SourceKey: SceneAutomaticTextureProjection.Source] = [:]
-            var exactSources: Set<SceneTextureLoader.SourceKey> = []
+            let fixedExactSources = Set(fullResolutionLayerIDs.compactMap { entries[$0]?.source })
+            var exactSources = fixedExactSources
             let automaticGroups = Self.automaticMipGroupPlacements(automaticGroupCandidates, descriptor: descriptor)
             for layer in descriptor.layers {
                 var mipReason = defaultMipReason
-                if Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
-                   highPerformance: ordinaryColorMipLongEdge != nil), let entry = entries[layer.id],
-                   imageRequests[layer.id] != nil || deferredLayerIDs.contains(layer.id),
-                   entry.input.pathExtension.lowercased() == "tex", let size = entry.naturalSizeWH {
+                if let projectsMip = mipProjectionEligibility[layer.id], let entry = entries[layer.id], let size = entry.naturalSizeWH {
                     if let ordinaryColorMipLongEdge {
                         if size.contains(where: { $0 > Float(ordinaryColorMipLongEdge) }) {
-                            mipTailLayers.append(layer)
+                            mipTailLayers.append((layer, true))
                             continue
                         }
                         mipReason = .alreadyFits
                     }
-                    if let automaticCover,
+                    if projectsMip, let automaticCover,
                        let use = Self.automaticMipUse(layer, size: geometry[layer.id], originalSize: size,
                            group: automaticGroups[layer.id]),
                        let required = SceneAutomaticTextureProjection.minimumExtent(worldExtent: use.world, coverScale: automaticCover) {
                         if size[0] / 2 >= Float(max(required.x, use.capture.x)), size[1] / 2 >= Float(max(required.y, use.capture.y)) {
                             automaticSources[entry.source, default: .init(worldExtent: use.world, layerIDs: [])]
                                 .include(layerID: layer.id, worldExtent: use.world, capture: use.capture)
-                            mipTailLayers.append(layer)
+                            mipTailLayers.append((layer, false))
                             continue
                         }
                         mipReason = .projection
                     }
                 }
-                if automaticCover != nil || fullResolutionLayerIDs.contains(layer.id),
-                   let source = entries[layer.id]?.source { exactSources.insert(source) }
+                if automaticCover != nil, let source = entries[layer.id]?.source { exactSources.insert(source) }
                 if deferredLayerIDs.contains(layer.id) { entries[layer.id]?.deferredMip = (nil, mipReason) }
                 try loadInitialImage(layer, originalMipReason: mipReason)
             }
@@ -374,14 +379,12 @@ final class ScenePreparedBaseImageResources {
             let requestedAliasKeys = performanceSelection == nil ? [] : Set(requestedModels.map { $0.lowercased() })
             var dynamicImageResources: [String: ScenePreparedDynamicImageResource] = [:]
             var constraints = planning.automaticMipConstraints
-            var particleExactSources: Set<SceneTextureLoader.SourceKey> = []
             if constraints != nil {
                 for path in requestedModels {
                     guard let input = resolver.resolvePrimaryTexture(modelPath: path),
                           let source = try textureLoader.sourceKey(for: input,
                             checkCancellation: cancellationCheck) else { continue }
-                    if automaticCover != nil { exactSources.insert(source) }
-                    else { particleExactSources.insert(source) }
+                    exactSources.insert(source)
                 }
                 if planning.retainsModelDefaultAliases {
                     constraints?.preservedLayerIDs.formUnion(deferredLayerIDs)
@@ -391,19 +394,18 @@ final class ScenePreparedBaseImageResources {
                 loader: textureLoader, cancellationCheck: cancellationCheck)
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
                 exactSources: exactSources.union(particleSources.keys), constraints: constraints, groups: automaticGroups)
-            for layer in mipTailLayers {
-                let usesPropertyFallback = layer.colorMipSource == .userPropertyFallback
+            for (layer, fixedLimit) in mipTailLayers {
                 let canScale = !Self.requiresPlannedColorMip(layer)
                     || planning.scalablePlannedColorLayerIDs.contains(layer.id)
-                let sharesExactFallback = usesPropertyFallback
-                    && entries[layer.id].map { exactSources.contains($0.source) } == true
-                let performance = canScale && !sharesExactFallback ? performanceSelection : nil
+                let sharesExactFallback = layer.colorMipSource == .userPropertyFallback
+                    && entries[layer.id].map { fixedExactSources.contains($0.source) } == true
+                let performance = fixedLimit && canScale && !sharesExactFallback ? performanceSelection : nil
                 if deferredLayerIDs.contains(layer.id) {
                     entries[layer.id]?.deferredMip = (performance, .preservedPixels)
                 } else {
-                    let selection = imageRequests[layer.id].flatMap { automaticPlans[$0.source]?.selection } ?? performance
+                    let selection = fixedLimit ? performance : imageRequests[layer.id].flatMap { automaticPlans[$0.source]?.selection }
                     try loadInitialImage(layer, mipSelection: selection, originalMipReason: .preservedPixels)
-                    Self.shareRequestedModelAlias(layer, entry: entries[layer.id], keys: requestedAliasKeys,
+                    Self.shareRequestedModelAlias(layer, entry: entries[layer.id], keys: fixedLimit ? requestedAliasKeys : [],
                         materials: imageMaterials, into: &dynamicImageResources)
                 }
             }
@@ -490,8 +492,7 @@ final class ScenePreparedBaseImageResources {
                 }
             }
             try cancellationCheck()
-            // Failed GPU publications lose their outcome and cache entry. Particle
-            // image providers take the existing inline retry here, before prewarm.
+            // Failed GPU publications are evicted before the particle provider retry.
             let mipmapFlush = uploadCommandQueue.flushMipmapBatch()
             let conversionFlush = uploadCommandQueue.flushUncommittedCommandBuffers()
             let failedTextures = mipmapFlush.failedTextures + conversionFlush
@@ -590,17 +591,16 @@ final class ScenePreparedBaseImageResources {
                 dynamicImageResources: dynamicImageResources,
                 deferredLayerIDs: deferredLayerIDs,
                 automaticMipTails: automaticMipTails,
-                automaticMipDemand: projectionCover ?? 0,
+                automaticMipDemand: automaticCover ?? 0,
                 watchesScriptMipProjection: planning.retainsModelDefaultAliases && !automaticMipTails.isEmpty,
                 automaticMipSourcesByAncestor: planning.retainsModelDefaultAliases
                     ? Self.automaticMipSourcesByAncestor(automaticMipTails, groups: automaticGroups) : [:],
                 loadedCount: loadedCount,
                 failedCount: failedCount
             )
-            if let projectionCover, let constraints, !particleSources.isEmpty {
-                let preserving = exactSources.union(particleExactSources).union(constraints.exactSources)
-                let hasReducedColor = try resources.prepareAutomaticParticleColors(particleSources, cover: projectionCover,
-                    preserving: preserving.union(entries.values.map(\.source)),
+            if let automaticCover, let constraints, !particleSources.isEmpty {
+                let hasReducedColor = try resources.prepareAutomaticParticleColors(particleSources, cover: automaticCover,
+                    preserving: exactSources.union(constraints.exactSources).union(entries.values.map(\.source)),
                     includesRootSprites: performanceSelection == nil, cancellationCheck: cancellationCheck)
                 resources.watchesScriptMipProjection = resources.watchesScriptMipProjection || hasReducedColor
             }

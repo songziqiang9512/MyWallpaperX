@@ -259,10 +259,7 @@ extension SceneDesktopWallpaperHost {
         let camera = runtimeInput.renderDescriptor.camera
         let timelineProgram = SceneTimelineTargetCompiler.compile(descriptor: runtimeInput.renderDescriptor)
         let automaticMipZoomUpperBound: Float? = automaticWindows.flatMap { _ in
-            guard sceneRenderQuality.textures == .automatic || runtimeInput.renderDescriptor.layers.contains(where: {
-                $0.parentID != nil && $0.particlePath != nil
-            }) else { return nil }
-            return runtimeInput.automaticMipPathZoomUpperBound.map {
+            runtimeInput.automaticMipPathZoomUpperBound.map {
                 timelineProgram.automaticMipZoomUpperBound(path: $0, general: camera.generalZoom ?? 1)
             }
         }

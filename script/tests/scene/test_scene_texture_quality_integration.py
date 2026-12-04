@@ -591,6 +591,10 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         shared = image_model(entries, "shared-two-draw-source", (24, 40, 227), sizes=sizes)
         captured = image_model(entries, "captured-child", (185, 40, 120), sizes=sizes)
         ambiguous = image_model(entries, "mixed-version-spellings", (65, 46, 190), sizes=sizes)
+        small = image_model(entries, "under-cap", (215, 180, 36), sizes=((2048, 256), (1024, 128)))
+        detailed = image_model(entries, "under-cap-magnified", (92, 165, 178), sizes=((2048, 256), (1024, 128)))
+        padded = lz4_image_model(entries, "under-cap-mapping-only", ((4096, 256), (2048, 128)),
+                                 corrupt_level=None, rgba=bytes((63, 116, 144, 255)), mapped=(2048, 256))
         for name, combos in (("painted-root", {"version": 2}),
                              ("shared-two-draw-source", {"VERSION": 2}),
                              ("mixed-version-spellings", {"version": 2, "VERSION": 2})):
@@ -609,18 +613,21 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                       "origin": "64 64 0", "size": "24 24"},
                      {"id": 31, "parent": 30, "image": captured, "origin": "0 0 0", "size": "12 12"},
                      {"id": 40, "image": ambiguous, "origin": "105 208 0", "size": "21 6"},
+                     {"id": 50, "image": small, "origin": "171 222 0", "size": "30 4"},
+                     {"id": 51, "image": detailed, "origin": "40 60 0", "size": "60 100"},
+                     {"id": 52, "image": padded, "origin": "221 218 0", "size": "30 4"},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
         for mode, expected in (
-                ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560}),
-                ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280}),
-                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560})):
+                ("quality", {10: 2560, 11: 2560, 20: 2560, 21: 2560, 50: 2048, 52: 4096}),
+                ("auto", {10: 1280, 11: 1280, 20: 1280, 21: 1280, 50: 1024, 52: 2048}),
+                ("performance", {10: 1280, 11: 2560, 20: 1280, 21: 2560, 50: 1024, 52: 4096})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {row["layerID"]: row["source"] for row in rows
                          if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
-                         and row.get("layerID") in (10, 11, 20, 21, 40)}
-                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, {**expected, 40: 2560})
+                         and row.get("layerID") in (10, 11, 20, 21, 40, 50, 51, 52)}
+                self.assertEqual({id_: source["width"] for id_, source in draws.items()}, {**expected, 40: 2560, 51: 2048})
                 self.assertEqual(draws[20]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(any(row.get("layerID") == 31 and row["kind"] == "ordinary"
                                     and row["outcome"] == "draw-encoded" and row.get("source")
