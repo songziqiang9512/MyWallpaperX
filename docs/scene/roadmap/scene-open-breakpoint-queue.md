@@ -45,7 +45,7 @@
 
 | 样本 | 剩余瓶颈 |
 |---|---|
-| 3786330502 | 隔离签名 Debug 两次从详情播放均达到 30 秒切换期限，第二次已复用材质缓存。两次均未实呈，下一步定位 Surface 准备后到首帧的等待。记录见[作者拖动](../../development/product-refinement-plan.md)。 |
+| 3786330502 | 早期两次从详情播放均达到 30 秒切换期限，较晚一次已复用材质缓存，到首次 Surface 提交的边界待查。最新 M4 签名构建下，冷启及恢复冷启已写缓存的两次同原包都止于资源准备。缓存将 206 项的材质目录编译由 12190 ms 降至 22 ms。缓存臂已达到 `first-surface-join`（资源准备交接），最后的完成事件仍在各屏运行准备前段。优先对照实际可见性与作者正 `starttime` 粒子的逐层预热，量重复源码前缀及实际 graph 需求。独立 3601964477 冷启首呈 15.67 s。早期记录见[作者拖动](../../development/product-refinement-plan.md)，当前收据归 `.artifacts/scene-evidence/runs/scene-first-frame-preparation-20261204`。 |
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |

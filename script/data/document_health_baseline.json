@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 64,
-      "bytes": 10899
+      "bytes": 11404
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -769,6 +769,15 @@
       "owner": "SceneScript 存储桥接",
       "reason": "核对存储拒绝的 JavaScript 捕获语义及原帧内配额。",
       "decision": "docs/scene/capabilities/scenescript-api-coverage.md#storage-read-script-error"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "aca67ad43d66975a1fdc1507609192a9acbafe29408649d4bb20c568b01e3755",
+      "after": "1c88fac71449ba019910e8f78b26ace8d42d497ad0bd39086f8e9f000c35de32",
+      "owner": "Scene 启动准备",
+      "reason": "记录原包冷启、局部缓存及独立首呈对照。",
+      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
     }
   ]
 }
