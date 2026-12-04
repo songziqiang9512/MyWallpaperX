@@ -98,8 +98,11 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         case .unsupported: normal = .unsupported
         case .invalid: normal = .invalid
         }
+        let reflection = profile.reflectsFromPuppetGeometry ? nil : profile.reflection
+        let mapAllowedComponents = profile.reflectsFromPuppetGeometry
+            ? profile.mapAllowedComponents & ~UInt32(4) : profile.mapAllowedComponents
         let materialMap: SceneBaseMaterialLitCapturePayload.TextureInput
-        switch profile.mapSource {
+        switch mapAllowedComponents == 0 ? .disabled : profile.mapSource {
         case let .asset(asset):
             materialMap = .resolve(textureRegistry.lookup(.asset(asset)), kind: .materialMap)
         case .disabled: materialMap = .disabled
@@ -158,10 +161,10 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
         lights.sceneViewProjection = sceneViewProjection
         lights.material.w = profile.usesScreenTangentReflection && !usesPerspective
             && !renderDescriptor.hdrEnabled ? 1 : 0
-        lights.reflection = SIMD4(profile.reflection?.x ?? 0,
-            profile.reflection?.y ?? 4, 0, profile.lightingEnabled ? 1 : 0)
+        lights.reflection = SIMD4(reflection?.x ?? 0,
+            reflection?.y ?? 4, 0, profile.lightingEnabled ? 1 : 0)
         if !profile.lightingEnabled {
-            guard profile.reflection != nil, environmentSource != nil, case .ready = normal else { return .miss(.profileMissing) }
+            guard reflection != nil, environmentSource != nil, case .ready = normal else { return .miss(.profileMissing) }
         }
         let emission: SIMD4<Float>?
         switch profile.emission {
@@ -178,7 +181,7 @@ SceneBaseMaterialLitCaptureMissLog.record(reason: reason, layerID: layer.id)
             lights: lights,
             normal: normal,
             materialMap: materialMap,
-            mapAllowedComponents: profile.mapAllowedComponents,
+            mapAllowedComponents: mapAllowedComponents,
             mapRequiredComponents: profile.mapRequiredComponents,
             emission: emission, environmentSource: environmentSource
         ) else { return .miss(.payloadInvalid) }

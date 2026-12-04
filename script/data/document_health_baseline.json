@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39127
+      "bytes": 39429
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48156
+      "bytes": 48294
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 294109
+      "bytes": 295171
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 289225
+      "bytes": 290444
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 87331
+      "bytes": 87607
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3f344afefe897e7c6297743d7e16a05f764caaa407db0c9c8abf202d97959bfa",
-      "after": "3248f34170df80c546789f999dfbc7509468c57fd2cbf78e0034e1b166668ce6",
-      "owner": "scene-runtime",
-      "reason": "接入根 Sprite 的现役选级和绑定复用职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
+      "before": "3248f34170df80c546789f999dfbc7509468c57fd2cbf78e0034e1b166668ce6",
+      "after": "058b3db245c51096a5236cff41d33301cb409d5db5d756e9b8c9014713009380",
+      "owner": "wallpaper-quality",
+      "reason": "定位反射图集与普通平面直接光的资源归属。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "dfa3ae64b77d3a2bd27c9ae1aad4e4de778ea41ff7d34bbcfa9db2af7dfb3dd7",
-      "after": "2adf8f15aeca670761c8ae294a7176c347f20b01c892d29ed330c9439354cd1d",
-      "owner": "Scene TEX source preparation",
-      "reason": "接入投影前的原 TEX 索引职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
+      "before": "2adf8f15aeca670761c8ae294a7176c347f20b01c892d29ed330c9439354cd1d",
+      "after": "baf2b8029b03c40b14f09d7a34a4aa8408f6585e30d325ce2a6ad2ebc3b5dc9f",
+      "owner": "wallpaper-quality",
+      "reason": "定位 Puppet 材质供货计划与平面回退消费者。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "930adcbef59ff79300ee80b59843584e16e852cce165748cfb22d4ea7568a0db",
-      "after": "d2507ab08b18de7005b7d68f4fd1d8c9d487ecde9cdc0abf9f38cbbd8a89ac86",
-      "owner": "Scene TEX source preparation",
-      "reason": "同步高性能原始 RGBA 实际用级解包语义。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
+      "before": "d2507ab08b18de7005b7d68f4fd1d8c9d487ecde9cdc0abf9f38cbbd8a89ac86",
+      "after": "c1d21dfcaf8af8bc5ab162a19356303a8924c8a98fefa421237c1458b0c7bd30",
+      "owner": "wallpaper-quality",
+      "reason": "同步带作者效果的 Puppet 混合声明反射与缺网格回退。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "c13a87d4f7922d3109841c2bc1f2359749d828df4728459f8676832d3d6ad5d0",
-      "after": "ec89d6d54b63d09ee29037e75405af69e9ea4ab5f612194711b9bd901ac15e94",
-      "owner": "Scene TEX source preparation",
-      "reason": "界定门内高性能的 RAW TEX 索引及实际解包门。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
+      "before": "ec89d6d54b63d09ee29037e75405af69e9ea4ab5f612194711b9bd901ac15e94",
+      "after": "620740b330e615832c4ba0edafff4390cfabf422a4479c897c2410e8c0466819",
+      "owner": "wallpaper-quality",
+      "reason": "登记作者直接光与反射的独立图集接线、验收和退出范围。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "9f5112358d53babe951a59bbdaeffabc804ed1e0efa81691fa4b0cb8beb4d8c6",
-      "after": "1a65eab76102c5685e8c24eebc6801c071da43be6059ed68a9dacbfb678b04b5",
-      "owner": "Scene TEX source preparation",
-      "reason": "登记真实尾链、原级邻例及实际解包输出。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
+      "before": "1a65eab76102c5685e8c24eebc6801c071da43be6059ed68a9dacbfb678b04b5",
+      "after": "49cfd42619832160f2b29ccbefbc208f5c086a294272e6fbd160b3d99f3d2a88",
+      "owner": "wallpaper-quality",
+      "reason": "登记两部签名原作的成图、呈现和实际池分配。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-reflection-authored-lighting"
     },
     {
       "section": "bodies",

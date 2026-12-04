@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1669660e6e0870a39913c3c590648a197d89bb8c2f681506922e92bbb32c12d2",
+        "sourceSHA256": "413c288e80e78aedf45e30c53cd22b1de601310a974a18113fda2a04c0ddd22e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "接入投影前的原 TEX 索引职责。",
-        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
+        "scope": "定位 Puppet 材质供货计划与平面回退消费者。",
+        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9fbe9b047cd39ed811bcdedf10cbb8ab7186fd38f6475051a86d1d82147348d3",
+        "sourceSHA256": "ece51eb6f2a0a0dad5f9f66d3829c23affb3731df080c8a4c784c9288b4a4505",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步高性能原始 RGBA 实际用级解包语义。",
-        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
+        "scope": "同步带作者效果的 Puppet 混合声明反射与缺网格回退。",
+        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b3144287d67863bb1944fa0f561daa5114b559e4a5b7cfae5ea3168c68b4596d",
+        "sourceSHA256": "366c7dd8d4e1872807bc6f0a3a948d674b83cb94ee1aa0102b50247c40557a0e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "界定门内高性能的 RAW TEX 索引及实际解包门。",
-        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
+        "scope": "登记作者直接光与反射的独立图集接线、验收和退出范围。",
+        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c47089d71bdc6bda273fc4d64e50b6ffac363dd917cd95c95533472b1908cd75",
+        "sourceSHA256": "f5bd165807ea205dfeda74a2ddef1e85c3ba079a256dc3faf223ad626a832ebb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记真实尾链、原级邻例及实际解包输出。",
-        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
+        "scope": "登记两部签名原作的成图、呈现和实际池分配。",
+        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c77848c3765c2dd2eda60f2129530da0d99524b3504d144fe2ceb133304fe30a",
+        "sourceSHA256": "35ec0993cd1f82d0db578b48f63ad3738b5a902b6985cc2f3b57a85949201bf1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "接入根 Sprite 的现役选级和绑定复用职责。",
-        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
+        "scope": "定位反射图集与普通平面直接光的资源归属。",
+        "limitations": "M4 单内屏 SDR 图集实测。混合材质直接网格、HDR、多屏及长期功耗未验。"
       }
     },
     {

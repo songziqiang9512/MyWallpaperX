@@ -96,6 +96,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                    REPO / "script/tests/scene/test_scene_directional_shadow_integration.py",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/ScenePreparedStaticModelResources.swift",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialLightingProfile.swift",
+                   REPO / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialProviderBindingProgram.swift",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialRuntimeCatalog.swift",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialProgramFinalizer.swift",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Bindings/SceneResolvedMaterialUniformEncoder.swift",
@@ -493,7 +494,10 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
     def test_puppet_atlas_reflection_precedes_authored_color_effect(self):
         self.run_puppet_reflection_pair(with_effect=True)
 
-    def run_puppet_reflection_pair(self, *, with_effect):
+    def test_puppet_atlas_reflects_when_the_material_also_declares_lighting(self):
+        self.run_puppet_reflection_pair(with_effect=True, declares_lighting=True)
+
+    def run_puppet_reflection_pair(self, *, with_effect, declares_lighting=False):
         from script.tests.scene import test_scene_puppet_mesh
 
         sources = (Path(test_scene_puppet_mesh.__file__), REPO /
@@ -524,6 +528,13 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                 b"uniform sampler2D g_Texture0;\n"
                 b"varying vec2 v_TexCoord;\n"
                 b"void main() { gl_FragColor = texSample2D(g_Texture0, v_TexCoord).bgra; }\n")
+        rois = {"receiver": (80, 66), "masked": (80, 29), "edge": (30, 28), "unchanged": (140, 48)}
+        if declares_lighting:
+            scene["general"]["ambientcolor"] = "0.5 0.5 0.5"
+            scene["objects"].insert(3, dict(scene["objects"][1], id=6, image="models/missing.json",
+                                            origin="108 20 0", size="14 14"))
+            entries["models/missing.json"] = b'{"material":"materials/receiver.json","puppet":"models/missing.mdl"}'
+            rois["missingMesh"] = (108, 76)
         entries["scene.json"] = json.dumps(scene).encode()
         entries["models/edge.json"] = b'{"material":"materials/edge.json"}'
         entries["materials/edge.json"] = b'{"passes":[{"shader":"genericimage2","textures":["materials/albedo.png"]}]}'
@@ -537,6 +548,8 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         shader["shader"] = "genericimage4"
         shader["textures"].append("materials/full-mask.png")
         shader["combos"]["REFLECTION_MAP"] = 1
+        if declares_lighting:
+            shader["combos"]["LIGHTING"] = 1
         shader["constantshadervalues"]["reflectivitydistance"] = 55
         entries["materials/full-mask.png"] = rgba_png((0, 0, 255))
         entries["materials/zero-mask.png"] = rgba_png((255, 255, 0))
@@ -545,10 +558,9 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
         entries["materials/masked.json"] = json.dumps(materials).encode()
         terminal = {}
         for quality in ("disabled", "enabled"):
-            name = f"puppet-reflection-{'atlas' if with_effect else 'direct'}-{quality}"
-            self.run_case(1, capture=True, entries=entries, name=name, rois={
-                "receiver": (80, 66), "masked": (80, 29), "edge": (30, 28), "unchanged": (140, 48)
-            }, extra_arguments=("-mwx.playback.quality",
+            route = "atlas-lighting" if declares_lighting else "atlas" if with_effect else "direct"
+            name = f"puppet-reflection-{route}-{quality}"
+            self.run_case(1, capture=True, entries=entries, name=name, rois=rois, extra_arguments=("-mwx.playback.quality",
                 f"{{ sceneReflectionQuality = {quality}; sceneAntiAliasingMode = msaa4; }}"))
             work = self.evidence_root / name
             log = (work / "app.log").read_text()
@@ -587,6 +599,9 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
             self.assertAlmostEqual(on["receiver"]["mean"][0], off["receiver"]["mean"][0], delta=2)
         for stable in ("masked", "edge", "unchanged"):
             self.assertEqual(on[stable], off[stable], stable)
+        if declares_lighting:
+            self.assertEqual(on["missingMesh"], off["missingMesh"])
+            self.assertAlmostEqual(off["missingMesh"]["mean"][0], 64, delta=2)
 
     def test_static_model_reflection_uses_completed_color_and_keeps_depth(self):
         cold = "scene-resize-00-window.png"

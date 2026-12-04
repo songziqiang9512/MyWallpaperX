@@ -64,11 +64,12 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
               materialInstance?.isMalformed != true,
               materialPasses.count <= 1 else { return .disabled }
         let pass = materialPasses.first
+        let lighting = materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0
         let reflectsFromPuppetGeometry = allowsPuppetReflection && layer.puppetMeshPath != nil
             && layer.parentID == nil && layer.utilityLayer == nil
             && layer.dependencyLayerIDs.isEmpty && layer.authoredDependencies.isEmpty
             && (layer.colorBlendMode ?? 0) == 0 && layer.usesPerspective != true
-            && (materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0) == 0
+            && (lighting == 0 || (lighting == 1 && !layer.effects.isEmpty))
             && pass?.shaderPath?.lowercased() == "genericimage4"
         return profile(layerID: layer.id, usesPuppet: layer.puppetMeshPath != nil,
             materialInstance: materialInstance, materialPasses: materialPasses,
