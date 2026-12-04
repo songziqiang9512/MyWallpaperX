@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 293162
+      "bytes": 294237
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c10022bb52a50d048f5815ee484a3f5c1fe682682c6e881b743ba6de84be778a",
-      "after": "85a8e282cc6b8cddcf32e7b5c59fc0efe631733a1f3f0fae2e8cdea40e8a7f27",
+      "before": "85a8e282cc6b8cddcf32e7b5c59fc0efe631733a1f3f0fae2e8cdea40e8a7f27",
+      "after": "304354c1cb4bab9c42120402f239c0eda27a026e3a196f3fa2d20d69902374f0",
       "owner": "wallpaper-quality",
-      "reason": "保留两项新试验的实际成本及退出条件，避免重复试验。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-volume-unclipped-chord-trial"
+      "reason": "记录实际透视遮挡矩形、尺寸桶和作者限制。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-volume-caster-footprint-screen"
     },
     {
       "section": "bodies",

@@ -396,13 +396,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "完成各引擎画质纵向链、实际退役与验收，稳定规则交现有合同后撤除工作卡。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "efa8c17ba4d8a43d77b6cda6a37081bd6eca36c20d5ea7eeeefdce49dde43683",
+        "sourceSHA256": "4a7ce71da047cb27db3b5afa531c6fb31bc0dcafa97aba999756a0adee6429d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补记正交体积阶段预检和重复候选退出边界。",
-        "limitations": "M4 原作参数隔离阶段计时，未接 App 或扩展画质档。"
+        "scope": "更新透视点光 D32 深度桶的实测资格和独立原作门。",
+        "limitations": "既有宽灯 D32 与本轮窄灯读回，未接产品缩容。"
       }
     },
     {
