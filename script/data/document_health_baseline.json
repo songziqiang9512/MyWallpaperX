@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 286396
+      "bytes": 286257
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 279495
+      "bytes": 280311
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -763,15 +763,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
-      "after": "540c9cf5da557bf28a1d12a71185c250eda6935433899069b21d48c5ae8b50b1",
-      "owner": "scene-runtime",
-      "reason": "确定冷画质候选同批根粒子预热结果的复用与验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
       "after": "d3afdd3ebf229a0397e1b4eabd57275259be276f04d96d65c7be2ea3354a93b6",
@@ -790,12 +781,21 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "c1f2025ad129069775a98b66c255beb70c2655a646cb2cd117c33eacd90c924a",
-      "after": "2156bfe99a687dd1a14586f9f21968832ebd13bb6f6835c681f51927d8d9d27d",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
+      "after": "540c9cf5da557bf28a1d12a71185c250eda6935433899069b21d48c5ae8b50b1",
       "owner": "scene-runtime",
-      "reason": "记录恢复的多屏重配和退出行为门。",
+      "reason": "确定冷画质候选同批根粒子预热结果的复用与验收。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "2156bfe99a687dd1a14586f9f21968832ebd13bb6f6835c681f51927d8d9d27d",
+      "after": "2fe931e934b10ed6c67b140c67c586d66df9e22df8ef8702b0564092e6b6ca9b",
+      "owner": "scene-runtime",
+      "reason": "登记逐帧配对的 Puppet MSAA、已解析根色与终图、短窗成本和现役回退。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
     }
   ]
 }
