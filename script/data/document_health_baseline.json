@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 38852
+      "bytes": 38988
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 286408
+      "bytes": 286542
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -121,8 +121,8 @@
       "bytes": 5047
     },
     "docs/scene/architecture/runtime-architecture.md": {
-      "lines": 339,
-      "bytes": 85839
+      "lines": 346,
+      "bytes": 87102
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "227b0cc17602a61b43f7b3bf071e3f6c0dc27f765578f57fe32762ba5a00ee8b",
-      "after": "1e27bd9e349549e34332e244bc1553b0287c2cd885ac36984ff543dce126aca9",
-      "owner": "Scene 纹理 / 画质",
-      "reason": "同步独立叶图高性能投影、实际热升和脚本同源边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-independent-drawn-parent"
+      "before": "1e27bd9e349549e34332e244bc1553b0287c2cd885ac36984ff543dce126aca9",
+      "after": "3f344afefe897e7c6297743d7e16a05f764caaa407db0c9c8abf202d97959bfa",
+      "owner": "SceneStaticModelPipeline",
+      "reason": "记录两部原作的模型灯槽筛查、退出依据和实际 HDR 验证口径。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
     },
     {
       "section": "bodies",
@@ -755,11 +755,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "bfd599f3b34816a489e8c745305dba1a1f0e4555178fd2cf72e0144bcbff9bcd",
-      "after": "9bc8f116d6bea494f24ad49ba4252aaf9aff289b5e7a9d6b05cf02dc86ec984f",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "定位自定义 scheme 静态资源交付的实际 owner。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
+      "before": "9bc8f116d6bea494f24ad49ba4252aaf9aff289b5e7a9d6b05cf02dc86ec984f",
+      "after": "f50c87830a43d1392741426e7b01b635fe1473192b8ccca1f646669faa36e412",
+      "owner": "SceneStaticModelPipeline",
+      "reason": "定位真实模型光照与 HDR Metal 回归入口。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
     },
     {
       "section": "bodies",
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "00600292cd8fae79b0e6e2545251998eda2113e37599df6d9cffd0912eb0c6c4",
-      "after": "a4f6062ebc40b6014aec9f509928c8b929f8d55f5bfa82a3793fa3c2eba48bbe",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "将小资源实际交付收据接入现役路线。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
+      "before": "a4f6062ebc40b6014aec9f509928c8b929f8d55f5bfa82a3793fa3c2eba48bbe",
+      "after": "adb12cbd69975d04123e3e270183dce5e139e7967097afa385d80a3b0f0ce371",
+      "owner": "SceneStaticModelPipeline",
+      "reason": "同步本批阴影相关的实际成本裁决。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
     },
     {
       "section": "bodies",

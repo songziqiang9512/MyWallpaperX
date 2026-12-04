@@ -9,6 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from script.tests.scene.test_scene_prepared_script_resource_catalog import swift_declaration
+
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 SCENE_ROOT = REPOSITORY_ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
@@ -113,6 +115,10 @@ struct SceneRenderDescriptor {
     }
 }
 '''
+LIGHTING_STUB += "\nextension SceneRenderDescriptor.Layer {\n" + swift_declaration(
+    (SCENE_ROOT / "Runtime/Frame/SceneRenderDescriptor+Layer.swift").read_text(),
+    "nonisolated var authoredLightIntensity: Float?",
+) + "\n}\n"
 
 
 class SceneStaticModelPipelineTests(unittest.TestCase):

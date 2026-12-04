@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a329a46acca64090db5d86d83c7b3c304f264ebc9e2b566299a5fc4457b01a44",
+        "sourceSHA256": "70e4abdc99ab5e7ed5246ede09033af266e43d51984480a52d60b9f6f3a8700e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位自定义 scheme 静态资源交付的实际 owner。",
+        "scope": "定位真实模型光照与 HDR Metal 回归入口。",
         "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
@@ -399,9 +399,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "57e602a0f8d6990ce59d7718dcce838f510522cf82367bba7d582e6ef3fc2582",
+        "sourceSHA256": "5f3947f697d001f7fdad521b074ff536cc5acd3acccdd563bae532f5bed48288",
         "method": "document_registry --audit + document_health --check",
-        "scope": "将小资源实际交付收据接入现役路线。",
+        "scope": "同步本批阴影相关的实际成本裁决。",
         "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
       }
     },
@@ -900,9 +900,9 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3bb4f1ee78cbc7e240faafbf3399664bf1905544327100c742139e5255c494da",
+        "sourceSHA256": "9781339e37c4e761349e45984cc8a62cc6eb77d6996723f75b44e3ce1a6b8514",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对根图与独立叶图热升和同源参与层索引。",
+        "scope": "记录两部原作的模型灯槽筛查、退出依据和实际 HDR 验证口径。",
         "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
       }
     },
