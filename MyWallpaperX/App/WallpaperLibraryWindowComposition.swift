@@ -799,8 +799,7 @@ import Combine
         guard case .playlist(let id) = state.page, let entry = allEntries.first(where: { $0.id == id }) else { return }
         let playable = state.queryResult.items.filter { $0.capabilities.contains(.play) }.count
         let query = state.query
-        let filtered = !query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !query.providers.isEmpty || !query.kinds.isEmpty || !query.statuses.isEmpty
+        let filtered = !query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.hasFacets
         let summary = filtered ? String(localized: "Showing \(state.queryResult.items.count) of \(entry.count) wallpapers") : String(localized: "\(entry.count) wallpapers")
         header.update(name: entry.name, summary: summary, image: covers[id]?.image, canPlay: playable > 0, canAdd: commands.canOrganize,
             descriptionText: workspace.relationships.playlists.first(where: { $0.id == id })?.descriptionText, playableCount: playable,
@@ -823,8 +822,7 @@ import Combine
                 perform(self)
             })
         }
-        let filtered = !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !state.query.providers.isEmpty
-            || !state.query.kinds.isEmpty || !state.query.statuses.isEmpty || (page == .downloads && !state.query.showsAdultContent)
+        let filtered = !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.query.hasFacets
         var message: String?, actions: [(String, () -> Void)] = []
         var notices = [workspace.recoveryMessage, state.lastError].compactMap { $0 }.filter { !$0.isEmpty }
         var noticeActions: [(String, () -> Void)] = []
@@ -899,8 +897,7 @@ import Combine
                 message = String(localized: "No wallpapers match the filters")
                 actions = [action(String(localized: "Clear Filters")) { composition in
                     var query = composition.workspace.presentation.queryState
-                    query.search = ""; query.providers = []; query.kinds = []; query.statuses = []
-                    if page == .downloads { query.showsAdultContent = true }
+                    query.search = ""; query.clearFacets()
                     _ = composition.workspace.presentation.setQueryState(query)
                 }]
             } else {

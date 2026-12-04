@@ -103,6 +103,12 @@ import AppKit
         for ((button, _), (section, option)) in zip(checkboxes, options) {
             button.title = option.title
             button.setAccessibilityLabel("\(section)：\(option.title)")
+        }
+        refreshValues()
+    }
+
+    private func refreshValues() {
+        for (button, option) in checkboxes {
             button.state = option.isSelected() ? .on : .off
         }
         clearButton.isEnabled = canClear()
@@ -111,7 +117,7 @@ import AppKit
 
     @objc private func toggle(_ sender: NSButton) {
         checkboxes.first { $0.0 === sender }?.1.toggle()
-        synchronize()
+        refreshValues()
     }
-    @objc private func clearFilters() { clear(); synchronize() }
+    @objc private func clearFilters() { clear(); refreshValues() }
 }

@@ -23,6 +23,7 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
     def test_all_page_feedback_current_actions_and_native_viewport(self):
         paths = [ROOT / "MyWallpaperX" / name for name in (
             "Shared/ThumbnailRequest.swift", "Models/WallpaperReference.swift", "Shared/UI/WallpaperPlaylistArtwork.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
+            "Core/OnlineImages/OnlineImageModels.swift",
             "Core/LibraryCollections/WallpaperLibraryQuery.swift",
             "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/Components/WallpaperLibrarySymbols.swift",
             "Shared/Components/WallpaperCardInteractionView.swift", "Shared/UI/BoxSelectionState.swift",
@@ -33,13 +34,14 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
             "Shell/AppKitPlaylistDirectoryController.swift", "Shell/AppKitDetailHostViewController.swift",
             "Shell/WallpaperLibraryPageChrome.swift")]
         fixture = ROOT / "script/tests/fixtures/WallpaperLibraryPageChromeHarness.swift"
+        catalog = ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"
         initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
         split = ROOT / "MyWallpaperX/Shell/AppKitMainSplitView.swift"
         tint = ROOT / "MyWallpaperX/Shell/AppKitListBackgroundTint.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
         actions = ROOT / "MyWallpaperX/Shell/PlaylistOrganizationActions.swift"
-        observed = [*paths, fixture, initialization, composition, split, tint, presentation, actions, Path(__file__),
+        observed = [*paths, fixture, catalog, initialization, composition, split, tint, presentation, actions, Path(__file__),
                     ROOT / "script/tests/support/native_app_harness.py", ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                     ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
@@ -72,6 +74,10 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
                 proof.mkdir(parents=True, exist_ok=True)
                 (proof / "inputs.json").write_text(json.dumps(hashes, indent=2) + "\n")
             binary = prepare_native_app(work, "WallpaperLibraryPageChrome")
+            resources = binary.parents[1] / "Resources"
+            resources.mkdir()
+            subprocess.run(["xcrun", "xcstringstool", "compile", str(catalog), "--language", "zh-Hans",
+                            "--output-directory", str(resources)], check=True, capture_output=True, timeout=20)
             built = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *copies, str(harness), "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120)

@@ -240,9 +240,9 @@ struct SteamWorkshopAgeRatingFilter: OptionSet, Hashable {
 
     nonisolated var displayName: String {
         switch self {
-        case .everyone: return String(localized: "Everyone (G)")
-        case .questionable: return String(localized: "PG-13 (Parental Guidance)")
-        case .mature: return String(localized: "Restricted / Adult (R-18)")
+        case .everyone: return WallpaperContentRating.safe.displayName
+        case .questionable: return WallpaperContentRating.sensitive.displayName
+        case .mature: return WallpaperContentRating.adult.displayName
         default: return String(localized: "All Ages")
         }
     }
@@ -257,28 +257,6 @@ struct SteamWorkshopAgeRatingFilter: OptionSet, Hashable {
     }
 
     nonisolated static let ratingTagValues = selectableRatings.map(\.tagValue)
-}
-
-enum SteamWorkshopResolutionFilter: String, CaseIterable, Identifiable {
-    case all
-    case uhd4k = "3840 x 2160"
-    case qhd = "2560 x 1440"
-    case fhd = "1920 x 1080"
-    case portrait4k = "2160 x 3840"
-    case portrait2k = "1440 x 2560"
-
-    nonisolated var id: String { rawValue }
-
-    nonisolated var displayName: String {
-        switch self {
-        case .all: return String(localized: "All Resolutions")
-        default: return rawValue
-        }
-    }
-
-    nonisolated var tagValue: String? {
-        self == .all ? nil : rawValue
-    }
 }
 
 enum SteamWorkshopCategoryFilter: String, CaseIterable, Identifiable {
@@ -323,7 +301,7 @@ enum SteamWorkshopBrowserLoadState: Equatable {
 struct SteamWorkshopBrowseFacetFilters: Equatable {
     var themes: Set<SteamWorkshopThemeFilter> = []
     var ageRating: SteamWorkshopAgeRatingFilter = .all
-    var resolutions: Set<SteamWorkshopResolutionFilter> = []
+    var resolutions: Set<WallpaperContentResolution> = []
 
     static let none = Self()
 
@@ -345,7 +323,7 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
             )
         }
         if !resolutions.isEmpty {
-            groups.append(canonical(resolutions).map(\.rawValue))
+            groups.append(WallpaperContentResolution.workshopChoices.filter(resolutions.contains).map(\.rawValue))
         }
         return groups
     }
@@ -358,7 +336,7 @@ struct SteamWorkshopBrowseFacetFilters: Equatable {
         }
         if !themes.isEmpty, !matches(canonical(themes).map(\.rawValue)) { return false }
         if !ageRating.allows(tags: tags) { return false }
-        if !resolutions.isEmpty, !matches(canonical(resolutions).map(\.rawValue)) { return false }
+        if !resolutions.isEmpty, !matches(WallpaperContentResolution.workshopChoices.filter(resolutions.contains).map(\.rawValue)) { return false }
         return true
     }
 

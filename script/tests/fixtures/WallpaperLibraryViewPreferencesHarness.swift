@@ -23,7 +23,8 @@ import Foundation
         let videoQuery = WallpaperLibraryQueryState(search: "video", sort: .name, ascending: false, preferredColumns: 3)
         _ = model.setQueryState(videoQuery)
         _ = model.switchPage(.downloads)
-        let downloadQuery = WallpaperLibraryQueryState(providers: [.pixabay], kinds: [.video], statuses: [.playable], sort: .createdAt, preferredColumns: 6)
+        let downloadQuery = WallpaperLibraryQueryState(providers: [.pixabay], kinds: [.video], ratings: [.unknown],
+            resolutions: [.fhd, .other], sort: .createdAt, preferredColumns: 6)
         _ = model.setQueryState(downloadQuery)
         _ = model.switchPage(.videos)
         checks["current-page-sessions-retain-independent-query-sort-and-density"] = model.queryState == videoQuery
@@ -53,7 +54,7 @@ import Foundation
 
         func object<T: Encodable>(_ value: T) throws -> Any { try JSONSerialization.jsonObject(with: JSONEncoder().encode(value)) }
         let geometryQuery = WallpaperLibraryQueryState(search: "preserve all fields", providers: [.steamWorkshop, .pixabay], kinds: [.scene, .video],
-            statuses: [.failed, .playable], sort: .name, ascending: false, preferredColumns: 3,
+            ratings: [.sensitive, .unknown], resolutions: [.portrait4k, .unknown], sort: .name, ascending: false, preferredColumns: 3,
             scrollAnchor: b, scrollOffset: -27.5, scrollAtTop: false)
         var allDensitiesRoundTrip = true
         for columns in 3...6 {
@@ -67,8 +68,10 @@ import Foundation
         checks["current-query-persists-all-filter-sets-without-retired-single-value-fields"] =
             Set(queryObject["providers"] as! [String]) == Set([WallpaperProvider.steamWorkshop.rawValue, WallpaperProvider.pixabay.rawValue])
             && Set(queryObject["kinds"] as! [String]) == Set([WallpaperMediaKind.scene.rawValue, WallpaperMediaKind.video.rawValue])
-            && Set(queryObject["statuses"] as! [String]) == Set([WallpaperLibraryStatusFilter.failed.rawValue, WallpaperLibraryStatusFilter.playable.rawValue])
+            && queryObject["ratings"] as? [String] == ["sensitive", "unknown"]
+            && queryObject["resolutions"] as? [String] == ["2160 x 3840", "unknown"]
             && queryObject["provider"] == nil && queryObject["kind"] == nil && queryObject["status"] == nil
+            && queryObject["statuses"] == nil && queryObject["showsAdultContent"] == nil
         let pageObject = try object(WallpaperLibraryPage.videos)
         defaults.removeObject(forKey: WallpaperLibraryPresentation.settingsKey)
         let geometryModel = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
@@ -144,30 +147,34 @@ import Foundation
 
         defaults.removeObject(forKey: WallpaperLibraryPresentation.settingsKey)
         let facets = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
-        func facet(_ id: String, provider: WallpaperProvider, kind: WallpaperMediaKind, title: String, available: Bool) -> WallpaperContentItem {
+        func facet(_ id: String, provider: WallpaperProvider, kind: WallpaperMediaKind, title: String,
+                   rating: WallpaperContentRating, resolution: String, available: Bool = true) -> WallpaperContentItem {
             let ref = WallpaperReference(provider: provider, sourceID: id)
             return .init(reference: ref, providerReference: ref, locator: .init(mediaKind: kind), title: title, kind: kind,
                 publishedAvailability: available ? .available : .unavailable, capabilities: available ? [.inspect, .play] : [.inspect],
-                metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+                metadata: .init(contentRating: rating, resolutionText: resolution), acquisition: .idle, update: .idle, aliases: [])
         }
         let facetCatalog = WallpaperLibraryCatalog(downloads: [
-            facet("video", provider: .steamWorkshop, kind: .video, title: "needle", available: true),
-            facet("scene", provider: .steamWorkshop, kind: .scene, title: "needle", available: false),
-            facet("web", provider: .steamWorkshop, kind: .web, title: "background", available: true),
-            facet("stock", provider: .pixabay, kind: .video, title: "needle", available: true)])
+            facet("video", provider: .steamWorkshop, kind: .video, title: "needle", rating: .safe, resolution: "1920 x 1080"),
+            facet("scene", provider: .steamWorkshop, kind: .scene, title: "needle", rating: .sensitive, resolution: "1440x2560", available: false),
+            facet("web", provider: .steamWorkshop, kind: .web, title: "background", rating: .safe, resolution: "1920 x 1080"),
+            facet("stock", provider: .pixabay, kind: .video, title: "needle", rating: .safe, resolution: "1920×1080"),
+            facet("wrong-rating", provider: .steamWorkshop, kind: .video, title: "needle", rating: .adult, resolution: "1920×1080"),
+            facet("wrong-size", provider: .steamWorkshop, kind: .video, title: "needle", rating: .safe, resolution: "2560×1440")])
         _ = facets.update(catalog: facetCatalog, relationships: relationships)
         _ = facets.switchPage(.downloads)
         let facetQuery = WallpaperLibraryQueryState(search: "needle", providers: [.steamWorkshop], kinds: [.scene],
-            statuses: [.playable], sort: .name, ascending: false)
+            ratings: [.safe], resolutions: [.fhd], sort: .name, ascending: false)
         _ = facets.setQueryState(facetQuery)
-        checks["type-counts-remove-only-kind-filter-and-preserve-search-provider-status"] = facets.mediaKindCounts == [.video: 1]
+        checks["type-counts-remove-only-kind-filter-and-preserve-search-provider-rating-resolution"] = facets.mediaKindCounts == [.video: 1]
             && facets.queryResult.items.isEmpty && facets.queryState == facetQuery
         var mixedFacetQuery = facetQuery
         mixedFacetQuery.providers.insert(.pixabay)
         mixedFacetQuery.kinds = [.scene, .web]
-        mixedFacetQuery.statuses = [.playable, .unavailable]
+        mixedFacetQuery.ratings = [.safe, .sensitive]
+        mixedFacetQuery.resolutions = [.fhd, .portrait2k]
         _ = facets.setQueryState(mixedFacetQuery)
-        checks["type-facet-counts-ignore-all-selected-kinds-without-clearing-composed-provider-status-or-search"] =
+        checks["type-facet-counts-ignore-all-selected-kinds-without-clearing-other-facets-or-search"] =
             facets.mediaKindCounts == [.video: 2, .scene: 1] && facets.queryState == mixedFacetQuery
             && facets.queryResult.items.map(\.reference.sourceID) == ["scene"]
         func facetCounts(_ view: WallpaperLibraryPresentation, _ label: String, ceiling: Int = 0) -> [WallpaperMediaKind: Int] {
@@ -182,13 +189,13 @@ import Foundation
             query.kinds = []; query.sort = index == 0 ? .fileSize : .name; query.ascending = index == 0
             let expected: [WallpaperMediaKind: Int] = index == 0 ? [.video: 1] : [.video: 2, .scene: 1]
             let accepted = facets.setQueryState(query), items = facets.queryResult.items
-            checks["unselected-kinds-count-accepted-sort-search-provider-status-\(index)"] = accepted
+            checks["unselected-kinds-count-accepted-sort-search-and-other-facets-\(index)"] = accepted
                 && facetCounts(facets, "known-\(index)") == expected && facets.queryState == query
                 && facets.queryResult.items == items && items.count == expected.values.reduce(0, +)
         }
         var updated = facetCatalog
         updated.revision = 1
-        updated.downloads.append(facet("new-image", provider: .pixabay, kind: .image, title: "needle", available: true))
+        updated.downloads.append(facet("new-image", provider: .pixabay, kind: .image, title: "needle", rating: .safe, resolution: "1920x1080"))
         let acceptedQuery = facets.queryState
         checks["type-counts-follow-the-next-accepted-catalog-without-reusing-old-members"] = facets.update(catalog: updated, relationships: relationships)
             && facetCounts(facets, "updated-catalog") == [.image: 1, .video: 2, .scene: 1]

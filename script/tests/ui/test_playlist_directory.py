@@ -24,6 +24,7 @@ class PlaylistDirectoryTests(unittest.TestCase):
 
     def _run_directory_checks(self, arguments=()):
         paths = ["MyWallpaperX/Models/WallpaperReference.swift",
+                 "MyWallpaperX/Models/WallpaperContent.swift",
                  "MyWallpaperX/Shared/UI/WallpaperPlaylistArtwork.swift",
                  "MyWallpaperX/Models/WallpaperLibraryPage.swift",
                  "MyWallpaperX/Core/LibraryCollections/UserCollectionsStore.swift",

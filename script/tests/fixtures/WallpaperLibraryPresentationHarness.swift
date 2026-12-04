@@ -80,7 +80,7 @@ import Foundation
         }
         let filterEdits: [(String, (inout WallpaperLibraryQueryState) -> Void)] = [
             ("source", { $0.providers = [.steamWorkshop] }), ("kind", { $0.kinds = [.scene] }),
-            ("status", { $0.statuses = [.unavailable] }), ("adult", { $0.showsAdultContent = false }),
+            ("rating", { $0.ratings = [.adult] }), ("resolution", { $0.resolutions = [.fhd] }),
             ("search", { $0.search = "Alpha" })]
         for page in [WallpaperLibraryPage.videos, .images, .downloads, .recent, .favorites, .playlist(first)] {
             let name = "mwx.filter-selection." + UUID().uuidString
@@ -303,25 +303,47 @@ import Foundation
         }
         let raw = defaults.data(forKey: WallpaperLibraryPresentation.settingsKey)!
         let mixedFilter = WallpaperLibraryQueryState(search: "mixed filters", providers: [.steamWorkshop, .pixabay], kinds: [.video, .scene],
-            statuses: [.playable], sort: .name, preferredColumns: 4, scrollOffset: -7, scrollAtTop: false,
-            showsAdultContent: false)
+            sort: .name, preferredColumns: 4, scrollOffset: -7, scrollAtTop: false)
         let mixedDownloadsPage = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WallpaperLibraryPage.downloads))
-        let mixedFavoritesPage = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WallpaperLibraryPage.favorites))
-        let mixedQueryObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(mixedFilter))
+        let mixedPlaylistPage = try JSONSerialization.jsonObject(with: JSONEncoder().encode(WallpaperLibraryPage.playlist(second)))
+        var mixedQueryObject = try JSONSerialization.jsonObject(with: JSONEncoder().encode(mixedFilter)) as! [String: Any]
+        mixedQueryObject.removeValue(forKey: "ratings")
+        mixedQueryObject.removeValue(forKey: "resolutions")
+        mixedQueryObject["statuses"] = ["playable", "retired-value"]
+        mixedQueryObject["showsAdultContent"] = false
         let mixedState: [String: Any] = ["version": 4, "page": mixedDownloadsPage,
-            "queries": [["page": mixedDownloadsPage, "query": mixedQueryObject], ["page": mixedFavoritesPage, "query": mixedQueryObject]]]
+            "queries": [["page": mixedDownloadsPage, "query": mixedQueryObject], ["page": mixedPlaylistPage, "query": mixedQueryObject]]]
         defaults.set(try JSONSerialization.data(withJSONObject: mixedState), forKey: WallpaperLibraryPresentation.settingsKey)
         let migratedMixed = WallpaperLibraryPresentation(collections: controller, defaults: defaults)
         migratedMixed.update(catalog: catalog, relationships: controller.snapshot)
-        var expectedDownloads = mixedFilter; expectedDownloads.statuses = [.playable]
-        checks["current-downloads-cache-preserves-composed-filters-and-geometry"] =
+        var expectedDownloads = mixedFilter; expectedDownloads.ratings = [.safe, .sensitive, .unknown]
+        checks["v4-downloads-migrate-hidden-adult-and-ignore-retired-status-values"] =
             migratedMixed.queryState == expectedDownloads && migratedMixed.lastError == nil
-        migratedMixed.switchPage(.favorites)
-        checks["current-cache-keeps-another-pages-multiselect-filters"] = migratedMixed.queryState == mixedFilter
+        migratedMixed.switchPage(.playlist(second))
+        checks["v4-custom-playlist-ignores-legacy-download-adult-switch"] = migratedMixed.queryState == mixedFilter
+        var expectedPlaylist = mixedFilter
+        expectedPlaylist.ratings = [.adult, .unknown]
+        expectedPlaylist.resolutions = [.portrait4k, .other]
+        _ = migratedMixed.setQueryState(expectedPlaylist)
         let reopenedMixed = WallpaperLibraryPresentation(collections: controller, defaults: defaults)
         checks["current-multiselect-page-settings-retain-all-facets-after-reopening"] =
-            reopenedMixed.page == .favorites && reopenedMixed.queryState == mixedFilter
+            reopenedMixed.page == .playlist(second) && reopenedMixed.queryState == expectedPlaylist
             && reopenedMixed.switchPage(.downloads) && reopenedMixed.queryState == expectedDownloads
+        let migratedBytes = defaults.data(forKey: WallpaperLibraryPresentation.settingsKey)!
+        let migratedEnvelope = try JSONSerialization.jsonObject(with: migratedBytes) as! [String: Any]
+        let migratedQueries = migratedEnvelope["queries"] as! [[String: Any]]
+        checks["v4-save-emits-only-current-facets-after-migration"] = migratedEnvelope["version"] as? Int == 4
+            && migratedQueries.count == 2 && migratedQueries.allSatisfy {
+                guard let query = $0["query"] as? [String: Any] else { return false }
+                return query["ratings"] != nil && query["resolutions"] != nil
+                    && query["statuses"] == nil && query["showsAdultContent"] == nil
+            }
+        mixedQueryObject["ratings"] = [String]()
+        let explicitRatings: [String: Any] = ["version": 4, "page": mixedDownloadsPage,
+            "queries": [["page": mixedDownloadsPage, "query": mixedQueryObject]]]
+        defaults.set(try JSONSerialization.data(withJSONObject: explicitRatings), forKey: WallpaperLibraryPresentation.settingsKey)
+        checks["explicit-unrestricted-ratings-take-precedence-over-legacy-adult-switch"] =
+            WallpaperLibraryPresentation(collections: controller, defaults: defaults).queryState == mixedFilter
         defaults.set(raw, forKey: WallpaperLibraryPresentation.settingsKey)
         var saved = try JSONSerialization.jsonObject(with: raw) as! [String: Any]
         checks["settingsPersistNoMediaOrRelationshipSnapshot"] = Set(saved.keys).isSubset(of: ["version", "page", "queries", "directoryScrollAnchor", "directoryScrollOffset", "directoryScrollAtTop"]) && saved["relationships"] == nil

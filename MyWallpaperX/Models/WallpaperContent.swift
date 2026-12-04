@@ -99,7 +99,49 @@ nonisolated struct WallpaperContentTransferState: Codable, Equatable, Sendable {
     }
 }
 
-nonisolated enum WallpaperContentRating: String, Codable, Sendable { case safe, sensitive, adult, unknown }
+nonisolated enum WallpaperContentRating: String, CaseIterable, Codable, Sendable {
+    case safe, sensitive, adult, unknown
+
+    var displayName: String {
+        switch self {
+        case .safe: String(localized: "Everyone (G)")
+        case .sensitive: String(localized: "PG-13 (Parental Guidance)")
+        case .adult: String(localized: "Restricted / Adult (R-18)")
+        case .unknown: String(localized: "Unknown")
+        }
+    }
+}
+
+nonisolated enum WallpaperContentResolution: String, CaseIterable, Codable, Sendable {
+    case uhd4k = "3840 x 2160"
+    case qhd = "2560 x 1440"
+    case fhd = "1920 x 1080"
+    case portrait4k = "2160 x 3840"
+    case portrait2k = "1440 x 2560"
+    case other, unknown
+
+    static let workshopChoices: [Self] = [.uhd4k, .qhd, .fhd, .portrait4k, .portrait2k]
+
+    var displayName: String {
+        switch self {
+        case .other: String(localized: "Other Resolutions")
+        case .unknown: String(localized: "Unknown")
+        default: rawValue
+        }
+    }
+
+    init(metadataText: String?) {
+        let parts = metadataText?.split(omittingEmptySubsequences: false) { $0 == "x" || $0 == "X" || $0 == "×" }
+        if let parts, parts.count == 2,
+           let width = Int(parts[0].trimmingCharacters(in: .whitespacesAndNewlines)),
+           let height = Int(parts[1].trimmingCharacters(in: .whitespacesAndNewlines)),
+           width > 0, height > 0 {
+            self = Self(rawValue: "\(width) x \(height)") ?? .other
+        } else {
+            self = .unknown
+        }
+    }
+}
 
 nonisolated struct WallpaperContentMetadataField: Codable, Equatable, Sendable {
     let label: String

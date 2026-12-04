@@ -9,6 +9,28 @@ private nonisolated struct WallpaperPlaybackRestorationEnvelope: Codable, Equata
     let reference: WallpaperReference?
     let userPaused: Bool
 
+    private enum CodingKeys: String, CodingKey { case schema, status, source, sourceQuery, reference, userPaused }
+
+    init(schema: Int, status: Status, source: WallpaperPlaybackSequence.Source?,
+         sourceQuery: WallpaperLibraryQueryState?, reference: WallpaperReference?, userPaused: Bool) {
+        self.schema = schema; self.status = status; self.source = source
+        self.sourceQuery = sourceQuery; self.reference = reference; self.userPaused = userPaused
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        schema = try values.decode(Int.self, forKey: .schema)
+        status = try values.decode(Status.self, forKey: .status)
+        source = try values.decodeIfPresent(WallpaperPlaybackSequence.Source.self, forKey: .source)
+        if source == .page(.downloads), values.contains(.sourceQuery), try !values.decodeNil(forKey: .sourceQuery) {
+            sourceQuery = try WallpaperLibraryQueryState(from: values.superDecoder(forKey: .sourceQuery), migratingAdultFilter: true)
+        } else {
+            sourceQuery = try values.decodeIfPresent(WallpaperLibraryQueryState.self, forKey: .sourceQuery)
+        }
+        reference = try values.decodeIfPresent(WallpaperReference.self, forKey: .reference)
+        userPaused = try values.decode(Bool.self, forKey: .userPaused)
+    }
+
     var isValid: Bool {
         guard schema == 2 else { return false }
         switch status {

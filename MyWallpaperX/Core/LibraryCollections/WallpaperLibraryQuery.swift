@@ -154,10 +154,7 @@ nonisolated enum WallpaperLibraryQuery {
                 .filter { !excluded.contains($0.reference) }
         case .downloads:
             let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
-            candidates = try unique(catalog.downloads.filter {
-                !catalog.excludedDownloadReferences.contains($0.providerReference)
-                    && (state.showsAdultContent || $0.metadata.contentRating != .adult)
-            }
+            candidates = try unique(catalog.downloads.filter { !catalog.excludedDownloadReferences.contains($0.providerReference) }
                 .map { try resolve($0.reference) }).filter { !hidden.contains($0.reference) }
         case .recent:
             // Filter/search only these 50; never refill from older history.
@@ -182,19 +179,9 @@ nonisolated enum WallpaperLibraryQuery {
         let steamIDSearch = WallpaperProvider.workshopItemIDSearchID(from: search) ?? search
         var visible = candidates.filter { item in
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
-                  state.kinds.isEmpty || state.kinds.contains(item.kind) else { return false }
-            if !state.statuses.isEmpty && !state.statuses.contains(where: { status in
-                switch status {
-                case .playable: return item.capabilities.contains(.play)
-                case .unavailable: return item.publishedAvailability == .unavailable
-                case .transferring:
-                    return item.acquisition.phase != .idle && item.acquisition.phase != .failed
-                        || item.update.phase != .idle && item.update.phase != .failed
-                case .failed: return item.acquisition.phase == .failed || item.update.phase == .failed
-                }
-            }) {
-                return false
-            }
+                  state.kinds.isEmpty || state.kinds.contains(item.kind),
+                  state.ratings.isEmpty || state.ratings.contains(item.metadata.contentRating ?? .unknown),
+                  state.resolutions.isEmpty || state.resolutions.contains(.init(metadataText: item.metadata.resolutionText)) else { return false }
             guard !search.isEmpty else { return true }
             var terms = [item.title] + item.reference.provider.librarySearchTerms + (memberships[item.reference] ?? [])
             if item.providerReference.provider == .steamWorkshop {
@@ -281,7 +268,7 @@ nonisolated enum WallpaperLibraryQuery {
     /// Search only filters names. One resolver serves covers without per-list catalog scans.
     static func directory(state: WallpaperLibraryQueryState, catalog: WallpaperLibraryCatalog,
                           relationships: UserCollectionsSnapshot) throws -> [WallpaperPlaylistDirectoryEntry] {
-        guard state.providers.isEmpty, state.kinds.isEmpty, state.statuses.isEmpty else {
+        guard !state.hasFacets else {
             throw WallpaperLibraryQueryError.unsupportedDirectoryFilter
         }
         let resolver = try Resolver(catalog: catalog, relationships: relationships)

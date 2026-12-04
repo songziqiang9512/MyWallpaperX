@@ -31,7 +31,7 @@ class WallpaperPlaybackRestorationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-playback-restoration-', dir='/private/tmp') as directory:
             work = Path(directory)
             paths = []
-            for original in [*GATE_SOURCES, ROOT / 'MyWallpaperX/Models/WallpaperContent.swift', component]:
+            for original in [*GATE_SOURCES, component]:
                 copied = work / original.name
                 copied.write_bytes(original.read_bytes()); paths.append(str(copied))
             harness = work / 'Harness.swift'; harness.write_text(source + '\n' + fixture.read_text())

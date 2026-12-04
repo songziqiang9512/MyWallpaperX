@@ -36,7 +36,7 @@ import Combine
                 })
             }
         let resolutions = [facet(String(localized: "All"), marked: { $0.resolutions.isEmpty }, toggle: { $0.resolutions = [] })]
-            + SteamWorkshopResolutionFilter.allCases.filter { $0 != .all }.map { value in
+            + WallpaperContentResolution.workshopChoices.map { value in
                 facet(value.displayName, marked: { $0.resolutions.contains(value) }, toggle: { $0.resolutions.formSymmetricDifference([value]) })
             }
         super.init(sections: { [.init(title: String(localized: "Categories"), columns: 4, options: content),

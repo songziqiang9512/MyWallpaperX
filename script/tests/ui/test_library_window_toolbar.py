@@ -36,12 +36,13 @@ class LibraryWindowToolbarTests(unittest.TestCase):
         paths.append(ROOT / 'script/tests/fixtures/NativeFilterPanelSnapshot.swift')
         paths.append(ROOT / 'script/tests/fixtures/ToolbarMenuAnchorChecks.swift')
         fixture = ROOT / 'script/tests/fixtures/LibraryWindowToolbarHarness.swift'
+        catalog = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
         sheet = ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift'
         pixabay = ROOT / 'MyWallpaperX/Modules/Pixabay/Toolbar/PixabayToolbarController.swift'
         pixabay_source = pixabay.read_text()
         layout_start = pixabay_source.index('    let pixabayIdentifiers:')
         pixabay_layout = pixabay_source[layout_start:pixabay_source.index('\n    ]', layout_start) + len('\n    ]')]
-        observed = paths + [sheet, fixture, pixabay, Path(__file__).resolve(), ROOT / 'script/tests/support/native_app_harness.py']
+        observed = paths + [sheet, fixture, catalog, pixabay, Path(__file__).resolve(), ROOT / 'script/tests/support/native_app_harness.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-window-toolbar-', dir='/private/tmp') as directory:
             work = Path(directory)
@@ -50,7 +51,7 @@ class LibraryWindowToolbarTests(unittest.TestCase):
                 copied = work / path.name
                 if path.name == 'WallpaperLibraryWindowToolbar.swift':
                     source = path.read_text()
-                    for name in ('makeFilterPanel', 'makeDownloadFilterMenu'):
+                    for name in ('makeFilterPanel',):
                         marker = '    private func ' + name + '('
                         self.assertEqual(source.count(marker), 1)
                         source = source.replace(marker, '    func ' + name + '(', 1)
@@ -69,6 +70,10 @@ class LibraryWindowToolbarTests(unittest.TestCase):
                 + declaration(pixabay.read_text(), 'extension NSToolbarItem.Identifier {') + '\n'
                 + fixture.read_text().replace('// ACTUAL_PIXABAY_IDENTIFIERS', pixabay_layout))
             binary = prepare_native_app(work, 'LibraryWindowToolbar')
+            resources = binary.parents[1] / 'Resources'
+            resources.mkdir()
+            subprocess.run(['xcrun', 'xcstringstool', 'compile', str(catalog), '--language', 'zh-Hans',
+                            '--output-directory', str(resources)], check=True, capture_output=True, timeout=20)
             built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *copies, str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)

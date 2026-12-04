@@ -225,6 +225,7 @@ class WebPreparationIntentTests(unittest.TestCase):
         source += '\nextension SteamWorkshopService {\n' + '@discardableResult\n' + method(core, 'func advanceWebLaunchIntentGeneration(') + '\n' + method(playback, 'func setAsWallpaper(') + '\n' + method(risk, 'func recommendedWebRuntimeProfile(for descriptor:') + '\n}\n'
         playback_sources = tuple(ROOT / path for path in (
             'MyWallpaperX/Models/WallpaperReference.swift',
+            'MyWallpaperX/Models/WallpaperContent.swift',
             'MyWallpaperX/Models/WallpaperLibraryPage.swift',
             'MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift',
             'MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift',

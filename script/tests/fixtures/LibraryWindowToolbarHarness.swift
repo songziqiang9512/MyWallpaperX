@@ -239,14 +239,15 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         let store = UserCollectionsStore(url: root.appendingPathComponent("relations.sqlite3"))
         let collections = UserCollectionsController(store: store, snapshot: try await store.snapshot())
         func content(_ provider: WallpaperProvider, _ id: String, _ kind: WallpaperMediaKind,
-                     available: Bool = true) -> WallpaperContentItem {
+                     available: Bool = true, rating: WallpaperContentRating? = nil, resolution: String? = nil) -> WallpaperContentItem {
             let ref = WallpaperReference(provider: provider, sourceID: id)
             return .init(reference: ref, providerReference: ref, locator: .init(mediaKind: kind), title: id, kind: kind,
                 publishedAvailability: available ? .available : .unavailable, capabilities: available ? [.play, .organize, .inspect] : [.organize, .inspect],
-                metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+                metadata: .init(contentRating: rating, resolutionText: resolution), acquisition: .idle, update: .idle, aliases: [])
         }
         let video = content(.videoLibrary, "video", .video), image = content(.staticImageLibrary, "image", .image)
-        let steam = content(.steamWorkshop, "steam", .scene), pixabay = content(.pixabay, "1", .video)
+        let steam = content(.steamWorkshop, "steam", .scene, rating: .sensitive, resolution: "1440x2560")
+        let pixabay = content(.pixabay, "1", .video, rating: .safe, resolution: "1920 × 1080")
         let list = try await collections.createPlaylist(name: "稳定 UUID 名称", members: [video.organizationItem, image.organizationItem, steam.organizationItem, pixabay.organizationItem])
         let catalog = WallpaperLibraryCatalog(videos: [video], images: [image], downloads: [steam, pixabay], revision: 1,
             loadedProviders: Set(WallpaperProvider.allCases))
@@ -329,8 +330,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         }
         func menu(_ raw: String) -> NSMenu {
             if raw == "filter" {
-                return workspace.presentation.page == .downloads ? controller.makeDownloadFilterMenu()
-                    : nativeFilterMenuSnapshot(controller.makeFilterPanel())
+                return nativeFilterMenuSnapshot(controller.makeFilterPanel())
             }
             let native = (item(raw).view as! NSButton).menu!
             let cancellation = Timer(timeInterval: 0.025, repeats: false) { _ in
@@ -514,19 +514,21 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         let beforeNativeFilters = workspace.presentation.queryState
         buttons.first { $0.title == "Pixabay" }!.performClick(nil)
         buttons.first { $0.title.hasPrefix("视频（") }!.performClick(nil)
-        buttons.first { $0.title == "可播放" }!.performClick(nil)
-        try await Task.sleep(nanoseconds: 30_000_000)
-        checks["local-filter-keeps-one-native-popover-open-across-composed-checkbox-actions"] = popup.isShown
-            && popup.behavior == .transient && popup.contentViewController === panel
+        buttons.first { $0.title == WallpaperContentRating.safe.displayName }!.performClick(nil)
+        buttons.first { $0.title == "1920 x 1080" }!.performClick(nil)
+        checks["playlist-native-filter-intersects-all-four-groups-without-closing"] = popup.isShown
+            && popup.behavior == .transient && popup.contentViewController === panel && popup.contentSize.width == 400
             && workspace.presentation.queryState.providers == [.pixabay] && workspace.presentation.queryState.kinds == [.video]
-            && workspace.presentation.queryState.statuses == [.playable] && popup.contentSize.width == 400
-        checks["local-filter-type-counts-refresh-from-the-existing-page-projection"] = buttons.contains { $0.title == "视频（1）" }
-            && buttons.contains { $0.title == "Scene（0）" }
+            && workspace.presentation.queryState.ratings == [.safe] && workspace.presentation.queryState.resolutions == [.fhd]
+            && workspace.presentation.queryResult.items.map(\.reference) == [pixabay.reference]
         buttons.first { $0.title == "创意工坊" }!.performClick(nil)
         buttons.first { $0.title.hasPrefix("Scene（") }!.performClick(nil)
-        checks["other-local-filter-keeps-single-choice-without-replacing-or-closing-its-popover"] = popup.isShown && popup.contentViewController === panel
-            && workspace.presentation.queryState.providers == [.steamWorkshop] && workspace.presentation.queryState.kinds == [.scene]
-            && workspace.presentation.queryState.statuses == [.playable] && workspace.presentation.queryResult.items.map(\.reference) == [steam.reference]
+        buttons.first { $0.title == WallpaperContentRating.sensitive.displayName }!.performClick(nil)
+        buttons.first { $0.title == "1440 x 2560" }!.performClick(nil)
+        checks["playlist-native-filter-unions-within-all-four-groups"] = popup.isShown
+            && workspace.presentation.queryState.providers == [.steamWorkshop, .pixabay] && workspace.presentation.queryState.kinds == [.video, .scene]
+            && workspace.presentation.queryState.ratings == [.safe, .sensitive] && workspace.presentation.queryState.resolutions == [.fhd, .portrait2k]
+            && Set(workspace.presentation.queryResult.items.map(\.reference)) == [steam.reference, pixabay.reference]
         buttons.first { $0.title == "清空筛选" }!.performClick(nil)
         checks["local-filter-clear-preserves-search-sort-and-density-without-closing"] = popup.isShown
             && workspace.presentation.queryState == beforeNativeFilters && !buttons.first { $0.title == "清空筛选" }!.isEnabled
@@ -550,38 +552,13 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         _ = await FilterPopoverReceipt().receive(NSPopover.didCloseNotification, object: popup) { popup.performClose(nil) }
         window.setContentSize(NSSize(width: 1280, height: 560)); settle()
         page(.downloads)
-        var downloadTrackedMenu: NSMenu?, downloadPopoverShows = 0
-        var downloadMenuCancellation: Timer?
-        let menuBegan = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
-            MainActor.assumeIsolated {
-                guard downloadTrackedMenu == nil, let native = note.object as? NSMenu else { return }
-                downloadTrackedMenu = native
-                let timer = Timer(timeInterval: 0.03, repeats: false) { _ in MainActor.assumeIsolated { native.cancelTracking() } }
-                downloadMenuCancellation = timer; RunLoop.main.add(timer, forMode: .eventTracking)
-            }
+        let downloadPopup = await FilterPopoverReceipt().receive(NSPopover.didShowNotification) {
+            (item("filter").view as! NSButton).performClick(nil)
         }
-        let downloadPopoverObserver = NotificationCenter.default.addObserver(forName: NSPopover.didShowNotification, object: nil, queue: nil) { _ in
-            MainActor.assumeIsolated { downloadPopoverShows += 1 }
-        }
-        (item("filter").view as! NSButton).performClick(nil)
-        downloadMenuCancellation?.invalidate()
-        NotificationCenter.default.removeObserver(menuBegan); NotificationCenter.default.removeObserver(downloadPopoverObserver)
-        let downloadGroups = downloadTrackedMenu?.items.split { $0.isSeparatorItem }.map { $0.map(\.title) } ?? []
-        checks["downloads-filter-button-tracks-a-system-menu-without-a-popover"] = downloadTrackedMenu != nil && downloadPopoverShows == 0 && ToolbarMenuAnchorProbe.isBelow(item("filter").view!)
-        checks["downloads-filter-menu-is-vertical-with-source-type-status-and-adult-groups"] = downloadGroups.compactMap(\.first)
-            == ["全部来源", "全部类型（2）", "全部状态", "显示成人内容", "清空筛选"] && downloadTrackedMenu?.items.allSatisfy { $0.submenu == nil } == true
-        let adultMenu = menu("filter"), oldAdult = menu("filter").items.first { $0.title == "显示成人内容" }!
-        invoke(adultMenu, "显示成人内容")
-        let firstAdultMenuToggle = !workspace.presentation.queryState.showsAdultContent
-        invoke(adultMenu, "显示成人内容")
-        checks["downloads-adult-menu-reads-current-query-on-consecutive-actions"] = firstAdultMenuToggle && workspace.presentation.queryState.showsAdultContent
-        checks["downloads-adult-filter-reflects-the-original-page-query"] = adultMenu.items.first { $0.title == "显示成人内容" }?.state == .on
-        invoke(adultMenu, "显示成人内容")
-        checks["downloads-adult-filter-native-action-updates-the-original-query-owner"] = !workspace.presentation.queryState.showsAdultContent
-            && menu("filter").items.first { $0.title == "显示成人内容" }?.state == .off
-        checks["downloads-filter-retires-task-states-and-retains-playable-unavailable"] =
-            ["可播放", "不可用"].allSatisfy { name in adultMenu.items.contains { $0.title == name } }
-            && !adultMenu.items.contains { ["正在下载或更新", "下载或更新失败"].contains($0.title) }
+        let downloadPanel = downloadPopup?.contentViewController as? WallpaperFilterPanelController
+        checks["downloads-uses-the-same-native-popover-and-four-sections"] = downloadPopup === popup && downloadPanel != nil
+            && menu("filter").items.filter { $0.isSectionHeader }.map(\.title) == ["来源", "类型", "分级", "分辨率"]
+        _ = await FilterPopoverReceipt().receive(NSPopover.didCloseNotification, object: popup) { popup.performClose(nil) }
         _ = workspace.presentation.setSelection([pixabay.reference], focused: pixabay.reference, isSelecting: false); controller.refresh()
         checks["downloads-more-is-enabled-only-with-an-actual-current-selection"] = item("more").isEnabled && item("remove").isEnabled
         checks["downloads-has-the-shared-heart-without-a-duplicate-more-action"] = item("favorite").isEnabled
@@ -600,62 +577,33 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
             && filters.items.contains { $0.title == "视频（1）" } && filters.items.contains { $0.title == "Scene（1）" }
         invoke(filters, "Pixabay")
         invoke(menu("filter"), "视频（1）")
-        invoke(menu("filter"), "可播放")
-        checks["filter-dimensions-compose-without-resetting-other-dimensions"] = workspace.presentation.queryState.providers == [.pixabay]
-            && workspace.presentation.queryState.kinds == [.video] && workspace.presentation.queryState.statuses == [.playable]
-            && workspace.presentation.queryResult.items.map(\.reference) == [pixabay.reference]
+        invoke(menu("filter"), WallpaperContentRating.safe.displayName)
+        invoke(menu("filter"), "1920 x 1080")
         let filtered = menu("filter")
-        checks["adult-control-remains-available-for-every-downloaded-provider"] = filtered.items.first { $0.title == "显示成人内容" }?.state == .off
-            && !workspace.presentation.queryState.showsAdultContent
-        checks["native-filter-checkmarks-reflect-all-independent-values"] = ["Pixabay", "视频（1）", "可播放"].allSatisfy { name in filtered.items.first { $0.title == name }?.state == .on }
+        checks["download-filter-dimensions-compose-without-resetting-one-another"] = workspace.presentation.queryState.providers == [.pixabay]
+            && workspace.presentation.queryState.kinds == [.video] && workspace.presentation.queryState.ratings == [.safe]
+            && workspace.presentation.queryState.resolutions == [.fhd] && workspace.presentation.queryResult.items.map(\.reference) == [pixabay.reference]
+        checks["native-filter-checkmarks-reflect-all-independent-values"] = ["Pixabay", "视频（1）", WallpaperContentRating.safe.displayName, "1920 x 1080"].allSatisfy { name in
+            filtered.items.first { $0.title == name }?.state == .on
+        }
         controller.refresh()
         checks["active-filter-and-current-sort-remain-readable-without-opening-menus"] = item("filter").toolTip?.contains("Pixabay") == true
-            && item("filter").toolTip?.contains("可播放") == true && item("sort").toolTip?.contains("文件名称") == true
+            && item("filter").toolTip?.contains("1920 x 1080") == true && item("sort").toolTip?.contains("文件名称") == true
         checks["local-title-help-distinguishes-current-results-from-the-unfiltered-page"] = titleMetadataMatches("我的下载", summary: "显示 1 / 共 2 张壁纸")
         invoke(filtered, "全部来源")
-        checks["all-sources-restores-provider-union-without-clearing-kind-or-status"] = workspace.presentation.queryState.providers.isEmpty
-            && workspace.presentation.queryState.kinds == [.video] && workspace.presentation.queryState.statuses == [.playable]
-        checks["all-sources-preserves-the-single-adult-query-preference"] = menu("filter").items.first { $0.title == "显示成人内容" }?.state == .off
-        let beforeMultipleFilters = workspace.presentation.queryState
-        let unavailable = content(.steamWorkshop, "unavailable", .scene, available: false)
-        workspace.catalog.downloads.append(unavailable); workspace.catalog.revision += 1; workspace.refresh(); controller.refresh()
-        invoke(menu("filter"), "Pixabay"); invoke(menu("filter"), "创意工坊")
-        invoke(menu("filter"), "Scene（1）"); invoke(menu("filter"), "不可用")
-        let multiple = menu("filter"), multipleQuery = workspace.presentation.queryState
-        checks["downloads-native-menu-multiselect-unions-within-each-group-and-intersects-across-groups"] =
-            multipleQuery.providers == [.pixabay, .steamWorkshop] && multipleQuery.kinds == [.video, .scene]
-            && multipleQuery.statuses == [.playable, .unavailable]
-            && Set(workspace.presentation.queryResult.items.map(\.reference)) == [pixabay.reference, steam.reference, unavailable.reference]
-            && ["Pixabay", "创意工坊", "视频（1）", "Scene（2）", "可播放", "不可用"].allSatisfy { name in multiple.items.first { $0.title == name }?.state == .on }
-        invoke(multiple, "创意工坊"); invoke(menu("filter"), "视频（1）"); invoke(menu("filter"), "可播放")
-        checks["downloads-multiselect-cancels-each-value-without-clearing-its-group-or-other-groups"] =
-            workspace.presentation.queryState.providers == [.pixabay] && workspace.presentation.queryState.kinds == [.scene]
-            && workspace.presentation.queryState.statuses == [.unavailable] && workspace.presentation.queryResult.items.isEmpty
-        invoke(menu("filter"), "全部来源")
-        checks["downloads-all-sources-keeps-selected-kind-and-status"] = workspace.presentation.queryState.providers.isEmpty
-            && workspace.presentation.queryState.kinds == [.scene] && workspace.presentation.queryState.statuses == [.unavailable]
-            && workspace.presentation.queryResult.items.map(\.reference) == [unavailable.reference]
-        invoke(menu("filter"), "全部类型（1）")
-        checks["downloads-all-types-keeps-selected-status"] = workspace.presentation.queryState.kinds.isEmpty
-            && workspace.presentation.queryState.statuses == [.unavailable] && workspace.presentation.queryResult.items.map(\.reference) == [unavailable.reference]
-        invoke(menu("filter"), "全部状态")
-        checks["downloads-all-groups-use-empty-sets-and-keep-adult-clear-enabled"] = workspace.presentation.queryState.providers.isEmpty
-            && workspace.presentation.queryState.kinds.isEmpty && workspace.presentation.queryState.statuses.isEmpty
-            && menu("filter").items.first { $0.title == "清空筛选" }?.isEnabled == true
-            && ["全部来源", "全部类型（3）", "全部状态"].allSatisfy { name in menu("filter").items.first { $0.title == name }?.state == .on }
-        invoke(menu("filter"), "显示成人内容")
-        checks["downloads-clear-is-disabled-with-no-filters"] = menu("filter").items.first { $0.title == "清空筛选" }?.isEnabled == false
+        checks["all-sources-preserves-kind-rating-and-resolution"] = workspace.presentation.queryState.providers.isEmpty
+            && workspace.presentation.queryState.kinds == [.video] && workspace.presentation.queryState.ratings == [.safe]
+            && workspace.presentation.queryState.resolutions == [.fhd]
         var clearBaseline = workspace.presentation.queryState
+        clearBaseline.clearFacets()
         clearBaseline.search = "steam"; clearBaseline.sort = .fileSize; clearBaseline.preferredColumns = 4
-        _ = workspace.presentation.setQueryState(clearBaseline); controller.refresh()
-        invoke(menu("filter"), "创意工坊"); invoke(menu("filter"), "Scene（2）"); invoke(menu("filter"), "不可用")
-        invoke(menu("filter"), "显示成人内容")
+        var clearInput = workspace.presentation.queryState
+        clearInput.search = clearBaseline.search; clearInput.sort = clearBaseline.sort; clearInput.preferredColumns = clearBaseline.preferredColumns
+        _ = workspace.presentation.setQueryState(clearInput); controller.refresh()
         let clearMenu = menu("filter"), clearEnabled = clearMenu.items.first { $0.title == "清空筛选" }?.isEnabled == true
         invoke(clearMenu, "清空筛选")
-        checks["downloads-clear-resets-all-three-sets-and-adult-while-preserving-search-sort-and-density"] = clearEnabled
+        checks["downloads-clear-resets-four-sets-and-preserves-search-sort-and-density"] = clearEnabled
             && workspace.presentation.queryState == clearBaseline && menu("filter").items.first { $0.title == "清空筛选" }?.isEnabled == false
-        workspace.catalog.downloads.removeLast(); workspace.catalog.revision += 1; workspace.refresh()
-        _ = workspace.presentation.setQueryState(beforeMultipleFilters); controller.refresh()
         let oldProviderItem = filtered.items.first { $0.title == "创意工坊" }!
         try await collections.reset(); workspace.refresh(); controller.refresh()
         let resetQuery = workspace.presentation.queryState
@@ -665,10 +613,6 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         checks["favorites-has-one-cancel-action-without-a-duplicate-heart"] = controller.toolbar.items.filter { $0.itemIdentifier.rawValue == "remove" }.count == 1
             && !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "favorite" }
         checks["favorites-keeps-organization-filter-sort-zoom-search-in-five-groups"] = actionGroups() == [["select", "addToPlaylist"], ["remove", "more"], ["filter", "sort"], ["zoom"], ["search"]]
-        let beforeOldAdult = workspace.presentation.queryState
-        _ = app.sendAction(oldAdult.action!, to: oldAdult.target, from: oldAdult)
-        checks["stale-downloads-menu-cannot-change-preference-or-refresh-another-page"] = workspace.presentation.queryState == beforeOldAdult
-            && !menu("filter").items.contains { $0.title == "显示成人内容" }
         let favoritesSort = menu("sort")
         checks["favorite-default-sort-and-direction-match-query-authority"] = favoritesSort.items.first { $0.title == "标记喜爱时间" }?.state == .on
             && favoritesSort.items.contains { $0.title == "改为升序" }
@@ -735,11 +679,12 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         checks["clearing-directory-entry-context-removes-only-the-return-group"] = !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "back" }
         var filteredManual = workspace.presentation.queryState
         filteredManual.search = "fixed search"; filteredManual.providers = [.videoLibrary]; filteredManual.kinds = [.video]
-        filteredManual.statuses = [.unavailable]; filteredManual.sort = .name; filteredManual.preferredColumns = 4
+        filteredManual.resolutions = [.unknown]; filteredManual.sort = .name; filteredManual.preferredColumns = 4
         filteredManual.scrollAnchor = video.reference; filteredManual.scrollOffset = -13; filteredManual.scrollAtTop = false
         _ = workspace.presentation.setQueryState(filteredManual); controller.refresh()
-        checks["playlist-sort-menu-matches-download-fields-plus-join-time"] = menu("sort").items.prefix(5).map(\.title) == ["创建时间", "文件名称", "文件大小", "最近使用", "加入时间"]
-        invoke(menu("sort"), "加入时间")
+        let dateAdded = String(localized: "Date Added")
+        checks["playlist-sort-menu-matches-download-fields-plus-join-time"] = menu("sort").items.prefix(5).map(\.title) == ["创建时间", "文件名称", "文件大小", "最近使用", dateAdded]
+        invoke(menu("sort"), dateAdded)
         var expectedManual = filteredManual; expectedManual.sort = .addedAt; expectedManual.ascending = false
         checks["join-time-descending-retains-filter-search-density-and-scroll"] = workspace.presentation.queryState == expectedManual
 
