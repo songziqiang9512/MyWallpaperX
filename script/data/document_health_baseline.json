@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 318432
+      "bytes": 319272
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 315894
+      "bytes": 316178
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,7 +218,7 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 58786
+      "bytes": 60040
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 99,
@@ -245,8 +245,8 @@
       "bytes": 6404
     },
     "docs/web/web-wallpaper-benchmark-standard.md": {
-      "lines": 86,
-      "bytes": 8380
+      "lines": 87,
+      "bytes": 8941
     }
   },
   "archives": [
@@ -539,11 +539,11 @@
     {
       "section": "bodies",
       "path": "docs/web/web-wallpaper-benchmark-standard.md",
-      "before": "4a6342b0d7cc82163bb072487a1200708438523fa1c1636afa46f5ec9e8cce23",
-      "after": "f7787e87ae620589aa418402ede996add07bd4512d2a2d14f75763886da1a765",
-      "owner": "repository governance",
-      "reason": "Use the current test collection paths and repair the navigation after the script move.",
-      "decision": "docs/development/repository-workflow.md#并行与验证"
+      "before": "f7787e87ae620589aa418402ede996add07bd4512d2a2d14f75763886da1a765",
+      "after": "7976788292b26a12a0812732c603be75e176b4d25efc4981d45fb53ce2a6b4ca",
+      "owner": "wallpaper-quality",
+      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
     },
     {
       "section": "bodies",
@@ -746,11 +746,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b79874bbc0cd31d8d1c86ac3f16ec667c1bea3f5a2655f1f01cb8112dc223764",
-      "after": "fac167d237ef840fc1c6de19e430ad752de2a900387e06405338ff5fb5a6b202",
+      "before": "fac167d237ef840fc1c6de19e430ad752de2a900387e06405338ff5fb5a6b202",
+      "after": "735f6300990231d6eafac22f8c87a1ca25ba484c04f6817e605f5949219d0ff6",
       "owner": "wallpaper-quality",
-      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
+      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
     },
     {
       "section": "bodies",
@@ -782,20 +782,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "e861c0ee28ade42b7202378082fc52c2836fb8149652b1e0a3115fb51761e215",
-      "after": "814b680530b56e7850f454cef11eed553f2cd68cc6575e1c0dec1ada44bec453",
+      "before": "814b680530b56e7850f454cef11eed553f2cd68cc6575e1c0dec1ada44bec453",
+      "after": "d93650859b154506442f32cfd8f77646fb28f98ffc8e06feb5b7b6ff15bd9758",
       "owner": "wallpaper-quality",
-      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
+      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
     },
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "cfb81105ec65f86e9ccd344a04b21c64e1653309e2ce97e45a2e425c7d91a794",
-      "after": "95ce42021132fa35f26d07cb175351a3ecf49dd9fa4e83cc25847152c73a7e72",
+      "before": "95ce42021132fa35f26d07cb175351a3ecf49dd9fa4e83cc25847152c73a7e72",
+      "after": "c1e1a1172285396f65f264f66ec01554a330a82ce4a33c27b0ea5bd490ddce1b",
       "owner": "wallpaper-quality",
-      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
     },
     {
       "section": "bodies",

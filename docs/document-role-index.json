@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e2782e8fec5ef61b5feb53a259dad28e69e305291ebf9528e7ec4e564915e3a3",
+        "sourceSHA256": "496062476ab86c8c75532daba345cde4452dd6c2918ba8eea7cdb47292fd16d5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
-        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
+        "scope": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+        "limitations": "M4 签名 Debug 两原作各一有序组。视觉取采样窗口差，资源取专属 daemon/WebContent CPU，未测 GPU 和整机功耗。"
       }
     },
     {
@@ -1241,13 +1241,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fbb3a3e9b309c820c836b5a7c56f38c147d1d39687a3078fbe2d5629c8be4017",
+        "sourceSHA256": "9c286728f9382b24a89325cf0f49895dead76441fc5073f54af1f382bccc7312",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核签名 App 复核、真实来源图像、分项评分入口及实际覆盖解释。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+        "limitations": "M4 签名 Debug 两原作各一有序组。视觉取采样窗口差，资源取专属 daemon/WebContent CPU，未测 GPU 和整机功耗。"
       }
     }
   ],
