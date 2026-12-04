@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "93beb4adc9e1cfde8819cbcfdd7f2b96f9d1c5edc04293bd3f5c76d24c7e6312",
+        "sourceSHA256": "94d44cb48715664f8839ac979b4c25e82b5434736a1c9cb1ea3caf102056a380",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核三引擎两组原作的原生切档、暂停导入和运行身份。",
-        "limitations": "M4 单内屏，第二部 Scene 短窗低于已接纳上限，需稳态归因。未取多屏、功耗或可见帧 PTS。"
+        "scope": "复核两部 Scene 原作在两种签名构建的 15／30 档实呈及粒子阶段。",
+        "limitations": "M4 单内屏、同原包的 direct-host 短窗；两构建 Metal 库不同，未封闭宿主负荷。"
       }
     },
     {

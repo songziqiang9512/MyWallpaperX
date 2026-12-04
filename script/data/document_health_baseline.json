@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 304412
+      "bytes": 304954
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b208627ea3225ae41615a4e084b0827b752408f6c5d973970d6eb39278a2d1bd",
-      "after": "f1e562af8b159dc4ca8a5b92e21696fd637a902af68e81d05171060883047741",
+      "before": "f1e562af8b159dc4ca8a5b92e21696fd637a902af68e81d05171060883047741",
+      "after": "bb74483a4149113db853f6dbd4d86f30eb6a44ccfcb5c85390be40702e80c012",
       "owner": "wallpaper-quality",
-      "reason": "登记两组原作的正式链路测量及当前验收边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#quality-q4-original-handoff"
+      "reason": "复核两部 Scene 原作在两种签名构建的 15／30 档实呈及粒子阶段。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#quality-q4-original-handoff-result"
     }
   ]
 }
