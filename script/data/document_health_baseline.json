@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 451188
+      "bytes": 452443
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -185,8 +185,8 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 255,
-      "bytes": 48942
+      "lines": 262,
+      "bytes": 49559
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 64,
-      "bytes": 11399
+      "lines": 65,
+      "bytes": 11740
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -655,15 +655,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "ae10b01462b5bcc169bbc2915a24ed6661c21e09ce2bf4665173ac46db475200",
-      "after": "b4aec21bc4306bc3e3dd78a194e8b8d6487adb17554bb9468a7f0fd02c80893e",
-      "owner": "Scene inspector slide ablation",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-presentation",
-      "reason": "补同内容下真实滑入与即时入场的实呈复验，以有无重现限制归因。"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
       "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
       "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
@@ -727,24 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "07f8b1ca9a055a9e309d2b9ac253d17a712e9bf470c33e0fd7066f9178becf1b",
-      "after": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
-      "owner": "SceneScript 存储桥接",
-      "reason": "核对存储拒绝的 JavaScript 捕获语义及原帧内配额。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#storage-read-script-error"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "aca67ad43d66975a1fdc1507609192a9acbafe29408649d4bb20c568b01e3755",
-      "after": "1c88fac71449ba019910e8f78b26ace8d42d497ad0bd39086f8e9f000c35de32",
-      "owner": "Scene 启动准备",
-      "reason": "记录原包冷启、局部缓存及独立首呈对照。",
-      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/immersive-ui-design.md",
       "before": "0517af127e4d9659cddcaa1b81957555b60ad1ac87b292d761279b6449b57d30",
       "after": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
@@ -796,6 +769,33 @@
       "owner": "thumbnail-delivery",
       "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
       "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/runtime-evidence-current.md",
+      "before": "0dc310d616311409d8c1bc25dcb7ba507bf9cf697f469c8ba1c88c28444f3d17",
+      "after": "049d598c849bfd61c88e570162ba06fd7213e767325f297c54f1d39f4a8cc07b",
+      "owner": "scene-script",
+      "reason": "保留主仓数值缩放的官版色卡、两个原作和实际接管证据。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
+      "before": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
+      "after": "df5a06010a9ce264798a88bc6ca5452508defff8ea642cf615a89b0f7ee9239f",
+      "owner": "scene-script",
+      "reason": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
+      "before": "88c941d5559dee1436b2eba420d9be2512c33effe1086637443ef40787588fd1",
+      "after": "36a292b323b36e91e87de928850ed2da1109a96ee47ebb8276756447f54c2491",
+      "owner": "scene-script",
+      "reason": "记录按钮恢复后仍需复查的会话内容与隐藏控件资格。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
     }
   ]
 }

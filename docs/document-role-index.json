@@ -1029,13 +1029,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "Scene 当前验证范围",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b1b4b3b03a482be483d833699b0d3c9950a05c642a81318832c7e69588cf57a8",
+        "sourceSHA256": "e77d2b5eac73ed872e1b4d0bddf4d871709c271fff0ee689cac28edd6fc862c2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留并行主线作品控制证据与现役质量证据。",
-        "limitations": "沿合入后的真实链路与最近验收。多屏组合以受控计算为证，运行证据限所测目标。"
+        "scope": "保留主仓数值缩放的官版色卡、两个原作和实际接管证据。",
+        "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
       }
     },
     {
@@ -1070,13 +1070,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "58fc8ebf78347c8197b85d93733d1c7d86414d6d07338d64fc63233ee23aa9c1",
+        "sourceSHA256": "4e85dfe02e41b538bced1a88c46516fcd9a151744892b29c0cd8357a87dc4e97",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有状态效果显隐的构造、写入、失败事务及实际绘制证据。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
+        "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
       }
     },
     {
