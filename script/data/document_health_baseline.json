@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 283310
+      "bytes": 284751
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 275987
+      "bytes": 276860
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -754,24 +754,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "0fbf547fc0ce6b4ac1ac7e872cdeaa06aa5e554e1f8654fd448daceb64c0b592",
-      "after": "75b3f14b375a333ff29cd432d9262c180468eec8c17b8d65a6307c9459fcf6e8",
-      "owner": "web-runtime",
-      "reason": "确定原转换器交付无改写 HTML 时的决策、行为及验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d84562e6347bf18a0a47fc18bb03b78f5ebbd7bed251eebb616b940d4e94eac5",
-      "after": "fbf0bb5f5f94f6de41466741eef28e9366900ef411f9e2217a921c44f1efb09f",
-      "owner": "web-runtime",
-      "reason": "登记三部独立作者正文的实测节省与签名原生窗口证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
       "after": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
@@ -796,6 +778,24 @@
       "owner": "scene-runtime",
       "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
       "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "75b3f14b375a333ff29cd432d9262c180468eec8c17b8d65a6307c9459fcf6e8",
+      "after": "79976c8fed44ed233b65b9208071ac4c99bc935b852a374b86900a4da9719b5c",
+      "owner": "scene-runtime",
+      "reason": "登记双屏冷准备的值复用设计与可区分验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "fbf0bb5f5f94f6de41466741eef28e9366900ef411f9e2217a921c44f1efb09f",
+      "after": "95cee8c30e5be1a488e14488611908533bfde31a9dfd0ba7d40931d76c7e76a9",
+      "owner": "scene-runtime",
+      "reason": "记录两部独立原作重复根预热的优化构建基线。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     }
   ]
 }

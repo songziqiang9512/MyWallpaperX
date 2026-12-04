@@ -454,7 +454,7 @@ AppKit 动作接入 WallpaperManager 的现有 settingsReload。首次自动准�
 
 重载采用正常候选和可见接管。成功后新 Scene 会话从新作者时钟起步并继承暂停意图。候选失败继续原画面和原播放。打开 Settings、后处理在同域 HDR 热切以及 Web 和 Video 的状态变化沿原实现。
 
-[官版静态路径](wallpaper-quality-settings-plan.md#official-live-quality-refresh)显示 MSAA、后处理和纹理差分进入当前桌面刷新分支，按已选配置恢复。本机两作者的实窗合成采样未观察到见证底色，一组跨提升采样间隔达 83.33 ms。保现有 Host，按[自动采纳设计](wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)接线。收据归 `.artifacts/wallpaper-quality-scene-handoff-coverage`。
+[官版静态路径](wallpaper-quality-settings-plan.md#official-live-quality-refresh)显示 MSAA、后处理和纹理差分进入当前桌面刷新分支，按已选配置恢复。本机两作者的实窗合成采样未观察到见证底色，一组跨提升采样间隔达 83.33 ms。保现有 Host，按[自动采纳设计](wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)接线。收据归 `.artifacts/wallpaper-quality-scene-handoff-coverage`。 <a id="scene-cold-root-prewarm-baseline"></a> **多屏冷档的根预热基线。** M4 签名 `-O` 冻结 `398fe7261` 加诊断，3747595588 和独立 3786330502 各按一屏→两 Surface→两 Surface→一屏完成相同原包。前作单域根准备 599／667 ms，重复出现的第二域 599／603 ms，后作单域 1794／1968 ms，第二域 1789／1788 ms。各作另一次双域测量分别核四个和六个根，同序粒子、发射器摘要、时钟位值、后续 ID 与 RNG 一致。首屏完成并排空，第二域是单物理屏的调试 Surface。外层准备还含材质与各屏初始化。下一实现须验轨迹历史、独立推进、切档新窗、撤单和峰值，再决定复用。 [准备设计](wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm) · 收据 `.artifacts/wallpaper-quality-root-prewarm-20261204/receipts.zip`。
 
 同一签名 Debug 的 3477054430（德语）和 3746066933（俄语）从「我的下载」首个 Scene 验实。原生后处理选单提交禁用后，B 在准备回执处被下一次高性能纹理编辑撤掉；仅 C 发出实呈和 finalize 回执，采用禁用泛光和高性能纹理，保持原来源、条目、查询与暂停。两次准备时都采到原窗与原提交。与 C 窗口归属匹配的 Surface JPEG 中心取样相对 A 有 32.19%／81.82% 变化，含场景重载后的作者相位变化。
 

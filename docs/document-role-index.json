@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6d363a73f0337f3012f19fdb9b1a7067f587b0222648f5ec907997270af4b622",
+        "sourceSHA256": "1a0aa40c9f525aeba5cf983da081d025bea4c8b709ffc34724b4aeb91160563d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "确定原转换器交付无改写 HTML 时的决策、行为及验收。",
-        "limitations": "M4 三部原作与真实协议回归。量化收益限独立正文阶段。"
+        "scope": "登记双屏冷准备的值复用设计与可区分验证。",
+        "limitations": "签名优化构建使用调试双 Surface，实测为基线，未试生产复用。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f1c445e4b76dbd6c97254b31107f7275653d56967601d04773379bf7dd703d73",
+        "sourceSHA256": "8c27d7652b92bf647c6f3f678e7961046af2d5e24f68c446ec03e36777f47022",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记三部独立作者正文的实测节省与签名原生窗口证据。",
-        "limitations": "M4 三部原作与真实协议回归。量化收益限独立正文阶段。"
+        "scope": "记录两部独立原作重复根预热的优化构建基线。",
+        "limitations": "签名优化构建使用调试双 Surface，实测为基线，未试生产复用。"
       }
     },
     {
