@@ -503,18 +503,18 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                                  and row["target"]["textureToken"] == root)
                 self.assertLess(reader, writeback)
                 self.assertLess(writeback, first_model)
-                snapshots = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                seeds = [row for row in rows if row["kind"] == "msaa-prefix-seed"]
                 if samples == 1:
-                    self.assertFalse(snapshots)
+                    self.assertFalse(seeds)
                     self.assertTrue(all(row["details"]["sampleCount"] == "1" for row in openings))
                     continue
-                snapshot, = snapshots
+                seed, = seeds
                 native, = [row for row in openings if row["details"]["sampleCount"] != "1"]
-                self.assertLess(writeback, rows.index(snapshot))
-                self.assertLess(rows.index(snapshot), rows.index(native))
-                self.assertLess(rows.index(native), first_model)
-                self.assertEqual(snapshot["source"]["textureToken"], root)
-                self.assertNotEqual(snapshot["target"]["textureToken"], root)
+                self.assertLess(writeback, rows.index(native))
+                self.assertLess(rows.index(native), rows.index(seed))
+                self.assertLess(rows.index(seed), first_model)
+                self.assertEqual(seed["source"]["textureToken"], root)
+                self.assertEqual(seed["target"]["textureToken"], root)
                 self.assertEqual(native["target"]["textureToken"], root)
                 self.assertEqual(native["details"]["sampleCount"], str(samples))
                 self.assertEqual(native["details"]["depthSamples"], str(samples))
@@ -538,12 +538,12 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                     edge = next(row for row in rows if row["kind"] == "ordinary"
                                 and row.get("layerID") == 89 and row["outcome"] == "draw-encoded")
                     self.assertLess(rows.index(writer), rows.index(edge))
-                    copies = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                    seeds = [row for row in rows if row["kind"] == "msaa-prefix-seed"]
                     writebacks = [row for row in rows if row["kind"] == "msaa-color-suffix-writeback"]
                     native = [row for row in openings if row["details"]["sampleCount"] != "1"]
                     difference = ImageChops.difference(image, baseline).getbbox()
                     if variant == "ordinary-late-reader" or samples == 1:
-                        self.assertEqual(copies, [])
+                        self.assertEqual(seeds, [])
                         self.assertEqual(writebacks, [])
                         self.assertEqual(native, [])
                         self.assertIsNone(difference)
@@ -555,16 +555,17 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                             self.assertLess(rows.index(edge), rows.index(late_read))
                             self.assertLess(rows.index(late_read), rows.index(reader))
                         continue
+                    seed, = seeds
+                    self.assertEqual(seed["source"]["textureToken"], root)
                     if variant == "ordinary-near-full-tail":
-                        copy, = copies
                         native_pass, = native
                         self.assertEqual(writebacks, [])
-                        self.assertEqual(copy["source"]["textureToken"], root)
+                        self.assertEqual(seed["target"]["textureToken"], root)
                         self.assertEqual(native_pass["target"]["textureToken"], root)
                         self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
                         continue
-                    self.assertEqual(copies, [])
                     writeback, = writebacks
+                    self.assertEqual(seed["target"]["textureToken"], writeback["source"]["textureToken"])
                     native_pass, = native
                     self.assertEqual(writeback["target"]["textureToken"], root)
                     self.assertEqual(native_pass["target"]["textureToken"], writeback["source"]["textureToken"])
@@ -628,7 +629,6 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                 self.assertEqual([r["details"]["sampleCount"] for r in openings], [str(samples), "1"])
                 self.assertEqual([r["details"]["colorLoad"] for r in openings], ["2", "1"])
                 self.assertEqual(first["details"]["colorStore"], "2" if samples > 1 else "1")
-                self.assertFalse(any(r["kind"] == "msaa-prefix-snapshot" for r in rows))
                 edge = next(r for r in rows if r.get("layerID") == 89 and r["kind"] == "ordinary")
                 capture = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "sourceCapture")
                 writer = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "group"

@@ -250,11 +250,11 @@ extension SceneMetalRenderer {
 #endif
         func beginRasterSuffix(at layerID: Int) {
             guard case let .afterColor(start, targets) = rootMultisample, start == layerID,
-                  let imagePipeline, let offscreenTexturePool else { return }
+                  let imagePipeline else { return }
             _ = mainPass.beginMultisamplingAfterColorPrefix(
                 attachmentsForTarget: targets.forTarget, prepareCrop: {
-                    guard let suffix = boundedSuffix,
-                          let texture = mainPass.reserveColorSeed(width: suffix.attachment.width,
+                    guard let suffix = boundedSuffix, let offscreenTexturePool,
+                          let texture = mainPass.reserveColorSuffix(width: suffix.attachment.width,
                             height: suffix.attachment.height, { width, height, buffer in
                                 offscreenTexturePool.reserveDisplayScratch(width: width, height: height,
                                     commandBuffer: buffer, use: .colorSuffix)
@@ -262,21 +262,8 @@ extension SceneMetalRenderer {
                     else { return nil }
                     return (texture, suffix.region)
                 },
-                seedCrop: { imagePipeline.seedMultisampleColor(from: $0, origin: $1, encoder: $2) }
-            ) { target, buffer in
-                guard let snapshot = mainPass.reserveColorSeed(width: target.width, height: target.height,
-                    { offscreenTexturePool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2) }),
-                      copySceneColor(target, to: snapshot, commandBuffer: buffer) else { return nil }
-                mainPass.consumeColorSeed()
-#if DEBUG
-                if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
-                    trace.recordComposition(.init(kind: "msaa-prefix-snapshot", layerID: layerID,
-                        source: mainPass.compositionTarget, target: .init(snapshot, role: "msaa-prefix"),
-                        access: "color-copy", outcome: "encoded"))
-                }
-#endif
-                return { imagePipeline.seedMultisampleColor(from: snapshot, encoder: $0) }
-            }
+                seedColor: { imagePipeline.seedMultisampleColor(from: $0, origin: $1, encoder: $2) }
+            )
         }
         let resolvesBeforeLayer: Int?
         if !stopsAfterClaimedFailure, case let .leadingOrdinary(boundary, targets) = rootMultisample,

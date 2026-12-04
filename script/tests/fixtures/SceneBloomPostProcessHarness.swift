@@ -681,31 +681,32 @@ enum SceneGPUCensus {
       let clearTexel: [Float16] = [0.25, 0.5, 0.75, 1]
       let originalClear = Array(repeating: clearTexel, count: 16).flatMap { $0 }
       var successful: [Bool] = []
-      for entersThroughSuffix in [false, true] {
+      for route in ["clear", "undrawn-suffix", "stored-prefix"] {
+        let hasPrefix = route == "stored-prefix"
         let source = float16Texture(4, 4, Array(repeating: [0, 0, 0, 1], count: 16))
         let buffer = queue.makeCommandBuffer()!
-        MWXArmEncoderFault(buffer, 1)
+        MWXArmEncoderFault(buffer, hasPrefix ? 2 : 1)
         let pass = SceneMainPassEncoder(commandBuffer: buffer, target: source.texture,
           clearColor: MTLClearColorMake(0.25, 0.5, 0.75, 1), clearEnabled: true)
+        if hasPrefix && pass.encoder() == nil { fatalError("no original 1× prefix") }
         let nativeOpened: Bool
         var preparedSeed = false
-        if entersThroughSuffix {
-          nativeOpened = pass.beginMultisamplingAfterColorPrefix(attachmentsForTarget: { _ in attachments }) { _, _ in
-            preparedSeed = true
-            return nil
-          }
+        if route != "clear" {
+          nativeOpened = pass.beginMultisamplingAfterColorPrefix(attachmentsForTarget: { _ in attachments },
+            seedColor: { _, _, _ in preparedSeed = true })
         } else {
           nativeOpened = pass.beginMultisamplingFromClear { _ in attachments }
         }
+        let resumed = !hasPrefix || pass.encoder() != nil
         let readable = pass.withReadableTarget { target, _ in target === source.texture } == true
         let finished = pass.finishEnsuringClear()
         buffer.commit()
         buffer.waitUntilCompleted()
         successful.append(!nativeOpened && !preparedSeed && pass.didFailMultisamplePreparation
-          && pass.submittedRasterSampleCount == 1 && readable && finished && buffer.status == .completed
-          && MWXEncoderAttempts() == 2 && readFloat16(source.texture, 4, 4) == originalClear)
+          && pass.submittedRasterSampleCount == 1 && resumed && readable && finished && buffer.status == .completed
+          && MWXEncoderAttempts() == (hasPrefix ? 3 : 2) && readFloat16(source.texture, 4, 4) == originalClear)
       }
-      results["clearNativeOpenFallback"] = successful
+      results["nativeOpenFallback"] = successful
       let library = device.makeDefaultLibrary()!
       let descriptor = MTLRenderPipelineDescriptor()
       descriptor.vertexFunction = library.makeFunction(name: "sceneImageLayerVert")
@@ -734,7 +735,7 @@ enum SceneGPUCensus {
           clearColor: MTLClearColorMake(0, 0, 0, 1), clearEnabled: false)
         guard pass.encoder() != nil else { fatalError("no prefix encoder") }
         let opened = pass.beginMultisamplingAfterColorPrefix(attachmentsForTarget: { _ in attachments },
-          prepareCrop: { (local, region) }, seedCrop: { source, origin, encoder in
+          prepareCrop: { (local, region) }, seedColor: { source, origin, encoder in
             encoder.setRenderPipelineState(seed)
             quad.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 0) }
             var model = matrix_identity_float4x4
@@ -743,7 +744,7 @@ enum SceneGPUCensus {
             encoder.setFragmentBytes(&offset, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 0)
             encoder.setFragmentTexture(source, index: 0)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
-          }) { _, _ in nil }
+          })
         if failsWriteback { MWXArmBlitFault(buffer, .max) }
         let written = pass.finishCroppedColorSuffix()
         buffer.commit()

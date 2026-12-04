@@ -44,7 +44,7 @@ extension SceneMetalRenderer {
         let region = MTLRegionMake2D(left, top, right - left, bottom - top)
         let width = min(target.width, (region.size.width + 31) / 32 * 32)
         let height = min(target.height, (region.size.height + 31) / 32 * 32)
-        // A texture-source terminal can reuse the full seed's shared allocation.
+        // A texture-source terminal already needs full-sized scratch, so limit additional crop storage.
         guard width < target.width || height < target.height,
               !hasSharedTerminalScratch || width * height <= target.width * target.height / 4
         else { return nil }

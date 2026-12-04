@@ -108,10 +108,10 @@ final class SceneGraphRenderTargetResidencyPin { func release() { fatalError("un
     }
 
     static func target(_ d: MTLDevice, width: Int, height: Int, format: MTLPixelFormat,
-                       seed: Int) -> MTLTexture {
+                       seed: Int, usage: MTLTextureUsage = [.renderTarget, .shaderRead]) -> MTLTexture {
         let desc = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format,
             width: width, height: height, mipmapped: false)
-        desc.storageMode = .shared; desc.usage = [.renderTarget, .shaderRead]
+        desc.storageMode = .shared; desc.usage = usage
         let texture = d.makeTexture(descriptor: desc)!
         texture.label = "background-\(seed)-\(width)-\(height)"
         if format == .bgra8Unorm {
@@ -162,8 +162,15 @@ final class SceneGraphRenderTargetResidencyPin { func release() { fatalError("un
         guard device.supportsFamily(.apple1) else { return [] }
         return [MTLPixelFormat.bgra8Unorm, .rgba16Float].flatMap { format in
             [2, 4].filter { device.supportsTextureSampleCount($0) }.map { samples in
-                let width = 37, height = 29
+                let width = 259, height = 131
                 let prefix = target(device, width: width, height: height, format: format, seed: 703)
+                if format == .rgba16Float {
+                    let pixel: [Float16] = [-0.75, 2.5, 0.5, 0.375]
+                    pixel.withUnsafeBytes {
+                        prefix.replace(region: MTLRegionMake2D(128, 64, 1, 1), mipmapLevel: 0,
+                            withBytes: $0.baseAddress!, bytesPerRow: $0.count)
+                    }
+                }
                 let expected = pixels(prefix)
                 let pipeline = SceneImageLayerPipeline(device: device, pixelFormat: format,
                     library: library, rasterSampleCount: samples)!
@@ -177,9 +184,10 @@ final class SceneGraphRenderTargetResidencyPin { func release() { fatalError("un
                 }
                 let pair = SceneMainPassEncoder.MultisampleAttachments(
                     color: attachment(format, samples: samples), depth: attachment(.depth32Float, samples: samples))!
-                let cases = ["seed", "prepare-failure", "attachment-failure", "existing-depth"]
+                let cases = ["direct", "attachment-only", "attachment-failure", "existing-depth"]
                 let results = cases.map { mode -> Bool in
-                    let output = target(device, width: width, height: height, format: format, seed: 903)
+                    let output = target(device, width: width, height: height, format: format, seed: 903,
+                        usage: mode == "attachment-only" ? .renderTarget : [.renderTarget, .shaderRead])
                     let cb = queue.makeCommandBuffer()!
                     let pass = SceneMainPassEncoder(commandBuffer: cb, target: output,
                         clearColor: MTLClearColorMake(0, 0, 0, 0), clearEnabled: true)
@@ -194,28 +202,17 @@ final class SceneGraphRenderTargetResidencyPin { func release() { fatalError("un
                             destinationSlice: 0, destinationLevel: 0, destinationOrigin: .init())
                         blit.endEncoding()
                     }
-                    let snapshot = target(device, width: width, height: height, format: format, seed: 503)
-                    var sourceOffered = false
                     let opened = pass.beginMultisamplingAfterColorPrefix(
-                        attachmentsForTarget: { _ in mode == "attachment-failure" ? nil : pair }
-                    ) { root, buffer in
-                        sourceOffered = true
-                        let blit = buffer.makeBlitCommandEncoder()!
-                        blit.copy(from: root, sourceSlice: 0, sourceLevel: 0, sourceOrigin: .init(),
-                            sourceSize: MTLSizeMake(width, height, 1), to: snapshot,
-                            destinationSlice: 0, destinationLevel: 0, destinationOrigin: .init())
-                        blit.endEncoding()
-                        if mode == "prepare-failure" { return nil }
-                        return { pipeline.seedMultisampleColor(from: snapshot, encoder: $0) }
-                    }
-                    let expectedSamples = mode == "seed" ? samples : 1
+                        attachmentsForTarget: { _ in mode == "attachment-failure" ? nil : pair },
+                        seedColor: { pipeline.seedMultisampleColor(from: $0, origin: $1, encoder: $2) }
+                    )
+                    let expectedOpen = mode == "direct"
                     if !opened { _ = pass.encoder() }
                     let finished = pass.finishEnsuringClear()
                     cb.commit(); cb.waitUntilCompleted()
-                    return finished && cb.status == .completed && opened == (mode == "seed")
-                        && sourceOffered == (mode == "seed" || mode == "prepare-failure")
-                        && pass.didFailMultisamplePreparation == (mode == "prepare-failure" || mode == "attachment-failure")
-                        && pass.submittedRasterSampleCount == expectedSamples && pixels(output) == expected
+                    return finished && cb.status == .completed && opened == expectedOpen
+                        && pass.didFailMultisamplePreparation == (mode == "attachment-failure")
+                        && pass.submittedRasterSampleCount == (expectedOpen ? samples : 1) && pixels(output) == expected
                 }
                 return ["format": format.rawValue, "samples": samples,
                     "seedPipeline": pipeline.supportsMultisampleColorSeed,

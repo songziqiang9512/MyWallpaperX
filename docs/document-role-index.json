@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a4fe089596ac798e14a1e0f3c28d9eb8a14684d740567d80abf2a01ba1fec268",
+        "sourceSHA256": "068b59f13c60e134fa7adcfa7f4c7f8221bead356833c759167a891e3ef0a698",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位冷档粒子预热的同批准备入口和 Runtime owner。",
-        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
+        "scope": "定位 Scene 同一主合成编码器的全幅种色和裁区解析。",
+        "limitations": "签名 M4 的实际出画、成本和其它设备证据范围归工作卡。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a9684d97240e3a4828ff13cb638e8b53b0e7b3ce2d7608cd6cc38e95c58ff636",
+        "sourceSHA256": "77cf823e77361925af6de32579827615d02a2359c243d8de7ad40ada1b98d4ff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三引擎画质合同、正交点体积、透视遮挡及实际回执入口。",
-        "limitations": "导航审计核合同和源码。运行与资源证据见工作卡。"
+        "scope": "核对全幅主色种色、原单采样和裁区执行边界。",
+        "limitations": "签名 M4 的实际出画、成本和其它设备证据范围归工作卡。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0e63a9401752bfc65d15c5604bbe171863c1a246ed6881bab90fd656b69c6689",
+        "sourceSHA256": "87d446364f0325a719f60dc9943d25edca35928209572020d1d16e17d12f942a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步初始多 Surface 根预热与增量加屏的边界。",
-        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
+        "scope": "核对根颜色与局部副本的唯一用途和存储边界。",
+        "limitations": "签名 M4 的实际出画、成本和其它设备证据范围归工作卡。"
       }
     },
     {

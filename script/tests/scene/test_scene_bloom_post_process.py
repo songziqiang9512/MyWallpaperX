@@ -216,10 +216,10 @@ class SceneBloomPostProcessTests(unittest.TestCase):
         self.assertEqual(self.result["dynamicThreshold"]["encoderAttempts"], 0)
         self.assertEqual(self.result["dynamicExtremeTint"]["encoderAttempts"], 4)
 
-    def test_optional_native_clear_failure_keeps_original_single_sample_clear_and_reader(self):
-        if "clearNativeOpenFallback" not in self.result:
+    def test_optional_native_open_failure_preserves_original_single_sample_color(self):
+        if "nativeOpenFallback" not in self.result:
             self.skipTest("requires Metal memoryless color and depth with 4× MSAA")
-        self.assertEqual(self.result["clearNativeOpenFallback"], [True, True])
+        self.assertEqual(self.result["nativeOpenFallback"], [True, True, True])
 
     def test_cropped_seed_preserves_signed_hdr_alpha_and_reports_writeback_failure(self):
         if "croppedColorSeed" not in self.result:

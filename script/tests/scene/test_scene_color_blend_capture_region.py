@@ -96,7 +96,7 @@ class SceneColorBlendCaptureRegionTests(unittest.TestCase):
                 if ran.returncode:
                     (parent / "failure.log").write_text("\n".join(outputs))
                     raise AssertionError(ran.stdout + ran.stderr)
-            cls.result = json.loads(outputs[-1])
+            cls.result = json.loads(ran.stdout)
             assert identity == {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}, "source identity drift"
         resolve = cls.result.get("multisampleResolve", {})
         if resolve.get("supported"):
@@ -218,7 +218,8 @@ class SceneColorBlendCaptureRegionTests(unittest.TestCase):
         for row in rows:
             with self.subTest(format=row["format"], samples=row["samples"]):
                 self.assertTrue(row["seedPipeline"], row)
-                self.assertEqual(row["cases"], {"seed": True, "prepare-failure": True, "attachment-failure": True, "existing-depth": True})
+                self.assertEqual(row["cases"], {"direct": True, "attachment-only": True,
+                                                "attachment-failure": True, "existing-depth": True})
 
     def test_plain_quad_msaa_resolves_shape_without_filtering_baked_alpha(self):
         rows = self.result["ordinaryMultisample"]

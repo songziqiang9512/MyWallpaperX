@@ -941,14 +941,10 @@ extension SceneMetalRenderer {
                     required.forEach { mainPass.retainCompositionPin($0.pin) }
                 }
                 guard hasRequiredCapacity || prepareTerminalAndFramebufferCapacity() else { return false }
-                if case .afterColor = rootMultisample {
-                    if let extent = boundedSuffix?.attachment,
-                       mainPass.reserveColorSeed(width: extent.width, height: extent.height, {
-                           pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2, use: .colorSuffix)
-                       }) != nil { return true }
-                    return mainPass.reserveColorSeed(width: mainTarget.width, height: mainTarget.height, {
-                        pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2)
-                    }) != nil
+                if let extent = boundedSuffix?.attachment {
+                    _ = mainPass.reserveColorSuffix(width: extent.width, height: extent.height, {
+                        pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2, use: .colorSuffix)
+                    })
                 }
                 return true
             }
