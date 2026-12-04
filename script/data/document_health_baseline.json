@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 41640
+      "bytes": 41773
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 49926
+      "bytes": 50040
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 310610
+      "bytes": 312260
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 309932
+      "bytes": 311233
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 90795
+      "bytes": 91034
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -745,33 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "cbdca6d9a2dc8e775952e6ba8001803c0e4e7dc76d97756677cf081aa40989d2",
-      "after": "19208e3156cfe0e6cbbdf90b0e4c7071f5f772be297d9852796b555046f06a8d",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c3e8848e7597df76cfe3a6f61f3a77776161b1b2325d011b52845bbef763ce52",
-      "after": "c98c27abe0e380c6b38da5fe9d4c82c131c7765c62f88bcd23064926364b8006",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "c0fba7b5ad60449759fc277532db9bbf697fe062a857bf182749a592c4e6f67e",
-      "after": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/immersive-ui-design.md",
       "before": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
       "after": "646488ba88a163fed9378605f41b3e96609ab135f6d434bca7887496998e6d80",
@@ -790,21 +763,48 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "811af0f27510e0b4d933e0dc7ce66304acc735ea72797c374e706cba6b3e5401",
-      "after": "d41c61bcfca9a5d789fb08cb7298a1aaca3d09293f3e569c0173de17b678bec6",
+      "path": "docs/architecture/repository-map.md",
+      "before": "19208e3156cfe0e6cbbdf90b0e4c7071f5f772be297d9852796b555046f06a8d",
+      "after": "87b93b38c3455b10ea27314a0f7724fffe5b6be0dc017881de6c854c5fc32e4e",
       "owner": "wallpaper-quality",
-      "reason": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-natural-tail-display-trial"
+      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "c98c27abe0e380c6b38da5fe9d4c82c131c7765c62f88bcd23064926364b8006",
+      "after": "0a88151658653d1bbc319dfc8c6f6a309a8b937f5a3ef038960bd0faded1da0d",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "d41c61bcfca9a5d789fb08cb7298a1aaca3d09293f3e569c0173de17b678bec6",
+      "after": "e208046bcc674beaa9b7249986e31419cab08c15e3770236aaa2354fb484a07e",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b76c1420237b70def86798912fc1f16bd63d94ac7f023353bb46dee9f45f8f97",
-      "after": "4854eb686bada69b36f00171f18c6fe76b6c47d5a12b70da16dac5800f3a3a9a",
+      "before": "4854eb686bada69b36f00171f18c6fe76b6c47d5a12b70da16dac5800f3a3a9a",
+      "after": "183900078959878003faf1245725ba5a835dadbbdad78b034221d630eeb8dc22",
       "owner": "wallpaper-quality",
-      "reason": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-natural-tail-display-trial"
+      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
+      "after": "f5d40e5b8292ce391645ea593196768da218f78439407ca0306d0d97029bec8a",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-toggle-trial"
     }
   ]
 }

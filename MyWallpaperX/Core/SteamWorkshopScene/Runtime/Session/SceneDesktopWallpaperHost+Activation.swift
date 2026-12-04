@@ -36,7 +36,7 @@ extension SceneDesktopWallpaperHost {
             && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
-            sceneShadowQuality: sceneRenderQuality.shadows,
+            sceneShadowQuality: sceneRenderQuality.shadows, preparedTextureQuality: sceneRenderQuality.textures,
             preparedVolumeLighting: sceneRenderQuality.volumeLighting,
             allowsSceneReflection: allowsSceneReflection,
             supportsInPlaceReflectionChange: supportsInPlaceReflectionChange)

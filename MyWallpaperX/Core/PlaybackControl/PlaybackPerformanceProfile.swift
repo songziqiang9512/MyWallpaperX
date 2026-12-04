@@ -64,6 +64,10 @@ nonisolated enum SceneShadowQuality: String, Sendable {
 
     var isEnabled: Bool { self != .disabled }
 
+    func canApplyWithPreparedModelTextures(_ textures: SceneTextureQuality) -> Bool {
+        isEnabled || textures.ordinaryColorMipLongEdge == nil
+    }
+
     var directionalDimensionLimit: Int? {
         switch self {
         case .disabled: nil
@@ -249,7 +253,8 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
 
     func satisfiesShadows(_ requested: SceneShadowQuality) -> Bool {
         hasNoPotentialShadowLights || quality.shadows == requested
-            || (supportsInPlaceShadowTierChange && quality.shadows.isEnabled && requested.isEnabled)
+            || (supportsInPlaceShadowTierChange && quality.shadows.isEnabled
+                && requested.canApplyWithPreparedModelTextures(quality.textures))
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {

@@ -226,7 +226,18 @@ HARNESS = r'''
         SceneDaemonProtocol.writeRenderPreparation(tiers, to: &payload)
         precondition(SceneDaemonProtocol.renderPreparation(payload) == tiers)
         precondition([.low, .medium, .high, .adaptive].allSatisfy(tiers.satisfiesShadows))
-        precondition(!tiers.satisfies(disabled) && !tiers.satisfies(otherColdField))
+        precondition(tiers.satisfies(disabled) && !tiers.satisfies(otherColdField))
+        for textures in [SceneTextureQuality.automatic, .performance] {
+            var prepared = enabled
+            prepared.textures = textures
+            var requested = disabled
+            requested.textures = textures
+            let modes = SceneRenderPreparation(quality: prepared, supportsInPlaceReflectionChange: false,
+                supportsInPlaceShadowTierChange: true)
+            precondition(modes.satisfies(requested) == (textures == .automatic))
+            let coldOff = SceneRenderPreparation(quality: requested, supportsInPlaceReflectionChange: false)
+            precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
+        }
         for unsupported in [nil, false, NSNumber(value: 1), "true", NSNull()] as [Any?] {
             payload["supportsInPlaceShadowTierChange"] = unsupported
             payload["hasNoPotentialShadowLights"] = unsupported
@@ -689,6 +700,7 @@ final class Surface {
     let supportsInPlaceReflectionChange = true
     let supportsInPlaceStandardBloomChange = false
     let supportsInPlaceShadowTierChange = false
+    let preparedTextureQuality: SceneTextureQuality = .full
     var sceneShadowQuality: SceneShadowQuality = .adaptive
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled

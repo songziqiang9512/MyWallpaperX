@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5bef10bb0439de105d28fa0ab76c9b96742290fb898a9672eb0eb49fb51ec97e",
+        "sourceSHA256": "278f17a0399a868b017481e89334e08c79e2de98d76d91fa35e4c986003f2b3f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
+        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "36c7e3fe638ebb660247adb36b7aade5d78e367a2f7397321f8ab19d926522f0",
+        "sourceSHA256": "e5644b771936d1a62347d9ecb13cbcc5a11b25b5f69cfb46de108792f5883918",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
+        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "712edab23e42e205861e011466c43def67e6b5504db0aaca2d7d7d5e0f81042b",
+        "sourceSHA256": "dcd4b7552cda57ed2f921ed086f651097db6d42dffaa0133360782698f99ac1b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
-        "limitations": "单内屏签名观察，捕获时标和像素顺序未度量物理屏持续呈现、扬声器输出或整机能耗。"
+        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ffc0e39d1a4c699f15363aab8804882d929408da75f0bf1ebdd9b981f6d75367",
+        "sourceSHA256": "14d3633f3aa6a9e579e0083e47f9920178450bd92b273736a932c3d0ba099446",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
-        "limitations": "单内屏签名观察，捕获时标和像素顺序未度量物理屏持续呈现、扬声器输出或整机能耗。"
+        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "576f76ea698a95d54b0a9f85446ce2eb8e5941d740271df244b2722df490f728",
+        "sourceSHA256": "2c16b2dc661df436f0b4fd67e9cec48036bc455225472ff7000d91c9e05d5ae1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
+        "scope": "复核 Scene 活动影图的原位禁用与恢复、模型纹理资格和逐屏完成回执。",
+        "limitations": "签名 Debug 的 M4 单内屏，两部同作者独立原包。跨作者、物理多屏和整机功耗未取证。"
       }
     },
     {

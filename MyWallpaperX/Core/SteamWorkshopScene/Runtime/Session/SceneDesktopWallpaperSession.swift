@@ -153,6 +153,7 @@ final class SceneDesktopWallpaperSession {
     let preparedVolumeLighting: SceneVolumeLightingQuality
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    private let preparedTextureQuality: SceneTextureQuality
     private(set) var sceneShadowQuality: SceneShadowQuality
     private(set) var supportsInPlaceShadowTierChange = false
     var hasNoPotentialShadowLights: Bool {
@@ -193,15 +194,14 @@ final class SceneDesktopWallpaperSession {
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
-        let changesShadowTier = supportsInPlaceShadowTierChange && quality.shadows.isEnabled
-            && quality.shadows != sceneShadowQuality
+        let changesShadowTier = supportsInPlaceShadowTierChange && quality.shadows != sceneShadowQuality
+            && quality.shadows.canApplyWithPreparedModelTextures(preparedTextureQuality)
         let reducedShadowLimit: Int?
         if changesShadowTier {
-            let previousLimit = sceneShadowQuality.directionalDimensionLimit
+            let previousLimit = sceneShadowQuality.directionalDimensionLimit ?? 0
             sceneShadowQuality = quality.shadows
-            reducedShadowLimit = sceneShadowQuality.directionalDimensionLimit.flatMap { limit in
-                previousLimit.map { limit < $0 } == true ? limit : nil
-            }
+            let limit = sceneShadowQuality.directionalDimensionLimit ?? 0
+            reducedShadowLimit = limit < previousLimit ? limit : nil
         } else { reducedShadowLimit = nil }
         let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier
         guard changesRenderedEffects || changesDisplayHDR else { return }
@@ -318,6 +318,7 @@ final class SceneDesktopWallpaperSession {
          surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode,
          sceneShadowQuality: SceneShadowQuality = .adaptive,
+         preparedTextureQuality: SceneTextureQuality = .full,
          preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
          supportsInPlaceReflectionChange: Bool = false,
@@ -329,6 +330,7 @@ final class SceneDesktopWallpaperSession {
         self.preparedVolumeLighting = preparedVolumeLighting
         self.sceneVolumeLighting = preparedVolumeLighting
         self.sceneShadowQuality = sceneShadowQuality
+        self.preparedTextureQuality = preparedTextureQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
         self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
