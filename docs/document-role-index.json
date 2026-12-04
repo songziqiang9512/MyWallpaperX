@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6cff6d7789de0731f5cc41439870b200d89902387480867d35b63b0df3b390ee",
+        "sourceSHA256": "f884dc1798dadfae2a4a362ed8be77318cd5e2ef208649211cb9f65d153a7367",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
-        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
+        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
+        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b0a32bd8cf6992018a56a42470fb1e7f8007a3c2e1445984d6553e2a1266fa51",
+        "sourceSHA256": "39753c7e9b09b425fc5e5d9d6d34b1916b1b7e0b372fee45153ccfbd80c04876",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
-        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
+        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
+        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
       }
     },
     {
@@ -382,13 +382,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "123d6f89a5498de5006327f7fff6a30462214665735937f25ff88f5aafba8128",
+        "sourceSHA256": "c78760d3dc1dfff97dff80eeef936b7cf600f42a24e3c543e5c7862a91905a96",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记 XYZ 顶点复用、图集 LightV1 响应和验收范围。",
-        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
+        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
+        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4a7ce71da047cb27db3b5afa531c6fb31bc0dcafa97aba999756a0adee6429d0",
+        "sourceSHA256": "81172e2d1b607b17bf729e5d5bd2d988e23e391a2b17bc6abfb4bb6f2646d15e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "更新透视点光 D32 深度桶的实测资格和独立原作门。",
-        "limitations": "既有宽灯 D32 与本轮窄灯读回，未接产品缩容。"
+        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
+        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8095a7cda5e7ff1f19ebf057f46ffc3bf77b645850932a64547f24b289a9d082",
+        "sourceSHA256": "2df61b42ef8ea9975f1664dec24dd7000cb91c76ce5ca566f351a6aee582b645",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对反射准备回执、原位帧意图及可选历史退休的职责。",
-        "limitations": "原位资格限已准备反射且无需持久主色的会话。物理多屏与能耗以独立实测为准。"
+        "scope": "核对清屏 HDR 反射原位资格、同一请求的真实切档及 SDR 的 Auto／2× 组合回执。",
+        "limitations": "代表样本为 M4 单内屏和 SDR 映射。物理 EDR、多屏与功耗另验。"
       }
     },
     {

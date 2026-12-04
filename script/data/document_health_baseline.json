@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39980
+      "bytes": 40122
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48385
+      "bytes": 48416
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 299230
+      "bytes": 300488
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 297438
+      "bytes": 299398
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 346,
-      "bytes": 88218
+      "bytes": 88421
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -736,15 +736,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "2fc6e7ab90ac587ccd48379f2c8c544648c7cdccf1e26322dd5c4de6af6b37de",
-      "after": "41c8f4e645ae763a7d9a3690bd32edc826dc605be44ec9f8e65194a6e17cf0a8",
-      "owner": "wallpaper-quality",
-      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/particle-component-coverage.md",
       "before": "aad8a9e225988ea8925dc5ff5219a751304737a0ee7b47dc0607ae0421f01af9",
       "after": "07aaa14ff7c9e353cc58da43b3e227641ca6859c632d91efc147bfa5558cac83",
@@ -754,48 +745,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "871384f1bd930e84b0c6057e246158379d397d37d3973432061978e2fa36af3d",
-      "after": "6b91661cb82aae32c1650e43762d635f225d7ba085fdb0a0431d53f3cbdedc71",
-      "owner": "wallpaper-quality",
-      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "424554d36e7fc9054c5982c7c3d282eb47a6ff8aa79cd517bb50304ccafd81a1",
-      "after": "918957f610ce1913e34053f6490f465df08fdc533ff8696bea059dbfe0b16835",
-      "owner": "wallpaper-quality",
-      "reason": "同步反射原位切档的产品承诺及渲染、提交源码归属。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1472c120f2ae3910fd4bac599f6d3dbc9e4145cfcbc15f9e137e5ff2205fea77",
-      "after": "3b43e49c9537d8bebe35e81661c1b42465ead849f8e7bdef42b0bcb78363caa8",
-      "owner": "wallpaper-quality",
-      "reason": "记录原位反射实窗、正常冷回退、资源和实际覆盖边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "218ff49e9366e9b685b5dc052cc48cbb124c9741e1774fe4cfeeeb0eaab12294",
-      "after": "691a19b16f729a0ad114c3a7a2a5db753071d2135f7afa2e5a033357c8aad288",
-      "owner": "wallpaper-quality",
-      "reason": "记录原位反射实窗、正常冷回退、资源和实际覆盖边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-in-place-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "27af03ced1d716e3294b46849c8830e0bf32c89a50d5c4dedff7abc63ca19c28",
       "after": "cfb81105ec65f86e9ccd344a04b21c64e1653309e2ce97e45a2e425c7d91a794",
       "owner": "WebWallpaperLocalSchemeHandler",
       "reason": "登记正常选档、原作交付、资源边界与签名实窗结果。",
       "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "6b91661cb82aae32c1650e43762d635f225d7ba085fdb0a0431d53f3cbdedc71",
+      "after": "b2cdbebab5b832f2e68ae407d1a317d9b3b029ebac319a0ba5471869da816913",
+      "owner": "wallpaper-quality",
+      "reason": "归并清屏 HDR 的反射原位资格、真实画面和组合收据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-cleared-hdr"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "918957f610ce1913e34053f6490f465df08fdc533ff8696bea059dbfe0b16835",
+      "after": "f7cee6a7667ea79bab5b49db891d4638f975338923a6487d1a35a68aae194950",
+      "owner": "wallpaper-quality",
+      "reason": "归并清屏 HDR 的反射原位资格、真实画面和组合收据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-cleared-hdr"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "3b43e49c9537d8bebe35e81661c1b42465ead849f8e7bdef42b0bcb78363caa8",
+      "after": "9c915d85d8f1c98d4248b88b21309ea2a4a4559ec117d1af1083d10430ab651c",
+      "owner": "wallpaper-quality",
+      "reason": "归并清屏 HDR 的反射原位资格、真实画面和组合收据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-cleared-hdr"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "691a19b16f729a0ad114c3a7a2a5db753071d2135f7afa2e5a033357c8aad288",
+      "after": "7e6ce18505b77a14580ddd86e77379b1d3fa2e7f008fe9152595d6c741cbc554",
+      "owner": "wallpaper-quality",
+      "reason": "归并清屏 HDR 的反射原位资格、真实画面和组合收据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-cleared-hdr"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "41c8f4e645ae763a7d9a3690bd32edc826dc605be44ec9f8e65194a6e17cf0a8",
+      "after": "cd088b9ad7dfa5bf15c69e95a486fb67a8e7e7e1df0d11a105c9b760faa75cd0",
+      "owner": "wallpaper-quality",
+      "reason": "归并清屏 HDR 的反射原位资格、真实画面和组合收据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-cleared-hdr"
     }
   ]
 }

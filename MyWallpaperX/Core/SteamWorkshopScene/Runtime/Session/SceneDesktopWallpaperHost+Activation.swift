@@ -33,7 +33,7 @@ extension SceneDesktopWallpaperHost {
     ) throws {
         let allowsSceneReflection = sceneRenderQuality.reflections == .enabled
         let supportsInPlaceReflectionChange = allowsSceneReflection
-            && !context.runtimeInput.renderDescriptor.persistsSceneColor
+            && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
             shadowsDisabled: sceneRenderQuality.shadows == .disabled,

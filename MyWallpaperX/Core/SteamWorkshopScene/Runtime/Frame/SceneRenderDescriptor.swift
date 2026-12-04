@@ -59,6 +59,7 @@ struct SceneRenderDescriptor: Codable {
         hdrEnabled ? .rgba16f : .rgbaBackbuffer
     }
     var persistsSceneColor: Bool { hdrEnabled || camera.preservesSceneColorInSDR == true }
+    var keepsSceneColorHistory: Bool { persistsSceneColor && !camera.clearEnabled }
     var layers: [Layer]
     let rootLayerIDs: [Int]
     let renderOrderLayerIDs: [Int]

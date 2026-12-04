@@ -392,6 +392,7 @@ import CryptoKit
             usesHDRWorkingDomain: false)
         let standardDisabled = try builder.build(rootURL: root.appendingPathComponent("ordinary-accumulation"),
             usesHDRWorkingDomain: false, appliesBloom: false)
+        let clearedHDR = try builder.build(rootURL: root.appendingPathComponent("cleared-hdr")).renderDescriptor
         let inherited = ordinary.sceneDocument
         let model = ordinary.renderDescriptor, disabledModel = disabled.renderDescriptor
         let ultraLayers = Dictionary(uniqueKeysWithValues: ultra.renderDescriptor.layers.map { ($0.id, $0) })
@@ -406,9 +407,13 @@ import CryptoKit
                 && inherited.general.hdrEnabled && inherited.general.bloomEnabled
                 && inherited.objects.first?.brightness == 2,
             "quality-keeps-author-accumulation-in-sdr":
-                !model.camera.clearEnabled && !model.hdrEnabled && model.persistsSceneColor
-                && model.colorTargetFormat == .rgbaBackbuffer && disabledModel.persistsSceneColor
-                && !standard.renderDescriptor.persistsSceneColor,
+                !model.camera.clearEnabled && !model.hdrEnabled && model.keepsSceneColorHistory
+                && model.colorTargetFormat == .rgbaBackbuffer && disabledModel.keepsSceneColorHistory
+                && !standard.renderDescriptor.keepsSceneColorHistory,
+            "quality-keeps-hdr-working-color-without-cleared-frame-history":
+                clearedHDR.hdrEnabled && clearedHDR.colorTargetFormat == .rgba16f
+                && clearedHDR.persistsSceneColor && !clearedHDR.keepsSceneColorHistory
+                && ultra.renderDescriptor.keepsSceneColorHistory,
             "quality-selects-one-bloom-route":
                 ultra.renderDescriptor.camera.bloom.hdr?.strength == 4
                 && model.camera.bloom.hdr == nil && model.camera.bloom.enabled && model.camera.bloom.allowsBloom
@@ -563,6 +568,10 @@ class SceneSourcePreparationCancellationTests(unittest.TestCase):
             (ordinary_folder / "scene.json").write_text(json.dumps({
                 "general": {"clearenabled": False, "hdr": False},
                 "objects": [{"id": 88, "image": "models/plain.json", "brightness": {"value": 0.375, "user": "sdrGain"}}]}))
+            cleared_hdr_folder = root / "cleared-hdr"
+            cleared_hdr_folder.mkdir()
+            (cleared_hdr_folder / "project.json").write_text('{"type":"scene","file":"scene.json"}')
+            (cleared_hdr_folder / "scene.json").write_text('{"general":{"hdr":true,"clearenabled":true},"objects":[]}')
             catalog_root = root / "catalog"
             catalog_root.mkdir()
             (catalog_root / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))

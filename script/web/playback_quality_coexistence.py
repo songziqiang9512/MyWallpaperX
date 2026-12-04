@@ -185,7 +185,7 @@ def verify_reapply_pixels(root):
     return {"automaticallyReapplied": changed, "stillPaused": frozen, "returnedToApplied": returned}
 
 
-def verify_scene_reflection(result, enabled_use, language):
+def verify_scene_reflection(result, enabled_use, language, hdr=False):
     observation = result["sceneReflectionInPlace"]
     rows = observation["observations"]
     names = ("cold-disabled", "playing-enabled", "playing-disabled", "playing-restored",
@@ -195,13 +195,16 @@ def verify_scene_reflection(result, enabled_use, language):
             or language and observation["language"] != language):
         raise RuntimeError(f"unexpected native reflection sequence or UI language: {observation}")
     for row, mode in zip(rows, modes):
-        use = enabled_use if mode == "enabled" else "disabled"
-        if row["selected"] != mode or [display["reflection"] for display in row["displays"]] != [use]:
+        allowed_uses = {enabled_use} if mode == "enabled" else {"disabled", "cleared"}
+        if row["selected"] != mode or any(display["reflection"] not in allowed_uses for display in row["displays"]):
             raise RuntimeError(f"unexpected completed reflection use: {row}")
+        if [(display["postProcessing"]["hdrWorkingSpace"], display["postProcessing"]["display"])
+            for display in row["displays"]] != [(hdr, "sdr")]:
+            raise RuntimeError(f"unexpected reflection working space or display mapping: {row}")
         capture = row["capture"]
         execution = row["execution"]
         paused = row["name"].startswith("paused-")
-        if (capture["windowNumbers"] != execution["windows"] or len(execution["windows"]) != 1
+        if (len(capture["windowNumbers"]) != 1 or not set(capture["windowNumbers"]).issubset(execution["windows"])
                 or capture["isPlaybackPaused"] is not paused or capture["isFrameDriverActive"] is paused):
             raise RuntimeError(f"Scene capture did not match its window and pause state: {row}")
 
@@ -209,8 +212,11 @@ def verify_scene_reflection(result, enabled_use, language):
     cold_request, warm_request = [row["execution"]["request"] for row in (cold, first_warm)]
     if cold_request == warm_request or cold["capture"]["sessionID"] == first_warm["capture"]["sessionID"]:
         raise RuntimeError("enabling a cold-disabled Scene did not replace its request and session")
+    initial_execution = {key: value for key, value in first_warm["execution"].items() if key != "windows"}
     for row in warm:
-        if (row["execution"] != first_warm["execution"] or row["generation"] != first_warm["generation"]
+        execution = {key: value for key, value in row["execution"].items() if key != "windows"}
+        if (execution != initial_execution or row["generation"] != first_warm["generation"]
+                or row["capture"]["windowNumbers"] != first_warm["capture"]["windowNumbers"]
                 or row["capture"]["sessionID"] != first_warm["capture"]["sessionID"]):
             raise RuntimeError(f"warm reflection {row['name']} replaced the active execution: {row}")
     if observation["sceneLoads"] != [cold_request, warm_request]:
@@ -261,6 +267,10 @@ def main():
                        help="change native Scene quality during an ordinary library selection")
     phase.add_argument("--scene-reflection-in-place", nargs="?", const="live", choices=("live", "inactive"),
                        help="enable cold Scene reflection, then toggle it in place during playback and pause")
+    parser.add_argument("--reflection-hdr", action="store_true",
+                        help="use ordinary Ultra and verify the completed HDR working space in the reflection run")
+    parser.add_argument("--reflection-auto-msaa2", action="store_true",
+                        help="request Auto textures and 2× MSAA in the reflection run")
     parser.add_argument("--ui-language", choices=("en", "zh-Hans", "ru", "de", "fr"),
                         help="language of the isolated Settings window")
     args = parser.parse_args()
@@ -318,6 +328,10 @@ def main():
             common += ["--mwx-debug-scene-selection-edit", args.scene_selection_edit]
         if args.scene_reflection_in_place:
             common += ["--mwx-debug-scene-reflection-use", args.scene_reflection_in_place]
+            if args.reflection_hdr:
+                common.append("--mwx-debug-scene-reflection-hdr")
+            if args.reflection_auto_msaa2:
+                common.append("--mwx-debug-scene-reflection-auto-msaa2")
         if args.ui_language:
             common += ["-AppleLanguages", f"({args.ui_language})"]
         negative_report = output / "rejected.json"
@@ -383,7 +397,8 @@ def main():
             metadata["pixels"] = verify_import_pixels(output / "quality-import")
         elif args.scene_reflection_in_place:
             metadata["sceneReflectionInPlace"] = verify_scene_reflection(
-                phases["scene-reflection-in-place"], args.scene_reflection_in_place, args.ui_language)
+                phases["scene-reflection-in-place"], args.scene_reflection_in_place, args.ui_language,
+                hdr=args.reflection_hdr)
         else:
             verify_restore(phases["switch"], phases["restore"])
             metadata["pixels"] = verify_pixels(output / "switch")

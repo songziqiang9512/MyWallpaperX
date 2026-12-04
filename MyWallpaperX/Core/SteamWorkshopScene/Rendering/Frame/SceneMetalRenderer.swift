@@ -186,8 +186,7 @@ struct SceneMetalRenderer {
         SceneGPUStageTimestampHook.frameEpoch(textureRegistry.frameEpoch, on: commandBuffer)
 #endif
         let colorStart = encodeSceneColorStart(pool: offscreenTexturePool, target: drawable.texture,
-            frameIndex: frameContext.frameIndex, clearEnabled: frameProjection.descriptor.camera.clearEnabled,
-            commandBuffer: commandBuffer)
+            frameIndex: frameContext.frameIndex, commandBuffer: commandBuffer)
         if let failure = colorStart.failure { return failure }
         let sceneColor = colorStart.reservation
         let mainTarget = sceneColor?.raw ?? drawable.texture

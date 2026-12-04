@@ -365,10 +365,9 @@ extension SceneMetalRenderer {
     /// Reserve and seed raw color before any authored draw. The caller keeps
     /// the frame's existing cancellation/submit barrier for both outcomes.
     func encodeSceneColorStart(pool: SceneOffscreenTexturePool?, target: MTLTexture,
-                               frameIndex: UInt64, clearEnabled: Bool,
-                               commandBuffer: MTLCommandBuffer)
+                               frameIndex: UInt64, commandBuffer: MTLCommandBuffer)
         -> (reservation: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?, failure: FrameOutcome?) {
-        guard renderDescriptor.persistsSceneColor && !clearEnabled else { return (nil, nil) }
+        guard renderDescriptor.keepsSceneColorHistory else { return (nil, nil) }
         guard let pool,
               let value = imageCompositor.resolvedMaterialRuntime?.reserveSceneColor(
                 pool: pool, width: target.width, height: target.height,

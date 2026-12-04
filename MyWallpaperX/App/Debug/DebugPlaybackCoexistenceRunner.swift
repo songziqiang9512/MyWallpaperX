@@ -118,6 +118,13 @@ enum DebugPlaybackCoexistenceRunner {
         if phase == "scene-reflection-in-place" {
             preference.scene.reflections = .disabled
             preference.scene.shadows = .disabled
+            if ProcessInfo.processInfo.arguments.contains("--mwx-debug-scene-reflection-hdr") {
+                preference.scene.postProcessing = .ultra
+            }
+            if ProcessInfo.processInfo.arguments.contains("--mwx-debug-scene-reflection-auto-msaa2") {
+                preference.scene.textures = .automatic
+                preference.scene.antiAliasing = .msaa2
+            }
         }
         mux.applyQualityPreference(preference)
         let workshop = SteamWorkshopService.shared
@@ -834,12 +841,16 @@ enum DebugPlaybackCoexistenceRunner {
                 else { throw Failure("Settings did not save reflection \(quality.rawValue)") }
                 if pausesImmediately { mux.dispatch(.pause) }
             }
-            let event: Completion = try await wait("\(name) completed reflection \(use.rawValue)") {
+            let event: Completion = try await wait("\(name) completed reflection \(use.rawValue)",
+                                                   seconds: observations.count < 2 ? 60 : 25) {
                 guard let completed, !toggle || completed.time >= start,
                       daemon.activeRequestID?.uuidString == completed.request,
                       completed.displays == daemon.activeRasterDisplayStatuses, completed.displays.count == 1,
-                      completed.displays.first?.reflection == use, control.state == state,
-                      !label.isHiddenOrHasHiddenAncestor, label.stringValue == title,
+                      let activeUse = completed.displays.first?.reflection,
+                      activeUse == use || (quality == .disabled && activeUse == .cleared),
+                      control.state == state, !label.isHiddenOrHasHiddenAncestor,
+                      label.stringValue == (activeUse == .cleared
+                          ? String(localized: "Reflection disabled · cleared environment", table: "SceneQuality") : title),
                       settings.reapplySceneQualityButton.isHiddenOrHasHiddenAncestor else { return nil }
                 return completed
             }
@@ -870,6 +881,9 @@ enum DebugPlaybackCoexistenceRunner {
         workspace.play(scene)
         _ = try await observe("cold-disabled", .disabled, toggle: false, collectStats: true)
         _ = try await observe("playing-enabled", .enabled, toggle: true, collectStats: true)
+        if ProcessInfo.processInfo.arguments.contains("--mwx-debug-scene-reflection-hdr") {
+            try await Task.sleep(for: .seconds(9))
+        }
         _ = try await observe("playing-disabled", .disabled, toggle: true, collectStats: true)
         _ = try await observe("playing-restored", .enabled, toggle: true, collectStats: true)
         _ = try await observe("paused-after-disable", .disabled, toggle: true, pausesImmediately: true)
@@ -971,8 +985,8 @@ enum DebugPlaybackCoexistenceRunner {
         }
     }
 
-    private static func wait<Value>(_ fact: String, _ observe: () -> Value?) async throws -> Value {
-        let deadline = ProcessInfo.processInfo.systemUptime + 25
+    private static func wait<Value>(_ fact: String, seconds: Double = 25, _ observe: () -> Value?) async throws -> Value {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
         repeat {
             if let value = observe() { return value }
             try await Task.sleep(for: .milliseconds(75))

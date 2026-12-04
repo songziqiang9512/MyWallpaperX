@@ -29,7 +29,7 @@ final class SceneParticlePlaybackState {}
 final class SceneResolvedMaterialRuntimeBridge {}
 // PLAYBACK_PRESENTATION
 struct SceneDesktopWallpaperLaunchContext {
-    struct RenderDescriptor { var persistsSceneColor = false }
+    struct RenderDescriptor { var keepsSceneColorHistory = false }
     struct RuntimeInput { var renderDescriptor = RenderDescriptor() }
     let sceneScriptStorageSession: SceneScriptLocalStorageSession? = nil
     var runtimeInput = RuntimeInput()
@@ -146,14 +146,14 @@ final class SceneDesktopWallpaperSession {
         let preparedQuality=SceneRenderQuality(postProcessing:.ultraDisplayHDR,shadows:.medium,
             volumeLighting:.ultra,reflections:.disabled,textures:.performance,antiAliasing:.msaa4)
         func begin(quality:SceneRenderQuality = .init(postProcessing:.enabled,shadows:.medium),
-                   persistsSceneColor:Bool=false) throws -> SceneDesktopWallpaperSession {
+                   keepsSceneColorHistory:Bool=false) throws -> SceneDesktopWallpaperSession {
             let presentation=SceneFirstFramePresentationRegistration()
             preparedSurfaces = ([1,2] as [CGDirectDisplayID]).map {
                 .init(displayID:$0,playback:.init(),materialRuntime:.init())
             }
             host.launchState = .init(requestID:presentation.requestID,recordID:nil,phase:.preparingModel,message:"")
             var context = SceneDesktopWallpaperLaunchContext()
-            context.runtimeInput.renderDescriptor.persistsSceneColor = persistsSceneColor
+            context.runtimeInput.renderDescriptor.keepsSceneColorHistory = keepsSceneColorHistory
             host.applySceneRenderQuality(quality)
             try host.beginCandidate(context,sceneRenderQuality:quality,preparedSurfaces:preparedSurfaces,
                 userPropertyTextureLoad:preparedTextures,firstPresentation:presentation) { result in
@@ -257,7 +257,8 @@ final class SceneDesktopWallpaperSession {
         result["RevokedLeaseWaitsForGPUDrain"] = !released.contains(revokedID)
         revoked.finishDrain()
         result["RevokedLeaseReleasedAfterGPUDrain"] = released.contains(revokedID)
-        let persistence=try begin(persistsSceneColor:true)
+        let hdrQuality = SceneRenderQuality(postProcessing: .ultra, shadows: .medium)
+        let persistence=try begin(quality:hdrQuality,keepsSceneColorHistory:true)
         persistence.onFirstFrameCompletion?(1,true);persistence.onFirstFrameCompletion?(2,true)
         result["PersistentSceneColorRemainsCold"] = persistence.allowsSceneReflection
             && !persistence.supportsInPlaceReflectionChange
@@ -265,6 +266,14 @@ final class SceneDesktopWallpaperSession {
             && admitted.last?.preparation.supportsInPlaceReflectionChange == false
         host.cancelCandidate(requestID:persistence.launchRequestID!)
         persistence.finishDrain()
+        let clearedHDR = try begin(quality: hdrQuality)
+        clearedHDR.onFirstFrameCompletion?(1, true); clearedHDR.onFirstFrameCompletion?(2, true)
+        result["ClearedHDRCandidateAdvertisesInPlaceChanges"] = clearedHDR.allowsSceneReflection
+            && clearedHDR.supportsInPlaceReflectionChange
+            && admitted.last?.id == clearedHDR.launchRequestID
+            && admitted.last?.preparation == .init(quality: hdrQuality, supportsInPlaceReflectionChange: true)
+        host.cancelCandidate(requestID: clearedHDR.launchRequestID!)
+        clearedHDR.finishDrain()
         let rollback=try begin()
         rollback.onFirstFrameCompletion?(1,true);rollback.onFirstFrameCompletion?(2,true)
         let rollbackID=rollback.launchRequestID!

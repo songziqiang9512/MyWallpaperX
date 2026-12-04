@@ -199,7 +199,7 @@ import Metal
         // Exercise the actual renderer terminal helper, not a reconstruction
         // of its fallback branches. The carrier contains only dependencies.
         func terminalRenderer(_ mapping: SceneDisplayMappingPostProcess?) -> SceneMetalRenderer {
-            .init(renderDescriptor: .init(hdrEnabled: true,
+            .init(renderDescriptor: .init(hdrEnabled: true, keepsSceneColorHistory: true,
                 camera: .init(clearColor: [3, 0.25, 0.5], bloom: .disabled)),
                 imageCompositor: .init(resolvedMaterialRuntime: owner),
                 bloomPostProcess: nil, displayMappingPostProcess: mapping)
@@ -238,7 +238,7 @@ import Metal
         let nilMappingCB = queue.makeCommandBuffer()!, nilMappingTarget = texture(8)
         let nilMappingRenderer = terminalRenderer(unavailableMapping)
         let nilStart = nilMappingRenderer.encodeSceneColorStart(pool: storage, target: nilMappingTarget,
-            frameIndex: 4, clearEnabled: false, commandBuffer: nilMappingCB)
+            frameIndex: 4, commandBuffer: nilMappingCB)
         checks["actualHelperPreparesRaw"] = nilStart.failure == nil && nilStart.reservation != nil
         let nilOutcome = nilMappingRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nilStart.reservation,
             target: nilMappingTarget, offscreenTexturePool: storage, bloom: .disabled,
@@ -399,12 +399,12 @@ import Metal
             let buffer = queue.makeCommandBuffer()!, target = texture(lowerSize, pixelFormat: .bgra8Unorm)
             let config = SceneBloomConfiguration(enabled: bloom, strength: 0.8, threshold: 0.1,
                                                  tint: SIMD3<Float>(repeating: 1))
-            let renderer = SceneMetalRenderer(renderDescriptor: .init(hdrEnabled: false,
-                preservesSceneColorInSDR: true, camera: .init(clearColor: [0.3, 0.2, 0.1], bloom: config)),
+            let renderer = SceneMetalRenderer(renderDescriptor: .init(hdrEnabled: false, keepsSceneColorHistory: true,
+                camera: .init(clearColor: [0.3, 0.2, 0.1], bloom: config)),
                 imageCompositor: .init(resolvedMaterialRuntime: lowerOwner),
                 bloomPostProcess: bloom ? ordinaryBloom : nil, displayMappingPostProcess: nil)
             let start = renderer.encodeSceneColorStart(pool: lowerStorage, target: target, frameIndex: index,
-                                                        clearEnabled: false, commandBuffer: buffer)
+                                                        commandBuffer: buffer)
             precondition(start.failure == nil)
             let raw = start.reservation!
             if raw.requiresDraw {
@@ -729,7 +729,7 @@ import Metal
                            hdr: Bool) -> (raw: [Float], display: [Float], skipsHistory: Bool) {
             let source = texture(), display = texture(), cb = queue.makeCommandBuffer()!
             let start = renderer.encodeSceneColorStart(pool: nil, target: source,
-                frameIndex: 1, clearEnabled: true, commandBuffer: cb)
+                frameIndex: 1, commandBuffer: cb)
             let (pass, _) = renderer.makeScenePass(target: source, clearEnabled: true,
                 dynamicValues: snapshot, pool: nil,
                 viewportSize: CGSize(width: 4, height: 4), commandBuffer: cb,
