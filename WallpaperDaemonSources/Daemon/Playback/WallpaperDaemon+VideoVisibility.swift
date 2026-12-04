@@ -132,7 +132,7 @@ extension WallpaperDaemon {
             outputActivityAllowed = active
             for player in players { player.volume = 0; player.pause() }
             if active {
-                activePlayer.volume = currentVolume
+                applyVideoOutputVolume(to: activeSlot)
                 if !paused { activePlayer.rate = playbackRate }
             }
             window.ignoresMouseEvents = true

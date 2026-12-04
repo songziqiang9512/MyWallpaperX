@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
-      "bytes": 12424
+      "bytes": 13260
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 42815
+      "bytes": 42933
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 50736
+      "bytes": 50856
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 320173
+      "bytes": 323158
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 316319
+      "bytes": 318052
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -737,20 +737,20 @@
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "970699b466a2113002600db12e0d2fd0eab5062dffdef4ce4d66f96278574b37",
-      "after": "525354edc35ddbfaa41a7edb5dab26f0a15283817cae25a42808e18d0cf3ab1b",
+      "before": "525354edc35ddbfaa41a7edb5dab26f0a15283817cae25a42808e18d0cf3ab1b",
+      "after": "519cb69855d1496e30de3868a82a399bcbee5db0e1fb6b40c457091f21740f2c",
       "owner": "wallpaper-quality",
-      "reason": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-ordinary-activation"
+      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "735f6300990231d6eafac22f8c87a1ca25ba484c04f6817e605f5949219d0ff6",
-      "after": "b5ba4139968802df0bf5e1d1644bbba36f379b06bb03254f838eff0edbf5bd98",
+      "before": "b5ba4139968802df0bf5e1d1644bbba36f379b06bb03254f838eff0edbf5bd98",
+      "after": "1d85331277b58fcaa9033a0b9f71ba5ee00fa143f9264df1992267f54b0b1026",
       "owner": "wallpaper-quality",
-      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
+      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
     },
     {
       "section": "bodies",
@@ -764,29 +764,29 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "15520e60fc3a93785fbb114efa3756899e232db9728fe75ed775dedd6135e8e4",
-      "after": "2058cf129c6d24716a7c1f2d49f474b8e5a698fae07f7ff6ee6aabc106992308",
+      "before": "2058cf129c6d24716a7c1f2d49f474b8e5a698fae07f7ff6ee6aabc106992308",
+      "after": "7c2b292812c35894794d5cb486701439862d0ede450d01aa35b97e1629ce0257",
       "owner": "wallpaper-quality",
-      "reason": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-auto-user-texture-wake"
+      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "a398d2dd7d559964e1fa19de007431fbbc4dbccf80dc62ba5eafbbe147921bb8",
-      "after": "e5b1a2ef6cd286ef221dff08c70dd97732f818ac7a85b17d188261d0fdc80be3",
+      "before": "e5b1a2ef6cd286ef221dff08c70dd97732f818ac7a85b17d188261d0fdc80be3",
+      "after": "ab0445d8d361622289089353242ccab5bfe996507b8acc9ebf2fa87b496fe0e0",
       "owner": "wallpaper-quality",
-      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
+      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d93650859b154506442f32cfd8f77646fb28f98ffc8e06feb5b7b6ff15bd9758",
-      "after": "3d7aba98550ffb4729dfc6b59cbf3d1539879af8e9641c49ff4b17d95de2a2c4",
+      "before": "3d7aba98550ffb4729dfc6b59cbf3d1539879af8e9641c49ff4b17d95de2a2c4",
+      "after": "700cf6ab66b52ab2a8454583278b0f49458e4165de8a9afdaf7e7278959a1018",
       "owner": "wallpaper-quality",
-      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
+      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
     },
     {
       "section": "bodies",

@@ -131,10 +131,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8c0dacbe5164e936101ca38cdbf45a4e898d69f34b820e58195e4f525c5710f1",
+        "sourceSHA256": "bfe17a248aa0ebf69061bbc20690f0fa9a7932624e0ed2904c33f34ed4ed8372",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核普通 Scene 选片接管中的最后一次直接冷编辑及同源实际纹理绑定。",
-        "limitations": "两部独立作者原作，签名 Debug M4 单内屏。逐屏代表值及原窗取样，未测逐刷新或功耗。"
+        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "70cc987c259a511694d0172e7d824e23d249148dfffdc91f6124b56db45fb02c",
+        "sourceSHA256": "56f5b8c1cfcc370222b32ab25d19dcf539ab2fa3708aee1d5a57aa4ff7e119ca",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核用户图 Auto 升档终结后真实暂停重绘、在手图和等待的脚本帧。",
-        "limitations": "M4 单内屏两个独立原作，签名 Debug daemon、同屏真实读回及空尝试计数。限交互和重绘，未测长稳能耗。"
+        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d666c28dca12bfdbf5534969223396385e9544e8d47139dc7eaf33af2e698b53",
+        "sourceSHA256": "efdbe91f1e6cf96947644b2c18a09bb13941232ad3b3546001a7143754a53406",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
+        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e30eafa2b16c2d2b14adee9b97edac10ad74450670b6811a19ad3af275041ec2",
+        "sourceSHA256": "7fec4de8c55bb13c5147299109c9eb0b77dcdecc0855839239468054887b95e8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
+        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8e337fa34d6e27626080f27c8bea4584b1587739051ee575667f5e1bf0e017b3",
+        "sourceSHA256": "854c52cee3f77a2e8aee6a8785635d8e0ee9657b552e8c2c1fd976c268cea92b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
+        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
+        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
       }
     },
     {

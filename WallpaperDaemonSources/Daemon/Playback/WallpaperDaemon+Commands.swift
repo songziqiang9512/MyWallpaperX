@@ -57,7 +57,7 @@ extension WallpaperDaemon {
         case "setVolume":
             if let volume = command.volume {
                 currentVolume = min(max(volume, 0), 1)
-                activePlayer.volume = outputActivityAllowed ? currentVolume : 0
+                applyVideoOutputVolume(to: activeSlot)
                 inactivePlayer.volume = 0
             }
         case "setPlaybackRate":
@@ -115,6 +115,7 @@ extension WallpaperDaemon {
         pendingDisplayFallbackWorkItem = nil
         clearLooper(for: .primary)
         clearLooper(for: .secondary)
+        audioTrackMutedByVolume = nil
         for player in players {
             player.pause()
             player.removeAllItems()
