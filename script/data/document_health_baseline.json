@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37956
+      "bytes": 38090
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47669
+      "bytes": 47620
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 286257
+      "bytes": 286940
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 280311
+      "bytes": 281539
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,7 +218,7 @@
     },
     "docs/web/current-state.md": {
       "lines": 148,
-      "bytes": 55783
+      "bytes": 55995
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
@@ -727,30 +727,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
-      "after": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
-      "owner": "web-runtime",
-      "reason": "同步 loopback、scheme 共用原 HTML 字节快路与原连接职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
       "before": "c4f421bf9fa34bdb2fad1de0577b5064de273cc6111aec6f6c3bbde7f7354479",
       "after": "3a0dc05955d05681e424b144067ad747f244c050a7326f932d056daad56e7974",
       "owner": "scene-runtime",
       "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
       "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "fbcdc461cd76b3b828a28b5744d0dff42444d437c5cb2180ff6807b009f9c287",
-      "after": "f32650c0d86320dbf4a258274910b64e20fab5f89b7fa033c1b0a0f89009d9ed",
-      "owner": "scene-runtime",
-      "reason": "定位冷档粒子预热的同批准备入口和 Runtime owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
     },
     {
       "section": "bodies",
@@ -781,21 +763,39 @@
     },
     {
       "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "f32650c0d86320dbf4a258274910b64e20fab5f89b7fa033c1b0a0f89009d9ed",
+      "after": "2b472c8187b06c089590e63bf42a7420748c5c07ac4b1863203db3d63a7f4ca5",
+      "owner": "web-runtime",
+      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+    },
+    {
+      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fe41416e24f40a3d0503000a24780e54cb441f1078e8996b96bb792a9326afc3",
-      "after": "540c9cf5da557bf28a1d12a71185c250eda6935433899069b21d48c5ae8b50b1",
-      "owner": "scene-runtime",
-      "reason": "确定冷画质候选同批根粒子预热结果的复用与验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+      "before": "e1009ebf345e208eb6bb6e0bfcbe99a0973f91c118ffe88f936cba85a3a9217a",
+      "after": "8c80047f7673e7975afd100bbbdcf277c755d5c25f337336f7109749a9aac53b",
+      "owner": "web-runtime",
+      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "2156bfe99a687dd1a14586f9f21968832ebd13bb6f6835c681f51927d8d9d27d",
-      "after": "2fe931e934b10ed6c67b140c67c586d66df9e22df8ef8702b0564092e6b6ca9b",
-      "owner": "scene-runtime",
-      "reason": "登记逐帧配对的 Puppet MSAA、已解析根色与终图、短窗成本和现役回退。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
+      "before": "2fe931e934b10ed6c67b140c67c586d66df9e22df8ef8702b0564092e6b6ca9b",
+      "after": "6b36ac8a60eaf689c30fa31464983c6414ae4f99984bdfa94dc0625303d68f3c",
+      "owner": "web-runtime",
+      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
+      "after": "0e94047529e75bc4e9feca4af19058f68250d40efb8ddb8b9d576fddce949432",
+      "owner": "web-runtime",
+      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
     }
   ]
 }

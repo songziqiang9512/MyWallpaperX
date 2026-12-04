@@ -489,7 +489,10 @@ let webCompatibilityScriptHostBridge = #"""
     const safeProperties = window.__myWallpaperNormalizePropertyBag(properties || {});
     window.__myWallpaperLastUserProperties = safeProperties;
     const signature = window.__myWallpaperStablePropertySignature(safeProperties);
+    const state = myWallpaperPropertyReplayState;
+    // A return to the applied value must still replace an unconsumed preview.
     if (
+      state.pendingProperties === null &&
       signature &&
       signature === window.__myWallpaperLastAppliedUserPropertySignature &&
       window.wallpaperPropertyListener &&
@@ -498,9 +501,9 @@ let webCompatibilityScriptHostBridge = #"""
     ) {
       return;
     }
-    myWallpaperPropertyReplayState.pendingProperties = safeProperties;
-    myWallpaperPropertyReplayState.pendingSignature = signature;
-    myWallpaperPropertyReplayState.attempt = 0;
+    state.pendingProperties = safeProperties;
+    state.pendingSignature = signature;
+    state.attempt = 0;
     myWallpaperSchedulePendingPropertyApply(0);
   };
   let lastGeneralPropertiesDelivery;

@@ -754,6 +754,22 @@ assert.deepEqual(delivered, [20], 'one complete callback consumes the current pr
 assert.equal(main.context.__myWallpaperPropertyReplayState.pendingProperties, null);
 assert.equal(main.timers.size, 0);
 
+for (const whileSettling of [false, true]) {
+  const scale = [], slider = page({ applyUserProperties: bag => scale.push(bag.renderScale.value) });
+  const apply = value => slider.context.__myWallpaperApplyProperties({ renderScale: { value } });
+  apply(1);
+  slider.runTimer(0); slider.settled();
+  apply(0.5);
+  if (whileSettling) slider.runTimer(0);
+  apply(1);
+  if (!whileSettling && slider.timers.size) slider.runTimer(0);
+  if (slider.frames.length) slider.settled();
+  assert.deepEqual(scale, [1], 'returning to the live scale supersedes the pending preview');
+  assert.equal(slider.timers.size, 0);
+  apply(0.5);
+  slider.runTimer(0); slider.settled();
+  assert.deepEqual(scale, [1, 0.5], 'a subsequent independently selected scale still reaches the author');
+}
 const alreadyConsumed = [];
 const empty = page({ applyUserProperties: value => alreadyConsumed.push(value.speed.value) });
 empty.context.__myWallpaperApplyProperties({ speed: { value: 7 } });
