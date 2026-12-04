@@ -161,6 +161,9 @@ import QuartzCore
             && daemon.window.level == PlaybackSurfaceVisibility.activationLevel(normal: WallpaperDaemon.desktopWindowLevel))
         precondition(daemon.videoPreparation?.transitionComplete == false,
             "an animated switch must retain its animation completion")
+        let visibilityDeadline = daemon.activationVisibilityDeadline
+        precondition(visibilityDeadline != nil && daemon.activationVisibilityWorkItem == nil,
+            "visibility must use its completion callback rather than poll an unfinished fade")
         daemon.window.setFrame(daemon.window.frame.insetBy(dx: 80, dy: 60), display: true)
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowRetainsBothSlotsDuringFade", daemon.switchToken == tokenB
@@ -169,10 +172,14 @@ import QuartzCore
             && candidateLayer.animation(forKey: "opacity") != nil
             && daemon.videoPreparation?.transitionComplete == false)
         daemon.completeVideoTransition(token: tokenB)
+        precondition(daemon.activationVisibilityDeadline === visibilityDeadline
+            && daemon.activationVisibilityWorkItem != nil,
+            "a finished fade without a decoded frame must retry within the original deadline")
         precondition(outgoingLayer.opacity == 0 && candidateLayer.opacity == 1,
             "transition completion must hide only the retained picture")
         precondition(daemon.primaryPlayer.currentItem === original, "old A released before finalize")
         daemon.cancelVideoPreparation(requestID: 2)
+        precondition(daemon.activationVisibilityDeadline == nil && daemon.activationVisibilityWorkItem == nil)
         precondition(daemon.currentVideoPath == "A" && daemon.activeSlot == .primary)
         precondition(daemon.primaryPlayer.currentItem === original && daemon.secondaryPlayer.currentItem == nil)
         precondition(daemon.primaryLayer.opacity == 1 && daemon.secondaryLayer.opacity == 0)

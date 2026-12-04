@@ -39,12 +39,14 @@ extension WallpaperDaemon {
     }
 
     func completeVideoTransition(token: Int) {
-        guard videoPreparation?.token == token, switchToken == token else { return }
+        guard videoPreparation?.token == token, switchToken == token,
+              videoPreparation?.transitionComplete == false else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         inactiveLayer.opacity = 0
         CATransaction.commit()
         videoPreparation?.transitionComplete = true
+        if activationVisibilityDeadline != nil { checkVideoActivationVisibility(token: token) }
     }
 
     func cancelVideoPreparation(requestID: Int? = nil) {

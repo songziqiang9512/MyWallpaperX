@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 52,
-      "bytes": 10130
+      "bytes": 10247
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37180
+      "bytes": 37299
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47107
+      "bytes": 47224
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 276362
+      "bytes": 277492
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 268611
+      "bytes": 269374
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -374,15 +374,6 @@
   ],
   "snapshots": [],
   "adjustments": [
-    {
-      "section": "bodies",
-      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "d8d3658510b6aa32cee87fb431fb9968f43df8fa5f1f199f1c1060677d344aae",
-      "after": "c4d1ce5b9622546f7f9e28fa5e7aebe4f9e5e797006fc78a16673ef60bc2df9b",
-      "owner": "播放交接合同",
-      "reason": "首帧显示与候选海报释放共用同一次提交。",
-      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#二可交接确认"
-    },
     {
       "section": "bodies",
       "path": "docs/architecture/system-audio-spectrum-design.md",
@@ -754,48 +745,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "819e489eebbf1076ad7bfbbabd4aafc69236feaefd3735dc4a1be9281d21eaa8",
-      "after": "c5f75f9c1c5f2467b6d0260df324f574d78325fac41d3ddd1580aab732725500",
-      "owner": "scene-runtime",
-      "reason": "定位普通泛光唯一终端配置和现有编码 owner。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "d65d5bef8407cfaaf7876adbefc7c102d8b0d0e51ff18b8ca8e442e480d61bb1",
-      "after": "4a6dc26f1b4934850ad197596d8b93f4ea3e575be4778b8d50ef0496f34643ce",
-      "owner": "scene-runtime",
-      "reason": "同步暂停时已提交作者泛光的终端重绘边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "f07dbd6cd1349f223302de3c0beba87cbe06d09ceb1786a2cdee9d1e0186bfb2",
-      "after": "b0a9535343309ff72e88391db3c2ad774932a2c28ca0c337b9589631cd1a5617",
-      "owner": "scene-runtime",
-      "reason": "设计暂停时一次类型化泛光投影、原提交顺序与现有重绘。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ef151a3b013dd449a0a08009834287711b0283fe4b5411f58c28d84c72bc5567",
-      "after": "8e5947edfe712f9aaf62ebc150ea646f85c5049c3cd84723775af65db3794676",
-      "owner": "scene-runtime",
-      "reason": "记录两部独立原作冻结终图、暂停往返和输出资格恢复。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "f77f3b3c7774609630d98c018abb43e05002fb9ed0381ebc909c120b5fd2499a",
       "after": "4f6c7c6788279d6a1bec3e0a189f4759b6f6c7404010e03c57cdedb63361b74f",
       "owner": "scene-runtime",
       "reason": "同步冻结帧与终端更新的职责、类型输入及恢复边界。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-paused-terminal-bloom"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
+      "before": "c4d1ce5b9622546f7f9e28fa5e7aebe4f9e5e797006fc78a16673ef60bc2df9b",
+      "after": "790e4f7d247d9d0f655027a2553ed6e5fc237525456f4fdf28220fb8533ab159",
+      "owner": "video-playback",
+      "reason": "同步同窗 Video 首查、原完成回调和可见提交职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "c5f75f9c1c5f2467b6d0260df324f574d78325fac41d3ddd1580aab732725500",
+      "after": "598f08c4f3bca4e4ab720385437c11f28c6fd884084d169b2ce94fc32e04c7e8",
+      "owner": "video-playback",
+      "reason": "定位 Video 可见确认中完成信号和现有观察 owner。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "4a6dc26f1b4934850ad197596d8b93f4ea3e575be4778b8d50ef0496f34643ce",
+      "after": "89de2fe9c992cb49376a73b11acda0d6ae043022929ac30b99e12498b073cac4",
+      "owner": "video-playback",
+      "reason": "关联 Video 原片换片与实际可见确认。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "b0a9535343309ff72e88391db3c2ad774932a2c28ca0c337b9589631cd1a5617",
+      "after": "1fd41e00c766b1f73ffb2320d7dc7886a3c08c46bd2350fd9a9ad092b6de2a6e",
+      "owner": "video-playback",
+      "reason": "记录 Video 完成回调触发确认、原失败边界和真实双原作验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "8e5947edfe712f9aaf62ebc150ea646f85c5049c3cd84723775af65db3794676",
+      "after": "fe38f32818445d45b46bda0f157a50f2c93d0f684f87eb27eb6e62a44df78b04",
+      "owner": "video-playback",
+      "reason": "记录双原作稳定终图、系统查询次数与交接时延。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
     }
   ]
 }

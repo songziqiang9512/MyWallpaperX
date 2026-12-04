@@ -131,10 +131,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "62c4ca83cb406fe65d2842cb2dcb505bbc6002a0e688cc3c8b185fd17a178d89",
+        "sourceSHA256": "3f1024496f0f42f55251c199f397d64dc671c9fda0fe33d0eae949a3d6f372d0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核空窗海报持续到首个可见提交及原位窗口语义。",
-        "limitations": "原生证据来自单屏 helper 窗。窗层遮挡、物理呈现时序和功耗未验。"
+        "scope": "同步同窗 Video 首查、原完成回调和可见提交职责。",
+        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ad3f41bf10fed69aeb85fd732e7c513880e1afe8ee2f3a3f246be1319248dbff",
+        "sourceSHA256": "f05b5867c27bb3b17cd3c88fde65c2c25fb85ff7f689417746da2545a0e39c8b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通泛光唯一终端配置和现有编码 owner。",
-        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
+        "scope": "定位 Video 可见确认中完成信号和现有观察 owner。",
+        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "74391bae11df6011aba54068408bee0c56b7ad1ce5412fdf90613bdd3e91ef7d",
+        "sourceSHA256": "52769c32f3df1130ac850fc230338e6e23eab03d66166deadbdd5ed013bc71ba",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步暂停时已提交作者泛光的终端重绘边界。",
-        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
+        "scope": "关联 Video 原片换片与实际可见确认。",
+        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3c8cec47f915d71810738d7a7b924b998419c83ad48ef1b36aae0aa69853352e",
+        "sourceSHA256": "e22c69b88b93176ef509265b026ba3c2d7749886bcad1bc87cde2fed1a858dbb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "设计暂停时一次类型化泛光投影、原提交顺序与现有重绘。",
-        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
+        "scope": "记录 Video 完成回调触发确认、原失败边界和真实双原作验收。",
+        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "310ad0600696979681db9fc420565e2df7218c8d5b7f4972f911f84a44a720b5",
+        "sourceSHA256": "73b27a0e6d6cd2bfb9967b3ea200801dc97f796ad3c290b6d3d1aca7f54c9752",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录两部独立原作冻结终图、暂停往返和输出资格恢复。",
-        "limitations": "签名 M4 单屏，两部原作与暂停输出资格恢复。局部材质和资源延迟提交沿原路径。"
+        "scope": "记录双原作稳定终图、系统查询次数与交接时延。",
+        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
       }
     },
     {
