@@ -209,11 +209,9 @@ extension ScenePreparedBaseImageResources {
     }
 
     static func permitsInBudgetMipProjection(
-        _ layer: SceneRenderDescriptor.Layer, source: SceneTextureLoader.PreparedTexSource,
+        _ source: SceneTextureLoader.PreparedTexSource,
         preparation: SceneTexContainerReader.ColorMipPreparation, longEdge: Int
     ) -> Bool {
-        guard layer.parentID == nil, layer.colorMipSource == .ordinary,
-              layer.colorBlendMode ?? 0 == 0 else { return false }
         if let index = source.resource.indexedColor?.index {
             return index.mips.count > 1 && max(index.mips[0].width, index.mips[0].height) <= longEdge
         }

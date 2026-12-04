@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 39103
+      "bytes": 39127
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48132
+      "bytes": 48156
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 292870
+      "bytes": 294109
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 288125
+      "bytes": 289225
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -134,7 +134,7 @@
     },
     "docs/scene/architecture/scene-resource-admission.md": {
       "lines": 103,
-      "bytes": 16095
+      "bytes": 16358
     },
     "docs/scene/architecture/scene-runtime-daemon-contract.md": {
       "lines": 74,
@@ -485,11 +485,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/scene-resource-admission.md",
-      "before": "57bcb10271115e94630022a7ac74f49298c98234a36b96c3603fbbaea68befc9",
-      "after": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
-      "owner": "Scene resource admission",
-      "reason": "统一压缩输入与解码内存边界，接纳两个合法的作者纹理。",
-      "decision": "docs/scene/architecture/scene-resource-admission.md"
+      "before": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
+      "after": "8ab863dab41a3f75919418dabfca9b8c135a2729e9758a492be30e3955f5686e",
+      "owner": "Scene TEX source preparation",
+      "reason": "记录高性能门内 RAW 源的索引复用、完整读取与非法映射边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "b7db051cce6eb09502ae2a7fea3ee8ddfe407cbb3bfa842dbf0f7a545827b62c",
-      "after": "dfa3ae64b77d3a2bd27c9ae1aad4e4de778ea41ff7d34bbcfa9db2af7dfb3dd7",
-      "owner": "scene-runtime",
-      "reason": "定位普通 Sprite 的同源选级和实际绑定发布。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
+      "before": "dfa3ae64b77d3a2bd27c9ae1aad4e4de778ea41ff7d34bbcfa9db2af7dfb3dd7",
+      "after": "2adf8f15aeca670761c8ae294a7176c347f20b01c892d29ed330c9439354cd1d",
+      "owner": "Scene TEX source preparation",
+      "reason": "接入投影前的原 TEX 索引职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "45e4a1608ed0bb7cd31559ab9417189e404bbfe84c027f5c84d9f11ecb410a5b",
-      "after": "930adcbef59ff79300ee80b59843584e16e852cce165748cfb22d4ea7568a0db",
-      "owner": "scene-runtime",
-      "reason": "同步高性能 Sprite 根源、超限与混用规则。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
+      "before": "930adcbef59ff79300ee80b59843584e16e852cce165748cfb22d4ea7568a0db",
+      "after": "d2507ab08b18de7005b7d68f4fd1d8c9d487ecde9cdc0abf9f38cbbd8a89ac86",
+      "owner": "Scene TEX source preparation",
+      "reason": "同步高性能原始 RGBA 实际用级解包语义。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "918cb0060bf05ccca3cb5fc099a132e7b5da9d4f242a4e5d08b3ce6e5c99e326",
-      "after": "c13a87d4f7922d3109841c2bc1f2359749d828df4728459f8676832d3d6ad5d0",
-      "owner": "scene-runtime",
-      "reason": "落实门内根 Sprite 的设计、备选及验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
+      "before": "c13a87d4f7922d3109841c2bc1f2359749d828df4728459f8676832d3d6ad5d0",
+      "after": "ec89d6d54b63d09ee29037e75405af69e9ea4ab5f612194711b9bd901ac15e94",
+      "owner": "Scene TEX source preparation",
+      "reason": "界定门内高性能的 RAW TEX 索引及实际解包门。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b7e0a20758d2e84a4db1b260d1954886da703c0272a3431f7939ee46624c3ca8",
-      "after": "9f5112358d53babe951a59bbdaeffabc804ed1e0efa81691fa4b0cb8beb4d8c6",
-      "owner": "scene-runtime",
-      "reason": "记录根 Sprite 原作对照、资源实绑与平台设置交付。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-performance-root-sprites"
+      "before": "9f5112358d53babe951a59bbdaeffabc804ed1e0efa81691fa4b0cb8beb4d8c6",
+      "after": "1a65eab76102c5685e8c24eebc6801c071da43be6059ed68a9dacbfb678b04b5",
+      "owner": "Scene TEX source preparation",
+      "reason": "登记真实尾链、原级邻例及实际解包输出。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
     },
     {
       "section": "bodies",

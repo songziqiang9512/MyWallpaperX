@@ -213,15 +213,17 @@ nonisolated struct SceneTexContainer {
 nonisolated struct SceneTexContainerReader {
     struct ColorMipPreparation {
         enum RawRGBA {
-            case maximumLongEdge(Int)
+            case maximumLongEdge(Int, projectsWithinLimit: Bool = false)
             case projection(minimumExtent: SIMD2<Int>?)
 
-            func maySkipBase(width: Int, height: Int, imageWidth: Int, imageHeight: Int) -> Bool {
+            func maySkipBase(width: Int, height: Int, imageWidth: Int, imageHeight: Int,
+                             hasValidMappedExtent: Bool) -> Bool {
                 switch self {
-                case let .maximumLongEdge(limit):
-                    imageWidth == width && imageHeight == height && max(width, height) > limit
+                case let .maximumLongEdge(limit, projectsWithinLimit):
+                    let withinLimit = max(width, height) <= limit
+                    return withinLimit ? projectsWithinLimit && hasValidMappedExtent : imageWidth == width && imageHeight == height
                 case .projection:
-                    selectsTail(width: max(1, imageWidth / 2), height: max(1, imageHeight / 2))
+                    return selectsTail(width: max(1, imageWidth / 2), height: max(1, imageHeight / 2))
                 }
             }
 
@@ -240,7 +242,7 @@ nonisolated struct SceneTexContainerReader {
 
             private func selectsTail(width: Int, height: Int) -> Bool {
                 switch self {
-                case let .maximumLongEdge(limit): max(width, height) <= limit
+                case let .maximumLongEdge(limit, _): max(width, height) <= limit
                 case let .projection(minimum):
                     minimum.map { width >= $0.x && height >= $0.y } ?? true
                 }
@@ -467,16 +469,19 @@ nonisolated struct SceneTexContainerReader {
                     )
                 }
                 let first = try nextRecord()
-                if canIndexColor, mipCount > 1, first.isLZ4,
+                let canIndexMipTable = canIndexColor && mipCount > 1 && first.isLZ4
+                let hasValidMappedExtent = canIndexMipTable
+                    && (1...first.width).contains(imageWidth) && (1...first.height).contains(imageHeight)
+                if canIndexMipTable,
                    format != 0 || rawMip.map({ policy in
                        policy.maySkipBase(width: first.width, height: first.height,
-                                          imageWidth: imageWidth, imageHeight: imageHeight)
+                                          imageWidth: imageWidth, imageHeight: imageHeight,
+                                          hasValidMappedExtent: hasValidMappedExtent)
                            && first.width == textureWidth && first.height == textureHeight
                            && first.outputByteCount == SceneTexContainer.byteCount2D(
                                width: first.width, height: first.height, bytesPerElement: 4)
                    }) == true {
-                    guard first.width == textureWidth, first.height == textureHeight,
-                          (1...first.width).contains(imageWidth), (1...first.height).contains(imageHeight) else {
+                    guard first.width == textureWidth, first.height == textureHeight, hasValidMappedExtent else {
                         throw ReadError.invalidMipTable
                     }
                     var records: [MipRecord] = []

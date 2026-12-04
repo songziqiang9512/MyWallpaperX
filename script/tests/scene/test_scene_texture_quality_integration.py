@@ -325,6 +325,37 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                     self.assertEqual(rgb.getpixel((rgb.width // 3, rgb.height // 2)), middle)
                     self.assertEqual(rgb.getpixel((rgb.width * 2 // 3, rgb.height // 2)), right)
 
+    def test_performance_projected_raw_rgba_skips_unconsumed_base(self):
+        project = {"type": "scene", "file": "scene.json"}
+        entries = {}
+        mips = ((1024, 1024), (512, 512))
+        rgba = bytes((15, 230, 35, 255))
+        damaged = lz4_image_model(entries, "valid-tail-unreadable-base", mips, corrupt_level=0, rgba=rgba)
+        healthy = lz4_image_model(entries, "readable-base", mips, corrupt_level=None, rgba=rgba)
+        wide = lz4_image_model(entries, "wide-uses-base", mips, corrupt_level=None, rgba=rgba)
+        entries["scene.json"] = json.dumps({
+            "version": 3, "general": {"orthogonalprojection": {"width": 4096, "height": 2656}, "parallax": False},
+            "objects": [
+                {"id": 10, "image": damaged, "origin": "2048 1328 0", "size": "250 230"},
+                {"id": 20, "image": healthy, "origin": "3100 1328 0", "size": "250 230"},
+                {"id": 30, "image": wide, "origin": "2048 400 0", "size": "4096 100"},
+            ],
+        }).encode()
+
+        for mode, expected in (("performance", {10: 512, 20: 512, 30: 1024}), ("quality", {20: 1024, 30: 1024})):
+            with self.subTest(mode=mode):
+                rows, picture, _ = self.run_sample(project, entries, mode=mode)
+                committed = {row["layerID"]: row["source"]["width"] for row in rows
+                             if row["kind"] == "ordinary" and row["outcome"] == "draw-encoded"
+                             and row.get("layerID") in {10, 20, 30}}
+                self.assertEqual(committed, expected)
+                with Image.open(picture) as image:
+                    pixel = image.convert("RGB").getpixel((image.width // 2, image.height // 2))
+                if mode == "performance":
+                    self.assertGreater(pixel[1] - max(pixel[0], pixel[2]), 120, pixel)
+                else:
+                    self.assertEqual(max(pixel), min(pixel))
+
     def test_model_mip_keeps_shared_shadow_and_tint_inputs_at_l0(self):
         scene, entries = shadow_fixture()
         project = {"type": "scene", "file": "scene.json", "title": "Owned model texture quality"}

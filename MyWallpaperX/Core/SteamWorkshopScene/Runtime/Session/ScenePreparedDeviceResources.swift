@@ -223,10 +223,12 @@ final class ScenePreparedBaseImageResources {
                 let allowsMip = (fixedLongEdge != nil || automaticCover != nil)
                     && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
                         highPerformance: ordinaryColorMipLongEdge != nil)
+                let projectsWithinLimit = automaticCover != nil && layer.parentID == nil
+                    && layer.colorMipSource == .ordinary && (layer.colorBlendMode ?? 0) == 0
                 let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = if !allowsMip {
                     nil
                 } else if let fixedLongEdge {
-                    .maximumLongEdge(fixedLongEdge)
+                    .maximumLongEdge(fixedLongEdge, projectsWithinLimit: projectsWithinLimit)
                 } else {
                     automaticCover == nil ? nil : .projection(minimumExtent: nil)
                 }
@@ -282,7 +284,8 @@ final class ScenePreparedBaseImageResources {
                 }
                 if allowsMip, let preparedTex {
                     mipEligibility[layer.id] = (fixedLongEdge, fixedLongEdge.map {
-                        Self.permitsInBudgetMipProjection(layer, source: preparedTex, preparation: colorMipPreparation, longEdge: $0)
+                        projectsWithinLimit && Self.permitsInBudgetMipProjection(preparedTex,
+                            preparation: colorMipPreparation, longEdge: $0)
                     } ?? true)
                 }
                 if deferredBaseImageLayerIDs.contains(layer.id) {

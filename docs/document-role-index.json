@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ef5aa50a220e17c0108c1fd1246e22444ee8834421a0c7fdd71a6613eb4e54a2",
+        "sourceSHA256": "1669660e6e0870a39913c3c590648a197d89bb8c2f681506922e92bbb32c12d2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位普通 Sprite 的同源选级和实际绑定发布。",
-        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
+        "scope": "接入投影前的原 TEX 索引职责。",
+        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "721094b6cc12451a00627946f1d6f5c386942f91faf1e0127550cfcec00741b9",
+        "sourceSHA256": "9fbe9b047cd39ed811bcdedf10cbb8ab7186fd38f6475051a86d1d82147348d3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步高性能 Sprite 根源、超限与混用规则。",
-        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
+        "scope": "同步高性能原始 RGBA 实际用级解包语义。",
+        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e4a3e18c500ede237b7666fce804ec75d4386743028ca1922c461a28b0f44c80",
+        "sourceSHA256": "b3144287d67863bb1944fa0f561daa5114b559e4a5b7cfae5ea3168c68b4596d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "落实门内根 Sprite 的设计、备选及验收。",
-        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
+        "scope": "界定门内高性能的 RAW TEX 索引及实际解包门。",
+        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "355dc178097e1d3e90846dde7863584ed7b73a53432941f81284d164c4bff55b",
+        "sourceSHA256": "c47089d71bdc6bda273fc4d64e50b6ffac363dd917cd95c95533472b1908cd75",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录根 Sprite 原作对照、资源实绑与平台设置交付。",
-        "limitations": "M4 单内屏的实际绑定、终图及热升；未测全机长期功耗。"
+        "scope": "登记真实尾链、原级邻例及实际解包输出。",
+        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
       }
     },
     {
@@ -942,13 +942,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "330ff246508b253bd87b0b7cd47c5ddf0120f87addacbfbf049f0edcb7f2392a",
+        "sourceSHA256": "7f66ba4e697d327eab364a72c01f6e9751970a6305ef8439eff91d613ce056eb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对物理纹理及 PNG 输入输出预算。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "记录高性能门内 RAW 源的索引复用、完整读取与非法映射边界。",
+        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
       }
     },
     {
