@@ -236,7 +236,7 @@ prepared Sound binding只提供`.layer(id,.volume)`及其真实seed，在原auth
 
 `setTimeout`/`setInterval` 和 jobs 归原 owner、Scene 时间及调用预算。重复定时器在到期帧派发一次，再从该帧开始下一周期。按时间归一化的动画继续用 `engine.frametime`，重复回调的频率可随计算帧量化。零步长重绘不重复计时事件；清理 owner 时撤 timers/jobs 和句柄使用权。递归、非有限值、错误参数或预算耗尽只影响实际 owner/操作。 [低帧率可见验证与官版对照](runtime-evidence-current.md#script-interval-frame-cadence)
 
-localStorage 使用同一 Session 的内存状态、candidate transaction 与原后台持久化。实际 owner 构造后、configure 之前准备一次；普通帧不首次打开或解析 JSON。候选激活会与前任最新 envelope 合并；取消不发布候选写入。screen scope 需要精确单屏身份，不能在多 Surface 时猜一个屏幕。
+localStorage 使用同一 Session 的内存状态、candidate transaction 与原后台持久化。实际 owner 构造后、configure 之前准备一次；普通帧不首次打开或解析 JSON。候选激活会与前任最新 envelope 合并；取消不发布候选写入。screen scope 需要精确单屏身份，不能在多 Surface 时猜一个屏幕。 <a id="storage-read-script-error"></a> 首次存储读取被提供方拒绝时，桥接以标准 JavaScript Error 报告，作者可在当前回调处理。依赖配额、失败 owner 的拒绝及同帧隔离仍由原事务执行。
 
 源码：[ValueHost](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSValueHost.c)、[ModuleHost](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSModuleHost.c)、[StorageHost](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSStorageHost.c)。
 

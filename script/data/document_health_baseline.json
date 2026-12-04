@@ -186,7 +186,7 @@
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
       "lines": 255,
-      "bytes": 48709
+      "bytes": 48942
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
@@ -529,15 +529,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "50b7a7719fb4d7ca5b0550e43d721be97ba2e7ee71b662dd31f7d8597357f71a",
-      "after": "07f8b1ca9a055a9e309d2b9ac253d17a712e9bf470c33e0fd7066f9178becf1b",
-      "owner": "SceneScript API",
-      "reason": "记录效果显隐脚本的图层写入事务和实机行为对照。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#effect-visibility-layer-effects"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/development/official-client-behavior-research-workflow.md",
       "before": "2a24fcd4d8da1c03c0eba0af945d45baf77e2fbfc5841c276032c7028a8adf59",
       "after": "78dc7c325049f97c488f0163f7be944d9f69ebab9e8d7a71188941428662f5e4",
@@ -769,6 +760,15 @@
       "owner": "Scene 脚本存储",
       "reason": "同步 Scene 作者本地存储的生命周期事务。",
       "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
+      "before": "07f8b1ca9a055a9e309d2b9ac253d17a712e9bf470c33e0fd7066f9178becf1b",
+      "after": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
+      "owner": "SceneScript 存储桥接",
+      "reason": "核对存储拒绝的 JavaScript 捕获语义及原帧内配额。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#storage-read-script-error"
     }
   ]
 }

@@ -208,7 +208,7 @@ static JSValue storage_get(
     if (result != MWX_SCENE_QUICKJS_STORAGE_READ_BUFFER_TOO_SMALL ||
         json_length > MWX_SCENE_QUICKJS_MAX_STORAGE_VALUE_BYTES) {
         free(key);
-        return JS_ThrowInternalError(context, "localStorage read failed");
+        return JS_ThrowPlainError(context, "localStorage read failed");
     }
     char *json = malloc(json_length + 1);
     if (json == NULL) {
