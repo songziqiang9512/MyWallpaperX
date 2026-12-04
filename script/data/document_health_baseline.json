@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 281962
+      "bytes": 283310
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 274745
+      "bytes": 275987
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,7 +218,7 @@
     },
     "docs/web/current-state.md": {
       "lines": 148,
-      "bytes": 55547
+      "bytes": 55783
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
@@ -745,15 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
-      "after": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
-      "owner": "web-playback",
-      "reason": "同步完整静态资源、范围与授权的现役发送边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-loopback-full-resource-stream"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
       "before": "16fcfb51dd79af8d72f0adf8725c2f2d894f2a31657437323a9545ab26b7b7c8",
       "after": "63b45b06cfaf401a5f7aa9c21b91969a02e7d8aca8bfdb6cfb9b62259f9377f2",
@@ -782,20 +773,29 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b5ca665819c01675fd79eca4eb2f4f7ea5f935ebdbba6c94643eab3222764f6a",
-      "after": "3d39906dca1bbe5ec043964ecd65bec10cb7504bbee15090b96278b4a77be2e4",
-      "owner": "scene-runtime",
-      "reason": "用实测反例约束可选根色区间的职责、段结束发布及验收。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-root-color-intervals"
+      "before": "0fbf547fc0ce6b4ac1ac7e872cdeaa06aa5e554e1f8654fd448daceb64c0b592",
+      "after": "75b3f14b375a333ff29cd432d9262c180468eec8c17b8d65a6307c9459fcf6e8",
+      "owner": "web-runtime",
+      "reason": "确定原转换器交付无改写 HTML 时的决策、行为及验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "2f57e3928d1962fef88b145f0e223ace0b61723c8382d838210cf54b6b9f5e14",
-      "after": "d84562e6347bf18a0a47fc18bb03b78f5ebbd7bed251eebb616b940d4e94eac5",
-      "owner": "scene-runtime",
-      "reason": "记录有界粒子根色候选的原生验证、真实覆盖上限与退出。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-root-color-intervals"
+      "before": "d84562e6347bf18a0a47fc18bb03b78f5ebbd7bed251eebb616b940d4e94eac5",
+      "after": "fbf0bb5f5f94f6de41466741eef28e9366900ef411f9e2217a921c44f1efb09f",
+      "owner": "web-runtime",
+      "reason": "登记三部独立作者正文的实测节省与签名原生窗口证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "1d8c1c845dd43f5b42d56b0202c7132831bfa5489baeee58465fc41b92212897",
+      "after": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
+      "owner": "web-runtime",
+      "reason": "同步 loopback、scheme 共用原 HTML 字节快路与原连接职责。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
     }
   ]
 }

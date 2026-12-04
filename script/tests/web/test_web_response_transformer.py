@@ -364,6 +364,31 @@ class WebResponseTransformerTests(unittest.TestCase):
             expect(String(data: transformedCSSResponse, encoding: .utf8) == transformedScreenQualified, "CSS response retains authored qualifier semantics")
             expect(responseUTF8Decodes == beforeOpaqueResources + 2, "only transformable response bodies are decoded")
 
+            let htmlURL = URL(fileURLWithPath: "/fixture/index.HTM")
+            let noLink = Data([0xef, 0xbb, 0xbf]) + Data("<title>原作</title><script>const id = 'x';</script>".utf8)
+            let beforePlainHTML = responseUTF8Decodes
+            for original in [Data(), Data("<lin".utf8), noLink] {
+                expect(WebWallpaperResponseTransformer.transform(original, fileURL: htmlURL) == original,
+                       "HTML without a link marker must preserve the original bytes")
+            }
+            expect(responseUTF8Decodes == beforePlainHTML, "HTML without a link marker skips UTF8 decoding")
+
+            let truncatedLink = Data("<LiNk".utf8)
+            expect(WebWallpaperResponseTransformer.transform(truncatedLink, fileURL: htmlURL) == truncatedLink,
+                   "a link prefix at the last byte boundary remains unchanged")
+            expect(responseUTF8Decodes == beforePlainHTML + 1, "the last possible prefix reaches the original parser")
+
+            let mixedCase = googleLink.replacingOccurrences(of: "<link", with: "<LiNk")
+            let mixedBytes = Data(mixedCase.utf8)
+            expect(WebWallpaperResponseTransformer.transform(mixedBytes, fileURL: htmlURL) != mixedBytes,
+                   "a mixed-case link must reach the existing rewriter")
+            let unmodified = Data("<link rel=stylesheet href='scene.css'><script>const tag = '<link';</script>".utf8)
+            let invalidUTF8 = mixedBytes + Data([0xff])
+            for original in [unmodified, invalidUTF8] {
+                expect(WebWallpaperResponseTransformer.transform(original, fileURL: htmlURL) == original,
+                       "a link marker alone does not permit rewriting the response")
+            }
+
             // mwx-local resolve 百分号合同：三条生产路径（入口构造、
             // randomFile/__absolute__ 逐段编码、页面 encodeURIComponent）都
             // 恰好编码一次，自定义 scheme 的 URL.path 恰好解码一次——resolve

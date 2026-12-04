@@ -47,7 +47,7 @@ project.json / Workshop directory
 
 页面频谱需求由既有frame endpoint表持有，nonce/token与当前surface绑定；goodbye、导航、租约失效、拆屏统一撤销，屏幕/主App只聚合仍存活需求。持续频谱仅投需求端点，最后撤需有序清零；无本屏需求的快照也固定零，迟到缓存不能恢复旧柱高。2026-10-21冻结签名优化Debug经75s真实IPC/CoreAudio验证：唯一监听iframe在8.008s移除，需求false后8ms停止采集；父页70s仍活跃，后续原生频谱零投递且无暂停/重启。自有fixture及单屏证明不外推全Web/BFCache；多消费者/过期/旧ACK/快照反例另由真实owner行为门覆盖。
 
-<a id="web-loopback-resource-delivery"></a> 非转换 Range 由 scheme／loopback 用同一已打开句柄定长、定位和按剩余字节发送。loopback 上无需重写的完整 GET 超过 4 MiB 时复用分块链。每次最多读 1 MiB，按发送完成推进。完整文件超过 64 MiB 保原发送完关闭，小文件保原连接及流水。HEAD／304 沿元数据快路，重写 HTML／CSS 沿原转换，系统认作 HTML 的别名保原会话 Cookie。连接 owner 登记存活连接，stop 撤销接受身份并取消已接连接。真实 scheme 回调和 TCP 覆盖短读、撤权、截断、取消及重启。每块申请量与端到端内存分别验证，现有 [两部原作的大文件传输收据](../development/wallpaper-quality-work-card.md#web-loopback-full-resource-stream-result)只测 Web daemon。
+<a id="web-loopback-resource-delivery"></a> 非转换 Range 由 scheme／loopback 用同一已打开句柄定长、定位和按剩余字节发送。loopback 上无需重写的完整 GET 超过 4 MiB 时复用分块链。每次最多读 1 MiB，按发送完成推进。完整文件超过 64 MiB 保原发送完关闭，小文件保原连接及流水。HEAD／304 沿元数据快路。`WebWallpaperResponseTransformer` 统一两种入口的正文处理。HTML 无潜在 ASCII link 时原样交付 Data，已有标记由 `WebWallpaperHTMLTransformer` 判定，从首个真实改写起才建立结果副本。需要转码的 HTML 和 CSS 仍整份处理。系统认作 HTML 的别名保原会话 Cookie。连接 owner 登记存活连接，stop 撤销接受身份并取消已接连接。真实 scheme 回调和 TCP 覆盖短读、撤权、截断、取消及重启。每块申请量与端到端内存分别验证，现有 [两部原作的大文件传输收据](../development/wallpaper-quality-work-card.md#web-loopback-full-resource-stream-result)只测 Web daemon。
 
 启动身份由应用包的 `LSUIElement=YES` 从进程注册时声明；主窗口打开时由既有 coordinator 升为普通 App 并显示 Dock 入口，关闭回后台。Web/Scene 子角色不再经历普通 App 注册后隐藏图标的过程；Web 仍禁止激活。
 
