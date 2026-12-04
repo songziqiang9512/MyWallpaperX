@@ -232,7 +232,13 @@ struct WorkspacePause { let isUserPaused: Bool }
         _ = workspace.presentation.setQueryState(.init(search: "unrelated"))
         checks["browsing-another-page-keeps-the-accepted-source-and-query"] = manager.libraryPlaybackSequence.committed?.snapshot.source == .page(.playlist(id))
             && manager.libraryPlaybackSequence.committed?.snapshot.sourceQuery?.search == "Alpha"
+        var sequenceReceipts = 0
+        let sequenceUpdates = workspace.playbackChanges.sink { sequenceReceipts += 1 }
+        workspace.didEditMembers(of: .favorites)
+        let unrelatedDidNotPublish = sequenceReceipts == 0
         workspace.didEditMembers(of: .playlist(id))
+        sequenceUpdates.cancel()
+        checks["active-sequence-list-edits-publish-once-and-ignore-another-list"] = unrelatedDidNotPublish && sequenceReceipts == 1
         checks["explicit-membership-refresh-uses-the-original-source-filter"] = manager.libraryPlaybackSequence.committed?.snapshot.entries.map(\.reference) == [video, image, pixabayReference]
         let recentBefore = workspace.relationships.recent
         let screenSaverBefore = ScreenSaverCoordinator.shared.desktopCommits

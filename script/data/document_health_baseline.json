@@ -13,8 +13,8 @@
       "bytes": 10079
     },
     "docs/architecture/repository-map.md": {
-      "lines": 71,
-      "bytes": 35224
+      "lines": 72,
+      "bytes": 35651
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -41,8 +41,8 @@
       "bytes": 63364
     },
     "docs/development/immersive-ui-design.md": {
-      "lines": 247,
-      "bytes": 33099
+      "lines": 249,
+      "bytes": 33606
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -74,7 +74,7 @@
     },
     "docs/development/product-refinement-plan.md": {
       "lines": 65,
-      "bytes": 15981
+      "bytes": 15582
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -692,11 +692,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "b340507d5521d1900fd00a2c76f90659be21c2f122aee5c0753b78df724a4c4b",
-      "after": "ff34f95f4c675f9b2dffc0d0d96fff602fdbb92d89795e188d466539a312289b",
-      "owner": "Web 作者属性编辑",
-      "reason": "核对 Web 显式步长描述与原生属性编辑入口。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+      "before": "ca3044b88ebdb08a68fefbc892f70e487053a05e7e326ff36737e2529cab02c2",
+      "after": "71b209a93d5f110d8184f5daf7acf4f805b6e1de834e2aee5d1a63ca37d6a9b1",
+      "owner": "原生壁纸库播放栏",
+      "reason": "同步主仓已交付的壁纸库播放、滚动显隐、封面及证据入口。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     },
     {
       "section": "bodies",
@@ -778,6 +778,15 @@
       "owner": "Scene 启动准备",
       "reason": "记录原包冷启、局部缓存及独立首呈对照。",
       "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/immersive-ui-design.md",
+      "before": "062430892140560e5fb6bfa796a786b28fd4a2478c0fd5b2c8bd4fc0267a093f",
+      "after": "e8b7031e159b2afe5be08878bf021783dee7012c18155e1e1178556a52e83ebb",
+      "owner": "原生壁纸库播放栏",
+      "reason": "同步主仓已交付的壁纸库播放、滚动显隐、封面及证据入口。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     }
   ]
 }

@@ -12,6 +12,7 @@ import AppKit
     private var event: UInt64 = 0
     private var centerConstraint: NSLayoutConstraint?
     private var trailingConstraint: NSLayoutConstraint?
+    private var bottomConstraint: NSLayoutConstraint?
     private var commands: [() -> Void] = []
     private var onDismiss: (() -> Void)?
     private var dismissal: Task<Void, Never>?
@@ -58,13 +59,15 @@ import AppKit
         host.addSubview(self)
         centerConstraint = centerXAnchor.constraint(equalTo: host.centerXAnchor)
         trailingConstraint = trailingAnchor.constraint(lessThanOrEqualTo: host.trailingAnchor, constant: -24)
+        bottomConstraint = bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -20)
         NSLayoutConstraint.activate([
-            centerConstraint!, trailingConstraint!,
-            bottomAnchor.constraint(equalTo: host.safeAreaLayoutGuide.bottomAnchor, constant: -20),
+            centerConstraint!, trailingConstraint!, bottomConstraint!,
             leadingAnchor.constraint(greaterThanOrEqualTo: host.leadingAnchor, constant: 24),
             widthAnchor.constraint(lessThanOrEqualToConstant: 600)
         ])
     }
+
+    func setBottomClearance(_ clearance: CGFloat) { bottomConstraint?.constant = -20 - clearance }
 
     func setTrailingOcclusion(_ width: CGFloat) {
         centerConstraint?.constant = -width / 2

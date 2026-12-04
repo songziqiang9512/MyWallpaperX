@@ -44,6 +44,15 @@ final class AppKitInterfaceSettingsForm: NSObject {
         }.store(in: &subscriptions)
         form.addGroup(panelTitle, controls: [titleField], symbol: "textformat")
 
+        form.addSection(String(localized: "Playback Bar"))
+        form.addGroup("", controls: [
+            playbackBarToggle(String(localized: "Show Playback Bar"), key: \.enabled, symbol: "play.rectangle"),
+            playbackBarToggle(String(localized: "Show Only With an Active Wallpaper"), key: \.requiresWallpaper,
+                              symbol: "photo.on.rectangle"),
+            playbackBarToggle(String(localized: "Automatically Hide on Scroll"), key: \.followsScrolling,
+                              symbol: "arrow.up.and.down")
+        ])
+
         form.addSection(String(localized: "Workshop"))
         addPopup(String(localized: "Workshop Preview"), to: form, key: \.workshopPreview, symbol: "play.rectangle", titles: [
             String(localized: "On Hover and in Details"), String(localized: "In Details Only"), String(localized: "Static Covers")
@@ -53,6 +62,21 @@ final class AppKitInterfaceSettingsForm: NSObject {
             .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSPopUpButton.willPopUpNotification, object: startupPopup)
             .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
+
+        func playbackBarToggle(_ title: String, key: WritableKeyPath<Preferences.PlaybackBar, Bool>, symbol: String) -> SettingsToggle {
+            let button = SettingsToggle()
+            button.title = title
+            button.symbolName = symbol
+            bind(button) { [weak self, weak button] in
+                guard let self, let button else { return }
+                self.settings.update { $0.playbackBar[keyPath: key] = button.state == .on }
+            }
+            settings.publisher(for: \.playbackBar).sink { [weak button] values in
+                button?.state = values[keyPath: key] ? .on : .off
+                button?.isEnabled = key == \.enabled || values.enabled
+            }.store(in: &subscriptions)
+            return button
+        }
     }
 
     func refreshStartupPages() {

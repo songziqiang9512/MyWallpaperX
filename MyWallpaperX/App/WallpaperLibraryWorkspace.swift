@@ -344,6 +344,7 @@ import Foundation
     }
 
     private func refreshPlaybackAvailability() {
+        let generation = manager.libraryPlaybackSequence.rotationGeneration
         for captured in capturedPlaybackSources {
             let original = captured.snapshot
             do {
@@ -354,11 +355,13 @@ import Foundation
                 manager.updateLibraryPlaybackSource(updated, reason: .availability, targetTicket: captured.ticket)
             } catch { presentation.report(error) }
         }
+        if manager.libraryPlaybackSequence.rotationGeneration != generation { playbackChanges.send() }
     }
 
     /// Explicit organization commands call this after their transaction. Recent
     /// success publications themselves never reorder a running recent snapshot.
     func didEditMembers(of page: WallpaperLibraryPage, deleted: Bool = false) {
+        let generation = manager.libraryPlaybackSequence.rotationGeneration
         let source = WallpaperPlaybackSequence.Source.page(page)
         for captured in capturedPlaybackSources where captured.snapshot.source == source {
             let original = captured.snapshot
@@ -376,6 +379,7 @@ import Foundation
                 manager.updateLibraryPlaybackSource(updated, reason: .explicitMembers, targetTicket: captured.ticket)
             } catch { presentation.report(error) }
         }
+        if manager.libraryPlaybackSequence.rotationGeneration != generation { playbackChanges.send() }
     }
 
     func didRestoreOrganization() {

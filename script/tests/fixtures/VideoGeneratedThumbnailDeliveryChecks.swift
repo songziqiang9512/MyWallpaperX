@@ -46,6 +46,8 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
     struct ResetLeaf { func reset() {} }
     let panel = Panel()
     let workshopPreview = ResetLeaf()
+    let manager: WallpaperManager
+    let videoRequest: ThumbnailRequest? = nil
     let videoPreview: AppKitThumbnailProvider
     let previewQueue = DispatchQueue(label: "mwx.status-cover.preparation", qos: .utility)
     var videoCancellation: ThumbnailCacheRequestCancellation?
@@ -56,7 +58,11 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
     var finals: [Bool] = []
     var loadStarts = 0, matchingReadyCount = 0
     var readyOverflow = false
-    init(manager: WallpaperManager) { videoPreview = AppKitThumbnailProvider(wallpaperManager: manager) }
+    init(manager: WallpaperManager) {
+        self.manager = manager
+        videoPreview = AppKitThumbnailProvider(wallpaperManager: manager)
+    }
+    func onImage(_ image: NSImage?) { panel.cover.setImage(image) }
     // ACTUAL_STATUS_METHODS
 }
 

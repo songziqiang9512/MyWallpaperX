@@ -21,6 +21,7 @@ REQUEST = ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift"
 PRODUCTION = ROOT / "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift"
 FIXTURE = ROOT / "script/tests/fixtures/GridScrollInteractionChecks.swift"
 MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuHoverChecks.swift"
+PLAYBACK_BAR_FIXTURE = ROOT / "script/tests/fixtures/GridPlaybackBarScrollChecks.swift"
 NATIVE_MENU_FIXTURE = ROOT / "script/tests/fixtures/GridContextMenuNativeInputChecks.swift"
 COLLECTION = ROOT / "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift"
 CARD_INTERACTION = ROOT / "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift"
@@ -56,7 +57,7 @@ class GridScrollInteractionTests(unittest.TestCase):
         )
         for name in ("home", "tmp"):
             (cls.work / name).mkdir()
-        paths = (REQUEST, PRODUCTION, FIXTURE, MENU_FIXTURE, NATIVE_MENU_FIXTURE, COLLECTION, CARD_INTERACTION, Path(__file__),
+        paths = (REQUEST, PRODUCTION, FIXTURE, MENU_FIXTURE, NATIVE_MENU_FIXTURE, PLAYBACK_BAR_FIXTURE, COLLECTION, CARD_INTERACTION, Path(__file__),
                  ROOT / "script/tests/ui/test_ui_library_algorithms.py")
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         original = PRODUCTION.read_text()
@@ -86,8 +87,10 @@ class GridScrollInteractionTests(unittest.TestCase):
 ''', 1)
         production_copy = cls.work / PRODUCTION.name
         production_copy.write_text(instrumented)
-        collection = declaration(COLLECTION.read_text(), "@MainActor final class WallpaperLibraryCollectionView:")
+        collection_source = COLLECTION.read_text()
+        collection = declaration(collection_source, "@MainActor final class WallpaperLibraryCollectionView:")
         card = CARD_INTERACTION.read_text()
+        modifiers = declaration(collection_source, "extension NSEvent {")
         native_sources = []
         for source, target_name, label in [(collection, "NativeCollection.swift", "collection"),
                                            (card, CARD_INTERACTION.name, "card")]:
@@ -122,7 +125,7 @@ class GridScrollInteractionTests(unittest.TestCase):
 }}
 '''
             target = cls.work / target_name
-            target.write_text("import AppKit\n" + source)
+            target.write_text("import AppKit\n" + source + ("\n" + modifiers if label == "collection" else ""))
             native_sources.append(str(target))
         fixture_copy = cls.work / FIXTURE.name
         fixture = FIXTURE.read_text()
@@ -131,7 +134,7 @@ class GridScrollInteractionTests(unittest.TestCase):
             if fixture.count(marker) != 1:
                 raise AssertionError("the native hover observation leaf must be unique")
             fixture = fixture.replace(marker, marker + f' GridContextMenuInputTrace.record("item.mouse{callback}", event: event);', 1)
-        fixture_copy.write_text(fixture + "\n" + MENU_FIXTURE.read_text() + "\n" + NATIVE_MENU_FIXTURE.read_text())
+        fixture_copy.write_text(fixture + "\n" + MENU_FIXTURE.read_text() + "\n" + NATIVE_MENU_FIXTURE.read_text() + "\n" + PLAYBACK_BAR_FIXTURE.read_text())
         command = ["xcrun", "--sdk", "macosx", "swiftc", "-parse-as-library",
                    "-default-isolation", "MainActor", str(REQUEST), str(production_copy), *native_sources, str(fixture_copy),
                    "-module-cache-path", str(cls.work / "swift-modules"),
@@ -164,10 +167,11 @@ class GridScrollInteractionTests(unittest.TestCase):
             command += ["--env", key + "=" + self.environment[key]]
         command += ["--env", "MWX_GRID_NATIVE_PID_PATH=" + str(pid_file),
                     str(self.binary.parents[3]), "--args", name]
-        if name == "responsive":
+        if name in ("responsive", "playback-bar-wheel"):
             try:
-                run = subprocess.run([str(self.binary), name], capture_output=True, text=True,
-                                     env=self.environment, cwd=self.work, timeout=25)
+                with native_app_session():
+                    run = subprocess.run([str(self.binary), name], capture_output=True, text=True,
+                                         env=self.environment, cwd=self.work, timeout=25)
                 stdout.write_text(run.stdout)
                 stderr.write_text(run.stderr)
             except subprocess.TimeoutExpired:
@@ -280,6 +284,9 @@ class GridScrollInteractionTests(unittest.TestCase):
 
     def test_constructed_wheel_packets_preserve_native_contract_and_record_elasticity(self):
         self.check_case("pull-count-native-input")
+
+    def test_playback_bar_only_receives_direct_vertical_grid_displacement(self):
+        self.check_case("playback-bar-wheel")
 
 
 if __name__ == "__main__":

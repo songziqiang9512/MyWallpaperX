@@ -146,6 +146,7 @@ import Combine
         return self.adapter.makeCell(collection: collection, indexPath: path, content: content, state: state)
     }
     private lazy var chrome = WallpaperLibraryPageChrome(content: detail)
+    private lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam)
     private lazy var steamBrowserContent: AppKitSteamWorkshopBrowserView = {
         let view = AppKitSteamWorkshopBrowserView(selection: workspace.presentation.selectionBinding(for: .workshop))
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
@@ -191,6 +192,7 @@ import Combine
 
     func start() {
         split.loadViewIfNeeded()
+        playbackBar.install(in: chrome, playbackChanges: workspace.playbackChanges)
         configureActions()
         manager.$settings.map(\.libraryBackgroundStyle).removeDuplicates()
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
@@ -416,6 +418,7 @@ import Combine
         // A scroll anchor is a receipt from the already-scrolled native view.
         // Its echo persists the anchor without rebuilding every visible card.
         guard signature != lastRenderSignature else { return }
+        if signature.visible != lastRenderSignature?.visible { playbackBar.setWindowVisible(signature.visible) }
         let previousSignature = lastRenderSignature
         let didReset = lastRenderSignature.map { $0.resetEpoch != relationships.resetEpoch } ?? false
         if didReset { grid.invalidateScrollReceipt(); directory.invalidateScrollReceipt() }
@@ -425,7 +428,7 @@ import Combine
         configureFileDrop(for: state.page)
         let entering = state.page != lastPage || didReset
         if entering {
-            inspector.closeInspector(); inspector.closePreview()
+            playbackBar.clearScrollGesture(); inspector.closeInspector(); inspector.closePreview()
             NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
             lastPage = state.page
             publishRemoteMode(state.page)
@@ -979,7 +982,7 @@ import Combine
     /// subscriptions; reviving a closed window without them leaves its stale
     /// grid visible while every action renders nothing.
     func suspendForWindowClose() {
-        isSuspended = true
+        isSuspended = true; playbackBar.setWindowVisible(false)
         onlineImages.close(); creationNotice.dismiss()
         inspector.closeInspector(); inspector.closePreview()
         for token in [sidebarDemand, directoryDemand, headerDemand] { artwork.setDemand(sourceToken: token, playlistIDs: []) }
