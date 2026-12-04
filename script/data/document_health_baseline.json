@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 37135
+      "bytes": 37153
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 46902
+      "bytes": 46917
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 271592
+      "bytes": 272744
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 265361
+      "bytes": 266584
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -162,7 +162,7 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 451,
-      "bytes": 90495
+      "bytes": 90660
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
@@ -619,15 +619,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "c0b7841a37d6dcfad47e82c9869a6d81fc84630e6777f98aba2bcf303ddb91ac",
-      "after": "1d53bdd8c220ef5b84236ed9011003b6779913f729817f01969771be835858be",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
       "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
       "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
@@ -727,42 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "28dfcbb4716de21dd5ac408fd9e610773abbc99aac67f9c5af4c60e44662fef9",
-      "after": "b71c280caa32bc2d66d2787918d32f6d085c56ffb92331071efc8792a55a3b74",
-      "owner": "wallpaper-quality",
-      "reason": "记录两个 Puppet 原作及顺序反例的前段采样试验和退出条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "5e1d008bef37d71f80bf01a96384c44794f194b6cd68732f31e477bb49c6fea9",
-      "after": "1a42cbbce715b29a535845798479c54c9c2c479b92a7cf4e31e806d2d2452f75",
-      "owner": "web-runtime",
-      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
-      "decision": "docs/web/current-state.md#web-text-media-demand"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "b00c876ade89c7c8b230ecf90de5fa34440428f0ccc54dc73cd0dc3e5f1eb9fd",
-      "after": "a8a49e7711621aa4737180e6088478cb136cec41ac83b1dbb2a756b0afc50099",
-      "owner": "web-runtime",
-      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
-      "decision": "docs/web/current-state.md#web-text-media-demand"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "01bc1022c80bba6eec25a12d40eb0321f3ee941992d73f460417bfe9305abb90",
-      "after": "1b1b3c4a84f536397de1981c5b6612d9ab0658f73008214ccf90c128b32b585b",
-      "owner": "web-runtime",
-      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
-      "decision": "docs/web/current-state.md#web-text-media-demand"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "adfcae7ccd92d3ecd62ebb67f57ac0ab4d7fda58ec74b719d917abc595c131d9",
       "after": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
@@ -796,6 +751,51 @@
       "owner": "scene-runtime",
       "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
       "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "1a42cbbce715b29a535845798479c54c9c2c479b92a7cf4e31e806d2d2452f75",
+      "after": "04c2e5f3e8c7956ced07b5ce5cf5f0a0f2e4a68c822114605a9bac9b02439578",
+      "owner": "scene-runtime",
+      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "a8a49e7711621aa4737180e6088478cb136cec41ac83b1dbb2a756b0afc50099",
+      "after": "c4e31515672786107e8eaa4cb48a2179a166f0388a67a6c5897ebf5b6c491540",
+      "owner": "scene-runtime",
+      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "b71c280caa32bc2d66d2787918d32f6d085c56ffb92331071efc8792a55a3b74",
+      "after": "1893029a6abd13993832fad572de4828e2535f9393d4e5d8bb66a8618fabf2a2",
+      "owner": "scene-runtime",
+      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "1b1b3c4a84f536397de1981c5b6612d9ab0658f73008214ccf90c128b32b585b",
+      "after": "f0cca407b87b844714b3f29fb94f0cefb1b6a4e10dc5b3f78e3d97ce170106c9",
+      "owner": "scene-runtime",
+      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "1d53bdd8c220ef5b84236ed9011003b6779913f729817f01969771be835858be",
+      "after": "75b3cea837aee4c149317fd130c3bd5b240bb51738a63bdf881af2819c81aafb",
+      "owner": "scene-runtime",
+      "reason": "同步普通根 Sprite 的实际尺寸范围及两部独立原作的 Metal 验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-size-change"
     }
   ]
 }

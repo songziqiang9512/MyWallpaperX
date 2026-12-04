@@ -60,10 +60,12 @@ private extension SceneParticleDefinition {
             default: break
             }
         }
+        var instanceSize = 1.0
         if !flags.disablesSizeOverrides, let override = instance?.size {
             guard override.userPropertyKey == nil, !override.hasScript, !override.hasAnimation,
                   let value = override.value?.scalarValue else { return nil }
-            size *= abs(value)
+            instanceSize = abs(value)
+            size *= instanceSize
         }
         for operation in operators {
             switch operation.kind {
@@ -74,6 +76,12 @@ private extension SceneParticleDefinition {
                 let plan = SceneParticleScalarOscillationPlan(operation, sizeDefaults: true)
                 // The life blend interpolates between 1 and the sampled scale.
                 size *= max(1, abs(plan.scaleMinimum), abs(plan.scaleMinimum + plan.scaleSpan))
+            case .sizeChange:
+                let plan = SceneParticleScalarChangePlan(operation)
+                let start = plan.value(at: 0), end = plan.value(at: 1)
+                guard start.isFinite, end.isFinite else { return nil }
+                // SizeChange consumes the instance multiplier again, after birth.
+                size *= max(1, instanceSize * max(abs(start), abs(end)))
             default: return nil
             }
         }

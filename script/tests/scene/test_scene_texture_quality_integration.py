@@ -128,6 +128,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             (10, "paint", "128 128 0", sizes, None),
             (11, "renamed-paint", "128 200 0", sizes, None),
             (12, "renamed-paint", "175 150 0", sizes, None),
+            (13, "large-instance", "180 172 0", sizes, None),
             (21, "paint", "0 0 0", sizes, 20),
             (30, "single", "180 200 0", sizes[:1], None),
         ):
@@ -148,10 +149,14 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                 "renderer": [{"name": "sprite"}],
                 "operator": {
                     11: [{"name": "oscillatesize", "scalemin": .8, "scalemax": 1.2}],
-                    12: [{"name": "turbulence", "speedmin": 4, "speedmax": 8}, {"name": "movement"}],
+                    12: [{"name": "turbulence", "speedmin": 4, "speedmax": 8}, {"name": "movement"},
+                         {"name": "sizechange", "startvalue": 0.5, "endvalue": 80, "starttime": 2, "endtime": 3}],
+                    13: [{"name": "sizechange", "startvalue": 1, "endvalue": 1}] * 2,
                 }.get(index, []),
             }).encode()
             layer = {"id": index, "particle": path, "origin": origin}
+            if index == 13:
+                layer["instanceoverride"] = {"size": 3}
             if parent is not None:
                 layer["parent"] = parent
             objects.append(layer)
@@ -166,7 +171,8 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
                 draws = {row["layerID"]: row["source"] for row in rows
                          if row["kind"] == "particle" and row["outcome"] == "draw-encoded" and row["slot"] == 0}
                 self.assertEqual({layer: source["width"] for layer, source in draws.items()},
-                                 {10: root_width, 11: independent_width, 12: independent_width, 21: 2560, 30: 2560})
+                                 {10: root_width, 11: independent_width, 12: independent_width,
+                                  13: 1280 if mode == "performance" else 2560, 21: 2560, 30: 2560})
                 self.assertEqual(draws[11]["textureToken"], draws[12]["textureToken"])
                 self.assertEqual(draws[10]["textureToken"] == draws[21]["textureToken"], mode != "performance")
                 self.assertTrue(all(source["uv"] == [1, 1] for source in draws.values()))
@@ -190,6 +196,7 @@ class SceneTextureQualityIntegrationTests(unittest.TestCase):
             "initializer": [{"name": "lifetimerandom", "min": 30, "max": 30},
                             {"name": "sizerandom", "min": 8, "max": 8}],
             "renderer": [{"name": "sprite"}],
+            "operator": [{"name": "sizechange", "startvalue": 1, "endvalue": 1}],
         }).encode()
         peer = image_model(entries, "keeper", (22, 180, 60), sizes=((64, 64),))
         for action, last_width in (
