@@ -1032,10 +1032,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2007ebca1cfebfb82de54fba849e39eda6f3ee27ae593cedccc9d2e7b145a984",
+        "sourceSHA256": "4900e0c2bf6bbf8ef397d55ca1fcc1c923854d58c3cf84b69d2070433692076f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留主仓重型 Scene 的详情打开臂、无动作基线和实呈口径。",
-        "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
+        "scope": "同步静态 Sprite 物理范围的官版和本机取证。",
+        "limitations": "版次、作品与实呈范围沿主仓原证据。"
       }
     },
     {

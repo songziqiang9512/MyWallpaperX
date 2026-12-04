@@ -161,8 +161,8 @@
       "bytes": 173649
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 451,
-      "bytes": 90714
+      "lines": 458,
+      "bytes": 91610
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 454543
+      "bytes": 455690
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 222,
@@ -201,8 +201,8 @@
       "bytes": 5107
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
-      "lines": 67,
-      "bytes": 12110
+      "lines": 66,
+      "bytes": 11969
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -682,15 +682,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "c8e03e0075738ba388fbe21d39ce21b7698539708035720ca2a2ece7cedc0f53",
-      "after": "c4f421bf9fa34bdb2fad1de0577b5064de273cc6111aec6f6c3bbde7f7354479",
-      "owner": "scene-runtime",
-      "reason": "合入主仓重型 Scene 的详情实呈及无打开对照。",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
       "before": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
       "after": "df5a06010a9ce264798a88bc6ca5452508defff8ea642cf615a89b0f7ee9239f",
@@ -763,15 +754,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "75b3cea837aee4c149317fd130c3bd5b240bb51738a63bdf881af2819c81aafb",
-      "after": "e43ce10faf30722b201840ef12e7a9c3685a6a11d7e5a094313cabab6b37ff2c",
-      "owner": "scene-runtime",
-      "reason": "同步有限尺寸算子与真实父链尺寸语义。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-particle-auto-static-parents"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "0fbf547fc0ce6b4ac1ac7e872cdeaa06aa5e554e1f8654fd448daceb64c0b592",
       "after": "75b3f14b375a333ff29cd432d9262c180468eec8c17b8d65a6307c9459fcf6e8",
@@ -796,6 +778,24 @@
       "owner": "web-runtime",
       "reason": "同步 loopback、scheme 共用原 HTML 字节快路与原连接职责。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#web-html-unmodified-response"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "e43ce10faf30722b201840ef12e7a9c3685a6a11d7e5a094313cabab6b37ff2c",
+      "after": "aad8a9e225988ea8925dc5ff5219a751304737a0ee7b47dc0607ae0421f01af9",
+      "owner": "scene-runtime",
+      "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/runtime-evidence-current.md",
+      "before": "c4f421bf9fa34bdb2fad1de0577b5064de273cc6111aec6f6c3bbde7f7354479",
+      "after": "3a0dc05955d05681e424b144067ad747f244c050a7326f932d056daad56e7974",
+      "owner": "scene-runtime",
+      "reason": "同步主线的静态 Sprite 物理范围规则，保留官版与本机运行证据。",
+      "decision": "docs/scene/capabilities/particle-component-coverage.md#static-sprite-physical-extent"
     }
   ]
 }
