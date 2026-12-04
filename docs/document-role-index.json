@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e6475fc072242ae21dd5337b53ed283e976d862bfc78abe03cbc5ea5b194ace1",
+        "sourceSHA256": "15b77ab4f898be63c9c943e1ea151a7fcd5f6de9b14f86b8df628abf9276fac7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核当前文件版本从 Video 静帧及独立缩略图到现役原生消费者的路径。",
-        "limitations": "证据限现役 Video 已采集的源文件替换及预览链。"
+        "scope": "增加 Web 文档输入和媒体维护的现役宿主入口。",
+        "limitations": "本次复核限 Web DOM、歌曲需求和输入投影。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "31e1cdfe3796673d0e8e4e8d073a2b19b9f62164cf8e113c5ac8624c5ce27d10",
+        "sourceSHA256": "a38f02b172a651e92a6f1fe8faeb87b9ab9980d34beb2537a7ee9b8fb06a0ce9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核下载换规格后的原播放票据、海报和独立缩略图版本。",
-        "limitations": "证据限现役 Video 已采集的源文件替换及预览链。"
+        "scope": "Web 画质和 FPS 建议链接同一宿主的文字更新与媒体维护。",
+        "limitations": "此次不改任何预设、偏好、FPS 或 Scene、Video 消费者。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "420fc7a6fb3e6e5894b3a64d0174925329906d507f8291eaf3b3868eab43e229",
+        "sourceSHA256": "3f00f5e5f9ee28a051933ff77f948a9a65613e01fb184491298aeca0d48a54fe",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录实际网格绑定、终图差异和偏好隔离检查，区分基线与退出候选。",
-        "limitations": "签名 M4 的固定相位收据；候选终图与隔离检查仍待闭合。"
+        "scope": "接入 Web 原作文字更新导致的稳态宿主工作实测。",
+        "limitations": "两部原作、现役脚本小窗内扫描次数与实绘，未量能耗及桌面实呈。"
       }
     },
     {
@@ -1159,13 +1159,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f69746b1fc4617acf7f6fc6893a0f7c9c079af95267e7b07c555780955e49e79",
+        "sourceSHA256": "2cdc5f117dfcdf12c08e92088b7c0fc9092e0de72bd3bdec88ce48ea995ecb02",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对普通主文档重载、WebContent 恢复与实际建议相同的读法。",
-        "limitations": "两部 M4 签名实窗与真实 WKWebView 重载邻例，未复验完整 Web 代表矩阵。"
+        "scope": "复核普通 DOM 文字变化、歌曲需求、主框输入和媒体元素发现的职责与两部原作回执。",
+        "limitations": "M4 非持久 WKWebView 与现有回归。未测整机能耗、物理桌面呈现或完整 Web 样本矩阵。"
       }
     },
     {

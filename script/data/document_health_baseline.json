@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 36982
+      "bytes": 37135
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 46831
+      "bytes": 46902
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 265269
+      "bytes": 265361
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -217,8 +217,8 @@
       "bytes": 6677
     },
     "docs/web/current-state.md": {
-      "lines": 141,
-      "bytes": 53689
+      "lines": 148,
+      "bytes": 55307
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
@@ -547,15 +547,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "8cf22deb4e6ab0d74ee4bf4c4e55beb492772ca29f518859d9ccb19b8a27308e",
-      "after": "adfcae7ccd92d3ecd62ebb67f57ac0ab4d7fda58ec74b719d917abc595c131d9",
-      "owner": "Wallpaper quality",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web",
-      "reason": "记录 Web 作者重载的当前文档种子与真实设置端点证据。"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
       "before": "0deb8ade3de8344685f03798e3dcc1166013e78e175760e889770ed9fde3f721",
       "after": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
@@ -727,24 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "a995e30c2b1b0f7dd05eae67d3354a4683e0a1e0173e1e5a9c2c13d9e0995998",
-      "after": "5e1d008bef37d71f80bf01a96384c44794f194b6cd68732f31e477bb49c6fea9",
-      "owner": "thumbnail-delivery",
-      "reason": "复核当前文件版本从 Video 静帧及独立缩略图到现役原生消费者的路径。",
-      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "55f705644c122b293b37fe890cefcf130986e01216c62518511623703786a1d4",
-      "after": "b00c876ade89c7c8b230ecf90de5fa34440428f0ccc54dc73cd0dc3e5f1eb9fd",
-      "owner": "thumbnail-delivery",
-      "reason": "复核下载换规格后的原播放票据、海报和独立缩略图版本。",
-      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/thumbnail-delivery-design.md",
       "before": "af6609f3e0b876bbde5fb2fbe918d8af146627c2339575c4080580e0bb2f3edf",
       "after": "73bbc61d25d41f6b5d4589a1b05d63897d2b618f991c2711f095c795e4f444fb",
@@ -790,12 +763,39 @@
     },
     {
       "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "5e1d008bef37d71f80bf01a96384c44794f194b6cd68732f31e477bb49c6fea9",
+      "after": "1a42cbbce715b29a535845798479c54c9c2c479b92a7cf4e31e806d2d2452f75",
+      "owner": "web-runtime",
+      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
+      "decision": "docs/web/current-state.md#web-text-media-demand"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "b00c876ade89c7c8b230ecf90de5fa34440428f0ccc54dc73cd0dc3e5f1eb9fd",
+      "after": "a8a49e7711621aa4737180e6088478cb136cec41ac83b1dbb2a756b0afc50099",
+      "owner": "web-runtime",
+      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
+      "decision": "docs/web/current-state.md#web-text-media-demand"
+    },
+    {
+      "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0f866fb582324ecb48f2e8c7a4b83389ab05c29967493304bf91bed6daabfab4",
-      "after": "01bc1022c80bba6eec25a12d40eb0321f3ee941992d73f460417bfe9305abb90",
-      "owner": "wallpaper-quality",
-      "reason": "记录实际网格绑定、终图差异和偏好隔离检查，区分基线与退出候选。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-plain-puppet-leading"
+      "before": "01bc1022c80bba6eec25a12d40eb0321f3ee941992d73f460417bfe9305abb90",
+      "after": "1b1b3c4a84f536397de1981c5b6612d9ab0658f73008214ccf90c128b32b585b",
+      "owner": "web-runtime",
+      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
+      "decision": "docs/web/current-state.md#web-text-media-demand"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "adfcae7ccd92d3ecd62ebb67f57ac0ab4d7fda58ec74b719d917abc595c131d9",
+      "after": "7d745d731ca88d872772f77e25122fd8e371d1842c660e4e753265a460a33119",
+      "owner": "web-runtime",
+      "reason": "记录真实作品的稳态宿主开销、兼容边界及消费者定位。",
+      "decision": "docs/web/current-state.md#web-text-media-demand"
     }
   ]
 }

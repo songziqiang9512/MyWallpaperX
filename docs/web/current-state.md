@@ -70,6 +70,13 @@ Web Combo使用显式原生菜单项保留同标题不同值，按原option iden
 - macOS 桌面输入不宣称与 Windows Wallpaper Engine 等价。单宿主的 click-through、hit test 和短时接管必须以“不吞桌面输入、不产生长期 focus/Space 副作用”为上限。
 - 不新增第二套生产 Web 宿主。只有现有宿主无法满足且有可复现证据时，才允许提出替代方案；替代必须同批撤销旧 owner。
 
+<a id="web-text-media-demand"></a>
+### 文字变化与歌曲需求
+
+同一 Web 宿主内，每个文档的普通 DOM 仅增删文字或注释时，跳过媒体元素扫描和歌曲需求刷新。文字可以改变按钮宽度、`:empty` 样式和命中位置，主框的交互区域仍在原合并队列投影。元素增删、媒体来源属性、Shadow DOM、作者监听注册与对象赋值沿原入口。通过缓存对象直接修改描述符的旧作者由现有 8 秒文档回查或 20 秒端点续约发现。沿用原任务和定时器，按节点类型决定用途。[官版 Web 媒体监听 API](https://docs.wallpaperengine.io/en/web/audio/media.html)
+
+在 M4 的可见、非持久 WKWebView 小窗用产品脚本对未改原作各跑四臂。600×400 CSS 像素，约 3.34–3.47 秒一臂。Signal Architecture（3762954599）两臂中由普通 DOM 合并任务引起的实际歌曲扫描为 105／103→0／0，Gargantua ASCII（3762337744）为 103／104→0／0。Signal 的测试曲名在原作者界面出现，Canvas 像素持续变化。ASCII 的原 WebGL 结果继续更新文字，保留两臂 16／25 次来自其他入口的扫描。候选前后截图变化超过 2 码的像素占比各为 Signal 约 12.84%，ASCII 2.38–3.29%。ASCII 有一候选窗的文字投影由约 100 次降至 48 次，复跑为 100 次。此处量的是宿主扫描次数，未量整机 CPU、能耗或桌面实呈节奏。真实 WKWebView 邻例另验纯文字加宽后命中区刷新、混合 fragment 的音量接管和移除元素的刷新。收据 `.artifacts/mwx-web-text-demand-20261204/receipts.zip`。
+
 ## 3. 当前证据状态
 
 | 结论 | 当前证据 | 可表述范围 |

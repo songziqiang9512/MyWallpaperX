@@ -139,36 +139,40 @@ let webCompatibilityScriptDOMLifecycleMutation = #"""
       };
     })();
     const mediaMutationObserver = new MutationObserver((mutations) => {
-      let shouldRefresh = false;
+      let shouldRefreshRegions = false;
+      let shouldRefreshMediaDemand = false;
       for (const mutation of mutations) {
         if (mutation.type === 'childList') {
-          mutation.addedNodes.forEach((node) => {
+          shouldRefreshRegions = true;
+          for (const node of mutation.addedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
             attachWallpaperMediaNodesFromRoot(node);
-            if (node && node.nodeType === Node.ELEMENT_NODE) {
-              wallpaperEnsureHostScaffold.install(node);
-            }
-            shouldRefresh = true;
-          });
-          if (mutation.removedNodes.length > 0) {
-            shouldRefresh = true;
+            wallpaperEnsureHostScaffold.install(node);
+            shouldRefreshMediaDemand = true;
+          }
+          if (shouldRefreshMediaDemand) continue;
+          for (const node of mutation.removedNodes) {
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            shouldRefreshMediaDemand = true;
+            break;
           }
         } else if (mutation.type === 'attributes' && mutation.target) {
           const target = mutation.target;
           if (target.matches && target.matches('audio,video')) {
             attachWallpaperMediaNode(target);
-            shouldRefresh = true;
+            shouldRefreshMediaDemand = true;
           }
           if (target.tagName && String(target.tagName).toLowerCase() === 'source') {
             const parentMediaNode = target.parentElement;
             if (parentMediaNode && parentMediaNode.matches && parentMediaNode.matches('audio,video')) {
               attachWallpaperMediaNode(parentMediaNode);
-              shouldRefresh = true;
+              shouldRefreshMediaDemand = true;
             }
           }
         }
       }
-      if (shouldRefresh) {
-        wallpaperScheduleLifecycleRefresh();
+      if (shouldRefreshMediaDemand) wallpaperScheduleLifecycleRefresh();
+      if (shouldRefreshRegions || shouldRefreshMediaDemand) {
         wallpaperScheduleInteractiveRegionRefresh();
       }
     });
