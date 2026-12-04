@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 309583
+      "bytes": 310610
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 308972
+      "bytes": 309932
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -763,15 +763,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "b2cfcae29812c6dec2f61dea1ffde3cba29673c28035a3db5f7b8a5a96d4d257",
-      "after": "811af0f27510e0b4d933e0dc7ce66304acc735ea72797c374e706cba6b3e5401",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-shadow-enabled-tier-in-place-trial"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "c0fba7b5ad60449759fc277532db9bbf697fe062a857bf182749a592c4e6f67e",
       "after": "75b57dbc8f6f3e38ffa289f7be803871e911b64eb77145ed8d5b89fcd7364924",
@@ -790,21 +781,30 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d458fb18e429ffa8dab20daa3e16131a9625041a7dc418a15ce835fc077cce7a",
-      "after": "b76c1420237b70def86798912fc1f16bd63d94ac7f023353bb46dee9f45f8f97",
-      "owner": "wallpaper-quality",
-      "reason": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
-      "decision": "docs/web/css-animation-freeze-redesign.md#paused-shadow-discovery"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/css-animation-freeze-redesign.md",
       "before": "5bbf0cd3c998c680452477614f8302310b4de6d6d681713b28520cddac9c9639",
       "after": "ad132dfa20a71f246cf8d7eb403313c8db488beae0775cf608023bb2743bb82d",
       "owner": "wallpaper-quality",
       "reason": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
       "decision": "docs/web/css-animation-freeze-redesign.md#paused-shadow-discovery"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "811af0f27510e0b4d933e0dc7ce66304acc735ea72797c374e706cba6b3e5401",
+      "after": "d41c61bcfca9a5d789fb08cb7298a1aaca3d09293f3e569c0173de17b678bec6",
+      "owner": "wallpaper-quality",
+      "reason": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-natural-tail-display-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "b76c1420237b70def86798912fc1f16bd63d94ac7f023353bb46dee9f45f8f97",
+      "after": "4854eb686bada69b36f00171f18c6fe76b6c47d5a12b70da16dac5800f3a3a9a",
+      "owner": "wallpaper-quality",
+      "reason": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-natural-tail-display-trial"
     }
   ]
 }

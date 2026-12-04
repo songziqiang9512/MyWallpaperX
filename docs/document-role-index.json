@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d19d47d8b95702db9d8bb044573e2c3d5e90d908fe6615c9e42c86e3c3b381c6",
+        "sourceSHA256": "712edab23e42e205861e011466c43def67e6b5504db0aaca2d7d7d5e0f81042b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 已准备的启用阴影档原位执行、影图租约和实际逐屏完成回执。",
-        "limitations": "签名 Debug 的 M4 单内屏，两部同作者的独立原包。多屏和其它作者的持续性能待验证。"
+        "scope": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
+        "limitations": "单内屏签名观察，捕获时标和像素顺序未度量物理屏持续呈现、扬声器输出或整机能耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ccec43e9c625530a8ce0f790bd268a4211124c75c9104a11adcc7674a96ebf3e",
+        "sourceSHA256": "ffc0e39d1a4c699f15363aab8804882d929408da75f0bf1ebdd9b981f6d75367",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
-        "limitations": "非持久 WKWebView 后置窗口。实际可见画面、CPU 与功耗待单独取证。"
+        "scope": "记录原生 Video 实窗自然回环的实际倒数两帧和首帧顺序。",
+        "limitations": "单内屏签名观察，捕获时标和像素顺序未度量物理屏持续呈现、扬声器输出或整机能耗。"
       }
     },
     {
