@@ -286,7 +286,7 @@ import Foundation
             adapter.receive(.hello, from: session)
             let input = webLaunch(for: session)
             precondition(input.allowedNetworkHosts == ["prepared-author.example"]
-                && session.executionRequest.allowedNetworkHosts == request.allowedNetworkHosts
+                && session.request.allowedNetworkHosts == request.allowedNetworkHosts
                 && input.state.frameRateSuggestion == frameRateBeforeHello,
                 "hello uses prepared hosts and the latest frame-rate suggestion")
             return session
@@ -408,7 +408,7 @@ import Foundation
         precondition(producer.debugStartupSurfaceTimings?[1] == nil,
             "page navigation retained initial document preparation times")
         let invalidTelemetryAdapter = WebDaemonHostAdapter(spectrumDelivery: .init())
-        invalidTelemetryAdapter.prepareSwitch(ticket: ticket(.web), request: wa.executionRequest, runtimeState: wa.state)
+        invalidTelemetryAdapter.prepareSwitch(ticket: ticket(.web), request: wa.request, runtimeState: wa.state)
         let invalidTelemetrySession = invalidTelemetryAdapter.candidate!
         invalidTelemetryAdapter.consume(try startupObservationData(producerTiming, requestID: UUID()),
             from: invalidTelemetrySession)
@@ -435,13 +435,27 @@ import Foundation
         let webD = webEndpoints[wd.executionID]!
         webD.activate(); visibleWeb(wd)
         let queuedWebTicket = ticket(.web)
-        adapter.prepareSwitch(ticket: queuedWebTicket, request: wd.executionRequest, runtimeState: wd.state)
+        adapter.prepareSwitch(ticket: queuedWebTicket, request: wd.request, runtimeState: wd.state)
         precondition(adapter.candidate === wd && !wd.isCancelling && adapter.deferredPreparation?.ticket == queuedWebTicket)
+        adapter.handle(.applyProperties(.init(requestID: wd.request.id, revision: 1,
+            resourceRevision: 0, propertiesJSON: "{}", resourceGrants: [])))
+        precondition(wd.request.propertyRevision == 0
+            && adapter.propertyRequests(recordID: "WD", entryURL: nil).map(\.propertyRevision) == [1],
+            "lookup and delivery both use the deferred input when an ID is repeated")
         var webQueueCancelled = false
         adapter.cancelSwitch(ticket: queuedWebTicket) { webQueueCancelled = true }
         precondition(webQueueCancelled && adapter.deferredPreparation == nil && adapter.candidate === wd)
         let delayedTicket = ticket(.web)
-        adapter.prepareSwitch(ticket: delayedTicket, request: wc.executionRequest, runtimeState: wd.state)
+        adapter.prepareSwitch(ticket: delayedTicket, request: wc.request, runtimeState: wd.state)
+        let editEngine = WallpaperEngine()
+        editEngine.dedicatedWebHostAdapter = adapter
+        let delayedTarget = editEngine.webPropertyRequests(recordID: "WC", entryURL: nil)
+        precondition(delayedTarget.map(\.id) == [wc.request.id])
+        editEngine.updateWebWallpaperProperties("{\"quality\":{\"value\":2}}",
+            request: delayedTarget[0], resourceGrants: nil)
+        precondition(adapter.deferredPreparation?.request.propertyRevision == 1
+            && wa.request.propertyRevision == 0 && wd.request.propertyRevision == 0,
+            "an edit of deferred WC modified a different Web request")
         adapter.handle(.setFrameRateSuggestion(60))
         try checkFrameRateCommand(60, to: wa)
         try checkFrameRateCommand(60, to: wd)
@@ -457,6 +471,16 @@ import Foundation
         precondition(delayed.ticket == delayedTicket && delayed.request.id == wc.request.id)
         adapter.receive(.hello, from: delayed)
         precondition(webLaunch(for: delayed).state.frameRateSuggestion == 60, "delayed launch read its obsolete initial suggestion")
+        precondition(webLaunch(for: delayed).propertyRevision == 1
+            && webLaunch(for: delayed).propertiesJSON?.contains("quality") == true)
+        let liveTarget = editEngine.webPropertyRequests(recordID: "WC", entryURL: nil).first!
+        editEngine.updateWebWallpaperProperties("{\"scale\":{\"value\":0.5}}",
+            request: liveTarget, resourceGrants: nil)
+        let envelope = try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: delayed.transport.sent.last!)
+        guard case let .runtime(.applyProperties(update)) = envelope.payload else { fatalError("expected candidate property update") }
+        precondition(envelope.requestID == delayed.request.id && update.revision == 2
+            && update.propertiesJSON.contains("quality") && update.propertiesJSON.contains("scale"),
+            "the live candidate receives the complete latest bag on its original process")
         adapter.cancelSwitch(ticket: delayedTicket) {}
         delayed.transport.end()
         var outputDone: Bool? = nil
@@ -476,30 +500,29 @@ import Foundation
         // after cancellation; retiring the old endpoint revokes that recovery.
         let recoveryAdapter = WebDaemonHostAdapter(spectrumDelivery: .init())
         let originalTicket = ticket(.web)
-        let dead = WebDaemonHostAdapter.Session(request: wa.executionRequest, state: wa.state,
+        let dead = WebDaemonHostAdapter.Session(request: wa.request, state: wa.state,
             transport: .init(executableURL: URL(fileURLWithPath: "/unused"), arguments: []),
             recoveryAttempt: 0, ticket: originalTicket)
         dead.committedAt = ProcessInfo.processInfo.systemUptime
         let selectedResource = WebWallpaperResourceGrant(kind: .file, url: URL(fileURLWithPath: "/external/selected.mp3"))
-        dead.resourceGrants = [selectedResource]
+        dead.request.resourceGrants = [selectedResource]
         let propertyEngine = WallpaperEngine()
         propertyEngine.dedicatedWebHostAdapter = recoveryAdapter
         propertyEngine.currentPlaybackContentKind = .web
         propertyEngine.currentWebRequestID = dead.request.id
-        propertyEngine.currentWebPropertiesJSON = "{}"
         recoveryAdapter.active = dead
-        recoveryAdapter.prepareSwitch(ticket: ticket(.web), request: wd.executionRequest, runtimeState: wd.state)
+        recoveryAdapter.prepareSwitch(ticket: ticket(.web), request: wd.request, runtimeState: wd.state)
         let preparing = recoveryAdapter.candidate!
         dead.transport.end(); recoveryAdapter.didExit(dead)
         precondition(recoveryAdapter.pendingRecovery?.session === dead && recoveryAdapter.candidate === preparing)
         recoveryAdapter.handle(.setFrameRateSuggestion(30))
-        precondition(propertyEngine.currentWebResourceGrants == [selectedResource], "committed recovery input lost its authority snapshot")
-        let unrelatedProperties = preparing.propertiesJSON
-        let unrelatedGrants = preparing.resourceGrants
-        propertyEngine.updateCurrentWebWallpaperProperties("{\"image\":{\"value\":\"\"}}", resourceGrants: [], resourcesChanged: true)
-        precondition(dead.resourceGrants.isEmpty && dead.resourceRevision == 1 && dead.propertyRevision == 1,
+        precondition(propertyEngine.webPropertyRequests(recordID: "WA", entryURL: nil).first?.resourceGrants == [selectedResource], "committed recovery input lost its authority snapshot")
+        let unrelatedProperties = preparing.request.propertiesJSON
+        let unrelatedGrants = preparing.request.resourceGrants
+        propertyEngine.updateWebWallpaperProperties("{\"image\":{\"value\":\"\"}}", request: dead.request, resourceGrants: [])
+        precondition(dead.request.resourceGrants.isEmpty && dead.request.resourceRevision == 1 && dead.request.propertyRevision == 1,
             "clear during didExit/pendingRecovery was discarded")
-        precondition(preparing.propertiesJSON == unrelatedProperties && preparing.resourceGrants == unrelatedGrants,
+        precondition(preparing.request.propertiesJSON == unrelatedProperties && preparing.request.resourceGrants == unrelatedGrants,
             "committed clear modified a new user selection")
         var failedCandidateCancelled = false
         recoveryAdapter.cancelSwitch(ticket: preparing.ticket) { failedCandidateCancelled = true }
@@ -517,19 +540,19 @@ import Foundation
         precondition(recoveredState.frameRateSuggestion == 30 && recoveredState.paused
             && recoveredState.volume == 0.31 && recoveredState.playbackRate == 1.35,
             "recovery must seed current playback controls even when no Web process could receive them")
-        precondition(restarted.executionRequest.allowedNetworkHosts == dead.executionRequest.allowedNetworkHosts,
+        precondition(restarted.request.allowedNetworkHosts == dead.request.allowedNetworkHosts,
             "recovery preserves the same author host snapshot")
-        precondition(restarted.resourceGrants.isEmpty && restarted.resourceRevision == 1,
+        precondition(restarted.request.resourceGrants.isEmpty && restarted.request.resourceRevision == 1,
             "recovery resurrected an external grant cleared during its wait")
-        propertyEngine.updateCurrentWebWallpaperProperties("{\"image\":{\"value\":\"Default\"}}", resourceGrants: [], resourcesChanged: true)
-        precondition(restarted.resourceRevision == 2 && restarted.propertyRevision == 2,
+        propertyEngine.updateWebWallpaperProperties("{\"image\":{\"value\":\"Default\"}}", request: restarted.request, resourceGrants: [])
+        precondition(restarted.request.resourceRevision == 2 && restarted.request.propertyRevision == 2,
             "reset while the committed request's recovery candidate prepared was discarded")
         recoveryAdapter.handle(.applyProperties(.init(requestID: dead.request.id, revision: 3, resourceRevision: 0,
             propertiesJSON: "{}", resourceGrants: [selectedResource])))
-        precondition(restarted.resourceGrants.isEmpty && restarted.resourceRevision == 2,
+        precondition(restarted.request.resourceGrants.isEmpty && restarted.request.resourceRevision == 2,
             "stale recovery update expanded current authority")
-        precondition(recoveryAdapter.propertyUpdateSession(for: preparing.request.id) == nil,
-            "old uncommitted selection became a committed update target")
+        precondition(recoveryAdapter.propertyRequests(recordID: "WD", entryURL: nil).isEmpty,
+            "cancelled uncommitted selection became a property update target")
         var deadRetired = false
         recoveryAdapter.retireEndpoint(dead) { deadRetired = true }
         precondition(deadRetired && recoveryAdapter.pendingRecovery == nil && recoveryAdapter.candidate == nil
@@ -578,7 +601,7 @@ import Foundation
         }
         let (committedTicket, committedEffects) = transaction.begin(.web)
         executeEffects(committedEffects)
-        toggleAdapter.prepareSwitch(ticket: committedTicket, request: wa.executionRequest, runtimeState: wa.state)
+        toggleAdapter.prepareSwitch(ticket: committedTicket, request: wa.request, runtimeState: wa.state)
         let committedA = toggleAdapter.candidate!
         feedPrepared(toggleAdapter, committedA)
         toggleAdapter.receive(.activationConfirmed(committedA.activationIdentity!,
@@ -586,7 +609,7 @@ import Foundation
         precondition(toggleAdapter.active === committedA && transaction.committed?.ticket == committedTicket)
         let (toggleTicket, initialEffects) = transaction.begin(.web)
         executeEffects(initialEffects)
-        toggleAdapter.prepareSwitch(ticket: toggleTicket, request: wb.executionRequest, runtimeState: wb.state)
+        toggleAdapter.prepareSwitch(ticket: toggleTicket, request: wb.request, runtimeState: wb.state)
         let oldToggle = toggleAdapter.candidate!
         feedPrepared(toggleAdapter, oldToggle)
         precondition(!oldToggle.activationSent)
@@ -608,7 +631,7 @@ import Foundation
             "display update replaced the endpoint identity before revoking the original process")
         let (cTicket, cEffects) = transaction.begin(.web)
         executeEffects(cEffects)
-        toggleAdapter.prepareSwitch(ticket: cTicket, request: wd.executionRequest, runtimeState: wd.state)
+        toggleAdapter.prepareSwitch(ticket: cTicket, request: wd.request, runtimeState: wd.state)
         let nextC = toggleAdapter.candidate!
         feedPrepared(toggleAdapter, nextC)
         precondition(!transaction.cancellations.isEmpty && !nextC.activationSent,
@@ -636,20 +659,55 @@ import Foundation
         let rebuildAdapter = WebDaemonHostAdapter(spectrumDelivery: .init())
         let rebuildTicket = ticket(.web)
         rebuildAdapter.switchPrepared = { _, _ in }
-        rebuildAdapter.prepareSwitch(ticket: rebuildTicket, request: wa.executionRequest, runtimeState: wa.state)
+        rebuildAdapter.prepareSwitch(ticket: rebuildTicket, request: wa.request, runtimeState: wa.state)
         let beforeRebuild = rebuildAdapter.candidate!
         feedPrepared(rebuildAdapter, beforeRebuild)
         rebuildAdapter.updateDisplayConfiguration(multiDisplayEnabled: true)
         precondition(rebuildAdapter.candidate == nil && rebuildAdapter.displayRebuildSource === beforeRebuild)
         rebuildAdapter.handle(.pause); rebuildAdapter.handle(.setVolume(0.3))
         rebuildAdapter.handle(.setFrameRateSuggestion(30))
+        editEngine.dedicatedWebHostAdapter = rebuildAdapter
+        let rebuildingTarget = editEngine.webPropertyRequests(recordID: "WA", entryURL: nil).first!
+        let outstanding = beforeRebuild.transport.sent.count
+        editEngine.updateWebWallpaperProperties("{\"scale\":{\"value\":0.75}}",
+            request: rebuildingTarget, resourceGrants: nil)
+        precondition(beforeRebuild.transport.sent.count == outstanding,
+            "an edit during display rebuilding wrote to the retiring renderer")
         beforeRebuild.transport.end()
         let afterRebuild = rebuildAdapter.candidate!
         precondition(afterRebuild.ticket == rebuildTicket && afterRebuild.executionID != beforeRebuild.executionID
-            && afterRebuild.multiDisplayEnabled && afterRebuild.state.paused && afterRebuild.state.volume == 0.3
+            && afterRebuild.request.multiDisplayEnabled && afterRebuild.state.paused && afterRebuild.state.volume == 0.3
             && afterRebuild.state.frameRateSuggestion == 30)
-        precondition(afterRebuild.executionRequest.allowedNetworkHosts == beforeRebuild.executionRequest.allowedNetworkHosts,
+        precondition(afterRebuild.request.allowedNetworkHosts == beforeRebuild.request.allowedNetworkHosts,
             "display-cohort rebuilding preserves prepared author hosts")
+        rebuildAdapter.receive(.hello, from: afterRebuild)
+        precondition(webLaunch(for: afterRebuild).propertyRevision == 1
+            && webLaunch(for: afterRebuild).propertiesJSON?.contains("scale") == true)
+
+
+        let restartAdapter = WebDaemonHostAdapter(spectrumDelivery: .init())
+        restartAdapter.active = wd
+        let duplicate = WallpaperEngine.WebWallpaperLaunchRequest(entryURL: wd.request.entryURL,
+            rootURL: wd.request.rootURL, propertiesJSON: "{\"seed\":{\"value\":true}}", source: .steamWorkshop,
+            recordID: wd.request.recordID, language: "zh", runtimeProfile: .standard,
+            multiDisplayEnabled: false, resourceGrants: [selectedResource])
+        restartAdapter.prepareSwitch(ticket: ticket(.web), request: duplicate, runtimeState: wd.state)
+        let replacement = restartAdapter.candidate!
+        editEngine.dedicatedWebHostAdapter = restartAdapter
+        let sameAuthor = editEngine.webPropertyRequests(recordID: "WD", entryURL: nil)
+        precondition(Set(sameAuthor.map(\.id)) == Set([wd.request.id, duplicate.id]))
+        for input in sameAuthor {
+            editEngine.updateWebWallpaperProperties("{\"quality\":{\"value\":1.5}}",
+                request: input, resourceGrants: nil)
+        }
+        precondition(wd.request.propertiesJSON?.contains("quality") == true && wd.request.resourceGrants.isEmpty
+            && replacement.transport.sent.isEmpty && replacement.request.resourceGrants == [selectedResource])
+        restartAdapter.receive(.hello, from: replacement)
+        let replacementLaunch = webLaunch(for: replacement)
+        precondition(replacementLaunch.propertyRevision == 1 && replacementLaunch.resourceRevision == 0
+            && replacementLaunch.propertiesJSON?.contains("seed") == true
+            && replacementLaunch.propertiesJSON?.contains("quality") == true,
+            "before hello, same-record edits update each launch from its own property and resource inputs")
 
         let optional = WebDaemonHostAdapter(spectrumDelivery: .init())
         var mayPrewarm = true

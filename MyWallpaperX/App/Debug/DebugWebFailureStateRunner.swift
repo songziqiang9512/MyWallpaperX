@@ -130,7 +130,7 @@ enum DebugWebFailureStateRunner {
         }
         let payload = failures.first
         let terminalCleared = engine.currentWallpaper == nil && engine.currentContentPath == nil
-            && engine.currentPlaybackContentKind == nil && engine.currentWebPropertiesJSON == nil
+            && engine.currentPlaybackContentKind == nil
             && engine.currentWebRecordID == nil && !engine.isPlaying()
         let managerStopped = manager.activeWallpaperRuntime == .web && manager.currentWallpaper == nil
             && !manager.isPlaying && manager.autoSwitchTimer == nil

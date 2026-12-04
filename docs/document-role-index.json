@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c99003de7eed6bcd44bd7ab3962827a19a78b46c8d50bff02d894742ea465452",
+        "sourceSHA256": "ebfcf0d1d87fdfb6715f4309a4ce25b7c72ae0fe4c3bb90d2df8ced035d4f792",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三引擎画质合同、Web 作者回档的生效语义和现役导航。",
-        "limitations": "导航审计覆盖合同与入口，画布、时序和短窗成本的证据归画质工作卡。"
+        "scope": "核对三引擎画质合同及 Web 接管中的作者属性路由。",
+        "limitations": "导航审计覆盖合同和源码入口，画布与经过接管的采样范围见工作卡。"
       }
     },
     {

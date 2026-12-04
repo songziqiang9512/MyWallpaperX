@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 72,
-      "bytes": 38090
+      "bytes": 38111
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 47620
+      "bytes": 47748
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 286940
+      "bytes": 288060
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 281539
+      "bytes": 282583
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,7 +218,7 @@
     },
     "docs/web/current-state.md": {
       "lines": 148,
-      "bytes": 55995
+      "bytes": 56323
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 92,
@@ -736,15 +736,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "aefddd1d3ac8ae3400559d6cc662c856b48a8cba2fbd3f93e15cc37ace26c344",
-      "after": "087cbe5ac1bebe540da989f5e894232563d80d881f88e60097a8624476628add",
-      "owner": "scene-runtime",
-      "reason": "同步多 Surface 冷档的批内准备与逐屏接管。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "3e2433853e13260c86faad2e1af418ff6e5de31e5aef1bff88e438b96356bb31",
       "after": "d3afdd3ebf229a0397e1b4eabd57275259be276f04d96d65c7be2ea3354a93b6",
@@ -764,38 +755,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "f32650c0d86320dbf4a258274910b64e20fab5f89b7fa033c1b0a0f89009d9ed",
-      "after": "2b472c8187b06c089590e63bf42a7420748c5c07ac4b1863203db3d63a7f4ca5",
+      "before": "2b472c8187b06c089590e63bf42a7420748c5c07ac4b1863203db3d63a7f4ca5",
+      "after": "0fec868f01ec9242b26019076821034c6c4e46209a005ff90b046fbc98d3f094",
       "owner": "web-runtime",
-      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "6337593de5c1c7436b588ff93ab4248796bb0cedfb8e6a297b016400267634e9",
+      "after": "f724f24f43df708596d81f44c84e5ea5ddd0de1fe1a9baf4b8a0c1b75229c747",
+      "owner": "web-runtime",
+      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e1009ebf345e208eb6bb6e0bfcbe99a0973f91c118ffe88f936cba85a3a9217a",
-      "after": "8c80047f7673e7975afd100bbbdcf277c755d5c25f337336f7109749a9aac53b",
+      "before": "8c80047f7673e7975afd100bbbdcf277c755d5c25f337336f7109749a9aac53b",
+      "after": "c6635df3dfdf88d8cc9e3e17dc5aff383b972e956deb4806d73d7e70bed6c3cf",
       "owner": "web-runtime",
-      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "2fe931e934b10ed6c67b140c67c586d66df9e22df8ef8702b0564092e6b6ca9b",
-      "after": "6b36ac8a60eaf689c30fa31464983c6414ae4f99984bdfa94dc0625303d68f3c",
+      "before": "6b36ac8a60eaf689c30fa31464983c6414ae4f99984bdfa94dc0625303d68f3c",
+      "after": "455345ecb8bf01a4715edd5892e9d75dda1b99863a5fa7aef0a655d2cbd02517",
       "owner": "web-runtime",
-      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
     },
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "6c2d7a148d5db80f643a9aa62f2ec5f1774f653f3c81eb7380d2487d7320e260",
-      "after": "0e94047529e75bc4e9feca4af19058f68250d40efb8ddb8b9d576fddce949432",
+      "before": "0e94047529e75bc4e9feca4af19058f68250d40efb8ddb8b9d576fddce949432",
+      "after": "1bf45614c4331fdac2d956b1a86204e61bdd62b006839d0f177a9f6bbf1bd6d9",
       "owner": "web-runtime",
-      "reason": "同步最后作者预览回放的适用合同、生产入口及两原作画面和进程成本。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-property-replay-latest"
+      "reason": "同步作者画质在有效请求的路由、版本保护和双原作可见接管证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-author-quality-during-switch"
     }
   ]
 }

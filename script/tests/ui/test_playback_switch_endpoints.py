@@ -88,7 +88,6 @@ final class WebRuntimeDiagnosticsStore {
     let spectrumDelivery = PlaybackSpectrumDelivery()
     lazy var dedicatedWebHostAdapter: WebWallpaperHostAdapter = WebDaemonHostAdapter(spectrumDelivery: spectrumDelivery)
     var currentWebRequestID: UUID?
-    var currentWebPropertiesJSON: String?
     func dispatchWebRuntimeCommand(_ command: WebWallpaperRuntimeCommand) { dedicatedWebHostAdapter.handle(command) }
     // REAL_WEB_PROPERTIES
     var normalizedPathCalls = 0
@@ -431,8 +430,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             pause = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift").read_text()
             web = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift").read_text()
             properties = "\n".join(source_block(web, marker) for marker in (
-                "var currentWebResourceRootURL:", "var currentWebResourceGrants:",
-                "func updateCurrentWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
+                "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
                 "private func jsonObjectDictionary("))
             shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()

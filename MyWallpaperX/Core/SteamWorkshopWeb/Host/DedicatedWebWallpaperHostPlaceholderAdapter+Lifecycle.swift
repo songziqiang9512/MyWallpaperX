@@ -280,31 +280,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             case let .setFrameRateSuggestion(suggestion):
                 applyFrameRateSuggestion(suggestion)
             case let .applyProperties(update):
-                guard let request = currentRequest, update.requestID == request.id,
-                      update.revision > request.propertyRevision,
-                      update.resourceRevision >= request.resourceRevision,
-                      update.resourceGrants == request.resourceGrants || update.resourceRevision > request.resourceRevision else { return }
+                guard var request = currentRequest else { return }
                 let resourcesChanged = update.resourceRevision != request.resourceRevision
-                let effectivePropertiesJSON = update.propertiesJSON
-                currentRequest = WallpaperEngine.WebWallpaperLaunchRequest(
-                    id: request.id,
-                    entryURL: request.entryURL,
-                    rootURL: request.rootURL,
-                    propertiesJSON: effectivePropertiesJSON,
-                    source: request.source,
-                    recordID: request.recordID,
-                    language: request.language,
-                    runtimeProfile: request.runtimeProfile,
-                    multiDisplayEnabled: request.multiDisplayEnabled,
-                    resourceLifetime: request.resourceLifetime,
-                    resourceGrants: update.resourceGrants,
-                    propertyRevision: update.revision,
-                    resourceRevision: update.resourceRevision,
-                    allowedNetworkHosts: request.allowedNetworkHosts
-                )
+                guard request.apply(update) else { return }
+                currentRequest = request
                 if resourcesChanged {
-                    refreshReadableResourceRoots(using: effectivePropertiesJSON)
-                    syncFetchAllDirectoryProperties(using: effectivePropertiesJSON)
+                    refreshReadableResourceRoots(using: update.propertiesJSON)
+                    syncFetchAllDirectoryProperties(using: update.propertiesJSON)
                 }
                 forEachWebView { self.applyProperties(update.propertiesJSON, to: $0) }
             case .stop:

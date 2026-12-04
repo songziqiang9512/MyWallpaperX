@@ -96,34 +96,6 @@ enum WallpaperEngine {
 // ENGINE TYPES
 }
 // IPC TYPES
-final class ControlPlane {
-    final class Session {
-        let request: WallpaperEngine.WebWallpaperLaunchRequest
-        var propertiesJSON: String?
-        var resourceGrants: [WebWallpaperResourceGrant]
-        var propertyRevision: UInt64
-        var resourceRevision: UInt64
-        var multiDisplayEnabled: Bool
-        init(_ request: WallpaperEngine.WebWallpaperLaunchRequest) {
-            self.request = request; propertiesJSON = request.propertiesJSON
-            resourceGrants = request.resourceGrants; propertyRevision = request.propertyRevision
-            resourceRevision = request.resourceRevision; multiDisplayEnabled = request.multiDisplayEnabled
-        }
-// EXECUTION REQUEST
-    }
-    var active: Session?
-    func propertyUpdateSession(for requestID: UUID) -> Session? {
-        active?.request.id == requestID ? active : nil
-    }
-    func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
-        for session in [active].compactMap({ $0 }) {
-            switch command {
-// CONTROL APPLY BRANCH
-            default: break
-            }
-        }
-    }
-}
 final class DedicatedWebWallpaperHostPlaceholderAdapter {
     enum Phase { case ready, launching }
     var phase = Phase.ready
@@ -401,14 +373,13 @@ enum WebWallpaperHostSupport {
         check(host.currentRequest?.resourceGrants.isEmpty == true, "old revision/request cannot widen grants")
         check(host.currentRequest?.allowedNetworkHosts == ["prepared-resource.example"],
             "property and resource changes preserve the prepared author network host snapshot")
-        let control = ControlPlane()
-        control.active = ControlPlane.Session(host.currentRequest!)
-        control.handle(.applyProperties(.init(requestID: requestID, revision: 100, resourceRevision: 0,
-            propertiesJSON: json, resourceGrants: [directoryGrant])))
-        check(control.active?.executionRequest.resourceGrants.isEmpty == true, "stale control message cannot resurrect authority on recovery")
-        control.handle(.applyProperties(.init(requestID: requestID, revision: 100, resourceRevision: 2,
-            propertiesJSON: json, resourceGrants: [directoryGrant])))
-        check(control.active?.executionRequest.resourceGrants == [directoryGrant], "current control update survives recovery projection")
+        var recovery = host.currentRequest!
+        check(!recovery.apply(.init(requestID: requestID, revision: 100, resourceRevision: 0,
+            propertiesJSON: json, resourceGrants: [directoryGrant])) && recovery.resourceGrants.isEmpty,
+            "stale control message cannot resurrect authority on recovery")
+        check(recovery.apply(.init(requestID: requestID, revision: 100, resourceRevision: 2,
+            propertiesJSON: json, resourceGrants: [directoryGrant])) && recovery.resourceGrants == [directoryGrant],
+            "current control update survives recovery projection")
         check(task(absolute(file), handler: second).error != nil, "property replacement reaches both surface handlers")
         let unauthorized = host.computeFetchAllDirectorySyncResult(using: json, previousSnapshots: [:], rootURL: root, grants: [])
         check(unauthorized.watchedDirectoriesByProperty.isEmpty && !unauthorized.hasFetchAllDirectory, "raw directory no enumeration or polling")
@@ -636,7 +607,6 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
         directory = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift").read_text()
         watchers = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+DirectoryWatchers.swift").read_text()
         ipc = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonProtocol.swift").read_text()
-        control = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift").read_text()
         engine = "\n".join(source_block(types, name) for name in (
             "enum WebWallpaperLaunchSource", "enum WebRuntimeOriginMode", "struct WebRuntimeProfile",
             "struct WebWallpaperLaunchRequest", "struct WebWallpaperRuntimeState", "enum WebWallpaperRuntimeCommand"))
@@ -663,12 +633,9 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) { if !condit
             "func absoluteLocalSchemeURL(")]
         branch = lifecycle[lifecycle.index("            case let .applyProperties(update):"):
                            lifecycle.index("            case .stop:", lifecycle.index("            case let .applyProperties(update):"))]
-        control_branch = control[control.index("            case let .applyProperties(update):"):
-                                 control.index("            case .stop:", control.index("            case let .applyProperties(update):"))]
         source = RESOURCE_HARNESS.replace("// DECLARATIONS", declarations).replace(
             "// ENGINE TYPES", engine).replace("// IPC TYPES", ipc_types).replace(
-            "// HOST MEMBERS", "\n".join(members)).replace("// APPLY BRANCH", branch).replace(
-            "// CONTROL APPLY BRANCH", control_branch).replace("// EXECUTION REQUEST", source_block(control, "var executionRequest:"))
+            "// HOST MEMBERS", "\n".join(members)).replace("// APPLY BRANCH", branch)
         run = compile_and_run(source, TRANSFORMER_SOURCES + [SUPPORT / "WebWallpaperLoopbackServer.swift",
             SUPPORT / "WebWallpaperLoopbackServer+Connection.swift"], "web-resource-grants-pass")
         preparations = json.loads(next(line.removeprefix("random-file-preparations=") for line in run.stdout.splitlines()

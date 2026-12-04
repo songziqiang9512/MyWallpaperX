@@ -50,7 +50,7 @@ CACHE_CHECKS = r'''
         check(ProjectionWork.bindings == 4 && ProjectionWork.fallbacks == 0,
             "two current properties resolve once for values/payload and once for actual grants, without eager fallback JSON")
         let selected = warmMemo.descriptor.propertyDefinitions.first { $0.key == "selected" }!
-        service.activeRecord = true; ProjectionWork.reset()
+        WallpaperEngine.shared.targets[record.id] = [.init(rootURL: record.folderURL)]; ProjectionWork.reset()
         service.previewWebPropertyValue(.string(external.path), for: selected, record: record)
         check(ProjectionWork.bindings == 3 && ProjectionWork.fallbacks == 0,
             "preview resolves the changed value once, then current grant definitions independently")
@@ -64,7 +64,7 @@ CACHE_CHECKS = r'''
             "commit consumes its one current value binding without a payload re-resolution")
         let committedPayload = try JSONSerialization.jsonObject(with: Data(WallpaperEngine.shared.payloads.last!.utf8)) as! [String: [String: Any]]
         check((committedPayload as NSDictionary) == (preview as NSDictionary), "actual preview and commit preserve the complete delta payload")
-        service.activeRecord = false; service.overrides = [:]
+        WallpaperEngine.shared.targets.removeAll(); service.overrides = [:]
         ProjectionWork.reset()
         let emptyPayload = service.effectiveWebPropertiesJSONString(for: record, definitions: [], valuesOverride: [:])
         check(emptyPayload == "{}" && ProjectionWork.fallbacks == 1,
@@ -269,7 +269,7 @@ CACHE_CHECKS = r'''
         let mode = service.webPropertyDefinitions(for: optionRecord).first { $0.key == "mode" }!
         let engine = WallpaperEngine.shared
         var updateObservations: [String: Any] = [:]
-        service.activeRecord = true
+        engine.targets[optionRecord.id] = [.init(rootURL: optionRecord.folderURL)]
         optionReads.reset(); let beforeFullOff = engine.payloads.count
         service.updateWebPropertyValue(.number(0), for: mode, record: optionRecord)
         updateObservations["fullOffProjectReads"] = optionReads.urls.count
@@ -296,12 +296,51 @@ CACHE_CHECKS = r'''
             && service.overrides["pick"] == .string("b") && delta["pick"]?["value"] as? String == "b",
             "delta property update still reads the committed value and publishes once")
         updateObservations["deltaPayload"] = delta
-        service.activeRecord = false
+        engine.targets.removeAll()
         optionReads.reset(); let beforeInactive = engine.payloads.count
         service.updateWebPropertyValue(.number(0), for: mode, record: optionRecord)
         updateObservations["inactiveProjectReads"] = optionReads.urls.count
         check(engine.payloads.count == beforeInactive && service.overrides["mode"] == .number(0),
             "inactive property update persists without preparing or publishing a live payload")
+        // A replacement installed version may coexist with the old leased request.
+        let nextRoot = service.steamDownloadLibraryRootURL.appendingPathComponent("Web/123456", isDirectory: true)
+        try fm.createDirectory(at: nextRoot, withIntermediateDirectories: true)
+        let newProject = nextRoot.appendingPathComponent("project.json")
+        let newEntry = nextRoot.appendingPathComponent("index.html")
+        try Data(project.utf8).write(to: newProject)
+        try Data("<html>replacement</html>".utf8).write(to: newEntry)
+        try Data("new media".utf8).write(to: nextRoot.appendingPathComponent("bundled.png"))
+        let marker = SteamWorkshopLibraryCommit(version: 3, workshopId: "123456", jobId: "fixture", attempt: 1,
+            directoryName: "123456", manifestId: "1", contentDigest: String(repeating: "a", count: 64), contentType: "web",
+            entryPath: "index.html", committedAt: Date(), generation: UUID().uuidString.lowercased())
+        try JSONEncoder().encode(marker).write(to: nextRoot.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
+        let newRecord = SteamWorkshopDownloadRecord(id: "123456", folderURL: nextRoot,
+            projectFileURL: newProject, entryURL: newEntry)
+        let newIdentity = SteamWorkshopLibraryTransaction.storageIdentity(
+            containing: nextRoot, libraryRoot: service.steamDownloadLibraryRootURL)!
+        let oldLease = service.steamLibraryVersionLeaseRegistry.acquire(storageIdentities: [
+            "v2:web:123456-11111111-1111-4111-8111-111111111111"
+        ])!
+        let newLease = service.steamLibraryVersionLeaseRegistry.acquire(storageIdentities: [newIdentity])!
+        engine.targets[newRecord.id] = [.init(rootURL: folder, resourceLifetime: oldLease),
+                                       .init(rootURL: nextRoot, resourceLifetime: newLease)]
+        service.bookmarks["selected"] = external
+        let priorPublications = engine.publicationRoots.count
+        service.resetWebPropertyValues(for: newRecord)
+        check(Array(engine.publicationRoots.dropFirst(priorPublications)) == [nextRoot],
+            "reset only reaches the correctly leased replacement's resource namespace")
+        check(engine.payloads.last?.contains("bundled.png") == true && service.bookmarks.isEmpty,
+            "the replacement restores bundled media after clearing the external file")
+
+        var legacyShell = record
+        legacyShell.dependencyStatus = .available("123456")
+        legacyShell.dependencyHostFolderURL = nextRoot
+        legacyShell.hostRoot = folder
+        engine.targets[legacyShell.id] = [.init(rootURL: folder, resourceLifetime: newLease)]
+        let beforeShellReset = engine.publicationRoots.count
+        service.resetWebPropertyValues(for: legacyShell)
+        check(Array(engine.publicationRoots.dropFirst(beforeShellReset)) == [folder],
+            "a legacy HTML shell can edit resources when its managed definition source is leased")
         _ = try webBindingFallbackChecks()
         print("web-property-update-observations:" + String(decoding: try JSONSerialization.data(withJSONObject: updateObservations,
             options: [.sortedKeys]), as: UTF8.self))
@@ -403,24 +442,32 @@ def harness_source() -> str:
     func updateWebPropertyBookmark(for definition: SteamWorkshopWebPropertyDefinition,
         value: SteamWorkshopWebPropertyValue, record: SteamWorkshopDownloadRecord) {}
     func clearWebPropertyBookmarks(for record: SteamWorkshopDownloadRecord) { bookmarks.removeAll() }
-    var activeRecord = false
-    func isActiveWebRecord(_ record: SteamWorkshopDownloadRecord) -> Bool { activeRecord }
 ''', 1)
     properties = (WEB / 'SteamWorkshopService+WebProperties.swift').read_text()
     controls = (WEB / 'SteamWorkshopService+WebPropertyControlSupport.swift').read_text()
     source += '\nextension SteamWorkshopService {\n' + '\n'.join(method(properties, signature) for signature in (
         '    func previewWebPropertyValue(', '    func updateWebPropertyValue(', '    func resetWebPropertyValues(',
-        '    private func webPropertyChangesResources(', '    func currentWebPropertyValue(',
+        '    private func webPropertyPlaybackRequests(', '    private func webPropertyDeltaJSON(',
+        '    private func deliverWebPropertyPayload(', '    private func managedWebResourceIdentities(',
+        '    private func webPropertyChangesResources(',
+        '    func currentWebPropertyValue(',
         '    func visibleWebPropertyOptions(',
     )) + '\n' + method(controls, '    func shouldRefreshFullWebPropertyPayload(') + '\n}\n'
     source += r'''
 @MainActor final class WallpaperEngine {
     static let shared = WallpaperEngine()
+    struct WebWallpaperLaunchRequest { let rootURL: URL; var resourceLifetime: PlaybackResourceLifetime? = nil }
+    var targets: [String: [WebWallpaperLaunchRequest]] = [:]
+    var publicationRoots: [URL] = []
     var currentWebResourceGrants: [WebWallpaperResourceGrant] = []
-    var currentWebResourceRootURL: URL?
     var payloads: [String] = []
-    func updateCurrentWebWallpaperProperties(_ payload: String?, resourceGrants: [WebWallpaperResourceGrant], resourcesChanged: Bool) {
-        currentWebResourceGrants = resourceGrants
+    func webPropertyRequests(recordID: String, entryURL: URL?) -> [WebWallpaperLaunchRequest] {
+        targets[recordID] ?? []
+    }
+    func updateWebWallpaperProperties(_ payload: String?, request: WebWallpaperLaunchRequest,
+                                      resourceGrants: [WebWallpaperResourceGrant]?) {
+        if let resourceGrants { currentWebResourceGrants = resourceGrants }
+        publicationRoots.append(request.rootURL)
         if let payload { payloads.append(payload) }
     }
 }

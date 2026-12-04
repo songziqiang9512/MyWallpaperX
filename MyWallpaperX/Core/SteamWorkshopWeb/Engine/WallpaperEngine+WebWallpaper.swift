@@ -44,37 +44,20 @@ extension WallpaperEngine {
         dedicatedWebHostAdapter.updateDisplayConfiguration(multiDisplayEnabled: multiDisplayEnabled)
     }
 
-    var currentWebResourceRootURL: URL? {
-        guard let requestID = currentWebRequestID else { return nil }
-        return (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.propertyUpdateSession(for: requestID)?.request.rootURL
+    func webPropertyRequests(recordID: String, entryURL: URL?) -> [WebWallpaperLaunchRequest] {
+        (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.propertyRequests(
+            recordID: recordID, entryURL: entryURL) ?? []
     }
 
-    var currentWebResourceGrants: [WebWallpaperResourceGrant] {
-        guard let requestID = currentWebRequestID else { return [] }
-        return (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.propertyUpdateSession(for: requestID)?.resourceGrants ?? []
-    }
-
-    func updateCurrentWebWallpaperProperties(_ propertiesJSON: String?, resourceGrants: [WebWallpaperResourceGrant],
-                                             resourcesChanged: Bool = false) {
-        guard currentPlaybackContentKind == .web,
-              let requestID = currentWebRequestID,
-              let request = (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?
-                .propertyUpdateSession(for: requestID)?.executionRequest else { return }
-        currentWebPropertiesJSON = mergedWebPropertiesJSON(
-            baseJSON: currentWebPropertiesJSON,
-            deltaJSON: propertiesJSON
-        )
-        // 推合并后的完整属性袋而非原始单键 delta：页面侧
-        // __myWallpaperApplyProperties 对镜像做整体替换，推 delta 会把全量镜像
-        // 覆盖成单键——此后 listener 晚注册/错误重放只交付不完整属性袋，与
-        // WE「每次变更交付完整 userProperties」契约相悖。完整袋签名不变时
-        // 页面侧去重自然短路。镜像 nil（理论不可达）不推，避免清空页面镜像。
-        guard let mergedPropertiesJSON = currentWebPropertiesJSON else { return }
+    func updateWebWallpaperProperties(_ propertiesJSON: String?, request: WebWallpaperLaunchRequest,
+                                      resourceGrants: [WebWallpaperResourceGrant]?) {
+        // The page replaces its mirror, so every request gets a complete bag.
+        let merged = mergedWebPropertiesJSON(baseJSON: request.propertiesJSON, deltaJSON: propertiesJSON)
         dispatchWebRuntimeCommand(.applyProperties(.init(requestID: request.id,
             revision: request.propertyRevision &+ 1,
-            resourceRevision: request.resourceRevision &+ ((resourcesChanged || resourceGrants != request.resourceGrants) ? 1 : 0),
-            propertiesJSON: mergedPropertiesJSON,
-            resourceGrants: resourceGrants)))
+            resourceRevision: request.resourceRevision &+ (resourceGrants == nil ? 0 : 1),
+            propertiesJSON: merged,
+            resourceGrants: resourceGrants ?? request.resourceGrants)))
     }
 
     func launchWebWallpaper(_ request: WebWallpaperLaunchRequest) {
@@ -143,7 +126,6 @@ extension WallpaperEngine {
             currentContentPath = request.entryURL.resolvingSymlinksInPath().standardizedFileURL.path
             currentPlaybackContentKind = .web
             currentWebRequestID = requestID; currentWebRecordID = request.recordID
-            currentWebPropertiesJSON = request.propertiesJSON
             currentMultiDisplayEnabled = request.multiDisplayEnabled
             // Demand may arrive during preparation, before this committed ID
             // exists. Refresh after adoption even if the demand bit is unchanged.
@@ -158,7 +140,6 @@ extension WallpaperEngine {
             if currentWebRequestID == requestID {
                 currentWebRequestID = nil
                 currentWebRecordID = nil
-                currentWebPropertiesJSON = nil
                 if currentPlaybackContentKind == .web {
                     currentPlaybackContentKind = nil
                     currentContentPath = nil
