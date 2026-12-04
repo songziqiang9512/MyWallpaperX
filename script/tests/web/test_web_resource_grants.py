@@ -168,6 +168,15 @@ enum WebWallpaperHostSupport {
         }
         check(task(URL(string: "mwx-local://wallpaper/index.html")!).bytes == Data("project".utf8), "project namespace")
         check(task(URL(string: "mwx-local://wallpaper/")!).bytes == Data("project".utf8), "project directory resolves index bytes")
+        let fallbackImage = root.appendingPathComponent("image/bg.png")
+        try fm.createDirectory(at: fallbackImage.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("compatibility".utf8).write(to: fallbackImage)
+        try Data("exact".utf8).write(to: root.appendingPathComponent("background.png"))
+        check(task(URL(string: "mwx-local://wallpaper/background.png")!).bytes == Data("exact".utf8),
+            "the exact file has priority over an existing compatibility alias")
+        let outsideMissing = task(absolute(selected.appendingPathComponent("absent.mp3")))
+        check((outsideMissing.error as? WebWallpaperLocalSchemeHandler.AccessDenied)?.reason == .outsideAllowedRoots,
+            "a missing path outside the grant still fails root authorization first")
         check(task(absolute(file)).error != nil, "raw absolute path has no authority")
         let fileGrant = WebWallpaperResourceGrant(kind: .file, url: file)
         for surface in [handler, second] { surface.updateResourceGrants([fileGrant]) }
@@ -183,6 +192,11 @@ enum WebWallpaperHostSupport {
         let missingIndex = task(absolute(directory))
         check((missingIndex.error as? WebWallpaperLocalSchemeHandler.AccessDenied)?.reason == .missing
             && missingIndex.bytes.isEmpty, "directory without index keeps missing rejection")
+        let indexDirectory = directory.appendingPathComponent("index.html", isDirectory: true)
+        try fm.createDirectory(at: indexDirectory, withIntermediateDirectories: false)
+        let nonRegularIndex = task(absolute(directory))
+        check((nonRegularIndex.error as? WebWallpaperLocalSchemeHandler.AccessDenied)?.reason == .notRegularFile
+            && nonRegularIndex.bytes.isEmpty, "an index directory is rejected as nonregular")
         let escape = directory.appendingPathComponent("escape.png")
         try fm.createSymbolicLink(at: escape, withDestinationURL: sibling)
         check(task(absolute(escape)).error != nil, "directory symlink escape")

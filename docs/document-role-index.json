@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dee55829763fc4c772654e20af1b14a1068f8e5ad6ad6fbf8702476d31430079",
+        "sourceSHA256": "a6ece503568f2bc5c2d1d046f61c518f040b9c5f3c17fc1416d64a87cf05a5a8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
+        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8973508fb440ddd5e1f01afa89e04e0c7c564c95612c01d4b1ebf62f8f71b39f",
+        "sourceSHA256": "5c7c0bcf7313601251237f951843fb061149bc105ab100f14f813ae8c5e12841",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
+        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "438d73231a90ebf01a2b8f3c3694308cfe4b9af252d562d836c428edfb1acff9",
+        "sourceSHA256": "1c93779bf45a18de81410d732b57533c6e134ae58e77fa0675e11b225c9fcf72",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-        "limitations": "两部独立原作、M4 单内屏。真实 mip 逐字节、Metal 读回和实窗，未量功耗与物理多屏。"
+        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
       }
     },
     {
@@ -1159,13 +1159,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9a9ff50928587471b67e3a046a82062aa41842ae6afde4d18eff22a6e55d9e31",
+        "sourceSHA256": "e2782e8fec5ef61b5feb53a259dad28e69e305291ebf9528e7ec4e564915e3a3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记正常选档、原作交付、资源边界与签名实窗结果。",
-        "limitations": "M4 三部原作与真实协议回归。量化收益限独立正文阶段。"
+        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
       }
     },
     {
@@ -1173,13 +1173,13 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a5654d801ea9b46b738a81af1bf7e07d65ee43cfb22be408d1f41544e68b0f48",
+        "sourceSHA256": "c70857bd68f386fb3245608ad4dac97cf43e4db1ceb8669999003a1986f8fc3c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "明确小完整响应同一文件描述符预取、授权变化和验收。",
-        "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
+        "scope": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+        "limitations": "签名 Debug -O M4 单内屏；两部原生 scheme 原作加独立 loopback。整页首次呈现耗时未得到普遍改善。"
       }
     },
     {

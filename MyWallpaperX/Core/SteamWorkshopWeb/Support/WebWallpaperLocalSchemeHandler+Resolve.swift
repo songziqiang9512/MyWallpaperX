@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Darwin
 import Dispatch
 
 /// resolve 及其派生数据：受控读取判定、resolve 缓存、由 size+mtime 派生的
@@ -120,6 +121,19 @@ extension WebWallpaperLocalSchemeHandler {
         resolveCache[cacheKey] = CachedResolution(resource: resource, storedAtUptimeNanoseconds: storedAt)
     }
 
+    private enum FileKind { case regular, directory, other }
+    private typealias LocatedFile = (url: URL, kind: FileKind)
+
+    private static func kind(of url: URL) -> FileKind? {
+        var facts = stat()
+        guard fstatat(AT_FDCWD, url.path, &facts, 0) == 0 else { return nil }
+        switch facts.st_mode & S_IFMT {
+        case S_IFREG: return .regular
+        case S_IFDIR: return .directory
+        default: return .other
+        }
+    }
+
     private func computeResolution(
         for requestURL: URL,
         decodedPath: String,
@@ -138,20 +152,22 @@ extension WebWallpaperLocalSchemeHandler {
                 .standardizedFileURL
         }
         let requestedURL = originalURL.resolvingSymlinksInPath().standardizedFileURL
-        let resolvedRequestedURL = existingFileURL(for: originalURL)
-            ?? compatibilityFallbackFileURL(for: originalURL)
-            ?? requestedURL
-        var isDirectory: ObjCBool = false
-        let targetURL: URL
-        if FileManager.default.fileExists(atPath: resolvedRequestedURL.path, isDirectory: &isDirectory), isDirectory.boolValue {
-            targetURL = existingFileURL(for: resolvedRequestedURL.appendingPathComponent("index.html", isDirectory: false))
-                ?? resolvedRequestedURL.appendingPathComponent("index.html", isDirectory: false)
+        var located = existingFile(atCanonicalURL: requestedURL) ?? compatibilityFallbackFile(for: originalURL)
+        let normalizedTargetURL: URL
+        let rewroteIndex: Bool
+        if let directory = located, directory.kind == .directory {
+            let indexURL = directory.url.appendingPathComponent("index.html", isDirectory: false)
+            let canonicalIndexURL = indexURL.resolvingSymlinksInPath().standardizedFileURL
+            located = existingFile(atCanonicalURL: canonicalIndexURL)
+            normalizedTargetURL = located?.url ?? canonicalIndexURL
+            rewroteIndex = located == nil && Self.isMaterialPathRewrite(
+                from: indexURL.standardizedFileURL.path, to: canonicalIndexURL.path)
         } else {
-            targetURL = resolvedRequestedURL
+            normalizedTargetURL = located?.url ?? requestedURL
+            rewroteIndex = false
         }
-        let normalizedTargetURL = targetURL.resolvingSymlinksInPath().standardizedFileURL
-        let didTraverseSymlink = Self.isMaterialPathRewrite(from: originalURL.path, to: requestedURL.path) ||
-            Self.isMaterialPathRewrite(from: targetURL.standardizedFileURL.path, to: normalizedTargetURL.path)
+        let didTraverseSymlink = rewroteIndex
+            || Self.isMaterialPathRewrite(from: originalURL.path, to: requestedURL.path)
         if didTraverseSymlink, strictSymlinkPolicy {
             return .denied(AccessDenied(
                 reason: .symlinkRejected,
@@ -169,8 +185,7 @@ extension WebWallpaperLocalSchemeHandler {
                 resolvedURL: normalizedTargetURL
             ))
         }
-        var isTargetDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: normalizedTargetURL.path, isDirectory: &isTargetDirectory) else {
+        guard let located else {
             return .denied(AccessDenied(
                 reason: .missing,
                 requestURL: requestURL,
@@ -178,8 +193,7 @@ extension WebWallpaperLocalSchemeHandler {
                 resolvedURL: normalizedTargetURL
             ))
         }
-        let resourceValues = try? normalizedTargetURL.resourceValues(forKeys: [.isRegularFileKey])
-        guard !isTargetDirectory.boolValue, resourceValues?.isRegularFile == true else {
+        guard located.kind == .regular else {
             return .denied(AccessDenied(
                 reason: .notRegularFile,
                 requestURL: requestURL,
@@ -196,13 +210,12 @@ extension WebWallpaperLocalSchemeHandler {
     }
 
     /// 大小写/变音符不敏感地逐段求证真实路径；未命中时逐组件查目录。
-    func existingFileURL(for candidateURL: URL) -> URL? {
-        let standardizedCandidateURL = candidateURL.resolvingSymlinksInPath().standardizedFileURL
-        if FileManager.default.fileExists(atPath: standardizedCandidateURL.path) {
-            return standardizedCandidateURL
+    private func existingFile(atCanonicalURL candidateURL: URL) -> LocatedFile? {
+        if let kind = Self.kind(of: candidateURL) {
+            return (candidateURL, kind)
         }
 
-        let pathComponents = standardizedCandidateURL.pathComponents.filter { $0 != "/" }
+        let pathComponents = candidateURL.pathComponents.filter { $0 != "/" }
         guard !pathComponents.isEmpty else {
             return nil
         }
@@ -231,11 +244,11 @@ extension WebWallpaperLocalSchemeHandler {
             resolvedURL = matchedURL
         }
 
-        let standardizedResolvedURL = resolvedURL.resolvingSymlinksInPath().standardizedFileURL
-        return FileManager.default.fileExists(atPath: standardizedResolvedURL.path) ? standardizedResolvedURL : nil
+        let canonicalURL = resolvedURL.resolvingSymlinksInPath().standardizedFileURL
+        return Self.kind(of: canonicalURL).map { (canonicalURL, $0) }
     }
 
-    private func compatibilityFallbackFileURL(for originalURL: URL) -> URL? {
+    private func compatibilityFallbackFile(for originalURL: URL) -> LocatedFile? {
         let relativePath: String
         let originalPath = originalURL.standardizedFileURL.path
         let rootPath = rootURL.path
@@ -267,7 +280,7 @@ extension WebWallpaperLocalSchemeHandler {
         }
 
         guard let candidateURL else { return nil }
-        return existingFileURL(for: candidateURL)
+        return existingFile(atCanonicalURL: candidateURL.resolvingSymlinksInPath().standardizedFileURL)
     }
 
     private func allowedAbsoluteCompatibilityURL(for decodedPath: String, roots: [WebWallpaperResourceGrant]) -> URL? {

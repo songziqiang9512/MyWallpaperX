@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 42253
+      "bytes": 42379
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 50239
+      "bytes": 50316
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 313388
+      "bytes": 313467
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,11 +218,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 57602
+      "bytes": 58786
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 99,
-      "bytes": 21450
+      "bytes": 22576
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -529,15 +529,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/dedicated-host-process-design.md",
-      "before": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
-      "after": "9b83a4173029805a71c7db27bac1a43857baca9a9556e6c47634c5b5962912d9",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "明确小完整响应同一文件描述符预取、授权变化和验收。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/mediaremote-nowplaying-design.md",
       "before": "dfde33030a243053bc732aaf6d8aeb4b2946185098b536409d39d95b0f3662bf",
       "after": "3ef727f95c0086706ca1574543c1b3f8a07f37eb3c8a1fd09fbfb5f9f72b7223",
@@ -727,15 +718,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "27af03ced1d716e3294b46849c8830e0bf32c89a50d5c4dedff7abc63ca19c28",
-      "after": "cfb81105ec65f86e9ccd344a04b21c64e1653309e2ce97e45a2e425c7d91a794",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "登记正常选档、原作交付、资源边界与签名实窗结果。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/immersive-ui-design.md",
       "before": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
       "after": "646488ba88a163fed9378605f41b3e96609ab135f6d434bca7887496998e6d80",
@@ -763,36 +745,9 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "df031cf0343777c5f2f1de0819b35b9adde1892cb6102f3dd2b42737aa17850a",
-      "after": "9818c99da7b4827d8d31e0a4da4b27e7c7bc3b167ec7a8b3ff33cd9e7f9c3282",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "1521d805072db6a9b27c6323fd49102be433bfe912d129760218dc225dfcdb70",
-      "after": "afe0ec0a35ec26331bdc335c13d51e5fcf057f34fcf5063de93c4a6fbf58127f",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "9fce0d91b05176af7863ed48c98ac3bb9134ee32367cf3a9eebd24378f28bba7",
       "after": "5b692f4db696e242091d1d0b76a2aa72638ad253f793b9f7c6af913b3b75a66f",
-      "owner": "wallpaper-quality",
-      "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "11821a2acf3ff21ffbaedc263e9c83e1a0e646cf8518508d0ee678328e6609d3",
-      "after": "f945b34c2c27f773cdfa1a7cb8f577b9a011c6824b25b643462840e9b8cf20df",
       "owner": "wallpaper-quality",
       "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
@@ -805,6 +760,51 @@
       "owner": "wallpaper-quality",
       "reason": "复核 Scene 保通道原尺寸 RGBX 转换和同身份优化 App 的实际启动。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-opaque-layout-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "9818c99da7b4827d8d31e0a4da4b27e7c7bc3b167ec7a8b3ff33cd9e7f9c3282",
+      "after": "fe696b2c10369601ac77aa26737c4b67aa37e7e3d06a6aa570efc3278ea43ae8",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "afe0ec0a35ec26331bdc335c13d51e5fcf057f34fcf5063de93c4a6fbf58127f",
+      "after": "2c1400e8fdf941e0fa11e40d8c05203d6d9a1f00104c30e24bc43c78cc2a9d78",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "f945b34c2c27f773cdfa1a7cb8f577b9a011c6824b25b643462840e9b8cf20df",
+      "after": "b50d8f0f7fd7cea88e72fa3bbdafd926e2c7d777b16271d8ee8f1bf1c7ac98c5",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "cfb81105ec65f86e9ccd344a04b21c64e1653309e2ce97e45a2e425c7d91a794",
+      "after": "95ce42021132fa35f26d07cb175351a3ecf49dd9fa4e83cc25847152c73a7e72",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/dedicated-host-process-design.md",
+      "before": "9b83a4173029805a71c7db27bac1a43857baca9a9556e6c47634c5b5962912d9",
+      "after": "ce2ac5c364a146637e29d3a31b9c4add3bc61e242f298c3e9d483262c85454e7",
+      "owner": "wallpaper-quality",
+      "reason": "复核 Web 原生本地资源的冷精确路径、实际交付和签名窗口。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-local-exact-path-preflight"
     }
   ]
 }
