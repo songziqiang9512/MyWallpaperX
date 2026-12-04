@@ -13,7 +13,7 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
-| 3768724269 | 指针视差与角度 | [本机隔离](../capabilities/runtime-evidence-current.md#background-parallax-376)已拆出背景整层移动和局部深度变形。官方预览无合格指针输入。待取得原生来宾输入正控后测同轨迹和摇晃热切，再判断方向、幅度或时序差异。 |
+| 3768724269 | 指针视差与角度 | [本机](../capabilities/runtime-evidence-current.md#background-parallax-376)已分离整层和局部深度。官版待有效指针后核同轨迹与摇晃热切。 |
 | 3766387484 | 自然运动时的光束粗细和形态 | [完整官版双窗](../capabilities/runtime-evidence-current.md#lightshaft-fixed-376)与本机的固定相位形态已核。自然运动阶段还缺同相位的时间对照及独立图层的 `DIRECTDRAW=0` 邻例，取得可归因差异后再改算法。 |
 | 3815236471 | 会话内容及隐藏控件的点击资格 | [数值缩放](../capabilities/runtime-evidence-current.md#numeric-layer-scale)恢复按钮悬停和回调。原包 1142 在首次点击前已经可见，3126 的会话内容未更新，5298、5306 与 7428 在有效隐藏时仍收到指针事件。待建立官方预览有效点击正控，分离作者首次会话与隐藏层命中。 |
 | 主窗口打开其他壁纸详情 | 正在播放的 Scene 掉帧 | [原生实呈配对](../capabilities/runtime-evidence-current.md#workshop-inspector-presentation)未复现持续掉帧。[独立重型作品](../capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene)的打开臂和无打开臂均出现负载漂移。待用优化构建在同一会话交替确认开关，分离空壳、封面和动图，记录重建、解码与合成时序。 |
