@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "707d31795b019faa66dadad908c80585465d07df1d81455504ea21736731a69b",
+        "sourceSHA256": "bfeea317b8d59eb0128987857a637ac154416380844ffa9db9fa749e0a3ec09f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "明确实际点光辐射、预算与不可用回执的档位语义。",
-        "limitations": "证据范围以现役工作卡的签名 M4 运行条件为准。"
+        "scope": "明示作者步长经原 Web 属性消费者生效。",
+        "limitations": "实测限工作卡的两部原作、原 AppKit 动作与签名 WebKit 窗口。"
       }
     },
     {
@@ -1227,13 +1227,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-10-26",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3ed0a2a7493e9669a765450f7beeb82a4c64d189a4a5b5953a018864e28ecd7f",
+        "sourceSHA256": "118e581d123a3d7215c82c90b868487cb4f29b190e74169f5f2c48c4dc1bc4fd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "仅复核当前正文hash、文档角色、入口及现役/历史指针；精简方案拥有本轮实施与验证状态，历史结算保留原边界。",
-        "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
+        "scope": "核对步长只进作者描述、派生缓存及原编辑路径。",
+        "limitations": "实测限工作卡的两部原作、原 AppKit 动作与签名 WebKit 窗口。"
       }
     },
     {

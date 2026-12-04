@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 71,
-      "bytes": 35148
+      "bytes": 35383
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 45877
+      "bytes": 46131
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 262720
+      "bytes": 264018
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 253038
+      "bytes": 254176
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -242,7 +242,7 @@
     },
     "docs/web/web-project-json-runtime-model.md": {
       "lines": 178,
-      "bytes": 6125
+      "bytes": 6404
     },
     "docs/web/web-wallpaper-benchmark-standard.md": {
       "lines": 86,
@@ -709,48 +709,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "92ca50edf5a183e9e5ac08a130194337b422bee375a54e1e85ad333399fb6056",
-      "after": "e5cdbc4406e37c38112c4540c0deeea2d23ed55ee4fa83f30df18aff14c39687",
-      "owner": "Scene 点光体积",
-      "reason": "明确实际点光辐射、预算与不可用回执的档位语义。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "08eac2866fb3979a83056ebce94ccf0457f6900ed6782cd16b4b771aa7e16af3",
-      "after": "619983a3d44a86e057e18d1695f677ae8137d2c7564530c85902bc352c5d2075",
-      "owner": "Scene 点光体积",
-      "reason": "核对零贡献退出和实际点光需求的资格边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1c853a8114cb6712aafd5d9d1fd9c868ff5d61120881ec87c1299eb99fbf2f41",
-      "after": "240a43dee7068c46e5373381fa2c6959377d2af3acce2aee124a79927edd6d0d",
-      "owner": "Scene 点光体积",
-      "reason": "复核原作的配对画面、附件实配和可选管线故障。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "733d4f054f6e508a21ac3d17c9df2a1a74bdcc0e41d0b5bc4acdf3ea7eaae715",
       "after": "dfe65b9a37b5c5519de74b5298f37ec1d943896ea337185f0c3b91e44116d62f",
       "owner": "Scene 点光体积",
       "reason": "明确点光资源准备、遮挡重放及失败见证的唯一职责。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-real-demand"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "a661701a8b5735db7753fb346c51a149a5b2a15f43747e3953e2c0cbada12fa5",
-      "after": "b340507d5521d1900fd00a2c76f90659be21c2f122aee5c0753b78df724a4c4b",
-      "owner": "AppKit 壁纸资料库",
-      "reason": "同步本地资料库筛选的源码入口，保画质运行导航。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     },
     {
       "section": "bodies",
@@ -769,6 +733,51 @@
       "owner": "AppKit 壁纸资料库",
       "reason": "同步资料库筛选查询的用户行为和回归入口。",
       "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "b340507d5521d1900fd00a2c76f90659be21c2f122aee5c0753b78df724a4c4b",
+      "after": "ff34f95f4c675f9b2dffc0d0d96fff602fdbb92d89795e188d466539a312289b",
+      "owner": "Web 作者属性编辑",
+      "reason": "核对 Web 显式步长描述与原生属性编辑入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "e5cdbc4406e37c38112c4540c0deeea2d23ed55ee4fa83f30df18aff14c39687",
+      "after": "407c7d39a3eaab270c4e8e75f3e194cf5280f99ed17eefde412def4d01f0daa5",
+      "owner": "Web 作者属性编辑",
+      "reason": "明示作者步长经原 Web 属性消费者生效。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "619983a3d44a86e057e18d1695f677ae8137d2c7564530c85902bc352c5d2075",
+      "after": "514e185c06810d4e0e53c6bbd9e81413fbadbda6deaf6fb0f013f9aa324a5a30",
+      "owner": "Web 作者属性编辑",
+      "reason": "核对作者步长交互、保存、缓存及验收合同。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "240a43dee7068c46e5373381fa2c6959377d2af3acce2aee124a79927edd6d0d",
+      "after": "adc318bf93c77958f5c65dd5daec59c4eda9180919db06f6052c96f20f7dd91a",
+      "owner": "Web 作者属性编辑",
+      "reason": "复核两部独立原作的实际画布规格、写入与终图。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/web-project-json-runtime-model.md",
+      "before": "a71f1e4d757c36478e7021002f0a4606a2c8cceacbadd2a160fa326fd4d41c33",
+      "after": "2124f866b0c60b03ba47f07d19f4d34611a1176ecc5147ff24a34a43dca61f35",
+      "owner": "Web 作者属性编辑",
+      "reason": "核对步长只进作者描述、派生缓存及原编辑路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
     }
   ]
 }

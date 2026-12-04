@@ -17,7 +17,7 @@ CACHE_CHECKS = r'''
         let root = URL(fileURLWithPath: fm.currentDirectoryPath).resolvingSymlinksInPath()
         let folder = root.appendingPathComponent("author"); try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         func write(_ text: String, _ name: String) throws { try Data(text.utf8).write(to: folder.appendingPathComponent(name)) }
-        let project = #"{"file":"index.html","general":{"properties":{"speed":{"type":"slider","value":1},"selected":{"type":"file","value":"bundled.png"}}},"preset":{"speed":7}}"#
+        let project = #"{"file":"index.html","general":{"properties":{"speed":{"type":"slider","value":1,"min":0,"max":20,"step":0.3},"selected":{"type":"file","value":"bundled.png"}}},"preset":{"speed":7}}"#
         try write(project, "project.json"); try write("<script src='a.js'></script>", "index.html"); try write("properties.fps", "a.js")
         try write("bundled", "bundled.png")
         let external = root.appendingPathComponent("external.png"), peerFileURL = root.appendingPathComponent("peer.png")
@@ -75,6 +75,7 @@ CACHE_CHECKS = r'''
         // Exercise the actual property actions. Persistence/bookmark and live
         // player delivery remain the harness's existing controlled leaves.
         let speed = warm.descriptor.propertyDefinitions.first { $0.key == "speed" }!
+        check(speed.stepValue == 0.3, "the warm author cache retains the declared slider step")
         let authorMemo = service.webProjectDescriptorCache[record.id]
         check(authorMemo != nil, "warm preparation has a reusable author memo")
         trace.reset()
@@ -103,7 +104,7 @@ CACHE_CHECKS = r'''
         }
         for wrongVersion in [false, true] {
             var json = try JSONSerialization.jsonObject(with: analysisOriginal) as! [String: Any]
-            if wrongVersion { json["version"] = -1 }
+            if wrongVersion { json["version"] = 22 }
             else {
                 var author = json["author"] as! [String: Any]
                 var identity = author["identity"] as! [String: Any]

@@ -211,8 +211,15 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
             slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
             slider.identifier = NSUserInterfaceItemIdentifier(definition.key)
             slider.translatesAutoresizingMaskIntoConstraints = false
+            if let step = definition.stepValue,
+               slider.setAuthoredStep(step, allowsFractional: definition.allowsFractionalValues) {
+                target.lastSteppedValue = slider.doubleValue
+                slider.onTrackingBegan = { [weak target] _ in
+                    target?.stepTrackingStart = target?.lastSteppedValue
+                }
+            }
             slider.onTrackingEnded = { [weak target] slider in
-                target?.sliderChanged(slider)
+                target?.sliderTrackingEnded(slider)
             }
             retainActionTarget(target, for: slider)
             return slider
@@ -401,7 +408,13 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
 
     private func valueSummary(_ value: SteamWorkshopWebPropertyValue, definition: SteamWorkshopWebPropertyDefinition) -> String {
         if let stringValue = value.stringValue { return SteamWorkshopService.normalizedWebDisplayText(stringValue) }
-        if let numberValue = value.numberValue { return formattedNumber(numberValue, allowsFractional: definition.allowsFractionalValues, precision: definition.fractionalPrecision) }
+        if let numberValue = value.numberValue {
+            if definition.stepValue != nil, definition.allowsFractionalValues {
+                return numberValue.formatted(.number.grouping(.never).precision(.fractionLength(0...15)))
+            }
+            return formattedNumber(numberValue, allowsFractional: definition.allowsFractionalValues,
+                                   precision: definition.fractionalPrecision)
+        }
         if let boolValue = value.boolValue { return boolValue ? String(localized: "On") : String(localized: "Off") }
         return "-"
     }
@@ -447,6 +460,8 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         private var pendingColorString: String?
         private var colorPanelCloseObserver: NSObjectProtocol?
         private var pendingColorCommitWorkItem: DispatchWorkItem?
+        var lastSteppedValue: Double?
+        var stepTrackingStart: Double?
 
         init(
             view: SteamWorkshopWebPropertyEditorView,
@@ -482,11 +497,31 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         }
 
         @objc func sliderChanged(_ sender: NSSlider) {
-            let normalized = view?.normalizedSliderValue(sender.doubleValue, definition: definition) ?? sender.doubleValue
-            sender.doubleValue = normalized
+            let tracking = (sender as? WorkshopPropertySlider)?.isTrackingMouse ?? sender.isHighlighted
+            let raw = sender.doubleValue
+            let normalized: Double
+            if let slider = sender as? WorkshopPropertySlider, let lastSteppedValue {
+                guard raw != lastSteppedValue else { return }
+                normalized = slider.snappedValue(raw)
+                sender.doubleValue = normalized
+                guard normalized != lastSteppedValue else { return }
+                self.lastSteppedValue = normalized
+            } else {
+                normalized = view?.normalizedSliderValue(raw, definition: definition) ?? raw
+                sender.doubleValue = normalized
+            }
             summaryLabel?.stringValue = view?.valueSummary(.number(normalized), definition: definition) ?? String(normalized)
-            let isTracking = (sender as? WorkshopPropertySlider)?.isTrackingMouse ?? sender.isHighlighted
-            view?.updateWebProperty(.number(normalized), definition: definition, record: record, preview: isTracking)
+            view?.updateWebProperty(.number(normalized), definition: definition, record: record, preview: tracking)
+        }
+
+        func sliderTrackingEnded(_ sender: NSSlider) {
+            guard let start = stepTrackingStart else {
+                sliderChanged(sender)
+                return
+            }
+            stepTrackingStart = nil
+            guard let value = lastSteppedValue, value != start else { return }
+            view?.updateWebProperty(.number(value), definition: definition, record: record)
         }
 
         @objc func textChanged(_ sender: NSTextField) {

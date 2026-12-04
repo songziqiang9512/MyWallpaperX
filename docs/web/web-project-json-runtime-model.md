@@ -40,7 +40,7 @@
 职责：
 
 - 解析入口来源
-- 解析 property definitions 与 property source
+- 解析 property definitions 与 property source。显式滑块的作者步长随 descriptor 缓存，作为属性编辑器输入。数值发布继续消费原 default、preset、override 或这次用户编辑的结果。 [交互与量测合同](../development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step)
 - 前置计算 preset override
 - 前置计算资源绑定
 - 前置生成 baseline visible / precondition / static summary

@@ -317,6 +317,96 @@
             sliderDispatchChecks["integer-\(raw)-does-not-preview-before-commit"] = service.webPreviews.count == beforePreview
             settle(integerEditor)
         }
+        let stepped = SteamWorkshopWebPropertyDefinition(key: "quality-scale", title: "Render scale", kind: .slider,
+            runtimeType: "slider", order: 0, minimumValue: 0.13, maximumValue: 1.1, allowsFractionalValues: true,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .number(0.55), options: [], stepValue: 0.25)
+        let originalValue = 0.51
+        service.webDescriptor = .init(propertyDefinitions: [stepped])
+        service.webValues = [stepped.key: .number(originalValue)]
+        let steppedEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "step-slider", title: "step-slider"))
+        sliderWindow.contentView = steppedEditor
+        settle(steppedEditor)
+        func steppedSlider() -> WorkshopPropertySlider {
+            descendants(steppedEditor, WorkshopPropertySlider.self).first!
+        }
+        func track(_ slider: WorkshopPropertySlider, from location: NSPoint, to points: [NSPoint],
+                   release: NSPoint? = nil) {
+            func mouse(_ type: NSEvent.EventType, _ point: NSPoint) -> NSEvent {
+                NSEvent.mouseEvent(with: type, location: slider.convert(point, to: nil), modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sliderWindow.windowNumber,
+                    context: nil, eventNumber: 2, clickCount: 1, pressure: 1)!
+            }
+            NSApp.postEvent(mouse(.leftMouseDown, location), atStart: false)
+            for point in points {
+                NSApp.postEvent(mouse(.leftMouseDragged, point), atStart: false)
+            }
+            NSApp.postEvent(mouse(.leftMouseUp, release ?? points.last ?? location), atStart: false)
+            let down = NSApp.nextEvent(matching: .leftMouseDown, until: Date().addingTimeInterval(0.5),
+                                      inMode: .default, dequeue: true)!
+            NSApp.sendEvent(down)
+        }
+        func knobCenter(_ slider: WorkshopPropertySlider) -> NSPoint {
+            let knob = (slider.cell as! NSSliderCell).knobRect(flipped: slider.isFlipped)
+            return NSPoint(x: knob.midX, y: knob.midY)
+        }
+        let stepStartCommit = service.webEvents.count, stepStartPreview = service.webPreviews.count
+        let initialSlider = steppedSlider()
+        let initialKnob = knobCenter(initialSlider)
+        track(initialSlider, from: initialKnob, to: [])
+        precondition(steppedSlider().doubleValue == originalValue
+            && service.webEvents.count == stepStartCommit && service.webPreviews.count == stepStartPreview,
+            "press and release on a saved off-grid value must preserve it")
+        precondition(sliderWindow.makeFirstResponder(initialSlider))
+        NSApp.sendEvent(right)
+        precondition(steppedSlider().doubleValue == 0.63 && service.webEvents.last?.1 == .number(0.63))
+        settle(steppedEditor)
+        precondition(steppedSlider().accessibilityPerformIncrement() && steppedSlider().doubleValue == 0.88)
+        settle(steppedEditor)
+        precondition(steppedSlider().accessibilityPerformIncrement() && steppedSlider().doubleValue == 1.1)
+        settle(steppedEditor)
+        precondition(steppedSlider().accessibilityPerformDecrement() && steppedSlider().doubleValue == 0.88)
+        settle(steppedEditor)
+        precondition(service.webEvents.count == stepStartCommit + 4 && service.webPreviews.count == stepStartPreview,
+            "keyboard and accessibility must take adjacent authored steps and include a short last interval")
+        let stepTracker = steppedSlider()
+        let trackedKnob = knobCenter(stepTracker)
+        let points = [0.63, 0.605, 0.58, 0.34, 0.31, 0.28].map {
+            NSPoint(x: stepTracker.bounds.minX + stepTracker.bounds.width * $0,
+                    y: trackedKnob.y)
+        }
+        track(stepTracker, from: trackedKnob, to: points,
+              release: NSPoint(x: stepTracker.bounds.minX, y: trackedKnob.y))
+        let commits = service.webEvents.suffix(from: stepStartCommit + 4).map(\.1)
+        let previews = service.webPreviews.suffix(from: stepStartPreview).map(\.1)
+        let authored: Set<SteamWorkshopWebPropertyValue> = [.number(0.13), .number(0.38), .number(0.63)]
+        // AppKit can coalesce queued drag events. Require the final native control value and one commit.
+        precondition(!previews.isEmpty && Set(previews).isSubset(of: authored)
+            && Set(previews).count == previews.count && commits == [.number(stepTracker.doubleValue)],
+            "drag must preview only crossed authored steps and commit the actual knob value once: \(previews), \(commits)")
+        sliderDispatchChecks["explicit-web-step-real-drag-keys-accessibility-history-and-endpoints"] = true
+        let decimalStep = SteamWorkshopWebPropertyDefinition(key: "decimal-scale", title: "Render scale", kind: .slider,
+            runtimeType: "slider", order: 0, minimumValue: 0, maximumValue: 1, allowsFractionalValues: true,
+            fractionalPrecision: 2, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .number(0.6), options: [], stepValue: 0.3)
+        service.webDescriptor = .init(propertyDefinitions: [decimalStep])
+        service.webValues = [decimalStep.key: .number(0.6)]
+        let decimalEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "decimal-slider", title: "decimal-slider"))
+        sliderWindow.contentView = decimalEditor; settle(decimalEditor)
+        let decimalSlider = descendants(decimalEditor, WorkshopPropertySlider.self).first!
+        precondition(decimalSlider.accessibilityPerformIncrement() && service.webEvents.last?.1 == .number(0.9),
+            "an authored decimal step must land on the exact numeric boundary consumed by the page")
+
+        var tooFine = decimalStep
+        tooFine.stepValue = 1e-320
+        service.webDescriptor = .init(propertyDefinitions: [tooFine])
+        service.webValues = [tooFine.key: .number(0.3)]
+        let tinyEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "tiny-slider", title: "tiny-slider"))
+        sliderWindow.contentView = tinyEditor; settle(tinyEditor)
+        let tinySlider = descendants(tinyEditor, WorkshopPropertySlider.self).first!
+        tinySlider.doubleValue = 0.404
+        tinySlider.sendAction(tinySlider.action, to: tinySlider.target)
+        precondition(service.webEvents.last?.1 == .number(0.4), "a step below representable range must retain ordinary precision")
         sliderWindow.contentView = nil; sliderWindow.close()
         let resourceKinds: [SteamWorkshopWebPropertyKind] = [.file, .directory]
         service.webDescriptor = .init(propertyDefinitions: resourceKinds.enumerated().map { index, kind in
