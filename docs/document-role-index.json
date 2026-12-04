@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "841ffe5a3eb70322c9dfe26326fa02115f2f6ddb9d27f9e35b0c0d0e27d6df89",
+        "sourceSHA256": "f57ad468935ea1522d159a4d6806d89bcbe6d541827a46347e10f1c834180418",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对两部独立原作在相同路径换入后的实际 JPEG。",
-        "limitations": "实片 JPEG 证据与实际消费范围见质量工作卡。"
+        "scope": "核对原作阴影低中档的实际图规格与终图证据，以及 Video 同源换版静帧。",
+        "limitations": "阴影取签名 M4 两部原作的冻结相位，记录逻辑 D32 与终图差分；未测整机功耗。"
       }
     },
     {

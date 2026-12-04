@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 262549
+      "bytes": 263527
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "d2a5eb6bd9c10b33548cda98665a11bc958ea92b58a2734ebb11ce290a919ffd",
-      "after": "dc1ed406d2d54809e804d0ab775e5913b226c13eff72f331641f6a40a2119ca2",
+      "before": "dc1ed406d2d54809e804d0ab775e5913b226c13eff72f331641f6a40a2119ca2",
+      "after": "3dae16aa1c96b6b69f1d705a7343068f01bb0316307d011e8dcc17a7fc975d08",
       "owner": "wallpaper-quality",
-      "reason": "核对两部独立原作在相同路径换入后的实际 JPEG。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-static-frame-revision"
+      "reason": "记录现役低中阴影原作终图和实际影图规格。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-low-medium-originals"
     }
   ]
 }
