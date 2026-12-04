@@ -27,7 +27,6 @@ final class WallpaperDaemon: NSObject {
         var previousFillMode: String
         var targetFrame: CGRect = .zero
         var isPrepared = false
-        var isSeekingToStart = false
         var isCommitted = false
         var transitionComplete = false
         var activationID: UUID? = nil

@@ -79,7 +79,7 @@ extension WallpaperDaemon {
 
         switch currentItem.status {
         case .readyToPlay:
-            activatePreparedPlayer(requestID: requestID, videoPath: videoPath)
+            prepareIncomingVideoDisplay(requestID: requestID)
         case .failed:
             daemonLog("current item failed token=\(token) error=\(currentItem.error?.localizedDescription ?? "unknown")")
             failVideoPreparation(token: token, requestID: requestID, message: "item_failed")
@@ -91,7 +91,7 @@ extension WallpaperDaemon {
                     switch item.status {
                     case .readyToPlay:
                         self.pendingStatusObservation = nil
-                        self.activatePreparedPlayer(requestID: requestID, videoPath: videoPath)
+                        self.prepareIncomingVideoDisplay(requestID: requestID)
                     case .failed:
                         self.pendingStatusObservation = nil
                         daemonLog("observed item failed token=\(token) error=\(item.error?.localizedDescription ?? "unknown")")

@@ -9,12 +9,12 @@
       "bytes": 30022
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
-      "lines": 52,
-      "bytes": 10247
+      "lines": 57,
+      "bytes": 12245
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 38988
+      "bytes": 39094
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 178,
-      "bytes": 48051
+      "bytes": 48075
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 290844
+      "bytes": 290959
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 286542
+      "bytes": 286649
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -719,11 +719,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "c4d1ce5b9622546f7f9e28fa5e7aebe4f9e5e797006fc78a16673ef60bc2df9b",
-      "after": "790e4f7d247d9d0f655027a2553ed6e5fc237525456f4fdf28220fb8533ab159",
+      "before": "790e4f7d247d9d0f655027a2553ed6e5fc237525456f4fdf28220fb8533ab159",
+      "after": "970699b466a2113002600db12e0d2fd0eab5062dffdef4ce4d66f96278574b37",
       "owner": "video-playback",
-      "reason": "同步同窗 Video 首查、原完成回调和可见提交职责。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-activation-observation"
+      "reason": "同步暂停首帧准备、旧候选 seek 退役及原作实窗证据。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
     },
     {
       "section": "bodies",
@@ -755,38 +755,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "9bc8f116d6bea494f24ad49ba4252aaf9aff289b5e7a9d6b05cf02dc86ec984f",
-      "after": "f50c87830a43d1392741426e7b01b635fe1473192b8ccca1f646669faa36e412",
-      "owner": "SceneStaticModelPipeline",
-      "reason": "定位真实模型光照与 HDR Metal 回归入口。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
+      "before": "f50c87830a43d1392741426e7b01b635fe1473192b8ccca1f646669faa36e412",
+      "after": "b7db051cce6eb09502ae2a7fea3ee8ddfe407cbb3bfa842dbf0f7a545827b62c",
+      "owner": "video-playback",
+      "reason": "定位 Video 首帧准备 owner。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "8b26a449211c88514883c1412ab61c0c3691982eea5ce3326e1df48652cee6f6",
-      "after": "e4f7fcba0ae47abddfba46745e1ea3cff5538e5d70c144ec5db2eeacab5d169c",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "从 Web 质量合同定位本地资源准备的现役边界。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
+      "before": "e4f7fcba0ae47abddfba46745e1ea3cff5538e5d70c144ec5db2eeacab5d169c",
+      "after": "45e4a1608ed0bb7cd31559ab9417189e404bbfe84c027f5c84d9f11ecb410a5b",
+      "owner": "video-playback",
+      "reason": "连接原片与暂停首帧交接合同。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "c87851860e3a4619d6d7c12a3c4bd2abb49d58b8148cd7e81753eb409dbac4bd",
-      "after": "719f3eac6fd27cd92d2521e9c0fbb4194486ce9b42fab1b72e54d1953f75e82c",
-      "owner": "WebWallpaperLocalSchemeHandler",
-      "reason": "从三引擎评估引到 Web 小正文的专项设计。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-scheme-small-resource-delivery"
+      "before": "719f3eac6fd27cd92d2521e9c0fbb4194486ce9b42fab1b72e54d1953f75e82c",
+      "after": "918cb0060bf05ccca3cb5fc099a132e7b5da9d4f242a4e5d08b3ce6e5c99e326",
+      "owner": "video-playback",
+      "reason": "将原片准备成本评估接入现役设计。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "a4f6062ebc40b6014aec9f509928c8b929f8d55f5bfa82a3793fa3c2eba48bbe",
-      "after": "adb12cbd69975d04123e3e270183dce5e139e7967097afa385d80a3b0f0ce371",
-      "owner": "SceneStaticModelPipeline",
-      "reason": "同步本批阴影相关的实际成本裁决。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-model-inline-light-slots"
+      "before": "adb12cbd69975d04123e3e270183dce5e139e7967097afa385d80a3b0f0ce371",
+      "after": "b7e0a20758d2e84a4db1b260d1954886da703c0272a3431f7939ee46624c3ca8",
+      "owner": "video-playback",
+      "reason": "登记实测 Video 零点首帧交接。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#video-paused-first-frame"
     },
     {
       "section": "bodies",

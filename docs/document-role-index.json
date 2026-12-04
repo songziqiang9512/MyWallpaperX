@@ -131,10 +131,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3f1024496f0f42f55251c199f397d64dc671c9fda0fe33d0eae949a3d6f372d0",
+        "sourceSHA256": "2d3d0e2722813b72b17912e8e1e8f8389faccfcae9fc504cb59580d8f0f0fbf6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同窗 Video 首查、原完成回调和可见提交职责。",
-        "limitations": "签名 M4 单内屏双原作及原生交接门。查询计数与画面限换片。"
+        "scope": "同步暂停首帧准备、旧候选 seek 退役及原作实窗证据。",
+        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "70e4abdc99ab5e7ed5246ede09033af266e43d51984480a52d60b9f6f3a8700e",
+        "sourceSHA256": "2605d9f3d1ca702663cf3ee835f9b86c7779a435fdf10a0991f3b947df89ad49",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位真实模型光照与 HDR Metal 回归入口。",
-        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
+        "scope": "定位 Video 首帧准备 owner。",
+        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "36139fc9572d1c7f39d3c190d71c80a6add008e5418a89add2c72fee11a9dd51",
+        "sourceSHA256": "c0f8f1eb93da9a93568f16eafe135dde027b6ff8a538f8c105b363d5c5cc50cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "从 Web 质量合同定位本地资源准备的现役边界。",
-        "limitations": "签名 M4 的实际绑定、终图与热升证据归工作卡。"
+        "scope": "连接原片与暂停首帧交接合同。",
+        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6b8035653f7a46a1c05c1721817520c9540c08b17109439c161a9acdb168d62b",
+        "sourceSHA256": "8f5086e6b3605bb6e430b5d503e8f7ee10a81fdd926100c999dd5c7c76ca5ba2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "从三引擎评估引到 Web 小正文的专项设计。",
-        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
+        "scope": "将原片准备成本评估接入现役设计。",
+        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5f3947f697d001f7fdad521b074ff536cc5acd3acccdd563bae532f5bed48288",
+        "sourceSHA256": "521f076f1214b521398106ae808515998e63eff66c664e93a4d5508dcd63e8f7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步本批阴影相关的实际成本裁决。",
-        "limitations": "签名优化两部原作、调试双 Surface 与单物理屏原生设置。收益限各测量阶段。"
+        "scope": "登记实测 Video 零点首帧交接。",
+        "limitations": "M4 单内屏的签名首帧、交接与媒体时间；延迟和能耗按实际测量。"
       }
     },
     {

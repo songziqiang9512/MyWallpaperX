@@ -320,6 +320,13 @@ import QuartzCore
                 renderingFacts["coldCancellationReleasesPoster"] = stagedPoster
                     && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             }
+            let rateLock = NSLock()
+            var advancedBeforeCommit = false
+            let candidateRate = daemon.inactivePlayer.observe(\.rate, options: [.new]) { _, change in
+                if let rate = change.newValue, rate != 0 {
+                    rateLock.withLock { advancedBeforeCommit = true }
+                }
+            }
             daemon.play(videoPath: fixture.path, framePath: squarePoster.path, fillMode: paused ? "aspectFit" : "aspectFill",
                 shouldLoopCurrentItem: false, requestID: 8)
             let coldPosterFrame = daemon.fallbackLayer.frame
@@ -343,6 +350,9 @@ import QuartzCore
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
             precondition(preparedTime < 0.03 && abs(daemon.inactivePlayer.currentTime().seconds - preparedTime) < 0.01,
                 "short candidate ran to its end before commit")
+            candidateRate.invalidate()
+            renderingFact(paused ? "pausedCandidateNeverAdvances" : "playingCandidateNeverAdvances",
+                !rateLock.withLock { advancedBeforeCommit } && daemon.inactivePlayer.rate == 0)
             setFillMode("aspectFit")
             let pendingFrame = daemon.fallbackLayer.frame
             let pendingBounds = daemon.window.contentView!.bounds
@@ -583,6 +593,7 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "firstCommitPublishesCurrentOutput", "pausedFirstPlayKeepsFixedProperties",
                     "playingFirstPlayKeepsFixedProperties", "pausedResizePreservesFillGeometry",
                     "playingResizePreservesFillGeometry", "pausedColdPosterLoads", "playingColdPosterLoads",
+                    "pausedCandidateNeverAdvances", "playingCandidateNeverAdvances",
                     "screenReflowKeepsCommittedItemAndFit", "screenReflowKeepsRetainedFitDuringCandidatePreparation",
                     "screenReflowRetainsBothSlotsDuringFade",
                     "warmCandidateKeepsOriginalBorder", "preparedKeepsColdPosterAndLatestFit",

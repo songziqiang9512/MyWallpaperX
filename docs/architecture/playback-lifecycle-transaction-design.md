@@ -23,6 +23,11 @@ Scene进程保留服务于已提交Web/Video后的短时重入：只有真实han
 
 ## 二、可交接确认
 
+<a id="video-paused-first-frame"></a>
+**Video 的零点首帧。** 本地新片入原候选队列后保暂停，媒体项就绪时仅装配原显示几何。沿当前 `AVPlayerLayer.isReadyForDisplay` 等该项首帧实际可供显示，交由原票据确认。可见提交才按最新暂停意图启动播放和音量。比较过先隐身播放再精确归零、另调播放器预缓冲、让原原生显示层直接准备首帧。第三种沿原 item、图层和队列初始状态，退隐身推进、精确 seek 和专为 seek 保留的候选子状态。保原首帧超时、同窗旧片／空窗海报、错代撤销及图层可见确认。观察包含初值和变化，沿主线程检查当前票据及实际首帧状态。 [AVPlayerLayer 首帧](https://developer.apple.com/documentation/avfoundation/avplayerlayer/isreadyfordisplay) · [精确 seek 成本](https://developer.apple.com/documentation/avfoundation/avplayer/seek(to:tolerancebefore:toleranceafter:completionhandler:))
+
+签名 M4 单内屏以 2974010050 与独立 3821981384 作两组 ABBA，同一窗口每次执行 A→B→A。两臂各 12 次冷暖准备均在媒体时间零点保持到提交，旧槽在待准备期间保留，首帧窗口 RGB 逐像素一致，恢复后实际出画。原候选速率均为 0→1→0，本次均保持 0。独立 AAC 原片 3768236556 同样通过。首个视频 PTS 为 200 ms、AAC 从零开始的变体在两臂暂停于零时都保原暗帧，恢复后采到视频内容。原生交接门另验短片、失效取消、损坏输入和票据撤销。减少的是准备时的播放、暂停和精确 seek；两部原作各臂另作 8 次冷准备，旧版／本次中位数分别为 105／108 ms、108／107 ms，复跑范围重叠。原交错组的暖准备中位数为 49／34 ms、43／40 ms，每臂 4 次。准备时长未形成稳定提速结论。实际出声、GPU 负载及整机能耗未测。签名与原始收据归 `.artifacts/wallpaper-quality-video-zero-point-20261204`。
+
 - 新 Web 保留每屏 snapshot preparation；新 Video 保留 AVPlayerItem/AVPlayerLayer readiness。激活后逐目标屏核对窗口身份、目标几何、alpha、层级和 WindowServer onscreen 状态；有界重试绑定 request、surface/preparation generation。不能把 onscreen 叫物理视频帧呈现。
 - Web/Video 激活临时使用 desktop + 2（仍低于桌面图标），确保新输出不会被旧 Web 窗口覆盖；旧端点退休后 finalize 恢复原层。当前不在活动 Space 的表面不冒充上屏成功：激活有界退出并保留旧壁纸，不持续轮询；用户重新选择可重试。
 - Web 原生媒体恢复 completion 也属于激活代际，失败、超时、拓扑改变或导航替换撤销该确认。只有所有目标窗口和媒体状态就绪才发可交接事件。

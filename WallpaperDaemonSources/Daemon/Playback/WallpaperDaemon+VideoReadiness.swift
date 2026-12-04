@@ -7,39 +7,22 @@ import Darwin
 import UniformTypeIdentifiers
 
 extension WallpaperDaemon {
-    func commitVisualSwitchWhenReady(incomingLayer: AVPlayerLayer, targetFrame: CGRect, requestID: Int?, videoPath: String?) {
+    func waitUntilIncomingVideoFrameIsReady(incomingLayer: AVPlayerLayer, targetFrame: CGRect, requestID: Int?) {
         let token = switchToken
         pendingDisplayObservation = nil
         pendingDisplayFallbackWorkItem?.cancel()
 
-        let performSwitch = { [weak self] in
+        let markPrepared = { [weak self] in
             guard let self, self.switchToken == token,
                   self.videoPreparation?.requestID == requestID,
                   self.videoPreparation?.isPrepared == false,
-                  self.videoPreparation?.isSeekingToStart == false else { return }
+                  incomingLayer.isReadyForDisplay else { return }
             self.pendingDisplayObservation = nil
-            guard incomingLayer.isReadyForDisplay, let player = incomingLayer.player else { return }
-            // Decode just enough to obtain a real frame, then freeze at the
-            // author's start. Waiting for another display/parent must not run
-            // a short candidate to its end before the visual commit.
-            self.videoPreparation?.isSeekingToStart = true
-            player.pause()
-            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-                DispatchQueue.main.async {
-                    guard let self, self.switchToken == token,
-                          self.videoPreparation?.requestID == requestID else { return }
-                    self.pendingDisplayFallbackWorkItem?.cancel()
-                    self.pendingDisplayFallbackWorkItem = nil
-                    guard finished else {
-                        self.failVideoPreparation(token: token, requestID: requestID, message: "video_seek_failed")
-                        return
-                    }
-                    self.videoPreparation?.targetFrame = targetFrame
-                    self.videoPreparation?.isSeekingToStart = false
-                    self.videoPreparation?.isPrepared = true
-                    self.emitVideoPreparation(type: "prepared")
-                }
-            }
+            self.pendingDisplayFallbackWorkItem?.cancel()
+            self.pendingDisplayFallbackWorkItem = nil
+            self.videoPreparation?.targetFrame = targetFrame
+            self.videoPreparation?.isPrepared = true
+            self.emitVideoPreparation(type: "prepared")
         }
 
         let fallbackWorkItem = DispatchWorkItem { [weak self] in
@@ -50,14 +33,10 @@ extension WallpaperDaemon {
         pendingDisplayFallbackWorkItem = fallbackWorkItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: fallbackWorkItem)
 
-        if incomingLayer.isReadyForDisplay {
-            performSwitch()
-            return
-        }
-
-        pendingDisplayObservation = incomingLayer.observe(\.isReadyForDisplay, options: [.new]) { _, change in
+        // AVPlayerLayer can prepare the current item's first frame at rate zero.
+        pendingDisplayObservation = incomingLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { _, change in
             guard change.newValue == true else { return }
-            DispatchQueue.main.async { performSwitch() }
+            DispatchQueue.main.async { markPrepared() }
         }
 
     }
