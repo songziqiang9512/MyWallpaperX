@@ -131,10 +131,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6c5eed0932383d9c680378492697bd8e1a57d6ba3fde8f116068cbb3f0a74323",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
+        "sourceSHA256": "60669fa4d482c9b245b4f78e78987eaaae7b63f6e4f89392297540a472301719",
+        "scope": "记录 Video 撤权冻结、淡入与倍速恢复的边界。",
+        "limitations": "M4 两部原片。隔离 helper、真实媒体时间及画面，音频实际出声未测。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "515e1ef9becb3d06677eba3724bce0dc99e8cabd927c45ffe3cf7657555c111f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记三部原作同窗冻结后的实用阶数、切档延迟和成功回档。",
-        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
+        "sourceSHA256": "d2f35156fa85bddeb46fa59154331bf132a98cfe31812ec8ee6e98e45308b08c",
+        "scope": "登记 Video 原生媒体时间、暂停改档和双向淡入验证。",
+        "limitations": "M4 两部原片。隔离 helper、真实媒体时间及画面，音频实际出声未测。"
       }
     },
     {

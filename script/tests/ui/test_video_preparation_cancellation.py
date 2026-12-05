@@ -520,6 +520,12 @@ import QuartzCore
         handle(["action": "setOutputActivity", "requestID": 9, "outputActive": false,
                 "activityID": activityID.uuidString])
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
+        let revokedTime = daemon.activePlayer.currentTime()
+        handle(["action": "resume", "playbackRate": 0.5])
+        RunLoop.current.run(until: Date().addingTimeInterval(0.10))
+        renderingFacts["rateEditKeepsRevokedSlotFrozen"] = daemon.playbackRate == 0.5
+            && !daemon.outputActivityAllowed && daemon.activePlayer.rate == 0
+            && CMTimeCompare(daemon.activePlayer.currentTime(), revokedTime) == 0
         print("helper-command-facts=" + String(data: try! JSONSerialization.data(withJSONObject: [
             "cohortID": commandCohort.uuidString, "activityID": activityID.uuidString,
             "videoPath": missingCommandPath], options: [.sortedKeys]), encoding: .utf8)!)
@@ -599,7 +605,8 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "warmCandidateKeepsOriginalBorder", "preparedKeepsColdPosterAndLatestFit",
                     "firstVisibleCommitReleasesColdPoster", "coldCancellationReleasesPoster",
                     "pendingWidePosterFollowsFit", "pendingPosterFitsAfterScreenResize", "pendingPosterFillsAgain",
-                    "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo"}.issubset(rendering))
+                    "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo",
+                    "rateEditKeepsRevokedSlotFrozen"}.issubset(rendering))
                 self.assertTrue(all(rendering.values()), rendering)
                 rendering_by_configuration[configuration] = rendering
                 (root / "result.json").write_text(json.dumps({"configuration": configuration, "command": command,

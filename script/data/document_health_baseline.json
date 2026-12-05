@@ -10,7 +10,7 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
-      "bytes": 13587
+      "bytes": 13879
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 336197
+      "bytes": 337102
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -710,11 +710,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "519cb69855d1496e30de3868a82a399bcbee5db0e1fb6b40c457091f21740f2c",
-      "after": "25639e6b4a255c677631950405de2894583ec37a3bd3d9fff25cb104aa66ccbc",
+      "before": "25639e6b4a255c677631950405de2894583ec37a3bd3d9fff25cb104aa66ccbc",
+      "after": "698d1c56c03f9d50057f84682ec576483c169eb423eeffc53fb9f1c9426b08e3",
       "owner": "wallpaper-quality",
-      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
+      "reason": "记录 Video 撤权冻结、淡入与倍速恢复的边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-playback-rate-transition-result"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f9ea23ba5d0c924dba677f54373d985827312f6671da693eb29530489acd7c7a",
-      "after": "09cf64f36438b2b4f71fa981ea1fec1ccedbc060ea88986b24574029d4132452",
+      "before": "09cf64f36438b2b4f71fa981ea1fec1ccedbc060ea88986b24574029d4132452",
+      "after": "60cd26655a51b9a68288917ecac9e11a94a46e7210ef145e6bd3ee2a3e58c3e5",
       "owner": "wallpaper-quality",
-      "reason": "登记三部原作同窗冻结后的实用阶数、切档延迟和成功回档。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
+      "reason": "登记 Video 原生媒体时间、暂停改档和双向淡入验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-playback-rate-transition-result"
     },
     {
       "section": "bodies",
