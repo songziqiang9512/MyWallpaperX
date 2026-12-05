@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 44844
+      "bytes": 45221
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 53192
+      "bytes": 53382
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 340549
+      "bytes": 340649
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,11 +218,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 63059
+      "bytes": 63963
     },
     "docs/web/dedicated-host-process-design.md": {
       "lines": 118,
-      "bytes": 29431
+      "bytes": 30582
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -719,29 +719,29 @@
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "1b61d4d3beae938ab611136f8f58bc6d530facc102a24ee1960e665d69a2d1be",
-      "after": "4a153bcaf6ed1f44e5415ee3f5aadabb36f8e67f1c16b7902452daeca0734209",
+      "before": "4a153bcaf6ed1f44e5415ee3f5aadabb36f8e67f1c16b7902452daeca0734209",
+      "after": "ea4a495f4fa4eb1986e014008bced8443d0da0cb3d18658dc307c64fcb961a03",
       "owner": "wallpaper-quality",
-      "reason": "登记两部独立作者作品的热改档和原媒体时钟。",
-      "decision": "docs/web/current-state.md#web-detached-media-playback-rate-result"
+      "reason": "记录三部原作同窗口的回调先后与两部暂停及恢复画面。",
+      "decision": "docs/web/current-state.md#web-paused-display-fps-result"
     },
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "41d799c7d226307cbc2ab5887e4fbab40e683ae76201dfb77d4d859906f91b8b",
-      "after": "472b8dfe49bd2be3b22457a8c05fa4a161cd052a3d9511cd36840f8fa98d2b76",
+      "before": "472b8dfe49bd2be3b22457a8c05fa4a161cd052a3d9511cd36840f8fa98d2b76",
+      "after": "68585c00f14599598d460e7a34a3655a26e572830408e485f888c02e6e4c5a7f",
       "owner": "wallpaper-quality",
-      "reason": "定义离 DOM 媒体的显式倍速、原生复播和状态回放。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-detached-media-playback-rate"
+      "reason": "登记暂停屏参数、Surface 值与属性包的唯一 owner。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-display-fps-paused"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "d292cbc3e2372a3b7df718e6b4d644122faea291882c5942a3e26b0832f81eb7",
-      "after": "776b1b1d7078825877c4065fe15a2be782a1f9b375c2a7365cee427b9bf51e1b",
+      "before": "776b1b1d7078825877c4065fe15a2be782a1f9b375c2a7365cee427b9bf51e1b",
+      "after": "3281e45310cbc7d71f1d943c4925dad9c660b30b5213f9c89f8c91dbfd9dcddc",
       "owner": "wallpaper-quality",
-      "reason": "链接 Web 倍速实际消费的原生媒体记录。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-detached-media-playback-rate"
+      "reason": "链接逐屏采纳、恢复和属性包的具体源码。",
+      "decision": "docs/architecture/repository-map.md#wallpaper-quality"
     },
     {
       "section": "bodies",
@@ -773,11 +773,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "17b97c0c91fff862e10b1ce76a496f11043fd2fad0bdb992770037cf94a73844",
-      "after": "a82c4b2ae586e9747c2eb844592fd3a63a6d16edc6bb1c527c890e83945491ff",
+      "before": "a82c4b2ae586e9747c2eb844592fd3a63a6d16edc6bb1c527c890e83945491ff",
+      "after": "04c5b5b533a70932c8c6937b2cdc91eeb87f8a57f3620e008e08e809075a5b19",
       "owner": "wallpaper-quality",
-      "reason": "同步可同会话恢复已准备 MSAA 档的单项设置语义。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-prepared-in-place"
+      "reason": "明确每屏已采用建议如何越过暂停、重载与恢复。",
+      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-option-semantics"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "6e50228ab9c70af44d922f7fcdc3ed41e0f10bfa5752e13dbb23bd0bbc82e3aa",
-      "after": "bd692d97af33d3418d25fe676d5886bb8577a120afc05c71c58be3889feae7fd",
+      "before": "bd692d97af33d3418d25fe676d5886bb8577a120afc05c71c58be3889feae7fd",
+      "after": "8e977cc0688f9c1339b3d0827acbe9d2d8ac3a83fb39a7a0dc341ab90389bfbf",
       "owner": "wallpaper-quality",
-      "reason": "记录两部签名原作的终端计时、匹配画面和候选退出。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-hdr-bloom-combine-order-result"
+      "reason": "将随屏变档的实测入口补到现役帧率验收。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#web-effective-fps-delivery"
     },
     {
       "section": "bodies",

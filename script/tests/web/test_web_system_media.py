@@ -35,7 +35,11 @@ SERVICE = r'''
 ADAPTER = r'''
 let testPlaybackScript = webWallpaperPlaybackScript
 @MainActor final class Adapter: NSObject, WKNavigationDelegate {
-    struct Surface { let webView: WKWebView }
+    struct Surface {
+        let webView: WKWebView
+        let screenID: CGDirectDisplayID
+        var displayInputs: SurfaceDisplayInputs
+    }
     struct MediaGate { func setSuspended(_ suspended: Bool) {} }
     enum Severity { case warning, info }
     var surfaces: [CGDirectDisplayID: Surface] = [:]
@@ -48,6 +52,8 @@ let testPlaybackScript = webWallpaperPlaybackScript
     var defersFrameHello = false
     var effectiveVolume: Float = 0.4
     var currentPlaybackRate: Float = 1
+    var outputActivityRevision: UInt64 = 0
+    var testDisplayFPS: Int?
     var frameEndpointRegistry = WebWallpaperFrameEndpointRegistry()
     let systemMediaConsumerID = UUID()
     var systemMediaSubscriptionNeedsContent: Bool?
@@ -164,6 +170,7 @@ SCENARIOS = r'''
         case "state": try await stateAndLifecycle()
         case "frames": try await framesAndNavigation()
         case "general-fps": try await generalFPSAcrossDocuments()
+        case "paused-display-fps": try await followDisplayFPSWhilePaused()
         case "general-fps-no-hello":
             try await generalFPSWithoutHello(initiallyPaused: false, lateFPS: 60)
             try await generalFPSWithoutHello(initiallyPaused: true, lateFPS: 60)
@@ -536,6 +543,63 @@ SCENARIOS = r'''
                "expected only changed suggestions \([differentFPS, displayFPS]), received \(modeChangeCallbacks)")
     }
 
+    static func followDisplayFPSWhilePaused() async throws {
+        let adapter = Adapter()
+        adapter.testDisplayFPS = 60
+        let author = """
+        <script>
+          window.suggestions = [];
+          wallpaperPropertyListener = {
+            applyGeneralProperties(p) { suggestions.push([p.fps,p.paused.value,p.volume.value]); },
+            setPaused(p) { if (!p) window.resumeFPS = suggestions.at(-1)?.[0]; }
+          };
+        </script>
+        """
+        let host = PageHost(html: author, adapter: adapter, initialGeneralPropertiesJSON: #"{"fps":60}"#,
+                            awaitCurrentGeneralProperties: true)
+        defer { host.close() }
+        try await host.open()
+        let screen = NSScreen.main!
+        let screenID = Adapter.screenID(for: screen)!
+        adapter.surfaces.removeAll()
+        adapter.surfaces[screenID] = .init(webView: host.view, screenID: screenID,
+                                         displayInputs: adapter.displayInputs(for: screen, screenID: screenID))
+        adapter.applyGeneralProperties(to: host.view)
+        try await host.waitUntil("suggestions.at(-1)?.[0] === 60", label: "author starts at 60")
+        adapter.paused = true
+        adapter.applyPausedState(true, to: host.view)
+        try await host.waitUntil("suggestions.at(-1)?.[1] === true", label: "author receives pause")
+
+        adapter.testDisplayFPS = 48
+        let whilePaused = adapter.displayInputs(for: screen, screenID: screenID)
+        expect(whilePaused.defaultFPS == 60, "the physical update leaves the adopted paused FPS alone")
+        adapter.surfaces[screenID]?.displayInputs = whilePaused
+        adapter.effectiveVolume = 0.6
+        adapter.applyGeneralProperties(to: host.view)
+        try await host.waitUntil("Math.abs(suggestions.at(-1)?.[2] - 0.6) < 0.001", label: "other general properties still update")
+        let pausedFPS = try await host.script("suggestions.at(-1)[0]") as? Int
+        expect(pausedFPS == 60, "the unchanged paused FPS survives a volume push")
+        adapter.frameEndpointRegistry.revokeAll(in: host.view)
+        adapter.installDocumentStartScripts(in: host.view.configuration.userContentController, screenID: screenID)
+        host.view.loadHTMLString(author + "<div id='paused-reload'></div>", baseURL: nil)
+        try await host.waitUntil("document.querySelector('#paused-reload') && suggestions.at(-1)?.[1] === true",
+                                 label: "page reload consumes its paused seed")
+        let reloadedFPS = try await host.script("suggestions.map(p => p[0])") as? [Int]
+        expect(reloadedFPS == [60], "the reloaded author sees the adopted FPS exactly once")
+
+        adapter.resumePlayback(at: 1)
+        try await host.waitUntil("resumeFPS === 48 && suggestions.at(-1)?.[1] === false",
+                                 label: "resume callback synchronously consumes the fresh display FPS")
+        expect(adapter.surfaces[screenID]?.displayInputs.defaultFPS == 48,
+               "the retained Surface is updated to the accepted physical FPS")
+        _ = try await host.script("suggestions.length = 0; true")
+        adapter.applyFrameRateSuggestion(48)
+        adapter.applyFrameRateSuggestion(nil)
+        try await host.wait(0.15)
+        let equalModeDeliveries = try await host.script("suggestions.length") as? Int
+        expect(equalModeDeliveries == 0, "equal display and explicit values do not issue a new FPS delivery")
+    }
+
     static func generalFPSWithoutHello(initiallyPaused: Bool, lateFPS: Int) async throws {
         let adapter = Adapter()
         adapter.appliedFrameRateSuggestion = 60
@@ -735,10 +799,14 @@ class WebSystemMediaTests(unittest.TestCase):
         base = base.replace("// RUNTIME_HELPERS", SERVICE)
         methods = source_block(types, "struct SurfaceDisplayInputs") + "\n"
         methods += method(types, "static func webCompatibilityScript(")
-        methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text(),
-                                  "func installDocumentStartScripts(")
-        methods += "\n" + method((HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text(),
-                                  "func handleFrameEndpointHello(")
+        surface = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Surface.swift").read_text()
+        methods += "\n" + "\n".join(method(surface, name) for name in (
+            "func installDocumentStartScripts(", "static func enableCanvasFilters(",
+        ))
+        lifecycle = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+Lifecycle.swift").read_text()
+        methods += "\n" + "\n".join(method(lifecycle, name) for name in (
+            "func handleFrameEndpointHello(", "func displayInputs(", "private func resumePlayback(",
+        ))
         navigation = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+NavigationDelegate.swift").read_text()
         methods += "\n" + source_block(navigation, "enum NavigationDecision")
         methods += "\n" + "\n".join(method(navigation, name) for name in (
@@ -746,16 +814,21 @@ class WebSystemMediaTests(unittest.TestCase):
             "static func isLoopbackHost(", "func navigationPolicy(", "static func isSameDocumentNavigation("))
         runtime = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+RuntimeBridge.swift").read_text()
         methods += "\n" + "\n".join(method(runtime, name) for name in (
-            "func currentGeneralProperties(", "func resolvedGeneralFPSValue(", "func currentGeneralPropertiesJSON(",
+            "func currentGeneralProperties(", "func adoptedDisplayFPS(", "func currentGeneralPropertiesJSON(",
             "func displayFrameRate(", "func applyFrameRateSuggestion(",
-            "func applyGeneralProperties(", "func applyPausedState("))
+            "func applyGeneralProperties(", "func applyPausedState(", "func applyPlaybackRate("))
+        methods = methods.replace("max(1, min(60, screen?.maximumFramesPerSecond ?? 60))",
+                                  "testDisplayFPS ?? max(1, min(60, screen?.maximumFramesPerSecond ?? 60))")
         reply = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         methods += "\n" + "\n".join(method(reply, name) for name in (
             "func resolveNetworkRequest(", "func sequencedPushScript(",
             "func generalPropertiesPushBody(for webView:", "func generalPropertiesPushBody(for screen:",
             "func screenForGeneralProperties(", "func deliverStatePush("))
         base = base.replace("// ADAPTER_METHODS", methods)
-        base = base.replace("        endpointStub.webView = view", "        self.adapter.surfaces[1] = .init(webView: view)\n        endpointStub.webView = view")
+        base = base.replace("        endpointStub.webView = view", """        let screen = self.adapter.screenForGeneralProperties(1)!
+        self.adapter.surfaces[1] = .init(webView: view, screenID: 1,
+                                         displayInputs: self.adapter.displayInputs(for: screen, screenID: 1))
+        endpointStub.webView = view""")
         base = base.replace("    func close() { window.orderOut(nil) }", """    func close() {
             adapter.frameEndpointRegistry.revokeAll(in: view)
             adapter.surfaces.removeAll()
@@ -805,6 +878,9 @@ class WebSystemMediaTests(unittest.TestCase):
 
     def test_frame_rate_suggestion_first_live_and_reloaded_callbacks(self):
         self.scenario("general-fps")
+
+    def test_paused_display_frame_rate_is_adopted_before_author_resume(self):
+        self.scenario("paused-display-fps")
 
     def test_frame_rate_suggestion_has_document_seed_fallback(self):
         self.scenario("general-fps-no-hello")

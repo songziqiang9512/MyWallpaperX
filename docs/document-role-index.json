@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8e16a21cc9740ca0b24958d9fb0f38707f5f9136867f9967874e2de2873e1a72",
+        "sourceSHA256": "d7ee18a9d03230c6586d79f17a1119df715245a161fae5ae4d01737bbfa2443b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步可同会话恢复已准备 MSAA 档的单项设置语义。",
-        "limitations": "设备、清屏和已准备档约束沿 Scene 运行合同。"
+        "scope": "同步 Scene 原位采样与 Web 随屏帧率在暂停和恢复时的实际作用。",
+        "limitations": "Scene 设备及准备边界沿运行合同；Web 实证采用隔离宿主的同布局刷新率输入。"
       }
     },
     {

@@ -417,7 +417,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     struct SurfaceDisplayInputs: Equatable {
         let frame: CGRect
         let scale: CGFloat
-        let defaultFPS: Int
+        var defaultFPS: Int
 
         func hasSameLayout(as other: Self) -> Bool {
             frame == other.frame && scale == other.scale
