@@ -734,6 +734,8 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
         fit = image_model(entries, "covered-in-group", (25, 40, 225), sizes=sizes)
         mapped = image_model(entries, "bound-parent-child", (50, 210, 140), sizes=sizes)
         explicit = image_model(entries, "explicit-alpha", (60, 140, 200), sizes=sizes)
+        animated = image_model(entries, "animated-root-scale", (230, 120, 30), sizes=sizes)
+        rotation = {"value": "0 0 0", "script": "export function update(orientation) { return new Vec3(orientation.x, orientation.y, 31); }"}
         for name, alpha_writing in (("direct-control", "default"), ("explicit-alpha", "enabled")):
             path = f"materials/{name}.json"
             material = json.loads(entries[path])
@@ -743,19 +745,21 @@ void main() { gl_FragColor = texSample2D(g_Texture0, v_UV); }
                  "objects": [
                      {"id": 20, "origin": "128 128 0", "angles": "0 0 31", "scale": "-1.5 0.8 1"},
                      {"id": 21, "parent": 20, "image": child, "origin": "0 0 0", "size": "30 8"},
-                     {"id": 22, "image": direct, "origin": "64 128 0", "size": "30 4"},
+                     {"id": 22, "image": direct, "origin": "64 128 0", "size": "30 4", "angles": rotation},
                      {"id": 23, "parent": 20, "image": fit, "origin": "28 0 0", "size": "30 4"},
                      {"id": 24, "image": fit, "origin": "204 148 0", "size": "25 4"},
-                     {"id": 25, "origin": "200 126 0", "scale": {"value": "1 1 1",
-                        "script": "export function update(value) { return value; }"}},
+                     {"id": 25, "origin": "200 126 0", "scale": "1.1 0.8 1",
+                      "angles": {"value": "0 0 0", "script": "export function update(value) { return new Vec3(0, 0, -28); }"}},
                      {"id": 26, "parent": 25, "image": mapped, "origin": "0 0 0", "size": "30 4"},
                      {"id": 27, "image": explicit, "origin": "202 80 0", "size": "30 4"},
+                     {"id": 28, "image": animated, "origin": "202 230 0", "size": "30 4", "angles": rotation,
+                      "scale": {"value": "1 1 1", "script": "export function update(value) { return value; }"}},
                  ]}
         entries["scene.json"] = json.dumps(scene).encode()
         alpha_pixels = []
-        for mode, expected in (("quality", {21: 2560, 22: 2560, 23: 2560, 24: 2560, 26: 2560, 27: 2560}),
-                               ("performance", {21: 1280, 22: 1280, 23: 1280, 24: 1280, 26: 1280, 27: 2560}),
-                               ("auto", {21: 2560, 22: 1280, 23: 1280, 24: 1280, 26: 2560, 27: 2560})):
+        for mode, expected in (("quality", {21: 2560, 22: 2560, 23: 2560, 24: 2560, 26: 2560, 27: 2560, 28: 2560}),
+                               ("performance", {21: 1280, 22: 1280, 23: 1280, 24: 1280, 26: 1280, 27: 2560, 28: 1280}),
+                               ("auto", {21: 2560, 22: 1280, 23: 1280, 24: 1280, 26: 2560, 27: 2560, 28: 2560})):
             with self.subTest(mode=mode):
                 rows, picture, _ = self.run_sample(project, entries, mode=mode)
                 draws = {(row["layerID"], row["source"]["width"]) for row in rows

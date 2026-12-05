@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 45221
+      "bytes": 45496
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 53382
+      "bytes": 53559
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 339170
+      "bytes": 340482
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 340649
+      "bytes": 340825
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 349,
-      "bytes": 96884
+      "bytes": 97064
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -170,7 +170,7 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 457190
+      "bytes": 458328
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
       "lines": 223,
@@ -674,11 +674,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "d9cec2574d7b0011b996659f654151d81bb4972601b623661821df144178ddbe",
-      "after": "e51e3661ccb4593dd56d9ea616d6107d5aeae588a677236b5341cdb24510163b",
+      "before": "e51e3661ccb4593dd56d9ea616d6107d5aeae588a677236b5341cdb24510163b",
+      "after": "bb4c8aaa36c7705b85363e2345cee87cea591e9449fa0e6112f4207f24c71374",
       "owner": "wallpaper-quality",
-      "reason": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-coverage-sample"
+      "reason": "登记两部原作真实绑定、切档、终图和纹理实配。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#scene-auto-root-rotation-result"
     },
     {
       "section": "bodies",
@@ -737,10 +737,10 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "776b1b1d7078825877c4065fe15a2be782a1f9b375c2a7365cee427b9bf51e1b",
-      "after": "3281e45310cbc7d71f1d943c4925dad9c660b30b5213f9c89f8c91dbfd9dcddc",
+      "before": "3281e45310cbc7d71f1d943c4925dad9c660b30b5213f9c89f8c91dbfd9dcddc",
+      "after": "51c547076ee63d73e1b5510d86815b1962a58c2ae0f714f6df13955df4153bc9",
       "owner": "wallpaper-quality",
-      "reason": "链接逐屏采纳、恢复和属性包的具体源码。",
+      "reason": "给出冷选与脚本变换的源码入口。",
       "decision": "docs/architecture/repository-map.md#wallpaper-quality"
     },
     {
@@ -773,38 +773,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "a82c4b2ae586e9747c2eb844592fd3a63a6d16edc6bb1c527c890e83945491ff",
-      "after": "04c5b5b533a70932c8c6937b2cdc91eeb87f8a57f3620e008e08e809075a5b19",
+      "before": "04c5b5b533a70932c8c6937b2cdc91eeb87f8a57f3620e008e08e809075a5b19",
+      "after": "5248f3047a07042879ccba76bf67fa686048760ce6d261fe893660ceec71e831",
       "owner": "wallpaper-quality",
-      "reason": "明确每屏已采用建议如何越过暂停、重载与恢复。",
-      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-option-semantics"
+      "reason": "明确普通根图角度与祖先变换的生效边界。",
+      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-textures"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "fb659cb6bd959bcc83a893abc59d26b6052528ea3c713793600d11f64adec73f",
-      "after": "42bd92354c5171bf0f94d5881c3369b68e48a552e16072f56500eb7b09eabcbb",
+      "before": "42bd92354c5171bf0f94d5881c3369b68e48a552e16072f56500eb7b09eabcbb",
+      "after": "c744619531e96afe80adcd9706fddd78dd74f65f4ab458a58fbb25f021c09bdd",
       "owner": "wallpaper-quality",
-      "reason": "记录终端三固定因子排序的设计和退出条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-combine-order"
+      "reason": "保留旋转根图的验收设计与实测路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-root-rotation"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "bd692d97af33d3418d25fe676d5886bb8577a120afc05c71c58be3889feae7fd",
-      "after": "8e977cc0688f9c1339b3d0827acbe9d2d8ac3a83fb39a7a0dc341ab90389bfbf",
+      "before": "8e977cc0688f9c1339b3d0827acbe9d2d8ac3a83fb39a7a0dc341ab90389bfbf",
+      "after": "b80f80af2db943a1dcdcb22c91687dcef8379483b2e5e524d501271758461942",
       "owner": "wallpaper-quality",
-      "reason": "将随屏变档的实测入口补到现役帧率验收。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-effective-fps-delivery"
+      "reason": "同步下一批普通正交 Auto 资格与既有模型缺口。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-auto-authored-transform-screen"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3ac389b896a48159237731841afa5593b13e377da4910623eaf9a426815d5504",
-      "after": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
+      "before": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
+      "after": "1b061b9ca8986f21d120e80b8eb80f982b49c035085eb7d2ff586a628245d8a0",
       "owner": "wallpaper-quality",
-      "reason": "同步准备档、帧级样本选择及每屏实际回执的职责。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-prepared-msaa-switch"
+      "reason": "同步准备与脚本帧的普通根图投影职责。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-texture-quality-policy"
     }
   ]
 }

@@ -36,22 +36,32 @@ extension ScenePreparedBaseImageResources {
         exactSources: Set<SceneTextureLoader.SourceKey>
     ) -> AutomaticMipConstraints? {
         guard !targets.contains(.camera(.zoom)), !targets.contains(.camera(.generalZoom)) else { return nil }
-        var preserved = Set(descriptor.layers.lazy.filter {
-            (requiresPlannedColorMip($0) && !scalablePlannedColors.contains($0.id))
-                || ($0.colorMipSource == .litCapture && lightingProfiles[$0.id]?.surfaceEnabled != false)
-        }.map(\.id))
+        var preserved: Set<Int> = []
         var transforms: Set<Int> = []
         for target in targets {
             switch target {
-            case let .layer(id, .scale), let .layer(id, .angles):
+            case let .layer(id, .scale):
                 transforms.insert(id)
                 preserved.insert(id)
+            case let .layer(id, .angles):
+                transforms.insert(id)
             case let .layer(id, .perspective), let .layer(id, .size), let .particle(id, .size):
                 preserved.insert(id)
             default: break
             }
         }
+        preserved.formUnion(descriptor.layers.lazy.filter { layer in
+            if requiresPlannedColorMip(layer) && !scalablePlannedColors.contains(layer.id) { return true }
+            if layer.colorMipSource == .litCapture && lightingProfiles[layer.id]?.surfaceEnabled != false { return true }
+            return transforms.contains(layer.id) && !rootRotationKeepsMipProjection(layer)
+        }.map(\.id))
         return .init(preservedLayerIDs: preserved, exactSources: exactSources, animatedTransformIDs: transforms)
+    }
+
+    nonisolated static func rootRotationKeepsMipProjection(_ layer: SceneRenderDescriptor.Layer) -> Bool {
+        // Root T·R·S preserves the upper bound on projected texture-axis lengths.
+        layer.parentID == nil && layer.usesPerspective != true && layer.colorMipSource == .ordinary
+            && layer.effects.isEmpty
     }
 
     static func automaticMipGroupPlacements(

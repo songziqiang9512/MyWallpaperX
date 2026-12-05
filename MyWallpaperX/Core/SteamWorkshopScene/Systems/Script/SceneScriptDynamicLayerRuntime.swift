@@ -127,6 +127,10 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         return values
     }
 
+    func authoredLayer(for id: Int) -> SceneRenderDescriptor.Layer? {
+        authoredLayersByID[id]
+    }
+
     func snapshot() -> SceneScriptLayerTopologySnapshot {
         if cachedSnapshotTopologyRevision != topologyRevision {
             cachedSnapshotTopologyRevision = topologyRevision

@@ -523,7 +523,10 @@ extension SceneDesktopWallpaperSession {
                 let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
                 guard let value = admission.layerPlan.authoredLayerValues[target],
                       value != before?[target]?.value else { continue }
-                layers.insert(mutation.layerID)
+                if field != .angles || context.sceneScriptDynamicLayerRuntime.authoredLayer(for: mutation.layerID)
+                    .map(ScenePreparedBaseImageResources.rootRotationKeepsMipProjection) != true {
+                    layers.insert(mutation.layerID)
+                }
                 if (field == .scale || field == .angles), images.automaticMipSourcesByAncestor[mutation.layerID] != nil {
                     ancestors.insert(mutation.layerID)
                 }

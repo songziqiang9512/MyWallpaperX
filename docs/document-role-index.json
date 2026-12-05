@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d7ee18a9d03230c6586d79f17a1119df715245a161fae5ae4d01737bbfa2443b",
+        "sourceSHA256": "f56160ab375c5be52397af4c52a8ee27156e407de3cefd45548d230affcf8b2c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Scene 原位采样与 Web 随屏帧率在暂停和恢复时的实际作用。",
-        "limitations": "Scene 设备及准备边界沿运行合同；Web 实证采用隔离宿主的同布局刷新率输入。"
+        "scope": "同步普通正交根图的纹理旋转资格和实际读数。",
+        "limitations": "适用独立普通色。精确用途及祖先变化沿原准备。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "33269db05a0e230f606df58078011a3cb8c6a83d7c62869498e347ad328848fb",
+        "sourceSHA256": "3796547b6812bf9f4a1df2920e0067673078bc50c9ec35f4a6b3f164b00cf73f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步准备档、帧级样本选择及每屏实际回执的职责。",
-        "limitations": "实际运行证据限 M4 单屏，不外推显存。"
+        "scope": "同步普通正交根图的纹理旋转资格和实际读数。",
+        "limitations": "适用独立普通色。精确用途及祖先变化沿原准备。"
       }
     },
     {
