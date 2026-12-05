@@ -109,6 +109,7 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
     var intentAccountSteamID: String? = nil
     /// Display-cache provenance; fresh builders and targeted replay leave this nil.
     var isStartupSnapshot: Bool? = nil
+    var publishedRevision: String? = nil
 
     var videoURL: URL? {
         if let exportedVideoURL,

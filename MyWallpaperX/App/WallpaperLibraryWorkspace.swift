@@ -20,6 +20,7 @@ import Foundation
     /// A UI invalidation from the existing transaction owner, independent of
     /// recent-history persistence succeeding or changing the visible page.
     let playbackChanges = PassthroughSubject<Void, Never>()
+    var onCommittedArtwork: ((WallpaperContentItem?) -> Void)?
 
     private(set) lazy var restoration = WallpaperLibraryPlaybackRestoration(manager: manager, defaults: defaults,
         snapshotProvider: { [weak self] source, query in try self?.restorationSnapshot(source: source, query: query) },
@@ -170,7 +171,11 @@ import Foundation
             self.collections?.recordSuccessfulUse(commit.reference,
                 locator: (try? self.content(for: commit.reference))?.locator, sequence: commit.ticket.epoch)
         }
-        manager.libraryPlaybackStopped = { [weak self] in self?.restoration.onStopped(); self?.playbackChanges.send() }
+        manager.libraryPlaybackStopped = { [weak self] in
+            self?.restoration.onStopped()
+            self?.onCommittedArtwork?(nil)
+            self?.playbackChanges.send()
+        }
         manager.libraryPlaybackFailed = { [weak self] in self?.restoration.onFailed($0); self?.playbackChanges.send() }
         manager.libraryPlaybackResetRequested = { [weak self] in self?.restoration.reset() }
         manager.libraryBackingPublished = { [weak self] publication in self?.acceptBacking(publication) }
@@ -398,6 +403,10 @@ import Foundation
             do {
                 let current = try WallpaperLibraryQuery.resolve(original.entries.map(\.reference),
                     catalog: catalog.catalog, relationships: relationships)
+                if let onCommittedArtwork, captured.ticket == manager.playbackSwitch.committed?.ticket {
+                    let index = original.entries.firstIndex { $0.reference == captured.reference }
+                    onCommittedArtwork(index.map { current[$0] } ?? (try? content(for: captured.reference)))
+                }
                 let updated = try makeSnapshot(source: original.source, items: current, query: original.sourceQuery,
                     preserving: original, preferredReference: captured.reference)
                 manager.updateLibraryPlaybackSource(updated, reason: .availability, targetTicket: captured.ticket)

@@ -258,6 +258,26 @@ import QuartzCore
             && roots.map { $0.isAccessibilityElement() } == accessibility)
         check("allTransitionsPreserveOpacityAndSystemAccent", roots.allSatisfy { $0.alphaValue == 1 && $0.layer?.opacity == 1 }
             && button.contentTintColor == buttonTint && NSColor.controlAccentColor == accent)
+        let settingsWindow = NSWindow(contentRect: window.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        settingsWindow.isReleasedWhenClosed = false
+        let settingsRoot = NSView(frame: root.bounds)
+        settingsRoot.appearance = NSAppearance(named: .aqua)
+        let settingsSidebar = NSView(frame: systemBase.frame), settingsMain = NSView(frame: main.frame)
+        settingsRoot.addSubview(settingsSidebar); settingsRoot.addSubview(settingsMain)
+        settingsWindow.contentView = settingsRoot
+        owner.installSettings(sidebar: settingsSidebar, main: settingsMain)
+        settingsWindow.orderFront(nil)
+        let settingsSurfaces = (settingsSidebar.subviews + settingsMain.subviews).compactMap { $0 as? AppKitListTintSurface }
+        let beforeClose = pendingSamples.count
+        window.orderOut(nil); pump(0.03)
+        check("settings-keeps-the-shared-tint-without-resampling-when-main-closes",
+            settingsSurfaces.count == 2 && beforeClose == 0 && pendingSamples.isEmpty
+            && settingsSurfaces.allSatisfy { $0.hitTest(.zero) == nil && close(model($0), model(main)) && model($0)[2] > 0.98 })
+        owner.bind(nil)
+        check("stopping-the-shared-source-clears-the-settings-background", settingsSurfaces.allSatisfy { model($0)[3] == 0 })
+        settingsWindow.orderOut(nil)
+        check("no-window-visible-releases-the-tint-demand", !owner.isActive)
+        settingsWindow.close()
         main.layer?.removeAnimation(forKey: "unrelated-test-animation")
         owner.bind(nil); window.contentView = nil; window.close()
         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: ["checks": checks,

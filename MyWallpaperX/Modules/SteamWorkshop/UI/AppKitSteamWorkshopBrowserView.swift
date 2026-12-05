@@ -12,6 +12,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         didSet { if currentState == .grid { gridView.preferredColumns = preferredColumns } }
     }
     var clipWidth: CGFloat { currentState == .grid && gridView.window != nil ? gridView.clipWidth : 0 }
+    func scrollToTop() { if currentState == .grid { gridView.scrollToTop() } }
     var selectedItem: SteamWorkshopBrowserItem? { gridView.selectedItem }
     var orderedSelection: [WallpaperReference] { gridView.orderedSelection }
     var selectedPrimaryCommand: (title: String, action: () -> Void)? { gridView.selectedPrimaryAction }

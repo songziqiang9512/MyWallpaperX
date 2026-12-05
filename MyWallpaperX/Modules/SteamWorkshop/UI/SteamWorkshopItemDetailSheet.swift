@@ -9,6 +9,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     }
 
     let service: SteamWorkshopService
+    var makeAuthorReturnDestination: (() -> SteamWorkshopAuthorReturnDestination?)?
     private var libraryActions: WallpaperInspectorActions?
     private let initialItem: SteamWorkshopBrowserItem
     var currentItem: SteamWorkshopBrowserItem
@@ -669,7 +670,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
 
     @objc private func openAuthorWorkshop() {
         if service.selectedDownloadInspectorItem?.id == currentItem.id {
-            service.openAuthorWorkshopFromLocalDownloadMetadata(for: currentItem)
+            service.openAuthorWorkshopFromLocalDownloadMetadata(for: currentItem, returningTo: makeAuthorReturnDestination?())
             return
         }
         service.openAuthorWorksPage(for: currentItem)

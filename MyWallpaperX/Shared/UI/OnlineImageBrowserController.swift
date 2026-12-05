@@ -58,6 +58,7 @@ import Combine
         return cell
     }
     var clipWidth: CGFloat { grid.isViewLoaded ? grid.scrollView.contentView.bounds.width : 0 }
+    func scrollToTop() { if grid.isViewLoaded { grid.scrollToTop() } }
     var selectedContent: WallpaperContentItem? {
         let state = currentSelection()
         guard !state.isSelecting, state.references.count == 1, let reference = state.references.first else { return nil }
@@ -172,7 +173,6 @@ import Combine
         if value { session.enter(); render(); return }
         session.leave()
         cancelPrefetch()
-        listThumbnailTintSource.update(id: nil)
     }
 
     func refreshOrganization() { render() }
@@ -318,7 +318,7 @@ import Combine
     }
 
     private func updateTint() {
-        guard shown, let first = session.state.items.first, let url = first.thumbnailURL ?? first.previewURL else {
+        guard let first = session.state.items.first, let url = first.thumbnailURL ?? first.previewURL else {
             listThumbnailTintSource.update(id: nil); return
         }
         let request = library.thumbnailRequest(url: url, source: first.source)

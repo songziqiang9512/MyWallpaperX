@@ -59,7 +59,7 @@ import AppKit
     private var permitsDragging = false
     private var applying = false
     private var isAnimatingChanges = false
-    private var queuedUpdate: (page: WallpaperLibraryPage, sessionID: UUID, apply: () -> Void)?
+    private var queuedUpdate: (page: WallpaperLibraryPage, sessionID: UUID, animatesStructure: Bool, apply: () -> Void)?
     private var inputLeaseIsCurrent: Bool {
         queuedUpdate.map { $0.page == page && $0.sessionID == selection.sessionID } ?? true
     }
@@ -210,7 +210,7 @@ import AppKit
     func update(page: WallpaperLibraryPage, items: [WallpaperContentItem], selection: WallpaperLibrarySelectionState,
                 preferredColumns: Int, permitsDragging: Bool, scrollAnchor: WallpaperReference?,
                 scrollOffset: Double? = nil, scrollAtTop: Bool? = nil, resetScroll: Bool = false,
-                header: Header? = nil, footerText: String? = nil) {
+                header: Header? = nil, footerText: String? = nil, animatesStructure: Bool = true) {
         loadViewIfNeeded()
         let orderChanged = self.items.count != items.count
             || !self.items.elementsEqual(items, by: { $0.reference == $1.reference })
@@ -249,12 +249,13 @@ import AppKit
                 guard let reference = cell.representedObject as? WallpaperReference, let value = values[reference] else { return false }
                 return needsCellReplacement?(cell, value) == true
             }
+            let animateQueued = animatesStructure && (queuedUpdate?.page != page || queuedUpdate?.animatesStructure != false)
             queuedUpdate = nil
             if self.page != page || resetScroll || orderChanged || zoomChanged || headerChanged || footerChanged || replacesCell {
-                queuedUpdate = (page, selection.sessionID, { [weak self] in
+                queuedUpdate = (page, selection.sessionID, animateQueued, { [weak self] in
                     self?.update(page: page, items: items, selection: selection, preferredColumns: preferredColumns,
                         permitsDragging: permitsDragging, scrollAnchor: scrollAnchor, scrollOffset: scrollOffset,
-                        scrollAtTop: scrollAtTop, resetScroll: resetScroll, header: header, footerText: footerText)
+                        scrollAtTop: scrollAtTop, resetScroll: resetScroll, header: header, footerText: footerText, animatesStructure: animateQueued)
                 })
                 if self.page == page, !resetScroll {
                     // Keep native counts fixed until the batch completes, but
@@ -300,7 +301,7 @@ import AppKit
                 }
             }
         }
-        let animateStructure = orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
+        let animateStructure = animatesStructure && orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
             && !changedProvider && !self.items.isEmpty && viewportIsVisible
         let difference = animateStructure ? items.map(\.reference).difference(from: self.items.map(\.reference)).inferringMoves() : nil
         footerLabel.stringValue = footerText ?? ""
@@ -641,9 +642,8 @@ import AppKit
     }
 
     func scrollToTop(animated: Bool = true) {
-        loadViewIfNeeded()
-        scrollView.scrollGrid(to: NSPoint(x: 0, y: scrollView.gridDocumentTopY),
-                              animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) { [weak self] in
+        pendingScroll = nil
+        scrollView.scrollGridToTop(animated: animated) { [weak self] in
             self?.reportScrollAnchor(); self?.scheduleViewport()
         }
     }

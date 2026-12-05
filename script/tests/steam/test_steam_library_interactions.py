@@ -127,7 +127,9 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
 ''' + method(pages, 'nonisolated enum WallpaperLibraryPage:') + r'''
 @MainActor final class WallpaperLibraryWindowComposition {
     let workspace = Workspace()
-    let grid = Grid()
+    let grid = Grid(), directory = Grid(), steamBrowserContent = Grid(), pixabayBrowserContent = Grid()
+    let onlineImages = OnlineGrid()
+    struct OnlineGrid { func browser(for page: WallpaperLibraryPage) -> Grid? { nil } }
     var steam: SteamWorkshopService { .shared }
     var selected: WallpaperLibraryPage { workspace.presentation.page }
     var onNavigationContextChanged: (() -> Void)?
@@ -136,7 +138,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         directoryReturnContext = DirectoryReturnContext(playlistID: UUID(), resetEpoch: UUID())
     }
     var hasDirectoryReturnContext: Bool { directoryReturnContext != nil }
-''' + method(shell, '    func navigate(') + '\n' + method(shell, '    private func navigatePage(') + '\n' + method(shell, '    private func handleNavigation(') + r'''
+''' + method(shell, '    func navigate(') + '\n' + method(shell, '    private func navigatePage(') + r'''
 }
 @main struct Harness {
     @MainActor static func main() throws {
@@ -201,7 +203,11 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         shell.onNavigationContextChanged = { contextChanges += 1 }
         let observer = NotificationCenter.default.addObserver(forName: .appKitSelectItemRequested,
             object: nil, queue: nil) { note in
-                MainActor.assumeIsolated { shell.handleNavigation(note) }
+                MainActor.assumeIsolated {
+                    if let page = WallpaperLibraryPage(navigationSelectionKey: note.userInfo?["selectedItem"] as? String) {
+                        shell.navigate(to: page)
+                    }
+                }
             }
         service.requestSteamWorkshopBrowserSelection()
         precondition(shell.selected == .workshop && service.isBrowsingAuthorWorkshop)
@@ -219,8 +225,11 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
         shell.navigate(to: .workshop)
         precondition(service.browserEntryChecks == 0 && service.browserSectionEntries == 0,
             "same-row reselection must preserve the existing source context")
-        precondition(shell.grid.scrollToTopCalls == 0,
-            "remote browser navigation must not scroll the unrelated local grid")
+        precondition(shell.grid.scrollToTopCalls == 0 && shell.steamBrowserContent.scrollToTopCalls == 0,
+            "provider notifications must preserve the remote scroll receipt")
+        shell.navigate(to: .workshop, reselectedFromSidebar: true)
+        precondition(shell.steamBrowserContent.scrollToTopCalls == 1,
+            "an explicit sidebar reselection returns to the top of the mounted Workshop grid")
         service.returnToDiscoveryBrowse(selectOrigin: false)
         service.enterBrowseSection(.discovery)
         shell.navigate(to: .workshop)
@@ -249,10 +258,11 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
             && !shell.hasDirectoryReturnContext,
             "the real local-page branch scrolls the existing grid without switching page or retaining directory context")
         shell.navigate(to: .playlists)
+        let switchesBeforeDirectoryReselect = shell.workspace.presentation.switchTargets.count
         shell.navigate(to: .playlists)
-        precondition(shell.selected == .playlists && shell.grid.scrollToTopCalls == 1
-            && Array(shell.workspace.presentation.switchTargets.suffix(2)) == [.playlists, .playlists],
-            "the playlists directory keeps its original presentation route rather than scrolling the wallpaper grid")
+        precondition(shell.selected == .playlists && shell.grid.scrollToTopCalls == 1 && shell.directory.scrollToTopCalls == 1
+            && shell.workspace.presentation.switchTargets.count == switchesBeforeDirectoryReselect,
+            "directory reselection scrolls the current directory without reentering it")
 
         let content = root.appendingPathComponent("Scene/123456")
         try FileManager.default.createDirectory(at: content, withIntermediateDirectories: true)

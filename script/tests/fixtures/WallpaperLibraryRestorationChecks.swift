@@ -32,6 +32,7 @@
         edited.append(page)
         presentation.update(catalog: catalog.catalog, relationships: relationships)
     }
+    func didRestoreOrganization() { didEditMembers(of: presentation.page) }
     func content(for reference: WallpaperReference) throws -> WallpaperContentItem {
         try WallpaperLibraryQuery.resolve([reference], catalog: catalog.catalog, relationships: relationships)[0]
     }

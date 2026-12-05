@@ -264,6 +264,11 @@ final class AppKitPlaylistDirectoryController: NSViewController, NSCollectionVie
 
     func invalidateScrollReceipt() { acceptsScrollReceipts = false }
 
+    func scrollToTop() {
+        pendingAnchor = nil
+        scrollView.scrollGridToTop { [weak self] in self?.reportScrollAnchor() }
+    }
+
     override func viewWillDisappear() {
         reportScrollAnchor()
         super.viewWillDisappear()
@@ -595,7 +600,7 @@ private final class PlaylistDirectoryItem: NSCollectionViewItem, WallpaperGridHo
             artwork.imageScaling = .scaleNone
             artwork.symbolConfiguration = .init(pointSize: 44, weight: .regular)
         }
-        updatePlaylistDirectoryCoverColors(artwork)
+        artwork.showsCreateSurface = isCreate
         updateSelectionAppearance()
     }
 
@@ -647,22 +652,23 @@ private final class PlaylistDirectoryCardView: NSView {
     }
 }
 
-/// Resolve each existing layer after its own effective appearance changes;
-/// a parent's callback can still observe the children's previous appearance.
-private func updatePlaylistDirectoryCoverColors(_ view: NSView) {
-    view.effectiveAppearance.performAsCurrentDrawingAppearance {
-        view.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
-        view.layer?.borderColor = NSColor.separatorColor.cgColor
-    }
-}
-
 private final class PlaylistDirectoryArtworkView: NSImageView {
-    // A cover's square geometry belongs to the grid. Symbol baseline/alignment
-    // insets must not expand its actual frame beyond that square.
+    var showsCreateSurface = false { didSet { updateSurface() } }
+
+    // Symbol alignment insets do not belong to the grid's square cover.
     override var alignmentRectInsets: NSEdgeInsets { .init() }
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updatePlaylistDirectoryCoverColors(self)
+        updateSurface()
+    }
+
+    private func updateSurface() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = (showsCreateSurface ? NSColor.labelColor.withAlphaComponent(0.055)
+                : NSColor.controlBackgroundColor).cgColor
+            layer?.borderColor = NSColor.separatorColor.cgColor
+            layer?.borderWidth = showsCreateSurface ? 1 / (window?.backingScaleFactor ?? 2) : 0
+        }
     }
 }
 

@@ -374,7 +374,7 @@ import Combine
         }
         let saver = ScreenSaverIntegration.shared.configuration?.content
         let retainedSaver = fixed.contains { $0.reference.storageKey == saver?.sourceIdentity }
-        let message = scope + String(localized: "Checking this deletes the source file. This cannot be undone.")
+        let message = scope + "\n\n" + String(localized: "Checking this deletes the source file and removes it from all lists. This cannot be undone.")
             + (retainedSaver ? String(localized: "\nThe saved screen saver copy is kept; you can remove it in Lock Screen & Screen Saver.") : "")
         let alert = makeAppAlert(title: String(localized: "\(title) — \(fixed.count) items?"), message: message, style: .warning, buttons: [String(localized: "Remove"), String(localized: "Cancel")])
         alert.showsSuppressionButton = true
@@ -406,31 +406,40 @@ import Combine
             // current source truth even when its old selection receipt is revoked.
             if deleteSourceFiles { self.workspace.catalog.refreshAvailability() }
             guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-            let succeeded = physical.map { Set($0.items.filter(\.succeeded).map(\.reference)) } ?? Set(items.map(\.reference))
+            let succeeded = physical.map { Set($0.items.filter { $0.succeeded || $0.sourceFileDeleted }.map(\.reference)) }
+                ?? Set(items.map(\.reference))
             let accepted = items.filter { succeeded.contains($0.reference) }
             var commands: [UserCollectionsCommand] = []
             var undoName: String?
-            switch page {
-            case .playlist(let id):
-                commands = [.removeMembers(id, accepted.map(\.reference), Date())]; undoName = String(localized: "Remove from Playlist")
-            case .favorites:
-                commands = accepted.map { .setFavorite($0.organizationItem, false, Date()) }; undoName = String(localized: "Unfavorite")
-            case .recent: break
-            case .videos, .images, .downloads: break
-            default: self.workspace.presentation.completeRemoval(receipt, succeeded: []); return
+            if deleteSourceFiles {
+                commands = [.removeDeletedSources(accepted.map(\.reference), Date())]
+            } else {
+                switch page {
+                case .playlist(let id):
+                    commands = [.removeMembers(id, accepted.map(\.reference), Date())]
+                    undoName = String(localized: "Remove from Playlist")
+                case .favorites:
+                    commands = accepted.map { .setFavorite($0.organizationItem, false, Date()) }
+                    undoName = String(localized: "Unfavorite")
+                case .recent, .videos, .images, .downloads: break
+                default: self.workspace.presentation.completeRemoval(receipt, succeeded: []); return
+                }
+                if page == .videos || page == .images {
+                    commands.append(.setLibraryExcluded(accepted.map(\.reference), true))
+                }
+                commands.append(.removeRecent(accepted.map(\.reference)))
             }
-            if page != .downloads && (deleteSourceFiles || page == .videos || page == .images) {
-                commands.append(.setLibraryExcluded(accepted.map(\.reference), true))
-            }
-            commands.append(.removeRecent(accepted.map(\.reference)))
             do {
                 if !accepted.isEmpty {
                     try await collections.perform(commands, undoName: deleteSourceFiles ? nil : undoName, expectedEpoch: epoch)
                 }
                 guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
-                if page == .downloads { self.workspace.catalog.hideDownloads(Set(accepted.map(\.reference))) }
+                let hiddenDownloads = page == .downloads ? succeeded
+                    : Set(physical?.items.filter { $0.sourceFileDeleted && !$0.succeeded }.map(\.reference) ?? [])
+                if !hiddenDownloads.isEmpty { self.workspace.catalog.hideDownloads(hiddenDownloads) }
                 self.workspace.presentation.completeRemoval(receipt, succeeded: succeeded)
-                self.workspace.didEditMembers(of: page)
+                if deleteSourceFiles { self.workspace.didRestoreOrganization() }
+                else { self.workspace.didEditMembers(of: page) }
             } catch {
                 guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
                 self.workspace.presentation.completeRemoval(receipt, succeeded: [])
@@ -443,7 +452,7 @@ import Combine
                     $0.sourceURL.lastPathComponent + "：" + ($0.failureMessage ?? String(localized: "Source file not deleted"))
                 }
                 if !failures.isEmpty {
-                    presentAppAlert(makeAppAlert(title: String(localized: "Some source files were not deleted"), message: failures.joined(separator: "\n")), in: self.hostWindow())
+                    presentAppAlert(makeAppAlert(title: String(localized: "Some deletion operations did not complete"), message: failures.joined(separator: "\n")), in: self.hostWindow())
                 }
             }
         }
@@ -470,7 +479,10 @@ import Combine
             guard let current = try? resolver?.resolve(item.reference), current.reference == item.reference,
                   current.providerReference == item.providerReference,
                   current.locator.path.map({ Data($0.utf8) }) == item.locator.path.map({ Data($0.utf8) }),
-                  current.publishedAvailability == .available, item.locator.path?.isEmpty == false else {
+                  item.locator.path?.isEmpty == false,
+                  current.publishedAvailability == .available || (current.reference.provider == .steamWorkshop
+                      && current.publishedAvailability.isPublishedLocally && current.capabilities.contains(.delete)),
+                  current.reference.provider != .steamWorkshop || current.metadata.resourceRevision == item.metadata.resourceRevision else {
                 results.append(.init(reference: item.reference, sourceURL: url, succeeded: false, sourceFileDeleted: false,
                     failureMessage: String(localized: "The source file is unavailable or the entry changed; nothing was deleted.")))
                 continue
@@ -510,8 +522,11 @@ import Combine
                         failureMessage: result?.failureMessage ?? (result == nil ? String(localized: "The source entry no longer exists") : nil)))
                 }
             case .steamWorkshop:
+                let sources = group.map {
+                    (id: $0.reference.sourceID, path: $0.locator.path!, revision: $0.metadata.resourceRevision)
+                }
                 let removed: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
-                    steam.deleteSourceFiles(itemIDs: group.map(\.reference.sourceID)) { continuation.resume(returning: $0) }
+                    steam.deleteSourceFiles(sources: sources) { continuation.resume(returning: $0) }
                 }
                 let byReference = Dictionary(removed.items.map { ($0.reference, $0) }, uniquingKeysWith: { first, _ in first })
                 for item in group {
@@ -546,7 +561,7 @@ import Combine
                         results.append(.init(reference: item.reference, sourceURL: url, succeeded: true, sourceFileDeleted: true, failureMessage: nil))
                     } catch {
                         results.append(.init(reference: item.reference, sourceURL: url, succeeded: false,
-                            sourceFileDeleted: !FileManager.default.fileExists(atPath: url.path), failureMessage: error.localizedDescription))
+                            sourceFileDeleted: error is OnlineImageLibrary.SourceRemovalCommitFailure, failureMessage: error.localizedDescription))
                     }
                 }
             }

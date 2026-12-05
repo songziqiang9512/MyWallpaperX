@@ -89,6 +89,7 @@ final class AppKitSettingsContainerView: NSView {
     let webFrameRatePopup = NSPopUpButton()
     let webFPSControl = AnimationFrameRateSlider()
     let webFPSField = NSTextField(string: "")
+    let webFPSStepper = NSStepper()
     var webFPSRow: NSView?
     let reapplySceneQualityButton = NSButton(title: String(localized: "Reapply Current Scene"), target: nil, action: nil)
     var reapplySceneQualityRow: NSView?
@@ -955,11 +956,12 @@ final class AppKitSettingsContainerView: NSView {
 
 extension AppKitSettingsContainerView: NSTextFieldDelegate {
     func controlTextDidChange(_ notification: Notification) {
-        guard notification.object as? NSTextField === sceneFPSField,
-              let editor = sceneFPSField.currentEditor() else { return }
+        guard let field = notification.object as? NSTextField,
+              field === sceneFPSField || field === webFPSField, let editor = field.currentEditor() else { return }
         let draft = Int(editor.string.trimmingCharacters(in: .whitespacesAndNewlines))
             .flatMap(AnimationFrameRate.init(rawValue:))
-        sceneFPSStepper.integerValue = draft?.rawValue ?? sceneFPSControl.integerValue
+        if field === sceneFPSField { sceneFPSStepper.integerValue = draft?.rawValue ?? sceneFPSControl.integerValue }
+        else { webFPSStepper.integerValue = draft?.rawValue ?? webFPSControl.integerValue }
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {

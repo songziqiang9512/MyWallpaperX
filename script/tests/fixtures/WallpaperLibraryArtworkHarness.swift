@@ -152,6 +152,9 @@ final class ArtworkRequests {
         checks["unavailable-first-stays-placeholder-with-healthy-later-catalog-items"] = requests.requests.count == stableCount + 1 && rendered[firstID]?.image == nil
         provider.setDemand(sourceToken: sidebar, playlistIDs: [])
         provider.updateCurrentDirectory(firstPlaylistID: secondID)
+        checks["hidden-directory-keeps-identity-without-starting-a-cover-request"] = rendered.isEmpty
+            && provider.currentListTintSource.request?.identity.itemID == "playlist-cover:" + secondID.uuidString
+        provider.setDirectoryTintDemanded(true)
         checks["directory-tint-demands-only-first-real-list-without-visible-card"] = requests.requests.last?.content.reference.sourceID == "7"
         let tintCount = requests.requests.count, requestRevision = provider.currentListTintSource.request?.revision
         var tintImage: NSImage?
@@ -176,6 +179,7 @@ final class ArtworkRequests {
         var modeRendered: [UUID: WallpaperPlaylistArtwork] = [:]
         modeProvider.onCoversChanged = { modeRendered = $0 }
         modeProvider.update(entries: [second]) { refs in refs.compactMap { catalog[$0] } }
+        modeProvider.setDirectoryTintDemanded(true)
         modeProvider.updateCurrentDirectory(firstPlaylistID: secondID)
         let modeOnlyRequest = modeRequests.requests[0]
         modeProvider.updateCurrentDirectory(firstPlaylistID: nil)

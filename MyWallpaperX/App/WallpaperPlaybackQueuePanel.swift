@@ -4,7 +4,7 @@ import AppKit
 @MainActor final class WallpaperPlaybackQueuePanel: NSView, NSTableViewDelegate {
     private static let preferredWidth: CGFloat = 270
     // Full playback controls and the dock's 18 pt margins fit in the remaining area.
-    private static let minimumPlaybackArea: CGFloat = 416
+    private static let minimumPlaybackArea: CGFloat = 436
     private static let rowHeight: CGFloat = 46
     private enum RowID: Hashable {
         case history(WallpaperReference), upcoming(WallpaperReference), message
@@ -62,7 +62,6 @@ import AppKit
     private let workspace: WallpaperLibraryWorkspace
     private let loadArtwork: WallpaperLibraryArtworkProvider.Loader
     private let backdrop = NSVisualEffectView()
-    private let glass = NSGlassEffectView()
     let header = NSView()
     private let sectionTitle = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(labelWithString: "")
@@ -92,16 +91,6 @@ import AppKit
         backdrop.frame = bounds
         backdrop.autoresizingMask = [.width, .height]
         addSubview(backdrop)
-
-        let surface = NSView()
-        surface.wantsLayer = true
-        glass.style = .clear
-        glass.cornerRadius = 0
-        glass.contentView = surface
-        glass.frame = bounds
-        glass.autoresizingMask = [.width, .height]
-        addSubview(glass)
-        updateSurfaceColor()
 
         let heading = NSTextField(labelWithString: String(localized: "Playback Queue"))
         heading.font = .systemFont(ofSize: 16, weight: .bold)
@@ -165,8 +154,8 @@ import AppKit
         let edge = NSBox()
         edge.boxType = .separator
         edge.translatesAutoresizingMaskIntoConstraints = false
-        surface.addSubview(body)
-        surface.addSubview(edge)
+        addSubview(body)
+        addSubview(edge)
         NSLayoutConstraint.activate([
             close.widthAnchor.constraint(equalToConstant: 36), close.heightAnchor.constraint(equalTo: close.widthAnchor),
             close.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -8),
@@ -184,18 +173,6 @@ import AppKit
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        updateSurfaceColor()
-    }
-
-    private func updateSurfaceColor() {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            let light = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-            glass.contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(light ? 0.50 : 0.36).cgColor
-        }
-    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
@@ -234,7 +211,7 @@ import AppKit
             settleTransition()
             return
         }
-        let duration = max(0.06, 0.26 * Double(abs(target - reveal)))
+        let duration = max(0.06, 0.4 * Double(abs(target - reveal)))
         slide = (reveal, CACurrentMediaTime(), duration)
         if slideClock == nil {
             let clock = displayLink(target: self, selector: #selector(advanceSlide(_:)))

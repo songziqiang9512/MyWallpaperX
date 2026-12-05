@@ -71,6 +71,7 @@ extension SteamWorkshopService {
         downloadProgressStore.removeAll()
 
         browseContext = .discovery
+        authorWorkshopReturnDestination = nil
         discoveryBrowseSnapshot = nil
         savedDiscoveryQueryBeforeAuthorBrowse = nil
         isUpdatingBrowserQueryProgrammatically = true

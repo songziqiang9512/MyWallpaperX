@@ -15,6 +15,9 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.ui.test_wallpaper_library_query import instrument_catalog_preparations
 
+from script.tests.support.native_app_harness import prepare_native_app
+from script.tests.ui.test_main_menu_commands import CATALOG, compile_menu_catalog
+
 ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -103,7 +106,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         self.assertEqual(fixture.count('// ACTUAL_STEAM_NAVIGATION_BINDING'), 1)
         fixture = fixture.replace('// ACTUAL_STEAM_NAVIGATION_BINDING', composition[start:end])
         projection_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift'
-        fixture += '\n' + projection_fixture.read_text()
+        fixture += '\n' + projection_fixture.read_text().replace('RenderSignature', 'WallpaperLibraryRenderSignature')
         inspector_start = composition.index('    lazy var inspector = WallpaperLibraryInspectorCoordinator(')
         inspector_end = composition.index('    private lazy var adapter:', inspector_start)
         inspector = composition[inspector_start:inspector_end]
@@ -120,7 +123,9 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         capture = declaration(fixture, '    func capturePlaybackSnapshot(for ref:')
         fixture = fixture.replace(capture, capture.replace('{', '{inspectorCaptureEntries += 1;return ', 1), 1)
         fixture = fixture.replace('// ACTUAL_CARD_STATE_PREPARATION', declaration(composition, '    private func prepareCardState('))
-        fixture = fixture.replace('// ACTUAL_RENDER_SIGNATURE', declaration(composition, '    private struct RenderSignature:'))
+        signature_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryRenderSignature.swift'
+        signature = declaration(signature_path.read_text(), 'struct WallpaperLibraryRenderSignature:')
+        fixture = fixture.replace('// ACTUAL_RENDER_SIGNATURE', signature)
         fixture = fixture.replace('// ACTUAL_FILE_DROP_BINDING', declaration(composition, '    private func configureFileDrop('))
         grid_path = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
         grid_fixture_path = ROOT / 'script/tests/fixtures/WallpaperLibraryGridHarness.swift'
@@ -137,9 +142,9 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '    private func bindSelectedBrowserAction(', '    func selectedBrowserOrganizationActions(')))
         fixture = fixture.replace('// ACTUAL_STEAM_ORGANIZATION', declaration(steam_path.read_text(), '    struct OrganizationPresentation'))
         inputs = paths + [ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift',
-                          ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, steam_path,
+                          ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, signature_path, steam_path,
                           grid_path, grid_fixture_path, restoration_fixture, image_removal_fixture, projection_fixture,
-                          organization_path, completion_fixture, recent_sidebar_fixture, catalog_path, workspace_path, Path(__file__),
+                          organization_path, completion_fixture, recent_sidebar_fixture, catalog_path, workspace_path, CATALOG, Path(__file__),
                           ROOT / 'script/tests/ui/test_wallpaper_library_query.py']
         identities = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
         with tempfile.TemporaryDirectory(prefix='mwx-command-transactions-', dir='/private/tmp') as directory:
@@ -159,12 +164,16 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
                         '            WallpaperLibraryQuery.resolverInitializationCount += 1\n' + resolver_marker, 1)
                     copied.write_text(query)
             harness = work / 'Checks.swift'; harness.write_text(fixture)
-            binary = work / 'checks'
+            binary = prepare_native_app(work, 'WallpaperLibraryCommandTransactions')
+            compile_menu_catalog(binary)
             built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *copies, str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            ran = subprocess.run([str(binary), str(work)], capture_output=True, text=True, timeout=35)
+            home = work / 'home'; home.mkdir()
+            ran = subprocess.run([str(binary), str(work), '-AppleLanguages', '(zh-Hans)'],
+                env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)),
+                capture_output=True, text=True, timeout=35)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             checks = json.loads(ran.stdout)
             self.assertGreaterEqual(len(checks), 10)

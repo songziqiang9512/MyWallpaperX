@@ -48,6 +48,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         shouldCascadeWindows = false
         window.delegate = self
         composition.onGridLayoutChanged = { [weak self] in self?.toolbar.refreshSourceLayout() }
+        toolbar.onFilterEdited = { [weak composition] in composition?.render() }
         composition.onNavigationContextChanged = { [weak self] in self?.toolbar.refresh() }
         composition.start { [weak self] width, header in self?.toolbar.setQueueTrailingInset(width, header: header) }
     }

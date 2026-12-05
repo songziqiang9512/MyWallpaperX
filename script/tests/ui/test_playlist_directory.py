@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
+from script.tests.ui.test_main_menu_commands import CATALOG, compile_menu_catalog
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.ui.test_ui_library_algorithms import declaration
 
@@ -56,7 +57,7 @@ class PlaylistDirectoryTests(unittest.TestCase):
             candidate = Path(override).expanduser()
             selected[directory] = (candidate if candidate.is_absolute() else ROOT / candidate).resolve()
         self.assertTrue(selected[directory].is_file(), str(selected[directory]))
-        observed = list(selected.values()) + [Path(__file__).resolve(),
+        observed = list(selected.values()) + [Path(__file__).resolve(), CATALOG,
             ROOT / "script/tests/ui/test_ui_library_algorithms.py",
             ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py", ROOT / "script/tests/support/native_app_harness.py"]
 
@@ -126,6 +127,7 @@ class PlaylistDirectoryTests(unittest.TestCase):
                         "compiled_copy_sha256": hashlib.sha256(source.encode()).hexdigest()})
                 sources.append(str(target))
             binary = prepare_native_app(work, "PlaylistDirectory")
+            compile_menu_catalog(binary)
             command = ["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors",
                 "-parse-as-library", *sources, "-module-cache-path", str(work / "modules"), "-o", str(binary)]
             record("compiled-inputs.json", {Path(path).name: hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -135,7 +137,7 @@ class PlaylistDirectoryTests(unittest.TestCase):
             record("compile.json", {"command": command, "returncode": build.returncode,
                 "stdout": build.stdout, "stderr": build.stderr})
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = run_native_app(binary, arguments, timeout=40)
+            run = run_native_app(binary, (*arguments, "-AppleLanguages", "(zh-Hans)"), timeout=40)
             runtime = {"launch_returncode": run.launch_returncode, "stdout": run.stdout, "stderr": run.stderr, "arguments": list(arguments)}
             record("runtime.json", runtime)
             self.assertEqual(run.launch_returncode, 0, run.stdout + run.stderr)

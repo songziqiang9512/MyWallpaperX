@@ -107,6 +107,18 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["unified-directory-fixture-produces-real-native-top-inset"] = unifiedScroll.contentInsets.top > 0
             && unifiedWindow.contentLayoutRect.maxY < unifiedWindow.contentView!.bounds.maxY
         checks["unified-directory-first-entry-keeps-create-card-eight-points-below-uncovered-window"] = firstCardHasNativeSafeSpacing()
+        if let createCard = unifiedCollection.item(at: IndexPath(item: 0, section: 0))?.view,
+           let createArtwork = descendants(createCard, of: NSImageView.self).last {
+            for appearanceName in [NSAppearance.Name.aqua, .darkAqua] {
+                createCard.appearance = NSAppearance(named: appearanceName)
+                settleUnified()
+                checks["new-card-has-a-light-separator-and-fill-\(appearanceName.rawValue)"] =
+                    (createArtwork.layer?.borderWidth ?? 0) > 0
+                    && (createArtwork.layer?.borderColor?.alpha ?? 0) > 0
+                    && abs((createArtwork.layer?.backgroundColor?.alpha ?? 0) - 0.055) < 0.001
+            }
+            createCard.appearance = nil
+        } else { checks["the-real-create-card-is-mounted-for-appearance-checks"] = false }
         FileHandle.standardError.write(Data("unified-directory-insets top=\(unifiedScroll.contentInsets.top) clipY=\(unifiedScroll.contentView.bounds.minY) cardTop=\(itemTopInWindow(0) ?? -1) layoutTop=\(unifiedWindow.contentLayoutRect.maxY)\n".utf8))
         unified.update(entries: unifiedEntries, covers: [:], preferredColumns: 3, permitsReordering: true)
         settleUnified()
@@ -542,6 +554,11 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         // Reorder the live presentation while a menu is open. Its target must
         // remain the UUID captured before that asynchronous change.
         controller.update(entries: [second, first], covers: [:], preferredColumns: 5, permitsReordering: true)
+        guard existingMenu.items.indices.contains(1) else {
+            checks["visible-playlist-can-produce-its-fixed-uuid-context-menu"] = false
+            print(String(decoding: try! JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), as: UTF8.self))
+            return
+        }
         let rename = existingMenu.items[1]
         NSApp.sendAction(rename.action!, to: rename.target, from: rename)
         checks["open-menu-never-retargets-after-reorder-or-same-name"] = actions.last == .rename(first.id)

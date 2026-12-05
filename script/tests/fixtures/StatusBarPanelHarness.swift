@@ -571,26 +571,24 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
             playback.layer?.sublayers?.contains { $0.animation(forKey: "stop-progress") != nil } == true
         }
         playback.mouseDown(with: mouse(.leftMouseDown))
+        precondition(progressVisible() && (playback.layer?.transform.m11 ?? 1) == 1)
         playback.mouseUp(with: mouse(.leftMouseUp, delay: 0.49))
-        precondition(actions.last == "playback" && stopped.isEmpty)
+        precondition(actions.last == "playback" && stopped.isEmpty && !progressVisible())
+        let firstTap = actions.count
+        playback.mouseDown(with: mouse(.leftMouseDown))
+        playback.mouseUp(with: mouse(.leftMouseUp, delay: 1.0))
+        precondition(actions.count == firstTap && !progressVisible() && stopped.isEmpty)
         let shortActions = actions.count
         playback.mouseDown(with: mouse(.leftMouseDown))
-        pumpUntil(progressVisible)
-        playback.mouseUp(with: mouse(.leftMouseUp))
-        precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
-        playback.mouseDown(with: mouse(.leftMouseDown))
-        pumpUntil(progressVisible)
         playback.mouseDragged(with: mouse(.leftMouseDragged, at: NSPoint(x: -80, y: -80)))
         playback.mouseUp(with: mouse(.leftMouseUp))
         precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
         playback.mouseDown(with: mouse(.leftMouseDown))
-        pumpUntil(progressVisible)
         playback.stopTarget = nextTicket
         playback.mouseUp(with: mouse(.leftMouseUp))
         precondition(!progressVisible() && actions.count == shortActions && stopped.isEmpty)
         playback.mouseDown(with: mouse(.leftMouseDown))
-        pumpUntil(progressVisible)
-        playback.mouseUp(with: mouse(.leftMouseUp, delay: 1.5))
+        playback.mouseUp(with: mouse(.leftMouseUp, delay: 2.01))
         playback.mouseUp(with: mouse(.leftMouseUp))
         precondition(actions.count == shortActions && stopped == [nextTicket])
         let stop = playback.accessibilityCustomActions()?.first

@@ -52,37 +52,10 @@ class StatusBarPanelSymbolButton: NSButton {
         super.viewDidChangeEffectiveAppearance()
         needsDisplay = true
     }
-
-    func animateScale(_ scale: CGFloat, release: Bool) {
-        guard let layer else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            layer.removeAnimation(forKey: "playback-press")
-            layer.transform = CATransform3DIdentity
-            return
-        }
-        let from = layer.presentation()?.transform ?? layer.transform
-        let to = CATransform3DMakeScale(scale, scale, 1)
-        let animation: CABasicAnimation
-        if release {
-            let spring = CASpringAnimation(keyPath: "transform")
-            spring.damping = 15
-            spring.stiffness = 240
-            animation = spring
-            animation.duration = 0.32
-        } else {
-            animation = CABasicAnimation(keyPath: "transform")
-            animation.duration = 0.11
-            animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        }
-        animation.fromValue = NSValue(caTransform3D: from)
-        animation.toValue = NSValue(caTransform3D: to)
-        layer.transform = to
-        layer.add(animation, forKey: "playback-press")
-    }
 }
 
 final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
-    private static let previewDelay = 0.5
+    private static let tapLimit = 0.5
     private static let stopDelay = 2.0
     private let progress = CAShapeLayer()
     private var restingSymbol = "pause.fill"
@@ -120,15 +93,9 @@ final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
     override func mouseDown(with event: NSEvent) {
         guard isEnabled, let id = stopTarget else { super.mouseDown(with: event); return }
         pressedAt = event.timestamp
-        animateScale(0.94, release: false)
-        let start = ContinuousClock.now
-        let deadline = start.advanced(by: .seconds(Self.stopDelay))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(Self.stopDelay))
+        showProgress()
         hold = Task { [weak self] in
-            try? await Task.sleep(until: start.advanced(by: .seconds(Self.previewDelay)), clock: .continuous)
-            guard !Task.isCancelled else { return }
-            let remaining = ContinuousClock.now.duration(to: deadline).components
-            let secondsLeft = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
-            if secondsLeft > 0 { self?.showProgress(secondsLeft: secondsLeft) }
             try? await Task.sleep(until: deadline, clock: .continuous)
             // A release already waiting in the AppKit queue still owns its event timestamp.
             guard !Task.isCancelled, NSEvent.pressedMouseButtons & 1 != 0, let self, let window,
@@ -149,14 +116,14 @@ final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
         let elapsed = event.timestamp - pressedAt
         finishPress()
         guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-        if elapsed < Self.previewDelay {
-            sendAction(action, to: target)
-        } else if elapsed >= Self.stopDelay, let id = stopTarget {
+        if elapsed >= Self.stopDelay, let id = stopTarget {
             _ = onStop?(id)
+        } else if elapsed < Self.tapLimit {
+            sendAction(action, to: target)
         }
     }
 
-    private func showProgress(secondsLeft: TimeInterval) {
+    private func showProgress() {
         image = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)
         let center = CGPoint(x: bounds.midX, y: bounds.midY)
         let path = CGMutablePath()
@@ -167,8 +134,8 @@ final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
         progress.strokeEnd = 1
         layer?.addSublayer(progress)
         let fill = CABasicAnimation(keyPath: "strokeEnd")
-        fill.fromValue = 1 - secondsLeft / (Self.stopDelay - Self.previewDelay)
-        fill.duration = secondsLeft
+        fill.fromValue = 0
+        fill.duration = Self.stopDelay
         fill.timingFunction = CAMediaTimingFunction(name: .linear)
         progress.add(fill, forKey: "stop-progress")
     }
@@ -183,7 +150,6 @@ final class StatusBarPlaybackButton: StatusBarPanelSymbolButton {
             progress.removeFromSuperlayer()
             updatePlaybackSymbol(restingSymbol)
         }
-        animateScale(1, release: true)
     }
 
 

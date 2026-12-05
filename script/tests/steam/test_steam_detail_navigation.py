@@ -184,6 +184,8 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                     '    func dismissItemDetail(', '    func cancelSelectedItemDetailRefresh(',
                     '    func refreshSelectedDownloadInspectorDetailIfNeeded(',
                     '    func persistRefreshedDownloadMetadata(',
+                    '    func openAuthorWorkshopFromLocalDownloadMetadata(', '    func resolveCachedDownloadAuthorMetadata(',
+                    '    nonisolated static func itemByMergingAuthorMetadata(',
                     '    private func refreshSelectedBrowserItemDetailIfNeeded(']],
                 *[method(nav, start) for start in ['    var canReturnFromBrowse:',
                     '    func showMySubscriptions(', '    func returnFromBrowseSubpage(',
@@ -200,6 +202,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
                 method((CORE/'SteamWorkshopService.swift').read_text(), '    private func observeSteamAccountIdentityForPersonalSources('),
                 method(recovery, '    func updateBrowserScrollMetrics('),
                 method(recovery, '    func consumePendingBrowserScrollRestoreOffset('),
+                method((CORE/'SteamWorkshopService+URLBuilders.swift').read_text(), '    nonisolated static func makeDetailURL('),
                 method(loading, '    var allowsAutomaticBrowserContinuation:'),
                 method(loading, '    func retryLoadingMoreBrowserItems('),
                 method((CORE/'SteamWorkshopService+LibraryRecords.swift').read_text(), '    nonisolated static func creatorID(')

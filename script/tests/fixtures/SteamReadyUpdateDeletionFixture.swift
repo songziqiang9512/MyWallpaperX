@@ -7,13 +7,16 @@ enum SteamReadyUpdateDeletionFixtureState {
     static var contentType = SteamWorkshopDownloadContentType.web
     static var videoURL: URL?
     static var videoURLs: [Data: URL] = [:]
+    static var projectFileURL: URL?
 }
 
 extension SteamWorkshopDownloadRecord {
     var contentType: SteamWorkshopDownloadContentType { SteamReadyUpdateDeletionFixtureState.contentType }
     var exportedVideoURL: URL? { SteamReadyUpdateDeletionFixtureState.videoURLs[Data(id.utf8)] ?? SteamReadyUpdateDeletionFixtureState.videoURL }
     var sourceVideoURL: URL? { exportedVideoURL }
+    var videoURL: URL? { exportedVideoURL }
     var folderURL: URL { SteamReadyUpdateDeletionFixtureState.legacyFolderURL }
+    var projectFileURL: URL? { SteamReadyUpdateDeletionFixtureState.projectFileURL }
 }
 
 extension SteamWorkshopService {
@@ -25,25 +28,30 @@ extension SteamWorkshopService {
 
     func runReadyUpdateDeletionFixture(mode: String, transport: Transport) async throws {
         let legacyVideo = mode.contains("legacy-video")
+        let projectVideo = mode.hasSuffix("project-video")
         let numericAlias = mode.hasSuffix("numeric-alias")
         let commitBearingAlias = mode.hasSuffix("commit-bearing-alias")
         let publishFailure = mode.hasSuffix("publish-failure")
         let localOnly = mode.hasSuffix("local-only")
-        let legacy = mode.hasSuffix("legacy") || legacyVideo || localOnly
+        let legacy = mode.hasSuffix("legacy") || legacyVideo || localOnly || projectVideo
         let versionName = "11111111-1111-4111-8111-111111111111"
         let content = legacyVideo
             ? steamDownloadLibraryRootURL.appendingPathComponent(
                 numericAlias ? "Video/2026.mp4" : "Video/renamed-wallpaper.mp4"
             )
-            : steamDownloadLibraryRootURL.appendingPathComponent("Web/123456", isDirectory: true)
+            : steamDownloadLibraryRootURL.appendingPathComponent(projectVideo ? "Scene/123456" : "Web/123456", isDirectory: true)
         SteamReadyUpdateDeletionFixtureState.legacyFolderURL = content
-        SteamReadyUpdateDeletionFixtureState.contentType = legacyVideo ? .video : .web
-        SteamReadyUpdateDeletionFixtureState.videoURL = legacyVideo ? content : nil
+        SteamReadyUpdateDeletionFixtureState.contentType = legacyVideo || projectVideo ? .video : .web
+        let videoInProject = content.appendingPathComponent("media.mp4")
+        let projectFile = content.appendingPathComponent("project.json")
+        SteamReadyUpdateDeletionFixtureState.videoURL = legacyVideo ? content : projectVideo ? videoInProject : nil
+        SteamReadyUpdateDeletionFixtureState.projectFileURL = projectVideo ? projectFile : nil
         try FileManager.default.createDirectory(
             at: legacyVideo ? content.deletingLastPathComponent() : content,
             withIntermediateDirectories: true
         )
-        try Data("old-ready".utf8).write(to: legacyVideo ? content : content.appendingPathComponent("index.html"))
+        try Data("old-ready".utf8).write(to: legacyVideo ? content : projectVideo ? videoInProject : content.appendingPathComponent("index.html"))
+        if projectVideo { try Data(#"{"type":"video","file":"media.mp4"}"#.utf8).write(to: projectFile) }
         let commit = SteamWorkshopLibraryCommit(
             version: 3,
             workshopId: "123456",
@@ -60,7 +68,7 @@ extension SteamWorkshopService {
         var snapshot = SteamWorkshopDownloadMetadataSnapshot(
             fetchedAt: commit.committedAt,
             item: SteamWorkshopBrowserItem(id: "123456", title: "old ready"),
-            sourceVideoRelativePath: nil,
+            sourceVideoRelativePath: projectVideo ? "media.mp4" : nil,
             previewRelativePath: nil,
             exportedVideoURL: legacyVideo ? content : nil,
             legacyFolderURL: legacyVideo ? nil : content
@@ -93,9 +101,12 @@ extension SteamWorkshopService {
             precondition(managed.isEmpty,
                 "a numeric legacy video alias must not become a managed item identity")
         }
-        let ready = SteamWorkshopDownloadRecord(
-            id: "123456", title: "old ready", sizeText: "1 KB", status: .ready
+        let currentRevision = legacy ? nil : snapshot.commit.flatMap(SteamWorkshopLibraryTransaction.storageIdentity(for:))
+        var ready = SteamWorkshopDownloadRecord(
+            id: "123456", title: "old ready", sizeText: "1 KB", status: .ready, publishedRevision: currentRevision
         )
+        let path = projectVideo ? videoInProject.path : content.path
+        let removalSources = [(id: ready.id, path: path, revision: currentRevision)]
         let detail = Self.detailCacheFileURL(id: ready.id)
         let otherDetail = Self.detailCacheFileURL(id: "654321")
         try Data("this detail".utf8).write(to: detail)
@@ -115,12 +126,70 @@ extension SteamWorkshopService {
             isRefreshingSelectedDownloadDetailItem = true
         }
         downloads = [ready]
+        if mode == "ready-update-delete-stale-revision" {
+            var prior = commit
+            prior.generation = "22222222-2222-4222-8222-222222222222"
+            let staleRevision = SteamWorkshopLibraryTransaction.storageIdentity(for: prior)
+            precondition(staleRevision != nil && staleRevision != currentRevision)
+            ready.publishedRevision = staleRevision
+            downloads = [ready]
+            let index = downloadMetadataIndexDirectoryURL().appendingPathComponent("123456.json")
+            let before = try Data(contentsOf: index)
+            let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
+                deleteSourceFiles(sources: [(ready.id, path, staleRevision)]) { continuation.resume(returning: $0) }
+            }
+            let after = try Data(contentsOf: index)
+            precondition(result.items.first?.succeeded == false && result.items.first?.sourceFileDeleted == false
+                && result.items.first?.failureMessage?.contains("version changed") == true)
+            precondition(before == after && SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: steamDownloadLibraryRootURL),
+                "confirming the old generation must not remove the replacement at the same path")
+            await steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return
+        }
+        if mode == "ready-update-delete-legacy-video-stale-path" {
+            let replacement = content.deletingLastPathComponent().appendingPathComponent("replacement-wallpaper.mp4")
+            let replacementBytes = Data("new path".utf8)
+            try replacementBytes.write(to: replacement)
+            SteamReadyUpdateDeletionFixtureState.videoURL = replacement
+            let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
+                deleteSourceFiles(sources: removalSources) { continuation.resume(returning: $0) }
+            }
+            let retained = try Data(contentsOf: replacement)
+            precondition(result.items.first?.succeeded == false && result.items.first?.sourceFileDeleted == false
+                && result.items.first?.failureMessage?.contains("version changed") == true
+                && FileManager.default.fileExists(atPath: content.path) && retained == replacementBytes,
+                "a confirmed legacy pathname must not delete its same-ID replacement")
+            await steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return
+        }
+        if mode == "ready-update-delete-stale-location" {
+            let stale = steamDownloadLibraryRootURL.appendingPathComponent("Scene/123456", isDirectory: true)
+            try FileManager.default.createDirectory(at: stale.deletingLastPathComponent(), withIntermediateDirectories: true)
+            SteamReadyUpdateDeletionFixtureState.legacyFolderURL = stale
+            SteamReadyUpdateDeletionFixtureState.contentType = .scene
+            let index = downloadMetadataIndexDirectoryURL().appendingPathComponent("123456.json")
+            let before = try Data(contentsOf: index)
+            let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
+                deleteSourceFiles(sources: [(ready.id, stale.path, currentRevision)]) { continuation.resume(returning: $0) }
+            }
+            let after = try Data(contentsOf: index)
+            precondition(result.items.first?.succeeded == false && result.items.first?.sourceFileDeleted == false
+                && result.items.first?.failureMessage?.contains("version changed") == true,
+                "a stale location must report a version change")
+            precondition(before == after && SteamWorkshopLibraryTransaction.isAvailable(commit, libraryRoot: steamDownloadLibraryRootURL),
+                "the current publication and source must survive deletion through the stale record")
+            await steamServiceClient.stop(shutdownTimeout: 0)
+            print("EXECUTION PASS: \(mode)")
+            return
+        }
         if mode == "ready-update-delete-startup" {
             hasCompletedInstalledLibraryLoad = false
             let generation = installedLibraryScanGeneration
             let originalMetadata = try Data(contentsOf: downloadMetadataIndexDirectoryURL().appendingPathComponent("123456.json"))
             let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
-                deleteSourceFiles(itemIDs: [ready.id]) { continuation.resume(returning: $0) }
+                deleteSourceFiles(sources: removalSources) { continuation.resume(returning: $0) }
             }
             let currentMetadata = try Data(contentsOf: downloadMetadataIndexDirectoryURL().appendingPathComponent("123456.json"))
             precondition(result.items.count == 1 && !result.items[0].succeeded && !result.items[0].sourceFileDeleted
@@ -138,7 +207,7 @@ extension SteamWorkshopService {
             selectedDownloadDetailError = "B metadata status"
             isRefreshingSelectedDownloadDetailItem = true
             var results: [WallpaperSourceDeletionResult] = []
-            deleteSourceFiles(itemIDs: [ready.id]) { results.append($0) }
+            deleteSourceFiles(sources: removalSources) { results.append($0) }
             while removingDownloadIDs.contains(ready.id) { await Task.yield() }
             precondition(results.count == 1 && results[0].items.count == 1
                 && results[0].items[0].reference == WallpaperReference(provider: .steamWorkshop, sourceID: ready.id)
@@ -173,7 +242,7 @@ extension SteamWorkshopService {
             // Missing index means no per-item pointer; it must still block whole-library GC.
             do { _ = try loadManagedDownloadSnapshots(requireComplete: true)
                 fatalError("missing full index admitted reclamation") } catch {}
-            deleteSourceFiles(itemIDs: [ready.id]) { _ in }
+            deleteSourceFiles(sources: removalSources) { _ in }
             while removingDownloadIDs.contains(ready.id) { await Task.yield() }
             precondition(!FileManager.default.fileExists(atPath: content.path), statusMessage)
             precondition(downloads.isEmpty)
@@ -207,12 +276,26 @@ extension SteamWorkshopService {
         downloads = [ready] // A normal reload projects previous-current while its update is active.
 
         while transport.requireStagingAcknowledgement && !transport.observedPersistedIdentityBeforeAcknowledgement { await Task.yield() }
+        if mode == "ready-update-delete-managed-now-failed" {
+            downloads = [.init(id: ready.id, title: ready.title, sizeText: "", status: .failed("replacement failed"))]
+            let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
+                deleteSourceFiles(sources: removalSources) { continuation.resume(returning: $0) }
+            }
+            precondition(result.items.first?.succeeded == false && result.items.first?.sourceFileDeleted == false
+                && result.items.first?.failureMessage?.contains("version changed") == true
+                && downloadJobStore.job(id: jobID)?.state == .running
+                && FileManager.default.fileExists(atPath: content.path),
+                "the old ready deletion request must not cancel a job represented by a different record")
+            try await finishReadyUpdateDeletionFixtureCancellation(key: key, transport: transport)
+            print("EXECUTION PASS: \(mode)")
+            return
+        }
         let jobStoreURL = transport.jobStoreURL!
         let savedJobStoreURL = jobStoreURL.appendingPathExtension("before-delete")
         if mode.hasSuffix("save-failure") {
             try FileManager.default.moveItem(at: jobStoreURL, to: savedJobStoreURL)
             try FileManager.default.createDirectory(at: jobStoreURL, withIntermediateDirectories: false)
-            deleteSourceFiles(itemIDs: ["123456"]) { _ in }
+            deleteSourceFiles(sources: removalSources) { _ in }
         while removingDownloadIDs.contains("123456") { await Task.yield() }
             let retained = try loadManagedDownloadSnapshots(requireComplete: true)["123456"]?.commit
             precondition(retained?.removed == false && retained?.jobId == commit.jobId,
@@ -233,7 +316,7 @@ extension SteamWorkshopService {
                 .appendingPathComponent(SteamWorkshopLibraryTransaction.metadataName, isDirectory: true)
                 .appendingPathComponent("123456.json")
             try Data("broken-json".utf8).write(to: metadata, options: .atomic)
-            deleteSourceFiles(itemIDs: ["123456"]) { _ in }
+            deleteSourceFiles(sources: removalSources) { _ in }
         while removingDownloadIDs.contains("123456") { await Task.yield() }
             precondition(statusMessage.contains("can't be read safely"))
             precondition(downloadJobStore.job(id: jobID)?.state == .running)
@@ -247,7 +330,7 @@ extension SteamWorkshopService {
         }
 
         if commitBearingAlias {
-            deleteSourceFiles(itemIDs: ["123456"]) { _ in }
+            deleteSourceFiles(sources: removalSources) { _ in }
         while removingDownloadIDs.contains("123456") { await Task.yield() }
             precondition(statusMessage.contains("can't be read safely"))
             precondition(downloadJobStore.job(id: jobID)?.state == .running,
@@ -263,10 +346,14 @@ extension SteamWorkshopService {
             return
         }
 
-        deleteSourceFiles(itemIDs: ["123456"]) { _ in }
+        let removal: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
+            deleteSourceFiles(sources: removalSources) { continuation.resume(returning: $0) }
+        }
         while removingDownloadIDs.contains("123456") { await Task.yield() }
         if mode.hasSuffix("scene-busy") {
             precondition(statusMessage.contains("still switching"), statusMessage)
+            precondition(removal.items.first?.failureMessage?.contains("still switching") == true,
+                "each deletion reply must preserve the actual failure shown by the source")
             precondition(downloads.count == 1 && downloads[0].status == .ready)
             precondition(FileManager.default.fileExists(atPath: content.path))
             precondition(!SceneDaemonClient.shared.stopped, "busy cannot stop another Scene ticket")

@@ -58,6 +58,12 @@
             publishedAvailability: .available, capabilities: [.play, .organize, .delete], metadata: .init(), acquisition: .idle, update: .idle, aliases: []) }
         let alias = WallpaperReference(provider: .videoLibrary, sourceID: "imported-partial-success")
         try await collections.perform(.linkAlias(.init(alias: alias, canonical: refs[0], proof: .publishedDownload), Date()))
+        let list = UUID(), otherList = UUID()
+        try await collections.perform([.createPlaylist(.init(id: list, name: "A", sidebarRank: 0)),
+            .createPlaylist(.init(id: otherList, name: "B", sidebarRank: 1)),
+            .addMembers(list, rows.map(\.organizationItem), Date()),
+            .addMembers(otherList, [rows[0].organizationItem], Date()),
+            .setFavorite(rows[0].organizationItem, true, Date())])
         collections.recordSuccessfulUse(alias, locator: nil, sequence: 1)
         collections.recordSuccessfulUse(refs[1], locator: nil, sequence: 2)
         _ = await wait { collections.snapshot.recent.count == 2 }
@@ -65,13 +71,18 @@
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
         let view = RemovalWorkspace(collections, .init(downloads: rows, revision: 1), defaults: defaults)
-        view.presentation.switchPage(.downloads); view.presentation.setSelection(Set(refs), focused: refs[0], isSelecting: true)
+        view.presentation.switchPage(.playlist(list))
+        view.presentation.setSelection(Set(refs), focused: refs[0], isSelecting: true)
         let commands = RemovalCommands(view); commands.pixabay.failingNames = [urls[1].lastPathComponent]
         commands.remove(); RecentAlertProbe.alert?.suppressionButton?.state = .on; RecentAlertProbe.finish(.alertFirstButtonReturn)
         _ = await wait { !view.edited.isEmpty }
         checks["partial-file-delete-removes-only-successful-canonical-history"] = collections.snapshot.recent.map(\.reference) == [refs[1]]
             && !FileManager.default.fileExists(atPath: urls[0].path) && FileManager.default.fileExists(atPath: urls[1].path)
             && view.presentation.selectionState.references == [refs[1]]
+        checks["physical-success-removes-all-list-and-favorite-references-but-keeps-failures"] =
+            collections.snapshot.members.count == 1 && collections.snapshot.members.first?.reference == refs[1]
+            && collections.snapshot.members.first?.position == 0 && collections.snapshot.favorites.isEmpty
+            && view.presentation.queryResult.items.map(\.reference) == [refs[1]]
     }
     let imageRef = WallpaperReference(provider: .pixiv, sourceID: "42:p2"), imageURL = root.appendingPathComponent("online-image.png")
     let imageRevision = UUID()
@@ -129,20 +140,31 @@
     library.snapshot.records = [.init(assetID: .init(source: .pixiv, artworkID: "42", pageIndex: 2), title: "Online image",
         sourceURL: URL(string: "https://example.invalid/42")!, author: nil, authorID: nil, tags: [], relativePath: imageURL.lastPathComponent,
         pixelWidth: 1, pixelHeight: 1, fileSizeBytes: 1, firstDownloadedAt: Date(), revision: imageRevision)]
-    library.deletions = []; library.deletion = { _ in
-        try FileManager.default.removeItem(at: imageURL)
-        throw CocoaError(.fileWriteUnknown, userInfo: [NSLocalizedDescriptionKey: "Manifest save failed after unlink"])
-    }
     onlineView.presentation.setSelection([imageRef], focused: imageRef)
     controller.recordSuccessfulUse(imageRef, locator: imageRow.locator, sequence: 900)
     _ = await wait { controller.snapshot.recent.contains { $0.reference == imageRef } }
+    try FileManager.default.removeItem(at: imageURL)
+    library.deletions = []; library.deletion = { _ in throw OnlineImageError.message("Publication changed before deletion") }
     onlineCommands.remove(); (RecentAlertProbe.alert?.suppressionButton)?.state = .on
     RecentAlertProbe.finish(.alertFirstButtonReturn)
-    _ = await wait { !onlineView.edited.isEmpty }
-    checks["online-image-delete-dispatch-retains-failed-record-after-confirmed-file-unlink"] = library.deletions == [imageRef]
-        && !FileManager.default.fileExists(atPath: imageURL.path) && onlineView.presentation.selectionState.references == [imageRef]
-        && !controller.snapshot.excludedLibraryReferences.contains { $0.reference == imageRef }
+    _ = await wait { RecentAlertProbe.alert?.message.contains("Publication changed before deletion") == true }
+    checks["online-image-rejection-does-not-treat-a-missing-path-as-deletion-proof"] = library.deletions == [imageRef]
         && controller.snapshot.recent.contains { $0.reference == imageRef }
+        && onlineView.presentation.selectionState.references == [imageRef]
+        && RecentAlertProbe.alert?.message.contains("Publication changed before deletion") == true
+    try Data([4]).write(to: imageURL)
+    library.deletions = []; library.deletion = { _ in
+        try FileManager.default.removeItem(at: imageURL)
+        throw OnlineImageLibrary.SourceRemovalCommitFailure(message: "Manifest save failed after unlink")
+    }
+    onlineCommands.remove(); (RecentAlertProbe.alert?.suppressionButton)?.state = .on
+    RecentAlertProbe.finish(.alertFirstButtonReturn)
+    _ = await wait { RecentAlertProbe.alert?.message.contains("Manifest save failed after unlink") == true }
+    checks["online-image-delete-dispatch-removes-relations-after-confirmed-file-unlink-and-reports-manifest-failure"] = library.deletions == [imageRef]
+        && !FileManager.default.fileExists(atPath: imageURL.path) && onlineView.presentation.selectionState.references.isEmpty
+        && !controller.snapshot.excludedLibraryReferences.contains { $0.reference == imageRef }
+        && !controller.snapshot.recent.contains { $0.reference == imageRef }
+        && RecentAlertProbe.alert?.title == String(localized: "Some deletion operations did not complete")
         && RecentAlertProbe.alert?.message.contains("Manifest save failed after unlink") == true
     library.deletion = nil; library.snapshot = .init()
     checks.merge(try await runSourceDeletionQueryChecks(root: root), uniquingKeysWith: { _, newer in newer })
@@ -158,10 +180,10 @@
         return condition()
     }
     func row(_ reference: WallpaperReference, path: String, backing: WallpaperReference? = nil,
-             availability: WallpaperPublishedAvailability = .available) -> WallpaperContentItem {
+             availability: WallpaperPublishedAvailability = .available, revision: String? = nil) -> WallpaperContentItem {
         .init(reference: reference, providerReference: backing ?? reference, locator: .init(path: path, mediaKind: .video),
             title: reference.sourceID, kind: .video, publishedAvailability: availability, capabilities: [.play, .organize, .delete],
-            metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+            metadata: .init(resourceRevision: revision), acquisition: .idle, update: .idle, aliases: [])
     }
     func fixture(_ name: String, fixed: [WallpaperContentItem], current: [WallpaperContentItem],
                  aliases: [WallpaperReferenceAlias] = []) async throws -> (RemovalCommands, RemovalWorkspace, UserCollectionsController) {
@@ -187,6 +209,20 @@
     let remote = WallpaperReference(provider: .steamWorkshop, sourceID: "preflight-remote")
     let remoteRow = row(remote, path: root.appendingPathComponent("preflight-steam.mp4").path, backing: refs[2])
     do {
+        let old = row(remote, path: remoteRow.locator.path!, availability: .unavailable, revision: "old-workshop-revision")
+        let new = row(remote, path: remoteRow.locator.path!, availability: .unavailable, revision: "new-workshop-revision")
+        let (commands, view, _) = try await fixture("workshop-revision", fixed: [old], current: [new])
+        begin(commands, [old])
+        let finished = await wait { RecentAlertProbe.alert?.message.contains("源文件不可用或条目已变化") == true }
+        checks["delete-preflight-rejects-an-old-workshop-revision-at-the-same-path"] = finished && commands.steam.requested.isEmpty
+        begin(commands, [new])
+        let started = await wait { commands.steam.requested == [remote.sourceID] }
+        checks["delete-preflight-sends-the-exact-workshop-revision-even-if-it-cannot-play"] = started
+            && commands.steam.requestedRevisions == ["new-workshop-revision"] && commands.steam.requestedPaths == [new.locator.path!]
+        commands.steam.finish([remote.sourceID: true])
+        _ = await wait { view.catalog.refreshes == 2 }
+    }
+    do {
         let fixed = [rows[0], rows[1], remoteRow]
         let (commands, view, controller) = try await fixture("batch", fixed: fixed, current: fixed)
         WallpaperLibraryQuery.resolverInitializationCount = 0
@@ -199,7 +235,7 @@
             && commands.manager.requested == refs.prefix(2).map(\.sourceID) && commands.pixabay.requested.isEmpty
         commands.steam.finish([remote.sourceID: true])
         _ = await wait { !view.edited.isEmpty }
-        checks["delete-preflight-preserves-each-canonical-success-receipt"] = Set(controller.snapshot.excludedLibraryReferences.map(\.reference)) == Set(fixed.map(\.reference))
+        checks["delete-preflight-preserves-each-canonical-success-receipt"] = Set(controller.snapshot.excludedLibraryReferences.map(\.reference)) == Set(refs.prefix(2))
     }
     do {
         let cycle = [WallpaperReferenceAlias(alias: refs[1], canonical: refs[2], proof: .publishedDownload),

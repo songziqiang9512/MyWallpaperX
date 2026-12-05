@@ -358,6 +358,7 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         let selected = try build("managed", folder: managedID, managed: [managedID: managed], root: alias)
         checks["managedSnapshotReturnsBeforeLegacyProbe"] = SteamWorkshopLibraryTransaction.isAvailable(managedCommit, libraryRoot: library)
             && samePath(selected?.folderURL, managedRoot) && samePath(selected?.entryHTMLURL, managedRoot.appendingPathComponent("index.html"))
+            && selected?.publishedRevision == SteamWorkshopLibraryTransaction.storageIdentity(for: managedCommit)
         let opaqueID = "99102"
         let opaque = library.appendingPathComponent("Other/\(opaqueID)", isDirectory: true)
         let opaqueCommit = SteamWorkshopLibraryCommit(version: 3, workshopId: opaqueID, jobId: "opaque-job",
@@ -372,6 +373,7 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
         checks["managedOpaqueDownloadRemainsReadyWithoutPlayback"] = opaqueRecord?.status == .ready
             && opaqueRecord?.contentType == .unknown && opaqueRecord?.videoURL == nil
             && samePath(opaqueRecord?.folderURL, opaque)
+            && opaqueRecord?.publishedRevision == SteamWorkshopLibraryTransaction.storageIdentity(for: opaqueCommit)
 
         let missingEntryID = "99103"
         let missingEntryPath = "library/Scene/\(missingEntryID)"

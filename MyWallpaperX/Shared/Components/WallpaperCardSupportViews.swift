@@ -169,7 +169,7 @@ final class WallpaperCardMarqueeTextView: NSView {
         let opaque = NSColor.black.cgColor, clear = NSColor.clear.cgColor
         if usesPlaybackLayout {
             fadeMaskLayer.colors = [opaque, opaque, shouldScroll(baseWidth: measuredWidth(for: displayText)) ? clear : opaque]
-            fadeMaskLayer.locations = [0, NSNumber(value: Double(max(0, 1 - 12 / bounds.width))), 1]
+            fadeMaskLayer.locations = [0, NSNumber(value: Double(max(0, 1 - 10 / bounds.width))), 1]
         } else {
             fadeMaskLayer.colors = [clear, opaque, opaque, clear]
             fadeMaskLayer.locations = [0, 0.09, 0.91, 1]

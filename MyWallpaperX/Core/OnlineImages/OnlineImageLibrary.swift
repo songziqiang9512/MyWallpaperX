@@ -634,6 +634,11 @@ import Foundation
         downloadArtwork(artwork, pageIndex: id.pageIndex)
     }
 
+    nonisolated struct SourceRemovalCommitFailure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
     func delete(_ reference: WallpaperReference, expectedRevision: UUID? = nil,
                 permitsDeletion: @escaping () -> Bool = { true }) async throws {
         guard permitsDeletion(), let record = record(for: reference),
@@ -641,7 +646,8 @@ import Foundation
               let url = localURL(for: record), transfers[record.id] == nil else {
             throw OnlineImageError.message(String(localized: "This image is downloading or its record has changed. Try again later."))
         }
-        if !snapshot.unavailable.contains(record.id) {
+        let removesFile = !snapshot.unavailable.contains(record.id)
+        if removesFile {
             let prepared = try await Task.detached(priority: .utility) { try WallpaperSourceFileDeletion.prepare(url) }.value
             guard permitsDeletion(), self.record(for: reference)?.revision == record.revision, isFileInUse?(url.path) != true else {
                 throw OnlineImageError.message(String(localized: "This image is in use as a wallpaper. Switch to another wallpaper before deleting it."))
@@ -652,7 +658,12 @@ import Foundation
             if let message = sync.failureMessage { errorMessage = message }
         }
         do { accept(try await store.removeRecord(id: record.id, expectedRevision: record.revision)) }
-        catch { refreshLocal([record.id.source]); throw error }
+        catch {
+            refreshLocal([record.id.source])
+            if case .changedRecord? = error as? OnlineImageLibraryStore.StoreError { throw error }
+            if removesFile { throw SourceRemovalCommitFailure(message: error.localizedDescription) }
+            throw error
+        }
     }
 
     private func accept(_ value: OnlineImageLocalSnapshot) {

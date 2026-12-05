@@ -3,20 +3,14 @@ import CoreGraphics
 
 enum SteamWorkshopAuthorReturnDestination {
     case discovery, personal, downloads
-
-    var selectionKey: String {
-        switch self {
-        case .discovery: return "steamWorkshop"
-        case .personal: return "steamWorkshop"
-        case .downloads: return "steamDownloads"
-        }
-    }
+    case library(title: String, restore: @MainActor () -> Void)
 
     var title: String {
         switch self {
         case .discovery: return String(localized: "Back to Workshop")
         case .personal: return String(localized: "Back to My Subscriptions")
         case .downloads: return String(localized: "Back to Downloaded")
+        case .library(let title, _): return title
         }
     }
 }

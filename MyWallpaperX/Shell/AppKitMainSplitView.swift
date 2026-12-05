@@ -21,8 +21,8 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     private lazy var detailContainerController = InspectorDetailContainerViewController(
         contentController: detailHostController, overlayController: inspectorController,
         permitsNoticeInteraction: permitsNoticeInteraction, onNoticeOcclusionChange: onNoticeOcclusionChange)
-    private let listBackgroundTint = AppKitListBackgroundTint()
-    private let sidebarMinWidth: CGFloat = 200
+    private let listBackgroundTint = AppKitListBackgroundTint.shared
+    private let sidebarMinWidth: CGFloat = 160
     private let sidebarMaxWidth: CGFloat = 320
     private var notificationObservers: [NSObjectProtocol] = []
     private weak var preservedFirstResponder: NSResponder?

@@ -4,6 +4,7 @@ import Combine
 /// The window owns exactly one NSToolbar. Remote providers supply their
 /// existing controls; local controls consume the same page value as the grid.
 @MainActor final class WallpaperLibraryWindowToolbar: NSObject, NSToolbarDelegate, NSSearchFieldDelegate, NSMenuDelegate {
+    var onFilterEdited: (() -> Void)?
     private enum Action: String, CaseIterable {
         case title = "ToolbarTitle", importFiles, select, remove, favorite, addToPlaylist
         case back, downloadTasks, more, filter, sort, zoom, zoomOut, zoomIn, search
@@ -614,6 +615,7 @@ import Combine
             let item = ActionMenuItem(title: title, symbol: "") { [weak workspace] in
                 guard let workspace, workspace.presentation.page == page, workspace.relationships.resetEpoch == epoch else { return }
                 var query = workspace.presentation.queryState
+                if sort == effective { return }
                 query.sort = sort
                 if sort == .addedAt { query.ascending = false }
                 else if captured.sort == nil { query.ascending = ascending }
@@ -637,7 +639,8 @@ import Combine
     private func editFilter(page: WallpaperLibraryPage, epoch: UUID, _ mutate: (inout WallpaperLibraryQueryState) -> Void) {
         guard permitsInput, workspace.presentation.page == page, workspace.relationships.resetEpoch == epoch else { return }
         var query = workspace.presentation.queryState
-        mutate(&query); _ = workspace.presentation.setQueryState(query)
+        mutate(&query)
+        if workspace.presentation.setQueryState(query) { onFilterEdited?() }
     }
 
     private func filterSections(page: WallpaperLibraryPage, epoch: UUID) -> [WallpaperFilterPanelController.Section] {

@@ -52,6 +52,10 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         didSet { if preferredColumns != oldValue { scheduleLayoutItemSizeUpdate() } }
     }
     var clipWidth: CGFloat { scrollView.contentView.bounds.width }
+    func scrollToTop() {
+        service.consumePendingBrowserScrollRestoreOffset()
+        scrollView.scrollGridToTop { [weak self] in self?.updateBrowserScrollMetrics() }
+    }
     var onClipWidthChange: ((CGFloat) -> Void)?
     private var lastReportedClipWidth: CGFloat?
 

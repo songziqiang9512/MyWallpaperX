@@ -6,6 +6,7 @@ import Combine
 // Only external leaves (disk publication, Shell and preview networking) are
 // inert. Tests compile the production query, conversion, refresh and routing.
 @MainActor final class SteamWorkshopService {
+    enum Constants { static let detailBase = "https://steamcommunity.com/sharedfiles/filedetails/" }
     let steamWorkshopQueryClient: SteamWorkshopQueryClient
     let steamKitBrowseStore: SteamKitBrowseStore
     var browserItems: [SteamWorkshopBrowserItem] = [] { didSet { updateDisplayedBrowserItems() } }
@@ -62,6 +63,7 @@ import Combine
         let status = Status.ready
         let folderURL = URL(fileURLWithPath: "/isolated")
         var browserItem: SteamWorkshopBrowserItem?
+        var displayItem: SteamWorkshopBrowserItem? { browserItem }
     }
     var downloads: [Record] = []
     var records: [String: Record] = [:] { didSet { downloads = Array(records.values) } }
@@ -422,12 +424,11 @@ import Combine
                 MainActor.assumeIsolated { selectedRoute = note.userInfo?["selectedItem"] as? String }
             }
         downloadOrigin.showAuthorWorkshop(for: detailed)
-        precondition(downloadOrigin.authorWorkshopReturnDestination == .downloads && selectedRoute == "steamWorkshop",
-            "Downloads entered after Subscriptions still hosts author pages in Workshop")
+        guard case .downloads? = downloadOrigin.authorWorkshopReturnDestination else { preconditionFailure("Downloads origin lost") }
+        precondition(selectedRoute == "steamWorkshop", "Downloads entered after Subscriptions still hosts author pages in Workshop")
         downloadOrigin.browserState = .loaded
         downloadOrigin.showAuthorWorkshop(for: detailed)
-        precondition(downloadOrigin.authorWorkshopReturnDestination == .downloads,
-            "same-author reentry must preserve initial Downloads origin")
+        guard case .downloads? = downloadOrigin.authorWorkshopReturnDestination else { preconditionFailure("same-author reentry must preserve initial Downloads origin") }
         let authorFetches = downloadOrigin.fetches
         downloadOrigin.isLoadingMoreBrowserItems = true
         downloadOrigin.isRefreshingBrowserFeed = true
@@ -444,11 +445,52 @@ import Combine
             "explicit sidebar navigation must not bounce to an old origin")
         downloadOrigin.source = .mySubscriptions
         downloadOrigin.showAuthorWorkshop(for: detailed)
-        precondition(selectedRoute == "steamWorkshop" && downloadOrigin.authorWorkshopReturnDestination == .personal,
-            "a direct subscription author entry uses Workshop but remembers subscription origin")
+        guard case .personal? = downloadOrigin.authorWorkshopReturnDestination else { preconditionFailure("Subscription origin lost") }
+        precondition(selectedRoute == "steamWorkshop", "a direct subscription author entry uses Workshop but remembers subscription origin")
         downloadOrigin.returnToDiscoveryBrowse()
         precondition(selectedRoute == "steamWorkshop" && downloadOrigin.source.isPersonal,
             "Back restores personal content within the same Workshop host")
+        downloadOrigin.selectedDownloadInspectorItem = detailed
+        downloadOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: detailed, returningTo: .personal)
+        guard case .personal? = downloadOrigin.authorWorkshopReturnDestination else { preconditionFailure("Workshop detail lost personal origin") }
+        downloadOrigin.returnFromBrowseSubpage()
+        precondition(selectedRoute == "steamWorkshop" && downloadOrigin.source.isPersonal,
+            "a generic local inspector does not replace the explicit personal Workshop source")
+        downloadOrigin.source = .featured
+        downloadOrigin.selectedDownloadInspectorItem = detailed
+        downloadOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: detailed, returningTo: .discovery)
+        guard case .discovery? = downloadOrigin.authorWorkshopReturnDestination else { preconditionFailure("Workshop detail lost public origin") }
+        downloadOrigin.returnFromBrowseSubpage()
+        precondition(selectedRoute == "steamWorkshop" && !downloadOrigin.source.isPersonal,
+            "a generic local inspector does not replace the explicit public Workshop source")
+
+        let externalOrigin = SteamWorkshopService(query)
+        let anonymous = SteamWorkshopService.itemByMergingAuthorMetadata(into: nil, id: brief.id, title: brief.title,
+            author: "", authorProfileURL: nil, authorWorkshopURL: nil)
+        externalOrigin.records[brief.id] = .init(browserItem: anonymous)
+        externalOrigin.selectedDownloadInspectorItem = anonymous
+        var returned: [String] = []
+        reply = page(0, [value(brief.id)])
+        wire.holdsResponses = true
+        externalOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: anonymous, returningTo: .library(title: "A") { returned.append("A") })
+        while wire.deferredResponses.isEmpty { await Task.yield() }
+        let pendingAuthor = externalOrigin.selectedItemDetailTask
+        wire.holdsResponses = false
+        wire.flushResponses()
+        await pendingAuthor?.value
+        precondition(externalOrigin.isBrowsingAuthorWorkshop && externalOrigin.authorWorkshopReturnDestination?.title == "A",
+            "asynchronous author repair must retain the original library return")
+        externalOrigin.browserState = .loaded
+        let beforeSameAuthor = externalOrigin.fetches
+        externalOrigin.selectedDownloadInspectorItem = detailed
+        externalOrigin.openAuthorWorkshopFromLocalDownloadMetadata(for: detailed, returningTo: .library(title: "B") { returned.append("B") })
+        externalOrigin.showAuthorWorkshop(for: detailed)
+        precondition(externalOrigin.fetches == beforeSameAuthor && externalOrigin.authorWorkshopReturnDestination?.title == "B",
+            "the same author reuses its grid, updates external origin and preserves it on internal reentry")
+        selectedRoute = nil
+        externalOrigin.returnFromBrowseSubpage()
+        precondition(returned == ["B"] && selectedRoute == nil && externalOrigin.authorWorkshopReturnDestination == nil,
+            "toolbar Back must consume the latest exact return action without posting a Downloads route")
         // Public and personal sections reuse the real store snapshots. Author
         // navigation adds one bounded level, not another Shell page owner.
         let nested = SteamWorkshopService(query)
@@ -495,7 +537,8 @@ import Combine
             "author entry from a retained personal section also starts at the top")
         precondition(nested.discoveryBrowseSnapshot?.scrollOffsetY == 624,
             "the consumed top restore cannot override a later user scroll in the retained personal snapshot")
-        precondition(nested.authorWorkshopReturnDestination == .personal && nested.browseContext.isAuthorWorkshop)
+        guard case .personal? = nested.authorWorkshopReturnDestination else { preconditionFailure("Nested Workshop origin lost") }
+        precondition(nested.browseContext.isAuthorWorkshop)
         let afterAuthorFetch = nested.fetches
         nested.returnFromBrowseSubpage()
         let returnFacts: [String] = [

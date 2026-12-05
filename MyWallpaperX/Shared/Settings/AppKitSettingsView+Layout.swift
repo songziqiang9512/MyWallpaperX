@@ -300,12 +300,8 @@ extension AppKitSettingsContainerView {
 
     private func setupQualitySection(_ form: SettingsFormView) {
         form.addSection(String(localized: "Scene"))
-        let numeric = NSStackView(views: [sceneFPSField, sceneFPSStepper])
-        numeric.alignment = .centerY
-        numeric.spacing = 3
-        let rateInput = NSStackView(views: [sceneFPSControl, numeric])
-        rateInput.alignment = .centerY
-        rateInput.spacing = 8
+        let rateInput = configureFrameRateInput(sceneFPSField, slider: sceneFPSControl, stepper: sceneFPSStepper,
+            title: String(localized: "Animation Frame Rate"), action: #selector(handleSceneFrameRateSlider(_:)))
         let sceneFPSControls = NSStackView(views: [rateInput, sceneFPSEffectiveLabel])
         sceneFPSControls.orientation = .vertical
         sceneFPSControls.alignment = .trailing
@@ -326,16 +322,6 @@ extension AppKitSettingsContainerView {
         form.addGroup(String(localized: "Scene Quality Preset"), controls: [sceneQualityPresetPopup])
 
         sceneFPSControls.spacing = 2
-        configureFrameRateInput(sceneFPSField, slider: sceneFPSControl, title: String(localized: "Animation Frame Rate"),
-                                action: #selector(handleSceneFrameRateSlider(_:)))
-        sceneFPSStepper.controlSize = .small
-        sceneFPSStepper.minValue = sceneFPSControl.minValue
-        sceneFPSStepper.maxValue = sceneFPSControl.maxValue
-        sceneFPSStepper.increment = 1
-        sceneFPSStepper.valueWraps = false
-        sceneFPSStepper.target = self
-        sceneFPSStepper.action = #selector(handleSceneFrameRateStepper(_:))
-        sceneFPSStepper.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
         sceneFPSEffectiveLabel.font = .systemFont(ofSize: 11)
         sceneFPSEffectiveLabel.textColor = .secondaryLabelColor
         form.addGroup(String(localized: "Animation Frame Rate"), controls: [
@@ -446,10 +432,9 @@ extension AppKitSettingsContainerView {
         webFrameRatePopup.target = self
         webFrameRatePopup.action = #selector(handleWebFrameRateMode)
         let fpsTitle = String(localized: "Frames per Second")
-        configureFrameRateInput(webFPSField, slider: webFPSControl, title: fpsTitle,
-                                action: #selector(handleWebFrameRateSlider(_:)))
-        let inputs = SettingsFormView.controls([webFPSField, webFPSControl], horizontal: true)
-        let row = SettingsFormView.subordinateRow(fpsTitle, control: inputs)
+        let inputs = configureFrameRateInput(webFPSField, slider: webFPSControl, stepper: webFPSStepper,
+            title: fpsTitle, action: #selector(handleWebFrameRateSlider(_:)))
+        let row = SettingsFormView.subordinateRow(fpsTitle, control: inputs, indent: 0)
         webFPSRow = row
         form.addGroup(title, controls: [
             webFrameRatePopup, row,
@@ -457,8 +442,8 @@ extension AppKitSettingsContainerView {
         ])
     }
 
-    private func configureFrameRateInput(_ field: NSTextField, slider: AnimationFrameRateSlider, title: String,
-                                         action: Selector) {
+    private func configureFrameRateInput(_ field: NSTextField, slider: AnimationFrameRateSlider, stepper: NSStepper,
+                                         title: String, action: Selector) -> NSStackView {
         field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
         field.alignment = .right
         field.delegate = self
@@ -469,15 +454,27 @@ extension AppKitSettingsContainerView {
         slider.action = action
         slider.widthAnchor.constraint(equalToConstant: 120).isActive = true
         slider.setAccessibilityLabel(title)
+        stepper.controlSize = .small
+        stepper.minValue = slider.minValue
+        stepper.maxValue = slider.maxValue
+        stepper.increment = 1
+        stepper.valueWraps = false
+        stepper.target = self
+        stepper.action = #selector(handleFrameRateStepper(_:))
+        stepper.setAccessibilityLabel(title)
+        let numeric = SettingsFormView.controls([field, stepper], horizontal: true)
+        numeric.spacing = 3
+        return SettingsFormView.controls([slider, numeric], horizontal: true)
     }
 
     private func addQualityEffect(_ title: String, control: NSControl, readout: NSTextField,
                                   to form: SettingsFormView) {
         control.setAccessibilityLabel(title)
-        let detail = SettingsFormView.controls([readout], indent: SettingsPanelLayout.subordinateInset)
-        detail.edgeInsets.right = SettingsPanelLayout.pageInset
+        let detail = SettingsFormView.controls([readout], indent: SettingsPanelLayout.rowInset)
+        detail.edgeInsets.right = SettingsPanelLayout.rowInset
+        detail.edgeInsets.bottom = 8
         readout.widthAnchor.constraint(equalTo: detail.widthAnchor,
-            constant: -SettingsPanelLayout.subordinateInset - SettingsPanelLayout.pageInset).isActive = true
+            constant: -2 * SettingsPanelLayout.rowInset).isActive = true
         form.addGroup(title, controls: [control, detail])
     }
 
@@ -553,6 +550,7 @@ extension AppKitSettingsContainerView {
             if !webFPSControl.isTracking, webFPSField.currentEditor() == nil {
                 webFPSControl.integerValue = fps.rawValue
                 webFPSField.stringValue = String(fps.rawValue)
+                webFPSStepper.integerValue = fps.rawValue
             }
         }
         webFrameRatePopup.selectItem(at: index)
@@ -584,6 +582,7 @@ extension AppKitSettingsContainerView {
         let fps = Int(sender.doubleValue.rounded())
         if sender.isTracking {
             webFPSField.stringValue = String(fps)
+            webFPSStepper.integerValue = fps
         } else {
             commitWebFrameRate(AnimationFrameRate(rawValue: fps))
         }
@@ -595,6 +594,7 @@ extension AppKitSettingsContainerView {
         let fps = selection ?? current
         webFPSControl.integerValue = fps.rawValue
         webFPSField.stringValue = String(fps.rawValue)
+        webFPSStepper.integerValue = fps.rawValue
         guard fps != current else { return }
         quality.webFrameRateMode = .fixed(fps)
         PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
@@ -621,10 +621,15 @@ extension AppKitSettingsContainerView {
         }
     }
 
-    @objc private func handleSceneFrameRateStepper(_ sender: NSStepper) {
+    @objc private func handleFrameRateStepper(_ sender: NSStepper) {
         let value = AnimationFrameRate(rawValue: sender.integerValue)
-        sceneFPSField.abortEditing()
-        commitSceneFrameRate(value)
+        if sender === sceneFPSStepper {
+            sceneFPSField.abortEditing()
+            commitSceneFrameRate(value)
+        } else {
+            webFPSField.abortEditing()
+            commitWebFrameRate(value)
+        }
     }
 
     @objc private func handleQualityChange(_ sender: NSControl) {

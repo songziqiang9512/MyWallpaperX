@@ -18,12 +18,12 @@ import Combine
     private let coverImage = PlaybackBarCoverButton()
     private let title = WallpaperCardMarqueeTextView()
     private let subtitle = NSTextField(labelWithString: "")
-    private let previous = PlaybackBarTransportButton(symbol: "backward.fill", help: String(localized: "Previous Wallpaper"), size: 18)
-    private let playback = PlaybackBarTransportButton(symbol: "pause.fill", help: String(localized: "Pause Wallpaper"), size: 21)
-    private let next = PlaybackBarTransportButton(symbol: "forward.fill", help: String(localized: "Next Wallpaper"), size: 18)
-    private let mode = StatusBarPanelSymbolButton(symbol: "repeat.1", help: String(localized: "Playback Method"), size: 17)
+    private let previous = PlaybackBarTransportButton(symbol: "backward.fill", help: String(localized: "Previous Wallpaper"), direction: -1)
+    private let playback = PlaybackBarTransportButton(symbol: "pause.fill", help: String(localized: "Pause Wallpaper"))
+    private let next = PlaybackBarTransportButton(symbol: "forward.fill", help: String(localized: "Next Wallpaper"), direction: 1)
+    private let mode = StatusBarPanelSymbolButton(symbol: "repeat.1", help: String(localized: "Playback Method"), size: 16)
     private let favorite = StatusBarPanelSymbolButton(symbol: "heart", help: String(localized: "Add to Favorites"), surface: .favorite, size: 18)
-    private let more = StatusBarPanelSymbolButton(symbol: "ellipsis", help: String(localized: "More"), size: 20)
+    private let more = StatusBarPanelSymbolButton(symbol: "ellipsis", help: String(localized: "More"), size: 16)
     private let queue = StatusBarPanelSymbolButton(symbol: "list.bullet", help: String(localized: "Playback Queue"), surface: .selection, size: 18)
     private let volume = StatusBarPanelSymbolButton(symbol: "speaker.wave.2.fill", help: String(localized: "Volume"), size: 17)
     private var queuePanel: WallpaperPlaybackQueuePanel?
@@ -79,11 +79,11 @@ import Combine
         let labels = NSStackView(views: [title, subtitle])
         labels.orientation = .vertical
         labels.alignment = .leading
-        labels.spacing = 2
+        labels.spacing = 1
         labels.setHuggingPriority(.defaultLow, for: .horizontal)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.usesPlaybackLayout = true
-        title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.font = .systemFont(ofSize: 14, weight: .medium)
         title.setAccessibilityElement(true)
         title.setAccessibilityRole(.staticText)
         subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -118,7 +118,7 @@ import Combine
         }
         let actions = NSStackView(views: [more, volumeDisclosure])
         transport.spacing = 4
-        actions.spacing = 4
+        actions.spacing = 8
         transport.setHuggingPriority(.required, for: .horizontal)
         actions.setHuggingPriority(.required, for: .horizontal)
         for (button, action) in [(previous, #selector(goPrevious)), (playback, #selector(togglePlayback)),
@@ -130,15 +130,22 @@ import Combine
             button.cell?.focusRingType = .none
         }
         for button in [previous, playback, next, mode, more] {
-            let size: CGFloat = button === playback ? 34 : 30
+            let size: CGFloat = button === playback ? 34 : button === more ? 26 : 32
             button.widthAnchor.constraint(equalToConstant: size).isActive = true
             button.heightAnchor.constraint(equalToConstant: size).isActive = true
         }
         for view in [transport, coverImage, labels, actions] { row.addArrangedSubview(view) }
         row.alignment = .centerY
         row.distribution = .fill
-        row.spacing = 10
-        row.setCustomSpacing(18, after: transport)
+        glass.onExpandedContentWidthChange = { [weak self] width in
+            guard let self else { return }
+            let constrained = width < 430
+            transport.spacing = constrained ? 2 : 4
+            actions.spacing = constrained ? 4 : 8
+            row.spacing = constrained ? 6 : 8
+            row.setCustomSpacing(constrained ? 8 : 18, after: transport)
+            row.setCustomSpacing(constrained ? 8 : 16, after: coverImage)
+        }
         row.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(row)
 
@@ -190,7 +197,7 @@ import Combine
             compact.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             row.centerXAnchor.constraint(equalTo: content.centerXAnchor, constant: 4),
             row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-            coverImage.widthAnchor.constraint(equalToConstant: 34), coverImage.heightAnchor.constraint(equalTo: coverImage.widthAnchor),
+            coverImage.widthAnchor.constraint(equalToConstant: 42), coverImage.heightAnchor.constraint(equalTo: coverImage.widthAnchor),
             title.widthAnchor.constraint(equalTo: labels.widthAnchor), subtitle.widthAnchor.constraint(lessThanOrEqualTo: labels.widthAnchor)
         ])
 
@@ -305,7 +312,7 @@ import Combine
         title.toolTip = name
         title.setAccessibilityLabel(name)
         updateCompact(name: name, state: state)
-        glass.sizeContents(compact: compactWidth, expanded: expandedWidth)
+        glass.setCompactWidth(compactWidth)
         let interacting = glass.isPointerInside || menuTracking || volumeSlider.isTrackingPointer
             || queuePanel?.isOpen == true || keyboardActivation || keyboardFocusDeparture != nil
         setExpanded(!active || !options.automaticallyCompacts || interacting, animated: animated && showing)
@@ -349,10 +356,6 @@ import Combine
 
     private var compactWidth: CGFloat {
         min(358, max(120, ceil(compact.attributedTitle.size().width) + 36))
-    }
-
-    private var expandedWidth: CGFloat {
-        min(550, max(486, ceil(title.intrinsicContentSize.width) + 392))
     }
 
     private func updateCompact(name: String, state: StatusBarPanelPresentation) {
@@ -607,60 +610,18 @@ private final class PlaybackBarCoverButton: NSButton {
         guard let layer else { return }
         let scale = enabled && isEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1.10 : 1.0
         guard layer.transform.m11 != scale else { return }
-        let previous = layer.presentation()?.transform.m11 ?? layer.transform.m11
+        let previous = layer.presentation()?.transform ?? layer.transform
+        let centered = layer.centeredPlaybackScale(scale)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.transform = CATransform3DMakeScale(scale, scale, 1)
+        layer.transform = centered
         CATransaction.commit()
-        let animation = CABasicAnimation(keyPath: "transform.scale")
-        animation.fromValue = previous
-        animation.toValue = scale
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = NSValue(caTransform3D: previous)
+        animation.toValue = NSValue(caTransform3D: centered)
         animation.duration = 0.18
         animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
         layer.add(animation, forKey: "coverHover")
-    }
-}
-
-private final class PlaybackBarTransportButton: StatusBarPanelSymbolButton {
-    private var trackingPress = false
-    private var playbackSymbol = "pause.fill"
-
-    override func mouseDown(with event: NSEvent) {
-        guard isEnabled else { super.mouseDown(with: event); return }
-        trackingPress = true
-        animateScale(0.92, release: false)
-        defer {
-            trackingPress = false
-            animateScale(1, release: true)
-        }
-        super.mouseDown(with: event)
-    }
-
-    func confirmActivation() {
-        guard !trackingPress, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
-        let pulse = CAKeyframeAnimation(keyPath: "transform.scale")
-        let current = layer?.presentation()?.transform.m11 ?? 1
-        pulse.values = [current, 0.92, 1.025, 1]
-        pulse.keyTimes = [0, 0.22, 0.68, 1]
-        pulse.timingFunctions = Array(repeating: CAMediaTimingFunction(name: .easeInEaseOut), count: 3)
-        pulse.duration = 0.28
-        layer?.add(pulse, forKey: "playback-press")
-    }
-
-    func showSymbol(_ symbol: String, label: String) {
-        if toolTip != label {
-            toolTip = label
-            setAccessibilityLabel(label)
-        }
-        guard symbol != playbackSymbol else { return }
-        playbackSymbol = symbol
-        if window != nil, !isHiddenOrHasHiddenAncestor, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-            let swap = CATransition()
-            swap.type = .fade
-            swap.duration = 0.13
-            layer?.add(swap, forKey: "playback-symbol")
-        }
-        image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
     }
 }
 
@@ -690,18 +651,20 @@ private final class PlaybackBarDockView: NSView {
 private final class PlaybackBarGlassView: NSGlassEffectView {
     static let expandedHeight: CGFloat = 50
     private static let compactHeight: CGFloat = 29
+    private static let preferredExpandedWidth: CGFloat = 600
+    private static let expandedInset: CGFloat = 18
     var onHidden: (() -> Void)?
     var onHover: ((Bool) -> Void)?
     var onPointerMove: ((NSPoint) -> Void)?
     var onKeyWindowChange: ((Bool) -> Void)?
     var onEscape: (() -> Void)?
     var onCollapse: (() -> Void)?
+    var onExpandedContentWidthChange: ((CGFloat) -> Void)?
     private var compactContent: NSView!
     private var expandedContent: NSView!
     private var compactContentWidth: NSLayoutConstraint!
     private var expandedContentWidth: NSLayoutConstraint!
     private var compactWidth: CGFloat = 140
-    private var expandedWidth: CGFloat = 452
     private var trailingOcclusion: CGFloat = 0
     private var expanded = false
     private var phase: CGFloat = 0
@@ -749,8 +712,9 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
         compactContent = compact
         expandedContent = expanded
         compactContentWidth = compact.widthAnchor.constraint(equalToConstant: compactWidth - 26)
-        expandedContentWidth = expanded.widthAnchor.constraint(equalToConstant: expandedWidth - 40)
+        expandedContentWidth = expanded.widthAnchor.constraint(equalToConstant: Self.preferredExpandedWidth - 2 * Self.expandedInset)
         NSLayoutConstraint.activate([compactContentWidth, expandedContentWidth])
+        onExpandedContentWidthChange?(expandedContentWidth.constant)
         contentView?.wantsLayer = true
         updateBackdropColor()
         updateContentOpacity()
@@ -767,10 +731,9 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
         }
     }
 
-    func sizeContents(compact: CGFloat, expanded: CGFloat) {
-        guard compactWidth != compact || expandedWidth != expanded else { return }
-        compactWidth = compact
-        expandedWidth = expanded
+    func setCompactWidth(_ width: CGFloat) {
+        guard compactWidth != width else { return }
+        compactWidth = width
         layoutCapsule()
     }
 
@@ -783,11 +746,14 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
         guard var guide = superview?.bounds, guide.width > trailingOcclusion else { return }
         guide.size.width -= trailingOcclusion
         let small = min(compactWidth, guide.width)
-        let large = min(expandedWidth, guide.width)
+        let large = min(Self.preferredExpandedWidth, guide.width)
         let smallContent = max(0, small - 26)
-        let largeContent = max(0, large - 40, min(large - 16, 392))
+        let largeContent = max(0, large - 2 * Self.expandedInset, min(large - 16, 392))
         if compactContentWidth.constant != smallContent { compactContentWidth.constant = smallContent }
-        if expandedContentWidth.constant != largeContent { expandedContentWidth.constant = largeContent }
+        if expandedContentWidth.constant != largeContent {
+            expandedContentWidth.constant = largeContent
+            onExpandedContentWidthChange?(largeContent)
+        }
 
         // The native glass changes size around its own center. Both content layouts keep their final sizes.
         let shape = playbackControlEase(phase, from: 0, to: 0.68)
@@ -809,7 +775,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
             finishMotion()
             return
         }
-        let duration = (value ? 0.34 : 0.28) * Double(abs(destination - phase))
+        let duration = 0.5 * Double(abs(destination - phase))
         startMotion(duration: max(0.065, duration))
         updateContentOpacity()
     }

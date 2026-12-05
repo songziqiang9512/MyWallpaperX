@@ -188,6 +188,11 @@ final class WallpaperGridScrollView: NSScrollView {
     private var scrollAnimation: UUID?
     var isAnimatingScroll: Bool { scrollAnimation != nil }
 
+    func scrollGridToTop(animated: Bool = true, settled: @escaping () -> Void = {}) {
+        scrollGrid(to: NSPoint(x: 0, y: gridDocumentTopY),
+                   animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, settled: settled)
+    }
+
     func scrollGrid(to origin: NSPoint, animated: Bool, settled: @escaping () -> Void) {
         cancelAnimatedScroll()
         guard contentView.bounds.origin != origin else { settled(); return }

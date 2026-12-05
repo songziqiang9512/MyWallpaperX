@@ -13,12 +13,15 @@ import Darwin
         let library = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let mode = CommandLine.arguments[2]
         typealias T = SteamWorkshopLibraryTransaction
+        let trash = library.appendingPathComponent(".test-trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
         let legacyHint = mode.hasSuffix("legacy-hint")
         let entryName = legacyHint ? "scene.json" : "index.html"
+        let contentType = mode == "delete-protected" ? "unknown" : legacyHint ? "scene" : "web"
         func prepare(_ payload: String) throws -> SteamWorkshopLibraryCommit {
             var commit = SteamWorkshopLibraryCommit(version: 2, workshopId: "123456", jobId: payload,
                 attempt: 1, directoryName: "123456-" + UUID().uuidString.lowercased(), manifestId: "123",
-                contentDigest: String(repeating: "a", count: 64), contentType: legacyHint ? "scene" : "web", entryPath: entryName,
+                contentDigest: String(repeating: "a", count: 64), contentType: contentType, entryPath: entryName,
                 committedAt: Date())
             if legacyHint {
                 commit.sceneReceipt = .init(schemaVersion: 999, relativePath: "../obsolete-sidecar.json",
@@ -88,7 +91,7 @@ import Darwin
                 struct Metadata: Encodable { let commit: SteamWorkshopLibraryCommit }
                 var removed = next; removed.removed = true
                 try T.publish(metadata: JSONEncoder().encode(Metadata(commit: removed)), itemID: "123456", libraryRoot: library)
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
                 try T.recoverPublications(libraryRoot: library)
                 precondition(!FileManager.default.fileExists(atPath: target.path), "recovery resurrected deleted content")
                 let third = try prepare("third")
@@ -151,7 +154,7 @@ import Darwin
                 } catch {}
                 var removed = next; removed.removed = true
                 try T.publish(metadata: data(removed), itemID: "123456", libraryRoot: library)
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
                 try T.recoverPublications(libraryRoot: library)
                 let third = try prepare("third")
                 let thirdCurrent = try T.canonicalCommit(third)
@@ -163,11 +166,33 @@ import Darwin
                 precondition(T.isAvailable(thirdCurrent, libraryRoot: library))
             }
             if mode == "delete" {
-                do { try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: canonical)
+                do { try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: canonical, trashDirectory: trash)
                     fatalError("stale identity deleted current content") } catch {}
                 precondition(T.isAvailable(next, libraryRoot: library))
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
                 precondition(!FileManager.default.fileExists(atPath: target.path))
+            }
+            if mode == "delete-protected" {
+                let protected = target.appendingPathComponent("shaders", isDirectory: true)
+                try FileManager.default.createDirectory(at: protected, withIntermediateDirectories: false)
+                try Data([42]).write(to: protected.appendingPathComponent("compiled"))
+                try FileManager.default.removeItem(at: target.appendingPathComponent("project.json"))
+                let neighbor = target.deletingLastPathComponent().appendingPathComponent("654321", isDirectory: true)
+                try FileManager.default.createDirectory(at: neighbor, withIntermediateDirectories: false)
+                let collision = trash.appendingPathComponent(target.lastPathComponent)
+                try Data([43]).write(to: collision)
+                try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: protected.path)
+                defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: protected.path) }
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
+                guard let moved = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
+                    .first(where: { $0 != collision }) else { throw CocoaError(.fileReadNoSuchFile) }
+                let movedProtected = moved.appendingPathComponent("shaders", isDirectory: true)
+                try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: movedProtected.path)
+                let movedEntry = try String(contentsOf: moved.appendingPathComponent(entryName), encoding: .utf8)
+                let movedShader = try Data(contentsOf: movedProtected.appendingPathComponent("compiled"))
+                let earlierTrash = try Data(contentsOf: collision)
+                precondition(movedEntry == "second" && movedShader == Data([42]) && earlierTrash == Data([43]))
+                precondition(!FileManager.default.fileExists(atPath: target.path) && FileManager.default.fileExists(atPath: neighbor.path))
             }
         }
         print("PASS: " + mode)
@@ -205,6 +230,7 @@ class SteamLibraryPublicationTests(unittest.TestCase):
     def test_cleanup_recovery_preserves_refreshed_metadata(self): self.run_case('recover-enriched')
     def test_unknown_numeric_directory_is_preserved(self): self.run_case('foreign')
     def test_delete_requires_current_identity_and_removes_files(self): self.run_case('delete')
+    def test_delete_moves_incomplete_project_with_protected_child_as_one_entry(self): self.run_case('delete-protected')
 
     def test_recovery_after_old_marker_rewrite(self): self.run_case('recover-retired-marker')
     def test_recovery_after_old_generation_rename(self): self.run_case('recover-retired-directory')

@@ -157,24 +157,25 @@ extension SteamWorkshopService {
         }
     }
 
-    func openAuthorWorkshopFromLocalDownloadMetadata(for item: SteamWorkshopBrowserItem) {
+    func openAuthorWorkshopFromLocalDownloadMetadata(for item: SteamWorkshopBrowserItem,
+                                                    returningTo origin: SteamWorkshopAuthorReturnDestination? = nil) {
         guard selectedDownloadInspectorItem?.id == item.id,
               let record = latestDownloadRecord(for: item.id) else {
-            openAuthorWorksPage(for: item)
+            showAuthorWorkshop(for: item, returningTo: origin)
             return
         }
 
         if let cachedItem = record.displayItem,
            Self.creatorID(from: cachedItem.authorProfileURL) != nil
             || Self.creatorID(from: cachedItem.authorWorkshopURL) != nil {
-            openAuthorWorksPage(for: cachedItem)
+            showAuthorWorkshop(for: cachedItem, returningTo: origin)
             return
         }
 
         if Self.creatorID(from: item.authorProfileURL) != nil
             || Self.creatorID(from: item.authorWorkshopURL) != nil {
             persistRefreshedDownloadMetadata(item)
-            openAuthorWorksPage(for: item)
+            showAuthorWorkshop(for: item, returningTo: origin)
             return
         }
 
@@ -208,7 +209,7 @@ extension SteamWorkshopService {
                     self.statusMessage = String(localized: "Couldn't get the author's Workshop link.")
                     return
                 }
-                self.openAuthorWorksPage(for: resolved)
+                self.showAuthorWorkshop(for: resolved, returningTo: origin)
             }
         }
     }

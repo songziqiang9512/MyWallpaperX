@@ -77,11 +77,12 @@ extension SteamWorkshopService {
         }
     }
 
-    func showAuthorWorkshop(for item: SteamWorkshopBrowserItem) {
+    func showAuthorWorkshop(for item: SteamWorkshopBrowserItem, returningTo origin: SteamWorkshopAuthorReturnDestination? = nil) {
         guard let workshopURL = Self.resolvedAuthorWorkshopURL(for: item) else { return }
         // Capture the visible consumer before dismissing it. Browser source is
         // retained while Downloads is visible, so source alone is not an origin.
-        if !browseContext.isAuthorWorkshop {
+        if let origin { authorWorkshopReturnDestination = origin }
+        else if !browseContext.isAuthorWorkshop {
             authorWorkshopReturnDestination = selectedDownloadInspectorItem != nil
                 ? .downloads : (source.isPersonal ? .personal : .discovery)
         }
@@ -147,11 +148,14 @@ extension SteamWorkshopService {
         discoveryBrowseSnapshot = nil
         suppressAutomaticBrowseNavigation = false
         guard selectOrigin else { return }
-        if destination != .downloads {
+        switch destination {
+        case .library(_, let restore): restore()
+        case .downloads:
+            NotificationCenter.default.post(name: .appKitSelectItemRequested, object: nil, userInfo: ["selectedItem": "steamDownloads"])
+        case .discovery, .personal:
             prepareForBrowserEntry()
+            requestSteamWorkshopBrowserSelection()
         }
-        NotificationCenter.default.post(name: .appKitSelectItemRequested, object: nil,
-            userInfo: ["selectedItem": destination.selectionKey])
     }
 
     func handleBrowserQueryChanged() {

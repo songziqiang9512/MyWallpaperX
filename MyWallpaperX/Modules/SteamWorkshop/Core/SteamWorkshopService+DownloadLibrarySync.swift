@@ -441,17 +441,15 @@ extension SteamWorkshopService {
     }
 
     func loadLegacyVideoDownloadSnapshot(
-        matching record: SteamWorkshopDownloadRecord
+        for videoURL: URL, libraryRoot: URL
     ) throws -> SteamWorkshopDownloadMetadataSnapshot? {
-        guard record.contentType == .video,
-              let videoURL = record.exportedVideoURL ?? record.sourceVideoURL else { return nil }
-        let filename = downloadMetadataFileURL(forVideoURL: videoURL).lastPathComponent
+        let key = videoURL.deletingPathExtension().lastPathComponent
         let entries = try SteamWorkshopLibraryTransaction.publishedMetadata(
-            libraryRoot: steamDownloadLibraryRootURL,
+            libraryRoot: libraryRoot,
             requireComplete: true,
-            matchingFilename: filename
+            matchingFilename: key + ".json"
         )
-        guard let data = entries[String(filename.dropLast(5))] else { return nil }
+        guard let data = entries[key] else { return nil }
         guard let snapshot = try? JSONDecoder().decode(SteamWorkshopDownloadMetadataSnapshot.self, from: data) else {
             throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The legacy video download index is incomplete. Removal refused."))
         }

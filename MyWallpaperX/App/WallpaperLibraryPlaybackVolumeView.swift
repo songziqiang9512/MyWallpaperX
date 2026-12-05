@@ -110,6 +110,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
     weak var outerGlass: NSGlassEffectView?
     private(set) var isOpen = false
     var onDisclosureChange: (() -> Void)?
+    private static let speakerWidth: CGFloat = 36
     private let coveredControls: NSStackView
     private let speaker: NSButton
     private let capsule = NSGlassEffectView()
@@ -123,7 +124,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
         super.init(frame: .zero)
 
         coveredControls.alignment = .centerY
-        coveredControls.spacing = 11
+        coveredControls.spacing = 8
         coveredControls.wantsLayer = true
         let surface = NSView()
         surface.clipsToBounds = true
@@ -139,8 +140,8 @@ final class PlaybackBarVolumeDisclosure: NSView {
         track.translatesAutoresizingMaskIntoConstraints = false
         speaker.translatesAutoresizingMaskIntoConstraints = false
         for button in [leading, queue, speaker] {
-            button.widthAnchor.constraint(equalToConstant: 30).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 30).isActive = true
+            button.widthAnchor.constraint(equalToConstant: button === speaker ? Self.speakerWidth : 26).isActive = true
+            button.heightAnchor.constraint(equalToConstant: button === speaker ? Self.height : 26).isActive = true
         }
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: 112), heightAnchor.constraint(equalToConstant: Self.height),
@@ -148,7 +149,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
             coveredControls.centerYAnchor.constraint(equalTo: centerYAnchor),
             speaker.trailingAnchor.constraint(equalTo: trailingAnchor),
             speaker.centerYAnchor.constraint(equalTo: centerYAnchor),
-            track.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -35),
+            track.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.speakerWidth - 5),
             track.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
             track.widthAnchor.constraint(equalToConstant: 60)
         ])
@@ -249,7 +250,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
             return convert(NSPoint(x: glass.bounds.maxX - inset, y: glass.bounds.midY), from: glass).x
         } ?? bounds.maxX
         let edge = bounds.maxX + (trailing - bounds.maxX) * growth
-        let size = NSSize(width: edge - (bounds.maxX - 30) * (1 - growth), height: 30 + (bounds.height - 30) * growth)
+        let size = NSSize(width: edge - (bounds.maxX - Self.speakerWidth) * (1 - growth), height: bounds.height)
         let rect = NSRect(x: edge - size.width, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         if capsule.frame != rect { capsule.frame = rect }

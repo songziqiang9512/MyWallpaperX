@@ -27,9 +27,10 @@ import Combine
     private var cardState: WallpaperLibraryCardStateProjection?
     private var downloadedContent: [WallpaperReference: WallpaperContentItem] = [:]
     private var playlistNames: [WallpaperReference: [String]] = [:]
-    private var lastRenderSignature: RenderSignature?
+    private var lastRenderSignature: WallpaperLibraryRenderSignature?
     private var picker: WallpaperPlaylistPickerController?
     private var backgroundStyle = WallpaperSettings.defaults.libraryBackgroundStyle
+    private weak var listTintSource: ListThumbnailTintSource?
     var onGridLayoutChanged, onNavigationContextChanged: (() -> Void)?
     private struct DirectoryReturnContext: Equatable {
         let playlistID: UUID
@@ -70,45 +71,6 @@ import Combine
         case .wallhaven, .pixiv: return onlineImages.browser(for: workspace.presentation.page)?.clipWidth ?? 0
         case .playlists: return directory.clipWidth
         default: return grid.isViewLoaded ? grid.scrollView.contentView.bounds.width : 0
-        }
-    }
-
-    private struct RenderSignature: Equatable {
-        let page: WallpaperLibraryPage
-        var query: WallpaperLibraryQueryState
-        let items: [WallpaperContentItem]
-        let selection: WallpaperLibrarySelectionState
-        let catalogRevision: UInt64
-        let projectionRevision: UInt64
-        let relationshipsRevision: Int64
-        let resetEpoch: UUID
-        let sequenceReference: WallpaperReference?
-        let sequenceTicket: PlaybackSwitchTicket?
-        let ticket: PlaybackSwitchTicket?
-        let pendingReference: WallpaperReference?
-        let pendingSequenceTicket: PlaybackSwitchTicket?
-        let pendingRuntimeTicket: PlaybackSwitchTicket?
-        let canEdit: Bool
-        let recoveryNotice: String?
-        let operationError: String?
-        let operationErrorEvent: UInt64
-        let visible: Bool
-
-        func hasSamePlaybackInputs(as other: Self) -> Bool {
-            sequenceReference == other.sequenceReference && sequenceTicket == other.sequenceTicket && ticket == other.ticket
-                && pendingReference == other.pendingReference && pendingSequenceTicket == other.pendingSequenceTicket
-                && pendingRuntimeTicket == other.pendingRuntimeTicket
-        }
-
-        func hasSameSourceInputs(as other: Self) -> Bool {
-            var query = self.query, otherQuery = other.query
-            query.preferredColumns = 5; otherQuery.preferredColumns = 5
-            query.scrollAnchor = nil; otherQuery.scrollAnchor = nil
-            query.scrollOffset = nil; otherQuery.scrollOffset = nil
-            query.scrollAtTop = nil; otherQuery.scrollAtTop = nil
-            return page == other.page && catalogRevision == other.catalogRevision && projectionRevision == other.projectionRevision
-                && relationshipsRevision == other.relationshipsRevision && resetEpoch == other.resetEpoch
-                && query == otherQuery && items == other.items
         }
     }
 
@@ -195,6 +157,9 @@ import Combine
         playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
         playbackBar.install(in: chrome, onQueueOcclusionChange: onQueueOcclusionChange) { [weak self] in self?.inspector.closeInspector() }
         configureActions()
+        let tint = AppKitListBackgroundTint.shared
+        tint.onDemandChange = { [weak self] active in self?.artwork.setDirectoryTintDemanded(active) }
+        artwork.setDirectoryTintDemanded(tint.isActive)
         manager.$settings.map(\.libraryBackgroundStyle).removeDuplicates()
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
             .store(in: &subscriptions)
@@ -225,7 +190,8 @@ import Combine
                 self.steamBrowserContent.refreshLibraryActions()
             }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .appKitSelectItemRequested).receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.handleNavigation($0) }.store(in: &subscriptions)
+            .compactMap { WallpaperLibraryPage(navigationSelectionKey: $0.userInfo?["selectedItem"] as? String) }
+            .sink { [weak self] in self?.navigate(to: $0) }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .appOpenSettingsRequested).receive(on: DispatchQueue.main)
             .sink { _ in SettingsWindowController.shared.showWindow() }.store(in: &subscriptions)
         NotificationCenter.default.publisher(for: .wallpaperManagerDidResetToFreshInstallState).receive(on: DispatchQueue.main)
@@ -259,7 +225,7 @@ import Combine
             self.openPlaylist(id, fromDirectory: self.workspace.presentation.page == .playlists)
         }
         sidebar.onNavigate = { [weak self] page in
-            guard let self, self.permitsInput else { return }; self.navigate(to: page)
+            guard let self, self.permitsInput else { return }; self.navigate(to: page, reselectedFromSidebar: true)
         }
         sidebar.onPlaylistAction = { [weak self] in self?.performPlaylistAction($0) }
         sidebar.onAddReferences = { [weak self] refs, id in
@@ -292,7 +258,11 @@ import Combine
             }
             return { task.cancel() }
         }
-        artwork.onCoversChanged = { [weak self] in self?.covers = $0; self?.renderCovers() }
+        artwork.onCoversChanged = { [weak self] covers in
+            guard let self else { return }
+            self.covers = covers
+            if !isSuspended { renderCovers() }
+        }
         commands.onInspect = { [weak self] in self?.inspector.inspect(content: $0, tracksSelection: $1) }
         commands.onPreview = { [weak self] in _ = self?.inspector.preview(content: $0, tracksSelection: $1) }
         commands.onCloseInspector = { [weak self] in self?.inspector.closeInspector(); self?.inspector.closePreview() }
@@ -348,12 +318,13 @@ import Combine
             guard let self, self.permitsInput else { return }
             self.onlineImages.openAuthor(id, from: self.workspace.presentation.page)
         }
+        inspector.makeSteamAuthorReturnDestination = { [weak self] in self?.makeSteamAuthorReturnDestination() }
         split.onRestoreContentFocus = { [weak self] in self?.restoreContentFocus() }
     }
 
-    func navigate(to page: WallpaperLibraryPage) {
+    func navigate(to page: WallpaperLibraryPage, reselectedFromSidebar: Bool = false) {
         directoryReturnContext = nil
-        navigatePage(to: page)
+        navigatePage(to: page, reselectedFromSidebar: reselectedFromSidebar)
     }
 
     private func locatePlayingWallpaper() {
@@ -368,11 +339,17 @@ import Combine
                              transitioning: model.page != previousPage)
     }
 
-    private func navigatePage(to page: WallpaperLibraryPage) {
-        // The source retains its author/personal context and scroll receipt.
-        // Returning to discovery is the explicit toolbar Back action.
-        if page == workspace.presentation.page, !page.isRemoteBrowse, page != .playlists {
-            grid.scrollToTop()
+    private func navigatePage(to page: WallpaperLibraryPage, reselectedFromSidebar: Bool = false) {
+        // Provider navigation retains its author, query and scroll context.
+        if page == workspace.presentation.page {
+            switch page {
+            case .workshop where reselectedFromSidebar: steamBrowserContent.scrollToTop()
+            case .pixabay where reselectedFromSidebar: pixabayBrowserContent.scrollToTop()
+            case .wallhaven where reselectedFromSidebar, .pixiv where reselectedFromSidebar: onlineImages.browser(for: page)?.scrollToTop()
+            case .workshop, .pixabay, .wallhaven, .pixiv: break
+            case .playlists: directory.scrollToTop()
+            default: grid.scrollToTop()
+            }
             return
         }
         _ = workspace.presentation.switchPage(page)
@@ -399,23 +376,25 @@ import Combine
         actions.reorder(ids, completion: completion)
     }
 
-    private func handleNavigation(_ note: Notification) {
-        let page: WallpaperLibraryPage
-        switch note.userInfo?["selectedItem"] as? String {
-        case "steamWorkshop": page = .workshop
-        case "steamDownloads", "onlineDownloads": page = .downloads
-        case "onlineLibrary": page = .pixabay
-        case "wallhaven": page = .wallhaven
-        case "pixiv": page = .pixiv
-        case "staticImageLibrary": page = .images
-        default: return
+    func makeSteamAuthorReturnDestination() -> SteamWorkshopAuthorReturnDestination? {
+        let page = workspace.presentation.page, epoch = workspace.relationships.resetEpoch, directoryContext = directoryReturnContext
+        guard page != .workshop else { return steam.isBrowsingAuthorWorkshop ? nil : (steam.source.isPersonal ? .personal : .discovery) }
+        return .library(title: page == .downloads ? String(localized: "Back to Downloaded") : String(localized: "Back")) { [weak self] in
+            guard let self, workspace.presentation.page == .workshop else { return }
+            guard workspace.relationships.resetEpoch == epoch else { navigate(to: .playlists); return }
+            if case .playlist(let id) = page, !workspace.relationships.playlists.contains(where: { $0.id == id }) { navigate(to: .playlists); return }
+            directoryReturnContext = directoryContext.map { DirectoryReturnContext(playlistID: $0.playlistID, resetEpoch: epoch) }
+            navigatePage(to: page)
         }
-        navigate(to: page)
     }
 
-    private func render() {
-        guard !isSuspended else { return }
+    func render() {
         let model = workspace.presentation, state = model.state
+        if isSuspended {
+            if state.page == .playlists && backgroundStyle == .listCoverTint { updateDirectoryFacts() }
+            bindLocalTint(state)
+            return
+        }
         let relationships = workspace.relationships, catalog = workspace.catalog.catalog
         var query = state.query
         query.scrollAnchor = nil
@@ -423,7 +402,7 @@ import Combine
         query.scrollAtTop = nil
         let committed = manager.libraryPlaybackSequence.committed
         let pending = manager.libraryPlaybackSequence.pending
-        let signature = RenderSignature(page: state.page, query: query, items: state.queryResult.items, selection: state.selectionState,
+        let signature = WallpaperLibraryRenderSignature(page: state.page, query: query, items: state.queryResult.items, selection: state.selectionState,
             catalogRevision: catalog.revision, projectionRevision: workspace.projectionRevision,
             relationshipsRevision: relationships.revision, resetEpoch: relationships.resetEpoch,
             sequenceReference: committed?.reference, sequenceTicket: committed?.ticket,
@@ -461,8 +440,7 @@ import Combine
                 directory.restoreScrollAnchor(state.directoryScrollAnchor, offset: state.directoryScrollOffset,
                     atTop: state.directoryScrollAtTop)
             }
-            artwork.updateCurrentDirectory(firstPlaylistID: isVisible && backgroundStyle == .listCoverTint ? state.directoryEntries.first?.id : nil)
-            bindTint(artwork.currentListTintSource)
+            bindLocalTint(state)
             return
         }
         prepareCardState(state, catalog: catalog, relationships: relationships, signature: signature, previousSignature: previousSignature)
@@ -486,31 +464,56 @@ import Combine
             bindTint(ListThumbnailTintSource.mounted(in: browser.view))
             return
         }
-        let hasHeader: Bool
-        if case .playlist = state.page { hasHeader = true } else { hasHeader = false }
+        let hasHeader = if case .playlist = state.page { true } else { false }
         grid.update(page: state.page, items: state.queryResult.items, selection: state.selectionState,
             preferredColumns: state.query.preferredColumns, permitsDragging: commands.canOrganize,
             scrollAnchor: state.query.scrollAnchor, scrollOffset: state.query.scrollOffset, scrollAtTop: state.query.scrollAtTop,
-            resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil)
+            resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil,
+            animatesStructure: previousSignature?.query.hasSameFacets(as: state.query) != false)
         detail.present(grid)
         let selected = state.selectionState.references.count == 1 ? state.queryResult.items.first { state.selectionState.references.contains($0.reference) } : nil
         inspector.syncSelection(content: state.selectionState.isSelecting ? nil : selected)
-        artwork.updateCurrentList(first: isVisible ? state.queryResult.items.first : nil)
+        bindLocalTint(state)
+    }
+    private func bindLocalTint(_ state: WallpaperLibraryPresentationState) {
+        guard !state.page.isRemoteBrowse else { return }
+        if state.page == .playlists {
+            artwork.updateCurrentDirectory(firstPlaylistID: backgroundStyle == .listCoverTint ? state.directoryEntries.first?.id : nil)
+        } else { artwork.updateCurrentList(first: state.queryResult.items.first) }
         bindTint(artwork.currentListTintSource)
     }
 
     private func bindTint(_ source: ListThumbnailTintSource?) {
-        split.bindTint(source)
+        listTintSource = source
+        if backgroundStyle == .listCoverTint { split.bindTint(source) }
     }
 
     private func applyBackgroundStyle(_ style: LibraryBackgroundStyle) {
         backgroundStyle = style
-        let usesTint = style == .listCoverTint
+        let usesTint = style != .macOSNative
         sidebar.setUsesThumbnailTint(usesTint)
         split.setUsesThumbnailTint(usesTint)
         if workspace.presentation.page == .playlists {
-            artwork.updateCurrentDirectory(firstPlaylistID: usesTint && isVisible ? workspace.presentation.state.directoryEntries.first?.id : nil)
+            artwork.updateCurrentDirectory(firstPlaylistID: style == .listCoverTint ? workspace.presentation.state.directoryEntries.first?.id : nil)
         }
+        workspace.onCommittedArtwork = nil
+        switch style {
+        case .macOSNative: split.bindTint(nil)
+        case .listCoverTint: split.bindTint(listTintSource)
+        case .currentPlaybackTint:
+            workspace.onCommittedArtwork = { [weak self] in self?.artwork.updatePlaybackTint($0) }
+            refreshPlaybackTint()
+            split.bindTint(artwork.currentPlaybackTintSource)
+        }
+    }
+
+    private func refreshPlaybackTint() {
+        guard backgroundStyle == .currentPlaybackTint else { return }
+        let playback = manager.libraryPlaybackSequence.committed
+        let content = playback.flatMap { playback in
+            playback.ticket == manager.playbackSwitch.committed?.ticket ? try? workspace.content(for: playback.reference) : nil
+        }
+        artwork.updatePlaybackTint(content)
     }
 
     private func configureFileDrop(for page: WallpaperLibraryPage) {
@@ -530,7 +533,7 @@ import Combine
     }
 
     private func prepareCardState(_ state: WallpaperLibraryPresentationState, catalog: WallpaperLibraryCatalog,
-                                  relationships: UserCollectionsSnapshot, signature: RenderSignature, previousSignature: RenderSignature?) {
+                                  relationships: UserCollectionsSnapshot, signature: WallpaperLibraryRenderSignature, previousSignature: WallpaperLibraryRenderSignature?) {
         do {
             let committed = manager.libraryPlaybackSequence.committed
             let pending = manager.libraryPlaybackSequence.pending
@@ -984,7 +987,6 @@ import Combine
         onlineImages.close(); creationNotice.dismiss()
         inspector.closeInspector(); inspector.closePreview()
         for token in [sidebarDemand, directoryDemand, headerDemand] { artwork.setDemand(sourceToken: token, playlistIDs: []) }
-        artwork.updateCurrentList(first: nil)
         workspace.catalog.setVisibleReferences([], sourceToken: gridDemand)
         adapter.updateViewport(visible: [], prefetch: [])
         picker?.close(); commands.playlists?.close()

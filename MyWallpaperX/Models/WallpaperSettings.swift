@@ -46,7 +46,7 @@ public struct WallpaperSettings: Codable, Equatable {
     var systemAudioSpectrumOffsetY: Double = 0.0
     var systemAudioSpectrumBarCount: Int = 28
     var systemAudioSpectrumPeakCapsEnabled: Bool = true
-    var libraryBackgroundStyle: LibraryBackgroundStyle = .listCoverTint
+    var libraryBackgroundStyle: LibraryBackgroundStyle = .macOSNative
     var libraryCardClickAction: LibraryCardClickAction = .selectOnly
     var keepDockIconVisible = false
     var webWallpaperAudioListening = true
@@ -180,12 +180,14 @@ public struct WallpaperSettings: Codable, Equatable {
 }
 
 public enum LibraryBackgroundStyle: String, Codable, CaseIterable, Sendable {
-    case listCoverTint
     case macOSNative
+    case listCoverTint
+    case currentPlaybackTint
 
     var title: String {
         switch self {
         case .listCoverTint: return String(localized: "Pick Colors from List")
+        case .currentPlaybackTint: return String(localized: "Pick Colors from Current Wallpaper")
         case .macOSNative: return String(localized: "Native macOS")
         }
     }

@@ -203,6 +203,7 @@ enum CacheClearOption {
     var source = CacheClearOption.featured, personalSort = CacheClearOption.subscriptionDate
     var trendingWindow = CacheClearOption.week, facetFilters = CacheClearOption.none
     var discoveryBrowseSnapshot: String? = "old", savedDiscoveryQueryBeforeAuthorBrowse: String? = "old"
+    var authorWorkshopReturnDestination: String? = "old"
     var isUpdatingBrowserQueryProgrammatically = false, suppressAutomaticBrowseNavigation = false
     var browserQuery = "old", navigationVersion = 0
     var detailCancellations = 0

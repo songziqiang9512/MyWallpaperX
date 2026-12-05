@@ -32,6 +32,23 @@ import Foundation
         checks["current-cache-reopens-the-selected-page-and-its-query"] = reopened.page == .videos && reopened.queryState == videoQuery
         _ = reopened.switchPage(.downloads)
         checks["current-cache-retains-the-other-pages-query"] = reopened.queryState == downloadQuery
+        let first = ref("fixture-first-941"), second = ref("fixture-second-525")
+        let playlistCatalog = WallpaperLibraryCatalog(videos: [item(first, date: 500), item(second, date: 1000)])
+        let playlistRelations = UserCollectionsSnapshot(revision: 2, resetEpoch: relationships.resetEpoch,
+            playlists: [mixed], members: [first, second].enumerated().map {
+                .init(playlistID: shared, reference: $0.element, position: $0.offset, addedAt: .now)
+            }, favorites: [], recent: [], aliases: [], locators: [])
+        _ = model.update(catalog: playlistCatalog, relationships: playlistRelations)
+        _ = model.switchPage(.playlist(shared))
+        _ = model.setQueryState(.init(search: first.sourceID, sort: .name, ascending: false))
+        let firstOnly = model.queryResult.items.map(\.reference) == [first]
+        let located = model.locate(second, on: .playlist(shared),
+            playbackQuery: .init(search: second.sourceID, sort: .createdAt, ascending: true))
+        let reopenedPlaylist = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
+        _ = reopenedPlaylist.update(catalog: playlistCatalog, relationships: playlistRelations)
+        checks["locating-from-an-old-playback-query-keeps-the-new-playlist-sort-after-reopening"] = firstOnly && located
+            && reopenedPlaylist.page == .playlist(shared) && reopenedPlaylist.queryState.sort == .name
+            && !reopenedPlaylist.queryState.ascending && reopenedPlaylist.queryResult.items.map(\.reference) == [second]
         model.resetViewState()
         checks["reset-persists-current-empty-page-preferences"] = WallpaperLibraryPresentation(collections: nil, defaults: defaults).queryState == .init()
         for version in 0..<4 {

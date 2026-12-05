@@ -34,7 +34,7 @@ import Foundation
     func perform(_ commands: [UserCollectionsCommand], undoName: String? = nil,
                  expectedEpoch: UUID? = nil) async throws -> UserCollectionsSnapshot {
         let clearsHistory = commands.contains {
-            switch $0 { case .clearRecent, .removeRecent: return true; default: return false }
+            switch $0 { case .clearRecent, .removeRecent, .removeDeletedSources: return true; default: return false }
         }
         let pendingSequences = clearsHistory ? Set(pendingHistory.map(\.sequence)) : []
         return try await enqueueOperation(expectedEpoch: expectedEpoch, undoName: undoName,
@@ -103,7 +103,7 @@ import Foundation
         for command in commands {
             switch command {
             case .clearRecent: clearAll = true
-            case .removeRecent(let references): removed.formUnion(references)
+            case .removeRecent(let references), .removeDeletedSources(let references, _): removed.formUnion(references)
             default: break
             }
         }

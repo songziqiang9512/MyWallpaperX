@@ -209,30 +209,63 @@ nonisolated extension SteamWorkshopLibraryTransaction {
         _ = unlinkat(library.value, publicationsName, AT_REMOVEDIR)
     }
 
-    /// Explicit user deletion is immediate, independent of background version retention.
-    /// Only a direct content child of a configured type root can be removed.
+    /// Move the current source as one entry. Recursive cleanup of a project can
+    /// remove playable files before failing in a protected child directory.
     static func removeContent(at url: URL, itemID: String, libraryRoot: URL,
-                              expectedCommit: SteamWorkshopLibraryCommit?) throws {
+                              expectedCommit: SteamWorkshopLibraryCommit?, trashDirectory: URL? = nil) throws {
         let library = try configuredRoot(libraryRoot)
         let parentURL = url.deletingLastPathComponent().standardizedFileURL
-        try require(["Scene", "Web", "Video"].contains(parentURL.lastPathComponent)
+        try require(publicTypeDirectories.values.contains(parentURL.lastPathComponent)
             && (try configuredRoot(parentURL.deletingLastPathComponent())) == library)
         let parent = try directory(absoluteDirectory(library), parentURL.lastPathComponent)
         let name = url.lastPathComponent
         var value = stat()
         guard fstatat(parent.value, name, &value, AT_SYMLINK_NOFOLLOW) == 0 else {
-            try require(errno == ENOENT); return
+            if errno == ENOENT { return }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        if (value.st_mode & S_IFMT) == S_IFDIR {
+        let isDirectory = (value.st_mode & S_IFMT) == S_IFDIR
+        let opened: FD
+        let identity: SteamWorkshopStagingLeaseIdentity?
+        if isDirectory {
             try require(name == itemID || name.hasPrefix(itemID + "-"))
-            let identity = try validatedFilesystemIdentity(value)
-            try removeOwnedTree(parent: parent, name: name, expectedIdentity: identity, expectedMarker: expectedCommit)
+            identity = try validatedFilesystemIdentity(value)
+            opened = try directory(parent, name)
+            if let expectedCommit {
+                try require(try markerCommit(in: opened) == expectedCommit,
+                    String(localized: "The download version changed. Refresh and try deleting again."))
+            } else {
+                var marker = stat()
+                try require(fstatat(opened.value, ownershipMarkerName, &marker, AT_SYMLINK_NOFOLLOW) != 0 && errno == ENOENT,
+                    String(localized: "The download version changed. Refresh and try deleting again."))
+            }
         } else {
-            try require(expectedCommit == nil && parentURL.lastPathComponent == "Video")
-            let file = try openFile(parent, name)
-            try require(samePinnedFileSnapshot(try info(file, regular: true), value))
-            try require(unlinkat(parent.value, name, 0) == 0)
+            try require((value.st_mode & S_IFMT) == S_IFREG && expectedCommit == nil && parentURL.lastPathComponent == "Video")
+            identity = nil
+            opened = try openFile(parent, name)
         }
+        let pinned = try info(opened, regular: !isDirectory)
+        if let identity { try require(try validatedFilesystemIdentity(pinned) == identity) }
+        else { try require(samePinnedFileSnapshot(pinned, value)) }
+
+        let destination = try trashDirectory ?? FileManager.default.url(
+            for: .trashDirectory, in: .userDomainMask, appropriateFor: url, create: true)
+        let trash = try absoluteDirectory(configuredRoot(destination))
+        func move(to target: String) throws -> Bool {
+            var current = stat()
+            let changed = String(localized: "The download version changed. Refresh and try deleting again.")
+            try require(fstatat(parent.value, name, &current, AT_SYMLINK_NOFOLLOW) == 0, changed)
+            if let identity { try require(try validatedFilesystemIdentity(current) == identity, changed) }
+            else { try require(samePinnedFileSnapshot(current, pinned), changed) }
+            if renameatx_np(parent.value, name, trash.value, target, UInt32(RENAME_EXCL)) == 0 { return true }
+            if errno == EEXIST { return false }
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        if try !move(to: name) {
+            let suffix = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
+            guard try move(to: UUID().uuidString + suffix) else { throw POSIXError(.EEXIST) }
+        }
+        _ = fsync(trash.value)
         _ = fsync(parent.value)
     }
 }

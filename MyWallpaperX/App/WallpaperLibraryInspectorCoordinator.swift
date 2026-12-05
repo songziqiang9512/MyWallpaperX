@@ -31,6 +31,7 @@ import QuickLookUI
     private var previewTracksSelection = true
     var isSwitching: ((WallpaperReference) -> Bool)?
     var onOnlineImageAuthor: ((OnlineImageAuthor) -> Void)?
+    var makeSteamAuthorReturnDestination: (() -> SteamWorkshopAuthorReturnDestination?)?
     private(set) var previewURL: URL?
     private var previewRevision: String?
     var onPreviewLoadingChange: (() -> Void)?
@@ -336,7 +337,9 @@ import QuickLookUI
             if let record = steam.downloads.first(where: { matches($0.id) }) {
                 let item = record.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: record)
                 steam.presentDownloadInspector(item)
-                return AppKitSteamWorkshopItemDetailView(item: item, service: steam, libraryActions: actions)
+                let view = AppKitSteamWorkshopItemDetailView(item: item, service: steam, libraryActions: actions)
+                view.makeAuthorReturnDestination = makeSteamAuthorReturnDestination
+                return view
             }
         case .pixabay:
             if content.publishedAvailability == .remote, let pixabayItem {

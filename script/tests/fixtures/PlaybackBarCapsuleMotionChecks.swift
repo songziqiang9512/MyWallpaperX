@@ -94,7 +94,7 @@ private final class QueueTestDocument: NSView {
                     && abs($0.corner * 2 - $0.rect.height) < 0.1
             },
             "distinct-native-intermediate-frames": opened && frames.contains { $0.rect.width > 180 && $0.rect.width < 410 }
-                && rest.rect.height == 29 && full.rect.size == NSSize(width: 452, height: 50),
+                && rest.rect.height == 29 && full.rect.size == NSSize(width: 600, height: 50),
             "contents-fade-in-place-without-overlap": frames.contains { $0.compact > 0.1 && $0.compact < 0.9 }
                 && frames.contains { $0.expanded > 0.1 && $0.expanded < 0.9 }
                 && frames.allSatisfy { frame in
@@ -142,10 +142,54 @@ private final class QueueTestDocument: NSView {
         let besideQueue = glass.frame
         glass.setTrailingOcclusion(0)
         checks["queue-reveal-centers-and-constrains-the-capsule-in-remaining-space"] =
-            partway.midX == withoutQueue.midX - 50 && partway.width == withoutQueue.width
+            partway.midX == withoutQueue.midX - 50 && partway.width == 544
             && besideQueue.midX == 190 && besideQueue.maxX == 380 && glass.frame == withoutQueue
 
+        glass.setCompactWidth(280)
+        checks["new-title-width-only-changes-the-compact-state"] = glass.frame == withoutQueue
+
+        let previous = PlaybackBarTransportButton(symbol: "backward.fill", help: "Previous", direction: -1)
+        let next = PlaybackBarTransportButton(symbol: "forward.fill", help: "Next", direction: 1)
+        let play = PlaybackBarTransportButton(symbol: "pause.fill", help: "Pause")
+        for (index, button) in [previous, next, play].enumerated() {
+            button.frame = NSRect(x: 280 + 44 * index, y: 155, width: 34, height: 34)
+            host.addSubview(button)
+        }
+        host.layoutSubtreeIfNeeded()
+        previous.confirmActivation(); next.confirmActivation()
+        let previousIcons = previous.subviews[0].subviews
+        let nextIcons = next.subviews[0].subviews
+        func rollTarget(_ view: NSView) -> CGFloat? {
+            let group = view.layer?.animation(forKey: "transport-roll") as? CAAnimationGroup
+            return (group?.animations?.first as? CABasicAnimation)?.toValue as? CGFloat
+        }
+        checks["transport-arrow-glyphs-roll-in-opposite-directions-inside-fixed-hit-areas"] =
+            rollTarget(previousIcons[0]) == -34 && rollTarget(nextIcons[0]) == 34
+            && rollTarget(previousIcons[1]) == 0 && rollTarget(nextIcons[1]) == 0
+            && previous.subviews[0].clipsToBounds && next.subviews[0].clipsToBounds
+            && previous.hitTest(NSPoint(x: previous.frame.midX, y: previous.frame.midY)) === previous
+        let press = play.subviews[0].layer
+        play.confirmActivation()
+        checks["transport-press-pulses-glyphs-without-moving-the-button"] =
+            press?.animation(forKey: "transport-press") is CAKeyframeAnimation
+            && CATransform3DIsIdentity(play.layer!.transform)
+        play.showSymbol("play.fill", label: "Play")
+        let playIcons = play.subviews[0].subviews
+        checks["confirmed-playback-state-cross-fades-two-glyphs-in-place"] = play.toolTip == "Play"
+            && playIcons[0].layer?.opacity == 0 && playIcons[1].layer?.opacity == 1
+            && playIcons.allSatisfy { $0.layer?.animation(forKey: "transport-state")?.duration == 0.18 }
+        let uncentered = CALayer()
+        uncentered.bounds.size = .init(width: 30, height: 40)
+        uncentered.anchorPoint = .zero
+        let transform = uncentered.centeredPlaybackScale(1.1)
+        checks["playback-glyph-and-cover-scale-preserve-visual-center-for-an-offset-anchor"] =
+            abs(15 * transform.m11 + transform.m41 - 15) < 0.01
+            && abs(20 * transform.m22 + transform.m42 - 20) < 0.01
+
         reduceMotion = true
+        play.showSymbol("pause.fill", label: "Pause")
+        checks["reduced-motion-swaps-symbol-without-retaining-state-animations"] =
+            play.toolTip == "Pause" && playIcons.allSatisfy { $0.layer?.animation(forKey: "transport-state") == nil }
         glass.setExpanded(false, animated: true)
         checks["reduced-motion-switches-immediately"] = glass.frame.height == 29 && compact.alphaValue == 1
             && expanded.isHidden

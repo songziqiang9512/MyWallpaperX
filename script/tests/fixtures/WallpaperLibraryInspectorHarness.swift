@@ -54,7 +54,9 @@ final class SILInspectorView: RecordingInspectorView {
     init(wallpaper: SILWallpaper, service: SILService, libraryActions: WallpaperInspectorActions) { super.init(libraryActions) }
     required init?(coder: NSCoder) { nil }
 }
+enum SteamWorkshopAuthorReturnDestination {}
 final class AppKitSteamWorkshopItemDetailView: RecordingInspectorView {
+    var makeAuthorReturnDestination: (() -> SteamWorkshopAuthorReturnDestination?)?
     init(item: SteamWorkshopBrowserItem, service: SteamWorkshopService, libraryActions: WallpaperInspectorActions) { super.init(libraryActions) }
     required init?(coder: NSCoder) { nil }
 }

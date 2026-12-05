@@ -763,7 +763,8 @@ extension SteamWorkshopService {
             dependencyItemID: source.dependencyItemID,
             dependencyStatus: source.dependencyStatus,
             createdAt: statistics.createdAt,
-            sizeBytes: statistics.bytes
+            sizeBytes: statistics.bytes,
+            publishedRevision: metadata?.commit.flatMap(SteamWorkshopLibraryTransaction.storageIdentity(for:))
         )
     }
 

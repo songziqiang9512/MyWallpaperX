@@ -204,6 +204,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         let saved = sessions[destination]?.query ?? .init()
         var queries = [saved]
         if var captured = playbackQuery {
+            captured.sort = saved.sort
+            captured.ascending = saved.ascending
             captured.preferredColumns = saved.preferredColumns
             captured.scrollAnchor = saved.scrollAnchor
             captured.scrollOffset = saved.scrollOffset
@@ -481,9 +483,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             var entries: [WallpaperPlaylistDirectoryEntry]?
             var session = sessions[requestedPage] ?? Session()
             let clearsSelection = entering || reference != nil || session.selection.isSelecting && (
-                query.search != session.query.search || query.providers != session.query.providers
-                || query.kinds != session.query.kinds || query.ratings != session.query.ratings
-                || query.resolutions != session.query.resolutions)
+                query.search != session.query.search || !query.hasSameFacets(as: session.query))
             session.query = query
             if let catalog, let relationships {
                 result = try project(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)

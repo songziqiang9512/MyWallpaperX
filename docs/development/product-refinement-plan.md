@@ -28,7 +28,7 @@
 
 4. **主窗播放条。** 已交付确认效果图的紧凑状态胶囊与完整玻璃条，以及「界面」中的总开关和两个独立显隐条件。对照签名 Debug 的短名、长名和 900 pt 窄窗画面，绿黄点和无后缀标题分别落在收起态，完整条保留作品命令及尾部音量。最终版按住播放键 2.15 秒后释放，视频仍处于当前会话；普通单击可暂停。三档模式、收藏、作品菜单、音量及固定预览各按原命令验证。设计与结果归 `.artifacts/main-window-playback-disclosure-20261204/manifest.json`。播放提交、9 张视频网格正反滚动与惯性反例见 `.artifacts/main-window-playback-bar-20261204/manifest.json`。 [播放条合同](immersive-ui-design.md#focus-and-playback)
 
-12. **菜单栏长按停止。** 已交付短按播放或暂停、0.5 秒停止方块和环、2 秒沿原事务停播。3174321827 签名 Debug 实测短按暂停与恢复，0.93 秒、1.84 秒松手及拖出均维持播放，按满时鼠标抬起前会话已退场。换票据取消和辅助功能动作由原生夹具覆盖。证据归 `.artifacts/status-panel-hold-stop-20261204/manifest.json`。 [状态栏面板](status-bar-panel-redesign.md)
+12. **菜单栏长按停止。** 已交付短按播放或暂停、按下立即显示停止方块和计时环，满 2 秒沿原事务停播。3174321827 签名 Debug 实测短按暂停与恢复，0.93 秒、1.84 秒松手及拖出均维持播放，按满时鼠标抬起前会话已退场。换票据取消和辅助功能动作由原生夹具覆盖。证据归 `.artifacts/status-panel-hold-stop-20261204/manifest.json`。 [状态栏面板](status-bar-panel-redesign.md)
 
 13. **菜单栏标题。** 已交付默认应用名和「界面」中的可选标题。隔离签名 Debug 实测回车去首尾空白、直接关窗保存、重启读取、清空后按 Tab 回到默认。原生夹具核旧快照和长标题的辅助功能全文。证据归 `.artifacts/status-panel-title-20261204/manifest.json`。 [状态栏面板](status-bar-panel-redesign.md)
 

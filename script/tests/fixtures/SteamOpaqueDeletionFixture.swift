@@ -16,7 +16,7 @@ extension SteamWorkshopService {
         }
         downloads = rows()
         let result: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
-            deleteSourceFiles(itemIDs: [nfd]) { continuation.resume(returning: $0) }
+            deleteSourceFiles(sources: [(nfd, second.path, nil)]) { continuation.resume(returning: $0) }
         }
         precondition(result.items.count == 1 && result.items[0].reference.sourceID.utf8.elementsEqual(nfd.utf8)
             && result.items[0].succeeded && !FileManager.default.fileExists(atPath: second.path))
@@ -28,7 +28,7 @@ extension SteamWorkshopService {
         SteamReadyUpdateDeletionFixtureState.videoURLs[Data(nfc.utf8)] = outside
         downloads = rows()
         let partial: WallpaperSourceDeletionResult = await withCheckedContinuation { continuation in
-            deleteSourceFiles(itemIDs: [nfc, nfd]) { continuation.resume(returning: $0) }
+            deleteSourceFiles(sources: [(nfc, outside.path, nil), (nfd, second.path, nil)]) { continuation.resume(returning: $0) }
         }
         let outcomes = Dictionary(uniqueKeysWithValues: partial.items.map { ($0.reference, $0.succeeded) })
         precondition(outcomes.count == 2 && outcomes[.init(provider: .steamWorkshop, sourceID: nfc)] == false

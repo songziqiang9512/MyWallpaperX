@@ -94,7 +94,10 @@ extension UserCollectionsStore {
         let app = NSApplication.shared
         Task { @MainActor in
             do { try await run() }
-            catch { fatalError("Real Picker fixture: \(error)") }
+            catch {
+                FileHandle.standardError.write(Data("Real Picker fixture: \(error)\n".utf8))
+                exit(EXIT_FAILURE)
+            }
             app.stop(nil)
             if let event = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
                 windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) { app.postEvent(event, atStart: false) }
@@ -214,8 +217,12 @@ extension UserCollectionsStore {
             if app.mainMenu?.performKeyEquivalent(with: event) != true { app.sendEvent(event) }
             await settle()
         }
-        func addButton(_ panel: NSWindow) -> NSButton { descendants(panel.contentView!, NSButton.self).first { $0.title.hasPrefix("已添加 ") }! }
-        func footer(_ panel: NSWindow) -> String { descendants(panel.contentView!, NSTextField.self).first { $0.stringValue.hasPrefix("已选 ") }!.stringValue }
+        func addButton(_ panel: NSWindow) -> NSButton? {
+            panel.contentView.flatMap { descendants($0, NSButton.self).first { $0.keyEquivalent == "\r" } }
+        }
+        func footer(_ panel: NSWindow) -> String {
+            panel.contentView.flatMap { descendants($0, NSTextField.self).first { $0.stringValue.hasPrefix("已选 ") } }?.stringValue ?? ""
+        }
         func filter(_ picker: WallpaperPlaylistPickerController, _ panel: NSWindow, text: String, expectedCount: Int = 1) async throws {
             let search = descendants(panel.contentView!, NSSearchField.self).first!
             search.stringValue = text; picker.controlTextDidChange(.init(name: NSControl.textDidChangeNotification, object: search)); await settle()
@@ -237,7 +244,7 @@ extension UserCollectionsStore {
             let facts: [String: Any] = ["phase": phase, "items": grid.items.map { $0.reference.storageKey },
                 "selected": grid.selection.references.map(\.storageKey).sorted(), "selecting": grid.selection.isSelecting,
                 "nativeSelection": grid.collection.selectionIndexPaths.map(\.item).sorted(), "allowsMultiple": grid.collection.allowsMultipleSelection,
-                "footer": footer(panel), "add": addButton(panel).title, "addEnabled": addButton(panel).isEnabled,
+                "footer": footer(panel), "add": addButton(panel)?.title ?? "", "addEnabled": addButton(panel)?.isEnabled ?? false,
                 "keyPanel": app.keyWindow === panel, "gridResponder": panel.firstResponder === grid.collection,
                 "firstResponder": String(describing: panel.firstResponder), "canInput": WallpaperLibrarySheetPresentation.permitsInput(in: panel),
                 "members": collections.snapshot.members.filter { $0.playlistID == target }.map { $0.reference.storageKey }.sorted(),
@@ -325,7 +332,7 @@ extension UserCollectionsStore {
         try await key(0, "a", modifiers: .command)
         tracePicker("after-native-select-all", panel: panel, grid: grid)
         checks["picker-command-a-selects-the-real-grid-and-reports-selected-new-existing-counts"] = grid.selection.references.count == 8
-            && footer(panel) == "已选 8 项 · 将新增 6 项 · 2 项已在列表" && addButton(panel).title == "已添加 6 项"
+            && footer(panel) == "已选 8 项 · 将新增 6 项 · 2 项已在列表" && addButton(panel)?.title == "已添加 6 项"
         let existing = Set([values[0].reference, values[6].reference])
         let markerBindings = grid.collection.visibleItems().allSatisfy { cell in
             guard let path = grid.collection.indexPath(for: cell), let decoration = marker(cell) else { return false }
@@ -338,13 +345,13 @@ extension UserCollectionsStore {
         await settle()
         tracePicker("after-external-membership-publish", panel: panel, grid: grid)
         checks["external-membership-echo-recomputes-new-count-without-clearing-selection"] = footer(panel) == "已选 8 项 · 将新增 5 项 · 3 项已在列表"
-            && addButton(panel).title == "已添加 5 项" && grid.selection.references.count == 8
+            && addButton(panel)?.title == "已添加 5 项" && grid.selection.references.count == 8
         let child = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 180), styleMask: [.titled], backing: .buffered, defer: false)
         child.isReleasedWhenClosed = false
         panel.beginSheet(child, completionHandler: { _ in })
         try await wait("Picker nested panel not key") { child.isKeyWindow }
         let beforeNestedMembers = collections.snapshot, nestedSelection = grid.selection
-        addButton(panel).performClick(nil); picker.performZoom(-1); picker.focusSearch()
+        addButton(panel)?.performClick(nil); picker.performZoom(-1); picker.focusSearch()
         checks["nested-modal-domain-rejects-held-picker-add-search-and-zoom-without-touching-selection"] = collections.snapshot == beforeNestedMembers
             && grid.selection == nestedSelection && !picker.canFocusSearch && !picker.canZoom(-1)
             && panel.attachedSheet === child && child.isKeyWindow
@@ -354,9 +361,9 @@ extension UserCollectionsStore {
         tracePicker("after-native-video-filter", panel: panel, grid: grid)
         checks["source-filter-clips-selection-and-all-existing-selection-disables-add-zero"] = grid.items.count == 2
             && grid.selection.references.count == 2 && footer(panel) == "已选 2 项 · 将新增 0 项 · 2 项已在列表"
-            && addButton(panel).title == "已添加 0 项" && !addButton(panel).isEnabled
+            && addButton(panel)?.title == "已添加 0 项" && addButton(panel)?.isEnabled == false
         let beforeNoop = collections.snapshot
-        addButton(panel).performClick(nil); await settle()
+        addButton(panel)?.performClick(nil); await settle()
         checks["all-existing-add-zero-does-not-write-or-report-a-fake-success"] = collections.snapshot == beforeNoop && workspace.memberEdits.isEmpty
         source.selectedSegment = 2; _ = app.sendAction(source.action!, to: source.target, from: source); await settle()
         try await wait("Image filter did not finish its native grid transition") { grid.items.count == 2 && grid.items.allSatisfy { $0.kind == .image } }
@@ -442,7 +449,7 @@ extension UserCollectionsStore {
         let deleting = Task { @MainActor in deleteSubmission.submitted = true; try await collections.perform(.deletePlaylist(failedTarget)) }
         try await wait("Earlier target deletion did not enter the controller FIFO") { deleteSubmission.submitted }
         let editsBeforeFailure = workspace.memberEdits, alertsBeforeFailure = PickerAlerts.count
-        addButton(failedPanel).performClick(nil); await settle(0.02)
+        addButton(failedPanel)?.performClick(nil); await settle(0.02)
         failedPicker.close(); failureRelease.signal(); _ = try await deleting.value; _ = await collections.flush(); await settle()
         checks["closed-picker-fifo-failure-never-restores-controls-or-presents-a-hidden-window-alert"] = PickerAlerts.count == alertsBeforeFailure
             && PickerAlerts.hiddenWindowAlerts == 0 && workspace.memberEdits == editsBeforeFailure

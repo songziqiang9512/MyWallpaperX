@@ -36,10 +36,14 @@ import Combine
 
 @MainActor final class BackgroundStyleSink {
     var values: [Bool] = []
+    var boundTint: ListThumbnailTintSource?
     var onUpdate: (() -> Void)?
+    func bindTint(_ source: ListThumbnailTintSource?) { boundTint = source }
     func setUsesThumbnailTint(_ enabled: Bool) { values.append(enabled); onUpdate?() }
 }
 @MainActor final class BackgroundArtworkSink {
+    let currentPlaybackTintSource = ListThumbnailTintSource()
+    func updatePlaybackTint(_ content: Void?) {}
     var targets: [UUID?] = []
     func updateCurrentDirectory(firstPlaylistID: UUID?) { targets.append(firstPlaylistID) }
 }
@@ -50,13 +54,17 @@ struct BackgroundPresentation {
     struct State { var directoryEntries: [BackgroundDirectoryEntry] = [] }
     var state = State()
 }
-@MainActor final class BackgroundWorkspace { var presentation = BackgroundPresentation() }
+@MainActor final class BackgroundWorkspace {
+    var presentation = BackgroundPresentation()
+    var onCommittedArtwork: ((Void?) -> Void)?
+}
 @MainActor final class BackgroundComposition {
     let manager = BackgroundSettingsDependency()
     let sidebar = BackgroundStyleSink(), split = BackgroundStyleSink()
     let artwork = BackgroundArtworkSink(), workspace = BackgroundWorkspace()
     var subscriptions = Set<AnyCancellable>()
-    var isVisible = true
+    let listTintSource = ListThumbnailTintSource()
+    private func refreshPlaybackTint() {}
     private var backgroundStyle = WallpaperSettings.defaults.libraryBackgroundStyle
     func start() {
         // ACTUAL_STYLE_SUBSCRIPTION
@@ -73,11 +81,12 @@ struct BackgroundPresentation {
         let controls = BackgroundSettingsControls()
         let form = SettingsFormView()
         controls.setupLibraryAppearance(in: form); controls.bind(); controls.refresh()
-        checks["settings-uses-two-native-popup-choices-and-defaults-to-existing-tint"] = controls.libraryBackgroundPopup.itemTitles == LibraryBackgroundStyle.allCases.map(\.title)
-            && (controls.libraryBackgroundPopup.selectedItem?.representedObject as? LibraryBackgroundStyle) == .listCoverTint
+        checks["settings-uses-three-native-popup-choices-and-defaults-to-native"] = controls.libraryBackgroundPopup.itemTitles == LibraryBackgroundStyle.allCases.map(\.title)
+            && (controls.libraryBackgroundPopup.selectedItem?.representedObject as? LibraryBackgroundStyle) == .macOSNative
             && controls.libraryBackgroundPopup.isDescendant(of: form)
-        let choseNative = controls.choose(.macOSNative)
-        checks["native-popup-action-updates-the-real-settings-value"] = choseNative && controls.dependency.settings.libraryBackgroundStyle == .macOSNative
+        let chosePlaybackTint = controls.choose(.currentPlaybackTint)
+        checks["native-popup-action-updates-the-real-settings-value"] = chosePlaybackTint
+            && controls.dependency.settings.libraryBackgroundStyle == .currentPlaybackTint
         controls.dependency.settings.libraryBackgroundStyle = .listCoverTint
         controls.refresh()
         checks["external-settings-update-restores-native-popup-selection"] = (controls.libraryBackgroundPopup.selectedItem?.representedObject as? LibraryBackgroundStyle) == .listCoverTint
@@ -125,13 +134,14 @@ struct BackgroundPresentation {
         composition.manager.settings.libraryBackgroundStyle = .macOSNative
         checks["non-directory-style-change-does-not-mutate-directory-artwork-demand"] = composition.artwork.targets.count == directoryCount
         composition.workspace.presentation.page = .playlists
-        composition.isVisible = false
-        composition.manager.settings.libraryBackgroundStyle = .listCoverTint
-        checks["hidden-directory-does-not-acquire-tint-only-cover-demand"] = composition.artwork.targets.last! == nil
+        composition.manager.settings.libraryBackgroundStyle = .currentPlaybackTint
+        checks["playing-option-binds-the-playback-source-and-releases-directory-tint"] =
+            composition.artwork.targets.last! == nil && composition.split.boundTint === composition.artwork.currentPlaybackTintSource
+            && composition.workspace.onCommittedArtwork != nil
         let fresh = BackgroundComposition()
         fresh.workspace.presentation.state.directoryEntries = [.init(id: second)]; fresh.start()
-        checks["fresh-default-keeps-existing-list-tint-and-directory-thumbnail-demand"] = fresh.sidebar.values == [true]
-            && fresh.split.values == [true] && fresh.artwork.targets == [second]
+        checks["fresh-default-projects-native-without-tint-demand"] = fresh.sidebar.values == [false]
+            && fresh.split.values == [false] && fresh.artwork.targets == [nil] && fresh.split.boundTint == nil
         let restarted = BackgroundComposition()
         restarted.manager.settings.libraryBackgroundStyle = .macOSNative
         restarted.workspace.presentation.state.directoryEntries = [.init(id: second)]

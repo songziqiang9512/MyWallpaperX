@@ -30,7 +30,7 @@ class SteamQueryTests(unittest.TestCase):
         restoration = '\n'.join(method(navigation, signature) for signature in [
             '    func makeDiscoveryBrowseSnapshot(', '    func restoreDiscoveryBrowseSnapshot(',
             '    func enterBrowseSection(', '    func invalidatePersonalBrowseSnapshot(',
-            '    func returnToDiscoveryBrowse('])
+            '    func returnToDiscoveryBrowse(', '    func requestSteamWorkshopBrowserSelection('])
         fetching = (CORE / 'SteamWorkshopService+BrowseFetching.swift').read_text()
         restoration += '\n' + method(fetching, '    func prepareForBrowserEntry(') + '\n' + method(fetching, '    func refresh(')
         models = (CORE / 'SteamWorkshopAPIModels.swift').read_text()

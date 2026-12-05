@@ -72,6 +72,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
             ("// ACTUAL_REFRESH_FRAME_RATE_READOUT", "    func refreshSceneFrameRateReadout("),
             ("// ACTUAL_FRAME_RATE_READOUT", "    private func updateSceneFrameRateReadout("),
             ("// ACTUAL_FRAME_RATE_COMMIT", "    func commitSceneFrameRate("),
+            ("// ACTUAL_FRAME_RATE_STEPPER", "    @objc private func handleFrameRateStepper("),
             ("// ACTUAL_FRAME_RATE_ACTION", "    @objc private func handleSceneFrameRateSlider("),
             ("// ACTUAL_WEB_QUALITY_SECTION", "    private func setupWebQualitySection("),
             ("// ACTUAL_FRAME_RATE_INPUT", "    private func configureFrameRateInput("),

@@ -128,6 +128,8 @@ actor UserCollectionsStore {
                     for reference in references {
                         try execute("DELETE FROM recent WHERE ref_key=?", [.text(try canonical(reference).storageKey)])
                     }
+                case .removeDeletedSources(let references, let date):
+                    try removeDeletedSources(references, at: date)
                 case .clearRecent: try execute("DELETE FROM recent")
                 case .setLibraryExcluded(let references, let excluded):
                     try setLibraryExcluded(references, excluded)
@@ -314,6 +316,25 @@ actor UserCollectionsStore {
 
 
     // MARK: Identity and relationship transactions
+
+    private func removeDeletedSources(_ references: [WallpaperReference], at date: Date) throws {
+        let canonicalReferences = Set(try references.map(canonical))
+        var affected = Set<String>()
+        for reference in canonicalReferences {
+            let key = reference.storageKey
+            affected.formUnion(try strings("SELECT playlist_id FROM members WHERE ref_key=?", [.text(key)]))
+            for table in ["members", "favorites", "recent"] {
+                try execute("DELETE FROM \(table) WHERE ref_key=?", [.text(key)])
+            }
+        }
+        let local = canonicalReferences.filter { $0.provider == .videoLibrary || $0.provider == .staticImageLibrary }
+        if !local.isEmpty { try setLibraryExcluded(Array(local), true) }
+        for key in affected {
+            guard let id = UUID(uuidString: key) else { throw UserCollectionsError.corruptData("invalid playlist UUID") }
+            try normalizePositions(id)
+            try touchPlaylist(id, at: date)
+        }
+    }
 
     private func canonical(_ reference: WallpaperReference) throws -> WallpaperReference {
         guard !reference.sourceID.isEmpty else { throw UserCollectionsError.invalidReference }

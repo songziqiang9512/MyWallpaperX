@@ -232,7 +232,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     assembly = composition.read_text()
                     callback = declaration(assembly[assembly.index("    private lazy var adapter:"):], "        onInspect:")
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_CALLBACK", callback.split(": ", 1)[1])
-                    render = declaration(assembly, "    private func render()")
+                    render = declaration(assembly, "    func render()")
                     selection = render[render.index("        let selected = state.selectionState"):]
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_SELECTION_SYNC", "\n".join(selection.splitlines()[:2]))
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_SELECTION", declaration(
@@ -305,6 +305,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     "struct SteamWorkshopDownloadRecord", "struct PixabayEntry", "struct PixabaySnapshot",
                     "final class WallpaperManager", "final class SILService", "final class PixabayService",
                     "final class SteamWorkshopService", "enum SteamWorkshopDownloadGridSupport",
+                    "enum SteamWorkshopAuthorReturnDestination",
                     "class RecordingInspectorView", "final class VideoLibraryInspectorView",
                     "final class SILInspectorView", "final class AppKitSteamWorkshopItemDetailView",
                     "final class PixabayDownloadsInspectorView", "final class WallpaperLibraryWorkspace",

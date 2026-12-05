@@ -78,6 +78,7 @@ extension Notification.Name {
     let sceneReflectionsSwitch = NSSwitch(), webFrameRatePopup = NSPopUpButton()
     let webFPSControl = AnimationFrameRateSlider()
     let webFPSField = NSTextField(string: "")
+    let webFPSStepper = NSStepper()
     let webAudioListeningSwitch = SettingsToggle()
     var webFPSRow: NSView?
     let reapplySceneQualityButton = NSButton(title: "Reapply Current Scene", target: nil, action: nil)
@@ -187,6 +188,7 @@ extension Notification.Name {
     // ACTUAL_REFRESH_FRAME_RATE_READOUT
     // ACTUAL_FRAME_RATE_READOUT
     // ACTUAL_FRAME_RATE_COMMIT
+    // ACTUAL_FRAME_RATE_STEPPER
     // ACTUAL_FRAME_RATE_ACTION
     // ACTUAL_WEB_QUALITY_SECTION
     // ACTUAL_FRAME_RATE_INPUT
@@ -446,6 +448,11 @@ extension Notification.Name {
         view.controlTextDidEndEditing(.init(name: NSControl.textDidEndEditingNotification, object: view.webFPSField))
         checks["web-valid-entry-is-saved-and-out-of-range-entry-restores-the-live-value"] =
             PlaybackQualityPreference.current.webFrameRateSuggestion == 17 && view.webFPSField.stringValue == "17"
+        view.webFPSStepper.integerValue = 18
+        _ = view.webFPSStepper.sendAction(view.webFPSStepper.action, to: view)
+        checks["web-stepper-updates-real-setting-slider-and-field-without-changing-scene"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 18 && view.webFPSField.stringValue == "18"
+            && view.webFPSControl.integerValue == 18 && PlaybackQualityPreference.current.scene == originalScene
         view.webFPSControl.integerValue = 120
         _ = view.webFPSControl.sendAction(view.webFPSControl.action, to: view)
         view.commitSceneFrameRate(AnimationFrameRate(rawValue: 25))

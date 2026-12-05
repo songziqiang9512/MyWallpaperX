@@ -109,10 +109,10 @@ final class SettingsFormView: NSStackView {
         return stack
     }
 
-    static func subordinateRow(_ title: String, control: NSView) -> NSView {
+    static func subordinateRow(_ title: String, control: NSView, indent: CGFloat = SettingsPanelLayout.subordinateInset) -> NSView {
         let row = SettingsCardRow(title: title, control: control, symbol: nil, compact: true)
-        let container = controls([row], indent: SettingsPanelLayout.subordinateInset)
-        row.widthAnchor.constraint(equalTo: container.widthAnchor, constant: -SettingsPanelLayout.subordinateInset).isActive = true
+        let container = controls([row], indent: indent)
+        row.widthAnchor.constraint(equalTo: container.widthAnchor, constant: -indent).isActive = true
         return container
     }
 

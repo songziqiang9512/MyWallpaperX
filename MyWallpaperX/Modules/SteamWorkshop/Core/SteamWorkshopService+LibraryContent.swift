@@ -146,7 +146,7 @@ extension SteamWorkshopService {
         case .queued, .downloading: canDelete = false
         }
         return WallpaperContentLocalFacts(isPublishedLocally: published, isAvailable: available,
-            canPlay: available, canDelete: canDelete, localURL: localURL)
+            canPlay: available, canDelete: canDelete, localURL: localURL, resourceRevision: record.publishedRevision)
     }
 
     nonisolated private static func sameLibraryContentResource(_ lhs: SteamWorkshopDownloadRecord,
@@ -156,6 +156,6 @@ extension SteamWorkshopService {
             && lhs.sourceVideoURL == rhs.sourceVideoURL && lhs.exportedVideoURL == rhs.exportedVideoURL
             && lhs.entryHTMLURL == rhs.entryHTMLURL && lhs.resolvedWebRootURL == rhs.resolvedWebRootURL
             && lhs.dependencyItemID == rhs.dependencyItemID && lhs.dependencyStatus == rhs.dependencyStatus
-            && lhs.updatedAt == rhs.updatedAt
+            && lhs.updatedAt == rhs.updatedAt && lhs.publishedRevision == rhs.publishedRevision
     }
 }

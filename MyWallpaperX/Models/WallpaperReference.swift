@@ -400,6 +400,7 @@ nonisolated enum UserCollectionsCommand: Sendable {
     case relocateLocalReference(WallpaperReference, WallpaperOrganizationItem, Date)
     case rememberLocator(WallpaperReferenceLocator)
     case removeRecent([WallpaperReference])
+    case removeDeletedSources([WallpaperReference], Date)
     case clearRecent
     case setLibraryExcluded([WallpaperReference], Bool)
     case clearLibraryExclusion(WallpaperReference, expectedRevision: Int64?)

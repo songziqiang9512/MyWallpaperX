@@ -5,6 +5,7 @@ import Foundation
 // External leaves only. The exercised detail, observation, footer, preview,
 // placeholder, scrolling, tag and ordinary property-store code are production.
 struct ResolvedWebProjectDescriptor {}
+enum SteamWorkshopAuthorReturnDestination {}
 enum SteamWorkshopSceneInspectionController {
     static var propertyRequests: [String] = []
     static func requestPropertyEditor(for record: SteamWorkshopDownloadRecord) { propertyRequests.append(record.id) }
@@ -97,7 +98,8 @@ final class SteamWorkshopService {
     func requestMissingDependencyDownload(for record: SteamWorkshopDownloadRecord) {}
     var wallpaperRequests = 0
     func setAsWallpaper(_ record: SteamWorkshopDownloadRecord) { wallpaperRequests += 1 }
-    func openAuthorWorkshopFromLocalDownloadMetadata(for item: SteamWorkshopBrowserItem) {}
+    func openAuthorWorkshopFromLocalDownloadMetadata(for item: SteamWorkshopBrowserItem,
+                                                    returningTo origin: SteamWorkshopAuthorReturnDestination?) {}
     func openAuthorWorksPage(for item: SteamWorkshopBrowserItem) {}
     func openWorkshopDetailPage(for item: SteamWorkshopBrowserItem) {}
     func presentSteamLoginForUserAction(context: String) {}

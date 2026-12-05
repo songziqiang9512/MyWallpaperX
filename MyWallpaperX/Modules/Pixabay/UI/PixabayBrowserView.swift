@@ -40,6 +40,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     private let contentHost = NSView()
     private var currentState: PixabayBrowserContentState?
     private weak var currentGrid: AppKitPixabayBrowserContainerView?
+    func scrollToTop() { currentGrid?.scrollToTop() }
     private let notice = WallpaperGridNoticeView()
     private var lastGridError: String?
     private var cancellables = Set<AnyCancellable>()

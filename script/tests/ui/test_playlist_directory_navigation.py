@@ -31,9 +31,10 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
             "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift",
         ]
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
+        steam_models = ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAPIModels.swift"
         fixture = ROOT / "script/tests/fixtures/PlaylistDirectoryNavigationHarness.swift"
         paths = [ROOT / path for path in relative]
-        observed = paths + [composition, fixture, Path(__file__),
+        observed = paths + [composition, steam_models, fixture, Path(__file__),
                             ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                             ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         identities = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -47,14 +48,15 @@ class PlaylistDirectoryNavigationTests(unittest.TestCase):
             "    func navigate(to page:",
             "    private func navigatePage(",
             "    private func openPlaylist(",
+            "    func makeSteamAuthorReturnDestination(",
         ]
         fragments = [declaration(source, signature) for signature in signatures]
         # The extracted invalidator is the one wired into the real render path.
-        self.assertIn("invalidateDirectoryReturnContext()", declaration(source, "    private func render("))
+        self.assertIn("invalidateDirectoryReturnContext()", declaration(source, "    func render("))
         template = fixture.read_text()
         marker = "// ACTUAL_DIRECTORY_NAVIGATION"
         self.assertEqual(template.count(marker), 1)
-        template = template.replace(marker, "\n".join(fragments))
+        template = declaration(steam_models.read_text(), "enum SteamWorkshopAuthorReturnDestination") + "\n" + template.replace(marker, "\n".join(fragments))
         with tempfile.TemporaryDirectory(prefix="mwx-directory-navigation-", dir="/private/tmp") as directory:
             work = Path(directory)
             frozen = []

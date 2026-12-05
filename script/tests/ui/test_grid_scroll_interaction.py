@@ -62,9 +62,9 @@ class GridScrollInteractionTests(unittest.TestCase):
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         original = PRODUCTION.read_text()
         motion_leaf = "NSWorkspace.shared.accessibilityDisplayShouldReduceMotion"
-        if original.count(motion_leaf) != 1:
-            raise AssertionError("the system motion preference read must be unique")
-        instrumented = original.replace(motion_leaf, "Checks.reduceMotion", 1)
+        if original.count(motion_leaf) != 2:
+            raise AssertionError("expected the grid hover and return-to-top motion preference reads")
+        instrumented = original.replace(motion_leaf, "Checks.reduceMotion")
         marker = "    private func observeLiveScroll() {\n"
         if instrumented.count(marker) != 1:
             raise AssertionError("the production observer installation marker must be unique")
@@ -299,6 +299,7 @@ class GridScrollInteractionTests(unittest.TestCase):
                                     for name in ("PlaybackBarDockView", "PlaybackBarGlassView"))
             controls_source = (ROOT / "MyWallpaperX/App/StatusBarPanelControls.swift").read_text()
             view_source += "\n" + declaration(controls_source, "class StatusBarPanelSymbolButton")
+            view_source += "\n" + (ROOT / "MyWallpaperX/App/PlaybackBarTransportButton.swift").read_text()
             card_source = (ROOT / "MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift").read_text()
             view_source += "\n" + declaration(card_source, "final class WallpaperCardMarqueeTextView")
             view_source += "\n" + (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift").read_text()

@@ -48,6 +48,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
         didSet { if preferredColumns != oldValue { scheduleLayoutItemSizeUpdate() } }
     }
     var clipWidth: CGFloat { scrollView.contentView.bounds.width }
+    func scrollToTop() { scrollView.scrollGridToTop() }
     var onClipWidthChange: ((CGFloat) -> Void)?
     private var lastReportedClipWidth: CGFloat?
 

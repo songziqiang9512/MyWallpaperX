@@ -7867,36 +7867,36 @@
         }
       }
     },
-    "Checking this deletes the source file. This cannot be undone.": {
+    "Checking this deletes the source file and removes it from all lists. This cannot be undone.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking this deletes the source file. This cannot be undone."
+            "value": "Checking this deletes the source file and removes it from all lists. This cannot be undone."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "勾选会删除源文件，无法撤销。"
+            "value": "勾选会删除源文件，并从所有列表移除这张壁纸。此操作无法撤销。"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "При включении исходный файл удаляется. Отменить это нельзя."
+            "value": "Если установить флажок, исходный файл будет удалён вместе с записями во всех списках. Отменить это нельзя."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Beim Aktivieren wird die Quelldatei gelöscht. Das kann nicht rückgängig gemacht werden."
+            "value": "Wenn du diese Option aktivierst, wird die Quelldatei gelöscht und aus allen Listen entfernt. Das kann nicht rückgängig gemacht werden."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cocher supprime le fichier source. Cette action est irréversible."
+            "value": "Cochez cette option pour supprimer le fichier source et le retirer de toutes les listes. Cette action est irréversible."
           }
         }
       }
@@ -39707,36 +39707,36 @@
         }
       }
     },
-    "Some source files were not deleted": {
+    "Some deletion operations did not complete": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some source files were not deleted"
+            "value": "Some deletion operations did not complete"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分源文件未完成删除"
+            "value": "部分删除操作未完成"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Часть исходных файлов не удалена"
+            "value": "Некоторые операции удаления не завершились"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Einige Quelldateien wurden nicht gelöscht"
+            "value": "Einige Löschvorgänge wurden nicht abgeschlossen"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Certains fichiers sources n’ont pas été supprimés"
+            "value": "Certaines opérations de suppression n’ont pas abouti"
           }
         }
       }
@@ -50483,6 +50483,40 @@
         }
       }
     },
+    "This wallpaper is still downloading. Cancel the download before deleting it.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This wallpaper is still downloading. Cancel the download before deleting it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此壁纸仍在下载。请先取消下载，再删除源文件。"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Hintergrundbild wird noch geladen. Brich den Download vor dem Löschen ab."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce fond d’écran est en cours de téléchargement. Annulez le téléchargement avant de le supprimer."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эти обои ещё загружаются. Отмените загрузку перед удалением."
+          }
+        }
+      }
+    },
     "This wallpaper is being deleted and can't start playing.": {
       "localizations": {
         "en": {
@@ -56497,6 +56531,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Audio des fonds d’écran"
+          }
+        }
+      }
+    },
+    "Pick Colors from Current Wallpaper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick Colors from Current Wallpaper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前播放取色"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цвет текущих обоев"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farbe des aktuellen Wallpapers"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couleur du fond d’écran en cours"
           }
         }
       }

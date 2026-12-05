@@ -271,9 +271,14 @@ private struct RemovalFileResult {
 @MainActor private final class RemovalSteam {
     let steamDownloadLibraryRootURL = URL(fileURLWithPath: "/controlled/steam")
     var requested: [String] = []
+    var requestedPaths: [String] = []
+    var requestedRevisions: [String?] = []
     var completion: ((WallpaperSourceDeletionResult) -> Void)?
-    func deleteSourceFiles(itemIDs: [String], completion: @escaping (WallpaperSourceDeletionResult) -> Void) {
-        requested = itemIDs; self.completion = completion
+    func deleteSourceFiles(sources: [(id: String, path: String, revision: String?)], completion: @escaping (WallpaperSourceDeletionResult) -> Void) {
+        requested = sources.map(\.id)
+        requestedPaths = sources.map(\.path)
+        requestedRevisions = sources.map(\.revision)
+        self.completion = completion
     }
     func finish(_ result: [String: Bool]) {
         let action = completion; completion = nil
@@ -841,9 +846,10 @@ private struct RemovalFileResult {
             commands.pixabay.failingNames = [firstURL.lastPathComponent]
             commands.remove()
             let sourceOption = RecentAlertProbe.alert?.suppressionButton
+            let removalTitle = String(localized: "Remove from My Downloads")
             checks["compact-removal-keeps-scope-count-short-actions-and-natural-checkbox-width"] = RecentAlertProbe.alert?.buttons == ["移除", "取消"]
-                && RecentAlertProbe.alert?.title == "从我的下载移除 2 项？"
-                && RecentAlertProbe.alert?.message == "移除下载项目及最近使用记录，源文件和其他列表保留。勾选会删除源文件，无法撤销。"
+                && RecentAlertProbe.alert?.title == String(localized: "\(removalTitle) — \(2) items?")
+                && RecentAlertProbe.alert?.message == "移除下载项目及最近使用记录，源文件和其他列表保留。\n\n勾选会删除源文件，并从所有列表移除这张壁纸。此操作无法撤销。"
                 && sourceOption?.alignment == .left && sourceOption?.state == .off
                 && (sourceOption?.frame.width ?? 0) > 0 && (sourceOption?.frame.width ?? 320) < 320
             checks["delete-confirmation-defers-source-writes-and-preserves-fixed-targets"] = commands.steam.requested.isEmpty

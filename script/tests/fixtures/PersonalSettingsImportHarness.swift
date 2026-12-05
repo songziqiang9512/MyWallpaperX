@@ -118,7 +118,7 @@ extension Notification.Name {
         checks["BackgroundStylePersistsWithoutChangingOtherSettings"] = restoredBackground == nativeBackground
         for value in ["{}", "{\"libraryBackgroundStyle\":\"future-style\",\"volume\":31}", "{\"libraryBackgroundStyle\":42,\"volume\":31}"] {
             let decoded = try JSONDecoder().decode(WallpaperSettings.self, from: Data(value.utf8))
-            checks["MissingOrUnknownBackgroundStyleDefaultsLocally-\(value)"] = decoded.libraryBackgroundStyle == .listCoverTint
+            checks["MissingOrUnknownBackgroundStyleDefaultsLocally-\(value)"] = decoded.libraryBackgroundStyle == .macOSNative
                 && decoded.volume == (value == "{}" ? 50 : 31)
         }
         let partialPreferences = try JSONDecoder().decode(PersonalSettingsPreferences.self, from: Data("{}".utf8))
@@ -132,7 +132,7 @@ extension Notification.Name {
         checks["UnknownProfileBackgroundStylePreservesLocalStyleAndOtherChanges"] = futureApplied.libraryBackgroundStyle == .macOSNative && futureApplied.volume == 19
         let originalDate = Date(timeIntervalSince1970: 30)
         var clickSettings = WallpaperSettings()
-        checks["FreshSettingsKeepListTintAndSelectionOnly"] = clickSettings.libraryBackgroundStyle == .listCoverTint
+        checks["FreshSettingsUseNativeBackgroundAndSelectionOnly"] = clickSettings.libraryBackgroundStyle == .macOSNative
             && LibraryBackgroundStyle.macOSNative.rawValue == "macOSNative" && clickSettings.libraryCardClickAction == .selectOnly
         clickSettings.libraryBackgroundStyle = .listCoverTint; clickSettings.libraryCardClickAction = .openDetails
         let decodedClicks = try JSONDecoder().decode(WallpaperSettings.self, from: JSONEncoder().encode(clickSettings))

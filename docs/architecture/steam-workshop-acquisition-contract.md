@@ -94,3 +94,10 @@ SteamCMD、PTY/输出解析、自动社区登录、Cookie/个人 HTML 抓取和�
 后续修复按当前 owner 的普通维护处理。协议/进程最近门为 [protocol golden](../../script/tests/steam/test_steam_protocol_golden.py)、[client lifecycle](../../script/tests/steam/test_steam_client_lifecycle.py)；任务/文件最近门为 [download execution](../../script/tests/steam/test_steam_download_execution.py)、[library transaction](../../script/tests/steam/test_steam_library_transaction.py)、[publication](../../script/tests/steam/test_steam_library_publication.py)。账号取证入口为 [steam_auth_gate.py](../../script/governance/steam_auth_gate.py)，按当次授权、隔离状态与脱敏输出执行。
 
 离线 fixture、Debug 构建、匿名查询或 QR challenge 都有各自证明范围，不能替代账号终态、真实下载、播放、完整交互/VoiceOver、长期恢复、跨卷/断电或 Release 验收。发行门继续归发布流程；当前故障须绑定实际 App/helper identity 和输入，历史成功与旧 HTTP 403 观察不能自动归因到新构建。本合同不创建新迁移阶段、通用平台或第二运行权威。
+
+
+## 作者页返回和用户移除工坊下载
+
+作者页在已有上下文保存进入来源。统一详情由 App 壳提供原页面及其列表身份，Steam 内部进入沿用原浏览快照。跨列表入口以这次进入的页面为准，异步补元数据保持同一返回意图。返回用原页面会话恢复查询与滚动，原自建列表被删或资料库重置时落到列表目录。复用原工具栏返回命令。
+
+用户主动删除沿已展示的下载路径和版本投递。工坊服务先核对当前条目的来源路径和发布身份，再以当前落盘的发布记录识别同一路径的换代。删除对象由已入库记录的形态决定。作品目录整体移入系统废纸篓，包括目录形式存放的视频作品；独立视频移除其文件。能否播放与是否存在可删除的入库内容各有职责。版本变更、当前播放未释放以及系统权限错误应保留原资料并回传原因。下载发布、版本回收及外部丢失沿原职责。仅用隔离目录验证可写的顶层与不可写的子目录、并发换版以及邻居保留。

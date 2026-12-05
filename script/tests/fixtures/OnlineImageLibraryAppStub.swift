@@ -85,6 +85,10 @@ nonisolated struct OnlineImageFixtureThumbnailRequest: Sendable {
     }
     func retry(_ reference: WallpaperReference) { retries.append(reference) }
     func cancel(_ id: OnlineImageAssetID) { cancellations.append(id) }
+    nonisolated struct SourceRemovalCommitFailure: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
     func delete(_ reference: WallpaperReference, expectedRevision: UUID? = nil,
                 permitsDeletion: @escaping () -> Bool = { true }) async throws {
         guard permitsDeletion(), expectedRevision == nil || expectedRevision == record(for: reference)?.revision else {

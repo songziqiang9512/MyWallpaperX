@@ -70,6 +70,12 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             '    func dismissDownloadInspector(',
         ):
             method = extract_function(selection, signature)
+            if signature == '    private func deleteDownloadIfPossible(':
+                boundary = 'libraryRoot: library, expectedCommit: expected)'
+                if method.count(boundary) != 1:
+                    raise AssertionError('expected the source removal destination boundary')
+                method = method.replace(boundary, 'libraryRoot: library, expectedCommit: expected, '
+                                        'trashDirectory: library.appendingPathComponent(".test-trash", isDirectory: true))')
             methods.append(method.replace('    private func ', '    func ', 1))
         records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
         accessors = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()
@@ -135,6 +141,7 @@ class SteamDownloadExecutionTests(unittest.TestCase):
                     (second_stage / name).write_bytes(value)
             index = root / 'library' / '.mywallpaperx-steam-metadata'
             index.mkdir(parents=True)
+            (index.parent / '.test-trash').mkdir()
             (index / '123456.json').write_text('OLD READY POINTER')
             if mode in ('concurrent-cancel', 'concurrent-success'):
                 (index / '654321.json').write_text('OLD SECOND READY POINTER')
@@ -267,6 +274,18 @@ class SteamDownloadExecutionTests(unittest.TestCase):
     def test_delete_tombstones_legacy_direct_ready_and_removes_content(self):
         self.run_case('ready-update-delete-legacy')
 
+    def test_delete_removes_the_folder_of_a_legacy_video_project(self):
+        self.run_case('ready-update-delete-legacy-project-video')
+
+    def test_delete_keeps_new_workshop_revision_at_same_path(self):
+        self.run_case('ready-update-delete-stale-revision')
+
+    def test_delete_keeps_replacement_legacy_video_at_a_different_path(self):
+        self.run_case('ready-update-delete-legacy-video-stale-path')
+
+    def test_delete_does_not_cancel_matching_id_after_ready_record_is_replaced(self):
+        self.run_case('ready-update-delete-managed-now-failed')
+
     def test_delete_finds_legacy_video_metadata_by_exported_basename(self):
         self.run_case('ready-update-delete-legacy-video')
 
@@ -328,6 +347,9 @@ class SteamDownloadExecutionTests(unittest.TestCase):
 
     def test_delete_local_only_content_without_index(self):
         self.run_case('ready-update-delete-local-only')
+
+    def test_delete_refuses_stale_location_without_unpublishing_current_source(self):
+        self.run_case('ready-update-delete-stale-location')
 
     def test_delete_scene_waits_for_consumer_release(self):
         self.run_case('ready-update-delete-scene')

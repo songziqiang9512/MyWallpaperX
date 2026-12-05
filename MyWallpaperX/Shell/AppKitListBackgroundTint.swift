@@ -18,8 +18,9 @@ final class AppKitListTintSurface: NSView {
     }
 }
 
-/// One projection owner per main window. All controls retain their system accent.
+/// One thumbnail sample shared by the library and Settings surfaces.
 @MainActor final class AppKitListBackgroundTint {
+    static let shared = AppKitListBackgroundTint()
     typealias Sampler = (CGImage, @escaping (ListThumbnailTintColor?) -> Void) -> (() -> Void)
     struct DisplayOptions {
         var allowsTint: Bool
@@ -29,6 +30,10 @@ final class AppKitListTintSurface: NSView {
     static let animationDuration: TimeInterval = 0.75
     private weak var sidebar: AppKitListTintSurface?
     private weak var main: AppKitListTintSurface?
+    private weak var settingsSidebar: AppKitListTintSurface?
+    private weak var settingsMain: AppKitListTintSurface?
+    private var settingsVisibility: NSKeyValueObservation?
+    private var settingsWindowObservers: [NSObjectProtocol] = []
     private let sample: Sampler
     private let displayOptions: () -> DisplayOptions
     private var source: ListThumbnailTintSource?
@@ -43,7 +48,8 @@ final class AppKitListTintSurface: NSView {
     private var visibility: NSKeyValueObservation?
     private var windowObservers: [NSObjectProtocol] = []
     private var workspaceObservers: [NSObjectProtocol] = []
-    private var isActive = false
+    private(set) var isActive = false
+    var onDemandChange: ((Bool) -> Void)?
     private var usesThumbnailTint = true
 
     init(sample: Sampler? = nil, displayOptions: (() -> DisplayOptions)? = nil) {
@@ -68,6 +74,7 @@ final class AppKitListTintSurface: NSView {
         cancelLoad?()
         cancelSample?()
         windowObservers.forEach(NotificationCenter.default.removeObserver)
+        settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
         workspaceObservers.forEach(NSWorkspace.shared.notificationCenter.removeObserver)
     }
 
@@ -91,6 +98,40 @@ final class AppKitListTintSurface: NSView {
         source = next
         stopObservingSource = next?.observe { [weak self] in self?.refresh() }
         refresh() // The first snapshot may have been published before mounting.
+    }
+
+    func installSettings(sidebar: NSView, main: NSView) {
+        func insert(in host: NSView) -> AppKitListTintSurface {
+            let surface = AppKitListTintSurface(frame: host.bounds)
+            surface.ignoresHitTesting = true
+            surface.wantsLayer = true
+            surface.autoresizingMask = [.width, .height]
+            surface.onAppearanceChange = { [weak self] in self?.project(animated: false) }
+            host.addSubview(surface, positioned: .below, relativeTo: nil)
+            return surface
+        }
+        settingsSidebar = insert(in: sidebar)
+        let surface = insert(in: main)
+        settingsMain = surface
+        surface.onWindowChange = { [weak self] in self?.observeSettingsWindow($0) }
+        observeSettingsWindow(surface.window)
+        project(animated: false)
+    }
+
+    private func observeSettingsWindow(_ window: NSWindow?) {
+        settingsWindowObservers.forEach(NotificationCenter.default.removeObserver)
+        settingsWindowObservers.removeAll()
+        if let window {
+            for name in [NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification] {
+                settingsWindowObservers.append(NotificationCenter.default.addObserver(forName: name, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.syncVisibility() }
+                })
+            }
+        }
+        settingsVisibility = window?.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.syncVisibility() }
+        }
+        syncVisibility()
     }
 
     func setUsesThumbnailTint(_ enabled: Bool) {
@@ -120,11 +161,12 @@ final class AppKitListTintSurface: NSView {
     }
 
     private func syncVisibility() {
-        let active = window?.isVisible == true && window?.isMiniaturized == false && !NSApp.isHidden
-            && usesThumbnailTint && displayOptions().allowsTint
+        let active = [window, settingsMain?.window].contains { $0?.isVisible == true && $0?.isMiniaturized == false }
+            && !NSApp.isHidden && usesThumbnailTint && displayOptions().allowsTint
         guard active != isActive else { return }
         isActive = active
         refresh()
+        onDemandChange?(active)
     }
 
     private func refresh() {
@@ -171,7 +213,7 @@ final class AppKitListTintSurface: NSView {
             tint = NSColor(srgbRed: 0, green: 0, blue: 0, alpha: 0)
         }
         let animate = animated && isActive && !options.reduceMotion
-        let hosts: [NSView?] = [sidebar, main]
+        let hosts: [NSView?] = [sidebar, main, settingsSidebar, settingsMain]
         for view in hosts.compactMap({ $0 }) {
             guard let layer = view.layer else { continue }
             Self.apply(tint, to: layer, appearance: view.effectiveAppearance, animated: animate)

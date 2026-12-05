@@ -209,6 +209,7 @@ private final class SettingsContentViewController: NSSplitViewController {
         let detail = NSSplitViewItem(viewController: body)
         detail.minimumThickness = 400
         addSplitViewItem(detail)
+        AppKitListBackgroundTint.shared.installSettings(sidebar: navigation.view, main: settingsView)
         splitView.isVertical = true
         splitView.dividerStyle = .thin
         navigation.onCategory = { [weak self] in self?.selectCategory($0) }

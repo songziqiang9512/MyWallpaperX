@@ -47,16 +47,20 @@ extension SteamWorkshopService {
     }
 
 
-    func deleteSourceFiles(itemIDs: [String], completion: @escaping (WallpaperSourceDeletionResult) -> Void) {
+    func deleteSourceFiles(sources: [(id: String, path: String, revision: String?)],
+                           completion: @escaping (WallpaperSourceDeletionResult) -> Void) {
         guard hasCompletedInstalledLibraryLoad else {
-            completion(.init(items: itemIDs.map { .init(reference: .init(provider: .steamWorkshop, sourceID: $0),
-                sourceURL: steamDownloadLibraryRootURL, succeeded: false, sourceFileDeleted: false,
+            completion(.init(items: sources.map { .init(reference: .init(provider: .steamWorkshop, sourceID: $0.id),
+                sourceURL: URL(fileURLWithPath: $0.path), succeeded: false, sourceFileDeleted: false,
                 failureMessage: String(localized: "Local wallpapers are still loading. Try deleting again later.")) }))
             return
         }
         var seen = Set<WallpaperReference>()
-        let ids = itemIDs.filter { seen.insert(.init(provider: .steamWorkshop, sourceID: $0)).inserted && !removingDownloadIDs.contains($0) }
-        guard !ids.isEmpty else { completion(.init(items: [])); return }
+        let targets = sources.filter {
+            seen.insert(.init(provider: .steamWorkshop, sourceID: $0.id)).inserted && !removingDownloadIDs.contains($0.id)
+        }
+        guard !targets.isEmpty else { completion(.init(items: [])); return }
+        let ids = targets.map(\.id)
         removingDownloadIDs.formUnion(ids)
         installedLibraryScanGeneration += 1
         invalidateInstalledLibrarySnapshot()
@@ -64,13 +68,23 @@ extension SteamWorkshopService {
             guard let self else { return }
             defer { self.removingDownloadIDs.subtract(ids) }
             var results: [WallpaperSourceDeletionResult.Item] = []
-            for id in ids {
+            let changed = String(localized: "The download version changed. Refresh and try deleting again.")
+            for (id, path, revision) in targets {
                 let record = self.latestDownloadRecord(for: id)
-                let url = record?.exportedVideoURL ?? record?.sourceVideoURL ?? record?.folderURL ?? self.steamDownloadLibraryRootURL
-                let succeeded = await self.deleteDownloadIfPossible(itemID: id)
-                results.append(.init(reference: .init(provider: .steamWorkshop, sourceID: id), sourceURL: url,
+                let failure: String?
+                if let record, record.publishedRevision == revision {
+                    let currentURL = record.contentType == .video
+                        ? (record.videoURL ?? record.exportedVideoURL ?? record.sourceVideoURL ?? record.folderURL) : record.folderURL
+                    failure = path.utf8.elementsEqual(currentURL.path.utf8)
+                        ? await self.deleteDownloadIfPossible(record) : changed
+                } else {
+                    failure = changed
+                }
+                if let failure { self.statusMessage = failure }
+                let succeeded = failure == nil
+                results.append(.init(reference: .init(provider: .steamWorkshop, sourceID: id), sourceURL: URL(fileURLWithPath: path),
                     succeeded: succeeded, sourceFileDeleted: succeeded && record?.status == .ready,
-                    failureMessage: succeeded ? nil : String(localized: "Steam source file deletion didn’t finish; the resource may still be in use or its version may have changed")))
+                    failureMessage: failure))
             }
             self.reloadInstalledItems()
             let removed = results.filter(\.succeeded).count
@@ -79,72 +93,80 @@ extension SteamWorkshopService {
         }
     }
 
-    @discardableResult
-    private func deleteDownloadIfPossible(itemID: String) async -> Bool {
-        guard let record = latestDownloadRecord(for: itemID) else { return false }
+    private func deleteDownloadIfPossible(_ record: SteamWorkshopDownloadRecord) async -> String? {
+        let itemID = record.id
+        let library = steamDownloadLibraryRootURL
+        let standaloneVideo = record.contentType == .video && record.projectFileURL == nil
+            ? (record.exportedVideoURL ?? record.sourceVideoURL) : nil
         var readySnapshot: SteamWorkshopDownloadMetadataSnapshot?
+        var identity: String?
         switch record.status {
         case .queued, .downloading:
             NSSound.beep()
-            return false
+            return String(localized: "This wallpaper is still downloading. Cancel the download before deleting it.")
         case .ready:
             do {
                 readySnapshot = try loadManagedDownloadSnapshots(
                     requireComplete: true,
                     matchingItemID: itemID,
-                    includeLegacy: true
+                    includeLegacy: true,
+                    libraryRoot: library
                 )[itemID]
-                if readySnapshot == nil {
-                    readySnapshot = try loadLegacyVideoDownloadSnapshot(matching: record)
+                if readySnapshot == nil, let standaloneVideo {
+                    readySnapshot = try loadLegacyVideoDownloadSnapshot(for: standaloneVideo, libraryRoot: library)
                 }
             } catch {
-                statusMessage = String(localized: "Remove failed: the download record can't be read safely; the content is unchanged.")
-                return false
+                return String(localized: "Remove failed: the download record can't be read safely; the content is unchanged.")
+                    + " " + error.localizedDescription
             }
-            if let snapshot = readySnapshot, snapshot.commit == nil, !legacyDownloadSnapshot(snapshot, matches: record) {
-                statusMessage = String(localized: "Remove failed: the legacy download identity doesn't match; the content is unchanged.")
-                return false
+            identity = readySnapshot?.commit.flatMap(SteamWorkshopLibraryTransaction.storageIdentity(for:))
+            guard record.publishedRevision == identity else {
+                return String(localized: "The download version changed. Refresh and try deleting again.")
+            }
+            if let snapshot = readySnapshot {
+                if snapshot.commit != nil {
+                    // A type-changing publication can move the item before the displayed row catches up.
+                    guard snapshot.legacyFolderURL?.standardizedFileURL == record.folderURL.standardizedFileURL else {
+                        return String(localized: "The download version changed. Refresh and try deleting again.")
+                    }
+                } else if !legacyDownloadSnapshot(snapshot, matches: record, standaloneVideo: standaloneVideo) {
+                    return String(localized: "Remove failed: the legacy download identity doesn't match; the content is unchanged.")
+                }
             }
         case .failed:
             if let account = steamAuth.steamId,
                let job = downloadJobStore.failedJob(forWorkshopItemId: itemID, accountSteamId: account) {
                 discardFailedDownload(jobID: job.id)
-                guard downloadJobStore.job(id: job.id)?.state == .cancelled else { return false }
+                guard downloadJobStore.job(id: job.id)?.state == .cancelled else {
+                    return String(localized: "Delete failed: the download cancellation state couldn’t be saved.")
+                }
             }
         }
 
         // Fence new downloads before stopping consumers or touching disk.
         if let activeJob = downloadJobStore.activeJob(forWorkshopItemId: itemID) {
             guard downloadJobStore.cancel(id: activeJob.id) != nil else {
-                statusMessage = String(localized: "Delete failed: the download cancellation state couldn’t be saved.")
-                return false
+                return String(localized: "Delete failed: the download cancellation state couldn’t be saved.")
             }
             steamJobItemPayloads.removeValue(forKey: itemID)
             cancelDownloadImmediately(itemID: itemID, showFeedback: false)
         }
         if record.contentType == .scene, SceneDaemonClient.shared.hasIntent(for: record.id) {
             guard let prepareSceneDownloadRemoval else {
-                statusMessage = String(localized: "Delete failed: Scene playback controls aren’t ready yet. Try again shortly.")
-                return false
+                return String(localized: "Delete failed: Scene playback controls aren’t ready yet. Try again shortly.")
             }
             let released = await withCheckedContinuation { continuation in
                 prepareSceneDownloadRemoval(record.id) { continuation.resume(returning: $0) }
             }
             guard released else {
-                statusMessage = String(localized: "Delete failed: wallpaper resources are still switching. Finish the switch and try again.")
-                return false
+                return String(localized: "Delete failed: wallpaper resources are still switching. Finish the switch and try again.")
             }
         } else if isRecordCurrentlyPlaying(record) {
             WallpaperManager.shared.stopCurrentPlayback()
         }
-        let library = steamDownloadLibraryRootURL
-        let target = record.contentType == .video && readySnapshot?.commit == nil
-            ? (record.exportedVideoURL ?? record.sourceVideoURL ?? record.folderURL) : record.folderURL
-        let identity = readySnapshot?.commit.flatMap(SteamWorkshopLibraryTransaction.storageIdentity(for:))
         if let identity {
             guard steamLibraryVersionLeaseRegistry.beginReclamation(identity) else {
-                statusMessage = String(localized: "Delete failed: wallpaper resources haven’t been released. Stop playback and try again.")
-                return false
+                return String(localized: "Delete failed: wallpaper resources haven’t been released. Stop playback and try again.")
             }
         }
         var tombstonePublished = false
@@ -154,7 +176,7 @@ extension SteamWorkshopService {
             try SteamWorkshopLibraryTransaction.recoverPublications(
                 libraryRoot: library, matchingItemID: itemID)
             guard try loadManagedDownloadSnapshots(requireComplete: true, matchingItemID: itemID,
-                includeLegacy: true)[itemID]?.commit == readySnapshot?.commit else {
+                includeLegacy: true, libraryRoot: library)[itemID]?.commit == readySnapshot?.commit else {
                 throw SteamWorkshopLibraryTransaction.Failure(message: String(localized: "The download version changed. Refresh and try deleting again."))
             }
             if var snapshot = readySnapshot {
@@ -167,6 +189,7 @@ extension SteamWorkshopService {
                 tombstonePublished = true
             }
             if record.status == .ready {
+                let target = readySnapshot?.commit == nil ? standaloneVideo ?? record.folderURL : record.folderURL
                 let expected = readySnapshot?.commit
                 try await Task.detached(priority: .utility) {
                     try SteamWorkshopLibraryTransaction.removeContent(at: target, itemID: itemID,
@@ -179,8 +202,7 @@ extension SteamWorkshopService {
                     itemID: itemID, libraryRoot: library)
             }
             if let identity { steamLibraryVersionLeaseRegistry.reclamationFailed(identity) }
-            statusMessage = String(localized: "Delete failed: \(error.localizedDescription)")
-            return false
+            return String(localized: "Delete failed: \(error.localizedDescription)")
         }
 
         if selectedDownloadInspectorItem?.id.utf8.elementsEqual(itemID.utf8) == true {
@@ -193,23 +215,18 @@ extension SteamWorkshopService {
         }
         removeWebRuntimeCaches(for: itemID)
         downloads.removeAll { $0.id.utf8.elementsEqual(itemID.utf8) }
-        return true
+        return nil
     }
 
     private func legacyDownloadSnapshot(
         _ snapshot: SteamWorkshopDownloadMetadataSnapshot,
-        matches record: SteamWorkshopDownloadRecord
+        matches record: SteamWorkshopDownloadRecord,
+        standaloneVideo: URL?
     ) -> Bool {
         guard snapshot.commit == nil, snapshot.item.id.utf8.elementsEqual(record.id.utf8) else { return false }
-        switch record.contentType {
-        case .video:
-            guard let snapshotURL = snapshot.exportedVideoURL,
-                  let recordURL = record.exportedVideoURL ?? record.sourceVideoURL else { return false }
-            return snapshotURL.standardizedFileURL == recordURL.standardizedFileURL
-        case .web, .scene:
-            return snapshot.legacyFolderURL?.standardizedFileURL == record.folderURL.standardizedFileURL
-        case .unknown:
-            return false
+        if let standaloneVideo {
+            return snapshot.exportedVideoURL?.standardizedFileURL == standaloneVideo.standardizedFileURL
         }
+        return snapshot.legacyFolderURL?.standardizedFileURL == record.folderURL.standardizedFileURL
     }
 }

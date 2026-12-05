@@ -2,7 +2,11 @@ import Combine
 import Foundation
 
 @MainActor private final class NavigationSteamLeaf {
-    enum Section: Equatable { case personal, discovery }
+    enum Section: Equatable {
+        case personal, discovery
+        var isPersonal: Bool { self == .personal }
+    }
+    var source = Section.discovery
     var isBrowsingAuthorWorkshop = false
     var canReturnFromBrowse: Bool { isBrowsingAuthorWorkshop }
     var events: [String] = []
@@ -18,6 +22,17 @@ import Foundation
 @MainActor private final class NavigationGridLeaf {
     var scrollToTopCalls = 0
     func scrollToTop() { scrollToTopCalls += 1 }
+}
+
+@MainActor private final class NavigationOnlineGridLeaves {
+    let wallhaven = NavigationGridLeaf(), pixiv = NavigationGridLeaf()
+    func browser(for page: WallpaperLibraryPage) -> NavigationGridLeaf? {
+        switch page {
+        case .wallhaven: return wallhaven
+        case .pixiv: return pixiv
+        default: return nil
+        }
+    }
 }
 
 @MainActor private final class NavigationWorkspace {
@@ -38,7 +53,9 @@ import Foundation
 @MainActor private final class CompositionNavigationChecks {
     let workspace: NavigationWorkspace
     let steam = NavigationSteamLeaf()
-    let grid = NavigationGridLeaf()
+    let grid = NavigationGridLeaf(), directory = NavigationGridLeaf()
+    let steamBrowserContent = NavigationGridLeaf(), pixabayBrowserContent = NavigationGridLeaf()
+    let onlineImages = NavigationOnlineGridLeaves()
     var permitsInput = true
     var onNavigationContextChanged: (() -> Void)?
 
@@ -85,6 +102,18 @@ import Foundation
         presentation.setQueryState(directoryQuery)
         presentation.setDirectoryScrollAnchor(b, offset: -17.25, atTop: false)
         let directoryIDs = presentation.directoryEntries.map(\.id)
+        for (page, grid) in [(WallpaperLibraryPage.workshop, owner.steamBrowserContent), (.pixabay, owner.pixabayBrowserContent),
+                             (.wallhaven, owner.onlineImages.wallhaven), (.pixiv, owner.onlineImages.pixiv)] {
+            owner.navigate(to: page)
+            presentation.setQueryState(.init(search: "retained search"))
+            let query = presentation.queryState
+            owner.navigate(to: page)
+            let programmaticReselectionKeptScroll = grid.scrollToTopCalls == 0
+            owner.navigate(to: page, reselectedFromSidebar: true)
+            checks["online-sidebar-reselection-scrolls-only-the-mounted-grid-\(page.persistenceKey)"] =
+                programmaticReselectionKeptScroll && grid.scrollToTopCalls == 1 && presentation.page == page && presentation.queryState == query
+        }
+        owner.navigate(to: .playlists)
         let beforeNavigation = try await store.snapshot()
         owner.openDirectoryCard(a)
         let firstReturn = owner.makeDirectoryReturnAction()
@@ -100,6 +129,17 @@ import Foundation
         checks["directory-return-does-not-enter-steam-play-scroll-top-or-write-relationships"] = owner.steam.events.isEmpty
             && workspace.playbackRequests.isEmpty
             && owner.grid.scrollToTopCalls == 0 && afterNavigation == beforeNavigation
+
+        owner.openDirectoryCard(a)
+        presentation.setQueryState(.init(sort: .name, preferredColumns: 3))
+        presentation.setScrollAnchor(reference, offset: -11, atTop: false, page: .playlist(a))
+        let memberQuery = presentation.queryState
+        guard case .library(_, let authorReturn)? = owner.makeSteamAuthorReturnDestination() else { preconditionFailure("Missing author origin") }
+        owner.navigate(to: .workshop)
+        authorReturn()
+        checks["workshop-return-restores-exact-playlist-query-anchor-and-directory-route"] = presentation.page == .playlist(a)
+            && presentation.queryState == memberQuery && presentation.queryState.scrollAnchor == reference
+            && owner.makeDirectoryReturnAction() != nil
 
         owner.navigate(to: .playlist(b))
         checks["actual-sidebar-direct-playlist-navigation-has-no-return-context"] = presentation.page == .playlist(b)
@@ -145,6 +185,7 @@ import Foundation
 
         owner.openDirectoryCard(a)
         let deletedHeldReturn = owner.makeDirectoryReturnAction()!
+        guard case .library(_, let deletedAuthorReturn)? = owner.makeSteamAuthorReturnDestination() else { preconditionFailure("Missing deletion origin") }
         try await collections.perform(.deletePlaylist(a))
         owner.publishRelationships()
         let afterDeletion = try await store.snapshot()
@@ -156,10 +197,14 @@ import Foundation
             && afterRejectedDeletionReturn == afterDeletion
         owner.openDirectoryCard(a)
         checks["deleted-directory-card-cannot-open-a-ghost-playlist"] = presentation.page == .playlists && owner.makeDirectoryReturnAction() == nil
+        owner.navigate(to: .workshop)
+        deletedAuthorReturn()
+        checks["workshop-return-to-a-deleted-playlist-goes-to-directory"] = presentation.page == .playlists
 
         owner.openDirectoryCard(b)
         let resetHeldReturn = owner.makeDirectoryReturnAction()!
         let originalB = collections.snapshot.playlists.first { $0.id == b }!, oldEpoch = collections.snapshot.resetEpoch
+        guard case .library(_, let resetAuthorReturn)? = owner.makeSteamAuthorReturnDestination() else { preconditionFailure("Missing reset origin") }
         try await collections.reset()
         owner.publishRelationships()
         checks["real-reset-invalidates-old-directory-return-context"] = collections.snapshot.resetEpoch != oldEpoch
@@ -171,13 +216,24 @@ import Foundation
             && owner.makeDirectoryReturnAction() != nil && collections.snapshot.playlists.map(\.id) == [b]
         owner.makeDirectoryReturnAction()?()
         checks["new-epoch-return-remains-usable-after-rejecting-old-epoch-action"] = presentation.page == .playlists
+        owner.navigate(to: .workshop)
+        resetAuthorReturn()
+        checks["workshop-return-rejects-a-recreated-list-from-an-earlier-library-epoch"] = presentation.page == .playlists
         owner.openWithoutDirectoryContext(b)
         checks["non-directory-open-entry-explicitly-keeps-return-context-absent"] = presentation.page == .playlist(b)
             && owner.makeDirectoryReturnAction() == nil
 
         let beforeSteam = owner.steam.events.count
-        owner.steam.isBrowsingAuthorWorkshop = true
         owner.navigate(to: .workshop)
+        if case .discovery? = owner.makeSteamAuthorReturnDestination() {
+            checks["workshop-generic-detail-keeps-public-origin"] = true
+        } else { checks["workshop-generic-detail-keeps-public-origin"] = false }
+        owner.steam.source = .personal
+        if case .personal? = owner.makeSteamAuthorReturnDestination() {
+            checks["workshop-generic-detail-keeps-personal-origin"] = true
+        } else { checks["workshop-generic-detail-keeps-personal-origin"] = false }
+        owner.steam.isBrowsingAuthorWorkshop = true
+        checks["workshop-author-generic-detail-does-not-overwrite-existing-origin"] = owner.makeSteamAuthorReturnDestination() == nil
         owner.navigate(to: .videos); owner.navigate(to: .workshop)
         checks["actual-workshop-sidebar-roundtrip-preserves-author-and-scroll-without-source-reset"] =
             owner.steam.events.count == beforeSteam && owner.steam.isBrowsingAuthorWorkshop

@@ -38,8 +38,10 @@ import AppKit
     var loadCustomCover: ((UUID, @escaping (NSImage?) -> Void) -> Cancellation)?
     private var reconciliation = UUID()
     private var tintTarget = TintTarget.none
+    private var directoryTintDemanded = false
     private var lastDirectoryTintImage: NSImage?
     let currentListTintSource = ListThumbnailTintSource()
+    let currentPlaybackTintSource = ListThumbnailTintSource()
     var onCoversChanged: (([UUID: WallpaperPlaylistArtwork]) -> Void)?
 
     init(loader: @escaping Loader) { self.loader = loader }
@@ -146,9 +148,17 @@ import AppKit
         tintTarget = identity.map(TintTarget.content) ?? .none
         lastDirectoryTintImage = nil
         reconcile()
-        currentListTintSource.update(id: identity?.reference.storageKey, assets: identity?.tintAssets ?? []) { [weak self] completion in
-            guard let self, let first else { completion(nil); return {} }
-            return self.load(content: first, completion: completion)
+        updateTint(currentListTintSource, content: first, identity: identity)
+    }
+
+    func updatePlaybackTint(_ content: WallpaperContentItem?) {
+        updateTint(currentPlaybackTintSource, content: content, identity: content.map(Identity.init))
+    }
+
+    private func updateTint(_ source: ListThumbnailTintSource, content: WallpaperContentItem?, identity: Identity?) {
+        source.update(id: identity?.reference.storageKey, assets: identity?.tintAssets ?? []) { [weak self] completion in
+            guard let self, let content else { completion(nil); return {} }
+            return self.load(content: content, completion: completion)
         }
     }
 
@@ -165,13 +175,19 @@ import AppKit
         reconcile()
     }
 
+    func setDirectoryTintDemanded(_ demanded: Bool) {
+        guard directoryTintDemanded != demanded else { return }
+        directoryTintDemanded = demanded
+        if case .directory = tintTarget { reconcile() }
+    }
+
     private var isNoTint: Bool { if case .none = tintTarget { return true }; return false }
 
     private func reconcile() {
         let expected = UUID()
         reconciliation = expected
         var desired = demands.values.reduce(into: Set<UUID>()) { $0.formUnion($1) }
-        if case .directory(let id) = tintTarget { desired.insert(id) }
+        if directoryTintDemanded, case .directory(let id) = tintTarget { desired.insert(id) }
         desired.formIntersection(entries.keys)
         var seen = Set<WallpaperReference>()
         let references = desired.sorted(by: { $0.uuidString < $1.uuidString }).filter { customCovers[$0] == nil }.compactMap { entries[$0]?.coverReference }

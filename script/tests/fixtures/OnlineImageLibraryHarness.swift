@@ -939,6 +939,21 @@ nonisolated final class WallpaperFileTransfer: @unchecked Sendable {
         check("current-permitted-delete-removes-only-its-file-and-manifest-record",
               value.record(for: revisionItem.id.reference) == nil && !FileManager.default.fileExists(atPath: replacementURL.path)
               && value.record(for: resetItem.id.reference) == resetRecord && FileManager.default.fileExists(atPath: resetURL.path))
+
+        let manifest = value.root.appendingPathComponent("Wallhaven/.wallhaven.json")
+        let originalManifest = try Data(contentsOf: manifest)
+        try FileManager.default.removeItem(at: manifest)
+        try FileManager.default.createDirectory(at: manifest, withIntermediateDirectories: false)
+        defer {
+            try? FileManager.default.removeItem(at: manifest)
+            try? originalManifest.write(to: manifest, options: .atomic)
+        }
+        do {
+            try await value.delete(resetItem.id.reference, expectedRevision: resetRecord.revision)
+            check("index-failure-after-unlink-carries-removal-receipt", false)
+        } catch is OnlineImageLibrary.SourceRemovalCommitFailure {
+            check("index-failure-after-unlink-carries-removal-receipt", !FileManager.default.fileExists(atPath: resetURL.path))
+        }
     }
 
     static func main() async {
