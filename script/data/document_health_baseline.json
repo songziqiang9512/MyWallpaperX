@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 323720
+      "bytes": 323974
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "232d94a7d1b97938c094a017880a34c7441e4eba90c4adefb8b47bdb926eb3f4",
-      "after": "f97e01360086f3a9df5b0b3b8685010e8ff8830dca8ee96a0f430b11941672c2",
+      "before": "f97e01360086f3a9df5b0b3b8685010e8ff8830dca8ee96a0f430b11941672c2",
+      "after": "6b3556fccad0a9b53060cdfc09df8fce8eb8a9b829adce6c52757d85475c5f47",
       "owner": "wallpaper-quality",
-      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
+      "reason": "更新当前 Apple M4 原生采样和物理屏边界，以及聚光原作投影资格。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-local-shadow-author-scope"
     },
     {
       "section": "bodies",

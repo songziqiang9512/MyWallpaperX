@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "756f46c15c14f7e2e5af498d439c30663c026360b0d390cd4563c36b8474b1ea",
+        "sourceSHA256": "9e188d14a7534704ca701e69b5d294a60a2dc17d7730e39a4170d5a24c2988d7",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
+        "scope": "更新当前 Apple M4 原生采样和物理屏边界，以及聚光原作投影资格。",
+        "limitations": "单台 M4 设备 API 和一次安装原包的静态筛查，不证明其它设备或实际聚光尺寸变化。"
       }
     },
     {
