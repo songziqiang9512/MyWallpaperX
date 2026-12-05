@@ -447,12 +447,13 @@ def harness_source() -> str:
     controls = (WEB / 'SteamWorkshopService+WebPropertyControlSupport.swift').read_text()
     source += '\nextension SteamWorkshopService {\n' + '\n'.join(method(properties, signature) for signature in (
         '    func previewWebPropertyValue(', '    func updateWebPropertyValue(', '    func resetWebPropertyValues(',
+        '    func webPropertyListensToAudio(', '    func setWebPropertyAudioListening(',
         '    private func webPropertyPlaybackRequests(', '    private func webPropertyDeltaJSON(',
         '    private func deliverWebPropertyPayload(', '    private func managedWebResourceIdentities(',
         '    private func webPropertyChangesResources(',
         '    func currentWebPropertyValue(',
         '    func visibleWebPropertyOptions(',
-    )) + '\n' + method(controls, '    func shouldRefreshFullWebPropertyPayload(') + '\n}\n'
+    )) + '\n' + '    private static let webPropertyAudioDisabledPrefix = "SteamWorkshop.webPropertyAudioDisabled."\n' + method(controls, '    func shouldRefreshFullWebPropertyPayload(') + '\n}\n'
     source += r'''
 @MainActor final class WallpaperEngine {
     static let shared = WallpaperEngine()
@@ -461,6 +462,7 @@ def harness_source() -> str:
     var publicationRoots: [URL] = []
     var currentWebResourceGrants: [WebWallpaperResourceGrant] = []
     var payloads: [String] = []
+    func updateWebAudioListening(_ enabled: Bool, recordID: String) {}
     func webPropertyRequests(recordID: String, entryURL: URL?) -> [WebWallpaperLaunchRequest] {
         targets[recordID] ?? []
     }

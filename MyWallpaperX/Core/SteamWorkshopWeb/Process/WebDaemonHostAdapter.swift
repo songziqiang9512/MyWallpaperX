@@ -107,7 +107,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
 
     func updateSpectrumTargets() {
         spectrumDelivery.setWebTargets(([active, candidate].compactMap { $0 } + Array(standby.values)).compactMap { session in
-            guard session.hello, !session.isRetiring, !session.isCancelling else { return nil }
+            guard session.request.listensToAudio, session.hello, !session.isRetiring, !session.isCancelling else { return nil }
             return .init(requestID: session.request.id, transport: session.transport)
         })
     }
@@ -329,7 +329,9 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         if let active, active.ticket.epoch > ticket.epoch { return }
         displayRebuildSource = nil
         recoveryGeneration &+= 1
-        launch(request, state: runtimeState, recoveryAttempt: 0, ticket: ticket)
+        var state = runtimeState
+        if !request.listensToAudio { state.spectrumLevels = nil }
+        launch(request, state: state, recoveryAttempt: 0, ticket: ticket)
     }
 
     func launch(_ request: WallpaperEngine.WebWallpaperLaunchRequest,
@@ -488,6 +490,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             case let .setFrameRateSuggestion(suggestion):
                 session.state.frameRateSuggestion = suggestion
             case let .pushAudioSpectrum(levels):
+                guard session.request.listensToAudio else { continue }
                 session.state.spectrumLevels = levels
             case .applyProperties, .stop: break
             }
@@ -617,9 +620,32 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         send(.media(web), to: session)
     }
 
+    func updateAudioListening(_ enabled: Bool, recordID: String, silence: [Float]) {
+        if deferredPreparation?.request.recordID == recordID {
+            deferredPreparation?.request.listensToAudio = enabled
+            if !enabled { deferredPreparation?.state.spectrumLevels = nil }
+        }
+        var changed = false
+        var silenceTargets: [Session] = []
+        for session in propertySessions + Array(standby.values)
+            where session.request.recordID == recordID && session.request.listensToAudio != enabled {
+            changed = true
+            session.request.listensToAudio = enabled
+            if !enabled {
+                session.state.spectrumLevels = nil
+                if session.hello, !session.didObserveExit, !session.isCancelling, !session.isRetiring {
+                    silenceTargets.append(session)
+                }
+            }
+        }
+        if changed { publishAudioDemand() }
+        // Withdraw targets from the capture worker before sending the final zero.
+        for session in silenceTargets { send(.runtime(.pushAudioSpectrum(silence)), to: session) }
+    }
+
     var audioSpectrumRequested: Bool {
         [active, candidate].compactMap { $0 }.contains {
-            $0.audioDemand && !$0.isRetiring && !$0.isCancelling && $0.transport.isRunning
+            $0.request.listensToAudio && $0.audioDemand && !$0.isRetiring && !$0.isCancelling && $0.transport.isRunning
         }
     }
 

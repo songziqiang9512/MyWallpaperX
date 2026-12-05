@@ -1558,6 +1558,23 @@
       "contentPatterns": []
     },
     {
+      "id": "web-work-property-presentation",
+      "title": "Web 逐作品属性面板与音频监听",
+      "owner": "Workshop property editor / Web author properties / WebDaemonHostAdapter",
+      "status": "approved",
+      "designDoc": "docs/web/web-project-json-runtime-model.md",
+      "design_notes": "属性面板与逐作品通用调节。复用 Scene 的原生控件，作者值沿原作用域投影，按 Web 请求筛选音频需求与分发，恢复默认统一清除。",
+      "matchPatterns": [
+        "MyWallpaperX/Shared/UI/WorkshopPropertyPanelViews.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebProperties.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift"
+      ],
+      "contentPatterns": ["webPropertyListensToAudio", "updateWebAudioListening", "updateAudioListening", "Common Adjustments", "disclosureButton"]
+    },
+    {
       "id": "startup-web-preparation-snapshot",
       "title": "启动专项Web一次依赖快照",
       "owner": "SteamWorkshopService existing descriptor/cache owners",

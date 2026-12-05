@@ -119,6 +119,7 @@ extension WallpaperEngine {
         var resourceRevision: UInt64
         let source: WebWallpaperLaunchSource
         let recordID: String?
+        var listensToAudio = true
         let language: String
         let allowedNetworkHosts: Set<String>
         let runtimeProfile: WebRuntimeProfile

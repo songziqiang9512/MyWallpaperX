@@ -256,9 +256,23 @@ final class WorkshopPropertyScrollView: NSScrollView {
 enum WorkshopPropertyPanelLayout {
     static let rowSpacing: CGFloat = 6
 
-    static func resetRow(_ reset: NSButton, centered: Bool = false) -> NSView {
-        reset.bezelStyle = centered ? .glass : .rounded
-        if centered { reset.borderShape = .capsule }
+    static func disclosureButton(target: AnyObject?, action: Selector?) -> NSButton {
+        let button = NSButton(title: "", target: target, action: action)
+        button.bezelStyle = .disclosure
+        button.setButtonType(.onOff)
+        return button
+    }
+
+    static func numericInput(_ raw: String) -> Double? {
+        let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
+        guard let number = Double(input), number.isFinite else { return nil }
+        return number
+    }
+
+    static func resetRow(_ reset: NSButton) -> NSView {
+        reset.bezelStyle = .glass
+        reset.borderShape = .capsule
         reset.controlSize = .small
         reset.image = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: nil)
         reset.imagePosition = .imageLeading
@@ -268,18 +282,13 @@ enum WorkshopPropertyPanelLayout {
         row.addSubview(reset)
         NSLayoutConstraint.activate([
             row.heightAnchor.constraint(equalToConstant: 40),
-            reset.centerYAnchor.constraint(equalTo: row.centerYAnchor)
+            reset.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            reset.centerXAnchor.constraint(equalTo: row.centerXAnchor),
+            reset.leadingAnchor.constraint(greaterThanOrEqualTo: row.leadingAnchor, constant: 4)
         ])
-        if centered {
-            NSLayoutConstraint.activate([
-                reset.centerXAnchor.constraint(equalTo: row.centerXAnchor),
-                reset.leadingAnchor.constraint(greaterThanOrEqualTo: row.leadingAnchor, constant: 4)
-            ])
-        } else {
-            reset.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -4).isActive = true
-        }
         return row
     }
+
     static func install(in view: NSView, status: NSTextField? = nil, scrollView: NSScrollView) {
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         let stack = NSStackView(views: [scrollView] + (status.map { [$0] } ?? []))

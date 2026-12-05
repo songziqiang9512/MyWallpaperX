@@ -767,9 +767,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                 resourceName = label; clear = restore
                 self.choose = choose
             case .group:
-                let button = NSButton(title: "", target: self, action: #selector(groupChanged))
-                button.bezelStyle = .disclosure
-                button.setButtonType(.onOff)
+                let button = WorkshopPropertyPanelLayout.disclosureButton(target: self, action: #selector(groupChanged))
                 addTrailingControl(button)
                 toggle = button
             case .text, .unsupported: break
@@ -891,9 +889,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             let accepted = editor.formattedSliderValue(definition)
             let raw = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
             guard raw != accepted else { return }
-            let input = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-                .replacingOccurrences(of: Locale.current.decimalSeparator ?? ".", with: ".")
-            if !cancelled, let number = Double(input), number.isFinite,
+            if !cancelled, let number = WorkshopPropertyPanelLayout.numericInput(raw),
                editor.values[definition.key] != .number(number) {
                 applySliderValue(number, index: index)
             }

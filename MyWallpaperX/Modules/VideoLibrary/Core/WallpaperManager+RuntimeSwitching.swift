@@ -178,7 +178,8 @@ extension WallpaperManager {
             entryURL: entryURL, rootURL: rootURL, propertiesJSON: propertiesJSON,
             recordID: recordID, language: language, runtimeProfile: runtimeProfile,
             multiDisplayEnabled: settings.multiDisplayEnabled, resourceLifetime: resourceLifetime,
-            resourceGrants: resourceGrants, allowedNetworkHosts: allowedNetworkHosts)
+            resourceGrants: resourceGrants, allowedNetworkHosts: allowedNetworkHosts,
+            listensToAudio: recordID.map { SteamWorkshopService.shared.webPropertyListensToAudio(for: $0) } ?? true)
     }
 
     /// Resolving a Workshop request releases its empty-host reservation in a

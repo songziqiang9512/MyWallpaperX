@@ -11,6 +11,9 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
     private let service = SteamWorkshopService.shared
     private let record: SteamWorkshopDownloadRecord
     private let contentStack = NSStackView()
+    private var commonExpanded = false
+    private var expandedGroups: Set<String> = []
+    private var rebuildScheduled = false
     private let scrollView = WorkshopPropertyScrollView()
     private let reset = NSButton(title: String(localized: "Restore Defaults"), target: nil, action: nil)
     private lazy var resetRow = WorkshopPropertyPanelLayout.resetRow(reset)
@@ -38,6 +41,7 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         setContentHuggingPriority(.defaultLow, for: .vertical)
         reset.target = self
         reset.action = #selector(resetProperties)
+        reset.identifier = .init("web-restore-defaults")
         reset.toolTip = String(localized: "Restore Default Properties for This Web Wallpaper")
         WorkshopPropertyPanelLayout.install(in: self, scrollView: scrollView)
         emptyMessage.alignment = .center
@@ -58,26 +62,16 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
     required init?(coder: NSCoder) { nil }
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 400) }
 
-    private func rebuild(preservingScrollPosition: Bool = true) {
+    private func rebuild() {
         defer {
             emptyMessage.stringValue = emptyStateMessage ?? ""
             emptyMessage.isHidden = emptyStateMessage == nil
             scrollView.isHidden = emptyStateMessage != nil
         }
         let origin = scrollView.contentView.bounds.origin
-        // 提交触发的全量重建会销毁所有行控件；正在被键盘/VoiceOver 调节的滑块以
-        // definition.key 为 identifier，重建后据此恢复第一响应者，连续调节不中断。
-        let editingSliderIdentifier: NSUserInterfaceItemIdentifier?
-        if let slider = window?.firstResponder as? WorkshopPropertySlider,
-           slider.isDescendant(of: contentStack) {
-            editingSliderIdentifier = slider.identifier
-        } else {
-            editingSliderIdentifier = nil
-        }
+        let responder = window?.firstResponder
+        let focused = ((responder as? NSTextView)?.delegate as? NSView ?? responder as? NSView)?.identifier
         contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        // 旧 target 随控件退役；数组清空避免强持有跨越 rebuild。正确性不
-        // 依赖销毁时序：reset 路径的 pending 已提前废弃，普通 rebuild 的
-        // deinit 冲刷兜底与批十三语义一致。
         actionTargets.removeAll()
         emptyStateMessage = nil
         guard let descriptor = service.resolvedWebProjectDescriptor(for: record) else {
@@ -85,53 +79,106 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
             emptyStateMessage = String(localized: "Properties for this wallpaper are unavailable.\nDownload its dependencies first.")
             return
         }
+
         let values = service.effectiveWebPropertyValues(for: record, descriptor: descriptor)
-        let definitions = descriptor.propertyDefinitions.filter {
-            service.shouldRenderWebPropertyControl($0, staticContentSummary: descriptor.staticContentSummary)
-                && service.shouldDisplayWebProperty($0, values: values, definitions: descriptor.propertyDefinitions)
+        let definitions = descriptor.propertyDefinitions
+        func canRender(_ definition: SteamWorkshopWebPropertyDefinition) -> Bool {
+            service.shouldRenderWebPropertyControl(definition, staticContentSummary: descriptor.staticContentSummary)
         }
-        reset.isHidden = !descriptor.propertyDefinitions.contains {
-            $0.kind != .label && $0.kind != .group
-                && service.shouldRenderWebPropertyControl($0, staticContentSummary: descriptor.staticContentSummary)
+        func isVisible(_ definition: SteamWorkshopWebPropertyDefinition) -> Bool {
+            service.shouldDisplayWebProperty(definition, values: values, definitions: definitions)
         }
-        if definitions.isEmpty {
-            emptyStateMessage = String(localized: "This Web wallpaper has no adjustable supported properties,\nor its property model couldn’t be parsed.")
+        func addProperty(_ definition: SteamWorkshopWebPropertyDefinition, title: WorkshopPropertyTextContent) {
+            let row = webPropertyControl(definition: definition, titleContent: title,
+                value: values[definition.key] ?? definition.defaultValue,
+                visibleOptions: service.visibleWebPropertyOptions(for: definition, values: values, definitions: definitions), record: record)
+            addRow(row)
         }
+
+        reset.isHidden = false
+        addRow(resetRow)
+        addRow(disclosureRow(title: .init(text: String(localized: "Common Adjustments")), key: nil))
+        let themeColor = definitions.first {
+            $0.kind == .color && $0.key.caseInsensitiveCompare("schemecolor") == .orderedSame && canRender($0)
+        }
+        if commonExpanded {
+            let listen = NSButton(checkboxWithTitle: "", target: self, action: #selector(changeAudioListening))
+            listen.state = service.webPropertyListensToAudio(for: record.id) ? .on : .off
+            listen.identifier = .init("web-audio-listening")
+            addRow(WorkshopPropertyRowView(style: .inline, title: String(localized: "Audio Listening"), control: listen))
+            if let themeColor, isVisible(themeColor) {
+                addProperty(themeColor, title: .init(text: String(localized: "Theme Color")))
+            }
+        }
+
+        var showsMembers = true
         for definition in definitions {
-            let titleContent = displayContent(definition)
-            if (definition.kind == .label || definition.kind == .group) && titleContent.isEmpty { continue }
-            let row = webPropertyControl(definition: definition, titleContent: titleContent, value: values[definition.key] ?? definition.defaultValue,
-                visibleOptions: service.visibleWebPropertyOptions(for: definition, values: values, definitions: descriptor.propertyDefinitions), record: record)
-            contentStack.addArrangedSubview(row)
-            row.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
-        }
-        if !reset.isHidden {
-            // Conditions may hide their own controller. Defaults must remain
-            // reachable even when the current projection has no author rows.
-            emptyStateMessage = nil
-            contentStack.insertArrangedSubview(resetRow, at: 0)
-            resetRow.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
-        } else if contentStack.arrangedSubviews.isEmpty {
-            emptyStateMessage = String(localized: "This Web wallpaper has no adjustable supported properties,\nor its property model couldn’t be parsed.")
+            if definition.key == themeColor?.key { continue }
+            let title = displayContent(definition)
+            if definition.kind == .group {
+                guard canRender(definition), !title.isEmpty else { showsMembers = true; continue }
+                let visible = isVisible(definition)
+                if visible { addRow(disclosureRow(title: title, key: definition.key)) }
+                showsMembers = visible && expandedGroups.contains(definition.key)
+            } else if showsMembers, canRender(definition), isVisible(definition), !title.isEmpty {
+                addProperty(definition, title: title)
+            }
         }
         layoutSubtreeIfNeeded()
-        if preservingScrollPosition { scrollView.contentView.scroll(to: origin) }
-        if let editingSliderIdentifier,
-           let restored = slider(withIdentifier: editingSliderIdentifier, in: contentStack) {
-            window?.makeFirstResponder(restored)
-        }
+        let clip = scrollView.contentView
+        clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size)).origin)
+        scrollView.reflectScrolledClipView(clip)
+        window?.recalculateKeyViewLoop()
+        if let focused, let restored = control(with: focused, in: contentStack) { window?.makeFirstResponder(restored) }
     }
 
-    private func slider(withIdentifier identifier: NSUserInterfaceItemIdentifier, in view: NSView) -> WorkshopPropertySlider? {
-        if let slider = view as? WorkshopPropertySlider, slider.identifier == identifier { return slider }
+    private func addRow(_ row: NSView) {
+        row.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: contentStack.widthAnchor).isActive = true
+    }
+
+    private func disclosureRow(title: WorkshopPropertyTextContent, key: String?) -> WorkshopPropertyRowView {
+        let row = WorkshopPropertyRowView(style: .groupDisclosure)
+        row.title.setPresentation(title)
+        let disclosure = WorkshopPropertyPanelLayout.disclosureButton(target: self, action: #selector(changeDisclosure))
+        disclosure.identifier = .init(key.map { "web-author-group:" + $0 } ?? "web-common-adjustments")
+        disclosure.setAccessibilityLabel(title.text)
+        disclosure.state = (key.map { expandedGroups.contains($0) } ?? commonExpanded) ? .on : .off
+        row.addTrailingControl(disclosure)
+        return row
+    }
+
+    @objc private func changeDisclosure(_ sender: NSButton) {
+        window?.makeFirstResponder(sender)
+        let identifier = sender.identifier?.rawValue ?? ""
+        let prefix = "web-author-group:"
+        if identifier.hasPrefix(prefix) {
+            let key = String(identifier.dropFirst(prefix.count))
+            if sender.state == .on { expandedGroups.insert(key) }
+            else { expandedGroups.remove(key) }
+        } else {
+            commonExpanded = sender.state == .on
+        }
+        rebuild()
+    }
+
+    @objc private func changeAudioListening(_ sender: NSButton) {
+        service.setWebPropertyAudioListening(sender.state == .on, for: record.id)
+    }
+
+    private func control(with identifier: NSUserInterfaceItemIdentifier, in view: NSView) -> NSControl? {
+        if let control = view as? NSControl, control.identifier == identifier { return control }
         for child in view.subviews {
-            if let match = slider(withIdentifier: identifier, in: child) { return match }
+            if let match = control(with: identifier, in: child) { return match }
         }
         return nil
     }
+
     @objc private func resetProperties() {
         // 先废弃全部挂起颜色（含去抖 workItem）：reset 后任何迟到提交都会
         // 部分回滚「恢复默认」。
+        window?.makeFirstResponder(reset)
         for target in actionTargets {
             target.discardPendingColor()
         }
@@ -144,9 +191,6 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         return label
-    }
-    private func spacer() -> NSView {
-        let view = NSView(); view.setContentHuggingPriority(.defaultLow, for: .horizontal); return view
     }
     private func webPropertyControl(
         definition: SteamWorkshopWebPropertyDefinition,
@@ -168,18 +212,24 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         row.title.setPresentation(titleContent)
         guard definition.kind != .label && definition.kind != .group else { return row }
         let titleText = row.title.stringValue
-        let summary = definition.kind == .slider ? label(valueSummary(value, definition: definition),
-            font: .monospacedDigitSystemFont(ofSize: 11, weight: .regular), color: .secondaryLabelColor, lines: 1) : nil
+        let number = definition.kind == .slider ? WallpaperFormTextField(string: valueSummary(value, definition: definition)) : nil
         let control = controlView(definition: definition, titleText: titleText, value: value, visibleOptions: visibleOptions,
-            record: record, summaryLabel: summary)
+            record: record, summaryLabel: number)
         control.translatesAutoresizingMaskIntoConstraints = false
         control.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         control.setAccessibilityLabel(titleText)
-        if definition.kind == .toggle { row.content.addArrangedSubview(spacer()) }
-        row.content.addArrangedSubview(control)
-        if let summary {
-            summary.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
-            row.content.addArrangedSubview(summary)
+        if let control = control as? NSControl, control.identifier == nil {
+            control.identifier = .init("web-value:" + definition.key)
+        }
+        if let slider = control as? WorkshopPropertySlider, let number {
+            number.alignment = .right
+            number.setAccessibilityLabel(titleText)
+            number.identifier = .init("web-number:" + definition.key)
+            row.addSlider(slider, summary: number)
+        } else if let toggle = control as? NSButton, definition.kind == .toggle {
+            row.addTrailingControl(toggle)
+        } else {
+            row.content.addArrangedSubview(control)
         }
         return row
     }
@@ -209,7 +259,11 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
                                            action: #selector(WebPropertyActionTarget.sliderChanged(_:)))
             slider.isContinuous = true
             slider.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            slider.identifier = NSUserInterfaceItemIdentifier(definition.key)
+            target.slider = slider
+            summaryLabel?.delegate = target
+            summaryLabel?.target = target
+            summaryLabel?.action = #selector(WebPropertyActionTarget.textChanged(_:))
+            target.lastAcceptedNumber = slider.doubleValue
             slider.translatesAutoresizingMaskIntoConstraints = false
             if let step = definition.stepValue,
                slider.setAuthoredStep(step, allowsFractional: definition.allowsFractionalValues) {
@@ -305,10 +359,7 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
             let target = makeActionTarget(record: record, definition: definition, summaryLabel: summaryLabel)
             let text = textValue(value, definition: definition)
             target.committedText = (text, value)
-            let stringInput = value.stringValue != nil && definition.defaultValue.stringValue != nil
-            let field = textField(text, placeholder: titleText,
-                stringInput: stringInput, target: target, action: #selector(WebPropertyActionTarget.textChanged(_:)))
-            guard stringInput else { return field }
+            let field = textField(text, placeholder: titleText, target: target)
             field.setAccessibilityLabel(titleText)
             return WallpaperFormFieldStyle.wrapping(field)
         }
@@ -363,17 +414,23 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         } else {
             service.updateWebPropertyValue(value, for: definition, record: record)
         }
-        DispatchQueue.main.async { [weak self] in self?.rebuild(preservingScrollPosition: true) }
+        guard !rebuildScheduled else { return }
+        rebuildScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.rebuildScheduled = false
+            self.rebuild()
+        }
     }
 
-    private func textField(_ value: String, placeholder: String, stringInput: Bool, target: AnyObject, action: Selector) -> NSTextField {
-        let field: NSTextField = stringInput ? WallpaperFormTextField(string: value) : NSTextField(string: value)
+    private func textField(_ value: String, placeholder: String, target: WebPropertyActionTarget) -> NSTextField {
+        let field = WallpaperFormTextField(string: value)
         field.placeholderString = placeholder
+        field.identifier = .init("web-value:" + target.definition.key)
         field.target = target
-        field.action = action
-        field.delegate = target as? NSTextFieldDelegate
-        field.translatesAutoresizingMaskIntoConstraints = false
-        retainActionTarget(target as! WebPropertyActionTarget, for: field)
+        field.action = #selector(WebPropertyActionTarget.textChanged(_:))
+        field.delegate = target
+        retainActionTarget(target, for: field)
         return field
     }
 
@@ -421,7 +478,9 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
 
     private func formattedNumber(_ value: Double, allowsFractional: Bool, precision: Int?) -> String {
         if !allowsFractional {
-            return String(Int(value.rounded()))
+            let rounded = value.rounded()
+            return Int(exactly: rounded).map(String.init)
+                ?? rounded.formatted(.number.grouping(.never).precision(.fractionLength(0)))
         }
         let digits = max(precision ?? 2, 0)
         return String(format: "%.\(digits)f", value)
@@ -455,6 +514,8 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
         let definition: SteamWorkshopWebPropertyDefinition
         let visibleOptions: [SteamWorkshopWebPropertyOption]
         weak var summaryLabel: NSTextField?
+        weak var slider: WorkshopPropertySlider?
+        var lastAcceptedNumber: Double?
         var committedText: (text: String, value: SteamWorkshopWebPropertyValue)?
         private var previewedText: String?
         private var pendingColorString: String?
@@ -498,44 +559,74 @@ final class SteamWorkshopWebPropertyEditorView: NSView {
 
         @objc func sliderChanged(_ sender: NSSlider) {
             let tracking = (sender as? WorkshopPropertySlider)?.isTrackingMouse ?? sender.isHighlighted
-            let raw = sender.doubleValue
-            let normalized: Double
-            if let slider = sender as? WorkshopPropertySlider, let lastSteppedValue {
-                guard raw != lastSteppedValue else { return }
-                normalized = slider.snappedValue(raw)
-                sender.doubleValue = normalized
-                guard normalized != lastSteppedValue else { return }
-                self.lastSteppedValue = normalized
+            if let slider, let lastSteppedValue {
+                guard sender.doubleValue != lastSteppedValue else { return }
+                sender.doubleValue = slider.snappedValue(sender.doubleValue)
+                guard sender.doubleValue != lastSteppedValue else { return }
+                self.lastSteppedValue = sender.doubleValue
             } else {
-                normalized = view?.normalizedSliderValue(raw, definition: definition) ?? raw
-                sender.doubleValue = normalized
+                sender.doubleValue = view?.normalizedSliderValue(sender.doubleValue, definition: definition) ?? sender.doubleValue
             }
-            summaryLabel?.stringValue = view?.valueSummary(.number(normalized), definition: definition) ?? String(normalized)
-            view?.updateWebProperty(.number(normalized), definition: definition, record: record, preview: tracking)
+            let normalized = sender.doubleValue
+            summaryLabel?.stringValue = numberText(normalized)
+            if tracking {
+                view?.updateWebProperty(.number(normalized), definition: definition, record: record, preview: true)
+            } else {
+                commitNumber(normalized)
+            }
         }
 
         func sliderTrackingEnded(_ sender: NSSlider) {
-            guard let start = stepTrackingStart else {
+            if let start = stepTrackingStart {
+                stepTrackingStart = nil
+                guard let value = lastSteppedValue, value != start else { return }
+                commitNumber(value)
+            } else {
                 sliderChanged(sender)
-                return
             }
-            stepTrackingStart = nil
-            guard let value = lastSteppedValue, value != start else { return }
-            view?.updateWebProperty(.number(value), definition: definition, record: record)
+        }
+
+        private func commitNumber(_ number: Double) {
+            guard number != lastAcceptedNumber else { return }
+            lastAcceptedNumber = number
+            view?.updateWebProperty(.number(number), definition: definition, record: record)
+        }
+
+        private func numberText(_ number: Double) -> String {
+            view?.valueSummary(.number(number), definition: definition) ?? String(number)
+        }
+
+        private func finishNumericEdit(_ field: NSTextField, cancelled: Bool = false) {
+            guard let slider, let accepted = lastAcceptedNumber else { return }
+            let current = numberText(accepted)
+            let raw = (field.currentEditor() as? NSTextView)?.string ?? field.stringValue
+            if !cancelled, raw != current, let number = WorkshopPropertyPanelLayout.numericInput(raw) {
+                slider.doubleValue = number
+                sliderChanged(slider)
+            }
+            field.stringValue = numberText(lastAcceptedNumber ?? accepted)
         }
 
         @objc func textChanged(_ sender: NSTextField) {
-            commitTextFieldValue(sender.stringValue)
+            if sender === summaryLabel, slider != nil { finishNumericEdit(sender) }
+            else { commitTextFieldValue(sender.stringValue) }
         }
 
         func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
+            guard slider == nil, let field = notification.object as? NSTextField else { return }
             previewTextFieldValue(field.stringValue)
         }
 
         func controlTextDidEndEditing(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            commitTextFieldValue(field.stringValue)
+            if let field = notification.object as? NSTextField { textChanged(field) }
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
+            guard commandSelector == #selector(NSResponder.cancelOperation(_:)),
+                  let field = control as? NSTextField, field === summaryLabel, slider != nil else { return false }
+            finishNumericEdit(field, cancelled: true)
+            field.abortEditing()
+            return true
         }
 
         @objc func colorChanged(_ sender: NSColorWell) {

@@ -148,10 +148,25 @@ extension SteamWorkshopService {
         return currentPath == entryURL.resolvingSymlinksInPath().standardizedFileURL.path
     }
 
+    private static let webPropertyAudioDisabledPrefix = "SteamWorkshop.webPropertyAudioDisabled."
+
+    func webPropertyListensToAudio(for recordID: String) -> Bool {
+        !defaults.bool(forKey: Self.webPropertyAudioDisabledPrefix + recordID)
+    }
+
+    func setWebPropertyAudioListening(_ enabled: Bool, for recordID: String) {
+        guard enabled != webPropertyListensToAudio(for: recordID) else { return }
+        let key = Self.webPropertyAudioDisabledPrefix + recordID
+        if enabled { defaults.removeObject(forKey: key) }
+        else { defaults.set(true, forKey: key) }
+        WallpaperEngine.shared.updateWebAudioListening(enabled, recordID: recordID)
+    }
+
     func resetWebPropertyValues(for record: SteamWorkshopDownloadRecord) {
         objectWillChange.send()
         saveWebPropertyOverrides([:], for: record)
         clearWebPropertyBookmarks(for: record)
+        setWebPropertyAudioListening(true, for: record.id)
         let requests = webPropertyPlaybackRequests(for: record)
         guard !requests.isEmpty else { return }
         let definitions = webPropertyDefinitions(for: record)

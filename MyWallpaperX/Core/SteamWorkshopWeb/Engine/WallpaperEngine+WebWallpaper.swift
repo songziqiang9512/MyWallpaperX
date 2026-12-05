@@ -66,7 +66,8 @@ extension WallpaperEngine {
             propertiesJSON: request.propertiesJSON, recordID: request.recordID,
             language: request.language, runtimeProfile: request.runtimeProfile,
             multiDisplayEnabled: request.multiDisplayEnabled, resourceLifetime: request.resourceLifetime,
-            resourceGrants: request.resourceGrants, allowedNetworkHosts: request.allowedNetworkHosts)
+            resourceGrants: request.resourceGrants, allowedNetworkHosts: request.allowedNetworkHosts,
+            listensToAudio: request.listensToAudio)
     }
 
     func prepareWebSwitch(ticket: PlaybackSwitchTicket, requestID: UUID,
@@ -74,17 +75,23 @@ extension WallpaperEngine {
                           recordID: String?, language: String, runtimeProfile: WebRuntimeProfile,
                           multiDisplayEnabled: Bool, resourceLifetime: PlaybackResourceLifetime?,
                           resourceGrants: [WebWallpaperResourceGrant] = [],
-                          allowedNetworkHosts: Set<String> = []) {
+                          allowedNetworkHosts: Set<String> = [], listensToAudio: Bool = true) {
         guard ticket.runtime == .web, let adapter = dedicatedWebHostAdapter as? WebDaemonHostAdapter else {
             switchFailed?(ticket, "Web execution endpoint is unavailable"); return
         }
         adoptIntentEpoch(ticket.epoch)
-        let request = WebWallpaperLaunchRequest(id: requestID, entryURL: entryURL,
+        var request = WebWallpaperLaunchRequest(id: requestID, entryURL: entryURL,
             rootURL: rootURL, propertiesJSON: propertiesJSON ?? "{}", source: .steamWorkshop,
             recordID: recordID, language: language, runtimeProfile: runtimeProfile,
             multiDisplayEnabled: multiDisplayEnabled, resourceLifetime: resourceLifetime,
             resourceGrants: resourceGrants, allowedNetworkHosts: allowedNetworkHosts)
+        request.listensToAudio = listensToAudio
         adapter.prepareSwitch(ticket: ticket, request: request, runtimeState: webWallpaperRuntimeState())
+    }
+
+    func updateWebAudioListening(_ enabled: Bool, recordID: String) {
+        (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.updateAudioListening(enabled, recordID: recordID,
+            silence: clearedWebSpectrumLevels())
     }
 
     func configureWebSwitchCallbacks() {

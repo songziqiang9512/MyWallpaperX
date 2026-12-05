@@ -61,7 +61,7 @@
             precondition(webScroll.frame == sceneScroll.frame && webScroll.frame == web.bounds,
                 "both content viewports must fill the editor without fixed reset chrome")
             let sceneList = descendants(scene, NSCollectionView.self).first!
-            let webRows = descendants(web, WorkshopPropertyRowView.self)
+            let webRows = descendants(web, WorkshopPropertyRowView.self).filter { $0.style != .groupDisclosure }
             precondition(webRows.count == labels.count)
             for row in labels.indices {
                 sceneList.scrollToItems(at: [IndexPath(item: row, section: 0)], scrollPosition: .top)
@@ -98,9 +98,11 @@
                 precondition(webControls.count == sceneControls.count, "same property kind must expose the same native controls")
                 let isSlider = webControls.contains { $0 is NSSlider }
                 if isSlider {
-                    let field = sceneControls.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
-                    precondition(field.superview is WallpaperFormFieldSurface
-                        && webControls.compactMap { $0 as? NSTextField }.allSatisfy { !$0.isEditable })
+                    for controls in [webControls, sceneControls] {
+                        let field = controls.compactMap { $0 as? NSTextField }.first { $0.isEditable }!
+                        precondition(field.superview is WallpaperFormFieldSurface && field.alignment == .right
+                            && abs(field.superview!.bounds.width - 64) < 1)
+                    }
                 }
                 for (webControl, sceneControl) in zip(webControls, sceneControls) {
                     let a = webControl.convert(webControl.bounds, to: webRows[row])
@@ -110,7 +112,8 @@
                             && b.minY >= -1 && b.maxY <= sceneRow.bounds.height + 1, "Scene slider number and track must fit")
                     } else {
                         precondition(abs(a.minX - b.minX) < 1 && abs(a.minY - b.minY) < 1
-                            && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1, "native control geometry must match")
+                            && abs(a.width - b.width) < 1 && abs(a.height - b.height) < 1,
+                            "native control geometry must match for \(labels[row]) at \(width). Web \(a), Scene \(b)")
                     }
                 }
                 for control in descendants(webRows[row], NSControl.self) {
@@ -121,6 +124,8 @@
             }
             let reset = descendants(web, NSButton.self).first { $0.title == String(localized: "Restore Defaults") }!
             precondition(reset.isDescendant(of: webScroll.documentView!))
+            precondition(reset.bezelStyle == .glass && reset.borderShape == .capsule
+                && abs(reset.convert(reset.bounds, to: web).midX - web.bounds.midX) < 1)
             for style: NSScroller.Style in [.overlay, .legacy] {
                 webScroll.scrollerStyle = style; settle(web)
                 webScroll.contentView.scroll(to: .zero); webScroll.flashScrollers(); settle(web)
@@ -151,7 +156,7 @@
                 precondition(sceneScroll.verticalScroller?.isHidden == true, "Scene shared-panel scrollbar must stay hidden after style, layout and flash")
                 precondition(descendants(scene, NSButton.self).filter { $0.title == String(localized: "Restore Defaults") }.count == 1)
             }
-            let input = descendants(web, NSTextField.self).first { $0.isEditable }!
+            let input = descendants(web, NSTextField.self).first { $0.placeholderString == text }!
             precondition(input.placeholderString == text && input.accessibilityLabel() == text,
                 "Web plain display title must label the string field and its placeholder")
             let inputDelegate = input.delegate!
@@ -197,7 +202,7 @@
             let rebuildTrigger = descendants(web, NSPopUpButton.self).first!
             rebuildTrigger.selectItem(at: 0); rebuildTrigger.sendAction(rebuildTrigger.action, to: rebuildTrigger.target)
             settle(web)
-            let projectedInput = descendants(web, NSTextField.self).first { $0.isEditable }!
+            let projectedInput = descendants(web, NSTextField.self).first { $0.placeholderString == text }!
             precondition(projectedInput !== input && projectedInput.stringValue == "external accepted text")
             let beforeProjectedEcho = service.webEvents.count
             projectedInput.sendAction(projectedInput.action, to: projectedInput.target)
@@ -219,8 +224,13 @@
             precondition(service.webEvents.count == committed && service.webValues["color"] == .string("0.1 0.2 0.3"), "late color commit must not undo reset")
             for window in windows { window.contentView = nil; window.close() }
         }
-        service.webDescriptor = .init(propertyDefinitions: [definitions[1]])
-        service.webValues = ["rate": .number(0.5)]
+        let collisionKey = "web-common-adjustments"
+        let collisionSlider = SteamWorkshopWebPropertyDefinition(key: collisionKey, title: "Rate", kind: .slider,
+            runtimeType: "slider", order: 0, minimumValue: 0, maximumValue: 1, allowsFractionalValues: true,
+            fractionalPrecision: 2, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .number(0.5), options: [])
+        service.webDescriptor = .init(propertyDefinitions: [collisionSlider])
+        service.webValues = [collisionKey: .number(0.5)]
         let sliderEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "slider-events", title: "slider-events"))
         let sliderWindow = NSWindow(contentRect: NSRect(x: 14000, y: 14000, width: 356, height: 300),
             styleMask: [.titled], backing: .buffered, defer: false)
@@ -237,7 +247,7 @@
             charactersIgnoringModifiers: "\u{f703}", isARepeat: false, keyCode: 124)!
         NSApp.sendEvent(right)
         precondition(service.webEvents.count == beforeKeyCommit + 1 && keyboardSlider.doubleValue > 0.5
-            && service.webEvents.last?.0 == "rate" && service.webEvents.last?.1 == .number(keyboardSlider.doubleValue),
+            && service.webEvents.last?.0 == collisionKey && service.webEvents.last?.1 == .number(keyboardSlider.doubleValue),
             "native slider arrow input must commit its normalized value once")
         sliderDispatchChecks["native-keyboard-action-does-not-preview-before-commit"] = service.webPreviews.count == beforeKeyPreview
         settle(sliderEditor)
@@ -258,7 +268,7 @@
             let slider = descendants(sliderEditor, WorkshopPropertySlider.self).first!
             let beforeCommit = service.webEvents.count, beforePreview = service.webPreviews.count
             slider.doubleValue = raw; slider.sendAction(slider.action, to: slider.target)
-            precondition(service.webEvents.count == beforeCommit + 1 && service.webEvents.last?.0 == "rate"
+            precondition(service.webEvents.count == beforeCommit + 1 && service.webEvents.last?.0 == collisionKey
                 && service.webEvents.last?.1 == .number(expected) && slider.doubleValue == expected,
                 "nontracking Web slider actions must retain precision and native bounds")
             precondition(descendants(sliderEditor, NSTextField.self).contains { $0.stringValue == summary },
@@ -297,7 +307,7 @@
         trackingSlider.isTrackingMouse = false
         trackingSlider.onTrackingEnded!(trackingSlider)
         precondition(service.webEvents.count == beforeTrackingCommit + 1 && service.webPreviews.count == beforeTrackingPreview + 2
-            && service.webEvents.last?.0 == "rate" && service.webEvents.last?.1 == .number(0.68),
+            && service.webEvents.last?.0 == collisionKey && service.webEvents.last?.1 == .number(0.68),
             "the original tracking-ended callback must commit the final value once without another preview")
         settle(sliderEditor)
         let integer = SteamWorkshopWebPropertyDefinition(key: "integer-rate", title: "Integer slider", kind: .slider,
@@ -422,7 +432,7 @@
         let resourceWindow = NSWindow(contentRect: NSRect(x: 14000, y: 14000, width: 324, height: 560),
             styleMask: [.titled], backing: .buffered, defer: false)
         resourceWindow.isReleasedWhenClosed = false; resourceWindow.contentView = resources; resourceWindow.orderFront(nil); settle(resources)
-        let resourceRows = descendants(resources, WorkshopPropertyRowView.self)
+        let resourceRows = descendants(resources, WorkshopPropertyRowView.self).filter { $0.style == .resource }
         precondition(resourceRows.count == 2 && resourceRows.allSatisfy { $0.style == .resource })
         let chooseFile = descendants(resourceRows[0], NSButton.self).first { $0.title == String(localized: "Choose File") }!
         let beforeRepeatedFile = service.webEvents.count
@@ -545,7 +555,7 @@
                 let list = descendants(editor, NSCollectionView.self).first
                 let rows = list.map { list in
                     (0..<3).map { descendants(list.item(at: IndexPath(item: $0, section: 0))!.view, WorkshopPropertyRowView.self).first! }
-                } ?? descendants(editor, WorkshopPropertyRowView.self)
+                } ?? descendants(editor, WorkshopPropertyRowView.self).filter { $0.style == .note }
                 precondition(rows.count == 3)
                 for (index, row) in rows.enumerated() {
                     precondition(descendants(row, NSBox.self).count == [3, 1, 0][index],
@@ -560,8 +570,7 @@
                 let offersReset = descendants(editor, NSButton.self).contains {
                     $0.title == String(localized: "Restore Defaults") && !$0.isHidden
                 }
-                precondition(offersReset == (editor === scene),
-                    "the Scene reset is available for common values independently of author notes")
+                precondition(offersReset, "both editors reset common values independently of author notes")
                 window.contentView = nil; window.close()
             }
         }
@@ -571,11 +580,11 @@
             defaultValue: .bool(true), options: [])
         service.webDescriptor = .init(propertyDefinitions: [gate]); service.webValues = ["enabled": .bool(true)]
         let hidden = SteamWorkshopWebPropertyEditorView(record: .init(id: "hidden", title: "hidden"))
-        let toggle = descendants(descendants(hidden, WorkshopPropertyRowView.self).first!, NSButton.self).first!
+        let toggle = descendants(descendants(hidden, WorkshopPropertyRowView.self).first { $0.style == .inline }!, NSButton.self).first!
         toggle.state = .off; toggle.sendAction(toggle.action, to: toggle.target); settle(hidden)
         precondition(service.webValues["enabled"] == .bool(false))
         for editor in [hidden, SteamWorkshopWebPropertyEditorView(record: .init(id: "hidden", title: "hidden"))] {
-            precondition(descendants(editor, WorkshopPropertyRowView.self).isEmpty)
+            precondition(descendants(editor, WorkshopPropertyRowView.self).allSatisfy { $0.style == .groupDisclosure })
             let scroll = descendants(editor, NSScrollView.self).first!
             let reset = descendants(editor, NSButton.self).first { $0.title == String(localized: "Restore Defaults") }!
             precondition(!editor.presentsOnlyMessage && !scroll.isHidden && !reset.isHidden,
@@ -583,7 +592,7 @@
         }
         descendants(hidden, NSButton.self).first { $0.title == String(localized: "Restore Defaults") }!.performClick(nil)
         precondition(service.webValues["enabled"] == .bool(true)
-            && descendants(hidden, WorkshopPropertyRowView.self).count == 1,
+            && descendants(hidden, WorkshopPropertyRowView.self).contains { $0.style == .inline },
             "reset must restore the self-hidden control")
         let numeric = SteamWorkshopWebPropertyDefinition(key: "numericText", title: "Numeric text", kind: .text,
             runtimeType: "text", order: 0, minimumValue: nil, maximumValue: nil, allowsFractionalValues: true,
@@ -593,11 +602,8 @@
         service.webEvents = []
         let numericEditor = SteamWorkshopWebPropertyEditorView(record: .init(id: "numeric", title: "numeric"))
         let numericField = descendants(numericEditor, NSTextField.self).first { $0.isEditable }!
-        let nativeNumeric = NSTextField(string: numericField.stringValue)
-        precondition(!(numericField.superview is WallpaperFormFieldSurface)
-            && numericField.isBezeled == nativeNumeric.isBezeled && numericField.isBordered == nativeNumeric.isBordered
-            && numericField.bezelStyle == nativeNumeric.bezelStyle && numericField.formatter === nativeNumeric.formatter,
-            "numeric text retains its native control style and formatter")
+        precondition(numericField.superview is WallpaperFormFieldSurface && numericField.formatter == nil,
+            "legacy text uses the same native surface without changing its payload")
         numericField.stringValue = "42.5"; numericField.sendAction(numericField.action, to: numericField.target)
         precondition(service.webEvents.last?.0 == numeric.key && service.webEvents.last?.1 == .string("42.5"),
             "authored text input with a numeric default keeps its original string submission")
@@ -617,7 +623,7 @@
             definition.displayTitleMarkup = item.markup; definition.displayTitle = item.plain
             service.webDescriptor = .init(propertyDefinitions: [definition]); service.webValues = [definition.key: .string("kept value")]
             let editor = SteamWorkshopWebPropertyEditorView(record: .init(id: "title-case", title: "title-case"))
-            let rows = descendants(editor, WorkshopPropertyRowView.self)
+            let rows = descendants(editor, WorkshopPropertyRowView.self).filter { $0.style != .groupDisclosure }
             if let expected = item.expected {
                 precondition(rows.count == 1)
                 let field = descendants(rows[0], NSTextField.self).first { $0.isEditable }!
@@ -629,13 +635,68 @@
                         "string control titles must retain their full authored separator presentation")
                 }
             } else {
-                precondition(rows.isEmpty && editor.presentsOnlyMessage,
-                    "explicit empty localized labels and groups must stay hidden without fallback text")
+                precondition(rows.isEmpty && !editor.presentsOnlyMessage,
+                    "explicit empty localized labels and groups stay hidden while common controls remain available")
             }
         }
+        let group = SteamWorkshopWebPropertyDefinition(key: "author-group", title: "Author group", kind: .group,
+            runtimeType: "group", order: 2, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: "enabled.value == true", directoryMode: nil, fileType: nil,
+            defaultValue: .string(""), options: [])
+        let groupGate = SteamWorkshopWebPropertyDefinition(key: "enabled", title: "Section gate", kind: .toggle,
+            runtimeType: "bool", order: 1, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .bool(true), options: [])
+        let theme = SteamWorkshopWebPropertyDefinition(key: "schemecolor", title: "Scheme", kind: .color,
+            runtimeType: "color", order: 0, minimumValue: nil, maximumValue: nil, allowsFractionalValues: false,
+            fractionalPrecision: nil, displayCondition: nil, directoryMode: nil, fileType: nil,
+            defaultValue: .string("0.2 0.3 0.4"), options: [])
+        service.webDescriptor = .init(propertyDefinitions: [theme, groupGate, group, stepped])
+        service.webValues = ["enabled": .bool(true), "schemecolor": theme.defaultValue, stepped.key: .number(0.51)]
+        let grouped = SteamWorkshopWebPropertyEditorView(record: .init(id: "grouped", title: "grouped"))
+        func button(_ id: String) -> NSButton? {
+            descendants(grouped, NSButton.self).first { $0.identifier?.rawValue == id }
+        }
+        let groupID = "web-author-group:author-group"
+        precondition(button(groupID)?.state == .off && descendants(grouped, WorkshopPropertySlider.self).isEmpty)
+        precondition(button("web-common-adjustments")?.state == .off && descendants(grouped, NSColorWell.self).isEmpty)
+        button("web-common-adjustments")?.performClick(nil)
+        precondition(descendants(grouped, NSColorWell.self).first?.accessibilityLabel() == String(localized: "Theme Color"))
+        precondition(button("web-audio-listening")?.state == .on)
+        button("web-audio-listening")?.performClick(nil)
+        precondition(!service.webPropertyListensToAudio(for: "grouped") && service.webPropertyListensToAudio(for: "other-work"))
+        let reopenedGroup = SteamWorkshopWebPropertyEditorView(record: .init(id: "grouped", title: "grouped"))
+        descendants(reopenedGroup, NSButton.self).first { $0.identifier?.rawValue == "web-common-adjustments" }?.performClick(nil)
+        precondition(descendants(reopenedGroup, NSButton.self).first { $0.identifier?.rawValue == "web-audio-listening" }?.state == .off)
+        button(groupID)?.performClick(nil)
+        let number = descendants(grouped, NSTextField.self).first { $0.identifier?.rawValue == "web-number:" + stepped.key }!
+        let beforeNumber = service.webEvents.count
+        number.stringValue = "0.61"
+        number.sendAction(number.action, to: number.target)
+        number.delegate?.controlTextDidEndEditing?(Notification(name: NSControl.textDidEndEditingNotification, object: number))
+        precondition(service.webEvents.count == beforeNumber + 1 && service.webValues[stepped.key] == .number(0.63))
+        settle(grouped)
+        let refreshedNumber = descendants(grouped, NSTextField.self).first { $0.identifier?.rawValue == "web-number:" + stepped.key }!
+        let acceptedNumberText = refreshedNumber.stringValue
+        refreshedNumber.stringValue = "NaN"
+        refreshedNumber.sendAction(refreshedNumber.action, to: refreshedNumber.target)
+        precondition(refreshedNumber.stringValue == acceptedNumberText && service.webEvents.count == beforeNumber + 1)
+        button("web-value:enabled")?.performClick(nil)
+        settle(grouped)
+        precondition(button(groupID) == nil && descendants(grouped, WorkshopPropertySlider.self).isEmpty
+            && service.webValues[stepped.key] == .number(0.63))
+        button("web-value:enabled")?.performClick(nil)
+        settle(grouped)
+        precondition(button(groupID)?.state == .on && descendants(grouped, WorkshopPropertySlider.self).first?.doubleValue == 0.63)
+        button("web-restore-defaults")?.performClick(nil)
+        precondition(service.webPropertyListensToAudio(for: "grouped")
+            && service.webValues[stepped.key] == stepped.defaultValue && button(groupID)?.state == .on)
         service.webDescriptor = .init(propertyDefinitions: [])
         let empty = SteamWorkshopWebPropertyEditorView(record: .init(id: "empty", title: "empty"))
-        precondition(empty.presentsOnlyMessage && empty.emptyStateMessage!.contains("\n"))
+        precondition(!empty.presentsOnlyMessage && empty.emptyStateMessage == nil)
+        service.webDescriptor = nil
+        let unavailable = SteamWorkshopWebPropertyEditorView(record: .init(id: "empty", title: "empty"))
+        precondition(unavailable.presentsOnlyMessage && unavailable.emptyStateMessage!.contains("\n"))
         print("Web slider dispatch checks", String(decoding: try! JSONSerialization.data(withJSONObject: sliderDispatchChecks, options: [.sortedKeys]), as: UTF8.self))
         fflush(stdout)
         precondition(sliderDispatchChecks.values.allSatisfy { $0 }, "nontracking Web slider actions must use only the commit service entry")

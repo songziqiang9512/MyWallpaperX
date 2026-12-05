@@ -459,6 +459,17 @@ import Foundation
         }
         let abandoned = prepareWeb("abandoned")
         adapter.receive(.host(.audioSpectrumDemandChanged(true, requestID: abandoned.request.id)), from: abandoned)
+        adapter.updateAudioListening(false, recordID: abandoned.request.recordID!, silence: [0, 0])
+        precondition(!adapter.audioSpectrumRequested && !abandoned.request.listensToAudio
+            && !adapter.spectrumDelivery.webTargets.contains { $0.requestID == abandoned.request.id })
+        let silenced = try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: abandoned.transport.sent.last!)
+        if case let .runtime(.pushAudioSpectrum(levels)) = silenced.payload {
+            precondition(levels == [0, 0] && silenced.requestID == abandoned.request.id)
+        } else { preconditionFailure("the disabled request must receive one cleared snapshot") }
+        adapter.updateAudioListening(true, recordID: abandoned.request.recordID!, silence: [0, 0])
+        precondition(abandoned.request.listensToAudio && adapter.audioSpectrumRequested
+            && adapter.spectrumDelivery.webTargets.contains { $0.requestID == abandoned.request.id })
+
         precondition(adapter.audioSpectrumRequested && audioDemands.last == true)
         adapter.cancelSwitch(ticket: abandoned.ticket) {}
         precondition(adapter.active == nil && adapter.candidate == nil
@@ -476,6 +487,9 @@ import Foundation
         precondition(wa.startupTiming?.activationSentAt == nil)
 #endif
         adapter.receive(.host(.audioSpectrumDemandChanged(true, requestID: wa.request.id)), from: wa)
+        let commandsBeforeOtherWork = wa.transport.sent.count
+        adapter.updateAudioListening(false, recordID: "another-work", silence: [0])
+        precondition(wa.request.listensToAudio && adapter.audioSpectrumRequested && wa.transport.sent.count == commandsBeforeOtherWork)
         let webA = webEndpoints[wa.executionID]!
         precondition(adapter.active == nil)
         webA.activate()
@@ -588,6 +602,17 @@ import Foundation
         precondition(webCancelled && adapter.active === wa)
         let wd = prepareWeb("WD"); preparedWeb(wd)
         adapter.receive(.host(.audioSpectrumDemandChanged(true, requestID: wd.request.id)), from: wd)
+        let previousWDCmdCount = wd.transport.sent.count
+        adapter.updateAudioListening(false, recordID: "WD", silence: [0])
+        precondition(wa.request.listensToAudio && adapter.audioSpectrumRequested
+            && Set(adapter.spectrumDelivery.webTargets.map(\.requestID)) == [wa.request.id],
+            "disabling candidate audio must retain the active wallpaper's capture and destination")
+        adapter.handle(.pushAudioSpectrum([0.4]))
+        precondition(wa.state.spectrumLevels == [0.4] && wd.state.spectrumLevels == nil
+            && wd.transport.sent.count == previousWDCmdCount + 1,
+            "policy snapshots must not refill the opted-out request")
+        adapter.updateAudioListening(true, recordID: "WD", silence: [0])
+        precondition(Set(adapter.spectrumDelivery.webTargets.map(\.requestID)) == [wa.request.id, wd.request.id])
         let webD = webEndpoints[wd.executionID]!
         webD.activate(); visibleWeb(wd)
         let queuedWebTicket = ticket(.web)

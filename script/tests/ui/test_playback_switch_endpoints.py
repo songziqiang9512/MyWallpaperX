@@ -51,7 +51,9 @@ final class PlaybackPolicyController { static let shared = PlaybackPolicyControl
 final class PlaybackSpectrumDelivery {
     struct Target { let requestID: UUID; let transport: DaemonProcessTransport }
     var currentOverlayLevels: [Float] { [] }
-    func setWebTargets(_ values: [Target]) {}
+    var currentWebLevels: [Float] { [] }
+    var webTargets: [Target] = []
+    func setWebTargets(_ values: [Target]) { webTargets = values }
 }
 final class SystemMediaService {
     static let shared = SystemMediaService(); let currentSnapshot = SystemMediaSnapshot.empty
@@ -499,7 +501,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
                       + prefix[prefix.index("final class PlaybackPolicyController"):])
             types = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift").read_text()
             support = directory / "Support.swift"
-            support.write_text(prefix + ASSEMBLY_SUPPORT + source_block(types, "struct WebWallpaperResourceGrant")
+            assembly = ASSEMBLY_SUPPORT.replace("    func currentWebSpectrumSnapshot() -> [Float]? { nil }", "")
+            support.write_text(prefix + assembly + source_block(types, "struct WebWallpaperResourceGrant")
                 + "\n" + source_block(types, "struct WebWallpaperPropertyUpdate")
                 + "\n" + source_block(types, "extension WallpaperEngine"))
             sources = [
@@ -513,6 +516,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
                 "Core/Playback/WallpaperEngine+DaemonSessionLifecycle.swift",
                 "Core/Playback/WallpaperEngine+PlaybackControl.swift",
                 "Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift",
+                "Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebAudioSpectrum.swift",
                 "Core/Playback/SystemMedia/SystemMediaSnapshot.swift",
                 "Core/Playback/SystemMedia/SystemMediaSnapshotStore.swift",
                 "Core/SteamWorkshopWeb/Process/WebDaemonProtocol.swift",
