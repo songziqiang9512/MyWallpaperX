@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 44293
+      "bytes": 44580
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52937
+      "bytes": 53192
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 336663
+      "bytes": 337854
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 338468
+      "bytes": 339484
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -121,8 +121,8 @@
       "bytes": 5047
     },
     "docs/scene/architecture/runtime-architecture.md": {
-      "lines": 348,
-      "bytes": 96178
+      "lines": 349,
+      "bytes": 96884
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "73f58e865626e23ad0ac7ce228ac89307e53d7eccadaa058260668b63ef6db3f",
-      "after": "d5c92f44bec5db6fa1ab4368a8690029dc169c8965a255bef27a86aa237fedf8",
+      "before": "d5c92f44bec5db6fa1ab4368a8690029dc169c8965a255bef27a86aa237fedf8",
+      "after": "d292cbc3e2372a3b7df718e6b4d644122faea291882c5942a3e26b0832f81eb7",
       "owner": "wallpaper-quality",
-      "reason": "标明 Web 属性差分的文档内 owner 与回放合同。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-live-property-projection"
+      "reason": "增加 Scene 原位采样的执行合同和提交 owner 入口。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-prepared-msaa-switch"
     },
     {
       "section": "bodies",
@@ -773,38 +773,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "a1590ca49a40e7628bab98263b7a9319b31caab0f888b6b7f652cda5024880a5",
-      "after": "17b97c0c91fff862e10b1ce76a496f11043fd2fad0bdb992770037cf94a73844",
+      "before": "17b97c0c91fff862e10b1ce76a496f11043fd2fad0bdb992770037cf94a73844",
+      "after": "a82c4b2ae586e9747c2eb844592fd3a63a6d16edc6bb1c527c890e83945491ff",
       "owner": "wallpaper-quality",
-      "reason": "同步已证纹理等效会话的单项切档和回显。",
-      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-textures"
+      "reason": "同步可同会话恢复已准备 MSAA 档的单项设置语义。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-prepared-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "8fd213e894a5b2f78e1bd526fc5d2d18c8d0ca28d43b40c51bbb69106161a4fc",
-      "after": "e00d6692bb95c400f2ba245970dd63e1e00a2d2e96aec798c01ac13fa14014ad",
+      "before": "e00d6692bb95c400f2ba245970dd63e1e00a2d2e96aec798c01ac13fa14014ad",
+      "after": "fb659cb6bd959bcc83a893abc59d26b6052528ea3c713793600d11f64adec73f",
       "owner": "wallpaper-quality",
-      "reason": "定义切换纹理档时按潜在输入判定准备等效的边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-tier-independent-preparation"
+      "reason": "登记保留已准备采样档的原位往返设计和具体正反例。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-prepared-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "66848c6d7271f582b9f1fd0b52a01e3fed13d46b25dc3571a04aa475e8d9c454",
-      "after": "cb5c8a542ca171778d7f59787aed7207d53a68db3bf2c8ddfb29cd421e391d47",
+      "before": "cb5c8a542ca171778d7f59787aed7207d53a68db3bf2c8ddfb29cd421e391d47",
+      "after": "45ae346c6b0a697a9b0800350663b0dd4132ee933bb744db5ba797c8931079eb",
       "owner": "wallpaper-quality",
-      "reason": "链接相关 Web 作者画质与播放的当前设计和实测。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-author-property-replay-result"
+      "reason": "登记两部独立原作的真实 1×／4× 终图与原生往返。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-prepared-in-place-result"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "8334b90b6ba7d6daae901e62e4e38471c5736d11f709e19a1bf5fbb6a541b550",
-      "after": "9dedc1423b60f346864fe7849a6490f4b79e10c6cc78aa4da9cf2ad11452996f",
+      "before": "3ac389b896a48159237731841afa5593b13e377da4910623eaf9a426815d5504",
+      "after": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
       "owner": "wallpaper-quality",
-      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
+      "reason": "同步准备档、帧级样本选择及每屏实际回执的职责。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-prepared-msaa-switch"
     }
   ]
 }

@@ -120,10 +120,9 @@ extension SceneMetalRenderer {
             && dependencyRuntime.requiresGraphOutputCapture(for: layer.id)
     }
 
-    func prepareLocalTerminalRaster(on mainPass: SceneMainPassEncoder, pool: SceneOffscreenTexturePool,
+    func prepareLocalTerminalRaster(on mainPass: SceneMainPassEncoder, targets: MainMultisampleTargets, pool: SceneOffscreenTexturePool,
         pipeline: SceneImageLayerPipeline, commandBuffer: MTLCommandBuffer,
         reservesRequiredCapacity: @escaping () -> Bool) {
-        guard let targets = multisampleTargets else { return }
         let target = mainPass.colorTarget
         var scratch: MTLTexture?
         var pixelsRemaining = target.width * target.height / 4

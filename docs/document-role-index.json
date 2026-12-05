@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eed1dbbc023337a47d85ecd113f3166f245b2cfe172bd7a3ef017f9e42df11c0",
+        "sourceSHA256": "a120bf7613644e09683656c801186dbdd74ed829dd239c11918b28d72f8db1e5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "标明 Web 属性差分的文档内 owner 与回放合同。",
-        "limitations": "沿原 Web 请求生命周期，不改变 App 的持久化 owner。"
+        "scope": "增加 Scene 原位采样的执行合同和提交 owner 入口。",
+        "limitations": "仅为源码导航。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d830866e1926fd3389037b60fe428848ffae36a56f31fd83fc711129d7416175",
+        "sourceSHA256": "8e16a21cc9740ca0b24958d9fb0f38707f5f9136867f9967874e2de2873e1a72",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步已证纹理等效会话的单项切档和回显。",
-        "limitations": "适用准备回执证明无潜在可换规格纹理的 Scene。"
+        "scope": "同步可同会话恢复已准备 MSAA 档的单项设置语义。",
+        "limitations": "设备、清屏和已准备档约束沿 Scene 运行合同。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d520b5cb6dde87f7ebee5542cb1b4b825b66124b869f3eaf441444f4251745eb",
+        "sourceSHA256": "132fc96702566a245536c921fdee805cf71b3b586120480b6444c7a90cc4b3a0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定义切换纹理档时按潜在输入判定准备等效的边界。",
-        "limitations": "只豁免已证等效的准备，不改变各档选级算法。"
+        "scope": "登记保留已准备采样档的原位往返设计和具体正反例。",
+        "limitations": "目标为已有采样管线和清屏域的续播。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "34cbddfb04f6eda33b88dc0595230c852bf6f22767ffa64622036aef5f5a2fe1",
-        "scope": "链接相关 Web 作者画质与播放的当前设计和实测。",
-        "limitations": "只作用于已运行文档的作者属性投递。"
+        "sourceSHA256": "57d9c528914c3df60542c51c2e81483213cdfce7ffa5bee9c8a7879f8c5c3da3",
+        "scope": "登记两部独立原作的真实 1×／4× 终图与原生往返。",
+        "limitations": "M4 单屏。固定相位预检和真实连续播放分轮。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cce12a059f0bb1d8c72bb336e942f6e561c5cf2b794836a6252fa73a66a1f637",
+        "sourceSHA256": "33269db05a0e230f606df58078011a3cb8c6a83d7c62869498e347ad328848fb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "统一同阶启停、实际双阶及纯点光和混合锥的管线边界。",
-        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
+        "scope": "同步准备档、帧级样本选择及每屏实际回执的职责。",
+        "limitations": "实际运行证据限 M4 单屏，不外推显存。"
       }
     },
     {

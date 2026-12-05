@@ -499,6 +499,21 @@ extension Notification.Name {
         NotificationCenter.default.post(name: .sceneDaemonRasterSamplesDidChange, object: daemon)
         pump()
         checks["native-raster-readout-clears-on-empty-active-state"] = view.sceneRasterSamplesLabel.isHidden
+        var asksNoMSAA = previous
+        asksNoMSAA.antiAliasing = .none
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 1, fallback: .compatiblePathUnavailable, requestedSamples: 4),
+            .init(displayID: testDisplays[1], samples: 1, requestedSamples: 1),
+            .init(displayID: testDisplays[2], samples: nil),
+        ]
+        view.refreshSceneRenderReadouts(asksNoMSAA)
+        let warmMixed = view.sceneRasterSamplesLabel.toolTip ?? ""
+        checks["native-raster-completion-distinguishes-previous-fallback-from-current-single-sample"] =
+            warmMixed.contains("Display \(testDisplays[0].formatted()): Previous setting in use: 1× – Single-sample render path")
+            && warmMixed.contains("Display \(testDisplays[1].formatted()): 1×")
+            && warmMixed.contains("Display \(testDisplays[2].formatted()): Awaiting render result")
+            && !view.sceneRasterSamplesLabel.stringValue.contains("Fallback")
+
 
         shadows.selectItem(at: shadows.indexOfItem(withRepresentedObject: SceneShadowQuality.adaptive.rawValue))
         _ = shadows.sendAction(shadows.action, to: view)

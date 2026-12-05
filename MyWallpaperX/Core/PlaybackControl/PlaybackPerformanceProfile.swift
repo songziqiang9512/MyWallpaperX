@@ -255,11 +255,13 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let hasNoPotentialShadowMaps: Bool
     let inPlaceShadowSupport: SceneShadowInPlaceSupport
     let hasNoTierSensitiveTextures: Bool
+    let canSwitchPreparedMSAA: Bool
 
     init(quality: SceneRenderQuality, inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
          inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none,
          inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowMaps: Bool = false,
-         inPlaceShadowSupport: SceneShadowInPlaceSupport = .none, hasNoTierSensitiveTextures: Bool = false) {
+         inPlaceShadowSupport: SceneShadowInPlaceSupport = .none, hasNoTierSensitiveTextures: Bool = false,
+         canSwitchPreparedMSAA: Bool = false) {
         self.quality = quality.preparationQuality
         self.inPlaceReflectionSupport = inPlaceReflectionSupport
         self.inPlacePostProcessingSupport = inPlacePostProcessingSupport
@@ -267,6 +269,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
         self.hasNoPotentialShadowMaps = hasNoPotentialShadowMaps
         self.inPlaceShadowSupport = inPlaceShadowSupport
         self.hasNoTierSensitiveTextures = hasNoTierSensitiveTextures
+        self.canSwitchPreparedMSAA = canSwitchPreparedMSAA
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
@@ -290,6 +293,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
         needed.volumeLighting = quality.volumeLighting
         needed.shadows = quality.shadows
         if hasNoTierSensitiveTextures { needed.textures = quality.textures }
+        if canSwitchPreparedMSAA && requested.antiAliasing == .none { needed.antiAliasing = quality.antiAliasing }
         if inPlaceReflectionSupport != .none {
             needed.reflections = quality.reflections
         }

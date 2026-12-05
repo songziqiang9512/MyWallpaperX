@@ -14,6 +14,7 @@ extension SceneDesktopWallpaperSession {
     struct SurfaceQualityStatus {
         struct Use: Hashable {
             let samples: Int?
+            let requestedSamples: Int?
             let didFailPreparation: Bool
             let shadow: SceneShadowUse?
             let shadowTier: SceneShadowQuality?
@@ -41,11 +42,11 @@ extension SceneDesktopWallpaperSession {
             _ samples: Int?, didFailPreparation: Bool = false, shadow: SceneShadowUse? = nil,
             shadowTier: SceneShadowQuality? = nil, volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
             postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil,
-            localSamples: Int? = nil
+            localSamples: Int? = nil, requestedSamples: Int? = nil
         ) -> Observation? {
             guard samples != nil || shadow != nil || volume != nil || textures != nil
                     || postProcessing != nil || reflection != nil else { return nil }
-            let use = Use(samples: samples, didFailPreparation: samples == 1 && didFailPreparation,
+            let use = Use(samples: samples, requestedSamples: requestedSamples, didFailPreparation: samples == 1 && didFailPreparation,
                           shadow: shadow, shadowTier: shadowTier, volume: volume, textures: textures, postProcessing: postProcessing,
                           reflection: reflection, localSamples: localSamples)
             var comparison = use
@@ -79,13 +80,13 @@ extension SceneDesktopWallpaperSession {
     }
 
     var rasterDisplayStatuses: [SceneRasterDisplayStatus] {
-        let rasterRequest = launchContext?.rasterSamples
+        let deviceSamples = launchContext?.rasterSamples.device
         return surfaces.sorted { $0.key < $1.key }.map { displayID, surface in
             let use = surface.qualityStatus.completed
             let fallback: SceneRasterDisplayStatus.Fallback?
-            if let use, let samples = use.samples, let rasterRequest,
-               max(samples, use.localSamples ?? 1) < rasterRequest.requested {
-                if rasterRequest.device < rasterRequest.requested { fallback = .deviceUnsupported }
+            if let use, let samples = use.samples, let requested = use.requestedSamples,
+               max(samples, use.localSamples ?? 1) < requested {
+                if let deviceSamples, deviceSamples < requested { fallback = .deviceUnsupported }
                 else if use.didFailPreparation { fallback = .preparationFailed }
                 else { fallback = .compatiblePathUnavailable }
             } else {
@@ -94,7 +95,7 @@ extension SceneDesktopWallpaperSession {
             return .init(displayID: displayID, samples: use?.samples, fallback: fallback,
                          shadow: use?.shadow, volume: use?.volume, textures: use?.textures?.bindings,
                          postProcessing: use?.postProcessing, reflection: use?.reflection,
-                         localSamples: use?.localSamples, shadowTier: use?.shadowTier)
+                         localSamples: use?.localSamples, shadowTier: use?.shadowTier, requestedSamples: use?.requestedSamples)
         }
     }
 
@@ -124,6 +125,7 @@ extension SceneDesktopWallpaperSession {
         let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
         let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed
         let shadowTier = sceneShadowQuality
+        let rasterSamples = requestedRasterSamples
         let volumeLighting = sceneVolumeLighting
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
@@ -151,7 +153,7 @@ extension SceneDesktopWallpaperSession {
             } ?? outputBloom
             let frameOutcome = surface.metalView.renderFrame(
                 simulationFrame: surface.simulationFrame, bloom: bloom,
-                shadowTier: shadowTier, volumeLighting: volumeLighting,
+                shadowTier: shadowTier, volumeLighting: volumeLighting, usesPreparedMSAA: rasterSamples > 1,
                 sceneReflectionEnabled: sceneReflectionEnabled,
                 onReflectionSnapshotPublished: surface.onReflectionSnapshotPublished,
                 dynamicTextSnapshot: dynamicTextSnapshot,
@@ -225,7 +227,8 @@ extension SceneDesktopWallpaperSession {
                 }
 #endif
                 observeSurfaceCompletion(
-                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame, shadowTier: shadowTier
+                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame,
+                    shadowTier: shadowTier, requestedSamples: rasterSamples
                 )
             }
             let submitted = SceneMetalRenderer.submitPreparedFrame(
@@ -299,7 +302,8 @@ extension SceneDesktopWallpaperSession {
     private func observeSurfaceCompletion(
         _ candidate: SceneMetalRenderer.PreparedFrame,
         surface: Surface, displayID: CGDirectDisplayID,
-        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool, shadowTier: SceneShadowQuality
+        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool, shadowTier: SceneShadowQuality,
+        requestedSamples: Int
     ) {
         let bloomRetirement = presentsFrame && candidate.renderUse?.postProcessing?.bloom == .disabled
             ? surface.metalView.renderer.bloomPostProcess?.pendingStandardTargetRetirement : nil
@@ -313,7 +317,7 @@ extension SceneDesktopWallpaperSession {
                     shadowTier: use.shadow.map { _ in shadowTier },
                     volume: use.volume, textures: textures,
                     postProcessing: use.postProcessing, reflection: use.reflection,
-                    localSamples: use.terminalRasterSampleCount)
+                    localSamples: use.terminalRasterSampleCount, requestedSamples: use.rasterSampleCount.map { _ in requestedSamples })
             }
             : nil
         guard awaitsInitialPresentation || sceneClock.isPaused

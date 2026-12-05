@@ -113,11 +113,13 @@ nonisolated struct SceneRasterDisplayStatus: Equatable, Sendable {
     var reflection: SceneReflectionUse? = nil
     var localSamples: Int? = nil
     var shadowTier: SceneShadowQuality? = nil
+    var requestedSamples: Int? = nil
 
     var wireObject: [String: Any] {
         var object: [String: Any] = ["displayID": displayID]
         object["samples"] = samples
         object["localSamples"] = localSamples
+        object["requestedSamples"] = requestedSamples
         object["fallback"] = fallback?.rawValue
         object["reflection"] = reflection?.rawValue
         object["shadowTier"] = shadowTier?.rawValue
@@ -189,12 +191,15 @@ nonisolated enum SceneDaemonProtocol {
             if object["fallback"] != nil, (samples != 1 || fallback == nil) { return nil }
             let local = unsignedInteger(object["localSamples"])
             let localSamples = samples != nil && (local == 2 || local == 4) ? local.map(Int.init) : nil
+            let requested = unsignedInteger(object["requestedSamples"])
+            let requestedSamples = requested == 1 || requested == 2 || requested == 4 ? requested.map(Int.init) : nil
             statuses.append(.init(displayID: id, samples: samples.map(Int.init), fallback: fallback,
                 shadow: shadowUse(object["shadow"]), volume: volumeUse(object["volume"]),
                 textures: textureUse(object["textures"]), postProcessing: postProcessingUse(object["postProcessing"]),
                 reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:)),
                 localSamples: localSamples,
-                shadowTier: (object["shadowTier"] as? String).flatMap(SceneShadowQuality.init(rawValue:))))
+                shadowTier: (object["shadowTier"] as? String).flatMap(SceneShadowQuality.init(rawValue:)),
+                requestedSamples: requestedSamples))
         }
         return statuses
     }
@@ -609,6 +614,7 @@ nonisolated enum SceneDaemonProtocol {
         payload["hasNoPotentialShadowMaps"] = preparation.hasNoPotentialShadowMaps
         payload["inPlaceShadowSupport"] = preparation.inPlaceShadowSupport.rawValue
         payload["hasNoTierSensitiveTextures"] = preparation.hasNoTierSensitiveTextures
+        payload["canSwitchPreparedMSAA"] = preparation.canSwitchPreparedMSAA
     }
 
     static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
@@ -624,7 +630,8 @@ nonisolated enum SceneDaemonProtocol {
             hasNoPotentialShadowMaps: boolean(payload["hasNoPotentialShadowMaps"]) == true,
             inPlaceShadowSupport: (payload["inPlaceShadowSupport"] as? String)
                 .flatMap(SceneShadowInPlaceSupport.init(rawValue:)) ?? .none,
-            hasNoTierSensitiveTextures: boolean(payload["hasNoTierSensitiveTextures"]) == true)
+            hasNoTierSensitiveTextures: boolean(payload["hasNoTierSensitiveTextures"]) == true,
+            canSwitchPreparedMSAA: boolean(payload["canSwitchPreparedMSAA"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

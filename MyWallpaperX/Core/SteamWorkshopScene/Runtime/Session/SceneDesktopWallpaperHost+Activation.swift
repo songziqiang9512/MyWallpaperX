@@ -109,7 +109,8 @@ extension SceneDesktopWallpaperHost {
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
                     hasNoPotentialShadowMaps: session.hasNoPotentialShadowMaps,
                     inPlaceShadowSupport: session.inPlaceShadowSupport,
-                    hasNoTierSensitiveTextures: context.hasNoTierSensitiveTextures))
+                    hasNoTierSensitiveTextures: context.hasNoTierSensitiveTextures,
+                    canSwitchPreparedMSAA: session.canSwitchPreparedMSAA))
             } else { promote() }
         }
         do {

@@ -605,7 +605,7 @@ import Foundation
             SceneDaemonProtocol.rasterDisplayStatuses([["displayID": 7, "samples": 4, "shadow": shadow]])
                 == [.init(displayID: 7, samples: 4)]
         }
-        let localRasterStatus = SceneRasterDisplayStatus(displayID: 11, samples: 1, localSamples: 4)
+        let localRasterStatus = SceneRasterDisplayStatus(displayID: 11, samples: 1, localSamples: 4, requestedSamples: 4)
         let mixedRasterStatus = SceneRasterDisplayStatus(displayID: 12, samples: 4, localSamples: 2)
         let localRasterRoundTrip = SceneDaemonProtocol.rasterDisplayStatuses(
             [localRasterStatus.wireObject, mixedRasterStatus.wireObject]) == [localRasterStatus, mixedRasterStatus]

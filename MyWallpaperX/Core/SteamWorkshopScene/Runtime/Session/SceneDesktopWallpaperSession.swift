@@ -154,6 +154,8 @@ final class SceneDesktopWallpaperSession {
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     private(set) var sceneShadowQuality: SceneShadowQuality
+    private(set) var requestedRasterSamples = 1
+    private(set) var canSwitchPreparedMSAA = false
     private(set) var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
     var hasNoPotentialShadowMaps: Bool {
         surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowMaps }
@@ -208,7 +210,11 @@ final class SceneDesktopWallpaperSession {
             let limit = sceneShadowQuality.directionalDimensionLimit ?? 0
             reducedShadowLimit = limit < previousLimit ? limit : nil
         } else { reducedShadowLimit = nil }
-        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier
+        let nextRasterSamples = quality.antiAliasing.sampleCount
+        let changesRaster = canSwitchPreparedMSAA && nextRasterSamples != requestedRasterSamples
+            && (nextRasterSamples == 1 || nextRasterSamples == launchContext?.rasterSamples.requested)
+        if changesRaster { requestedRasterSamples = nextRasterSamples }
+        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier || changesRaster
         guard changesRenderedEffects || changesDisplayHDR else { return }
 
 
@@ -365,6 +371,7 @@ final class SceneDesktopWallpaperSession {
         )
         sceneScriptPuppetPoseSurface = nil
         launchContext = context
+        requestedRasterSamples = context.rasterSamples.requested
         mediaThumbnailTextures = SceneMediaThumbnailTextureStore(
             device: context.preparedDeviceResources.device,
             textureUploadCommandQueue: context.preparedDeviceResources.baseImages.textureLoader.uploadCommandQueue,
@@ -416,6 +423,10 @@ final class SceneDesktopWallpaperSession {
             inPlaceReflectionSupport = .noReceiver
         }
         let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
+        canSwitchPreparedMSAA = requestedRasterSamples > 1 && requestedRasterSamples == context.rasterSamples.device
+            && descriptor.camera.clearEnabled && !context.mayReadSourceSceneEnvironment
+            && renderers.allSatisfy { $0.multisampleTargets != nil
+                && !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }
         inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
            context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,
            !context.mayReadSourceSceneEnvironment,

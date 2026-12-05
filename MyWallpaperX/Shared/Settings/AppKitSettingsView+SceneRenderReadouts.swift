@@ -24,7 +24,8 @@ extension AppKitSettingsContainerView {
         }
         let waiting = String(localized: "Awaiting render result", table: "SceneQuality")
         refreshSceneRasterSampleReadout(displays, names: names, waiting: waiting,
-            pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false)
+            pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false,
+            requestedSamples: requested.antiAliasing.sampleCount)
         let hidden = displays.isEmpty && prepared == nil
         let postColdPending = preparation?.satisfiesPostProcessing(requested.postProcessing) == false
         let requestsDisabledBloom = requested.postProcessing == .disabled
@@ -140,7 +141,7 @@ extension AppKitSettingsContainerView {
     }
 
     private func refreshSceneRasterSampleReadout(_ displays: [SceneRasterDisplayStatus], names: [String],
-                                                waiting: String, pending: Bool) {
+                                                waiting: String, pending: Bool, requestedSamples: Int? = nil) {
         sceneRasterSamplesLabel.isHidden = displays.isEmpty
         sceneRasterSamplesLabel.toolTip = nil
         guard !displays.isEmpty else { return }
@@ -156,9 +157,14 @@ extension AppKitSettingsContainerView {
         let values = Set(displays.compactMap(sampleDescription)).sorted()
         let awaitingResult = displays.contains { $0.samples == nil }
         let summary = (values + (awaitingResult ? [waiting] : [])).joined(separator: " / ")
-        sceneRasterSamplesLabel.stringValue = values.isEmpty ? waiting : sceneRenderReadoutTitle(summary, previous: pending)
+        let preceding = displays.map { display in
+            display.samples != nil && (display.requestedSamples == nil ? pending : display.requestedSamples != requestedSamples)
+        }
+        let allPrevious = !preceding.isEmpty && preceding.allSatisfy { $0 }
+        sceneRasterSamplesLabel.stringValue = values.isEmpty ? waiting : sceneRenderReadoutTitle(summary, previous: allPrevious)
 
-        let details = zip(displays, names).map { display, name in
+        let details = zip(zip(displays, names), preceding).map { pair, previous in
+            let (display, name) = pair
             let detail = sampleDescription(display) ?? waiting
             let reason: String? = switch display.fallback {
             case .deviceUnsupported: String(localized: "Device limit for requested MSAA", table: "SceneQuality")
@@ -167,9 +173,10 @@ extension AppKitSettingsContainerView {
             case nil: nil
             }
             let value = [detail, reason].compactMap { $0 }.joined(separator: " – ")
-            return (reason, "\(name): \(value)")
+            let description = previous && !allPrevious ? sceneRenderReadoutTitle(value, previous: true) : value
+            return (previous ? nil : reason, "\(name): \(description)")
         }
-        if !pending {
+        if !allPrevious {
             if displays.count == 1, let reason = details[0].0 {
                 sceneRasterSamplesLabel.stringValue += " – \(reason)"
             } else if details.contains(where: { $0.0 != nil }) {

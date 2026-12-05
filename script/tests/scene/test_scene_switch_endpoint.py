@@ -328,7 +328,25 @@ HARNESS = r'''
         }
     }
 
+    static func preparedMSAA() throws {
+        let four = SceneRenderQuality(antiAliasing: .msaa4)
+        let disabled = SceneRenderQuality(antiAliasing: .none)
+        let two = SceneRenderQuality(antiAliasing: .msaa2)
+        let preparation = SceneRenderPreparation(quality: four, canSwitchPreparedMSAA: true)
+        var wire: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(preparation, to: &wire)
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == preparation)
+        precondition(preparation.satisfies(four) && preparation.satisfies(disabled) && !preparation.satisfies(two))
+        var mixed = disabled
+        mixed.textures = .performance
+        precondition(mixed.textures != four.textures && !preparation.satisfies(mixed))
+        wire.removeValue(forKey: "canSwitchPreparedMSAA")
+        precondition(SceneDaemonProtocol.renderPreparation(wire)?.satisfies(disabled) == false)
+
+    }
+
     @MainActor static func main() throws {
+        try preparedMSAA()
         try texturePreparation()
         try volumePreparation()
         try reflectionPreparation()
@@ -746,6 +764,7 @@ final class Clock {var isPaused=false;func pause(hostTime:Double){isPaused=true}
 final class Video {func pause(hostTime:Double){};func resume(hostTime:Double){}}
 struct LayerTopology {var destroyedAuthoredLayerIDs:Set<Int>=[];func snapshot()->Self{self}}
 struct Context {
+    let rasterSamples = (requested: 1, device: 1)
     var usesSystemMedia=true
     var sceneScriptDynamicLayerRuntime=LayerTopology()
     func requiresSystemMedia(excludingLayerIDs:Set<Int>)->Bool{usesSystemMedia}
@@ -782,6 +801,8 @@ final class Surface {
     let inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .prepared
     let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
     let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
+    let canSwitchPreparedMSAA = false
+    var requestedRasterSamples = 1
     var sceneShadowQuality: SceneShadowQuality = .adaptive
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled

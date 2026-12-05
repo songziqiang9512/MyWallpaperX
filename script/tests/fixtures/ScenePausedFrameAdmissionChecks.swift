@@ -35,7 +35,7 @@ final class ReflectionHistoryTransport {
 }
 
 extension SceneMetalView {
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, shadowTier: SceneShadowQuality, volumeLighting: SceneVolumeLightingQuality,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, shadowTier: SceneShadowQuality, volumeLighting: SceneVolumeLightingQuality, usesPreparedMSAA: Bool,
                      sceneReflectionEnabled: Bool, onReflectionSnapshotPublished: (() -> Void)?,
                      dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
@@ -467,6 +467,19 @@ extension Harness {
         precondition(status.complete(success, succeeded: true))
         precondition(status.completed?.samples == 4 && status.completed?.didFailPreparation == false)
         precondition(status.observe(4) == nil)
+
+        var inPlace = SceneDesktopWallpaperSession.SurfaceQualityStatus()
+        let previous = inPlace.observe(4, requestedSamples: 4)!
+        precondition(inPlace.complete(previous, succeeded: true))
+        let disabled = inPlace.observe(1, requestedSamples: 1)!
+        let restored = inPlace.observe(4, requestedSamples: 4)!
+        precondition(inPlace.completed?.requestedSamples == 4)
+        precondition(!inPlace.complete(restored, succeeded: true))
+        precondition(!inPlace.complete(disabled, succeeded: true))
+        precondition(inPlace.completed?.requestedSamples == 4 && inPlace.completed?.samples == 4)
+        let realDisabled = inPlace.observe(1, requestedSamples: 1)!
+        precondition(inPlace.complete(realDisabled, succeeded: true))
+        precondition(inPlace.completed?.requestedSamples == 1 && inPlace.completed?.samples == 1)
 
         let texture = SceneTextureUseSample(revision: 0, bindings: .init(reduced:
             .init(width: 1024, height: 512, baseMip: 1, mipCount: 2, reason: .authoredMip)))

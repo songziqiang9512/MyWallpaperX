@@ -32,7 +32,7 @@ extension SceneMetalRenderer {
         sourceUpdateTransaction: SceneSourceUpdateTransaction,
         modelFrame: StaticModelFrame,
         effectExecutionTrace: SceneEffectExecutionFrameTrace?,
-        mainTarget: MTLTexture,
+        mainTarget: MTLTexture, multisampleTargets: MainMultisampleTargets?,
         sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
         displayMappingInput: inout SceneDisplayMappingPostProcess.Input,
         volumeUse: inout SceneVolumeUse.Rendered,
@@ -926,12 +926,12 @@ extension SceneMetalRenderer {
                 dynamicValues: frameContext.dynamicValues)
             return (layer.id, model, cameraFrame.viewProjection(for: layer) * model)
         }
-        if multisampleTargets != nil, groups == nil, !resolvedMaterialFrameTargetPlans.isEmpty,
+        if let multisampleTargets, groups == nil, !resolvedMaterialFrameTargetPlans.isEmpty,
            let pool = offscreenTexturePool, let imagePipeline,
            modelFrame.hasSceneDepthDecision(for: mainPass)
             || !frameVisibleLayerIDs.contains(where: { staticModelResources[$0] != nil }),
            !particleBatches.contains(where: { $0.draw.renderState.depthWriteEnabled }) {
-            prepareLocalTerminalRaster(on: mainPass, pool: pool, pipeline: imagePipeline,
+            prepareLocalTerminalRaster(on: mainPass, targets: multisampleTargets, pool: pool, pipeline: imagePipeline,
                 commandBuffer: commandBuffer) {
                 guard !utilityExecution.hasProjectColorCapture(visibleLayerIDs: frameVisibleLayerIDs) else { return false }
                 if optionalScratch == nil {

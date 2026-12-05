@@ -252,6 +252,7 @@ final class SceneDesktopWallpaperSession {
     var activeSimulationProbe: (() -> SceneFrameDriverAttempt)?
     var observingTiming: ((SceneFrameTiming, TimeInterval) -> Void)?
     struct LaunchContext {
+        let rasterSamples = (requested: 4, device: 4)
         struct Camera { let bloom = SceneBloomConfiguration.disabled }
         struct Descriptor { let camera = Camera() }
         struct RuntimeInput { let renderDescriptor = Descriptor() }
@@ -286,6 +287,8 @@ final class SceneDesktopWallpaperSession {
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?
     var sceneShadowQuality: SceneShadowQuality = .adaptive
     var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
+    var requestedRasterSamples = 1
+    var canSwitchPreparedMSAA = false
     var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var onDisplayQualityChanged: (() -> Void)?
     var videoTextureSourceRegistry: VideoProviders?
