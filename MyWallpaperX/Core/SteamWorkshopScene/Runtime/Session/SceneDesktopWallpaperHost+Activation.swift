@@ -32,14 +32,14 @@ extension SceneDesktopWallpaperHost {
         completion: @escaping (Result<Void, Error>) -> Void
     ) throws {
         let allowsSceneReflection = sceneRenderQuality.reflections == .enabled
-        let supportsInPlaceReflectionChange = allowsSceneReflection
-            && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory
+        let inPlaceReflectionSupport: SceneReflectionInPlaceSupport = allowsSceneReflection
+            && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory ? .prepared : .none
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
             sceneShadowQuality: sceneRenderQuality.shadows,
             preparedVolumeLighting: sceneRenderQuality.volumeLighting,
             allowsSceneReflection: allowsSceneReflection,
-            supportsInPlaceReflectionChange: supportsInPlaceReflectionChange)
+            inPlaceReflectionSupport: inPlaceReflectionSupport)
         session.launchRequestID = firstPresentation.requestID
         session.presentation = pendingPresentation
         configure(session)
@@ -103,7 +103,7 @@ extension SceneDesktopWallpaperHost {
             if let handler = self.candidatePreparedHandler {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
                 handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
-                    supportsInPlaceReflectionChange: supportsInPlaceReflectionChange,
+                    inPlaceReflectionSupport: session.inPlaceReflectionSupport,
                     inPlacePostProcessingSupport: session.inPlacePostProcessingSupport,
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
                     hasNoPotentialShadowLights: session.hasNoPotentialShadowLights,

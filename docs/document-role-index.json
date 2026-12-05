@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2bf797de16d0a0ec181fd7c64afcfa8077c1ffd6008052ed8ed75eaddbb61488",
+        "sourceSHA256": "5fd93290438de560e75535ebffab92d1bd2ce6cbd80fb3790f331a39c4b9477d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-        "limitations": "M4 单内屏签名 AppKit，两部 SDR 原作暂停逐像素对照、一个作者 HDR 跨域和两个属性反例。"
+        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c65e810ff35a3842f1c8a12062fd3ef83eb2b86dd7996f441b3dabbc56ca79c7",
+        "sourceSHA256": "aac067daaeeb3bd3a03087291a1f4604f654aa947d8b17f4350ce49100aa7360",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-        "limitations": "M4 单内屏签名 AppKit，两部 SDR 原作暂停逐像素对照、一个作者 HDR 跨域和两个属性反例。"
+        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b47d6f059a3381bc50b5f51d2035e638a2ee1eb063344c845d004b8aecab07e2",
+        "sourceSHA256": "f407c94d14c7d9726560bd48ad4d942e81e4b5f05ea2add47848bb9d5d41d5ff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-        "limitations": "M4 单内屏签名 AppKit，两部 SDR 原作暂停逐像素对照、一个作者 HDR 跨域和两个属性反例。"
+        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2731c7abd86efe467efa6f4d9e2650bdbf488c9aef01e936aeae82e7aa6f0de0",
+        "sourceSHA256": "4f8464791ee6faba012af2c7fd6de94e8ebb692dd1350b786c475723935a9482",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-        "limitations": "M4 单内屏签名 AppKit，两部 SDR 原作暂停逐像素对照、一个作者 HDR 跨域和两个属性反例。"
+        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a4520682ddd5a06f3a6fcbb840e4aa4c886cbb8bf4b050d76de638f631b07331",
+        "sourceSHA256": "faced3d6bf604fbc76454f95126dece7dc1bea614d1e5896b1f50b6bf3de36cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-        "limitations": "M4 单内屏签名 AppKit，两部 SDR 原作暂停逐像素对照、一个作者 HDR 跨域和两个属性反例。"
+        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
       }
     },
     {

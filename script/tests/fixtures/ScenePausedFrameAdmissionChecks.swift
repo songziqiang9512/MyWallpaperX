@@ -94,10 +94,15 @@ extension Harness {
                 stopped(owner)
             }
 
+            owner.inPlaceReflectionSupport = .noReceiver
+            owner.applySceneRenderQuality(.init(postProcessing: initial))
+            precondition(owner.sceneReflectionEnabled && view.commits == 1)
+            owner.applySceneRenderQuality(.init(postProcessing: initial, reflections: .disabled))
+            precondition(!owner.sceneReflectionEnabled && view.commits == 1)
             owner.inPlaceVolumeSupport = .canvas
             owner.applySceneRenderQuality(.init(postProcessing: other, volumeLighting: .disabled))
             precondition(owner.scenePostProcessing == other && view.commits == 2
-                && view.qualityInputs.map(\.volume) == [true, false])
+                && owner.sceneReflectionEnabled && view.qualityInputs.map(\.volume) == [true, false])
             complete(view, 1, true)
             stopped(owner)
             frozen(owner, paused)
@@ -245,9 +250,9 @@ extension Harness {
             owner.sceneReflectionEnabled = hasReflectionHistory
             owner.inPlacePostProcessingSupport = .standardBloom
             owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .canvas
-            owner.supportsInPlaceReflectionChange = hasReflectionHistory
+            owner.inPlaceReflectionSupport = hasReflectionHistory ? .prepared : .none
             let prepared = SceneRenderPreparation(quality: on,
-                supportsInPlaceReflectionChange: hasReflectionHistory, inPlacePostProcessingSupport: .standardBloom,
+                inPlaceReflectionSupport: hasReflectionHistory ? .prepared : .none, inPlacePostProcessingSupport: .standardBloom,
                 inPlaceVolumeSupport: owner.inPlaceVolumeSupport)
             precondition(prepared.satisfies(off) == !hasReflectionHistory,
                          "volume-off remains a cold requirement when the prepared scene owns reflection history")

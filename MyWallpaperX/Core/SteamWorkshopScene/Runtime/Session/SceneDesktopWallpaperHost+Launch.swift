@@ -859,6 +859,9 @@ extension SceneDesktopWallpaperHost {
             runtimeInput: runtimeInput,
             canKeepOrdinaryPostProcessingWithoutBloom: !sceneRenderQuality.postProcessing.usesHDRWorkingDomain
                 && !model.hasPotentialOrdinaryBloom,
+            hasPotentialNativeReflectionReceivers: baseMaterialProviderBindings.lightingProfileByLayerID.values
+                .contains(where: \.hasAuthoredDefaultSceneReflection)
+                || modelMaterialPlan.materialsByPath.values.contains { ($0.material.surfaceProfile?.reflectivity ?? 0) > 0 },
             automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
             particleLayerIDs: Set(runtimeInput.renderDescriptor.layers

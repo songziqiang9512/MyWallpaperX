@@ -298,6 +298,11 @@ nonisolated struct SceneResolvedMaterialTemplate {
 
     /// Always eight entries; authored holes remain nil.
     let textureSlots: [TextureSlot?]
+    var hasAuthoredSceneEnvironmentCandidate: Bool {
+        textureSlots.contains { slot in
+            slot?.candidates.contains { $0.reference == .provider(.sceneEnvironment) } == true
+        }
+    }
     let combos: [Combo]
     let inheritedInactiveCombos: [String]
     let uniformDeclarations: [UniformDeclaration]

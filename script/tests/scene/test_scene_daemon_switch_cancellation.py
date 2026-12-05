@@ -312,7 +312,7 @@ IDLE_TAIL = r'''
         let web=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.web)
         let next=PlaybackSwitchTicket(epoch:3,id:UUID(),runtime:.scene)
         let preparedQuality=SceneRenderQuality(shadows:.medium,textures:.performance,antiAliasing:.msaa2)
-        let preparation=SceneRenderPreparation(quality:preparedQuality,supportsInPlaceReflectionChange:true)
+        let preparation=SceneRenderPreparation(quality:preparedQuality,inPlaceReflectionSupport:.prepared)
         func active()->(SceneDaemonClient,PlaybackSwitchEndpoint,UUID,DaemonProcessTransport) {
             let client=SceneDaemonClient(),request=UUID(),child=DaemonProcessTransport()
             let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)

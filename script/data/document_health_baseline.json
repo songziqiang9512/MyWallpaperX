@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43158
+      "bytes": 43329
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 51450
+      "bytes": 51699
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 326684
+      "bytes": 328091
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 321660
+      "bytes": 322765
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 93339
+      "bytes": 93894
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,47 +746,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1978001662496e99df5b49c5130ae93bfdc4b9ff6e922f68c6f59c88b16c5331",
-      "after": "600faa9ba123560500ef9fda4d555bb13277c1016a75e0105133c56a0023b135",
+      "before": "600faa9ba123560500ef9fda4d555bb13277c1016a75e0105133c56a0023b135",
+      "after": "87f1a15930753ac8b354056f58e10756924d1de354427e0186dd5575d1d23389",
       "owner": "wallpaper-quality",
-      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
+      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "d62c98039fa558787d165d30af9b47ac0cf0c8bbb6065237e1206c6f72000eeb",
-      "after": "675cc7492021aeddf3cd07f63138ce923fbc915e46daa07c2c7fdd2a810671b5",
+      "before": "675cc7492021aeddf3cd07f63138ce923fbc915e46daa07c2c7fdd2a810671b5",
+      "after": "33904d6a341f0567440fb7232e983ce21ea9a24654b9332d60f5c09e825b3f0a",
       "owner": "wallpaper-quality",
-      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
+      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "f206acd7711da6e76546af11153a0c263025814cb9ed81084deb7d347c2a2ddc",
-      "after": "7bdb9b2a6ed92461208c3b26f79d2657e538c22115726b862e92994481210406",
+      "before": "7bdb9b2a6ed92461208c3b26f79d2657e538c22115726b862e92994481210406",
+      "after": "c0078765d2edffb9eb642a22e2b573c20a98cc083b0bc22f91e517c2eb2278cd",
       "owner": "wallpaper-quality",
-      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
+      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "323b1d7102d46d0e9a407095c041a82bbff7166fae3b9c00d8286eee0095f358",
-      "after": "7e8359ac8cd5454b8ee4d674f628782d6c2964af19790bcf75155a1bf2520e34",
+      "before": "7e8359ac8cd5454b8ee4d674f628782d6c2964af19790bcf75155a1bf2520e34",
+      "after": "583e3d241bdad745ad02a8c55a315570492da1fcea7a270ee563fb071f8e9365",
       "owner": "wallpaper-quality",
-      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
+      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ed64e88ed900296a64056cfdede0b564cc944fb871443210ba41f6fe15b13aaa",
-      "after": "6c419e51cf07f26cbbcee27f6b3bf9699e0872a7e86bbdb8f21c9a417df87807",
+      "before": "6c419e51cf07f26cbbcee27f6b3bf9699e0872a7e86bbdb8f21c9a417df87807",
+      "after": "232d94a7d1b97938c094a017880a34c7441e4eba90c4adefb8b47bdb926eb3f4",
       "owner": "wallpaper-quality",
-      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
+      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
     },
     {
       "section": "bodies",

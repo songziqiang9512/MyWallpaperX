@@ -599,19 +599,19 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 if demand.readsSceneEnvironment == true, let fallback = template.sourceWithoutReflection {
                     let primaryCounts = (sourceAssets.count, sourceProperties.count, sourceProviders.count)
                     let fallbackDemand = try collect(fallback)
-                    // These sets only grow during analysis. The alternate may use
-                    // resources already requested for this source's primary path.
+                    // The alternate may use only resources requested by the primary path.
                     if fallbackDemand.readsSceneEnvironment == false,
                        primaryCounts == (sourceAssets.count, sourceProperties.count, sourceProviders.count) {
                         withoutEnvironment = .init(template: fallback, textureFormatSlots: fallbackDemand.formats,
                             formatSeedSamplers: fallbackDemand.formatSeedSamplers)
                     }
                 }
-                let outcome: (entry: Entry, mayReadSceneEnvironment: Bool)
-                if template.bindsImageLayerColor, case let .failure(failure) = demand.formats {
-                    outcome = (.failure(failure), false)
+                let outcome: (entry: Entry, mayReadSceneEnvironment: Bool) = if template.bindsImageLayerColor,
+                   case let .failure(failure) = demand.formats {
+                    (.failure(failure), false)
                 } else {
-                    outcome = (.template(template, textureFormatSlots: demand.formats), demand.readsSceneEnvironment != false)
+                    (.template(template, textureFormatSlots: demand.formats),
+                     demand.readsSceneEnvironment != false || template.hasAuthoredSceneEnvironmentCandidate)
                 }
                 result[layer.id] = .init(key: key, entry: outcome.entry,
                     sharedModelPath: proof.map { normalized($0.modelPath) },
@@ -802,13 +802,12 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             }
             return (formatSlots, [:], nil)
         }
-        let readsSceneEnvironment = (template.bindsImageLayerColor || template.sourceLighting != nil)
-            && reachableSamplerSlots.contains { slot in
-                slot != 0 && samplers[slot]?.contains {
-                    SceneResolvedMaterialShaderSchema.sceneEnvironmentReference(
-                        template: template, sampler: $0, slot: slot) != nil
-                } == true
-            }
+        let readsSceneEnvironment = template.effectContext == nil && reachableSamplerSlots.contains { slot in
+            slot != 0 && samplers[slot]?.contains {
+                SceneResolvedMaterialShaderSchema.sceneEnvironmentReference(
+                    template: template, sampler: $0, slot: slot) != nil
+            } == true
+        }
         if template.bindsImageLayerColor, template.sourceLighting == nil, !readsSceneEnvironment {
             return (.failure(.init(phase: .graph, code: .graphNodeInvalid, details: ["source-material-no-active-environment"])), [:], nil)
         }

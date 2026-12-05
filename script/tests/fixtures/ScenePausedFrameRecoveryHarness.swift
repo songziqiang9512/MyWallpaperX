@@ -299,7 +299,7 @@ final class SceneDesktopWallpaperSession {
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
     var inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none
-    var supportsInPlaceReflectionChange = false
+    var inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none
     var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     var preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
     var sceneReflectionEnabled = false

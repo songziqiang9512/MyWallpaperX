@@ -158,7 +158,7 @@ final class SceneDesktopWallpaperSession {
     var hasNoPotentialShadowLights: Bool {
         surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowLights }
     }
-    let supportsInPlaceReflectionChange: Bool
+    private(set) var inPlaceReflectionSupport: SceneReflectionInPlaceSupport
     private(set) var sceneReflectionEnabled: Bool
     var fitsCanvas = false {
         didSet {
@@ -194,7 +194,9 @@ final class SceneDesktopWallpaperSession {
             && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
-        let changesReflection = supportsInPlaceReflectionChange && reflectionEnabled != sceneReflectionEnabled
+        let changesReflectionIntent = inPlaceReflectionSupport != .none && reflectionEnabled != sceneReflectionEnabled
+        let changesReflection = changesReflectionIntent && inPlaceReflectionSupport == .prepared
+        if changesReflectionIntent { sceneReflectionEnabled = reflectionEnabled }
         let changesShadowTier = quality.shadows != sceneShadowQuality && inPlaceShadowSupport.permits(quality.shadows)
         let reducedShadowLimit: Int?
         if changesShadowTier {
@@ -206,7 +208,6 @@ final class SceneDesktopWallpaperSession {
         let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier
         guard changesRenderedEffects || changesDisplayHDR else { return }
 
-        if changesReflection { sceneReflectionEnabled = reflectionEnabled }
 
         let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
         var redraw = false
@@ -319,7 +320,7 @@ final class SceneDesktopWallpaperSession {
          sceneShadowQuality: SceneShadowQuality = .adaptive,
          preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
-         supportsInPlaceReflectionChange: Bool = false,
+         inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
          userShortcutOpener: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         self.userShortcutOpener = userShortcutOpener
         self.textureDecodeCacheBudget = textureDecodeCacheBudget
@@ -328,7 +329,7 @@ final class SceneDesktopWallpaperSession {
         self.preparedVolumeLighting = preparedVolumeLighting
         self.sceneVolumeLighting = preparedVolumeLighting
         self.sceneShadowQuality = sceneShadowQuality
-        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+        self.inPlaceReflectionSupport = inPlaceReflectionSupport
         self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
     }
@@ -407,10 +408,16 @@ final class SceneDesktopWallpaperSession {
         } else {
             .none
         }
+        let mayReadSourceSceneEnvironment =
+            context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment)
+        if !context.hasPotentialNativeReflectionReceivers, !mayReadSourceSceneEnvironment,
+           !context.resolvedMaterialExecutionCapabilities.hasPotentialSceneEnvironmentReaders {
+            inPlaceReflectionSupport = .noReceiver
+        }
         let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
         inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
            context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,
-           !context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment),
+           !mayReadSourceSceneEnvironment,
            renderers.allSatisfy({ !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }) {
             context.materialAssetCatalog.modelAlbedoSurvivesShadowToggle ? .allTiers : .enabledTiers
         } else {

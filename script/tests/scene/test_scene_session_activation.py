@@ -70,7 +70,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var scenePostProcessing: ScenePostProcessingMode
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     let allowsSceneReflection: Bool
-    let supportsInPlaceReflectionChange: Bool
+    let inPlaceReflectionSupport: SceneReflectionInPlaceSupport
     let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let hasNoPotentialShadowLights = false
@@ -98,11 +98,11 @@ final class SceneDesktopWallpaperSession {
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget, surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode = .ultra, sceneShadowQuality _: SceneShadowQuality = .adaptive,
          preparedVolumeLighting: SceneVolumeLightingQuality = .enabled, allowsSceneReflection: Bool = true,
-         supportsInPlaceReflectionChange: Bool = false) {
+         inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none) {
         self.scenePostProcessing = scenePostProcessing
         self.sceneVolumeLighting = preparedVolumeLighting
         self.allowsSceneReflection = allowsSceneReflection
-        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+        self.inPlaceReflectionSupport = inPlaceReflectionSupport
     }
     func activate(_ context: SceneDesktopWallpaperLaunchContext,
                   preparedSurfaces: [PreparedSurface],
@@ -258,8 +258,8 @@ final class SceneDesktopWallpaperSession {
         let revokedID=revoked.launchRequestID!
         result["GPUReadyWaitsForParentAdmission"] = admitted.map(\.id) == [revokedID] && host.activeSession === c && !revoked.visible
         result["PreparedReceiptCarriesCandidateQuality"] = admitted.map(\.preparation) ==
-            [.init(quality:preparedQuality,supportsInPlaceReflectionChange:false)]
-            && !revoked.allowsSceneReflection && !revoked.supportsInPlaceReflectionChange
+            [.init(quality:preparedQuality,inPlaceReflectionSupport:.none)]
+            && !revoked.allowsSceneReflection && revoked.inPlaceReflectionSupport == .none
         host.commitCandidate(requestID:UUID())
         result["WrongRequestCannotCommit"] = host.activeSession === c && !revoked.visible
         host.cancelCandidate(requestID:revokedID)
@@ -272,17 +272,17 @@ final class SceneDesktopWallpaperSession {
         let persistence=try begin(quality:hdrQuality,keepsSceneColorHistory:true)
         persistence.onFirstFrameCompletion?(1,true);persistence.onFirstFrameCompletion?(2,true)
         result["PersistentSceneColorRemainsCold"] = persistence.allowsSceneReflection
-            && !persistence.supportsInPlaceReflectionChange
+            && persistence.inPlaceReflectionSupport == .none
             && admitted.last?.id == persistence.launchRequestID
-            && admitted.last?.preparation.supportsInPlaceReflectionChange == false
+            && admitted.last?.preparation.inPlaceReflectionSupport == SceneReflectionInPlaceSupport.none
         host.cancelCandidate(requestID:persistence.launchRequestID!)
         persistence.finishDrain()
         let clearedHDR = try begin(quality: hdrQuality)
         clearedHDR.onFirstFrameCompletion?(1, true); clearedHDR.onFirstFrameCompletion?(2, true)
         result["ClearedHDRCandidateAdvertisesInPlaceChanges"] = clearedHDR.allowsSceneReflection
-            && clearedHDR.supportsInPlaceReflectionChange
+            && clearedHDR.inPlaceReflectionSupport == .prepared
             && admitted.last?.id == clearedHDR.launchRequestID
-            && admitted.last?.preparation == .init(quality: hdrQuality, supportsInPlaceReflectionChange: true)
+            && admitted.last?.preparation == .init(quality: hdrQuality, inPlaceReflectionSupport: .prepared)
         var mixedQuality = hdrQuality
         mixedQuality.postProcessing = .ultraDisplayHDR
         mixedQuality.reflections = .disabled
@@ -301,8 +301,8 @@ final class SceneDesktopWallpaperSession {
         rollback.onFirstFrameCompletion?(1,true);rollback.onFirstFrameCompletion?(2,true)
         let rollbackID=rollback.launchRequestID!
         result["ReflectionReadyCandidateAdvertisesInPlaceChanges"] = rollback.allowsSceneReflection
-            && rollback.supportsInPlaceReflectionChange
-            && admitted.last?.id == rollbackID && admitted.last?.preparation.supportsInPlaceReflectionChange == true
+            && rollback.inPlaceReflectionSupport == .prepared
+            && admitted.last?.id == rollbackID && admitted.last?.preparation.inPlaceReflectionSupport == .prepared
         host.commitCandidate(requestID:rollbackID)
         result["CommitKeepsRollbackStandby"] = host.activeSession === rollback && rollback.visible && !c.visible && !c.stopped
         host.playbackPaused=true

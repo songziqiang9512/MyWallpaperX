@@ -158,7 +158,7 @@ HARNESS = r'''
     static func preparedPayload(_ request:UUID,_ quality:SceneRenderQuality, supportsReflectionChange:Bool?=nil)->[String:Any] {
         var payload:[String:Any]=["requestID":request.uuidString]
         SceneDaemonProtocol.writeRenderQuality(quality,to:&payload)
-        payload["supportsInPlaceReflectionChange"]=supportsReflectionChange
+        payload["inPlaceReflectionSupport"] = supportsReflectionChange.map { $0 ? "prepared" : "none" }
         return payload
     }
 
@@ -166,7 +166,7 @@ HARNESS = r'''
         let high = SceneRenderQuality(volumeLighting: .enabled)
         let off = SceneRenderQuality(volumeLighting: .disabled)
         let ultra = SceneRenderQuality(volumeLighting: .ultra)
-        let warm = SceneRenderPreparation(quality: high, supportsInPlaceReflectionChange: false,
+        let warm = SceneRenderPreparation(quality: high, inPlaceReflectionSupport: .none,
             inPlaceVolumeSupport: .canvas)
         var anotherPreparation = off
         anotherPreparation.antiAliasing = .msaa4
@@ -186,7 +186,7 @@ HARNESS = r'''
             precondition(unqualified?.inPlaceVolumeSupport == SceneVolumeInPlaceSupport.none
                 && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
         }
-        let sixPointCanvas = SceneRenderPreparation(quality: ultra, supportsInPlaceReflectionChange: false,
+        let sixPointCanvas = SceneRenderPreparation(quality: ultra, inPlaceReflectionSupport: .none,
             inPlaceVolumeSupport: .canvas)
         SceneDaemonProtocol.writeRenderPreparation(sixPointCanvas, to: &payload)
         precondition(SceneDaemonProtocol.renderPreparation(payload) == sixPointCanvas)
@@ -194,22 +194,41 @@ HARNESS = r'''
         precondition(!sixPointCanvas.satisfies(high) && !sixPointCanvas.satisfies(anotherPreparation),
                      "a six-point canvas cannot apply the four-point tier or change its raster sample count")
         for quality in [high, ultra] {
-            let spot = SceneRenderPreparation(quality: quality, supportsInPlaceReflectionChange: false,
+            let spot = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
                 inPlaceVolumeSupport: .spotlight)
             SceneDaemonProtocol.writeRenderPreparation(spot, to: &payload)
             precondition(SceneDaemonProtocol.renderPreparation(payload) == spot)
             precondition(spot.satisfies(high) && spot.satisfies(ultra) && spot.satisfies(off)
                 && !spot.satisfies(anotherPreparation))
         }
-        let cold = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
+        let cold = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none)
         precondition(cold.satisfies(off) && !cold.satisfies(high),
                      "a session first prepared with volume disabled must prepare the High pipeline")
-        let noProducer = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false,
+        let noProducer = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none,
             inPlaceVolumeSupport: .noProducer)
         SceneDaemonProtocol.writeRenderPreparation(noProducer, to: &payload)
         precondition(SceneDaemonProtocol.renderPreparation(payload) == noProducer)
         precondition(noProducer.satisfies(off) && noProducer.satisfies(high) && noProducer.satisfies(ultra)
             && !noProducer.satisfies(anotherPreparation))
+    }
+
+    static func reflectionPreparation() throws {
+        let on = SceneRenderQuality(reflections: .enabled, antiAliasing: .msaa4)
+        var off = on
+        off.reflections = .disabled
+        var otherAA = on
+        otherAA.antiAliasing = .msaa2
+        for quality in [on, off] {
+            let inert = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .noReceiver)
+            var payload: [String: Any] = [:]
+            SceneDaemonProtocol.writeRenderPreparation(inert, to: &payload)
+            let bytes = try JSONSerialization.data(withJSONObject: payload)
+            let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            precondition(SceneDaemonProtocol.renderPreparation(wire) == inert)
+            precondition(inert.satisfies(on) && inert.satisfies(off) && !inert.satisfies(otherAA))
+        }
+        let coldOff = SceneRenderPreparation(quality: off)
+        precondition(coldOff.satisfies(off) && !coldOff.satisfies(on))
     }
 
     static func postProcessingPreparation() throws {
@@ -221,7 +240,7 @@ HARNESS = r'''
         var otherAA = on
         otherAA.antiAliasing = .msaa2
         for quality in [on, off] {
-            let noBloom = SceneRenderPreparation(quality: quality, supportsInPlaceReflectionChange: false,
+            let noBloom = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
                 inPlacePostProcessingSupport: .noBloom)
             var payload: [String: Any] = [:]
             SceneDaemonProtocol.writeRenderPreparation(noBloom, to: &payload)
@@ -231,14 +250,14 @@ HARNESS = r'''
             precondition(noBloom.satisfies(on) && noBloom.satisfies(off)
                 && !noBloom.satisfies(ultra) && !noBloom.satisfies(otherAA))
         }
-        let coldOff = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
+        let coldOff = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none)
         precondition(coldOff.satisfies(off) && !coldOff.satisfies(on))
     }
 
     static func shadowPreparation() throws {
         let enabled = SceneRenderQuality(shadows: .high)
         let disabled = SceneRenderQuality(shadows: .disabled)
-        let available = SceneRenderPreparation(quality: enabled, supportsInPlaceReflectionChange: false,
+        let available = SceneRenderPreparation(quality: enabled, inPlaceReflectionSupport: .none,
             hasNoPotentialShadowLights: true)
         var payload: [String: Any] = [:]
         SceneDaemonProtocol.writeRenderPreparation(available, to: &payload)
@@ -250,7 +269,7 @@ HARNESS = r'''
         otherColdField.textures = .performance
         precondition(!available.satisfies(otherColdField))
 
-        let tiers = SceneRenderPreparation(quality: enabled, supportsInPlaceReflectionChange: false,
+        let tiers = SceneRenderPreparation(quality: enabled, inPlaceReflectionSupport: .none,
             inPlaceShadowSupport: .allTiers)
         SceneDaemonProtocol.writeRenderPreparation(tiers, to: &payload)
         precondition(SceneDaemonProtocol.renderPreparation(payload) == tiers)
@@ -261,14 +280,14 @@ HARNESS = r'''
         var requested = disabled
         requested.textures = .performance
         for support: SceneShadowInPlaceSupport in [.enabledTiers, .allTiers] {
-            let modes = SceneRenderPreparation(quality: prepared, supportsInPlaceReflectionChange: false,
+            let modes = SceneRenderPreparation(quality: prepared, inPlaceReflectionSupport: .none,
                 inPlaceShadowSupport: support)
             SceneDaemonProtocol.writeRenderPreparation(modes, to: &payload)
             precondition(SceneDaemonProtocol.renderPreparation(payload) == modes)
             precondition(modes.satisfies(requested) == (support == .allTiers))
             precondition(modes.satisfiesShadows(.medium) && !modes.satisfies(disabled))
         }
-        let coldOff = SceneRenderPreparation(quality: requested, supportsInPlaceReflectionChange: false)
+        let coldOff = SceneRenderPreparation(quality: requested, inPlaceReflectionSupport: .none)
         precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
         for unsupported in [nil, false, NSNumber(value: 1), "true", "futureCapability", NSNull()] as [Any?] {
             payload["inPlaceShadowSupport"] = unsupported
@@ -281,6 +300,7 @@ HARNESS = r'''
 
     @MainActor static func main() throws {
         try volumePreparation()
+        try reflectionPreparation()
         try postProcessingPreparation()
         try shadowPreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
@@ -312,7 +332,7 @@ HARNESS = r'''
         let first=endpoint!
         client.handleCandidatePrepared(preparedPayload(id,.init()))
         precondition(observed == 1 && client.sent.isEmpty,"prepared cannot activate itself")
-        precondition(client.pendingSwitchExecution?.renderPreparation == .init(quality:sdrQuality,supportsInPlaceReflectionChange:true)
+        precondition(client.pendingSwitchExecution?.renderPreparation == .init(quality:sdrQuality,inPlaceReflectionSupport:.prepared)
             && client.activeRenderPreparation == nil,"first prepared fact is frozen and HDR shares the SDR Ultra domain")
         first.finalize()
         precondition(client.sent.isEmpty,"finalize before actual presentation is rejected")
@@ -730,7 +750,7 @@ final class Surface {
 @MainActor final class SceneDesktopWallpaperSession {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
-    let supportsInPlaceReflectionChange = true
+    let inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .prepared
     let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
     let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
     var sceneShadowQuality: SceneShadowQuality = .adaptive

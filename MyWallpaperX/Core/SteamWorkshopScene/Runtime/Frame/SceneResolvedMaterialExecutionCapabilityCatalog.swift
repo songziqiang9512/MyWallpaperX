@@ -81,7 +81,8 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         let dependencyOwnership: SceneResolvedMaterialDependencyOwnership
         let sourceRoute: SourceRoute
         let sceneBackgroundRequirement: SceneBackgroundRequirement?
-        let requiresSceneEnvironment: Bool
+        let sceneEnvironmentDemand: SceneResolvedMaterialVariantCache.SceneEnvironmentDemand
+        var requiresSceneEnvironment: Bool { sceneEnvironmentDemand == .required }
         let frameInputContract: FrameInputContract
         let graphFramebufferColorRepresentations: [
             Graph.TextureIdentity: SceneShaderColorRepresentation
@@ -108,7 +109,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
             dependencyOwnership: SceneResolvedMaterialDependencyOwnership,
             sourceRoute: SourceRoute,
             sceneBackgroundRequirement: SceneBackgroundRequirement?,
-            requiresSceneEnvironment: Bool,
+            sceneEnvironmentDemand: SceneResolvedMaterialVariantCache.SceneEnvironmentDemand,
             frameInputContract: FrameInputContract,
             graphFramebufferColorRepresentations: [Graph.TextureIdentity: SceneShaderColorRepresentation],
             isVisibleExecutionRoot: Bool,
@@ -130,7 +131,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
             self.dependencyOwnership = dependencyOwnership
             self.sourceRoute = sourceRoute
             self.sceneBackgroundRequirement = sceneBackgroundRequirement
-            self.requiresSceneEnvironment = requiresSceneEnvironment
+            self.sceneEnvironmentDemand = sceneEnvironmentDemand
             self.frameInputContract = frameInputContract
             self.graphFramebufferColorRepresentations = graphFramebufferColorRepresentations
             self.isVisibleExecutionRoot = isVisibleExecutionRoot
@@ -292,6 +293,10 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
 
     func requiresSceneEnvironment(layerID: Int) -> Bool {
         capabilitiesByLayerID[layerID]?.requiresSceneEnvironment == true
+    }
+
+    var hasPotentialSceneEnvironmentReaders: Bool {
+        capabilitiesByLayerID.values.contains { $0.sceneEnvironmentDemand != .absent }
     }
 
     var sceneBackgroundLayerIDs: Set<Int> {

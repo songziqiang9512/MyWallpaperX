@@ -196,10 +196,10 @@ import Foundation
         var preparedPayload: [String: Any] = ["event": "candidatePrepared", "requestID": UUID().uuidString]
         var preparedReflection = antiAliasQuality
         preparedReflection.reflections = .enabled
-        let capable = SceneRenderPreparation(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        let capable = SceneRenderPreparation(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
         SceneDaemonProtocol.writeRenderPreparation(capable, to: &preparedPayload)
         let warm = SceneRenderPreparation(quality: .init(postProcessing: .enabled, antiAliasing: .msaa4),
-            supportsInPlaceReflectionChange: false, inPlacePostProcessingSupport: .standardBloom)
+            inPlaceReflectionSupport: .none, inPlacePostProcessingSupport: .standardBloom)
         var warmPayload = preparedPayload
         SceneDaemonProtocol.writeRenderPreparation(warm, to: &warmPayload)
         let ordinaryOff = SceneRenderQuality(postProcessing: .disabled, antiAliasing: .msaa4)
@@ -215,12 +215,12 @@ import Foundation
         let deniedCapabilities: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
         let unqualifiedPreparationRemainsCold = deniedCapabilities.allSatisfy { value in
             var unsupported = preparedPayload
-            unsupported["supportsInPlaceReflectionChange"] = value
+            unsupported["inPlaceReflectionSupport"] = value
             var unsupportedBloom = warmPayload
             unsupportedBloom["inPlacePostProcessingSupport"] = value
             guard let decoded = SceneDaemonProtocol.renderPreparation(unsupported),
                   let bloom = SceneDaemonProtocol.renderPreparation(unsupportedBloom) else { return false }
-            return !decoded.supportsInPlaceReflectionChange && decoded.satisfies(preparedReflection)
+            return decoded.inPlaceReflectionSupport == .none && decoded.satisfies(preparedReflection)
                 && !decoded.satisfies(antiAliasQuality)
                 && bloom.inPlacePostProcessingSupport == .none && bloom.satisfies(warm.quality) && !bloom.satisfies(ordinaryOff)
         }

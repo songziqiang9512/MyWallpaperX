@@ -202,6 +202,12 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
     }
 }
 
+nonisolated enum SceneReflectionInPlaceSupport: String, Sendable {
+    case none
+    case prepared
+    case noReceiver
+}
+
 nonisolated enum ScenePostProcessingInPlaceSupport: String, Sendable {
     case none
     case standardBloom
@@ -242,18 +248,18 @@ nonisolated enum SceneShadowInPlaceSupport: String, Sendable {
 
 nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
-    let supportsInPlaceReflectionChange: Bool
+    let inPlaceReflectionSupport: SceneReflectionInPlaceSupport
     let inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
     let hasNoPotentialShadowLights: Bool
     let inPlaceShadowSupport: SceneShadowInPlaceSupport
 
-    init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
+    init(quality: SceneRenderQuality, inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
          inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none,
          inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false,
          inPlaceShadowSupport: SceneShadowInPlaceSupport = .none) {
         self.quality = quality.preparationQuality
-        self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
+        self.inPlaceReflectionSupport = inPlaceReflectionSupport
         self.inPlacePostProcessingSupport = inPlacePostProcessingSupport
         self.inPlaceVolumeSupport = inPlaceVolumeSupport
         self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
@@ -280,7 +286,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
         needed.postProcessing = quality.postProcessing
         needed.volumeLighting = quality.volumeLighting
         needed.shadows = quality.shadows
-        if supportsInPlaceReflectionChange {
+        if inPlaceReflectionSupport != .none {
             needed.reflections = quality.reflections
         }
         return quality == needed

@@ -304,7 +304,7 @@ final class PreferenceWrites: UserDefaults {
         var requested = PlaybackQualityPreference.defaults
         let enabledQuality = requested.scene
         daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation:
-            .init(quality: enabledQuality, supportsInPlaceReflectionChange: true), presented: true)
+            .init(quality: enabledQuality, inPlaceReflectionSupport: .prepared), presented: true)
         requested.scene.reflections = .disabled
         apply(requested)
         manager.reapplyEditedSceneQuality()
@@ -321,7 +321,7 @@ final class PreferenceWrites: UserDefaults {
         precondition(coldTicket != active.ticket && manager.sceneQualityReload?.candidate == coldTicket,
             "a texture change in the same preparation vector must prepare a candidate")
         daemon.pendingSwitchExecution = .init(ticket: coldTicket, renderPreparation:
-            .init(quality: requested.scene, supportsInPlaceReflectionChange: true), presented: false)
+            .init(quality: requested.scene, inPlaceReflectionSupport: .prepared), presented: false)
         requested.scene.reflections = .disabled
         apply(requested)
         manager.reapplyEditedSceneQuality()
@@ -332,14 +332,14 @@ final class PreferenceWrites: UserDefaults {
 
         let stale = NativeEndpoint(coldTicket)
         daemon.pendingSwitchExecution = .init(ticket: coldTicket, renderPreparation:
-            .init(quality: enabledQuality, supportsInPlaceReflectionChange: true), presented: false)
+            .init(quality: enabledQuality, inPlaceReflectionSupport: .prepared), presented: false)
         manager.switchPrepared(coldTicket, endpoint: stale.endpoint)
         precondition(stale.activations == 0 && manager.playbackSwitch.pending == nil
             && manager.playbackSwitch.committed?.ticket == active.ticket,
             "a stale cold quality receipt must not displace the active Scene")
 
         daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation:
-            .init(quality: enabledQuality, supportsInPlaceReflectionChange: false), presented: true)
+            .init(quality: enabledQuality, inPlaceReflectionSupport: .none), presented: true)
         requested.scene = enabledQuality
         requested.scene.reflections = .disabled
         apply(requested)
@@ -361,7 +361,7 @@ final class PreferenceWrites: UserDefaults {
             apply(requested)
 
             let prepared = SceneDaemonClient.Execution(ticket: selected.ticket,
-                renderPreparation: .init(quality: enabledQuality, supportsInPlaceReflectionChange: false),
+                renderPreparation: .init(quality: enabledQuality, inPlaceReflectionSupport: .none),
                 presented: false, id: selected.id)
             daemon.pendingSwitchExecution = prepared
             selected.onFinalize = {

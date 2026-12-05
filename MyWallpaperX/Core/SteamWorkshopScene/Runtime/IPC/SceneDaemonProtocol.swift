@@ -603,7 +603,7 @@ nonisolated enum SceneDaemonProtocol {
 
     static func writeRenderPreparation(_ preparation: SceneRenderPreparation, to payload: inout [String: Any]) {
         writeRenderQuality(preparation.quality, to: &payload)
-        payload["supportsInPlaceReflectionChange"] = preparation.supportsInPlaceReflectionChange
+        payload["inPlaceReflectionSupport"] = preparation.inPlaceReflectionSupport.rawValue
         payload["inPlacePostProcessingSupport"] = preparation.inPlacePostProcessingSupport.rawValue
         payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
         payload["hasNoPotentialShadowLights"] = preparation.hasNoPotentialShadowLights
@@ -614,7 +614,8 @@ nonisolated enum SceneDaemonProtocol {
         guard payload["textureQuality"] != nil, payload["antiAliasingMode"] != nil,
               let quality = renderQuality(payload) else { return nil }
         return .init(quality: quality,
-            supportsInPlaceReflectionChange: boolean(payload["supportsInPlaceReflectionChange"]) == true,
+            inPlaceReflectionSupport: (payload["inPlaceReflectionSupport"] as? String)
+                .flatMap(SceneReflectionInPlaceSupport.init(rawValue:)) ?? .none,
             inPlacePostProcessingSupport: (payload["inPlacePostProcessingSupport"] as? String)
                 .flatMap(ScenePostProcessingInPlaceSupport.init(rawValue:)) ?? .none,
             inPlaceVolumeSupport: (payload["inPlaceVolumeSupport"] as? String)

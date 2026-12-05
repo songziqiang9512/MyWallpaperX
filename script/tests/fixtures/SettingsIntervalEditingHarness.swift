@@ -50,7 +50,7 @@ extension Notification.Name {
     var activeRenderPreparation: SceneRenderPreparation?
     var activePreparedRenderQuality: SceneRenderQuality? {
         get { activeRenderPreparation?.quality }
-        set { activeRenderPreparation = newValue.map { .init(quality: $0, supportsInPlaceReflectionChange: false) } }
+        set { activeRenderPreparation = newValue.map { .init(quality: $0, inPlaceReflectionSupport: .none) } }
     }
     var activeRasterDisplayStatuses: [SceneRasterDisplayStatus] = []
     var multiDisplayEnabled = true
@@ -639,8 +639,15 @@ extension Notification.Name {
         ]
         for (use, title) in volumes {
             daemon.activeRasterDisplayStatuses = [.init(displayID: testDisplays[0], samples: 4, volume: use)]
-            view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+            let tier: SceneVolumeLightingQuality = use == .disabled ? .disabled : .ultra
+            daemon.activePreparedRenderQuality = .init(volumeLighting: tier)
+            view.refreshSceneRenderReadouts(.init(volumeLighting: tier))
             checks["native-rendered-volume-\(title)"] = volumeLabel.stringValue == title && !volumeLabel.isHidden
+            if use == .disabled {
+                view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+                checks["native-ultra-keeps-previous-disabled-volume"] =
+                    volumeLabel.stringValue == "Previous setting in use: Disabled"
+            }
         }
         volumePopup.selectItem(at: volumePopup.indexOfItem(withRepresentedObject: SceneVolumeLightingQuality.disabled.rawValue))
         _ = volumePopup.sendAction(volumePopup.action, to: view)
@@ -679,7 +686,7 @@ extension Notification.Name {
             && reflectionLabel.toolTip?.contains("cleared environment") == true
             && reflectionLabel.toolTip?.contains("Disabled") == true
         let preparedReflection = PlaybackQualityPreference.current.scene
-        daemon.activeRenderPreparation = .init(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
         let reflections = view.sceneReflectionsSwitch
         daemon.activeRasterDisplayStatuses = [
             .init(displayID: testDisplays[0], samples: 2, reflection: .live),
@@ -708,7 +715,7 @@ extension Notification.Name {
         view.refreshSceneQualityReapplyTitle(PlaybackQualityPreference.current.scene)
         checks["native-legacy-reflection-change-is-pending-cold"] =
             button.title != standardTitle && !button.isHiddenOrHasHiddenAncestor
-        daemon.activeRenderPreparation = .init(quality: preparedReflection, supportsInPlaceReflectionChange: true)
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
         reflections.state = .on
         _ = reflections.sendAction(reflections.action, to: view)
         checks["native-hot-reflection-reenable-marks-the-old-disabled-display"] =
@@ -724,6 +731,16 @@ extension Notification.Name {
             reflectionLabel.toolTip?.contains("Previous setting in use:") == false
             && reflectionLabel.toolTip?.contains("Waiting for reflection history") == true
             && daemon.activeRenderPreparation?.quality == preparedReflection.preparationQuality
+        daemon.activeRenderPreparation = .init(quality: .init(reflections: .disabled),
+            inPlaceReflectionSupport: .noReceiver)
+        daemon.activeRasterDisplayStatuses = [.init(displayID: testDisplays[0], samples: 2, reflection: .disabled)]
+        let absentReflectionModes: [(SceneReflectionQuality, String)] =
+            [(.enabled, "No scene reflection sampled"), (.disabled, "Disabled")]
+        for (requested, title) in absentReflectionModes {
+            view.refreshSceneRenderReadouts(.init(reflections: requested))
+            checks["native-absent-reflection-\(requested.rawValue)-keeps-frame"] =
+                reflectionLabel.stringValue == title && daemon.activeRasterDisplayStatuses.first?.reflection == .disabled
+        }
         daemon.activePreparedRenderQuality = nil
         daemon.activeRasterDisplayStatuses = []
         view.refreshSceneRenderReadouts()

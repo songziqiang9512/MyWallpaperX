@@ -90,8 +90,11 @@ extension AppKitSettingsContainerView {
         refreshSceneEffectReadout(sceneVolumeUseLabel, details: volumeDetails, names: names,
                                   waiting: waiting, previous: allVolumePrevious, hidden: hidden)
         let wantsReflection = requested.reflections == .enabled
+        let reflectionWithoutReceiver: SceneReflectionUse? = preparation?.inPlaceReflectionSupport == .noReceiver
+            ? (wantsReflection ? .inactive : .disabled) : nil
         let reflectionReadouts = displays.map { display -> (detail: String, previous: Bool) in
-            guard let use = display.reflection else { return (waiting, false) }
+            guard let completed = display.reflection else { return (waiting, false) }
+            let use = reflectionWithoutReceiver ?? completed
             return (reflectionUseDescription(use), use.isEnabled != wantsReflection)
         }
         let allReflectionPrevious = !reflectionReadouts.isEmpty && reflectionReadouts.allSatisfy(\.previous)

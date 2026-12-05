@@ -14,6 +14,7 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     var scalarMaterial: SIMD2<Float>? = nil
     /// Strength and project world-space sampling distance.
     var reflection: SIMD2<Float>? = nil
+    var hasAuthoredDefaultSceneReflection = false
     var usesScreenTangentReflection = false
     var reflectsFromPuppetGeometry = false
     var lightsFromPuppetAtlas = false
@@ -101,8 +102,8 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
         let usesScreenTangentReflection = pass?.shaderPath?.lowercased() == "genericimage2"
         // This slice owns only the declared default environment. Empty/null
         // instance slots inherit; they cannot erase an authored provider.
-        var reflection: SIMD2<Float>?
-        if defaultScreenReflectionsEnabled, builtinSurface, !usesPuppet || reflectsFromPuppetGeometry,
+        var authoredReflection: SIMD2<Float>?
+        if builtinSurface, !usesPuppet || reflectsFromPuppetGeometry,
            (materialInstance?.combos["REFLECTION"] ?? pass?.combos["REFLECTION"]) == 1,
            let pass,
            ![materialInstance?.textureSlots, pass.textureSlots].compactMap({ $0 })
@@ -114,8 +115,9 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
            let distance = SceneMaterialPropertyBindingCompiler.staticComponents(
             "reflectivitydistance", instance: materialInstance, pass: pass, count: 1, fallback: [4])?.first,
            strength > 0, distance >= 0, Float(strength).isFinite, Float(distance).isFinite {
-            reflection = SIMD2(Float(strength), Float(distance))
+            authoredReflection = SIMD2(Float(strength), Float(distance))
         }
+        let reflection = defaultScreenReflectionsEnabled ? authoredReflection : nil
         // Fixed built-in slot 1 is the normal input. Null instance slots inherit
         // the material; an explicit NORMALMAP=0 disables that optional input.
         func slot(_ slots: [String?]) -> String? {
@@ -141,7 +143,8 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
             lightingFamily: builtinSurface && isBuiltin
                 && pass?.shaderPath?.lowercased() == "genericimage4"
                 ? .lightingV1 : .legacyImage,
-            reflection: reflection, usesScreenTangentReflection: usesScreenTangentReflection && reflection != nil,
+            reflection: reflection, hasAuthoredDefaultSceneReflection: authoredReflection != nil,
+            usesScreenTangentReflection: usesScreenTangentReflection && reflection != nil,
             reflectsFromPuppetGeometry: reflectsFromPuppetGeometry && reflection != nil,
             normalSource: normalSource
         )

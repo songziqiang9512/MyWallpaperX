@@ -499,8 +499,14 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
         let effectSubjectsAreConserved = !effectKeys.isEmpty
             && Set(effectKeys).count == effectKeys.count
             && subjects.count == effectKeys.count && subjects.map(\.key) == effectKeys
-        let requiresSceneEnvironment = materials.values.contains {
-            $0.variants.hasSceneEnvironmentConsumer
+        var sceneEnvironmentDemand = SceneResolvedMaterialVariantCache.SceneEnvironmentDemand.absent
+        for material in materials.values {
+            switch material.variants.sceneEnvironmentDemand {
+            case .absent: continue
+            case .unresolved: sceneEnvironmentDemand = .unresolved
+            case .required: sceneEnvironmentDemand = .required
+            }
+            if sceneEnvironmentDemand == .required { break }
         }
         let emittedOutputGeometrySource: SceneResolvedMaterialFrameInputContract
             .EmittedOutputGeometrySource = switch admitted.sourceRoute {
@@ -569,7 +575,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
             dependencyOwnership: dependencyOwnership,
             sourceRoute: admitted.sourceRoute,
             sceneBackgroundRequirement: sceneBackgroundRequirement,
-            requiresSceneEnvironment: requiresSceneEnvironment,
+            sceneEnvironmentDemand: sceneEnvironmentDemand,
             frameInputContract: frameInputContract,
             graphFramebufferColorRepresentations: graphFramebufferColorRepresentations,
             isVisibleExecutionRoot: admitted.isVisibleExecutionRoot,
