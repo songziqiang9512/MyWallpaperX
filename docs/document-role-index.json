@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a34ea8603cdcc82639e1a84c31d2e0f5edb6a1b2fc66bfaf761cf3914f7f0c8b",
+        "sourceSHA256": "82806f7fa32d05b05a7d7d730385a09e71aa067dc6598edf7a57a83349c8c930",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
-        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
+        "scope": "定位 Scene 冷切交接的包内视频文件及其资源合同。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "da5b03233f96b25e93ed58395db52d31ffd2539e8883b0814917509edffb0433",
+        "sourceSHA256": "ad301d3ecbfaaaccfe1f9d42db182c70bf2c514308dd4049eca180be0f5fdb3d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
+        "scope": "同步内嵌 MP4 冷切交接的实际写入、额度与持续供帧。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {
@@ -945,10 +945,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "18aedcfd2684fb3d2a59e82b5432f38cb76176bab8c299c5b93ee776eef3c180",
+        "sourceSHA256": "d3edc8d73eb9377b0b7d6973c2025bea1b040231813f06d2c33bdd8b0f838d4c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
+        "scope": "登记复用已完成的包媒体文件与原 TEX 数据快照的资源边界。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {
@@ -1000,10 +1000,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "00785d699c23cc451ba5b5d3e3b7deb2723403540e4863686d25778c0ea7b8d1",
+        "sourceSHA256": "7ec7c847be64c4fb5e2a317434ef8361476fb4e043d82605bd22408a2be14614",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
+        "scope": "定位普通、材质和动态作者视频的已完成文件入口。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {

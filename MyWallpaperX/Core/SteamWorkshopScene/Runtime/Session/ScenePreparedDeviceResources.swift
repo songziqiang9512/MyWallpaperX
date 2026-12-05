@@ -444,7 +444,7 @@ final class ScenePreparedBaseImageResources {
                     guard !declaration.isWebM, let container,
                           container.imageWidth > 0, container.imageHeight > 0 else { continue }
                     let prepared = videoFiles[declaration.source] ?? Result {
-                        try SceneVideoOwnedFile.snapshot(payload: declaration.payload,
+                        try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: declaration.payload, source: declaration.source,
                             cacheDirectory: cacheDirectory, checkCancellation: cancellationCheck)
                     }
                     videoFiles[declaration.source] = prepared
@@ -925,12 +925,19 @@ final class ScenePreparedBaseImageResources {
             deferredLock.unlock()
 #if DEBUG
             if SceneDesktopWallpaperHost.usesDebugEvidenceWindow {
+                let statusName = if case let .failed(code) = status {
+                    "failed:\(code)"
+                } else if status == .notDeferred {
+                    "not-deferred"
+                } else {
+                    String(describing: status)
+                }
                 NSLog(
                     "MWX deferred base image: schema=deferred-base-image-v2 sceneGeneration=%llu requestGeneration=%llu layer=%d status=%@",
                     sceneGeneration,
                     generation,
                     layerID,
-                    Self.statusName(status)
+                    statusName
                 )
             }
 #endif
@@ -974,18 +981,6 @@ final class ScenePreparedBaseImageResources {
         case .decodeFailed: "decode-failed"
         case .resourceReadFailed: "resource-read-failed"
         case .textureAllocationFailed: "texture-allocation-failed"
-        }
-    }
-
-    private nonisolated static func statusName(
-        _ status: SceneDeferredBaseImageStatus
-    ) -> String {
-        switch status {
-        case .notDeferred: "not-deferred"
-        case .pending: "pending"
-        case .loading: "loading"
-        case .ready: "ready"
-        case let .failed(code): "failed:\(code)"
         }
     }
 

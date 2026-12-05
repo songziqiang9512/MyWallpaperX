@@ -134,6 +134,7 @@ final class SceneVideoTextureSource {
         cacheDirectory: URL,
         device: MTLDevice,
         capturesLifecycleObservations: Bool = false,
+        packageIdentity: SceneResourceView.PackageIdentity? = nil,
         onWebMPrepared: (@Sendable (SceneVideoOwnedFile.Writer) throws -> Void)? = nil
     ) {
         let file: SceneVideoOwnedFile
@@ -145,7 +146,8 @@ final class SceneVideoTextureSource {
                 writer = output
             } else {
                 file = try SceneVideoOwnedFile.snapshot(payload: mp4PayloadData,
-                    cacheDirectory: cacheDirectory)
+                    cacheDirectory: cacheDirectory, publishingPackageIdentity: packageIdentity,
+                    checkCancellation: { try Task.checkCancellation() })
                 writer = nil
             }
         } catch {

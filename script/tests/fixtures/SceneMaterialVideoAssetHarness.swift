@@ -33,11 +33,6 @@ enum SceneMaterialPropertyBindingCompiler {
         nonisolated func resolve(snapshot: SceneDynamicSnapshot) -> Float { fatalError("unrelated alpha route") }
     }
 }
-struct SceneBaseMaterialLightingProfile {
-    let surfaceEnabled = false
-    let reflectsFromPuppetGeometry = false
-    let normalAsset: SceneAssetTextureIdentity? = nil
-}
 struct SceneOffscreenTexturePool {}
 struct SceneMainPassEncoder {}
 struct SceneResolvedMaterialFrameTargetPlan {}
@@ -647,15 +642,15 @@ final class ScenePerformanceCounterHub {
         let budget = SceneVideoOwnedFile.DiskBudget.shared
         let sourceCopy = try SceneVideoOwnedFile.snapshot(from: handle, cacheDirectory: boundaryCache,
             fileExtension: "mp4", diskBudget: budget)
-        checks["sourceSnapshotCannotServeRemuxPurpose"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["sourceSnapshotCannotServeRemuxPurpose"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: identity, cacheDirectory: boundaryCache, diskBudget: budget) == nil
         let writer = try SceneVideoOwnedFile.makeWriter(cacheDirectory: boundaryCache,
             expectedBytes: UInt64(converted.count), diskBudget: budget)
         try writer.append(converted)
         let completed = try writer.finish()
-        try SceneVideoOwnedFile.publishCompletedWebM(writer, identity: identity,
+        try SceneVideoOwnedFile.publishCompletedAuthorVideo(writer, identity: identity,
             cacheDirectory: boundaryCache, diskBudget: budget)
-        checks["closedWriterPublishesExactFile"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["closedWriterPublishesExactFile"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: identity, cacheDirectory: boundaryCache, diskBudget: budget) === completed
         checks["remuxCannotReplaceSourceSnapshotPurpose"] = try SceneVideoOwnedFile.snapshot(from: handle,
             cacheDirectory: boundaryCache, fileExtension: "mp4", diskBudget: budget) === sourceCopy
@@ -665,24 +660,24 @@ final class ScenePerformanceCounterHub {
         ] {
             let selected = try candidate.existingLiteralHandle(relativePath: path)!
             guard case let .package(key) = try selected.currentIdentity() else { fatalError("not package") }
-            checks[name + "CannotBorrowOtherCompletedIdentity"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+            checks[name + "CannotBorrowOtherCompletedIdentity"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
                 identity: key, cacheDirectory: boundaryCache, diskBudget: budget) == nil
         }
         let otherCache = privateBase.appendingPathComponent("other")
         let other = try SceneVideoOwnedFile.makeWriter(cacheDirectory: otherCache, expectedBytes: 0, diskBudget: budget)
         _ = try other.finish()
         let otherBudget = SceneVideoOwnedFile.DiskBudget(maximumBytes: budget.maximumBytes)
-        checks["actualPrivateDomainPartitionsBorrow"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["actualPrivateDomainPartitionsBorrow"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: identity, cacheDirectory: otherCache, diskBudget: budget) == nil
-        checks["budgetInstancePartitionsBorrow"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["budgetInstancePartitionsBorrow"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: identity, cacheDirectory: boundaryCache, diskBudget: otherBudget) == nil
         let peer = try package.existingLiteralHandle(relativePath: "textures/peer.tex")!
         guard case let .package(peerIdentity) = try peer.currentIdentity() else { fatalError("not package") }
         let partial = try SceneVideoOwnedFile.makeWriter(cacheDirectory: boundaryCache, diskBudget: budget)
         try partial.append(Data(converted.prefix(64)))
-        try SceneVideoOwnedFile.publishCompletedWebM(partial, identity: peerIdentity,
+        try SceneVideoOwnedFile.publishCompletedAuthorVideo(partial, identity: peerIdentity,
             cacheDirectory: boundaryCache, diskBudget: budget)
-        checks["partialWriterNeverRegistersSuccess"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["partialWriterNeverRegistersSuccess"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: peerIdentity, cacheDirectory: boundaryCache, diskBudget: budget) == nil
         partial.abort()
         let rejected = try SceneVideoOwnedFile.makeWriter(cacheDirectory: boundaryCache,
@@ -690,14 +685,14 @@ final class ScenePerformanceCounterHub {
         try rejected.append(converted); _ = try rejected.finish()
         enum Cancel: Error { case now }
         do {
-            try SceneVideoOwnedFile.publishCompletedWebM(rejected, identity: peerIdentity,
+            try SceneVideoOwnedFile.publishCompletedAuthorVideo(rejected, identity: peerIdentity,
                 cacheDirectory: boundaryCache, diskBudget: budget, checkCancellation: { throw Cancel.now })
             checks["cancelledPublicationEscapes"] = false
         } catch Cancel.now { checks["cancelledPublicationEscapes"] = true }
-        checks["cancelledPublicationDoesNotRegister"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["cancelledPublicationDoesNotRegister"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: peerIdentity, cacheDirectory: boundaryCache, diskBudget: budget) == nil
         do {
-            _ = try SceneVideoOwnedFile.borrowCompletedWebM(identity: identity,
+            _ = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(identity: identity,
                 cacheDirectory: boundaryCache, diskBudget: budget, checkCancellation: { throw Cancel.now })
             checks["cancelledHitCannotBorrow"] = false
         } catch Cancel.now { checks["cancelledHitCannotBorrow"] = true }
@@ -720,7 +715,7 @@ final class ScenePerformanceCounterHub {
             checks["changedAuthorDeclarationEscapesAtRegistryEntry"] = false
         } catch SceneResourceView.ReadError.sourceChanged { checks["changedAuthorDeclarationEscapesAtRegistryEntry"] = true }
         checks["completedFileRemainsUsableAfterAuthorChange"] =
-            try SceneVideoOwnedFile.borrowCompletedWebM(identity: identity,
+            try SceneVideoOwnedFile.borrowCompletedAuthorVideo(identity: identity,
                 cacheDirectory: boundaryCache, diskBudget: budget) === completed
             && (player(source).currentItem?.asset as? AVURLAsset)?.url == completed.url
             && (player(layerSource).currentItem?.asset as? AVURLAsset)?.url == completed.url
@@ -738,7 +733,7 @@ final class ScenePerformanceCounterHub {
             && firstFrame(refreshedSource) != nil
         registry.stop(); refreshedRegistry.stop()
         try converted.write(to: completed.url, options: .atomic)
-        checks["replacedOutputCannotHitOldSuccess"] = try SceneVideoOwnedFile.borrowCompletedWebM(
+        checks["replacedOutputCannotHitOldSuccess"] = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
             identity: identity, cacheDirectory: boundaryCache, diskBudget: budget) == nil
         withExtendedLifetime((stoppedSources, writer, completed, rejected, other, sourceCopy)) {}
         try emit(["checks": checks, "pixels": pixels,
@@ -769,7 +764,7 @@ final class ScenePerformanceCounterHub {
         }
         let view = try mount(), input = SceneResourceView.FileInput.resource(view.resolvedResource(relativePath: "textures/first.tex")!)
         guard case let .resource(handle) = input else { fatalError("not selected package") }
-        let privateCache = root.deletingLastPathComponent().appendingPathComponent("input-io-private")
+        let privateCache = root.appendingPathComponent("input-io-private")
         var checks: [String: Bool] = [:], reads: [String: UInt64] = [:]
         weak var weakFile: SceneVideoOwnedFile?
         var borrowedAsset: AVAsset?, fileURL: URL!
@@ -783,7 +778,7 @@ final class ScenePerformanceCounterHub {
             let a = try aRegistry.source(from: input, layerID: 17, cacheDirectory: privateCache, device: device, loader: loader)!
             reads["cold"] = count()
             checks["coldPositiveControl"] = reads["cold"] == entryBytes && budget.residentBytes == 0 && budget.rejectionCount == 1
-            guard firstFrame(a) != nil else { fatalError("cold WebM did not finish and publish") }
+            guard firstFrame(a) != nil else { fatalError("cold video did not finish and publish") }
             weakFile = Mirror(reflecting: a).children.compactMap { $0.value as? SceneVideoOwnedFile }.first
             fileURL = (player(a).currentItem!.asset as! AVURLAsset).url
             loader.evictDecodedCaches(); _ = try watch(handle)
@@ -796,6 +791,11 @@ final class ScenePerformanceCounterHub {
             reads["completedHit"] = count()
             checks["completedHitExpectedIO"] = reads["completedHit"] == 0 && b !== a && player(b) !== player(a)
                 && (player(b).currentItem?.asset as? AVURLAsset)?.url == fileURL
+            if root.lastPathComponent == "registry-input-io-mp4" {
+                let declaration = try loader.videoSourceDeclaration(from: input)!
+                let dynamicFile = try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: declaration.payload, source: declaration.source, cacheDirectory: privateCache)
+                checks["dynamicPreparedMP4SharesFile"] = dynamicFile.url == fileURL
+            }
             let revisionURL = root.appendingPathComponent("different-revision.pkg")
             try FileManager.default.copyItem(at: root.appendingPathComponent("scene.pkg"), to: revisionURL)
             let changedView = try mount("different-revision.pkg")

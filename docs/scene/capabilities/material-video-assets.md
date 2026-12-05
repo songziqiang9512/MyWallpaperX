@@ -7,7 +7,7 @@
 
 视频 layer、material 资产、用户纹理视频和已支持动态实例沿原资源入口准备，Session 的 video registry/source 持有实际播放状态与 AV 生命周期。帧只消费 ready/last-ready texture publication；AVFoundation 可读格式与作者入口资格分别判断，不因文件扩展名宣称 codec 支持。
 
-基础模型图预检已完整识别普通 MP4 TEX 时，几何发布后的原普通请求只核对选定的源版本，随后结算不上传。静态 TEX、条件变体、体积、Puppet 和延迟图片各沿原准备。[基础图准备](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift) 的媒体路径和 Session registry 沿原写者将有效字节交给播放路径，失败保持局部回退。 [MP4 快照合同](../architecture/scene-resource-admission.md#mp4-tex-snapshot) · [读取与原作者验收](../../development/wallpaper-quality-work-card.md#scene-video-tex-redundant-load)
+基础模型图预检已完整识别普通 MP4 TEX 时，几何发布后的原普通请求核对选定的源版本，随后结算不上传。静态 TEX、条件变体、体积、Puppet 和延迟图片各沿原准备。[基础图准备](../../../MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift) 和 [Session registry](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoTextureSourceRegistry.swift) 各在原媒体入口取得[已完成文件](../architecture/scene-resource-admission.md#authored-video-file)。冷切交接的活动与候选各持实际 AV item、播放位置和供帧状态。找不到可借文件时按[原载荷合同](../architecture/scene-resource-admission.md#mp4-tex-snapshot)交给写者，失败保持局部回退。 [读取与原作者验收](../../development/wallpaper-quality-work-card.md#scene-video-tex-redundant-load)
 
 Sound 使用独立的 SoundPlaybackProgram/Registry、voice 和局部播放计划。声音播放不拥有视频 clock、Scene 频谱采集或最终视觉输出；随机等待、hidden、暂停与退休分别处理。
 

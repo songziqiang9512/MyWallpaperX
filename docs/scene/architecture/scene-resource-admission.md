@@ -49,6 +49,8 @@ GPU 入口以 Metal size/alignment 需求先预留，分配失败返还。租约
 
 <a id="mp4-tex-snapshot"></a> **普通 MP4 TEX 的有效载荷。** 受管资源已完整读取并核定 revision。格式 0 的无附加元数据单图、单 mip、非体积、非精灵图条目中，未压缩 MP4 的记录恰到条目末尾时，容器读取保留快照的 Data 区间。其它未压缩 mip 保留独立 Data。外部文件可能映射原文件，仍复制剪出的载荷。解码缓存为所持整条快照计费，媒体写者只写有效区间。缓存沿原准备结束退役，材质媒体声明可沿既有使用期继续持该区间。实测归[工作卡](../../development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial)。
 
+<a id="authored-video-file"></a> **已完成的包媒体文件。** 已选包条目的当前 revision、私有目录实物、原预算和输出用途决定[媒体文件 owner](../../../MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift)上的弱命中。作者原 MP4 与可重封装 WebM 都在写者完成并关闭后发布成可独立读取的 MP4。源快照保留独立用途。普通层可在解析载荷前租借；已准备的材质声明和动态供货沿原选源及准备边界借用同一文件。换版、跨目录或最后租约释放后重新物化。外部文件保留原请求范围。 [交叠期间的实测](../../development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap)
+
 格式明确的 2D RGBA8 mip 按宽高乘四的精确字节、原容器总额与设备上传资格接纳，覆盖超过通用单项上限的大图集。RGBA8 PNG 按像素与过滤行的实际解码容量接纳，zlib 从经校验的 IDAT 区间增量读取，省去输入副本和拼接缓冲。保留区间、CRC、完整流、精确解码长度和原通道语义。用大尺寸原包、移除图集依赖的同域变体及额度、错误长度和坏流反例验证，画面结论以原样本 GPU 捕获为准。
 
 隐藏不代表无消费。现有 named/potential 引用和 static-model 需求参与 base source 准备；capture、可见绘制和 graph-final publication 仍需自己的实际资格。不以 visibility 代替资源消费者，也不因预备 source 就宣布 graph 可执行。

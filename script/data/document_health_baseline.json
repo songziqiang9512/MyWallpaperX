@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43542
+      "bytes": 43645
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 333184
+      "bytes": 334912
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -133,8 +133,8 @@
       "bytes": 10579
     },
     "docs/scene/architecture/scene-resource-admission.md": {
-      "lines": 105,
-      "bytes": 16980
+      "lines": 107,
+      "bytes": 17719
     },
     "docs/scene/architecture/scene-runtime-daemon-contract.md": {
       "lines": 74,
@@ -154,7 +154,7 @@
     },
     "docs/scene/capabilities/material-video-assets.md": {
       "lines": 71,
-      "bytes": 8372
+      "bytes": 8645
     },
     "docs/scene/capabilities/model-runtime-evidence.md": {
       "lines": 600,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "67cc885db5c566191ae38c0569834a04db1cb010f041e24b12ce22a7b577f31f",
-      "after": "0605b5b55ecdef0ad37596c7e0df7609c911d88f3373581b79780a6d809e8898",
+      "before": "0605b5b55ecdef0ad37596c7e0df7609c911d88f3373581b79780a6d809e8898",
+      "after": "ef0ff75904ab2796ecc4b734ccf229dbf5f54dd2e7269f31d25a41ef3e8310d3",
       "owner": "wallpaper-quality",
-      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
+      "reason": "定位 Scene 冷切交接的包内视频文件及其资源合同。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
     },
     {
       "section": "bodies",
@@ -755,20 +755,20 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/scene-resource-admission.md",
-      "before": "8ab863dab41a3f75919418dabfca9b8c135a2729e9758a492be30e3955f5686e",
-      "after": "825c285b3175d1588c438e849255330128a337c784d8e282200e20ac9e8a6298",
+      "before": "825c285b3175d1588c438e849255330128a337c784d8e282200e20ac9e8a6298",
+      "after": "f130f574181b8017ecade96fb7202b0c21e1b063ffef1d4c54f8802e04fb47d6",
       "owner": "wallpaper-quality",
-      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
+      "reason": "登记复用已完成的包媒体文件与原 TEX 数据快照的资源边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
     },
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/material-video-assets.md",
-      "before": "2519fbf3e9e39d903d588bd3b9cfc0bd31aa81baa223d94b044c8ae886295d59",
-      "after": "a2965195198c733b642c32d7c5fd53580991f03542cf3e4cf910e466c98fef27",
+      "before": "a2965195198c733b642c32d7c5fd53580991f03542cf3e4cf910e466c98fef27",
+      "after": "b25dedb531908fe6655d7f4bebc8ca6ea36f6e31c4ecb3ea342150f051538f37",
       "owner": "wallpaper-quality",
-      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
+      "reason": "定位普通、材质和动态作者视频的已完成文件入口。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ac52ea97be231baa65523ecfe02bf43a45f6e35ecadd4141e84eead8dee27700",
-      "after": "af701b7940ce295836f604ce21c1f415ebc0611c85b96061b91e3dbc258c9a0c",
+      "before": "af701b7940ce295836f604ce21c1f415ebc0611c85b96061b91e3dbc258c9a0c",
+      "after": "f9ea23ba5d0c924dba677f54373d985827312f6671da693eb29530489acd7c7a",
       "owner": "wallpaper-quality",
-      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
+      "reason": "同步内嵌 MP4 冷切交接的实际写入、额度与持续供帧。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
     },
     {
       "section": "bodies",

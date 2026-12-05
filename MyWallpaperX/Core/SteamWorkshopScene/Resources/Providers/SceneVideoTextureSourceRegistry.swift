@@ -201,7 +201,7 @@ final class SceneVideoTextureSourceRegistry {
             let sourceKey = try url.currentIdentity(checkCancellation: { try Task.checkCancellation() })
             if case .package = sourceKey {
                 return try source(sourceKey: sourceKey, owner: .ordinary, layerID: layerID,
-                    permitsCompletedWebM: true, cacheDirectory: cacheDirectory, device: device,
+                    cacheDirectory: cacheDirectory, device: device,
                     makeDeclaration: { try loader.videoSourceDeclaration(from: url) },
                     onSourceCreationFailure: onSourceCreationFailure)
             }
@@ -210,7 +210,7 @@ final class SceneVideoTextureSourceRegistry {
         // Loader selected and read this request's snapshot. Only independently
         // supplied declarations need the separate entry's current-source check.
         return try source(sourceKey: declaration.source, owner: .ordinary, layerID: layerID,
-            permitsCompletedWebM: declaration.isWebM, cacheDirectory: cacheDirectory, device: device,
+            cacheDirectory: cacheDirectory, device: device,
             makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
     }
 
@@ -227,7 +227,7 @@ final class SceneVideoTextureSourceRegistry {
         guard try declaration.input.currentIdentity(checkCancellation: { try Task.checkCancellation() })
                 == declaration.source else { throw SceneResourceView.ReadError.sourceChanged }
         return try source(sourceKey: declaration.source, owner: owner, layerID: layerID,
-            permitsCompletedWebM: declaration.isWebM, cacheDirectory: cacheDirectory, device: device,
+            cacheDirectory: cacheDirectory, device: device,
             makeDeclaration: { declaration }, onSourceCreationFailure: onSourceCreationFailure)
     }
 
@@ -251,7 +251,6 @@ final class SceneVideoTextureSourceRegistry {
         sourceKey: SceneTextureLoader.SourceKey,
         owner: SceneVideoTexturePlaybackOwner,
         layerID: Int? = nil,
-        permitsCompletedWebM: Bool,
         cacheDirectory: URL,
         device: MTLDevice,
         makeDeclaration: () throws -> SceneTextureLoader.VideoSourceDeclaration?,
@@ -259,15 +258,17 @@ final class SceneVideoTextureSourceRegistry {
     ) throws -> SceneVideoTextureSource? {
         try source(sourceKey: sourceKey, owner: owner, layerID: layerID, device: device) {
             var completedFile: SceneVideoOwnedFile?
+            var packageIdentity: SceneResourceView.PackageIdentity?
             var onWebMPrepared: (@Sendable (SceneVideoOwnedFile.Writer) throws -> Void)? = nil
-            if permitsCompletedWebM, case let .package(packageIdentity) = sourceKey {
-                completedFile = try SceneVideoOwnedFile.borrowCompletedWebM(
-                    identity: packageIdentity, cacheDirectory: cacheDirectory,
+            if case let .package(identity) = sourceKey {
+                packageIdentity = identity
+                completedFile = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(
+                    identity: identity, cacheDirectory: cacheDirectory,
                     checkCancellation: { try Task.checkCancellation() }
                 )
                 onWebMPrepared = { writer in
-                    try SceneVideoOwnedFile.publishCompletedWebM(
-                        writer, identity: packageIdentity,
+                    try SceneVideoOwnedFile.publishCompletedAuthorVideo(
+                        writer, identity: identity,
                         cacheDirectory: cacheDirectory, checkCancellation: { try Task.checkCancellation() }
                     )
                 }
@@ -285,10 +286,14 @@ final class SceneVideoTextureSourceRegistry {
                     owner: owner, mp4PayloadData: declaration.payload, isWebM: declaration.isWebM,
                     cacheDirectory: cacheDirectory, device: device,
                     capturesLifecycleObservations: capturesLifecycleObservations,
+                    packageIdentity: packageIdentity,
                     onWebMPrepared: onWebMPrepared
                 )
             }
-            if source == nil { onSourceCreationFailure?() }
+            if source == nil {
+                try Task.checkCancellation()
+                onSourceCreationFailure?()
+            }
             return source
         }
     }
