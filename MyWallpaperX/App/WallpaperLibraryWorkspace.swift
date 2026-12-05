@@ -180,6 +180,15 @@ import Foundation
         try WallpaperLibraryQuery.resolve([reference], catalog: catalog.catalog, relationships: relationships)[0]
     }
 
+    func playbackSourceTitle(for source: WallpaperPlaybackSequence.Source) -> String? {
+        switch source {
+        case .page(.playlist(let id)): return relationships.playlists.first { $0.id == id }?.name
+        case .page(let page): return page.title()
+        case .global: return String(localized: "Library")
+        case .single: return nil
+        }
+    }
+
     func locatePlayingWallpaper() -> WallpaperReference? {
         guard let session = manager.libraryPlaybackSequence.committed,
               manager.playbackSwitch.committed?.ticket == session.ticket,

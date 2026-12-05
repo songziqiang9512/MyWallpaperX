@@ -35,7 +35,7 @@ final class PlaybackBarVolumeTrack: NSSlider {
 
     private func updateTrackColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            track.backgroundColor = NSColor.labelColor.withAlphaComponent(0.2).cgColor
+            track.backgroundColor = NSColor.labelColor.withAlphaComponent(0.25).cgColor
             fill.backgroundColor = NSColor.labelColor.cgColor
         }
     }
@@ -105,12 +105,14 @@ final class PlaybackBarVolumeTrack: NSSlider {
 
 /// The right-hand controls keep their slots while the glass overlays them.
 final class PlaybackBarVolumeDisclosure: NSView {
+    static let height: CGFloat = 34
     let track = PlaybackBarVolumeTrack()
+    weak var outerGlass: NSGlassEffectView?
     private(set) var isOpen = false
     var onDisclosureChange: (() -> Void)?
     private let coveredControls: NSStackView
     private let speaker: NSButton
-    private let capsule = NSView()
+    private let capsule = NSGlassEffectView()
     private var phase: CGFloat = 0
     private var motion: (from: CGFloat, began: CFTimeInterval, duration: CFTimeInterval)?
     private var displayClock: CADisplayLink?
@@ -123,12 +125,12 @@ final class PlaybackBarVolumeDisclosure: NSView {
         coveredControls.alignment = .centerY
         coveredControls.spacing = 11
         coveredControls.wantsLayer = true
-        // The shared glass is below both controls. This fill only lifts the adjustment area.
-        capsule.wantsLayer = true
-        capsule.clipsToBounds = true
-        capsule.layer?.borderWidth = 0.5
-        capsule.addSubview(track)
-        updateCapsuleColors()
+        let surface = NSView()
+        surface.clipsToBounds = true
+        surface.addSubview(track)
+        capsule.contentView = surface
+        capsule.style = .clear
+        updateMaterialTint()
         capsule.isHidden = true
         addSubview(coveredControls)
         addSubview(capsule)
@@ -141,13 +143,13 @@ final class PlaybackBarVolumeDisclosure: NSView {
             button.heightAnchor.constraint(equalToConstant: 30).isActive = true
         }
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 112), heightAnchor.constraint(equalToConstant: 36),
+            widthAnchor.constraint(equalToConstant: 112), heightAnchor.constraint(equalToConstant: Self.height),
             coveredControls.leadingAnchor.constraint(equalTo: leadingAnchor),
             coveredControls.centerYAnchor.constraint(equalTo: centerYAnchor),
             speaker.trailingAnchor.constraint(equalTo: trailingAnchor),
             speaker.centerYAnchor.constraint(equalTo: centerYAnchor),
-            track.trailingAnchor.constraint(equalTo: capsule.trailingAnchor, constant: -35),
-            track.centerYAnchor.constraint(equalTo: capsule.centerYAnchor),
+            track.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -35),
+            track.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
             track.widthAnchor.constraint(equalToConstant: 60)
         ])
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
@@ -159,13 +161,12 @@ final class PlaybackBarVolumeDisclosure: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateCapsuleColors()
+        updateMaterialTint()
     }
 
-    private func updateCapsuleColors() {
+    private func updateMaterialTint() {
         let light = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-        capsule.layer?.backgroundColor = NSColor.white.withAlphaComponent(light ? 0.27 : 0.19).cgColor
-        capsule.layer?.borderColor = NSColor.white.withAlphaComponent(light ? 0.68 : 0.40).cgColor
+        capsule.tintColor = light ? .black.withAlphaComponent(0.12) : .white.withAlphaComponent(0.12)
     }
 
     override func layout() {
@@ -174,11 +175,15 @@ final class PlaybackBarVolumeDisclosure: NSView {
     }
 
     override func mouseExited(with event: NSEvent) {
-        if !track.isTrackingPointer { dismissIfOutside(event.locationInWindow) }
+        updatePointer(at: event.locationInWindow)
+    }
+
+    func updatePointer(at point: NSPoint) {
+        if isOpen && !track.isTrackingPointer { dismissIfOutside(point) }
     }
 
     private func dismissIfOutside(_ point: NSPoint) {
-        if !bounds.contains(convert(point, from: nil)) { setOpen(false, animated: true) }
+        if !bounds.union(capsule.frame).contains(convert(point, from: nil)) { setOpen(false, animated: true) }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -207,7 +212,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
             return
         }
         capsule.isHidden = false
-        motion = (phase, CACurrentMediaTime(), max(0.055, (open ? 0.30 : 0.25) * Double(abs(end - phase))))
+        motion = (phase, CACurrentMediaTime(), max(0.055, 0.25 * Double(abs(end - phase))))
         if displayClock == nil {
             let clock = displayLink(target: self, selector: #selector(advanceMotion(_:)))
             displayClock = clock
@@ -239,12 +244,17 @@ final class PlaybackBarVolumeDisclosure: NSView {
 
     private func presentPhase() {
         let growth = playbackControlEase(phase, from: 0.20, to: 1)
-        let size = NSSize(width: 30 + (bounds.width - 30) * growth, height: 30 + (bounds.height - 30) * growth)
-        let rect = NSRect(x: bounds.maxX - size.width, y: bounds.midY - size.height / 2,
+        let trailing = outerGlass.map { glass in
+            let inset = max(0, (glass.bounds.height - bounds.height) / 2)
+            return convert(NSPoint(x: glass.bounds.maxX - inset, y: glass.bounds.midY), from: glass).x
+        } ?? bounds.maxX
+        let edge = bounds.maxX + (trailing - bounds.maxX) * growth
+        let size = NSSize(width: edge - (bounds.maxX - 30) * (1 - growth), height: 30 + (bounds.height - 30) * growth)
+        let rect = NSRect(x: edge - size.width, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         if capsule.frame != rect { capsule.frame = rect }
         let radius = size.height / 2
-        if capsule.layer?.cornerRadius != radius { capsule.layer?.cornerRadius = radius }
+        if capsule.cornerRadius != radius { capsule.cornerRadius = radius }
         capsule.alphaValue = playbackControlEase(phase, from: 0.16, to: 0.65)
         track.alphaValue = playbackControlEase(phase, from: 0.38, to: 0.93)
         // Individual buttons update their layer opacity for the enabled state.

@@ -17,6 +17,14 @@ from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
 
 ROOT = Path(__file__).resolve().parents[3]
+CATALOG = ROOT / 'MyWallpaperX/Resources/Localizable.xcstrings'
+
+
+def compile_menu_catalog(binary: Path):
+    resources = binary.parents[1] / 'Resources'
+    resources.mkdir()
+    subprocess.run(['xcrun', 'xcstringstool', 'compile', str(CATALOG), '--language', 'zh-Hans',
+                    '--output-directory', str(resources)], check=True, capture_output=True, timeout=20)
 
 
 def browser_menu_fixture():
@@ -38,7 +46,7 @@ class MainMenuCommandTests(unittest.TestCase):
         commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
         original_fixture = ROOT / 'script/tests/fixtures/MainMenuCommandsHarness.swift'
         sheet_fixture = ROOT / 'script/tests/fixtures/MainMenuSheetCommandsHarness.swift'
-        inputs = [*paths, delegate_path, commands_path, original_fixture, sheet_fixture,
+        inputs = [*paths, CATALOG, delegate_path, commands_path, original_fixture, sheet_fixture,
                   ROOT / 'script/tests/fixtures/MainMenuBrowserSelectionHarness.swift',
                   ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift',
                   Path(__file__), ROOT / 'script/tests/support/native_app_harness.py']
@@ -46,7 +54,7 @@ class MainMenuCommandTests(unittest.TestCase):
         delegate = delegate_path.read_text()
         methods = declaration(delegate, ' func validateMenuItem(')
         actions = ['createPlaylist', 'import', 'undo', 'redo', 'toggleMultiSelect', 'deleteSelected',
-                   'focusSearch', 'zoomIn', 'zoomOut', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
+                   'focusSearch', 'zoomIn', 'zoomOut', 'togglePlaybackQueue', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
                    'toggleFavorite', 'addToPlaylist', 'showInfo', 'preview', 'revealInFinder', 'navigateLibraryPage', 'closeWindow']
         methods += '\n' + '\n'.join(declaration(delegate, ' @objc func ' + name + 'MenuAction(') for name in actions)
         prelude = original_fixture.read_text().split('@main enum MainMenuCommandChecks')[0]
@@ -62,6 +70,7 @@ class MainMenuCommandTests(unittest.TestCase):
                 copies.append(str(copied))
             source = work / 'Checks.swift'; source.write_text(fixture)
             binary = prepare_native_app(work, 'MainMenuSheetChecks')
+            compile_menu_catalog(binary)
             with open('/private/tmp/mywallpaperx-checkpoint-build.flock', 'a') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
@@ -69,7 +78,7 @@ class MainMenuCommandTests(unittest.TestCase):
                     capture_output=True, text=True, timeout=120)
                 self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
                 try:
-                    ran = run_native_app(binary, timeout=35)
+                    ran = run_native_app(binary, ['-AppleLanguages', '(zh-Hans)'], timeout=35)
                 finally:
                     if output := os.environ.get('MWX_MAIN_MENU_PROOF_DIR'):
                         proof = Path(output); proof.mkdir(parents=True, exist_ok=True)
@@ -91,7 +100,7 @@ class MainMenuCommandTests(unittest.TestCase):
         delegate = (ROOT / 'MyWallpaperX/App/AppDelegate.swift').read_text()
         methods = declaration(delegate, ' func validateMenuItem(')
         actions = ['createPlaylist', 'import', 'undo', 'redo', 'toggleMultiSelect', 'deleteSelected',
-                   'focusSearch', 'zoomIn', 'zoomOut', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
+                   'focusSearch', 'zoomIn', 'zoomOut', 'togglePlaybackQueue', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
                    'toggleFavorite', 'addToPlaylist', 'showInfo', 'preview', 'revealInFinder', 'navigateLibraryPage', 'closeWindow']
         methods += '\n' + '\n'.join(declaration(delegate, ' @objc func ' + name + 'MenuAction(') for name in actions)
         fixture = (ROOT / 'script/tests/fixtures/MainMenuCommandsHarness.swift').read_text().replace('// ACTUAL_DELEGATE_MENU', methods)
@@ -111,12 +120,13 @@ class MainMenuCommandTests(unittest.TestCase):
                 else: shutil.copy2(path, copied)
                 copies.append(str(copied))
             source = work / 'Checks.swift'; source.write_text(fixture)
-            binary = work / 'checks'
+            binary = prepare_native_app(work, 'MainMenuCommandChecks')
+            compile_menu_catalog(binary)
             built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *copies, str(source), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            ran = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30)
+            ran = subprocess.run([str(binary), '-AppleLanguages', '(zh-Hans)'], capture_output=True, text=True, timeout=30)
             self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
             checks = json.loads(ran.stdout)
             self.assertGreaterEqual(len(checks), 20)

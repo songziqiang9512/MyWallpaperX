@@ -1,38 +1,42 @@
 import AppKit
 
 /// A view of the committed source and the existing Recently Used collection.
-@MainActor final class WallpaperPlaybackQueuePanel: NSView, NSTableViewDataSource, NSTableViewDelegate {
+@MainActor final class WallpaperPlaybackQueuePanel: NSView, NSTableViewDelegate {
     private static let preferredWidth: CGFloat = 270
     // Full playback controls and the dock's 18 pt margins fit in the remaining area.
     private static let minimumPlaybackArea: CGFloat = 416
-    private enum Section: Equatable { case history, upcoming }
-    private enum RowID: Equatable {
-        case heading(Section), history(WallpaperReference), current(WallpaperReference), upcoming(WallpaperReference), message
+    private static let rowHeight: CGFloat = 46
+    private enum RowID: Hashable {
+        case history(WallpaperReference), upcoming(WallpaperReference), message
     }
 
-    private enum Row {
-        case heading(Section, String?)
+    private enum Row: Equatable {
         case wallpaper(WallpaperContentItem, Placement)
         case message(String)
 
         var id: RowID {
             switch self {
-            case .heading(let section, _): return .heading(section)
             case .wallpaper(let item, .history): return .history(item.reference)
-            case .wallpaper(let item, .current): return .current(item.reference)
             case .wallpaper(_, .upcoming(let reference, _)): return .upcoming(reference)
             case .message: return .message
+            }
+        }
+
+        var height: CGFloat {
+            switch self {
+            case .wallpaper: return WallpaperPlaybackQueuePanel.rowHeight
+            case .message: return 33
             }
         }
     }
 
     private enum Placement: Equatable {
-        case history, current
+        case history
         case upcoming(WallpaperReference, preparing: Bool)
 
         var isSelectable: Bool {
             switch self {
-            case .current, .upcoming(_, preparing: true): false
+            case .upcoming(_, preparing: true): false
             case .history, .upcoming: true
             }
         }
@@ -58,13 +62,19 @@ import AppKit
     private let workspace: WallpaperLibraryWorkspace
     private let loadArtwork: WallpaperLibraryArtworkProvider.Loader
     private let backdrop = NSVisualEffectView()
-    private let lightTint = NSView()
-    private let scroll = NSScrollView()
+    private let glass = NSGlassEffectView()
+    let header = NSView()
+    private let sectionTitle = NSTextField(labelWithString: "")
+    private let sourceLabel = NSTextField(labelWithString: "")
+    private var sectionHeight: NSLayoutConstraint!
+    private var sectionTitleTop: NSLayoutConstraint!
+    private let scroll = WallpaperPlaybackQueueScrollView(pullDistance: 2 * WallpaperPlaybackQueuePanel.rowHeight)
     private let table = WallpaperPlaybackQueueTable()
-    private let close = StatusBarPanelSymbolButton(symbol: "xmark", help: String(localized: "Close"), size: 12)
-    private var rows: [Row] = []
+    private lazy var dataSource = NSTableViewDiffableDataSource<Int, RowID>(tableView: table) { [weak self] table, _, _, id in
+        self?.cell(for: id, in: table) ?? NSView()
+    }
+    private var rows: [RowID: Row] = [:]
     private var revision: Revision?
-    private var isPlaybackPaused = false
     private var upcomingExtent: CGFloat = 0
 
     init(manager: WallpaperManager, workspace: WallpaperLibraryWorkspace, artwork: @escaping WallpaperLibraryArtworkProvider.Loader) {
@@ -76,36 +86,61 @@ import AppKit
         isHidden = true
         setAccessibilityLabel(String(localized: "Playback Queue"))
 
-        backdrop.material = .sidebar
+        backdrop.material = .popover
         backdrop.blendingMode = .withinWindow
-        backdrop.state = .active
+        backdrop.state = .followsWindowActiveState
         backdrop.frame = bounds
         backdrop.autoresizingMask = [.width, .height]
-        lightTint.frame = backdrop.bounds
-        lightTint.autoresizingMask = [.width, .height]
-        lightTint.wantsLayer = true
-        lightTint.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.12).cgColor
-        backdrop.addSubview(lightTint)
         addSubview(backdrop)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(updateMaterial),
-            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
-        updateMaterial()
+
+        let surface = NSView()
+        surface.wantsLayer = true
+        glass.style = .clear
+        glass.cornerRadius = 0
+        glass.contentView = surface
+        glass.frame = bounds
+        glass.autoresizingMask = [.width, .height]
+        addSubview(glass)
+        updateSurfaceColor()
 
         let heading = NSTextField(labelWithString: String(localized: "Playback Queue"))
-        heading.font = .systemFont(ofSize: 14, weight: .semibold)
-        let header = NSStackView(views: [heading, NSView(), close])
-        header.alignment = .centerY
-        header.edgeInsets = NSEdgeInsets(top: 0, left: 16, bottom: 0, right: 8)
-        close.widthAnchor.constraint(equalToConstant: 32).isActive = true
-        close.heightAnchor.constraint(equalTo: close.widthAnchor).isActive = true
-        close.target = self
-        close.action = #selector(dismiss)
+        heading.font = .systemFont(ofSize: 16, weight: .bold)
+        heading.lineBreakMode = .byTruncatingTail
+        heading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let dismissTitle = String(localized: "Hide Playback Queue")
+        let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: nil) ?? NSImage(),
+                             target: self, action: #selector(dismiss))
+        close.bezelStyle = .glass
+        close.borderShape = .capsule
+        close.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
+        close.toolTip = dismissTitle
+        close.setAccessibilityLabel(dismissTitle)
+        for view in [heading, close] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(view)
+        }
+        sectionTitle.font = .systemFont(ofSize: 14, weight: .semibold)
+        sourceLabel.font = .systemFont(ofSize: 12)
+        sourceLabel.textColor = .secondaryLabelColor
+        sourceLabel.lineBreakMode = .byTruncatingTail
+        sourceLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let section = NSView()
+        sectionHeight = section.heightAnchor.constraint(equalToConstant: 34)
+        sectionTitleTop = sectionTitle.topAnchor.constraint(equalTo: section.topAnchor, constant: 8)
+        for label in [sectionTitle, sourceLabel] {
+            label.translatesAutoresizingMaskIntoConstraints = false
+            section.addSubview(label)
+            label.leadingAnchor.constraint(equalTo: section.leadingAnchor, constant: 16).isActive = true
+            label.trailingAnchor.constraint(lessThanOrEqualTo: section.trailingAnchor, constant: -12).isActive = true
+        }
+        scroll.onSectionChange = { [weak self] in self?.updateSectionHeading(showsHistory: $0) }
+        updateSectionHeading(showsHistory: false)
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("wallpaper"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
         table.columnAutoresizingStyle = .firstColumnOnlyAutoresizingStyle
-        table.dataSource = self
+        _ = dataSource
         table.delegate = self
         table.headerView = nil
         table.style = .inset
@@ -118,10 +153,11 @@ import AppKit
         scroll.automaticallyAdjustsContentInsets = false
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
+        scroll.verticalScrollElasticity = .allowed
         scroll.documentView = table
         let divider = NSBox()
         divider.boxType = .separator
-        let body = NSStackView(views: [header, divider, scroll])
+        let body = NSStackView(views: [section, divider, scroll])
         body.orientation = .vertical
         body.alignment = .width
         body.spacing = 0
@@ -129,10 +165,17 @@ import AppKit
         let edge = NSBox()
         edge.boxType = .separator
         edge.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(body)
-        addSubview(edge)
+        surface.addSubview(body)
+        surface.addSubview(edge)
         NSLayoutConstraint.activate([
-            header.heightAnchor.constraint(equalToConstant: 38),
+            close.widthAnchor.constraint(equalToConstant: 36), close.heightAnchor.constraint(equalTo: close.widthAnchor),
+            close.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -8),
+            close.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            heading.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            heading.trailingAnchor.constraint(lessThanOrEqualTo: close.leadingAnchor, constant: -8),
+            heading.centerYAnchor.constraint(equalTo: close.centerYAnchor),
+            sectionHeight, sectionTitleTop,
+            sourceLabel.topAnchor.constraint(equalTo: sectionTitle.bottomAnchor, constant: 2),
             body.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
             body.leadingAnchor.constraint(equalTo: leadingAnchor), body.trailingAnchor.constraint(equalTo: trailingAnchor),
             edge.leadingAnchor.constraint(equalTo: leadingAnchor), edge.topAnchor.constraint(equalTo: topAnchor),
@@ -144,13 +187,14 @@ import AppKit
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateMaterial()
+        updateSurfaceColor()
     }
 
-    @objc private func updateMaterial() {
-        let opaque = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-        backdrop.alphaValue = opaque ? 1 : 0.96
-        lightTint.isHidden = opaque || effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) != .aqua
+    private func updateSurfaceColor() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let light = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
+            glass.contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(light ? 0.50 : 0.36).cgColor
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -165,7 +209,10 @@ import AppKit
         if isOpen { updateBottomInset() }
     }
 
-    @objc private func dismiss() { onClose?(NSApp.currentEvent?.type == .keyDown) }
+    @objc private func dismiss() {
+        guard acceptsInput, WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return }
+        onClose?(NSApp.currentEvent?.type == .keyDown)
+    }
 
     func setOpen(_ open: Bool, animated: Bool) {
         guard superview != nil, open != isOpen || (!animated && slide != nil) else { return }
@@ -176,14 +223,19 @@ import AppKit
             isHidden = false
             layoutSubtreeIfNeeded()
             synchronize()
+            scroll.showUpcoming()
             window?.makeFirstResponder(table)
+        } else {
+            scroll.cancelPull()
         }
+        superview?.refreshLibraryGridHover()
         let target: CGFloat = open ? 1 : 0
         guard animated, window != nil, reveal != target, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             settleTransition()
             return
         }
-        slide = (reveal, CACurrentMediaTime(), max(0.06, 0.26 * Double(abs(target - reveal))))
+        let duration = max(0.06, 0.26 * Double(abs(target - reveal)))
+        slide = (reveal, CACurrentMediaTime(), duration)
         if slideClock == nil {
             let clock = displayLink(target: self, selector: #selector(advanceSlide(_:)))
             slideClock = clock
@@ -211,12 +263,17 @@ import AppKit
 
     private func placePanel() {
         guard let bounds = superview?.bounds else { return }
-        let width = min(Self.preferredWidth, max(0, bounds.width - Self.minimumPlaybackArea))
+        let width = panelWidth(in: bounds.width)
         let visible = width * reveal
         let next = NSRect(x: bounds.maxX - visible, y: bounds.minY, width: width, height: bounds.height)
         let edgeChanged = frame.minX != next.minX || frame.maxX != next.maxX
         if frame != next { frame = next }
+        if header.frame.width != width { header.setFrameSize(NSSize(width: width, height: header.frame.height)) }
         if edgeChanged { onOcclusionChange?(visible) }
+    }
+
+    private func panelWidth(in width: CGFloat) -> CGFloat {
+        min(Self.preferredWidth, max(0, width - Self.minimumPlaybackArea))
     }
 
     private func settleTransition() {
@@ -226,11 +283,13 @@ import AppKit
         reveal = isOpen ? 1 : 0
         placePanel()
         acceptsInput = isOpen
+        if !isOpen { isHidden = true }
+        superview?.refreshLibraryGridHover()
         guard !isOpen else { return }
-        isHidden = true
         revision = nil
+        scroll.resetViewport()
         rows.removeAll()
-        table.reloadData()
+        dataSource.apply(NSDiffableDataSourceSnapshot<Int, RowID>(), animatingDifferences: false)
     }
 
     func synchronize() {
@@ -243,126 +302,136 @@ import AppKit
         let nextRevision = Revision(ticket: session.ticket, pending: sequence.pending?.ticket,
                                     source: session.snapshot.revision, catalog: catalog.revision,
                                     relationships: relationships.revision, mode: mode)
-        let paused = PlaybackCommandMultiplexer.shared.isPlaybackPaused
-        let pauseChanged = isPlaybackPaused != paused
-        isPlaybackPaused = paused
-        guard revision != nextRevision else {
-            if pauseChanged, let index = rows.firstIndex(where: {
-                if case .wallpaper(_, .current) = $0 { return true }
-                return false
-            }),
-               let cell = table.view(atColumn: 0, row: index, makeIfNecessary: false) as? WallpaperPlaybackQueueCell {
-                cell.setStatus(currentStatus)
-            }
-            return
-        }
+        guard revision != nextRevision else { return }
         let goToUpcoming = revision?.ticket != session.ticket
         let scrollOrigin = scroll.contentView.bounds.origin
-        let previousSelection = goToUpcoming ? nil : rowID(at: table.selectedRow)
-        let visibleRow = table.row(at: NSPoint(x: 0, y: max(0, scrollOrigin.y)))
-        let anchor = goToUpcoming ? nil : rowID(at: visibleRow)
+        let restoringHistory = !goToUpcoming && scroll.showsHistory
+        let previousSelection = goToUpcoming ? nil : itemIdentifier(at: table.selectedRow)
+        let visibleRows = table.rows(in: table.visibleRect)
+        let visibleRow = visibleRows.length > 0 ? visibleRows.location : -1
+        let anchor = goToUpcoming ? nil : itemIdentifier(at: visibleRow)
         let anchorOffset = anchor == nil ? 0 : scrollOrigin.y - table.rect(ofRow: visibleRow).minY
         let resolver = try? WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships)
         let history = resolver.flatMap { index in
             try? WallpaperLibraryQuery.recentReferences(relationships, resolver: index).map(index.resolve)
         } ?? []
-        let sourceTitle: String?
-        switch session.snapshot.source {
-        case .page(.playlist(let id)):
-            sourceTitle = WallpaperLibraryPage.playlist(id).title(playlistName: relationships.playlists.first { $0.id == id }?.name)
-        case .page(let page): sourceTitle = page.title()
-        case .global: sourceTitle = String(localized: "Library")
-        case .single: sourceTitle = nil
-        }
-        let references = [session.reference] + sequence.upcomingReferences(mode: mode)
-        let playingAndNext = resolver.flatMap { try? references.map($0.resolve) } ?? []
-        let current = playingAndNext.first
-        let historyItems = history.reversed().filter { $0.reference != current?.reference }
-        table.deselectAll(nil)
-        rows = []
-        if !historyItems.isEmpty {
-            rows.append(.heading(.history, nil))
-            rows += historyItems.map { .wallpaper($0, .history) }
-        }
-        let upcoming = rows.count
-        rows.append(.heading(.upcoming, sourceTitle))
-        if let current { rows.append(.wallpaper(current, .current)) }
-        if playingAndNext.count <= 1 {
-            rows.append(.message(mode == .loop ? String(localized: "Current Wallpaper Repeats")
-                                               : String(localized: "No Upcoming Wallpapers")))
-        } else {
-            if mode == .random { rows.append(.message(String(localized: "Shuffle Candidates"))) }
-            rows += zip(references.dropFirst(), playingAndNext.dropFirst()).map { reference, item in
-                .wallpaper(item, .upcoming(reference, preparing: reference == sequence.pending?.proposal.entry.reference))
+        sourceLabel.stringValue = workspace.playbackSourceTitle(for: session.snapshot.source)
+            .map { String(localized: "From: \($0)") } ?? ""
+        let references = sequence.upcomingReferences(mode: mode)
+        let current = resolver.flatMap { try? $0.canonical(session.reference) } ?? session.reference
+        let historyRows: [Row] = history.reversed().filter { $0.reference != current }.map { .wallpaper($0, .history) }
+        let upcomingRows: [Row] = resolver.flatMap { resolver in
+            try? references.compactMap { reference in
+                let item = try resolver.resolve(reference)
+                guard item.reference != current else { return nil }
+                return .wallpaper(item, .upcoming(reference, preparing: reference == sequence.pending?.proposal.entry.reference))
             }
+        } ?? []
+        var nextRows = historyRows
+        if upcomingRows.isEmpty {
+            nextRows.append(.message(mode == .loop ? String(localized: "Current Wallpaper Repeats")
+                                                   : String(localized: "No Upcoming Wallpapers")))
+        } else {
+            if mode == .random { nextRows.append(.message(String(localized: "Shuffle Candidates"))) }
+            nextRows += upcomingRows
         }
         revision = nextRevision
-        table.reloadData()
-        if let previousSelection, let index = rows.firstIndex(where: { $0.id == previousSelection }),
-           tableView(table, shouldSelectRow: index) {
-            table.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        applyRows(nextRows, animatingAfter: anchor == nil ? nil : visibleRow)
+        let selection = previousSelection.flatMap { dataSource.row(forItemIdentifier: $0) }
+            .flatMap { tableView(table, shouldSelectRow: $0) ? $0 : nil }
+        if table.selectedRow != (selection ?? -1) {
+            if let selection {
+                table.selectRowIndexes(IndexSet(integer: selection), byExtendingSelection: false)
+            } else {
+                table.deselectAll(nil)
+            }
         }
         table.layoutSubtreeIfNeeded()
-        let upcomingOrigin = table.rect(ofRow: upcoming).minY
-        upcomingExtent = table.rect(ofRow: rows.count - 1).maxY - upcomingOrigin
+        let upcomingOrigin = historyRows.isEmpty ? 0 : table.rect(ofRow: historyRows.count).minY
+        upcomingExtent = table.rect(ofRow: table.numberOfRows - 1).maxY - upcomingOrigin
+        let headerHeight: CGFloat = sourceLabel.stringValue.isEmpty ? 34 : 48
+        if sectionHeight.constant != headerHeight {
+            sectionHeight.constant = headerHeight
+            layoutSubtreeIfNeeded()
+        }
         updateBottomInset()
-        let anchorOrigin = anchor.flatMap { id in rows.firstIndex { $0.id == id } }
+        let anchorOrigin = anchor.flatMap { dataSource.row(forItemIdentifier: $0) }
             .map { table.rect(ofRow: $0).minY + anchorOffset }
-        let clip = scroll.contentView
-        var viewport = clip.bounds
-        viewport.origin.y = goToUpcoming ? upcomingOrigin : anchorOrigin ?? scrollOrigin.y
-        clip.scroll(to: clip.constrainBoundsRect(viewport).origin)
-        scroll.reflectScrolledClipView(clip)
+        let fallbackOrigin = restoringHistory ? scrollOrigin.y : upcomingOrigin + max(0, scrollOrigin.y - scroll.upcomingOrigin)
+        scroll.position(upcomingOrigin: upcomingOrigin, restoring: goToUpcoming ? nil : anchorOrigin ?? fallbackOrigin,
+                        inHistory: restoringHistory)
+        updateSectionHeading(showsHistory: scroll.showsHistory)
     }
 
-    private func rowID(at index: Int) -> RowID? {
-        rows.indices.contains(index) ? rows[index].id : nil
+    private func applyRows(_ next: [Row], animatingAfter anchor: Int?) {
+        let nextIDs = next.map(\.id)
+        let previousIDs = dataSource.snapshot().itemIdentifiers
+        var changed = IndexSet()
+        for (index, row) in next.enumerated() {
+            guard let old = rows[row.id], old != row else { continue }
+            changed.insert(index)
+        }
+        rows = Dictionary(uniqueKeysWithValues: zip(nextIDs, next))
+        if nextIDs == previousIDs {
+            if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
+            return
+        }
+        // Only animate a small visible update whose prefix cannot move the reading position.
+        let animate = acceptsInput && window?.isVisible == true && table.bounds.width > 0
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && max(nextIDs.count, previousIDs.count) <= 32
+            && anchor.map { index in
+                nextIDs.prefix(index + 1).elementsEqual(previousIDs.prefix(index + 1))
+            } == true
+        var snapshot = NSDiffableDataSourceSnapshot<Int, RowID>()
+        snapshot.appendSections([0])
+        snapshot.appendItems(nextIDs, toSection: 0)
+        if animate && !changed.isEmpty { snapshot.reloadItems(changed.map { nextIDs[$0] }) }
+        dataSource.apply(snapshot, animatingDifferences: animate)
     }
 
-    private var currentStatus: String {
-        isPlaybackPaused ? String(localized: "Paused") : String(localized: "Now Playing")
+    private func itemIdentifier(at index: Int) -> RowID? {
+        index >= 0 ? dataSource.itemIdentifier(forRow: index) : nil
+    }
+
+    private func updateSectionHeading(showsHistory: Bool) {
+        let hasSource = !sourceLabel.stringValue.isEmpty
+        sectionTitle.stringValue = showsHistory ? String(localized: "Playback History") : String(localized: "Up Next")
+        sourceLabel.isHidden = showsHistory || !hasSource
+        sectionTitleTop.constant = hasSource ? (showsHistory ? 15 : 5) : 8
     }
 
     private func updateBottomInset() {
-        let bottom = max(82, scroll.bounds.height - upcomingExtent)
+        let bottom = max(12, scroll.bounds.height - upcomingExtent)
         if scroll.contentInsets.bottom != bottom { scroll.contentInsets.bottom = bottom }
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { rows.count }
-
     func tableView(_ tableView: NSTableView, heightOfRow index: Int) -> CGFloat {
-        switch rows[index] {
-        case .heading(_, let subtitle): return subtitle == nil ? 40 : 51
-        case .wallpaper: return 46
-        case .message: return 33
-        }
+        itemIdentifier(at: index).flatMap { rows[$0]?.height } ?? tableView.rowHeight
     }
 
     func tableView(_ tableView: NSTableView, shouldSelectRow index: Int) -> Bool {
-        if case .wallpaper(let item, let placement) = rows[index] {
+        if let id = itemIdentifier(at: index), case .wallpaper(let item, let placement)? = rows[id] {
             return placement.isSelectable && item.capabilities.contains(.play)
         }
         return false
     }
 
-    func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row index: Int) -> NSView? {
+    private func cell(for rowID: RowID, in tableView: NSTableView) -> NSView? {
+        guard let value = rows[rowID] else { return nil }
         let id = NSUserInterfaceItemIdentifier("queue-row")
         let row = tableView.makeView(withIdentifier: id, owner: nil) as? WallpaperPlaybackQueueCell
             ?? WallpaperPlaybackQueueCell(identifier: id)
-        switch rows[index] {
-        case .heading(let section, let subtitle):
-            row.showText(section == .history ? String(localized: "Playback History") : String(localized: "Up Next"),
-                         subtitle: subtitle, section: true)
+        switch value {
         case .message(let message):
-            row.showText(message, subtitle: nil, section: false)
+            row.showMessage(message)
         case .wallpaper(let item, let placement):
             let status: String?
             switch placement {
-            case .current: status = currentStatus
             case .upcoming(_, preparing: true): status = String(localized: "Switching Wallpaper")
             default: status = nil
             }
-            row.showWallpaper(item, current: placement == .current, status: status, load: loadArtwork)
+            row.showWallpaper(item, status: status, load: loadArtwork)
         }
         return row
     }
@@ -375,8 +444,8 @@ import AppKit
 
     private func play(at index: Int) {
         guard acceptsInput, WallpaperLibrarySheetPresentation.permitsInput(in: window),
-              rows.indices.contains(index),
-              case .wallpaper(let item, let placement) = rows[index], placement.isSelectable,
+              let id = itemIdentifier(at: index),
+              case .wallpaper(let item, let placement)? = rows[id], placement.isSelectable,
               item.capabilities.contains(.play),
               let session = manager.libraryPlaybackSequence.committed, session.ticket == revision?.ticket else { return }
         let reference: WallpaperReference
@@ -394,6 +463,148 @@ import AppKit
             workspace.play(reference, from: session.snapshot, cause: .manualNavigation)
         } else if placement == .history {
             workspace.requestSingle(item.reference)
+        }
+    }
+}
+
+/// One native document contains the history before the upcoming queue. The
+/// upcoming boundary acts like a scroll edge until the user pulls past it.
+@MainActor private final class WallpaperPlaybackQueueScrollView: NSScrollView {
+    private let pullDistance: CGFloat
+    var onSectionChange: ((Bool) -> Void)?
+    private(set) var upcomingOrigin: CGFloat = 0
+    private(set) var showsHistory = false
+    private var permitsHistoryPull = true
+    private var pullBeyondTop: CGFloat = 0
+    private var pendingReturn: DispatchWorkItem?
+    private var returnAnimation: UUID?
+
+    init(pullDistance: CGFloat) {
+        self.pullDistance = pullDistance
+        super.init(frame: .zero)
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(updateSection),
+            name: NSView.boundsDidChangeNotification, object: contentView)
+        NotificationCenter.default.addObserver(self, selector: #selector(scheduleReturn),
+            name: NSScrollView.didEndLiveScrollNotification, object: self)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    override func scrollWheel(with event: NSEvent) {
+        guard upcomingOrigin > 0 else { super.scrollWheel(with: event); return }
+        let direct = event.momentumPhase.isEmpty
+        let ending = !event.phase.intersection([.ended, .cancelled]).isEmpty
+        permitsHistoryPull = direct && !ending
+        defer { permitsHistoryPull = true }
+        if permitsHistoryPull {
+            cancelPull()
+            // A short history can hit its physical top before the pull threshold.
+            if !showsHistory, upcomingOrigin <= pullDistance {
+                let delta = event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 1 : verticalLineScroll)
+                pullBeyondTop = max(0, pullBeyondTop + delta - max(0, contentView.bounds.minY))
+            }
+        }
+        if !direct, !showsHistory, event.scrollingDeltaY > 0,
+           contentView.bounds.minY - event.scrollingDeltaY < upcomingOrigin {
+            if contentView.bounds.minY > upcomingOrigin { move(to: upcomingOrigin) }
+        } else {
+            super.scrollWheel(with: event)
+        }
+        updateSection()
+        if ending || direct && event.phase.isEmpty { scheduleReturn() }
+    }
+
+    func position(upcomingOrigin: CGFloat, restoring previousOrigin: CGFloat?, inHistory: Bool) {
+        cancelPull()
+        pullBeyondTop = 0
+        self.upcomingOrigin = upcomingOrigin
+        setShowsHistory(inHistory)
+        let acceptedPull = permitsHistoryPull
+        permitsHistoryPull = false
+        move(to: previousOrigin ?? upcomingOrigin)
+        updateSection()
+        permitsHistoryPull = acceptedPull
+        scheduleReturn()
+    }
+
+    func showUpcoming() {
+        cancelPull()
+        pullBeyondTop = 0
+        move(to: upcomingOrigin)
+        setShowsHistory(false)
+    }
+
+    func resetViewport() {
+        upcomingOrigin = 0
+        showUpcoming()
+    }
+
+    private func move(to y: CGFloat) {
+        let clip = contentView
+        var target = clip.bounds
+        target.origin.y = y
+        clip.scroll(to: clip.constrainBoundsRect(target).origin)
+        reflectScrolledClipView(clip)
+    }
+
+    @objc private func updateSection() {
+        let origin = contentView.bounds.minY
+        if upcomingOrigin == 0 || origin >= upcomingOrigin - 0.5 {
+            setShowsHistory(false)
+        } else if permitsHistoryPull, returnAnimation == nil,
+                  upcomingOrigin - origin > pullDistance || (origin <= 0.5 && upcomingOrigin + pullBeyondTop > pullDistance) {
+            setShowsHistory(true)
+        }
+    }
+
+    private func setShowsHistory(_ active: Bool) {
+        guard showsHistory != active else { return }
+        showsHistory = active
+        onSectionChange?(active)
+    }
+
+    @objc private func scheduleReturn() {
+        guard !showsHistory, upcomingOrigin > 0, contentView.bounds.minY < upcomingOrigin - 0.5 else { return }
+        pendingReturn?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.pendingReturn = nil
+            self?.returnToUpcoming()
+        }
+        pendingReturn = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
+    }
+
+    private func returnToUpcoming() {
+        pullBeyondTop = 0
+        guard !showsHistory, contentView.bounds.minY < upcomingOrigin - 0.5 else { return }
+        guard window != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            move(to: upcomingOrigin)
+            return
+        }
+        let id = UUID()
+        returnAnimation = id
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.21
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            contentView.animator().setBoundsOrigin(NSPoint(x: contentView.bounds.minX, y: upcomingOrigin))
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.returnAnimation == id else { return }
+                self.returnAnimation = nil
+                self.reflectScrolledClipView(self.contentView)
+            }
+        }
+    }
+
+    func cancelPull() {
+        pendingReturn?.cancel()
+        pendingReturn = nil
+        guard returnAnimation != nil else { return }
+        returnAnimation = nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0
+            contentView.animator().setBoundsOrigin(contentView.bounds.origin)
         }
     }
 }
@@ -445,7 +656,7 @@ private final class WallpaperPlaybackQueueTable: NSTableView {
         addSubview(row)
         addSubview(divider)
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
             row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             row.centerYAnchor.constraint(equalTo: centerYAnchor),
             divider.leadingAnchor.constraint(equalTo: labels.leadingAnchor),
@@ -463,20 +674,19 @@ private final class WallpaperPlaybackQueueTable: NSTableView {
         demand = nil
     }
 
-    func showText(_ title: String, subtitle: String?, section: Bool) {
+    func showMessage(_ title: String) {
         cancelArtwork()
         art.image = nil
         art.isHidden = true
         divider.isHidden = true
         name.stringValue = title
-        name.textColor = section ? .labelColor : .secondaryLabelColor
-        name.font = .systemFont(ofSize: section ? 15 : 12, weight: section ? .semibold : .regular)
-        detail.stringValue = subtitle ?? ""
-        detail.isHidden = subtitle == nil
-        toolTip = subtitle ?? title
+        name.textColor = .secondaryLabelColor
+        name.font = .systemFont(ofSize: 12)
+        detail.isHidden = true
+        toolTip = title
     }
 
-    func showWallpaper(_ item: WallpaperContentItem, current: Bool, status: String?,
+    func showWallpaper(_ item: WallpaperContentItem, status: String?,
                        load: WallpaperLibraryArtworkProvider.Loader) {
         cancelArtwork()
         art.isHidden = false
@@ -488,22 +698,10 @@ private final class WallpaperPlaybackQueueTable: NSTableView {
             self.art.image = image
         }
         name.stringValue = item.title
-        name.font = .systemFont(ofSize: 13, weight: current ? .semibold : .medium)
-        name.textColor = current ? .controlAccentColor : .labelColor
-        let kind: String
-        switch item.kind {
-        case .video: kind = String(localized: "Video Wallpaper")
-        case .image: kind = String(localized: "Static Wallpaper")
-        case .web: kind = String(localized: "Web Wallpaper")
-        case .scene: kind = String(localized: "Scene Wallpaper")
-        case .unknown: kind = String(localized: "Unknown Type")
-        }
-        setStatus(status ?? kind)
-        toolTip = item.title
-    }
-
-    func setStatus(_ value: String) {
-        detail.stringValue = value
+        name.font = .systemFont(ofSize: 13, weight: .medium)
+        name.textColor = .labelColor
+        detail.stringValue = status ?? item.kind.wallpaperTypeTitle
         detail.isHidden = false
+        toolTip = item.title
     }
 }

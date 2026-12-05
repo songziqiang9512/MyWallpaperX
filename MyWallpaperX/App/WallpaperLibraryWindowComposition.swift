@@ -146,7 +146,7 @@ import Combine
         return self.adapter.makeCell(collection: collection, indexPath: path, content: content, state: state)
     }
     private lazy var chrome = WallpaperLibraryPageChrome(content: detail)
-    private lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam, workspace: workspace, commands: commands)
+    private(set) lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam, workspace: workspace, commands: commands)
     private lazy var steamBrowserContent: AppKitSteamWorkshopBrowserView = {
         let view = AppKitSteamWorkshopBrowserView(selection: workspace.presentation.selectionBinding(for: .workshop))
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
@@ -190,7 +190,7 @@ import Combine
         directory.deleteSelectedPlaylist()
     }
 
-    func start(onQueueOcclusionChange: @escaping (CGFloat) -> Void = { _ in }) {
+    func start(onQueueOcclusionChange: @escaping (CGFloat, NSView) -> Void = { _, _ in }) {
         split.loadViewIfNeeded()
         playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
         playbackBar.install(in: chrome, onQueueOcclusionChange: onQueueOcclusionChange) { [weak self] in self?.inspector.closeInspector() }

@@ -56,6 +56,16 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
 
 nonisolated enum WallpaperMediaKind: String, Codable, Sendable {
     case image, video, web, scene, unknown
+
+    var wallpaperTypeTitle: String {
+        switch self {
+        case .image: String(localized: "Static Wallpaper")
+        case .video: String(localized: "Video Wallpaper")
+        case .web: String(localized: "Web Wallpaper")
+        case .scene: String(localized: "Scene Wallpaper")
+        case .unknown: String(localized: "Unknown Type")
+        }
+    }
 }
 
 /// A recovery hint only. The provider still owns current file availability,

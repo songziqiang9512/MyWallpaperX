@@ -425,12 +425,16 @@ final class WallpaperLibraryUnavailableItem: NSCollectionViewItem, WallpaperGrid
         selection.frame = NSRect(x: view.bounds.midX - 12, y: view.bounds.midY - 12, width: 24, height: 24)
     }
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        hovered = true; refreshAppearance()
+        mouseMoved(with: event)
     }
     override func mouseExited(with event: NSEvent) {
         guard !view.isGridHoverSuppressed else { return }
         hovered = false; refreshAppearance()
+    }
+    override func mouseMoved(with event: NSEvent) {
+        let inside = view.isGridPointerInside(at: event.locationInWindow)
+        guard hovered != inside else { return }
+        hovered = inside; refreshAppearance()
     }
     func refreshGridHover(isScrolling: Bool) {
         hoverTracking.update(in: card, owner: self, isScrolling: isScrolling)

@@ -438,8 +438,38 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         }
         let reopenedInterface = WallpaperInterfaceSettings(defaults: defaults).values
         precondition(!reopenedInterface.playbackBar.enabled && reopenedInterface.playbackBar.requiresWallpaper
-            && reopenedInterface.playbackBar.followsScrolling && reopenedInterface.statusIcon == .icon)
-        preferences.update { $0.playbackBar = .init() }
+            && reopenedInterface.playbackBar.followsScrolling && reopenedInterface.playbackBar.automaticallyCompacts
+            && reopenedInterface.statusIcon == .icon,
+            "a saved playback bar configuration without the compaction key keeps the previous settings")
+        preferences.update {
+            $0.playbackBar.enabled = true
+            $0.playbackBar.automaticallyCompacts = false
+        }
+        precondition(!WallpaperInterfaceSettings(defaults: defaults).values.playbackBar.automaticallyCompacts)
+        let form = SettingsFormView()
+        let interfaceBindings = AppKitInterfaceSettingsForm(settings: preferences)
+        interfaceBindings.install(in: form)
+        func toggles(in view: NSView) -> [SettingsToggle] {
+            if let control = view as? SettingsToggle { return [control] }
+            return view.subviews.flatMap { toggles(in: $0) }
+        }
+        let controls = Dictionary(uniqueKeysWithValues: toggles(in: form).map { ($0.title, $0) })
+        let master = controls["开启播放条"]!
+        let compact = controls["自动缩小播放条"]!
+        let subordinate = [compact, controls["仅在有活动壁纸时显示"]!, controls["滚动时自动隐藏"]!]
+        let expandedHeight = form.fittingSize.height
+        precondition(compact.state == .off && subordinate.allSatisfy { !$0.isHiddenOrHasHiddenAncestor })
+        master.state = .off
+        precondition(NSApp.sendAction(master.action!, to: master.target, from: master))
+        precondition(!master.isHiddenOrHasHiddenAncestor && subordinate.allSatisfy(\.isHiddenOrHasHiddenAncestor)
+            && form.fittingSize.height < expandedHeight, "disabling the playback bar removes its subordinate rows")
+        let disabled = WallpaperInterfaceSettings(defaults: defaults).values.playbackBar
+        precondition(!disabled.enabled && disabled.followsScrolling && !disabled.automaticallyCompacts)
+        master.state = .on
+        precondition(NSApp.sendAction(master.action!, to: master.target, from: master))
+        precondition(subordinate.allSatisfy { !$0.isHiddenOrHasHiddenAncestor } && compact.state == .off)
+        preferences.reset()
+        precondition(preferences.values.playbackBar == .init() && compact.state == .on && master.state == .on)
         let changes = preferences.publisher(for: \.statusPanelTitle).sink {
             panel.applyTitle($0 ?? WallpaperInterfaceSettings.defaultStatusPanelTitle)
         }

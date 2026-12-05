@@ -538,8 +538,7 @@ final class AppKitPixabayDownloadsItem: WallpaperCardCollectionViewItem, Wallpap
     }
 
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        guard Self.hoverTrackingActivated else { return }
+        guard Self.hoverTrackingActivated, view.isGridPointerInside(at: event.locationInWindow) else { return }
         isHovering = true
         applyHoverState(true)
     }
@@ -556,8 +555,7 @@ final class AppKitPixabayDownloadsItem: WallpaperCardCollectionViewItem, Wallpap
         if !Self.hoverTrackingActivated {
             Self.hoverTrackingActivated = true
         }
-        let point = imageContainer.convert(event.locationInWindow, from: nil)
-        let hoveringNow = imageContainer.bounds.contains(point)
+        let hoveringNow = view.isGridPointerInside(at: event.locationInWindow)
         guard hoveringNow != isHovering else { return }
         isHovering = hoveringNow
         applyHoverState(hoveringNow)

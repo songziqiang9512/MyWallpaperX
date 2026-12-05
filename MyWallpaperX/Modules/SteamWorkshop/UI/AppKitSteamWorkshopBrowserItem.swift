@@ -711,9 +711,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
     }
 
     private func syncHoverState(with event: NSEvent, animated: Bool) {
-        guard !view.isGridHoverSuppressed else { return }
-        let localPoint = view.convert(event.locationInWindow, from: nil)
-        let hoveringNow = view.bounds.contains(localPoint)
+        let hoveringNow = view.isGridPointerInside(at: event.locationInWindow)
         guard hoveringNow != isHovering else { return }
         isHovering = hoveringNow
         syncPreviewAnimationState()
@@ -721,7 +719,6 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
     }
 
     private func syncHoverStateFromWindow(animated: Bool) {
-        guard !view.isGridHoverSuppressed else { return }
         let hoveringNow = view.isGridPointerInside
         guard hoveringNow != isHovering else { return }
         isHovering = hoveringNow

@@ -61,6 +61,7 @@ INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     *[REPOSITORY_ROOT / "MyWallpaperX" / name for name in (
         "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",
         "Shared/UI/ListThumbnailTintSource.swift", "Shared/UI/WallpaperLibrarySheetPresentation.swift",
+        "Shared/UI/WallpaperGridScrollView.swift",
         "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift",
         "Shared/UI/ModuleFocusable.swift", "Shared/Components/WallpaperCardControlsView.swift",
         "Shared/Components/WallpaperCardSupportViews.swift")], REPOSITORY_ROOT / "script/tests/fixtures/NativeAppHarness.swift"]

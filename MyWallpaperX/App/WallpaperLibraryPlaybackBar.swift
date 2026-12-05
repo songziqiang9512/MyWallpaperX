@@ -10,14 +10,14 @@ import Combine
     private let workspace: WallpaperLibraryWorkspace
     private let commands: WallpaperLibraryCommands
     private var onQueueWillOpen: (() -> Void)?
-    private var onQueueOcclusionChange: ((CGFloat) -> Void)?
+    private var onQueueOcclusionChange: ((CGFloat, NSView) -> Void)?
     private weak var chrome: WallpaperLibraryPageChrome?
     private let glass = PlaybackBarGlassView()
     private lazy var dock = PlaybackBarDockView(glass: glass)
     private let compact = NSButton()
-    private let coverImage = NSButton()
-    private let title = NSTextField(labelWithString: "")
-    private let type = NSTextField(labelWithString: "")
+    private let coverImage = PlaybackBarCoverButton()
+    private let title = WallpaperCardMarqueeTextView()
+    private let subtitle = NSTextField(labelWithString: "")
     private let previous = PlaybackBarTransportButton(symbol: "backward.fill", help: String(localized: "Previous Wallpaper"), size: 18)
     private let playback = PlaybackBarTransportButton(symbol: "pause.fill", help: String(localized: "Pause Wallpaper"), size: 21)
     private let next = PlaybackBarTransportButton(symbol: "forward.fill", help: String(localized: "Next Wallpaper"), size: 18)
@@ -31,7 +31,6 @@ import Combine
     private var volumeMuted = false
     private lazy var volumeDisclosure = PlaybackBarVolumeDisclosure(leading: favorite, queue: queue, speaker: volume)
     private var volumeSlider: PlaybackBarVolumeTrack { volumeDisclosure.track }
-    private var focusDeparture: NSKeyValueObservation?
     private lazy var cover = CurrentWallpaperCoverRequest(manager: manager, maxPixelSize: 112,
         videoRequest: ThumbnailRequest(width: 92, height: 92, mode: .fill)) { [weak self] in
         if self?.expanded == true { self?.setCover($0) }
@@ -41,7 +40,7 @@ import Combine
     private var windowVisible = false
     private var showing = false
     private var expanded = false
-    private var hovering = false
+    private var keyboardFocusDeparture: NSKeyValueObservation?
     private var menuTracking = false
     private var refreshScheduled = false
     private var coverTicket: UUID?
@@ -60,7 +59,7 @@ import Combine
         super.init()
     }
 
-    func install(in chrome: WallpaperLibraryPageChrome, onQueueOcclusionChange: @escaping (CGFloat) -> Void,
+    func install(in chrome: WallpaperLibraryPageChrome, onQueueOcclusionChange: @escaping (CGFloat, NSView) -> Void,
                  onQueueWillOpen: @escaping () -> Void) {
         self.chrome = chrome
         self.onQueueWillOpen = onQueueWillOpen
@@ -77,19 +76,21 @@ import Combine
         compact.action = #selector(openFromKeyboard)
         content.addSubview(compact)
 
-        let labels = NSStackView(views: [title, type])
+        let labels = NSStackView(views: [title, subtitle])
         labels.orientation = .vertical
         labels.alignment = .leading
         labels.spacing = 2
         labels.setHuggingPriority(.defaultLow, for: .horizontal)
-        for label in [title, type] {
-            label.lineBreakMode = .byTruncatingTail
-            label.maximumNumberOfLines = 1
-            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        }
+        title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        title.usesPlaybackLayout = true
         title.font = .systemFont(ofSize: 14, weight: .semibold)
-        type.font = .systemFont(ofSize: 11)
-        type.textColor = .secondaryLabelColor
+        title.setAccessibilityElement(true)
+        title.setAccessibilityRole(.staticText)
+        subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        subtitle.lineBreakMode = .byTruncatingTail
+        subtitle.maximumNumberOfLines = 1
+        subtitle.font = .systemFont(ofSize: 11)
+        subtitle.textColor = .secondaryLabelColor
         coverImage.isBordered = false
         coverImage.focusRingType = .none
         coverImage.imagePosition = .imageOnly
@@ -108,6 +109,13 @@ import Combine
         volumeSlider.action = #selector(changeVolume)
         volumeSlider.setAccessibilityLabel(String(localized: "Volume"))
         volumeDisclosure.onDisclosureChange = { [weak self] in self?.updateVolumeHelp() }
+        volumeDisclosure.outerGlass = glass
+        volumeSlider.onPointerRelease = { [weak self] point in
+            guard let self else { return }
+            self.volumeDisclosure.updatePointer(at: point)
+            self.glass.updatePointer(at: point)
+            self.scheduleRefresh()
+        }
         let actions = NSStackView(views: [more, volumeDisclosure])
         transport.spacing = 4
         actions.spacing = 4
@@ -140,9 +148,25 @@ import Combine
         glass.installContents(compact: compact, expanded: row)
         glass.onHover = { [weak self] over in
             guard let self else { return }
-            self.hovering = over
-            if !over, !self.volumeSlider.isTrackingPointer { self.volumeDisclosure.setOpen(false, animated: true) }
-            self.updateExpansion()
+            self.keyboardFocusDeparture = nil
+            if !over, !self.volumeSlider.isTrackingPointer {
+                self.volumeDisclosure.setOpen(false, animated: true)
+            }
+            if self.options.automaticallyCompacts, self.queuePanel?.isOpen != true {
+                self.refresh(animated: true)
+            }
+        }
+        glass.onPointerMove = { [weak self] point in self?.volumeDisclosure.updatePointer(at: point) }
+        glass.onKeyWindowChange = { [weak self] focused in
+            guard let self else { return }
+            self.title.setActive(focused && self.showing && self.expanded)
+            if !focused {
+                let hadKeyboardFocus = self.keyboardFocusDeparture != nil
+                self.keyboardFocusDeparture = nil
+                self.coverImage.clearHover()
+                self.volumeDisclosure.setOpen(false, animated: true)
+                if hadKeyboardFocus { self.refresh(animated: true) }
+            }
         }
         glass.onEscape = { [weak self] in self?.collapseFromKeyboard() }
         glass.onCollapse = { [weak self] in
@@ -167,7 +191,7 @@ import Combine
             row.centerXAnchor.constraint(equalTo: content.centerXAnchor, constant: 4),
             row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
             coverImage.widthAnchor.constraint(equalToConstant: 34), coverImage.heightAnchor.constraint(equalTo: coverImage.widthAnchor),
-            title.widthAnchor.constraint(lessThanOrEqualTo: labels.widthAnchor), type.widthAnchor.constraint(lessThanOrEqualTo: labels.widthAnchor)
+            title.widthAnchor.constraint(equalTo: labels.widthAnchor), subtitle.widthAnchor.constraint(lessThanOrEqualTo: labels.widthAnchor)
         ])
 
         WallpaperInterfaceSettings.shared.publisher(for: \.playbackBar).sink { [weak self] in self?.applyOptions($0) }
@@ -228,21 +252,22 @@ import Combine
     }
 
     private func userScrolled(in source: WallpaperGridScrollView, by distance: CGFloat, at time: TimeInterval) {
-        guard windowVisible else { return }
+        guard windowVisible, NSApp.isActive, glass.window?.isKeyWindow == true,
+              WallpaperLibrarySheetPresentation.permitsInput(in: glass.window),
+              queuePanel?.isOpen != true, !menuTracking, !volumeSlider.isTrackingPointer else { return }
         guard distance != 0 else { clearScrollGesture(); return }
-        if let focus = glass.window?.firstResponder as? NSView, focus.isDescendant(of: glass) { return }
+        let wasHidden = scrollHidden
         if lastScrollView !== source || time - lastScrollTime > 0.18 || scrollDistance.sign != distance.sign {
             scrollDistance = 0
         }
         lastScrollView = source
         lastScrollTime = time
         scrollDistance += distance
-        guard abs(scrollDistance) >= 22 else { return }
-        scrollDistance = 0
-        let hidden = distance > 0
-        guard hidden != scrollHidden else { return }
-        scrollHidden = hidden
-        refresh(animated: true)
+        if abs(scrollDistance) >= 22 {
+            scrollDistance = 0
+            scrollHidden = distance > 0
+        }
+        if scrollHidden != wasHidden { refresh(animated: true) }
     }
 
     private func scheduleRefresh() {
@@ -259,13 +284,14 @@ import Combine
         showing && glass.presented && WallpaperLibrarySheetPresentation.permitsInput(in: glass.window)
     }
 
-    private func refresh(animated: Bool) {
+    private func refresh(animated: Bool, keyboardActivation: Bool = false) {
         guard windowVisible, options.enabled, !scrollHidden else { setShowing(false, animated: animated); return }
+        let ticket = manager.playbackSwitch.committed?.ticket
         let state = StatusBarPanelPresentation.capture(manager: manager, service: steam)
         let active = state.content != .none
         guard active || !options.requiresWallpaper else { setShowing(false, animated: animated); return }
-        let ticket = manager.playbackSwitch.committed?.ticket
-        reference = manager.libraryPlaybackSequence.committed.flatMap { $0.ticket == ticket ? $0.reference : nil }
+        let session = manager.libraryPlaybackSequence.committed.flatMap { $0.ticket == ticket ? $0 : nil }
+        reference = session?.reference
         if reference == nil { closeQueue(animated: animated) }
         var name = state.content.title
         if case let .video(video) = state.content {
@@ -275,12 +301,16 @@ import Combine
                   let record = OnlineImageLibrary.shared.record(for: reference) {
             name = record.title
         }
-        title.stringValue = name
+        title.text = name
         title.toolTip = name
-        type.stringValue = state.content.kind
+        title.setAccessibilityLabel(name)
         updateCompact(name: name, state: state)
         glass.sizeContents(compact: compactWidth, expanded: expandedWidth)
+        let interacting = glass.isPointerInside || menuTracking || volumeSlider.isTrackingPointer
+            || queuePanel?.isOpen == true || keyboardActivation || keyboardFocusDeparture != nil
+        setExpanded(!active || !options.automaticallyCompacts || interacting, animated: animated && showing)
         setShowing(true, animated: animated)
+        if queuePanel?.isOpen == true { queuePanel?.synchronize() }
         guard expanded else {
             if let coverTicket, coverTicket != ticket?.id { setCover(nil) }
             return
@@ -298,6 +328,10 @@ import Combine
         mode.isEnabled = state.playbackMode != nil
         setSymbol(state.modeSymbol, label: state.modeHelp, on: mode)
         let item = reference.flatMap { try? workspace.content(for: $0) }
+        let kind = (state.content.mediaKind ?? item?.kind)?.wallpaperTypeTitle ?? state.content.kind
+        let sourceName = session.flatMap { workspace.playbackSourceTitle(for: $0.snapshot.source) }
+        subtitle.stringValue = sourceName.map { [kind, $0].filter { !$0.isEmpty }.joined(separator: " · ") } ?? kind
+        subtitle.toolTip = subtitle.stringValue
         favoriteState = item.map { commands.favoriteActionState(for: [$0]) } ?? .unavailable
         favorite.isEnabled = favoriteState.canExecute
         favorite.state = favoriteState.isRemoving ? .on : .off
@@ -306,7 +340,6 @@ import Combine
         favorite.needsDisplay = true
         more.isEnabled = item != nil
         queue.isEnabled = reference != nil
-        if queuePanel?.isOpen == true { queuePanel?.synchronize() }
         coverImage.isEnabled = reference != nil
         volume.isEnabled = state.content.isDynamic
         if volume.isEnabled { applyVolume(state.displayedVolume, muted: state.isMuted) }
@@ -342,29 +375,17 @@ import Combine
             : playing ? String(localized: "Playing") : String(localized: "Paused"))
     }
 
-    private func updateExpansion() {
-        let focused = (glass.window?.firstResponder as? NSView).map { $0.isDescendant(of: row) } == true
-        let pointerOrPanel = hovering || menuTracking || queuePanel?.isOpen == true
-        if showing, focused, !pointerOrPanel, focusDeparture == nil, let window = glass.window {
-            focusDeparture = window.observe(\.firstResponder, options: [.new]) { [weak self] _, _ in
-                MainActor.assumeIsolated { self?.updateExpansion() }
-            }
-        } else if !focused || pointerOrPanel || !showing {
-            focusDeparture = nil
-        }
-        setExpanded(showing && (pointerOrPanel || focused), animated: true)
-    }
-
     private func setExpanded(_ value: Bool, animated: Bool) {
-        let changed = expanded != value
-        guard changed || !animated else { return }
+        guard expanded != value else { return }
         expanded = value
-        if value {
-            if changed { refresh(animated: false) }
-        } else if changed {
-            focusDeparture = nil
+        if !value {
             cover.releasePreview()
+            coverImage.clearHover()
+            if let focus = glass.window?.firstResponder as? NSView, focus.isDescendant(of: row) {
+                glass.window?.makeFirstResponder(nil)
+            }
         }
+        title.setActive(value && showing && glass.window?.isKeyWindow == true)
         glass.setExpanded(value, animated: animated)
     }
 
@@ -373,11 +394,12 @@ import Combine
         showing = visible
         if visible { chrome?.setNoticeBottomClearance(PlaybackBarGlassView.expandedHeight + 10) }
         else {
-            hovering = false
+            keyboardFocusDeparture = nil
+            coverImage.clearHover()
             closeQueue(animated: animated && windowVisible)
         }
+        title.setActive(visible && expanded && glass.window?.isKeyWindow == true)
         glass.setPresented(visible, animated: animated && windowVisible)
-        if visible { updateExpansion() }
     }
 
     private func setSymbol(_ symbol: String, label: String, on button: NSButton) {
@@ -416,10 +438,26 @@ import Combine
 
     @objc private func openFromKeyboard() {
         guard permitsInput else { return }
-        setExpanded(true, animated: false)
-        let first = [playback, previous, mode, favorite, more, queue, volume].first(where: \.isEnabled) as NSView?
-        glass.window?.makeFirstResponder(first ?? glass)
-        updateExpansion()
+        refresh(animated: false, keyboardActivation: true)
+        let first: NSView? = [playback, previous, mode, favorite, more, queue, volume]
+            .first { $0.isEnabled && $0.acceptsFirstResponder }
+        focusPlaybackControl(first ?? glass)
+    }
+
+    private func focusPlaybackControl(_ control: NSView) {
+        guard let window = glass.window else { return }
+        window.makeFirstResponder(control)
+        if !glass.isPointerInside, let focus = window.firstResponder as? NSView,
+           focus === glass || focus.isDescendant(of: row) {
+            keyboardFocusDeparture = window.observe(\.firstResponder, options: [.new]) { [weak self] window, _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if let focus = window.firstResponder as? NSView, focus === self.glass || focus.isDescendant(of: self.row) { return }
+                    self.keyboardFocusDeparture = nil
+                    self.refresh(animated: true)
+                }
+            }
+        }
     }
 
     private func collapseFromKeyboard() {
@@ -431,9 +469,9 @@ import Combine
             closeQueue(animated: true, restoringFocus: true)
             return
         }
-        hovering = false
-        setExpanded(false, animated: false)
-        glass.window?.makeFirstResponder(compact)
+        keyboardFocusDeparture = nil
+        glass.window?.makeFirstResponder(nil)
+        refresh(animated: true)
     }
 
     @objc private func goPrevious() {
@@ -464,21 +502,25 @@ import Combine
         menu.requireAppActionPermission { [weak self] in
             self?.permitsInput == true && self?.manager.playbackSwitch.committed?.ticket == ticket
         }
-        let cell = NSPopUpButtonCell(textCell: "", pullsDown: true)
-        cell.preferredEdge = .maxY
-        cell.usesItemFromMenu = false
-        cell.menu = menu
-        cell.autoenablesItems = false
         let button = more.convert(more.bounds, to: glass)
-        let anchor = NSRect(x: button.minX, y: glass.bounds.maxY, width: button.width, height: 4)
+        let size = menu.size
+        let x = glass.userInterfaceLayoutDirection == .rightToLeft ? button.midX + size.width / 2 : button.midX - size.width / 2
+        let y = glass.isFlipped ? glass.bounds.minY - size.height - 5 : glass.bounds.maxY + size.height + 5
         menuTracking = true
-        cell.performClick(withFrame: anchor, in: glass)
+        menu.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: glass)
         menuTracking = false
-        updateExpansion()
+        if let window = glass.window { glass.updatePointer(at: window.mouseLocationOutsideOfEventStream) }
+        refresh(animated: true)
     }
 
-    @objc private func toggleQueue() {
-        guard permitsInput, !volumeDisclosure.isOpen, queue.isEnabled, let host = chrome?.view else { return }
+    var canToggleQueue: Bool { permitsInput && reference != nil }
+    var queueActionTitle: String {
+        queuePanel?.isOpen == true ? String(localized: "Hide Playback Queue") : String(localized: "Playback Queue")
+    }
+
+    @objc func toggleQueue() {
+        guard canToggleQueue, let host = chrome?.view else { return }
+        volumeDisclosure.setOpen(false, animated: false)
         if queuePanel?.isOpen == true {
             closeQueue(animated: true, restoringFocus: NSApp.currentEvent?.type == .keyDown)
             return
@@ -488,30 +530,33 @@ import Combine
             let panel = WallpaperPlaybackQueuePanel(manager: manager, workspace: workspace,
                 artwork: WallpaperLibraryArtworkProvider.liveLoader(manager: manager, images: SILService.shared, steam: steam, pixabay: PixabayService.shared))
             panel.onClose = { [weak self] restoreFocus in self?.closeQueue(animated: true, restoringFocus: restoreFocus) }
-            panel.onOcclusionChange = { [weak self] width in
+            panel.onOcclusionChange = { [weak self, weak panel] width in
                 self?.glass.setTrailingOcclusion(width)
                 self?.chrome?.setQueueTrailingOcclusion(width)
-                self?.onQueueOcclusionChange?(width)
+                if let panel { self?.onQueueOcclusionChange?(width, panel.header) }
             }
             panel.autoresizingMask = [.minXMargin, .height]
             host.addSubview(panel, positioned: .below, relativeTo: dock)
             queuePanel = panel
         }
+        clearScrollGesture()
         queuePanel?.setOpen(true, animated: true)
         updateQueueButton(open: true)
-        updateExpansion()
+        refresh(animated: true)
     }
 
     @discardableResult
     func closeQueue(animated: Bool, restoringFocus: Bool = false) -> Bool {
         guard let queuePanel, queuePanel.isOpen || (!animated && !queuePanel.isHidden) else { return false }
         let window = queuePanel.window
-        if let focus = window?.firstResponder as? NSView, focus === queue || focus.isDescendant(of: queuePanel) {
-            window?.makeFirstResponder(showing && restoringFocus ? queue : nil)
+        if let focus = window?.firstResponder as? NSView,
+           focus === queue || focus.isDescendant(of: queuePanel) || focus.isDescendant(of: queuePanel.header) {
+            if showing, restoringFocus { focusPlaybackControl(expanded ? queue : compact) }
+            else { window?.makeFirstResponder(nil) }
         }
         queuePanel.setOpen(false, animated: animated)
         updateQueueButton(open: false)
-        updateExpansion()
+        scheduleRefresh()
         return true
     }
 
@@ -539,6 +584,41 @@ import Combine
         if permitsInput, volumeDisclosure.isOpen { manager.setPlaybackVolumeFromControl(volumeSlider.doubleValue.rounded()) }
     }
 
+}
+
+private final class PlaybackBarCoverButton: NSButton {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        addTrackingArea(NSTrackingArea(rect: .zero,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    override func mouseEntered(with event: NSEvent) {
+        if libraryHoverHit(at: event.locationInWindow) === self { showHover(true) }
+    }
+
+    override func mouseExited(with event: NSEvent) { showHover(false) }
+
+    func clearHover() { showHover(false) }
+
+    private func showHover(_ enabled: Bool) {
+        guard let layer else { return }
+        let scale = enabled && isEnabled && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 1.10 : 1.0
+        guard layer.transform.m11 != scale else { return }
+        let previous = layer.presentation()?.transform.m11 ?? layer.transform.m11
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.transform = CATransform3DMakeScale(scale, scale, 1)
+        CATransaction.commit()
+        let animation = CABasicAnimation(keyPath: "transform.scale")
+        animation.fromValue = previous
+        animation.toValue = scale
+        animation.duration = 0.18
+        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        layer.add(animation, forKey: "coverHover")
+    }
 }
 
 private final class PlaybackBarTransportButton: StatusBarPanelSymbolButton {
@@ -601,6 +681,7 @@ private final class PlaybackBarDockView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        if !glass.presented, let hit = glass.hitTest(convert(point, from: superview)) { return hit }
         let hit = super.hitTest(point)
         return hit === self ? nil : hit
     }
@@ -611,6 +692,8 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
     private static let compactHeight: CGFloat = 29
     var onHidden: (() -> Void)?
     var onHover: ((Bool) -> Void)?
+    var onPointerMove: ((NSPoint) -> Void)?
+    var onKeyWindowChange: ((Bool) -> Void)?
     var onEscape: (() -> Void)?
     var onCollapse: (() -> Void)?
     private var compactContent: NSView!
@@ -624,7 +707,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
     private var phase: CGFloat = 0
     private var motion: (phase: CGFloat, began: CFTimeInterval, duration: CFTimeInterval)?
     private var motionClock: CADisplayLink?
-    private var pointerInside = false
+    private(set) var isPointerInside = false
     private(set) var presented = false
     private var transition = 0
 
@@ -632,7 +715,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
         super.init(frame: frame)
         style = .clear
         addTrackingArea(NSTrackingArea(rect: .zero,
-            options: [.mouseEnteredAndExited, .mouseMoved, .inVisibleRect, .activeInActiveApp], owner: self, userInfo: nil))
+            options: [.mouseEnteredAndExited, .mouseMoved, .inVisibleRect, .activeInKeyWindow], owner: self, userInfo: nil))
     }
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
@@ -641,15 +724,22 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
     override func mouseExited(with event: NSEvent) { updatePointer(at: event.locationInWindow) }
     override func cancelOperation(_ sender: Any?) { onEscape?() }
 
-    private func updatePointer(at windowPoint: NSPoint) {
-        let inside = presented && bounds.contains(convert(windowPoint, from: nil))
-        guard pointerInside != inside else { return }
-        pointerInside = inside
+    func updatePointer(at windowPoint: NSPoint) {
+        let hit = presented ? libraryHoverHit(at: windowPoint) : nil
+        let inside = hit.map { $0 === self || $0.isDescendant(of: self) } == true
+        if inside { onPointerMove?(windowPoint) }
+        guard isPointerInside != inside else { return }
+        isPointerInside = inside
         onHover?(inside)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard presented, NSApp.currentEvent?.type != .scrollWheel, let hit = super.hitTest(point) else { return nil }
+        guard !isHidden else { return nil }
+        if !presented, let layer {
+            let drawn = layer.presentation() ?? layer
+            return drawn.opacity > 0.05 && frame.offsetBy(dx: 0, dy: drawn.transform.m42).contains(point) ? self : nil
+        }
+        guard presented, let hit = super.hitTest(point) else { return nil }
         if hit.isDescendant(of: expandedContent), !expanded || expandedContent.alphaValue < 0.5 { return self }
         if hit.isDescendant(of: compactContent), expanded || compactContent.alphaValue < 0.5 { return self }
         return hit
@@ -746,7 +836,26 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
+                     NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification] {
+            center.removeObserver(self, name: name, object: nil)
+            if let window { center.addObserver(self, selector: #selector(keyWindowChanged), name: name, object: window) }
+        }
         if window == nil, motionClock != nil { finishMotion() }
+        keyWindowChanged()
+    }
+
+    @objc private func keyWindowChanged(_ notification: Notification? = nil) {
+        let focused = window?.isKeyWindow == true && window?.attachedSheet == nil
+            && notification?.name != NSWindow.willBeginSheetNotification
+        onKeyWindowChange?(focused)
+        if focused, let window {
+            updatePointer(at: window.mouseLocationOutsideOfEventStream)
+        } else if isPointerInside {
+            isPointerInside = false
+            onHover?(false)
+        }
     }
 
     private func finishMotion() {
@@ -757,6 +866,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
         layoutCapsule()
         updateContentOpacity()
         if !expanded { onCollapse?() }
+        superview?.superview?.refreshLibraryGridHover()
     }
 
     private func updateContentOpacity() {
@@ -770,7 +880,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
 
     func setPresented(_ visible: Bool, animated: Bool) {
         presented = false
-        if !visible { pointerInside = false }
+        if !visible { isPointerInside = false }
         transition &+= 1
         let expected = transition
         guard animated, let layer else {
@@ -819,5 +929,6 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
             CATransaction.commit()
             if let window, window.isKeyWindow { updatePointer(at: window.mouseLocationOutsideOfEventStream) }
         } else { onHidden?() }
+        superview?.superview?.refreshLibraryGridHover()
     }
 }

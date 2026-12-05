@@ -312,6 +312,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  @objc func deleteSelectedMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuDeleteSelected(sender) }
  @objc func focusSearchMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuSearch() }
  @objc func zoomInMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuZoom(1) }
+ @objc func togglePlaybackQueueMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuTogglePlaybackQueue() }
  @objc func zoomOutMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuZoom(-1) }
  @objc func setAsWallpaperMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuApplyWallpaper(sender) }
  @objc func nextWallpaperMenuAction(_ sender: Any?) { MainWindowMenuCommands.menuNavigate(.next, sender: sender) }

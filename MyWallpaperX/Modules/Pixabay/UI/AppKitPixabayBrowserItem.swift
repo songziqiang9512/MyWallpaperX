@@ -549,11 +549,10 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     }
 
     private func checkInitialHoverState() {
-        guard !view.isGridHoverSuppressed else { return }
         let isHoveringNow = view.isGridPointerInside
-        if isHoveringNow && !isHovering {
-            isHovering = true
-            applyHoverVisibility(true, animated: false)
+        if isHoveringNow != isHovering {
+            isHovering = isHoveringNow
+            applyHoverVisibility(isHoveringNow, animated: false)
         }
     }
 
@@ -618,8 +617,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     }
 
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        guard Self.hoverTrackingActivated else { return }
+        guard Self.hoverTrackingActivated, view.isGridPointerInside(at: event.locationInWindow) else { return }
         isHovering = true; applyHoverState(true)
     }
     override func mouseExited(with event: NSEvent) {
@@ -630,8 +628,7 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
     override func mouseMoved(with event: NSEvent) {
         guard !view.isGridHoverSuppressed else { return }
         if !Self.hoverTrackingActivated { Self.hoverTrackingActivated = true }
-        let p = imageContainer.convert(event.locationInWindow, from: nil)
-        let now = imageContainer.bounds.contains(p)
+        let now = view.isGridPointerInside(at: event.locationInWindow)
         guard now != isHovering else { return }
         isHovering = now; applyHoverState(now)
     }

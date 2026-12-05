@@ -607,6 +607,29 @@ struct Checks {
         fixture.window.testPointer = item.view.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
         expect("positive pointer state uses real App activation", NSApp.isActive && fixture.window.isVisible && item.view.isGridPointerInside,
                "activation could not be established: \(NSApp.isActive)")
+        fixture.host.refreshLibraryGridHover()
+        let overlay = NSView(frame: fixture.host.bounds)
+        fixture.host.addSubview(overlay, positioned: .above, relativeTo: fixture.scroll)
+        fixture.host.refreshLibraryGridHover()
+        expect("frontmost native overlay revokes stationary card hover",
+               !item.hovered && item.view.libraryHoverHit(at: fixture.window.testPointer) === overlay)
+        overlay.removeFromSuperview()
+        fixture.host.refreshLibraryGridHover()
+        expect("removing overlay resamples stationary card hover", item.hovered)
+
+        let other = PointerWindow(contentRect: NSRect(x: 0, y: 0, width: 160, height: 100),
+                                  styleMask: [.titled], backing: .buffered, defer: false)
+        other.isReleasedWhenClosed = false
+        other.makeKeyAndOrderFront(nil)
+        pump(0.05)
+        expect("another same-App key window clears visible card hover",
+               NSApp.isActive && other.isKeyWindow && !fixture.window.isKeyWindow && !item.hovered)
+        other.orderOut(nil)
+        fixture.window.makeKeyAndOrderFront(nil)
+        pump(0.05)
+        expect("returning native key window restores visible card hover",
+               fixture.window.isKeyWindow && item.hovered)
+        other.close()
         fixture.begin()
         fixture.window.orderOut(nil)
         fixture.end()

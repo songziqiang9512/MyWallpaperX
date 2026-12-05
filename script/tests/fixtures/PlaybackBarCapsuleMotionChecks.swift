@@ -2,6 +2,10 @@ import AppKit
 
 private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
 
+private final class QueueTestDocument: NSView {
+    override var isFlipped: Bool { true }
+}
+
 @main @MainActor struct PlaybackBarCapsuleMotionChecks {
     static var reduceMotion = false
 
@@ -39,6 +43,11 @@ private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
         dock.frame = NSRect(x: 18, y: 18, width: 644, height: 50)
         host.addSubview(dock)
         window.makeKeyAndOrderFront(nil)
+        NSApp.activate()
+        let activationLimit = Date().addingTimeInterval(2)
+        while (!NSApp.isActive || !window.isKeyWindow) && Date() < activationLimit {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+        }
         host.layoutSubtreeIfNeeded()
         glass.setPresented(true, animated: false)
 
@@ -108,9 +117,14 @@ private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
             && expanded.isHidden && !compact.isHidden && transitions.suffix(4) == [true, false, true, false]
 
         glass.setPresented(false, animated: true)
+        let belowDock = dock.convert(NSPoint(x: center.x, y: -6), to: host.superview)
+        checks["visible-glass-outside-the-dock-still-blocks-grid-input"] = wait {
+            host.hitTest(belowDock) === glass
+        }
         glass.setPresented(true, animated: true)
-        checks["sliding-glass-cannot-hit-before-arrival"] = glass.hitTest(center) == nil
-        checks["reversed-slide-finishes-visible"] = wait { glass.hitTest(center) != nil } && !glass.isHidden
+        checks["sliding-glass-cannot-activate-controls-before-arrival"] = !glass.presented
+            && (glass.hitTest(center) == nil || glass.hitTest(center) === glass)
+        checks["reversed-slide-finishes-visible"] = wait { glass.presented } && !glass.isHidden
         glass.setExpanded(false, animated: false)
         dock.frame.size.width = 390
         dock.needsLayout = true
@@ -143,14 +157,15 @@ private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
         let volumeGlass = NSGlassEffectView(frame: NSRect(x: 110, y: 98, width: 340, height: 50))
         volumeGlass.style = .clear
         volumeGlass.contentView = NSView()
-        volume.frame = NSRect(x: 180, y: 7, width: 112, height: 36)
+        volume.outerGlass = volumeGlass
+        volume.frame = NSRect(x: 212, y: 8, width: 112, height: 34)
         volumeGlass.contentView?.addSubview(volume)
         host.addSubview(volumeGlass)
         host.layoutSubtreeIfNeeded()
         volume.layoutSubtreeIfNeeded()
         let covered = volume.subviews.compactMap { $0 as? NSStackView }.first!
         let slider = volume.track
-        let capsule = slider.superview!
+        let capsule = volume.subviews.compactMap { $0 as? NSGlassEffectView }.first!
         let closed = capsule.frame
         let neighborPositions = [favorite.frame, queue.frame, speaker.frame]
         func hit(_ target: NSView) -> NSView? {
@@ -159,18 +174,21 @@ private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
         checks["closed-queue-and-speaker-have-distinct-hit-targets"] =
             hit(favorite) === favorite && hit(queue) === queue && hit(speaker) === speaker
         var widths: [CGFloat] = []
-        var fixedEdge = true
         reduceMotion = false
         volume.setOpen(true, animated: true)
         let expandedVolume = wait {
             widths.append(capsule.frame.width)
-            fixedEdge = fixedEdge && abs(capsule.frame.maxX - closed.maxX) < 0.1
-            return capsule.frame.size == NSSize(width: 112, height: 36)
+            return capsule.frame.size == NSSize(width: 120, height: 34)
         }
+        let openedCapsule = volume.convert(capsule.frame, to: volumeGlass)
         checks["volume-glass-grows-left-over-fixed-neighbor-slots"] =
-            expandedVolume && fixedEdge && widths.contains { $0 > 42 && $0 < 98 }
+            expandedVolume && widths.contains { $0 > 42 && $0 < 98 }
             && [favorite.frame, queue.frame, speaker.frame] == neighborPositions
             && covered.alphaValue == 0 && speaker.alphaValue == 1
+        checks["volume-glass-has-equal-vertical-and-right-insets"] = openedCapsule.minY == 8
+            && volumeGlass.bounds.maxY - openedCapsule.maxY == 8 && volumeGlass.bounds.maxX - openedCapsule.maxX == 8
+        volume.updatePointer(at: volume.convert(NSPoint(x: closed.maxX + 3, y: capsule.frame.midY), to: nil))
+        checks["pointer-in-extended-glass-keeps-volume-open"] = volume.isOpen
         volume.layoutSubtreeIfNeeded()
         checks["open-speaker-and-track-have-distinct-hit-targets"] =
             hit(speaker) === speaker && hit(slider) === slider
@@ -238,6 +256,57 @@ private enum StatusBarPanelPresentation { static let scale: CGFloat = 0.88 }
         slider.mouseUp(with: pointer(.leftMouseUp, fraction: -0.2))
         checks["track-click-drag-and-outside-release"] = clicked && high && releasedOutside
             && slider.doubleValue == 0 && !slider.isTrackingPointer
+
+        let longTitle = WallpaperCardMarqueeTextView(frame: NSRect(x: 18, y: 170, width: 110, height: 18))
+        longTitle.usesPlaybackLayout = true
+        longTitle.text = "A longer wallpaper title that overflows its available space"
+        host.addSubview(longTitle)
+        reduceMotion = false
+        longTitle.setActive(true)
+        longTitle.layoutSubtreeIfNeeded()
+        let cycle = longTitle.activeMarqueeAnimation as? CAKeyframeAnimation
+        let dwell = (cycle?.keyTimes?[1].doubleValue ?? 0) * (cycle?.duration ?? 0)
+        checks["overflowing-playback-title-holds-three-seconds-before-each-loop"] = abs(dwell - 3) < 0.01
+            && cycle?.repeatCount == .infinity && ((cycle?.values?.last as? NSNumber)?.doubleValue ?? 0) < -110
+        longTitle.text = "Short title"
+        longTitle.layoutSubtreeIfNeeded()
+        checks["short-playback-title-stays-still"] = longTitle.activeMarqueeAnimation == nil
+
+        let history = WallpaperPlaybackQueueScrollView(pullDistance: 92)
+        history.frame = NSRect(x: 0, y: 0, width: 200, height: 180)
+        history.documentView = QueueTestDocument(frame: NSRect(x: 0, y: 0, width: 200, height: 600))
+        history.verticalScrollElasticity = .none
+        host.addSubview(history)
+        host.layoutSubtreeIfNeeded()
+        history.layoutSubtreeIfNeeded()
+        func pull(_ distance: Int32, momentum: Int64 = 0) {
+            let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                                wheelCount: 1, wheel1: distance, wheel2: 0, wheel3: 0)!
+            event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+            let wheel = NSEvent(cgEvent: event)!
+            history.scrollWheel(with: wheel)
+        }
+        history.position(upcomingOrigin: 184, restoring: nil, inHistory: false)
+        history.contentView.scroll(to: NSPoint(x: 0, y: 114))
+        checks["short-pull-shows-rows-without-switching-heading"] = !history.showsHistory
+            && history.contentView.bounds.minY < 183
+        history.position(upcomingOrigin: 184, restoring: 114, inHistory: false)
+        pull(100, momentum: 2)
+        checks["momentum-cannot-finish-the-pull"] = !history.showsHistory
+            && wait { abs(history.contentView.bounds.minY - 184) < 0.5 }
+        history.cancelPull()
+        history.contentView.scroll(to: NSPoint(x: 0, y: 92))
+        checks["two-row-threshold-must-be-exceeded"] = !history.showsHistory
+        history.contentView.scroll(to: NSPoint(x: 0, y: 84))
+        checks["pull-beyond-two-rows-reveals-history"] = wait { history.showsHistory }
+        history.contentView.scroll(to: NSPoint(x: 0, y: 184))
+        checks["passing-upcoming-boundary-restores-heading"] = !history.showsHistory
+        history.position(upcomingOrigin: 46, restoring: nil, inHistory: false)
+        history.contentView.scroll(to: .zero)
+        pull(38)
+        let shortHistoryWaited = !history.showsHistory
+        pull(12)
+        checks["single-history-row-accepts-the-same-pull-distance"] = shortHistoryWaited && wait { history.showsHistory }
 
         print(String(decoding: try! JSONSerialization.data(withJSONObject: checks), as: UTF8.self))
         fflush(stdout)

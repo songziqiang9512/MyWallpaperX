@@ -317,8 +317,7 @@ final class SILGridItem: WallpaperCardCollectionViewItem, WallpaperGridHoverItem
     }
 
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        guard Self.hoverTrackingActivated else { return }
+        guard Self.hoverTrackingActivated, view.isGridPointerInside(at: event.locationInWindow) else { return }
         isHovering = true; applyHoverPresentation(true)
     }
     override func mouseExited(with event: NSEvent) {
@@ -329,8 +328,7 @@ final class SILGridItem: WallpaperCardCollectionViewItem, WallpaperGridHoverItem
     override func mouseMoved(with event: NSEvent) {
         guard !view.isGridHoverSuppressed else { return }
         if !Self.hoverTrackingActivated { Self.hoverTrackingActivated = true }
-        let local = imageContainer.convert(event.locationInWindow, from: nil)
-        let now = imageContainer.bounds.contains(local)
+        let now = view.isGridPointerInside(at: event.locationInWindow)
         guard now != isHovering else { return }
         isHovering = now; applyHoverPresentation(now)
     }

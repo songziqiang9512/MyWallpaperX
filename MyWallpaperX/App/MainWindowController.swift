@@ -49,7 +49,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         window.delegate = self
         composition.onGridLayoutChanged = { [weak self] in self?.toolbar.refreshSourceLayout() }
         composition.onNavigationContextChanged = { [weak self] in self?.toolbar.refresh() }
-        composition.start { [weak self] width in self?.toolbar.setQueueTrailingInset(width) }
+        composition.start { [weak self] width, header in self?.toolbar.setQueueTrailingInset(width, header: header) }
     }
 
     @available(*, unavailable)
@@ -84,6 +84,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     func performLibraryZoom(_ delta: Int) { toolbar.performZoom(delta: delta) }
     func canZoomLibrary(_ delta: Int) -> Bool { toolbar.canZoom(delta: delta) }
+    var playbackQueueActionTitle: String? { composition.playbackBar.canToggleQueue ? composition.playbackBar.queueActionTitle : nil }
+    func togglePlaybackQueue() { composition.playbackBar.toggleQueue() }
     func focusLibrarySearch() { toolbar.focusSearch() }
     func navigateLibraryPage(_ page: WallpaperLibraryPage) { composition.navigate(to: page) }
 
