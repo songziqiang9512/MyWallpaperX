@@ -33,6 +33,7 @@ struct SceneDesktopWallpaperLaunchContext {
     struct RuntimeInput { var renderDescriptor = RenderDescriptor() }
     let sceneScriptStorageSession: SceneScriptLocalStorageSession? = nil
     var runtimeInput = RuntimeInput()
+    var hasNoTierSensitiveTextures = false
 }
 final class SceneAudioSpectrumInbox {
     static let shared = SceneAudioSpectrumInbox()
@@ -157,7 +158,7 @@ final class SceneDesktopWallpaperSession {
         let preparedQuality=SceneRenderQuality(postProcessing:.ultraDisplayHDR,shadows:.medium,
             volumeLighting:.ultra,reflections:.disabled,textures:.performance,antiAliasing:.msaa4)
         func begin(quality:SceneRenderQuality = .init(postProcessing:.enabled,shadows:.medium),
-                   keepsSceneColorHistory:Bool=false) throws -> SceneDesktopWallpaperSession {
+                   keepsSceneColorHistory:Bool=false, hasNoTierSensitiveTextures:Bool=false) throws -> SceneDesktopWallpaperSession {
             let presentation=SceneFirstFramePresentationRegistration()
             preparedSurfaces = ([1,2] as [CGDirectDisplayID]).map {
                 .init(displayID:$0,playback:.init(),materialRuntime:.init())
@@ -165,6 +166,7 @@ final class SceneDesktopWallpaperSession {
             host.launchState = .init(requestID:presentation.requestID,recordID:nil,phase:.preparingModel,message:"")
             var context = SceneDesktopWallpaperLaunchContext()
             context.runtimeInput.renderDescriptor.keepsSceneColorHistory = keepsSceneColorHistory
+            context.hasNoTierSensitiveTextures = hasNoTierSensitiveTextures
             host.applySceneRenderQuality(quality)
             try host.beginCandidate(context,sceneRenderQuality:quality,preparedSurfaces:preparedSurfaces,
                 userPropertyTextureLoad:preparedTextures,firstPresentation:presentation) { result in
@@ -251,14 +253,14 @@ final class SceneDesktopWallpaperSession {
         var released:[UUID]=[]
         host.candidatePreparedHandler={admitted.append(($0,$1))}
         host.requestResourcesReleasedHandler={if $1 {released.append($0)}}
-        let revoked=try begin(quality:preparedQuality)
+        let revoked=try begin(quality:preparedQuality,hasNoTierSensitiveTextures:true)
         revoked.onFirstFrameCompletion?(1,true)
         result["PreparedQualityWaitsForEverySurface"] = admitted.isEmpty
         revoked.onFirstFrameCompletion?(2,true)
         let revokedID=revoked.launchRequestID!
         result["GPUReadyWaitsForParentAdmission"] = admitted.map(\.id) == [revokedID] && host.activeSession === c && !revoked.visible
         result["PreparedReceiptCarriesCandidateQuality"] = admitted.map(\.preparation) ==
-            [.init(quality:preparedQuality,inPlaceReflectionSupport:.none)]
+            [.init(quality:preparedQuality,inPlaceReflectionSupport:.none,hasNoTierSensitiveTextures:true)]
             && !revoked.allowsSceneReflection && revoked.inPlaceReflectionSupport == .none
         host.commitCandidate(requestID:UUID())
         result["WrongRequestCannotCommit"] = host.activeSession === c && !revoked.visible

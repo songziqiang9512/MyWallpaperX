@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43763
+      "bytes": 44021
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52385
+      "bytes": 52937
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 335185
+      "bytes": 336663
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 337332
+      "bytes": 338310
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "ef0ff75904ab2796ecc4b734ccf229dbf5f54dd2e7269f31d25a41ef3e8310d3",
-      "after": "295c72e6eb555b66f2cff21b0f5c7c4f78e95bc2da67c8cf27f5aa080167ade6",
+      "before": "295c72e6eb555b66f2cff21b0f5c7c4f78e95bc2da67c8cf27f5aa080167ade6",
+      "after": "73f58e865626e23ad0ac7ce228ac89307e53d7eccadaa058260668b63ef6db3f",
       "owner": "wallpaper-quality",
-      "reason": "定位积分阶准备、原位提交和逐屏完成回执。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
+      "reason": "增加 Scene 纹理档准备事实到回执和设置的路由。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-tier-independent-preparation"
     },
     {
       "section": "bodies",
@@ -773,29 +773,29 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "986021ca9ef1dedb44efa0fbe3fcbf87633c5a23ad3d35fce81436d00ba2a13b",
-      "after": "a1590ca49a40e7628bab98263b7a9319b31caab0f888b6b7f652cda5024880a5",
+      "before": "a1590ca49a40e7628bab98263b7a9319b31caab0f888b6b7f652cda5024880a5",
+      "after": "17b97c0c91fff862e10b1ce76a496f11043fd2fad0bdb992770037cf94a73844",
       "owner": "wallpaper-quality",
-      "reason": "同步原位换阶、实际四／六点和既有单阶资格。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
+      "reason": "同步已证纹理等效会话的单项切档和回显。",
+      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-textures"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "66e8db9a6d041f04311c572ad9e0692cd22e9a32e943a7954034bb871c525bb7",
-      "after": "8fd213e894a5b2f78e1bd526fc5d2d18c8d0ca28d43b40c51bbb69106161a4fc",
+      "before": "8fd213e894a5b2f78e1bd526fc5d2d18c8d0ca28d43b40c51bbb69106161a4fc",
+      "after": "e00d6692bb95c400f2ba245970dd63e1e00a2d2e96aec798c01ac13fa14014ad",
       "owner": "wallpaper-quality",
-      "reason": "记录已备专用管线的换阶方案、试验与退出条件。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
+      "reason": "定义切换纹理档时按潜在输入判定准备等效的边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-tier-independent-preparation"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "60cd26655a51b9a68288917ecac9e11a94a46e7210ef145e6bd3ee2a3e58c3e5",
-      "after": "52512ab199c79c0ba89854ea6e0f4687e4f54ed333d80eca0b14772743518635",
-      "reason": "更新 Web 换源倍速的设计与原作证据入口。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#playback-rate-readout",
-      "owner": "wallpaper-quality"
+      "before": "52512ab199c79c0ba89854ea6e0f4687e4f54ed333d80eca0b14772743518635",
+      "after": "66848c6d7271f582b9f1fd0b52a01e3fed13d46b25dc3571a04aa475e8d9c454",
+      "owner": "wallpaper-quality",
+      "reason": "登记两部视频纹理原作的原生切档、续播与负例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-texture-tier-independent-result"
     },
     {
       "section": "bodies",

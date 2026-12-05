@@ -9,6 +9,7 @@ struct SceneDesktopWallpaperLaunchContext {
     let automaticMipZoomUpperBound: Float?
     let preparedParticleAssets: SceneParticleAssetGraph
     let particleLayerIDs: Set<Int>
+    let hasNoTierSensitiveTextures: Bool
     let particleVisibilityRequirements: [Int: Set<Int>]
     var preparedParticleVisibilityLayerIDs: Set<Int> {
         Set(particleVisibilityRequirements.values.joined())

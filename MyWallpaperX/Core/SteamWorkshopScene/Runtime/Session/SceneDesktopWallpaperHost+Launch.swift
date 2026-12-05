@@ -832,6 +832,12 @@ extension SceneDesktopWallpaperHost {
             sourceMaterialModelPaths: Set(firstSurfaceRuntime.sourceMaterialPrototypeByModel.keys)
                 .union(loweredMaterialModelPaths))
         let preparedResourceLayerTemplates = resourceCatalog.templates
+        let particleLayerIDs = Set(runtimeInput.renderDescriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
+        let hasNoTierSensitiveTextures = !preparedDeviceResources.baseImages.hasPotentialBaseImageMips
+            && ordinaryModelAlbedo.isEmpty && modelMaterialPlan.shadowConstrainedAlbedoAssets.isEmpty
+            && particleLayerIDs.isEmpty && userTextures.demands.isEmpty
+            && preparedResourceLayerTemplates.values.allSatisfy { $0.kind != .image || $0.isVideo }
+            && requestedImageModels.allSatisfy { preparedResourceLayerTemplates[$0.lowercased()] != nil }
         baseMaterialProviderBindings = baseMaterialProviderBindings
             .preparingDynamicImageMaterials(resourceCatalog.lightingProfiles)
         try propertyVectorScriptProgram.domain?.configurePreparedResourceLayerCatalog(preparedResourceLayerTemplates)
@@ -870,8 +876,8 @@ extension SceneDesktopWallpaperHost {
             mayReadSourceSceneEnvironment: mayReadSourceSceneEnvironment,
             automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
-            particleLayerIDs: Set(runtimeInput.renderDescriptor.layers
-                .filter { $0.contentKind == "particle" }.map(\.id)),
+            particleLayerIDs: particleLayerIDs,
+            hasNoTierSensitiveTextures: hasNoTierSensitiveTextures,
             particleVisibilityRequirements: particleVisibilityRequirements,
             effectAdmissionCatalog: effectAdmissionCatalog,
             resolvedMaterialCatalog: resolvedMaterialCatalog,

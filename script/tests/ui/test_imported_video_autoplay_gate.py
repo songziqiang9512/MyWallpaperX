@@ -313,7 +313,20 @@ final class PreferenceWrites: UserDefaults {
             && manager.playbackIntentEpoch == active.ticket.epoch,
             "a qualified active Scene must keep its ticket after a reflection-only edit")
 
+        let textureIndependent = SceneRenderPreparation(quality: enabledQuality,
+            inPlaceReflectionSupport: .prepared, hasNoTierSensitiveTextures: true)
+        daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation: textureIndependent, presented: true)
         requested.scene.reflections = .enabled
+        for tier in SceneTextureQuality.allCases {
+            requested.scene.textures = tier
+            apply(requested)
+            manager.reapplyEditedSceneQuality()
+            precondition(manager.playbackSwitch.committed?.ticket == active.ticket
+                && manager.playbackSwitch.pending == nil && manager.sceneQualityReload == nil,
+                "a texture-independent preparation must keep its current execution for any texture tier")
+        }
+        daemon.activeSwitchExecution = .init(ticket: active.ticket, renderPreparation:
+            .init(quality: enabledQuality, inPlaceReflectionSupport: .prepared), presented: true)
         requested.scene.textures = .performance
         apply(requested)
         manager.reapplyEditedSceneQuality()

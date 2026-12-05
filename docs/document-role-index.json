@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c80ae630b799bef39cbd3b6dd78896b0634c8f7bce6c1ac98cd69cb43f8a78e2",
+        "sourceSHA256": "75cdce7e76a36e9be3e8d7bd1e7dcf8a5590ac2e1232fc68d3f66b5a90af14bd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位积分阶准备、原位提交和逐屏完成回执。",
-        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
+        "scope": "增加 Scene 纹理档准备事实到回执和设置的路由。",
+        "limitations": "导航由执行合同维护纹理选择与切档语义。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cce23996259e1e3a97b319dfcefbbf86709d67ecfe453420c526a46c570dacbb",
+        "sourceSHA256": "d830866e1926fd3389037b60fe428848ffae36a56f31fd83fc711129d7416175",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步原位换阶、实际四／六点和既有单阶资格。",
-        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
+        "scope": "同步已证纹理等效会话的单项切档和回显。",
+        "limitations": "适用准备回执证明无潜在可换规格纹理的 Scene。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e0d72823ef5be342f37cd0e27c808514826937826e8e9e5abbca1e6b703fba19",
+        "sourceSHA256": "d520b5cb6dde87f7ebee5542cb1b4b825b66124b869f3eaf441444f4251745eb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已备专用管线的换阶方案、试验与退出条件。",
-        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
+        "scope": "定义切换纹理档时按潜在输入判定准备等效的边界。",
+        "limitations": "只豁免已证等效的准备，不改变各档选级算法。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "c31aa5b5707e6f1f48698358f3a2a9c8a4c537cb560bfa05e0f83a3f4098e69e",
-        "scope": "更新 Web 换源倍速的设计与原作证据入口。",
-        "limitations": "本批只涉及 Web HTML 媒体倍速，没有变更 FPS 协议。"
+        "sourceSHA256": "47eed1bdeed602b2d87a90573d1c907d15091b78ec522c1267677cee5edd05f2",
+        "scope": "登记两部视频纹理原作的原生切档、续播与负例。",
+        "limitations": "M4 单屏签名 AppKit，测交接与 Scene 时钟，音频、能耗未测。"
       }
     },
     {

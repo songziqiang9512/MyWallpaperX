@@ -608,6 +608,7 @@ nonisolated enum SceneDaemonProtocol {
         payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
         payload["hasNoPotentialShadowMaps"] = preparation.hasNoPotentialShadowMaps
         payload["inPlaceShadowSupport"] = preparation.inPlaceShadowSupport.rawValue
+        payload["hasNoTierSensitiveTextures"] = preparation.hasNoTierSensitiveTextures
     }
 
     static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
@@ -622,7 +623,8 @@ nonisolated enum SceneDaemonProtocol {
                 .flatMap(SceneVolumeInPlaceSupport.init(rawValue:)) ?? .none,
             hasNoPotentialShadowMaps: boolean(payload["hasNoPotentialShadowMaps"]) == true,
             inPlaceShadowSupport: (payload["inPlaceShadowSupport"] as? String)
-                .flatMap(SceneShadowInPlaceSupport.init(rawValue:)) ?? .none)
+                .flatMap(SceneShadowInPlaceSupport.init(rawValue:)) ?? .none,
+            hasNoTierSensitiveTextures: boolean(payload["hasNoTierSensitiveTextures"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

@@ -108,7 +108,8 @@ extension SceneDesktopWallpaperHost {
                     inPlacePostProcessingSupport: session.inPlacePostProcessingSupport,
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
                     hasNoPotentialShadowMaps: session.hasNoPotentialShadowMaps,
-                    inPlaceShadowSupport: session.inPlaceShadowSupport))
+                    inPlaceShadowSupport: session.inPlaceShadowSupport,
+                    hasNoTierSensitiveTextures: context.hasNoTierSensitiveTextures))
             } else { promote() }
         }
         do {

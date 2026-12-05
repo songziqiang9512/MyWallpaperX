@@ -303,7 +303,33 @@ HARNESS = r'''
         }
     }
 
+    static func texturePreparation() throws {
+        let full = SceneRenderQuality(textures: .full, antiAliasing: .none)
+        let independent = SceneRenderPreparation(quality: full, hasNoTierSensitiveTextures: true)
+        var wire: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(independent, to: &wire)
+        let encoded = try JSONSerialization.data(withJSONObject: wire)
+        wire = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == independent)
+
+        for tier in SceneTextureQuality.allCases {
+            var quality = full
+            quality.textures = tier
+            precondition(independent.satisfies(quality))
+            quality.antiAliasing = .msaa4
+            precondition(!independent.satisfies(quality))
+        }
+        var performance = full
+        performance.textures = .performance
+        for unavailable in [nil, false, NSNumber(value: 1), NSNull()] as [Any?] {
+            wire["hasNoTierSensitiveTextures"] = unavailable
+            let decoded = SceneDaemonProtocol.renderPreparation(wire)
+            precondition(decoded?.satisfies(full) == true && decoded?.satisfies(performance) == false)
+        }
+    }
+
     @MainActor static func main() throws {
+        try texturePreparation()
         try volumePreparation()
         try reflectionPreparation()
         try postProcessingPreparation()

@@ -53,8 +53,11 @@ extension AppKitSettingsContainerView {
         }
         refreshSceneEffectReadout(scenePostProcessingUseLabel, details: postDetails, names: names,
                                   waiting: waiting, previous: allPostPrevious, hidden: hidden)
-        let textureDetails = displays.map { $0.textures.map(textureUseDescription) ?? waiting }
-        let previousTextures = prepared.map { $0.textures != requested.textures } == true
+        let keepsTextureSampling = preparation?.hasNoTierSensitiveTextures == true
+        let textureDetails = displays.map { display in
+            display.textures.map { textureUseDescription($0, keepsSampling: keepsTextureSampling) } ?? waiting
+        }
+        let previousTextures = !keepsTextureSampling && prepared.map { $0.textures != requested.textures } == true
             && displays.contains { $0.textures != nil }
         refreshSceneEffectReadout(sceneTextureUseLabel, details: textureDetails, names: names,
                                   waiting: waiting, previous: previousTextures, hidden: hidden)
@@ -215,7 +218,7 @@ extension AppKitSettingsContainerView {
         return [domain, bloom, output].joined(separator: " · ")
     }
 
-    private func textureUseDescription(_ use: SceneTextureUse) -> String {
+    private func textureUseDescription(_ use: SceneTextureUse, keepsSampling: Bool) -> String {
         let bindings = [use.reduced, use.retained].compactMap { $0 }
         guard !bindings.isEmpty else { return String(localized: "No ordinary texture observed", table: "SceneQuality") }
         return bindings.map { binding in
@@ -225,7 +228,8 @@ extension AppKitSettingsContainerView {
             let levels = binding.mipCount.formatted()
             let dimensions = String(localized: "\(width) × \(height) · Base mip \(mip) · Mip levels \(levels)", table: "SceneQuality")
             let reason = switch binding.reason {
-            case .highQuality: String(localized: "High Quality")
+            case .highQuality: keepsSampling
+                ? String(localized: "Original sampling kept", table: "SceneQuality") : String(localized: "High Quality")
             case .authoredMip: String(localized: "Smaller authored mip", table: "SceneQuality")
             case .projection: String(localized: "Original size for projection", table: "SceneQuality")
             case .alreadyFits: String(localized: "Already within size limit", table: "SceneQuality")
