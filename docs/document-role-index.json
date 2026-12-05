@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "82806f7fa32d05b05a7d7d730385a09e71aa067dc6598edf7a57a83349c8c930",
+        "sourceSHA256": "c80ae630b799bef39cbd3b6dd78896b0634c8f7bce6c1ac98cd69cb43f8a78e2",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定位 Scene 冷切交接的包内视频文件及其资源合同。",
-        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
+        "scope": "定位积分阶准备、原位提交和逐屏完成回执。",
+        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "af6ebeb082316aa0c0eae083b08e729089a0b3de30869aebfefe5feff1d21549",
+        "sourceSHA256": "cce23996259e1e3a97b319dfcefbbf86709d67ecfe453420c526a46c570dacbb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
+        "scope": "同步原位换阶、实际四／六点和既有单阶资格。",
+        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7ebee1889527e8a4d00fa76ea71090a75c8c33c6575534728bc94100a1c464d9",
+        "sourceSHA256": "e0d72823ef5be342f37cd0e27c808514826937826e8e9e5abbca1e6b703fba19",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
+        "scope": "记录已备专用管线的换阶方案、试验与退出条件。",
+        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ad301d3ecbfaaaccfe1f9d42db182c70bf2c514308dd4049eca180be0f5fdb3d",
+        "sourceSHA256": "515e1ef9becb3d06677eba3724bce0dc99e8cabd927c45ffe3cf7657555c111f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步内嵌 MP4 冷切交接的实际写入、额度与持续供帧。",
-        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
+        "scope": "登记三部原作同窗冻结后的实用阶数、切档延迟和成功回档。",
+        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f115c9f386023c921a6c7a4cfa6db35b890d489addfc591d3b558df74048d433",
+        "sourceSHA256": "cce12a059f0bb1d8c72bb336e942f6e561c5cf2b794836a6252fa73a66a1f637",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
+        "scope": "统一同阶启停、实际双阶及纯点光和混合锥的管线边界。",
+        "limitations": "M4 单屏三作，冻结会话真实阶数与回档像素。透视系作者显隐变体，冷臂相位不同，未量物理混合屏和稳态功耗。"
       }
     },
     {

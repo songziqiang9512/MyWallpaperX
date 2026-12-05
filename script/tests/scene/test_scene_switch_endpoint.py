@@ -194,6 +194,11 @@ HARNESS = r'''
         precondition(!sixPointPreparation.satisfies(high) && !sixPointPreparation.satisfies(anotherPreparation),
                      "a six-point preparation cannot apply the four-point tier or change its raster sample count")
         for quality in [high, ultra] {
+            let both = SceneRenderPreparation(quality: quality, inPlaceVolumeSupport: .pointBothOrders)
+            SceneDaemonProtocol.writeRenderPreparation(both, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == both
+                && both.satisfies(high) && both.satisfies(ultra) && both.satisfies(off)
+                && !both.satisfies(anotherPreparation))
             let spot = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
                 inPlaceVolumeSupport: .spotlight)
             SceneDaemonProtocol.writeRenderPreparation(spot, to: &payload)

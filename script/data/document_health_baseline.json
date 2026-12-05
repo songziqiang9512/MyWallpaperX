@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43645
+      "bytes": 43763
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52271
+      "bytes": 52385
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 333931
+      "bytes": 335185
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 334912
+      "bytes": 336197
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 96260
+      "bytes": 96178
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "0605b5b55ecdef0ad37596c7e0df7609c911d88f3373581b79780a6d809e8898",
-      "after": "ef0ff75904ab2796ecc4b734ccf229dbf5f54dd2e7269f31d25a41ef3e8310d3",
+      "before": "ef0ff75904ab2796ecc4b734ccf229dbf5f54dd2e7269f31d25a41ef3e8310d3",
+      "after": "295c72e6eb555b66f2cff21b0f5c7c4f78e95bc2da67c8cf27f5aa080167ade6",
       "owner": "wallpaper-quality",
-      "reason": "定位 Scene 冷切交接的包内视频文件及其资源合同。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
+      "reason": "定位积分阶准备、原位提交和逐屏完成回执。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
     },
     {
       "section": "bodies",
@@ -773,29 +773,29 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "b553b0736c5be5fd81248681fae81c2849b349d4839f345d43047c199227478f",
-      "after": "986021ca9ef1dedb44efa0fbe3fcbf87633c5a23ad3d35fce81436d00ba2a13b",
+      "before": "986021ca9ef1dedb44efa0fbe3fcbf87633c5a23ad3d35fce81436d00ba2a13b",
+      "after": "a1590ca49a40e7628bab98263b7a9319b31caab0f888b6b7f652cda5024880a5",
       "owner": "wallpaper-quality",
-      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
+      "reason": "同步原位换阶、实际四／六点和既有单阶资格。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "207d5ec83c4357a6e15f56fdc86eaa6e32549a0d78b6fd0a809d57bfddaec500",
-      "after": "66e8db9a6d041f04311c572ad9e0692cd22e9a32e943a7954034bb871c525bb7",
+      "before": "66e8db9a6d041f04311c572ad9e0692cd22e9a32e943a7954034bb871c525bb7",
+      "after": "8fd213e894a5b2f78e1bd526fc5d2d18c8d0ca28d43b40c51bbb69106161a4fc",
       "owner": "wallpaper-quality",
-      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
+      "reason": "记录已备专用管线的换阶方案、试验与退出条件。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "af701b7940ce295836f604ce21c1f415ebc0611c85b96061b91e3dbc258c9a0c",
-      "after": "f9ea23ba5d0c924dba677f54373d985827312f6671da693eb29530489acd7c7a",
+      "before": "f9ea23ba5d0c924dba677f54373d985827312f6671da693eb29530489acd7c7a",
+      "after": "09cf64f36438b2b4f71fa981ea1fec1ccedbc060ea88986b24574029d4132452",
       "owner": "wallpaper-quality",
-      "reason": "同步内嵌 MP4 冷切交接的实际写入、额度与持续供帧。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
+      "reason": "登记三部原作同窗冻结后的实用阶数、切档延迟和成功回档。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-live-order-trial"
     },
     {
       "section": "bodies",

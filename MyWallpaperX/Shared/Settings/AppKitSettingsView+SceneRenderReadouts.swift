@@ -75,12 +75,19 @@ extension AppKitSettingsContainerView {
                                   waiting: waiting, previous: allShadowPrevious, hidden: hidden)
         let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false
         let requestsDisabledVolume = requested.volumeLighting == .disabled
+        let canSwitchVolumeOrder = preparation?.inPlaceVolumeSupport == .pointBothOrders
         let volumeWithoutProducer: SceneVolumeUse? = preparation?.inPlaceVolumeSupport == .noProducer
             ? (requestsDisabledVolume ? .disabled : .rendered(.init())) : nil
         let volumeReadouts = displays.map { display -> (detail: String, previous: Bool) in
             guard let use = display.volume else { return (waiting, false) }
-            return (volumeUseDescription(volumeWithoutProducer ?? use, prepared: prepared?.volumeLighting),
-                volumeColdPending || (volumeWithoutProducer == nil && (use == .disabled) != requestsDisabledVolume))
+            let previousVolumeOrder: Bool
+            if canSwitchVolumeOrder, case let .rendered(rendered) = use {
+                previousVolumeOrder = (rendered.point == .fourPoint && requested.volumeLighting == .ultra)
+                    || (rendered.point == .sixPoint && requested.volumeLighting == .enabled)
+            } else { previousVolumeOrder = false }
+            return (volumeUseDescription(volumeWithoutProducer ?? use, reduced: !canSwitchVolumeOrder && prepared?.volumeLighting == .ultra),
+                volumeColdPending || previousVolumeOrder
+                    || (volumeWithoutProducer == nil && (use == .disabled) != requestsDisabledVolume))
         }
         let allVolumePrevious = !volumeReadouts.isEmpty && volumeReadouts.allSatisfy(\.previous)
         let volumeDetails = volumeReadouts.map { readout in
@@ -231,7 +238,7 @@ extension AppKitSettingsContainerView {
         }.joined(separator: " / ")
     }
 
-    private func volumeUseDescription(_ use: SceneVolumeUse, prepared: SceneVolumeLightingQuality?) -> String {
+    private func volumeUseDescription(_ use: SceneVolumeUse, reduced: Bool) -> String {
         guard case .rendered(let rendered) = use else { return String(localized: "Disabled") }
         if rendered.spot, rendered.point == nil {
             return String(localized: "Spotlight cone (same at High and Ultra)", table: "SceneQuality")
@@ -239,7 +246,7 @@ extension AppKitSettingsContainerView {
         let point: String? = switch rendered.point {
         case .analytic: String(localized: "Analytic point volume", table: "SceneQuality")
         case .fourPoint:
-            prepared == .ultra
+            reduced
                 ? String(localized: "Four-point volume (reduced order)", table: "SceneQuality")
                 : String(localized: "Four-point volume", table: "SceneQuality")
         case .sixPoint: String(localized: "Six-point volume", table: "SceneQuality")

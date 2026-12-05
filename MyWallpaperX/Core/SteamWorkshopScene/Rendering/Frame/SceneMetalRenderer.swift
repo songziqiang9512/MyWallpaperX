@@ -33,9 +33,8 @@ struct SceneMetalRenderer {
     let allowsSceneReflection: Bool
     let hasNoReflectionReceivers: Bool
     let spotLightRuntime: SceneSpotLightRuntime?
-    let pointVolumePipeline: ScenePointVolumePipeline?
+    let pointVolumePipelines: SceneImageEffectPipelineRepository.PointVolume?
     let drawsCanvasPointVolume: Bool
-    var preparedPointVolumeQuadratureCount: Int? { pointVolumePipeline?.quadraturePointCount }
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()
     let utilityCaptureTelemetry = SceneGPUCompletionTelemetry(phase: "utility-capture")
@@ -66,7 +65,7 @@ struct SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
         bloom: SceneBloomConfiguration,
-        shadowDimensionLimit: Int?, volumeLightingEnabled: Bool = true,
+        shadowDimensionLimit: Int?, volumeLighting: SceneVolumeLightingQuality = .enabled,
         sceneReflectionEnabled: Bool? = nil,
         onReflectionSnapshotPublished: (() -> Void)? = nil,
         cameraFrame: SceneParticleCameraFrame,
@@ -162,6 +161,8 @@ struct SceneMetalRenderer {
                 ))
             }
         )
+        let volumeLightingEnabled = volumeLighting.isEnabled
+        let pointVolumePipeline = pointVolumePipelines?.pipeline(for: volumeLighting)
         let drawsCanvasPointVolume = volumeLightingEnabled && self.drawsCanvasPointVolume
         let activeSpotLight = volumeLightingEnabled ? spotLightRuntime : nil
         let frameLightSnapshot = SceneLightSnapshot.make(
@@ -226,6 +227,7 @@ struct SceneMetalRenderer {
                 frameProjection: frameProjection,
                 frameVisibleLayerIDs: frameVisibleLayerIDs,
                 frameLightSnapshot: frameLightSnapshot,
+                pointVolumePipeline: pointVolumePipeline,
                 drawsCanvasPointVolume: drawsCanvasPointVolume, activeSpotLight: activeSpotLight,
                 preparedParticleBatches: preparedParticleBatches,
                 particlePipeline: particlePipeline,

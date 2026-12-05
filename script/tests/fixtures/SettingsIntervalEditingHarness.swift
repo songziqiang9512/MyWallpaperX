@@ -654,6 +654,22 @@ extension Notification.Name {
         checks["native-volume-pending-keeps-the-actual-previous-result"] =
             PlaybackQualityPreference.current.scene.volumeLighting == .disabled
             && volumeLabel.stringValue == "Previous setting in use: Point volume unavailable / Spotlight cone"
+        daemon.activeRenderPreparation = .init(quality: .init(volumeLighting: .ultra),
+            inPlaceVolumeSupport: .pointBothOrders)
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 4, volume: .rendered(.init(point: .sixPoint)))
+        ]
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .enabled))
+        checks["native-warm-high-marks-old-six-point-as-previous"] =
+            volumeLabel.stringValue == "Previous setting in use: Six-point volume"
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 4, volume: .rendered(.init(point: .fourPoint)))
+        ]
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .enabled))
+        checks["native-warm-high-reports-own-four-point"] = volumeLabel.stringValue == "Four-point volume"
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+        checks["native-warm-ultra-marks-old-four-point-as-previous"] =
+            volumeLabel.stringValue == "Previous setting in use: Four-point volume"
         daemon.activePreparedRenderQuality = nil
         daemon.activeRasterDisplayStatuses = []
         view.refreshSceneRenderReadouts()

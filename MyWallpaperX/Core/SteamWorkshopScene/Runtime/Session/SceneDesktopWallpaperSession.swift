@@ -190,10 +190,11 @@ final class SceneDesktopWallpaperSession {
         if changesPostProcessing { scenePostProcessing = postProcessing }
         let changesVolume = quality.volumeLighting != sceneVolumeLighting
             && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
+        let switchesVolumeOrder = inPlaceVolumeSupport == .pointBothOrders
         let changesVolumeOutput = changesVolume && inPlaceVolumeSupport != .noProducer
-            && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
+            && (switchesVolumeOrder || quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled)
         let retiresPointVolumeDepth = changesVolumeOutput && !quality.volumeLighting.isEnabled
-            && inPlaceVolumeSupport == .pointLight
+            && (switchesVolumeOrder || inPlaceVolumeSupport == .pointLight)
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflectionIntent = inPlaceReflectionSupport != .none && reflectionEnabled != sceneReflectionEnabled
@@ -434,9 +435,13 @@ final class SceneDesktopWallpaperSession {
         if !hasPotentialPointVolume && !hasPotentialSpotVolume {
             inPlaceVolumeSupport = .noProducer
         } else if preparedVolumeLighting.isEnabled {
-            let volumeSupport: SceneVolumeInPlaceSupport
             let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
-            if renderers.allSatisfy({ $0.preparedPointVolumeQuadratureCount == pointCount }) {
+            let volumeSupport: SceneVolumeInPlaceSupport
+            if renderers.allSatisfy({ $0.pointVolumePipelines?.supportsBothOrders == true }) {
+                volumeSupport = .pointBothOrders
+            } else if renderers.allSatisfy({
+                $0.pointVolumePipelines?.pipeline(for: preparedVolumeLighting)?.quadraturePointCount == pointCount
+            }) {
                 volumeSupport = .pointLight
             } else if descriptor.camera.clearEnabled,
                       renderers.allSatisfy(\.hasPreparedSpotlight),

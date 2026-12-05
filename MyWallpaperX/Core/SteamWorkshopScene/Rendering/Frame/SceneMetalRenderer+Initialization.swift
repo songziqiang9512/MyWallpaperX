@@ -107,9 +107,9 @@ extension SceneMetalRenderer {
             && renderDescriptor.layers.contains { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }
         self.drawsCanvasPointVolume = drawsCanvasPointVolume
         if drawsCanvasPointVolume {
-            self.pointVolumePipeline = pipelineRepository.pointVolume(usesDepth: false)
+            self.pointVolumePipelines = pipelineRepository.pointVolume(usesDepth: false)
         } else {
-            self.pointVolumePipeline = staticModelResources.pipeline?.supportsCameraDepth == true
+            self.pointVolumePipelines = staticModelResources.pipeline?.supportsCameraDepth == true
                 ? pipelineRepository.pointVolume() : nil
         }
         let resolvedMaterialLayerIDs = resolvedMaterialRuntime?.executionLayerIDs ?? []

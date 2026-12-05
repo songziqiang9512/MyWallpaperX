@@ -42,13 +42,28 @@ final class ScenePipelineSlot<Value>: @unchecked Sendable {
 /// surface. Required direct-draw state is prepared before activation; optional
 /// effect states are resolved on demand.
 final class SceneImageEffectPipelineRepository {
+    struct PointVolume {
+        let fourPoint: ScenePointVolumePipeline?
+        let sixPoint: ScenePointVolumePipeline?
+
+        var supportsBothOrders: Bool { fourPoint != nil && sixPoint != nil }
+
+        func pipeline(for quality: SceneVolumeLightingQuality) -> ScenePointVolumePipeline? {
+            switch quality {
+            case .disabled: nil
+            case .enabled: fourPoint
+            case .ultra: sixPoint ?? fourPoint
+            }
+        }
+    }
+
     let device: MTLDevice
 
     private let layerColorBlendStateSlot:
         ScenePipelineSlot<SceneLayerColorBlendPipelineState>
     private let spotLightSlot: ScenePipelineSlot<SceneSpotLightPipeline>
-    private let pointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
-    private let canvasPointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
+    private let pointVolumeSlot: ScenePipelineSlot<PointVolume>
+    private let canvasPointVolumeSlot: ScenePipelineSlot<PointVolume>
     private let directDrawSlot: ScenePipelineSlot<SceneImageLayerPipeline>
     private let litImageLayerSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
     private let puppetAtlasLightingSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
@@ -62,15 +77,19 @@ final class SceneImageEffectPipelineRepository {
             SceneLayerColorBlendPipelineState(device: device, pixelFormat: pixelFormat)
         }
         spotLightSlot = .init { SceneSpotLightPipeline(device: device, pixelFormat: pixelFormat) }
-        func makePointVolumeSlot(usesDepth: Bool) -> ScenePipelineSlot<ScenePointVolumePipeline> {
+        func makePointVolumeSlot(usesDepth: Bool) -> ScenePipelineSlot<PointVolume> {
             .init {
                 guard let library = device.makeDefaultLibrary() else { return nil }
-                if usesSixPointQuadrature, let pipeline = ScenePointVolumePipeline(device: device, library: library,
-                        pixelFormat: pixelFormat, usesSixPointQuadrature: true, usesDepth: usesDepth) {
-                    return pipeline
+                func makePipeline(sixPoint: Bool) -> ScenePointVolumePipeline? {
+                    ScenePointVolumePipeline(device: device, library: library, pixelFormat: pixelFormat,
+                        usesSixPointQuadrature: sixPoint, usesDepth: usesDepth)
                 }
-                return ScenePointVolumePipeline(device: device, library: library,
-                    pixelFormat: pixelFormat, usesDepth: usesDepth)
+                let preferred = makePipeline(sixPoint: usesSixPointQuadrature)
+                if usesSixPointQuadrature {
+                    return PointVolume(fourPoint: makePipeline(sixPoint: false), sixPoint: preferred)
+                }
+                guard let preferred else { return nil }
+                return PointVolume(fourPoint: preferred, sixPoint: makePipeline(sixPoint: true))
             }
         }
         pointVolumeSlot = makePointVolumeSlot(usesDepth: true)
@@ -98,7 +117,7 @@ final class SceneImageEffectPipelineRepository {
     }
 
     func spotLight() -> SceneSpotLightPipeline? { spotLightSlot.resolve() }
-    func pointVolume(usesDepth: Bool = true) -> ScenePointVolumePipeline? {
+    func pointVolume(usesDepth: Bool = true) -> PointVolume? {
         (usesDepth ? pointVolumeSlot : canvasPointVolumeSlot).resolve()
     }
 

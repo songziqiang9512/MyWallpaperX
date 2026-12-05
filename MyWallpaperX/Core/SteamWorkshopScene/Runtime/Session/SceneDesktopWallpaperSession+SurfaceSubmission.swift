@@ -124,7 +124,7 @@ extension SceneDesktopWallpaperSession {
         let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
         let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed
         let shadowTier = sceneShadowQuality
-        let volumeLightingEnabled = sceneVolumeLighting.isEnabled
+        let volumeLighting = sceneVolumeLighting
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
@@ -151,7 +151,7 @@ extension SceneDesktopWallpaperSession {
             } ?? outputBloom
             let frameOutcome = surface.metalView.renderFrame(
                 simulationFrame: surface.simulationFrame, bloom: bloom,
-                shadowTier: shadowTier, volumeLightingEnabled: volumeLightingEnabled,
+                shadowTier: shadowTier, volumeLighting: volumeLighting,
                 sceneReflectionEnabled: sceneReflectionEnabled,
                 onReflectionSnapshotPublished: surface.onReflectionSnapshotPublished,
                 dynamicTextSnapshot: dynamicTextSnapshot,

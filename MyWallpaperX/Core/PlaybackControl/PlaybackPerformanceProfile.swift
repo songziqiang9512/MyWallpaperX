@@ -223,6 +223,7 @@ nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
     case none
     case noProducer
     case pointLight
+    case pointBothOrders
     case spotlight
 
     func satisfies(_ requested: SceneVolumeLightingQuality, prepared: SceneVolumeLightingQuality) -> Bool {
@@ -231,7 +232,7 @@ nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
         case .none: return false
         case .noProducer: return true
         case .pointLight: return prepared.isEnabled && requested == .disabled
-        case .spotlight: return prepared.isEnabled
+        case .pointBothOrders, .spotlight: return prepared.isEnabled
         }
     }
 }

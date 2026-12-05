@@ -25,7 +25,7 @@ final class BloomAttachmentTransport {
 struct RenderQualityInput: Equatable {
     let bloom: Bool
     let reflection: Bool
-    let volume: Bool
+    let volume: SceneVolumeLightingQuality
 }
 
 final class ReflectionHistoryTransport {
@@ -35,7 +35,7 @@ final class ReflectionHistoryTransport {
 }
 
 extension SceneMetalView {
-    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, shadowTier: SceneShadowQuality, volumeLightingEnabled: Bool,
+    func renderFrame(simulationFrame: SimulationFrame?, bloom: SceneBloomConfiguration, shadowTier: SceneShadowQuality, volumeLighting: SceneVolumeLightingQuality,
                      sceneReflectionEnabled: Bool, onReflectionSnapshotPublished: (() -> Void)?,
                      dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
                      collectsInitialVideoReadiness: Bool,
@@ -43,7 +43,7 @@ extension SceneMetalView {
                      performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
         draws += 1
         qualityInputs.append(.init(bloom: bloom.suppressedByQuality != true,
-            reflection: sceneReflectionEnabled, volume: volumeLightingEnabled))
+            reflection: sceneReflectionEnabled, volume: volumeLighting))
         requestedTextureUseRevisions.append(textureUseRevision)
         drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
         drawnMediaGenerations.append(simulationFrame!.mediaThumbnail.generation)
@@ -102,7 +102,7 @@ extension Harness {
             owner.inPlaceVolumeSupport = .pointLight
             owner.applySceneRenderQuality(.init(postProcessing: other, volumeLighting: .disabled))
             precondition(owner.scenePostProcessing == other && view.commits == 2
-                && owner.sceneReflectionEnabled && view.qualityInputs.map(\.volume) == [true, false])
+                && owner.sceneReflectionEnabled && view.qualityInputs.map(\.volume) == [.enabled, .disabled])
             complete(view, 1, true)
             stopped(owner)
             frozen(owner, paused)
@@ -196,7 +196,7 @@ extension Harness {
         precondition(view.draws == 1 && owner.frameTimer === playingTimer)
         owner.setPlaybackPaused(true)
         let paused = owner.sceneClock.snapshot()
-        precondition(simulatedFrames == 1 && view.qualityInputs.map(\.volume) == [true, false])
+        precondition(simulatedFrames == 1 && view.qualityInputs.map(\.volume) == [prepared, .disabled])
         precondition(surface.qualityStatus.completed?.volume == high, "quality tracks the last completed frame")
         complete(view, 1, true)
         precondition(surface.qualityStatus.completed?.volume == .disabled
@@ -205,10 +205,53 @@ extension Harness {
         view.renderVolumeUse = high
         owner.applySceneRenderQuality(.init(volumeLighting: prepared))
         complete(view, 2, true)
-        precondition(view.qualityInputs.map(\.volume) == [true, false, true] && simulatedFrames == 1)
+        precondition(view.qualityInputs.map(\.volume) == [prepared, .disabled, prepared] && simulatedFrames == 1)
         precondition(surface.qualityStatus.completed?.volume == high && surface.qualityStatus.completed?.shadow == shadow)
         frozen(owner, paused)
         stopped(owner)
+    }
+
+    static func crossVolumeOrdersPreservesFrozenCohort() {
+        let owner = SceneDesktopWallpaperSession()
+        owner.inPlaceVolumeSupport = .pointBothOrders
+        owner.onDisplayQualityChanged = {}
+        owner.setPlaybackPaused(true)
+        let surfaces = [owner.attach(1), owner.attach(2)]
+        let paused = owner.sceneClock.snapshot()
+        let high = SceneVolumeUse.rendered(.init(point: .fourPoint))
+        let ultra = SceneVolumeUse.rendered(.init(point: .sixPoint))
+        for surface in surfaces { surface.metalView.renderVolumeUse = high }
+        owner.startFrameDriver()
+        for surface in surfaces { complete(surface.metalView, 0, true) }
+
+        for surface in surfaces { surface.metalView.renderVolumeUse = ultra }
+        owner.applySceneRenderQuality(.init(volumeLighting: .ultra))
+        for surface in surfaces {
+            precondition(surface.qualityStatus.completed?.volume == high)
+            precondition(surface.metalView.qualityInputs.map(\.volume) == [.enabled, .ultra])
+            complete(surface.metalView, 1, true)
+            precondition(surface.qualityStatus.completed?.volume == ultra)
+            precondition(!surface.metalView.retiredVolumeDepth)
+            surface.metalView.renderVolumeUse = high
+        }
+        owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
+        for surface in surfaces {
+            complete(surface.metalView, 2, true)
+            precondition(surface.qualityStatus.completed?.volume == high)
+            precondition(surface.metalView.qualityInputs.map(\.volume) == [.enabled, .ultra, .enabled])
+        }
+        owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
+        precondition(surfaces.allSatisfy { $0.metalView.commits == 3 })
+        frozen(owner, paused)
+        stopped(owner)
+    }
+
+    static func volumeQualityChanges() {
+        canvasVolumeOutputChanges(.enabled, rendered: .init(point: .fourPoint, spot: true))
+        canvasVolumeOutputChanges(.ultra, rendered: .init(point: .sixPoint))
+        crossVolumeOrdersPreservesFrozenCohort()
+        volumeReopensAfterDepthRetirement()
+        sharedSpotlightVolumeOutputChanges()
     }
 
     static func volumeReopensAfterDepthRetirement() {
@@ -216,7 +259,7 @@ extension Harness {
             let owner = SceneDesktopWallpaperSession()
             if startsPaused { owner.setPlaybackPaused(true) }
             let surface = owner.attach(), view = surface.metalView
-            owner.inPlaceVolumeSupport = .pointLight
+            owner.inPlaceVolumeSupport = startsPaused ? .pointBothOrders : .pointLight
             owner.preparedVolumeLighting = .ultra
             owner.sceneVolumeLighting = .ultra
             owner.inPlaceShadowSupport = .allTiers
@@ -238,7 +281,7 @@ extension Harness {
             complete(view, 0, true)
             view.commandQueue.barriers[0].complete(true)
             DispatchQueue.main.drain()
-            precondition(!surface.waitsForQualityQueue && view.qualityInputs.map(\.volume) == [true, true])
+            precondition(!surface.waitsForQualityQueue && view.qualityInputs.map(\.volume) == [.ultra, .ultra])
             complete(view, 1, true)
             precondition(surface.qualityStatus.completed?.volume == volume && owner.sceneShadowQuality == .medium)
             frozen(owner, before)
@@ -266,7 +309,7 @@ extension Harness {
         view.renderVolumeUse = .rendered(.init(spot: true))
         owner.applySceneRenderQuality(.init(volumeLighting: .enabled))
         complete(view, 2, true)
-        precondition(view.qualityInputs.map(\.volume) == [true, false, true])
+        precondition(view.qualityInputs.map(\.volume) == [.enabled, .disabled, .enabled])
         precondition(surface.qualityStatus.completed?.volume == .rendered(.init(spot: true)))
         frozen(owner, paused)
         stopped(owner)
@@ -294,8 +337,8 @@ extension Harness {
             precondition(prepared.satisfies(off) == !hasReflectionHistory,
                          "volume-off remains a cold requirement when the prepared scene owns reflection history")
 
-            let inputOn = RenderQualityInput(bloom: true, reflection: hasReflectionHistory, volume: true)
-            let inputOff = RenderQualityInput(bloom: false, reflection: false, volume: hasReflectionHistory)
+            let inputOn = RenderQualityInput(bloom: true, reflection: hasReflectionHistory, volume: .enabled)
+            let inputOff = RenderQualityInput(bloom: false, reflection: false, volume: hasReflectionHistory ? .enabled : .disabled)
             owner.startFrameDriver()
             complete(view, 0, true)
             host.applySceneRenderQuality(off)
@@ -343,7 +386,7 @@ extension Harness {
         precondition(hdr.metalView.metalLayer.wantsExtendedDynamicRangeContent
             && !sdr.metalView.metalLayer.wantsExtendedDynamicRangeContent)
         for view in [hdr.metalView, sdr.metalView] {
-            precondition(view.qualityInputs.map(\.volume) == [true, false] && view.commits == 2)
+            precondition(view.qualityInputs.map(\.volume) == [.enabled, .disabled] && view.commits == 2)
             complete(view, 1, true)
         }
         frozen(owner, paused)
