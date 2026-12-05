@@ -386,6 +386,7 @@ extension SteamWorkshopService {
 
     nonisolated static func resolveContentType(
         project: SteamWorkshopProject?,
+        normalizedProjectType: String?,
         directory: URL?,
         videoURL: URL?,
         htmlURL: URL?,
@@ -400,9 +401,6 @@ extension SteamWorkshopService {
             return sceneContentType
         }
 
-        let normalizedProjectType = project?.type?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .localizedLowercase
         let declaredEntryPath = project?.file?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\\", with: "/")
@@ -657,31 +655,35 @@ extension SteamWorkshopService {
         }
         let effectiveVideoURL = exportedVideoURL ?? sourceVideoURL
         let browserItem = metadata?.item ?? context.fallbackItemsByID[identifier] ?? Self.loadDetailCache(id: identifier)
-        let declaredType = resolveContentType(
-            project: resolvedProject,
-            directory: resolvedLegacyDirectory,
-            videoURL: effectiveVideoURL,
-            htmlURL: entryHTMLURL,
-            dependencyItemID: dependencyItemID,
-            browserItem: browserItem
-        )
-        let sceneEntry: String? = if declaredType == .scene {
+        let projectType = resolvedProject?.type?.trimmingCharacters(in: .whitespacesAndNewlines).localizedLowercase
+        // The published type can identify a Scene after catalog metadata is lost. The runtime still reads the current project.
+        let publishedSceneFallback: SteamWorkshopLibraryCommit? = if let commit = metadata?.commit, commit.contentType == "scene",
+            !["scene", "video", "web"].contains(projectType ?? "") { commit } else { nil }
+        let declaredType: SteamWorkshopDownloadContentType = if publishedSceneFallback != nil {
+            .scene
+        } else {
+            resolveContentType(project: resolvedProject, normalizedProjectType: projectType, directory: resolvedLegacyDirectory,
+                videoURL: effectiveVideoURL, htmlURL: entryHTMLURL, dependencyItemID: dependencyItemID, browserItem: browserItem)
+        }
+        let sceneEntry: String? = if declaredType == .scene, publishedSceneFallback == nil {
             SceneProjectLoader.entryPath(for: resolvedProject?.file)
-        } else if declaredType == .unknown, resolvedProject == nil, let projectFileURL,
-                  FileManager.default.fileExists(atPath: projectFileURL.path) {
-            SceneProjectLoader.entryPath(for: nil)
+        } else if resolvedProject == nil, (publishedSceneFallback != nil || declaredType == .unknown),
+                  let projectFileURL, FileManager.default.fileExists(atPath: projectFileURL.path) {
+            SceneProjectLoader.entryPath(for: publishedSceneFallback?.entryPath)
         } else { nil }
-        let hasLocalContent = Self.hasLocalWorkshopContent(directory: resolvedLegacyDirectory, sceneEntry: sceneEntry,
-            videoURL: effectiveVideoURL, htmlURL: entryHTMLURL,
+        let localType = Self.localWorkshopContentType(declaredType, directory: resolvedLegacyDirectory,
+            sceneEntry: sceneEntry, videoURL: effectiveVideoURL, htmlURL: entryHTMLURL,
             hasDependency: dependencyItemID != nil)
-        guard hasLocalContent || (metadata?.commit != nil && resolvedLegacyDirectory != nil) else { return nil }
-        let contentType = hasLocalContent ? (sceneEntry == nil ? declaredType : .scene) : .unknown
+        guard localType != nil || (metadata?.commit != nil && resolvedLegacyDirectory != nil) else { return nil }
+        let contentType = localType ?? .unknown
+        // An incomplete Scene can still host a Web dependency. Its incidental video must not become a playable fallback.
+        let keepsVideo = declaredType != .scene || contentType == .scene
 
         return SteamWorkshopInstalledRecordPreparation(
             identifier: identifier, metadata: metadata, directory: resolvedLegacyDirectory,
             projectFileURL: projectFileURL, project: resolvedProject,
             folderURL: resolvedLegacyDirectory ?? effectiveVideoURL?.deletingLastPathComponent() ?? context.fallbackLibraryRoot,
-            sourceVideoURL: sourceVideoURL, exportedVideoURL: exportedVideoURL,
+            sourceVideoURL: keepsVideo ? sourceVideoURL : nil, exportedVideoURL: keepsVideo ? exportedVideoURL : nil,
             ownEntryHTMLURL: directEntryHTMLURL, dependencyHostEntryHTMLURL: dependencyEntryHTMLURL,
             dependencyHostFolderURL: dependencyHostFolderURL, entryHTMLURL: entryHTMLURL,
             resolvedWebRootURL: resolvedWebRootURL, browserItem: browserItem, contentType: contentType,
@@ -765,21 +767,23 @@ extension SteamWorkshopService {
         )
     }
 
-    nonisolated static func hasLocalWorkshopContent(directory: URL?, sceneEntry: String?,
-        videoURL: URL?, htmlURL: URL?, hasDependency: Bool) -> Bool {
+    nonisolated static func localWorkshopContentType(_ declaredType: SteamWorkshopDownloadContentType,
+        directory: URL?, sceneEntry: String?, videoURL: URL?, htmlURL: URL?,
+        hasDependency: Bool) -> SteamWorkshopDownloadContentType? {
         func isFile(_ url: URL?) -> Bool {
             guard let url else { return false }
             return (try? FileManager.default.attributesOfItem(atPath: url.path)[.type] as? FileAttributeType) == .typeRegular
         }
-        if isFile(videoURL) || isFile(htmlURL) { return true }
-        guard let directory else { return false }
-        let root = directory.resolvingSymlinksInPath().standardizedFileURL
-        if SceneProjectLoader.scenePackageURL(in: root, entryPath: sceneEntry ?? "scene.json",
-            packageExists: { isFile(root.appendingPathComponent($0)) }) != nil { return true }
-        if hasDependency && isFile(root.appendingPathComponent("project.json")) { return true }
-        guard let sceneEntry else { return false }
-        let entry = root.appendingPathComponent(sceneEntry).resolvingSymlinksInPath().standardizedFileURL
-        return entry.path.hasPrefix(root.path + "/") && isFile(entry)
+        if let directory, let sceneEntry {
+            let root = directory.resolvingSymlinksInPath().standardizedFileURL
+            if SceneProjectLoader.scenePackageURL(in: root, entryPath: sceneEntry,
+                packageExists: { isFile(root.appendingPathComponent($0)) }) != nil { return .scene }
+            let entry = root.appendingPathComponent(sceneEntry).resolvingSymlinksInPath().standardizedFileURL
+            if entry.path.hasPrefix(root.path + "/"), isFile(entry) { return .scene }
+        }
+        guard isFile(videoURL) || isFile(htmlURL)
+                || (hasDependency && isFile(directory?.appendingPathComponent("project.json"))) else { return nil }
+        return declaredType == .scene ? .unknown : declaredType
     }
 
     func browserItemForDownload(id: String) -> SteamWorkshopBrowserItem? {

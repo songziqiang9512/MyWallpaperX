@@ -21,12 +21,14 @@ class SteamLibraryInteractionTests(unittest.TestCase):
         navigation = (CORE / 'SteamWorkshopService+BrowseNavigation.swift').read_text()
         shell = (ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift').read_text()
         pages = (ROOT / 'MyWallpaperX/Models/WallpaperLibraryPage.swift').read_text()
+        models = (CORE / 'SteamWorkshopModels.swift').read_text()
         records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
         downloads = (CORE / 'SteamWorkshopService+Downloads.swift').read_text()
         scene_project = (ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Format/SceneProject.swift').read_text()
         harness = r'''
 import AppKit
 import Combine
+''' + method(models, 'nonisolated enum SteamWorkshopDownloadContentType:') + r'''
 nonisolated enum SceneProjectLoader {
 ''' + method(scene_project, '    static func scenePackageURL(') + r'''
 }
@@ -66,7 +68,7 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
     func pauseDownload(itemID: String) {}
     func resumeDownload(itemID: String) {}
     func promoteQueuedDownload(itemID: String) {}
-''' + method(downloads, '    func discardFailedDownload(') + '\n' + method(records, '    nonisolated static func hasLocalWorkshopContent(') + '\n' + method(navigation, '    func requestSteamWorkshopBrowserSelection(') + r'''
+''' + method(downloads, '    func discardFailedDownload(') + '\n' + method(records, '    nonisolated static func localWorkshopContentType(') + '\n' + method(navigation, '    func requestSteamWorkshopBrowserSelection(') + r'''
 }
 // Unselected source/file/history effects are recording leaves. The entire
 // generic action dispatcher and real Steam discard/JobStore execute unchanged.
@@ -254,26 +256,28 @@ extension Notification.Name { static let appKitSelectItemRequested = Notificatio
 
         let content = root.appendingPathComponent("Scene/123456")
         try FileManager.default.createDirectory(at: content, withIntermediateDirectories: true)
-        func admitted(scene: String? = nil, video: URL? = nil, web: URL? = nil, dependency: Bool = false) -> Bool {
-            SteamWorkshopService.hasLocalWorkshopContent(directory: content, sceneEntry: scene,
+        func localType(_ declaredType: SteamWorkshopDownloadContentType = .unknown, scene: String? = nil,
+                       video: URL? = nil, web: URL? = nil, dependency: Bool = false) -> SteamWorkshopDownloadContentType? {
+            SteamWorkshopService.localWorkshopContentType(declaredType, directory: content, sceneEntry: scene,
                 videoURL: video, htmlURL: web, hasDependency: dependency)
         }
-        precondition(!admitted())
+        precondition(localType() == nil)
         try Data("{}".utf8).write(to: content.appendingPathComponent(".mywallpaperx-steam-metadata.json"))
         try Data("{}".utf8).write(to: content.appendingPathComponent("project.json"))
-        precondition(!admitted(scene: "scene.json"), "metadata and project without content must not make a card")
-        precondition(admitted(dependency: true), "a real dependency preset is local content")
+        precondition(localType(.scene, scene: "scene.json") == nil, "metadata and project without content must not make a card")
+        precondition(localType(.web, dependency: true) == .web, "a real dependency preset is local content")
         let entry = content.appendingPathComponent("scene.json")
         try Data("{}".utf8).write(to: entry)
-        precondition(admitted(scene: "scene.json"))
-        precondition(admitted(video: entry) && admitted(web: entry))
+        precondition(localType(.scene, scene: "scene.json") == .scene)
+        precondition(localType(.video, video: entry) == .video && localType(.web, web: entry) == .web)
+        precondition(localType(.scene, scene: "missing.json", video: entry, web: entry, dependency: true) == .unknown)
         try FileManager.default.removeItem(at: entry)
-        precondition(!admitted(scene: "scene.json") && !admitted(video: entry) && !admitted(web: entry))
+        precondition(localType(.scene, scene: "scene.json") == nil && localType(.video, video: entry) == nil && localType(.web, web: entry) == nil)
         let outside = content.deletingLastPathComponent().appendingPathComponent("outside.json")
         try Data("{}".utf8).write(to: outside)
-        precondition(!admitted(scene: "../outside.json"))
+        precondition(localType(.scene, scene: "../outside.json") == nil)
         try FileManager.default.removeItem(at: content)
-        precondition(!admitted(dependency: true))
+        precondition(localType(.web, dependency: true) == nil)
         print("Local disk, queue actions and author routing PASS")
     }
 }

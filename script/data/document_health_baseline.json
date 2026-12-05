@@ -18,7 +18,7 @@
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
-      "bytes": 21924
+      "bytes": 22251
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -574,15 +574,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
-      "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
-      "owner": "Workshop direct playback entries",
-      "reason": "补齐由实际文件决定 Web、Video 入口和所租版本的边界及独立正反实机。",
-      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/main-window-playlists-redesign.md",
       "before": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
       "after": "b01c27027695cf7ef1a3577b7611a42fd881c4b1dd1320e21ba37bf0bdc7ec00",
@@ -805,6 +796,15 @@
       "owner": "wallpaper-quality",
       "reason": "明确定义多屏设置在跨引擎接管或回滚时的恢复边界。",
       "decision": "docs/architecture/playback-lifecycle-transaction-design.md#shared-display-scope-settlement"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/steam-workshop-acquisition-contract.md",
+      "before": "9d5442baac1ca402b4c1cde847ab1847f93406c64bb93930ddd7975c3bb51968",
+      "after": "eafc1a7da7c985376c371968a3d8b6d98b32aeb073c684ea88b38794fbe4f497",
+      "owner": "wallpaper-quality",
+      "reason": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
+      "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
     }
   ]
 }

@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c098d76c38adb5f5efc9532c02c58dbdc83ee31ba13f23900e292291908e849e",
+        "sourceSHA256": "16d020113ba3ffd5a07e4b93486da95bd427b43aa72a7ca77761a99ab505a076",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三类工坊实际入口、必需的宿主关系与已发布身份。",
-        "limitations": "签名本机以真实副本和隔离变体验证，未发起 Steam 账号下载。"
+        "scope": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
+        "limitations": "实际入口语义由编目行为门验证，运行时仍负责格式解析。"
       }
     },
     {

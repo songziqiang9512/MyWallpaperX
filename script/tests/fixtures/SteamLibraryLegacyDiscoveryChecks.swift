@@ -373,7 +373,57 @@ nonisolated final class LegacyDiscoveryObservation: @unchecked Sendable {
             && opaqueRecord?.contentType == .unknown && opaqueRecord?.videoURL == nil
             && samePath(opaqueRecord?.folderURL, opaque)
 
+        let missingEntryID = "99103"
+        let missingEntryPath = "library/Scene/\(missingEntryID)"
+        let missingEntryRoot = root.appendingPathComponent(missingEntryPath, isDirectory: true)
+        let publishedSceneEntry = "scenes/authored.json"
+        let missingEntryCommit = SteamWorkshopLibraryCommit(version: 3, workshopId: missingEntryID,
+            jobId: "scene-job", attempt: 1, directoryName: missingEntryID, manifestId: "79",
+            contentDigest: String(repeating: "c", count: 64), contentType: "scene", entryPath: publishedSceneEntry,
+            committedAt: fixedDate, generation: generation)
+        try json(missingEntryPath + "/project.json", ["type": "scene", "file": "missing.json", "dependency": "49999"])
+        try text(missingEntryPath + "/assets/video.mp4", "video asset")
+        try text(missingEntryPath + "/index.html", "HTML for a dependent Web wallpaper")
+        try put(missingEntryPath + "/" + SteamWorkshopLibraryTransaction.ownershipMarkerName,
+                JSONEncoder().encode(missingEntryCommit))
+        let missingEntryMetadata = [missingEntryID: snapshot(missingEntryID, folder: missingEntryRoot, commit: missingEntryCommit)]
+        let missingEntry = try build("managed-scene-without-entry", folder: missingEntryID,
+            managed: missingEntryMetadata, root: missingEntryRoot)
+        checks["managedSceneWithoutEntryStaysDownloadedWithoutPlayback"] = missingEntry?.status == .ready
+            && missingEntry?.contentType == .unknown && missingEntry?.videoURL == nil
+            && samePath(missingEntry?.folderURL, missingEntryRoot)
+        try json("library/Web/scene-missing-entry-shell/project.json", ["type": "web", "dependency": missingEntryID])
+        let dependent = try build("scene-missing-entry-shell", managed: missingEntryMetadata)
+        checks["webShellKeepsHTMLInManagedSceneWithoutEntry"] = dependent?.contentType == .web
+            && dependent?.dependencyStatus == .available(itemID: missingEntryID)
+            && samePath(dependent?.entryHTMLURL, missingEntryRoot.appendingPathComponent("index.html"))
+
         let oversizedProject = "{\"type\":\"scene\",\"unused\":\"" + String(repeating: "x", count: 1024 * 1024) + "\"}"
+        var sidecarsRemainUnplayable = true
+        for (name, project) in [("damaged", "unreadable metadata"), ("untyped", #"{"file":"index.html"}"#)] {
+            if name == "untyped" { try text(missingEntryPath + "/" + publishedSceneEntry, "{}") }
+            try text(missingEntryPath + "/project.json", project)
+            let record = try build("managed-scene-\(name)", folder: missingEntryID, managed: missingEntryMetadata, root: missingEntryRoot)
+            sidecarsRemainUnplayable = sidecarsRemainUnplayable && record?.status == .ready
+                && record?.contentType == .unknown && record?.videoURL == nil
+        }
+        try fm.removeItem(at: missingEntryRoot.appendingPathComponent("project.json"))
+        let missingProject = try build("managed-scene-missing-project", folder: missingEntryID,
+            managed: missingEntryMetadata, root: missingEntryRoot)
+        checks["managedSceneWithoutReadableTypeDoesNotLaunchSidecars"] = sidecarsRemainUnplayable
+            && missingProject?.status == .ready && missingProject?.contentType == .unknown && missingProject?.videoURL == nil
+        try text(missingEntryPath + "/project.json", oversizedProject.replacingOccurrences(
+            of: "\"type\":\"scene\",", with: "\"type\":\"scene\",\"file\":\"\(publishedSceneEntry)\","))
+        let restoredLoose = try build("managed-scene-oversized-project", folder: missingEntryID,
+            managed: missingEntryMetadata, root: missingEntryRoot)
+        checks["managedSceneWithOversizedProjectKeepsLooseEntryBesideSidecars"] = restoredLoose?.contentType == .scene
+        try fm.removeItem(at: missingEntryRoot.appendingPathComponent(publishedSceneEntry))
+        try json(missingEntryPath + "/project.json", ["type": "video", "file": "assets/video.mp4"])
+        let declaredVideo = try build("managed-scene-readable-video-project", folder: missingEntryID,
+            managed: missingEntryMetadata, root: missingEntryRoot)
+        checks["managedSceneStorageDefersToReadableAuthorType"] = declaredVideo?.contentType == .video
+            && samePath(declaredVideo?.videoURL, missingEntryRoot.appendingPathComponent("assets/video.mp4"))
+
         try Data(oversizedProject.utf8).write(to: opaque.appendingPathComponent("project.json"))
         let oversized = try build("oversized-managed-project", folder: opaqueID,
             managed: [opaqueID: opaqueMetadata], root: opaque)
