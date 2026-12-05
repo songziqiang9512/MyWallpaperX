@@ -214,7 +214,7 @@ extension UserCollectionsStore {
             if app.mainMenu?.performKeyEquivalent(with: event) != true { app.sendEvent(event) }
             await settle()
         }
-        func addButton(_ panel: NSWindow) -> NSButton { descendants(panel.contentView!, NSButton.self).first { $0.title.hasPrefix("添加 ") }! }
+        func addButton(_ panel: NSWindow) -> NSButton { descendants(panel.contentView!, NSButton.self).first { $0.title.hasPrefix("已添加 ") }! }
         func footer(_ panel: NSWindow) -> String { descendants(panel.contentView!, NSTextField.self).first { $0.stringValue.hasPrefix("已选 ") }!.stringValue }
         func filter(_ picker: WallpaperPlaylistPickerController, _ panel: NSWindow, text: String, expectedCount: Int = 1) async throws {
             let search = descendants(panel.contentView!, NSSearchField.self).first!
@@ -292,7 +292,7 @@ extension UserCollectionsStore {
         checks["picker-uses-detail-material-without-observing-main-tint-and-keeps-native-capsules"] = panel.contentView is WallpaperPanelSurface
             && sharedTint.request?.revision == sourceRevision && tintLoads == 0 && source.segmentStyle == .capsule
             && source.borderShape == .capsule && zoom.borderShape == .capsule
-            && descendants(panel.contentView!, NSButton.self).filter { ["取消", "添加 0 项"].contains($0.title) }.allSatisfy {
+            && descendants(panel.contentView!, NSButton.self).filter { ["取消", "已添加 0 项"].contains($0.title) }.allSatisfy {
                 $0.borderShape == .capsule && $0.bezelStyle == .glass && $0.controlSize == .large
             }
         panel.makeFirstResponder(grid.collection)
@@ -325,7 +325,7 @@ extension UserCollectionsStore {
         try await key(0, "a", modifiers: .command)
         tracePicker("after-native-select-all", panel: panel, grid: grid)
         checks["picker-command-a-selects-the-real-grid-and-reports-selected-new-existing-counts"] = grid.selection.references.count == 8
-            && footer(panel) == "已选 8 项 · 将新增 6 项 · 2 项已在列表" && addButton(panel).title == "添加 6 项"
+            && footer(panel) == "已选 8 项 · 将新增 6 项 · 2 项已在列表" && addButton(panel).title == "已添加 6 项"
         let existing = Set([values[0].reference, values[6].reference])
         let markerBindings = grid.collection.visibleItems().allSatisfy { cell in
             guard let path = grid.collection.indexPath(for: cell), let decoration = marker(cell) else { return false }
@@ -338,7 +338,7 @@ extension UserCollectionsStore {
         await settle()
         tracePicker("after-external-membership-publish", panel: panel, grid: grid)
         checks["external-membership-echo-recomputes-new-count-without-clearing-selection"] = footer(panel) == "已选 8 项 · 将新增 5 项 · 3 项已在列表"
-            && addButton(panel).title == "添加 5 项" && grid.selection.references.count == 8
+            && addButton(panel).title == "已添加 5 项" && grid.selection.references.count == 8
         let child = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 180), styleMask: [.titled], backing: .buffered, defer: false)
         child.isReleasedWhenClosed = false
         panel.beginSheet(child, completionHandler: { _ in })
@@ -354,7 +354,7 @@ extension UserCollectionsStore {
         tracePicker("after-native-video-filter", panel: panel, grid: grid)
         checks["source-filter-clips-selection-and-all-existing-selection-disables-add-zero"] = grid.items.count == 2
             && grid.selection.references.count == 2 && footer(panel) == "已选 2 项 · 将新增 0 项 · 2 项已在列表"
-            && addButton(panel).title == "添加 0 项" && !addButton(panel).isEnabled
+            && addButton(panel).title == "已添加 0 项" && !addButton(panel).isEnabled
         let beforeNoop = collections.snapshot
         addButton(panel).performClick(nil); await settle()
         checks["all-existing-add-zero-does-not-write-or-report-a-fake-success"] = collections.snapshot == beforeNoop && workspace.memberEdits.isEmpty

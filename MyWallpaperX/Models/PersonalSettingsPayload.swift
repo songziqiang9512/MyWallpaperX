@@ -55,6 +55,7 @@ nonisolated struct PersonalSettingsPreferences: Codable, Equatable, Sendable {
     var nextWallpaperHotkey: String?
     var togglePlaybackHotkey: String?
     var toggleMuteHotkey: String?
+    var menuShortcutOverrides: [String: WallpaperKeyboardShortcut]?
     var sceneHDRDisplayEnabled: Bool?
     var scenePostProcessingMode: String?
     var sceneShadowQuality: String?
@@ -108,6 +109,7 @@ nonisolated struct PersonalSettingsPreferences: Codable, Equatable, Sendable {
         nextWallpaperHotkey = settings.nextWallpaperHotkey.rawValue
         togglePlaybackHotkey = settings.togglePlaybackHotkey.rawValue
         toggleMuteHotkey = settings.toggleMuteHotkey.rawValue
+        menuShortcutOverrides = settings.menuShortcutOverrides
         idleTimeoutMinutes = settings.idleTimeoutMinutes
         multiDisplayEnabled = settings.multiDisplayEnabled
         videoFillMode = settings.videoFillMode.rawValue
@@ -140,10 +142,10 @@ nonisolated struct PersonalSettingsPreferences: Codable, Equatable, Sendable {
         guard systemHotkeysEnabled == false else { return }
         systemHotkeysEnabled = true
         // Preserve missing fields so an incomplete recovery snapshot still cannot match.
-        previousWallpaperHotkey? = FunctionKeyShortcut.none.rawValue
-        nextWallpaperHotkey? = FunctionKeyShortcut.none.rawValue
-        togglePlaybackHotkey? = FunctionKeyShortcut.none.rawValue
-        toggleMuteHotkey? = FunctionKeyShortcut.none.rawValue
+        previousWallpaperHotkey? = WallpaperKeyboardShortcut.none.rawValue
+        nextWallpaperHotkey? = WallpaperKeyboardShortcut.none.rawValue
+        togglePlaybackHotkey? = WallpaperKeyboardShortcut.none.rawValue
+        toggleMuteHotkey? = WallpaperKeyboardShortcut.none.rawValue
     }
 
     @MainActor func applying(to current: WallpaperSettings) -> WallpaperSettings {
@@ -161,9 +163,9 @@ nonisolated struct PersonalSettingsPreferences: Codable, Equatable, Sendable {
         if let pauseWhenOtherAppFocused { result.pauseWhenOtherAppFocused = pauseWhenOtherAppFocused }
         if let pauseWhenUnplugged { result.pauseWhenUnplugged = pauseWhenUnplugged }
         if let pauseWhenIdle { result.pauseWhenIdle = pauseWhenIdle }
-        func shortcut(_ rawValue: String?, keeping existing: FunctionKeyShortcut) -> FunctionKeyShortcut {
+        func shortcut(_ rawValue: String?, keeping existing: WallpaperKeyboardShortcut) -> WallpaperKeyboardShortcut {
             if systemHotkeysEnabled == false { return .none }
-            return rawValue.flatMap(FunctionKeyShortcut.init(rawValue:)) ?? existing
+            return rawValue.flatMap(WallpaperKeyboardShortcut.init(rawValue:)) ?? existing
         }
         let hotkeys = WallpaperSettings.normalizedHotkeyBindings(
             previous: shortcut(previousWallpaperHotkey, keeping: current.previousWallpaperHotkey),
@@ -172,6 +174,11 @@ nonisolated struct PersonalSettingsPreferences: Codable, Equatable, Sendable {
             muteToggle: shortcut(toggleMuteHotkey, keeping: current.toggleMuteHotkey))
         (result.previousWallpaperHotkey, result.nextWallpaperHotkey,
          result.togglePlaybackHotkey, result.toggleMuteHotkey) = hotkeys
+        let playback = [hotkeys.previous, hotkeys.next, hotkeys.playPause, hotkeys.muteToggle]
+        let occupied = Set(playback.filter { $0 != .none }.map(\.menuBinding))
+        result.menuShortcutOverrides = (menuShortcutOverrides ?? current.menuShortcutOverrides).mapValues { binding in
+            occupied.contains(binding.menuBinding) ? .none : binding.menuBinding
+        }
         if let idleTimeoutMinutes { result.idleTimeoutMinutes = Self.nearest([5, 10, 15, 20, 30, 60], to: idleTimeoutMinutes) }
         if let multiDisplayEnabled { result.multiDisplayEnabled = multiDisplayEnabled }
         if let videoFillMode, let value = VideoFillMode(rawValue: videoFillMode) { result.videoFillMode = value }

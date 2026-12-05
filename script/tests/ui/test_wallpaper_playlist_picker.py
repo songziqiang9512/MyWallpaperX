@@ -14,7 +14,7 @@ import unittest
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
 from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
-from script.tests.ui.test_main_menu_commands import browser_menu_fixture
+from script.tests.ui.test_main_menu_commands import CATALOG, browser_menu_fixture, compile_menu_catalog
 from script.tests.ui.test_wallpaper_library_query import instrument_catalog_preparations
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -33,7 +33,7 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             'Shared/ThumbnailRequest.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift',
             'Shared/UI/GridThumbnailPrefetchDemand.swift', 'Shared/UI/WallpaperInspectorActions.swift',
             'Shell/WallpaperLibraryGridController.swift', 'Shell/WallpaperLibraryCollectionView.swift', 'App/WallpaperPlaylistPickerController.swift',
-            'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift',
         ]
         paths = [ROOT / 'MyWallpaperX' / path for path in relative]
         paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
@@ -42,7 +42,7 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
         menu_fixture = ROOT / 'script/tests/fixtures/MainMenuCommandsHarness.swift'
         delegate = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
         commands = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
-        observed = [*paths, fixture, menu_fixture, delegate, commands, Path(__file__),
+        observed = [*paths, CATALOG, fixture, menu_fixture, delegate, commands, Path(__file__),
                     ROOT / 'script/tests/support/native_app_harness.py', ROOT / 'script/tests/ui/test_ui_library_algorithms.py',
                     ROOT / 'script/tests/ui/test_main_menu_commands.py', ROOT / 'script/tests/fixtures/MainMenuBrowserSelectionHarness.swift',
                     ROOT / 'MyWallpaperX/App/WallpaperLibraryWindowComposition.swift',
@@ -56,7 +56,7 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             declaration(commands.read_text(), 'nonisolated struct WallpaperLibraryFavoriteActionState'))
         methods = declaration(delegate.read_text(), ' func validateMenuItem(')
         for action in ['createPlaylist', 'import', 'undo', 'redo', 'toggleMultiSelect', 'deleteSelected',
-                       'focusSearch', 'zoomIn', 'zoomOut', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
+                       'focusSearch', 'zoomIn', 'zoomOut', 'togglePlaybackQueue', 'setAsWallpaper', 'nextWallpaper', 'previousWallpaper',
                        'toggleFavorite', 'addToPlaylist', 'showInfo', 'preview', 'revealInFinder', 'navigateLibraryPage', 'closeWindow']:
             methods += '\n' + declaration(delegate.read_text(), ' @objc func ' + action + 'MenuAction(')
         prelude = prelude.replace('// ACTUAL_DELEGATE_MENU', methods)
@@ -89,11 +89,12 @@ class WallpaperPlaylistPickerTests(unittest.TestCase):
             source = work / 'Checks.swift'
             source.write_text(prelude + '\n' + template)
             binary = prepare_native_app(work, 'WallpaperPlaylistPicker')
+            compile_menu_catalog(binary)
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *copies, str(source), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = run_native_app(binary, (str(work / 'relations.sqlite3'),), timeout=60)
+            run = run_native_app(binary, (str(work / 'relations.sqlite3'), '-AppleLanguages', '(zh-Hans)'), timeout=60)
             diagnostic = f'LaunchServices={run.launch_returncode}\nstdout:\n{run.stdout}\nstderr:\n{run.stderr}'
             self.assertEqual(run.launch_returncode, 0, diagnostic)
             self.assertTrue(run.stdout.strip(), diagnostic)

@@ -20,6 +20,8 @@ final class GlobalHotkeyManager {
     }
 
     private var registeredHotkeys: [RegisteredHotkey] = []
+    private var assignments: [WallpaperKeyboardShortcut] = []
+    private var isRecording = false
     private var eventHandlerRef: EventHandlerRef?
     private let hotkeySignature: OSType = 0x4D575858 // MWXX
 
@@ -28,11 +30,42 @@ final class GlobalHotkeyManager {
     }
 
     func update(with settings: WallpaperSettings) {
-        unregisterAll()
+        assignments = SystemHotkeyAction.allCases.map { settings[keyPath: $0.settingsKeyPath] }
+        if !isRecording { registerAssignments() }
+    }
 
-        for (index, action) in SystemHotkeyAction.allCases.enumerated() {
-            registerHotkey(settings[keyPath: action.settingsKeyPath], action: action, id: UInt32(index + 1))
+    func setRecording(_ recording: Bool) {
+        isRecording = recording
+        if recording { unregisterAll() }
+        else { registerAssignments() }
+    }
+
+    func canRegister(_ shortcut: WallpaperKeyboardShortcut) -> Bool {
+        guard let ref = reserve(shortcut, id: 0) else { return false }
+        UnregisterEventHotKey(ref)
+        return true
+    }
+
+    private func registerAssignments() {
+        unregisterAll()
+        for (index, (action, shortcut)) in zip(SystemHotkeyAction.allCases, assignments).enumerated() {
+            let id = UInt32(index + 1)
+            guard let ref = reserve(shortcut, id: id) else { continue }
+            registeredHotkeys.append(RegisteredHotkey(id: id, action: action, ref: ref))
         }
+    }
+
+    private func reserve(_ shortcut: WallpaperKeyboardShortcut, id: UInt32) -> EventHotKeyRef? {
+        guard let code = shortcut.keyCode else { return nil }
+        let flags = shortcut.modifierFlags
+        let modifiers: [(NSEvent.ModifierFlags, Int)] = [
+            (.command, cmdKey), (.shift, shiftKey), (.option, optionKey), (.control, controlKey)
+        ]
+        let mask = modifiers.reduce(0) { flags.contains($1.0) ? $0 | UInt32($1.1) : $0 }
+        var hotKeyRef: EventHotKeyRef?
+        let hotKeyID = EventHotKeyID(signature: hotkeySignature, id: id)
+        let status = RegisterEventHotKey(UInt32(code), mask, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
+        return status == noErr ? hotKeyRef : nil
     }
 
     private func installEventHandlerIfNeeded() {
@@ -55,7 +88,7 @@ final class GlobalHotkeyManager {
                     &hotKeyID
                 )
 
-                guard status == noErr,
+                guard status == noErr, hotKeyID.signature == GlobalHotkeyManager.shared.hotkeySignature,
                       let action = GlobalHotkeyManager.shared.action(for: hotKeyID.id) else {
                     return noErr
                 }
@@ -72,20 +105,6 @@ final class GlobalHotkeyManager {
         )
     }
 
-    private func registerHotkey(_ shortcut: FunctionKeyShortcut, action: SystemHotkeyAction, id: UInt32) {
-        guard shortcut != .none,
-              let keyCode = keyCode(for: shortcut) else {
-            return
-        }
-
-        var hotKeyRef: EventHotKeyRef?
-        let hotKeyID = EventHotKeyID(signature: hotkeySignature, id: id)
-        let status = RegisterEventHotKey(UInt32(keyCode), 0, hotKeyID, GetApplicationEventTarget(), 0, &hotKeyRef)
-        guard status == noErr, let hotKeyRef else { return }
-
-        registeredHotkeys.append(RegisteredHotkey(id: id, action: action, ref: hotKeyRef))
-    }
-
     private func unregisterAll() {
         for hotkey in registeredHotkeys {
             UnregisterEventHotKey(hotkey.ref)
@@ -97,21 +116,4 @@ final class GlobalHotkeyManager {
         registeredHotkeys.first(where: { $0.id == id })?.action
     }
 
-    private func keyCode(for shortcut: FunctionKeyShortcut) -> Int? {
-        switch shortcut {
-        case .none: return nil
-        case .f1: return kVK_F1
-        case .f2: return kVK_F2
-        case .f3: return kVK_F3
-        case .f4: return kVK_F4
-        case .f5: return kVK_F5
-        case .f6: return kVK_F6
-        case .f7: return kVK_F7
-        case .f8: return kVK_F8
-        case .f9: return kVK_F9
-        case .f10: return kVK_F10
-        case .f11: return kVK_F11
-        case .f12: return kVK_F12
-        }
-    }
 }

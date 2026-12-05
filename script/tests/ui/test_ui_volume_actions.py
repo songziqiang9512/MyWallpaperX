@@ -41,6 +41,7 @@ class UIVolumeActionsTests(unittest.TestCase):
             "Core/PlaybackControl/PlaybackCommandMultiplexer.swift",
             "Core/PlaybackControl/PlaybackPerformanceProfile.swift",
             "Modules/VideoLibrary/Core/VideoPlaybackCommandHandler.swift",
+            "Models/WallpaperKeyboardShortcut.swift",
             "Shared/Settings/AppSettingsPanelDependency.swift",
         )]
         paths = [status, status_panel, settings, manager, engine, daemon, scene, fixture,

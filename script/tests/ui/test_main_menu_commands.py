@@ -40,7 +40,7 @@ class MainMenuCommandTests(unittest.TestCase):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
             'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
         paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
         delegate_path = ROOT / 'MyWallpaperX/App/AppDelegate.swift'
         commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
@@ -96,7 +96,7 @@ class MainMenuCommandTests(unittest.TestCase):
         paths = [ROOT / 'MyWallpaperX' / p for p in (
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
             'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperLibrarySheetPresentation.swift',
-            'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
+            'Models/WallpaperKeyboardShortcut.swift', 'App/MainMenuBuilder.swift', 'App/MainWindowMenuCommands.swift')]
         delegate = (ROOT / 'MyWallpaperX/App/AppDelegate.swift').read_text()
         methods = declaration(delegate, ' func validateMenuItem(')
         actions = ['createPlaylist', 'import', 'undo', 'redo', 'toggleMultiSelect', 'deleteSelected',

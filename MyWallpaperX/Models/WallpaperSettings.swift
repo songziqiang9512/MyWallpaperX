@@ -31,10 +31,11 @@ public struct WallpaperSettings: Codable, Equatable {
     var syncSystemWallpaper: Bool = false // 同步改变系统壁纸
     var pauseWhenUnplugged: Bool = false // 未连接电源时暂停播放
     var pauseWhenIdle: Bool = false // 电脑不活跃时暂停播放
-    var previousWallpaperHotkey: FunctionKeyShortcut = .none
-    var nextWallpaperHotkey: FunctionKeyShortcut = .none
-    var togglePlaybackHotkey: FunctionKeyShortcut = .none
-    var toggleMuteHotkey: FunctionKeyShortcut = .none
+    var previousWallpaperHotkey: WallpaperKeyboardShortcut = .f7
+    var nextWallpaperHotkey: WallpaperKeyboardShortcut = .f9
+    var togglePlaybackHotkey: WallpaperKeyboardShortcut = .f8
+    var toggleMuteHotkey: WallpaperKeyboardShortcut = .f10
+    var menuShortcutOverrides: [String: WallpaperKeyboardShortcut] = [:]
     var playbackRate: Double = 1.0 // 播放速率（0.5 慢速 / 1.0 正常 / 3.0 快速）
     var playbackRateEnabled: Bool = false // 是否启用播放速率控制
     var systemAudioSpectrumEnabled: Bool = false // 是否显示系统音频频谱（实验功能）
@@ -59,14 +60,14 @@ public struct WallpaperSettings: Codable, Equatable {
 
     /// A repeated non-none key belongs to the first action in this fixed priority.
     nonisolated static func normalizedHotkeyBindings(
-        previous: FunctionKeyShortcut, next: FunctionKeyShortcut,
-        playPause: FunctionKeyShortcut, muteToggle: FunctionKeyShortcut
-    ) -> (previous: FunctionKeyShortcut, next: FunctionKeyShortcut,
-          playPause: FunctionKeyShortcut, muteToggle: FunctionKeyShortcut) {
-        var used = Set<FunctionKeyShortcut>()
-        func unique(_ shortcut: FunctionKeyShortcut) -> FunctionKeyShortcut {
-            guard shortcut != .none else { return .none }
-            return used.insert(shortcut).inserted ? shortcut : .none
+        previous: WallpaperKeyboardShortcut, next: WallpaperKeyboardShortcut,
+        playPause: WallpaperKeyboardShortcut, muteToggle: WallpaperKeyboardShortcut
+    ) -> (previous: WallpaperKeyboardShortcut, next: WallpaperKeyboardShortcut,
+          playPause: WallpaperKeyboardShortcut, muteToggle: WallpaperKeyboardShortcut) {
+        var used = Set<UInt32>()
+        func unique(_ shortcut: WallpaperKeyboardShortcut) -> WallpaperKeyboardShortcut {
+            guard let identity = shortcut.hardwareIdentity else { return .none }
+            return used.insert(identity).inserted ? shortcut : .none
         }
         return (unique(previous), unique(next), unique(playPause), unique(muteToggle))
     }
@@ -96,11 +97,17 @@ public struct WallpaperSettings: Codable, Equatable {
         pauseWhenIdle = try container.decodeIfPresent(Bool.self, forKey: .pauseWhenIdle) ?? defaults.pauseWhenIdle
         let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
         if try legacy.decodeIfPresent(Bool.self, forKey: .systemHotkeysEnabled) != false {
-            previousWallpaperHotkey = try container.decodeIfPresent(FunctionKeyShortcut.self, forKey: .previousWallpaperHotkey) ?? defaults.previousWallpaperHotkey
-            nextWallpaperHotkey = try container.decodeIfPresent(FunctionKeyShortcut.self, forKey: .nextWallpaperHotkey) ?? defaults.nextWallpaperHotkey
-            togglePlaybackHotkey = try container.decodeIfPresent(FunctionKeyShortcut.self, forKey: .togglePlaybackHotkey) ?? defaults.togglePlaybackHotkey
-            toggleMuteHotkey = try container.decodeIfPresent(FunctionKeyShortcut.self, forKey: .toggleMuteHotkey) ?? defaults.toggleMuteHotkey
+            previousWallpaperHotkey = try container.decodeIfPresent(WallpaperKeyboardShortcut.self, forKey: .previousWallpaperHotkey) ?? defaults.previousWallpaperHotkey
+            nextWallpaperHotkey = try container.decodeIfPresent(WallpaperKeyboardShortcut.self, forKey: .nextWallpaperHotkey) ?? defaults.nextWallpaperHotkey
+            togglePlaybackHotkey = try container.decodeIfPresent(WallpaperKeyboardShortcut.self, forKey: .togglePlaybackHotkey) ?? defaults.togglePlaybackHotkey
+            toggleMuteHotkey = try container.decodeIfPresent(WallpaperKeyboardShortcut.self, forKey: .toggleMuteHotkey) ?? defaults.toggleMuteHotkey
+        } else {
+            previousWallpaperHotkey = .none
+            nextWallpaperHotkey = .none
+            togglePlaybackHotkey = .none
+            toggleMuteHotkey = .none
         }
+        menuShortcutOverrides = try container.decodeIfPresent([String: WallpaperKeyboardShortcut].self, forKey: .menuShortcutOverrides) ?? [:]
         playbackRate = try container.decodeIfPresent(Double.self, forKey: .playbackRate) ?? defaults.playbackRate
         playbackRateEnabled = try container.decodeIfPresent(Bool.self, forKey: .playbackRateEnabled) ?? defaults.playbackRateEnabled
         systemAudioSpectrumEnabled = try container.decodeIfPresent(Bool.self, forKey: .systemAudioSpectrumEnabled) ?? defaults.systemAudioSpectrumEnabled
@@ -152,6 +159,7 @@ public struct WallpaperSettings: Codable, Equatable {
         case nextWallpaperHotkey
         case togglePlaybackHotkey
         case toggleMuteHotkey
+        case menuShortcutOverrides
         case playbackRate
         case playbackRateEnabled
         case systemAudioSpectrumEnabled

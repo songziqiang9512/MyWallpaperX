@@ -524,6 +524,7 @@ extension Notification.Name {
             compiled = subprocess.run(['xcrun', 'swiftc', '-swift-version', '5', '-parse-as-library',
                 *map(str, GATE_SOURCES),
                 str(ROOT / 'MyWallpaperX/Models/WallpaperSettings.swift'),
+                str(ROOT / 'MyWallpaperX/Models/WallpaperKeyboardShortcut.swift'),
                 str(ROOT / 'MyWallpaperX/Models/WallpaperControls.swift'),
                 str(ROOT / 'MyWallpaperX/Models/ScreenSaverPreferences.swift'),
                 str(PLAYBACK / 'DaemonProtocol.swift'),

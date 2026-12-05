@@ -12,6 +12,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  private var dockPreferenceObserver: AnyCancellable?
  private var appearanceObserver: AnyCancellable?
  private var iconAppearanceObserver: AnyCancellable?
+ private var menuShortcutObserver: AnyCancellable?
  private var statusBarController: StatusBarController?
  private var pendingInitialWindowOpen: DispatchWorkItem?
  private var didPrepareProductTermination = false
@@ -62,6 +63,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  }
  MainMenuBuilder.installMainMenu()
  MainWindowCoordinator.setDockIconVisible(false)
+ menuShortcutObserver = WallpaperManager.shared.$settings.map(\.menuShortcutOverrides).removeDuplicates()
+     .sink { MainMenuBuilder.applyShortcutOverrides($0) }
  dockPreferenceObserver = WallpaperManager.shared.$settings.map(\.keepDockIconVisible).removeDuplicates().dropFirst()
      .sink { keepInDock in
          MainWindowCoordinator.setDockIconVisible(MainWindowCoordinator.mainWindow()?.isVisible == true, keepInDock: keepInDock)

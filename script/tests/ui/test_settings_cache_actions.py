@@ -16,6 +16,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
+SHORTCUT = ROOT / "MyWallpaperX/Models/WallpaperKeyboardShortcut.swift"
 
 
 class SettingsCacheActionsTests(unittest.TestCase):
@@ -29,7 +30,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
         fixture = ROOT / "script/tests/fixtures/SettingsIntervalEditingHarness.swift"
         display_configuration = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+DisplayConfiguration.swift"
         daemon_protocol = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol.swift"
-        paths = [daemon_protocol, settings, layout, readouts, dependency, quality, settings_components, fixture, display_configuration, Path(__file__).resolve()]
+        paths = [daemon_protocol, settings, layout, readouts, dependency, quality, settings_components, fixture, display_configuration, SHORTCUT, Path(__file__).resolve()]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         source = settings.read_text()
         refresh = declaration(source, "    func refreshFromState()")
@@ -89,7 +90,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
             copied = work / "Checks.swift"; copied.write_text(actual)
             binary = work / "checks"
             build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *SWIFT_ISOLATION_FLAGS,
-                "-warnings-as-errors", *map(str, (dependency, quality, settings_components, copied)),
+                "-warnings-as-errors", *map(str, (dependency, quality, settings_components, SHORTCUT, copied)),
                 "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=100)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
@@ -112,7 +113,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core"
         playback = manager / "WallpaperManager+PlaybackSettings.swift"
         persistence = manager / "WallpaperManager+Persistence.swift"
-        paths = [controller, settings, dependency, fixture, playback, persistence, Path(__file__).resolve()]
+        paths = [controller, settings, dependency, fixture, playback, persistence, SHORTCUT, Path(__file__).resolve()]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         source = fixture.read_text().replace("// ACTUAL_ACTION_FACTORY", declaration(
             controller.read_text(), "    private lazy var settingsActions:") + "()")
@@ -138,7 +139,7 @@ class SettingsCacheActionsTests(unittest.TestCase):
             actual = work / "Checks.swift"
             actual.write_text(source)
             binary = work / "checks"
-            build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *SWIFT_ISOLATION_FLAGS, str(dependency), str(actual),
+            build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *SWIFT_ISOLATION_FLAGS, str(dependency), str(SHORTCUT), str(actual),
                 "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=100)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)

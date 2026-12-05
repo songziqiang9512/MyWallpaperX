@@ -127,7 +127,7 @@ extension PersonalSettingsImportHarness {
         failViewSave = false
         let record = try JSONSerialization.jsonObject(with: Data(contentsOf: recovery)) as! [String: Any]
         let savedPatch = record["videoSortPatch"] as! [String: Any]
-        checks["RecoveryPersistsExactBeforeTargetAndPreferencesBoundary"] = record["schemaVersion"] as? Int == 4
+        checks["RecoveryPersistsExactBeforeTargetAndPreferencesBoundary"] = record["schemaVersion"] as? Int == 5
             && record["stage"] as? Int == 4 && (savedPatch["before"] as? [String: Any])?["mode"] as? String == "name"
             && (savedPatch["target"] as? [String: Any])?["mode"] as? String == "fileSize"
         let restartedView = WallpaperLibraryPresentation(collections: controller, defaults: manager.defaults)

@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 import Foundation
 
 enum AppSettingsSection: String, CaseIterable {
-    case system, interface, playback, quality, display, efficiency, hotkeys, maintenance, about
+    case system, interface, playback, quality, efficiency, hotkeys, maintenance, about
 }
 
 final class AppKitSettingsContainerView: NSView {
@@ -35,9 +35,8 @@ final class AppKitSettingsContainerView: NSView {
     var isUpdatingUI = false
     var isDocumentFrameUpdateScheduled = false
     // refreshFromState 的差分快照：滑块拖动等高频 settings 写入会反复触发全量回填，
-    // 这里记录三条昂贵路径（热键菜单状态、SMAppService 同步查询、fittingSize 整树求解）
+    // 这里记录 SMAppService 同步查询与 fittingSize 整树求解
     // 的相关输入，值未变时跳过对应工作。
-    var lastHotkeyInputsSignature: [FunctionKeyShortcut] = []
     private var lastStartOnBootSetting: Bool?
     private var lastKnownStartOnBootSystemEnabled: Bool?
     private var muteStateObserver: NSObjectProtocol?
@@ -106,7 +105,11 @@ final class AppKitSettingsContainerView: NSView {
     let systemAudioSpectrumOffsetYValueLabel = NSTextField(labelWithString: "0%")
     let systemAudioSpectrumPeakCapsSwitch = AppKitSettingsContainerView.toggle()
     var systemAudioSpectrumOptionsContainer: NSView?
-    var hotkeyPopups: [SystemHotkeyAction: NSPopUpButton] = [:]
+    private lazy var shortcutForm: AppKitShortcutSettingsForm = {
+        let section = AppKitShortcutSettingsForm(dependency: dependency)
+        section.install(in: forms[.hotkeys]!)
+        return section
+    }()
 
     let pauseOtherAppFocusedSwitch = AppKitSettingsContainerView.toggle()
     let pauseOtherAppFullscreenSwitch = AppKitSettingsContainerView.toggle()
@@ -120,6 +123,7 @@ final class AppKitSettingsContainerView: NSView {
         maxValue: Double(AnimationFrameRate.maximum), target: nil, action: nil
     )
     let sceneFPSField = NSTextField(string: "")
+    let sceneFPSStepper = NSStepper()
     let sceneFPSEffectiveLabel = NSTextField(labelWithString: "")
 
     let keepDockIconSwitch = AppKitSettingsContainerView.toggle()
@@ -264,7 +268,6 @@ final class AppKitSettingsContainerView: NSView {
         libraryBackgroundPopup.selectItem(withTag: LibraryBackgroundStyle.allCases.firstIndex(of: settings.libraryBackgroundStyle) ?? 0)
         libraryCardClickPopup.selectItem(withTag: LibraryCardClickAction.allCases.firstIndex(of: settings.libraryCardClickAction) ?? 0)
 
-        refreshHotkeyRowsIfInputsChanged()
         if layoutVisibilitySignature() != visibilityBefore {
             scheduleDocumentFrameUpdate()
         }
@@ -272,8 +275,8 @@ final class AppKitSettingsContainerView: NSView {
 
     private func layoutVisibilitySignature() -> [Bool?] {
         switch visibleSection {
-        case .playback: [autoSwitchRow?.isHidden, intervalRowView?.isHidden, playbackRateControls?.isHidden]
-        case .system: [systemAudioSpectrumOptionsContainer?.isHidden]
+        case .playback: [autoSwitchRow?.isHidden, intervalRowView?.isHidden, playbackRateControls?.isHidden,
+                         systemAudioSpectrumOptionsContainer?.isHidden]
         case .efficiency: [idleTimeoutRowView?.isHidden]
         default: []
         }
@@ -290,6 +293,8 @@ final class AppKitSettingsContainerView: NSView {
     }
 
     private func attachActiveForm() {
+        // Startup can construct Settings before AppDelegate installs the menu.
+        if visibleSection == .hotkeys { _ = shortcutForm }
         let form = activeForm
         contentContainer.addSubview(form)
         NSLayoutConstraint.activate([
@@ -949,6 +954,14 @@ final class AppKitSettingsContainerView: NSView {
 }
 
 extension AppKitSettingsContainerView: NSTextFieldDelegate {
+    func controlTextDidChange(_ notification: Notification) {
+        guard notification.object as? NSTextField === sceneFPSField,
+              let editor = sceneFPSField.currentEditor() else { return }
+        let draft = Int(editor.string.trimmingCharacters(in: .whitespacesAndNewlines))
+            .flatMap(AnimationFrameRate.init(rawValue:))
+        sceneFPSStepper.integerValue = draft?.rawValue ?? sceneFPSControl.integerValue
+    }
+
     func controlTextDidEndEditing(_ notification: Notification) {
         guard !isUpdatingUI, let textField = notification.object as? NSTextField else { return }
         let input = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)

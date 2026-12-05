@@ -25,7 +25,6 @@ struct AppSettingsActions {
     var updateLoginItemStatus: () -> Void = {}
     var openScreenSaverSettings: () -> Void = {}
     var updateVolume: (_ volume: Double) -> Void = { _ in }
-    var openProjectWebsite: () -> Void = {}
     var checkForUpdates: (_ sender: Any?) -> Void = { _ in }
     var automaticUpdateChecksEnabled: () -> Bool? = { nil }
     var automaticUpdateDownloadsEnabled: () -> Bool = { false }
@@ -38,9 +37,11 @@ struct AppSettingsActions {
 final class AppSettingsPanelDependency: ObservableObject {
     @Published var settings: WallpaperSettings
     let actions: AppSettingsActions
+    let menuShortcuts: () -> [WallpaperMenuShortcut]
 
-    init(settings: WallpaperSettings, actions: AppSettingsActions) {
+    init(settings: WallpaperSettings, actions: AppSettingsActions, menuShortcuts: @escaping () -> [WallpaperMenuShortcut] = { [] }) {
         self.settings = settings
         self.actions = actions
+        self.menuShortcuts = menuShortcuts
     }
 }

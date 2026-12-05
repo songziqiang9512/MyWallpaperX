@@ -151,12 +151,32 @@ extension Notification.Name {
         var shortcutSettings = clickSettings
         shortcutSettings.previousWallpaperHotkey = .f2; shortcutSettings.nextWallpaperHotkey = .f4
         shortcutSettings.togglePlaybackHotkey = .f6; shortcutSettings.toggleMuteHotkey = .f8
+        shortcutSettings.menuShortcutOverrides["importFiles"] = .init(key: "e", modifiers: [.command, .option])
         let shortcutProfile = try JSONDecoder().decode(PersonalSettingsPreferences.self,
             from: JSONEncoder().encode(PersonalSettingsPreferences(from: shortcutSettings)))
         let shortcutRestored = shortcutProfile.applying(to: WallpaperSettings())
         checks["PortableShortcutBindingsRoundTripThroughTheOriginalPreferences"] = shortcutProfile.systemHotkeysEnabled == true
             && shortcutRestored.previousWallpaperHotkey == .f2 && shortcutRestored.nextWallpaperHotkey == .f4
             && shortcutRestored.togglePlaybackHotkey == .f6 && shortcutRestored.toggleMuteHotkey == .f8
+            && shortcutRestored.menuShortcutOverrides == shortcutSettings.menuShortcutOverrides
+        checks["BadLegacyFunctionKeyNumberDoesNotTrap"] = WallpaperKeyboardShortcut(rawValue: "f\(Int.min)") == nil
+        checks["ShortcutProfileCannotRegisterAnUnmodifiedLetter"] =
+            WallpaperKeyboardShortcut(rawValue: "0:0:a") == nil && WallpaperKeyboardShortcut(rawValue: "0:-:a") == nil
+        var localRemaps = WallpaperSettings()
+        localRemaps.menuShortcutOverrides["importFiles"] = .f2.menuBinding
+        localRemaps.menuShortcutOverrides["search"] = .init(key: "o", modifiers: .command)
+        var legacyRebinds = partialPreferences
+        legacyRebinds.previousWallpaperHotkey = "f2"
+        let rebinds = legacyRebinds.applying(to: localRemaps)
+        checks["GlobalImportCollisionDoesNotRestoreAReassignedDefault"] =
+            rebinds.menuShortcutOverrides["importFiles"] == WallpaperKeyboardShortcut.none
+            && rebinds.menuShortcutOverrides["search"] == localRemaps.menuShortcutOverrides["search"]
+        checks["ShiftedHelpKeyAndMenuDefaultCollide"] =
+            WallpaperKeyboardShortcut(key: "?", modifiers: [.command, .shift]).menuBinding
+            == WallpaperKeyboardShortcut(key: "?", modifiers: .command).menuBinding
+        checks["FreshPlaybackDefaultsMatchTheKeyboard"] = WallpaperSettings.defaults.previousWallpaperHotkey == .f7
+            && WallpaperSettings.defaults.nextWallpaperHotkey == .f9 && WallpaperSettings.defaults.togglePlaybackHotkey == .f8
+            && WallpaperSettings.defaults.toggleMuteHotkey == .f10
         checks["CurrentPartialProfilesDoNotClaimExistingShortcutPreferences"] = partialPreferences.applying(to: shortcutSettings).previousWallpaperHotkey == .f2
             && partialPreferences.applying(to: shortcutSettings).toggleMuteHotkey == .f8
         let importedEnginePrefs = try JSONDecoder().decode(PersonalSettingsPreferences.self, from: Data("""

@@ -79,6 +79,7 @@ extension Notification.Name {
     let loopSwitch = NSSwitch(), randomSwitch = NSSwitch(), sequentialSwitch = NSSwitch(), autoSwitchSwitch = NSSwitch()
     let intervalField = NSTextField(frame: .init(x: 20, y: 70, width: 160, height: 28))
     let sceneFPSField = NSTextField(frame: .init(x: 198, y: 70, width: 40, height: 28))
+    let sceneFPSStepper = NSStepper()
     let sceneFPSEffectiveLabel = NSTextField(labelWithString: "")
     let sceneFPSControl = SceneFrameRateSlider(value: 60, minValue: 10, maxValue: 120, target: nil, action: nil)
     let timeUnitPopup = NSPopUpButton()

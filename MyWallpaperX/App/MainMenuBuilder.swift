@@ -12,6 +12,13 @@ import AppKit
     case videos, images, downloads, recent, workshop, pixabay, wallhaven, pixiv, playlists, favorites
 
     var identifier: NSUserInterfaceItemIdentifier { .init("MyWallpaperX.Menu." + rawValue) }
+    var hasEditableShortcut: Bool {
+        switch self {
+        case .createPlaylist, .importFiles, .toggleSelection, .search,
+             .zoomIn, .zoomOut, .togglePlaybackQueue, .favorite, .addToPlaylist, .info, .revealOrRefresh: true
+        default: false
+        }
+    }
     var page: WallpaperLibraryPage? {
         switch self {
         case .videos: return .videos
@@ -69,6 +76,9 @@ import AppKit
 
 @MainActor
 enum MainMenuBuilder {
+    private static var shortcutItems: [(WallpaperMenuShortcut, NSMenuItem)] = []
+    static var shortcutDefinitions: [WallpaperMenuShortcut] { shortcutItems.map(\.0) }
+
     static func installMainMenu() {
         let mainMenu = NSMenu()
         NSApp.mainMenu = mainMenu
@@ -80,6 +90,21 @@ enum MainMenuBuilder {
         addWallpaperMenu(to: mainMenu)
         addWindowMenu(to: mainMenu)
         addHelpMenu(to: mainMenu)
+        shortcutItems = mainMenu.items.flatMap { $0.submenu?.items ?? [] }.compactMap { item in
+            let command = MainMenuCommand.resolve(item)
+            let id = command?.hasEditableShortcut == true ? command?.rawValue : nil
+            guard id != nil || !item.keyEquivalent.isEmpty else { return nil }
+            let binding = WallpaperKeyboardShortcut(key: item.keyEquivalent, modifiers: item.keyEquivalentModifierMask)
+            return (WallpaperMenuShortcut(commandID: id, title: item.title, defaultBinding: binding), item)
+        }
+    }
+
+    static func applyShortcutOverrides(_ overrides: [String: WallpaperKeyboardShortcut]) {
+        for (definition, item) in shortcutItems where definition.commandID != nil {
+            let binding = definition.binding(using: overrides)
+            item.keyEquivalent = binding.key
+            item.keyEquivalentModifierMask = binding.modifierFlags
+        }
     }
 
     private static func addAppMenu(to mainMenu: NSMenu) {

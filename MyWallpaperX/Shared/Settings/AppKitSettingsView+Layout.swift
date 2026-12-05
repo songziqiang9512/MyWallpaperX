@@ -1,13 +1,14 @@
 import AppKit
+import ImageIO
 
 extension AppKitSettingsContainerView {
     func setupSections() {
         setupPlaybackSection(forms[.playback]!)
         setupQualitySection(forms[.quality]!)
-        setupDisplaySection(forms[.display]!)
-        interfaceForm.install(in: forms[.interface]!)
+        let interface = forms[.interface]!
+        interfaceForm.install(in: interface, keepDockIcon: keepDockIconSwitch)
+        setupLibraryAppearance(in: interface)
         setupSystemSection(forms[.system]!)
-        setupHotkeysSection(forms[.hotkeys]!)
         setupEfficiencySection(forms[.efficiency]!)
         setupMaintenanceSection(forms[.maintenance]!)
         setupAboutSection(forms[.about]!)
@@ -73,6 +74,15 @@ extension AppKitSettingsContainerView {
             control: SettingsFormView.controls([playbackRateSlider, playbackRateValueLabel], horizontal: true))
         playbackRateControls = rate
         form.addGroup(String(localized: "Speed"), controls: [playbackRateSwitch, rate], symbol: "speedometer")
+
+        form.addSection(String(localized: "Wallpaper"))
+        multiDisplaySwitch.title = String(localized: "Show Wallpaper on All Displays")
+        multiDisplaySwitch.toolTip = String(localized: "Show the wallpaper on all displays (Video, Web and Scene)")
+        form.addGroup(String(localized: "Wallpaper"), controls: [multiDisplaySwitch], symbol: "display.2")
+        let fillMode = SettingsFormView.controls([fillModeFitButton, fillModeFillButton], horizontal: true)
+        form.addGroup(String(localized: "Wallpaper Fill Mode"), controls: [fillMode], symbol: "aspectratio")
+
+        setupWallpaperAudioSection(form)
     }
 
     private func setupSystemSection(_ form: SettingsFormView) {
@@ -82,13 +92,23 @@ extension AppKitSettingsContainerView {
         restorePlaybackOnLaunchSwitch.symbolName = "play.circle"
         restorePlaybackOnLaunchSwitch.toolTip = String(localized: "Restore the last wallpaper (Video, Web or Scene) at launch. When off, no wallpaper plays at launch. Static image wallpapers are kept by the system and are not affected.")
         form.addGroup(String(localized: "Startup"), controls: [startOnBootSwitch, restorePlaybackOnLaunchSwitch], symbol: "macwindow.badge.plus")
+        interfaceForm.installStartup(in: form)
 
         form.addSection(String(localized: "Desktop"))
         syncSystemWallpaperSwitch.title = String(localized: "Sync System Wallpaper")
         syncSystemWallpaperSwitch.toolTip = String(localized: "Also update the system wallpaper when the wallpaper changes: a still frame for Video, and one frame captured after the launch transition for Web and Scene. Static image wallpapers are always applied directly.")
         form.addGroup(String(localized: "Desktop"), controls: [syncSystemWallpaperSwitch], symbol: "desktopcomputer")
 
-        form.addSection(String(localized: "Wallpaper"))
+        form.addSection(String(localized: "Lock Screen & Screen Saver"))
+        let screenSaver = NSButton(title: String(localized: "Configure"), target: self, action: #selector(openScreenSaverSettings))
+        screenSaver.bezelStyle = .rounded
+        form.addGroup(String(localized: "Lock Screen & Screen Saver"), controls: [
+            screenSaver, SettingsFormView.detail(String(localized: "Play local videos muted on loop as the system screen saver"))
+        ], symbol: "lock.display")
+    }
+
+    private func setupWallpaperAudioSection(_ form: SettingsFormView) {
+        form.addSection(String(localized: "Wallpaper Audio"))
         systemAudioSpectrumSwitch.title = String(localized: "Audio Spectrum")
         for barCount in [16, 20, 28, 36, 48] {
             systemAudioSpectrumBarCountPopup.addItem(withTitle: String(localized: "\(barCount) bars"))
@@ -148,28 +168,6 @@ extension AppKitSettingsContainerView {
         ], symbol: "music.note")
     }
 
-    private func setupHotkeysSection(_ form: SettingsFormView) {
-        for action in SystemHotkeyAction.allCases {
-            let popup = NSPopUpButton()
-            popup.autoenablesItems = false
-            popup.setAccessibilityLabel(action.displayName)
-            popup.target = self
-            popup.action = #selector(handleHotkeyPopupChange(_:))
-            for shortcut in FunctionKeyShortcut.allCases {
-                popup.addItem(withTitle: shortcut.displayName)
-                popup.lastItem?.representedObject = shortcut
-            }
-            let symbol = switch action {
-            case .previous: "backward.end"
-            case .next: "forward.end"
-            case .playPause: "playpause"
-            case .muteToggle: "speaker.slash"
-            }
-            form.addGroup(action.displayName, controls: [popup], symbol: symbol)
-            hotkeyPopups[action] = popup
-        }
-    }
-
     private func setupEfficiencySection(_ form: SettingsFormView) {
         form.addSection(String(localized: "Pause"))
         pauseOtherAppFocusedSwitch.title = String(localized: "Pause When Another App Is Focused")
@@ -197,7 +195,7 @@ extension AppKitSettingsContainerView {
 
     }
 
-    private func setupDisplaySection(_ form: SettingsFormView) {
+    private func setupLibraryAppearance(in form: SettingsFormView) {
         form.addSection(String(localized: "Library Background"))
         for (index, style) in LibraryBackgroundStyle.allCases.enumerated() {
             libraryBackgroundPopup.addItem(withTitle: style.title)
@@ -215,22 +213,6 @@ extension AppKitSettingsContainerView {
         libraryCardClickPopup.setAccessibilityLabel(String(localized: "Card Click Action"))
         form.addGroup(String(localized: "Card Click Action"), controls: [libraryCardClickPopup], symbol: "cursorarrow.click")
 
-        keepDockIconSwitch.title = String(localized: "Keep Dock Icon When the Main Window Is Closed")
-        form.addGroup("Dock", controls: [keepDockIconSwitch], symbol: "dock.rectangle")
-
-        form.addSection(String(localized: "Wallpaper"))
-        multiDisplaySwitch.title = String(localized: "Show Wallpaper on All Displays")
-        multiDisplaySwitch.toolTip = String(localized: "Show the wallpaper on all displays (Video, Web and Scene)")
-        form.addGroup(String(localized: "Wallpaper"), controls: [multiDisplaySwitch], symbol: "display.2")
-        let fillMode = SettingsFormView.controls([fillModeFitButton, fillModeFillButton], horizontal: true)
-        form.addGroup(String(localized: "Wallpaper Fill Mode"), controls: [fillMode], symbol: "aspectratio")
-
-        form.addSection(String(localized: "Lock Screen & Screen Saver"))
-        let screenSaver = NSButton(title: String(localized: "Configure"), target: self, action: #selector(openScreenSaverSettings))
-        screenSaver.bezelStyle = .rounded
-        form.addGroup(String(localized: "Lock Screen & Screen Saver"), controls: [
-            screenSaver, SettingsFormView.detail(String(localized: "Play local videos muted on loop as the system screen saver"))
-        ], symbol: "lock.display")
     }
 
     private func setupMaintenanceSection(_ form: SettingsFormView) {
@@ -254,28 +236,30 @@ extension AppKitSettingsContainerView {
         let name = NSTextField(labelWithString: "MyWallpaperX")
         name.font = .systemFont(ofSize: 20, weight: .semibold)
         let description = NSTextField(wrappingLabelWithString: String(localized:
-            "A native wallpaper manager for macOS that plays Video, Web, and Scene wallpapers."))
+            "A wallpaper engine designed exclusively for macOS on Apple silicon."))
         description.alignment = .center
         description.textColor = .secondaryLabelColor
-        let support = NSButton(title: String(localized: "Support Development"), target: self, action: #selector(showDevelopmentSupport))
-        let group = NSButton(title: String(localized: "Join QQ Group"), target: self, action: #selector(copyFeedbackGroup))
-        let github = NSButton(title: "GitHub", target: self, action: #selector(openProjectWebsite))
-        github.toolTip = String(localized: "View the project, report issues, or star it on GitHub")
-        let links = SettingsFormView.controls([support, group, github], horizontal: true)
-        links.setHuggingPriority(.required, for: .horizontal)
-        let header = SettingsFormView.controls([icon, name, description, links])
+        let header = SettingsFormView.controls([icon, name, description])
         header.alignment = .centerX
         header.spacing = 8
-        header.setCustomSpacing(14, after: description)
         header.edgeInsets.top = 8
         form.addArrangedSubview(header)
         NSLayoutConstraint.activate([
             header.widthAnchor.constraint(equalTo: form.widthAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 72),
+            icon.widthAnchor.constraint(equalToConstant: 60),
             icon.heightAnchor.constraint(equalTo: icon.widthAnchor),
-            description.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -2 * SettingsPanelLayout.rowInset),
-            links.widthAnchor.constraint(lessThanOrEqualTo: header.widthAnchor)
+            description.widthAnchor.constraint(equalTo: header.widthAnchor, constant: -2 * SettingsPanelLayout.rowInset)
         ])
+        form.addSection(String(localized: "Report an Issue"))
+        let email = "719897632@qq.com"
+        let mail = Self.feedbackLink(email, url: URL(string: "mailto:\(email)")!)
+        form.addGroup(String(localized: "Developer Email"), controls: [mail], symbol: "envelope")
+        let group = Self.feedbackLink(Self.feedbackGroupNumber, url: Self.feedbackGroupLink)
+        group.delegate = self
+        form.addGroup(String(localized: "QQ Group"), controls: [group], symbol: "person.2")
+        let github = Self.feedbackLink("github", url: URL(string: "https://github.com/songziqiang9512/MyWallpaperX")!)
+        form.addGroup(String(localized: "Submit Issues"), controls: [github], symbol: "link")
+
         form.addSection(String(localized: "Software Update"))
         if dependency.actions.automaticUpdateChecksEnabled() != nil {
             let checks = SettingsToggle()
@@ -298,11 +282,25 @@ extension AppKitSettingsContainerView {
             let update = NSButton(title: String(localized: "Check for Updates"), target: self, action: #selector(checkForUpdates(_:)))
             form.addGroup(String(localized: "Software Update"), controls: [update], symbol: "arrow.clockwise")
         }
+        form.addSection(String(localized: "Supporters"))
+        let names = Bundle.main.url(forResource: "Supporters", withExtension: "json")
+            .flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        let supporters = names.isEmpty
+            ? String(localized: "Made with love by the developer. No supporters yet.")
+            : names.joined(separator: "\n")
+        form.addGroup(supporters, controls: [NSView(), SettingsFormView.detail(
+            String(localized: "Donations unlock a supporter credit. Leave a note with your donation or contact the developer."))])
+        addDonationSection(to: form)
     }
 
     private func setupQualitySection(_ form: SettingsFormView) {
         form.addSection(String(localized: "Scene"))
-        let rateInput = NSStackView(views: [sceneFPSField, sceneFPSControl])
+        let numeric = NSStackView(views: [sceneFPSField, sceneFPSStepper])
+        numeric.alignment = .centerY
+        numeric.spacing = 3
+        let rateInput = NSStackView(views: [sceneFPSControl, numeric])
+        rateInput.alignment = .centerY
         rateInput.spacing = 8
         let sceneFPSControls = NSStackView(views: [rateInput, sceneFPSEffectiveLabel])
         sceneFPSControls.orientation = .vertical
@@ -329,6 +327,14 @@ extension AppKitSettingsContainerView {
         sceneFPSField.delegate = self
         sceneFPSField.widthAnchor.constraint(equalToConstant: 44).isActive = true
         sceneFPSField.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
+        sceneFPSStepper.controlSize = .small
+        sceneFPSStepper.minValue = sceneFPSControl.minValue
+        sceneFPSStepper.maxValue = sceneFPSControl.maxValue
+        sceneFPSStepper.increment = 1
+        sceneFPSStepper.valueWraps = false
+        sceneFPSStepper.target = self
+        sceneFPSStepper.action = #selector(handleSceneFrameRateStepper(_:))
+        sceneFPSStepper.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
         sceneFPSEffectiveLabel.font = .systemFont(ofSize: 11)
         sceneFPSEffectiveLabel.textColor = .secondaryLabelColor
         sceneFPSControl.isContinuous = true
@@ -484,6 +490,7 @@ extension AppKitSettingsContainerView {
 
     private func updateSceneFrameRateLabels(_ requested: Int) {
         sceneFPSField.stringValue = String(requested)
+        sceneFPSStepper.integerValue = requested
         updateSceneFrameRateReadout(requested)
     }
 
@@ -536,6 +543,12 @@ extension AppKitSettingsContainerView {
         } else {
             commitSceneFrameRate(AnimationFrameRate(rawValue: fps))
         }
+    }
+
+    @objc private func handleSceneFrameRateStepper(_ sender: NSStepper) {
+        let value = AnimationFrameRate(rawValue: sender.integerValue)
+        sceneFPSField.abortEditing()
+        commitSceneFrameRate(value)
     }
 
     @objc private func handleQualityChange(_ sender: NSControl) {
@@ -618,39 +631,81 @@ extension AppKitSettingsContainerView {
 
     @objc private func openScreenSaverSettings() { dependency.actions.openScreenSaverSettings() }
 
-    @objc private func showDevelopmentSupport() {
-        let title = String(localized: "Support Development")
-        let payments = [(String(localized: "WeChat Pay"), "support-1"), (String(localized: "Alipay"), "support-2")]
-        let artwork = payments.compactMap { payment, resource -> NSStackView? in
+    private func addDonationSection(to form: SettingsFormView) {
+        form.addSection(String(localized: "Donation Support"))
+        // Crop the bundled posters to the code plus its white scanning margin.
+        let payments = [
+            (String(localized: "WeChat Pay"), "support-1", CGRect(x: 200, y: 253, width: 430, height: 430)),
+            (String(localized: "Alipay"), "support-2", CGRect(x: 110, y: 403, width: 608, height: 608))
+        ]
+        let previews = payments.compactMap { payment, resource, bounds -> NSStackView? in
             guard let url = Bundle.main.url(forResource: resource, withExtension: "jpg"),
-                  let image = NSImage(contentsOf: url) else { return nil }
-            let view = NSImageView(image: image)
-            view.imageScaling = .scaleProportionallyUpOrDown
-            view.setAccessibilityLabel(String(localized: "\(payment) Support QR Code"))
-            let width: CGFloat = 168
+                  let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let code = CGImageSourceCreateImageAtIndex(source, 0, nil)?.cropping(to: bounds) else { return nil }
+            let image = NSImage(cgImage: code, size: NSSize(width: 104, height: 104))
+            let button = NSButton(image: image, target: self, action: #selector(enlargeDonationCode(_:)))
+            button.isBordered = false
+            button.imageScaling = .scaleProportionallyUpOrDown
+            button.wantsLayer = true
+            button.layer?.cornerRadius = 6
+            button.layer?.masksToBounds = true
+            button.toolTip = String(localized: "\(payment) Support QR Code")
+            button.setAccessibilityLabel(button.toolTip)
             NSLayoutConstraint.activate([
-                view.widthAnchor.constraint(equalToConstant: width),
-                view.heightAnchor.constraint(equalToConstant: width * image.size.height / image.size.width)
+                button.widthAnchor.constraint(equalToConstant: 104),
+                button.heightAnchor.constraint(equalTo: button.widthAnchor)
             ])
             let label = NSTextField(labelWithString: payment)
-            label.textColor = .secondaryLabelColor
             label.setAccessibilityElement(false)
-            let column = SettingsFormView.controls([view, label])
+            let column = SettingsFormView.controls([button, label])
             column.alignment = .centerX
             return column
         }
-        guard artwork.count == payments.count else {
-            presentAppAlert(makeAppAlert(title: title, message: String(localized: "Support images are unavailable.")), in: window)
+        guard !previews.isEmpty else {
+            form.addGroup(String(localized: "Support images are unavailable."), controls: [NSView()])
             return
         }
-        let accessory = SettingsFormView.controls(artwork, horizontal: true)
-        accessory.frame.size = accessory.fittingSize
-        let message = String(localized: "Thank you for supporting MyWallpaperX. Your support helps me keep developing and maintaining it. Supporters who wish to be named will be credited in the app.")
-        presentAppAlert(makeAppAlert(title: title, message: message, accessoryView: accessory), in: window)
+        let codes = SettingsFormView.controls(previews, horizontal: true)
+        codes.spacing = 42
+        let hint = NSTextField(labelWithString: String(localized: "Click a QR code to enlarge it"))
+        hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        hint.textColor = .secondaryLabelColor
+        form.addCenteredCard([codes, hint])
     }
 
-    @objc private func copyFeedbackGroup() {
-        let number = "569399751"
+    @objc private func enlargeDonationCode(_ sender: NSButton) {
+        guard let image = sender.image, let title = sender.toolTip else { return }
+        let code = NSImageView(image: image)
+        code.imageScaling = .scaleProportionallyUpOrDown
+        code.frame.size = NSSize(width: 264, height: 264)
+        code.setAccessibilityLabel(title)
+        presentAppAlert(makeAppAlert(title: title, accessoryView: code), in: window)
+    }
+
+    private static let feedbackGroupNumber = "569399751"
+    private static let feedbackGroupLink = URL(string: "mywallpaperx-feedback:qq-group")!
+
+    private static func feedbackLink(_ title: String, url: URL) -> NSTextView {
+        let text = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: NSFont.systemFontSize), .link: url
+        ])
+        let view = NSTextView(frame: .zero)
+        view.isEditable = false
+        view.isSelectable = true
+        view.isRichText = true
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.linkTextAttributes = [.foregroundColor: NSColor.linkColor, .underlineStyle: 0]
+        view.textStorage?.setAttributedString(text)
+        view.widthAnchor.constraint(equalToConstant: ceil(text.size().width) + 2).isActive = true
+        view.heightAnchor.constraint(equalToConstant: ceil(text.size().height) + 2).isActive = true
+        return view
+    }
+
+    private func copyFeedbackGroup() {
+        let number = Self.feedbackGroupNumber
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         let copied = pasteboard.setString(number, forType: .string)
@@ -659,7 +714,6 @@ extension AppKitSettingsContainerView {
         presentAppAlert(makeAppAlert(title: title, message: message), in: window)
     }
 
-    @objc private func openProjectWebsite() { dependency.actions.openProjectWebsite() }
     @objc private func checkForUpdates(_ sender: NSButton) { dependency.actions.checkForUpdates(sender) }
     func refreshUpdaterControls() {
         guard let checks = automaticUpdateChecksButton,
@@ -703,5 +757,13 @@ final class SceneFrameRateSlider: NSSlider {
         guard next != value else { return }
         integerValue = next
         sendAction(action, to: target)
+    }
+}
+
+extension AppKitSettingsContainerView: NSTextViewDelegate {
+    func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
+        guard (link as? URL) == Self.feedbackGroupLink else { return false }
+        copyFeedbackGroup()
+        return true
     }
 }

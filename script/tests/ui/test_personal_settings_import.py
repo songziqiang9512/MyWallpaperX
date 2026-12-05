@@ -34,7 +34,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
 
     def run_profile_harness(self, *arguments):
         sources = [ROOT / 'MyWallpaperX' / path for path in (
-            'Models/WallpaperControls.swift', 'Models/WallpaperSettings.swift',
+            'Models/WallpaperKeyboardShortcut.swift', 'Models/WallpaperControls.swift', 'Models/WallpaperSettings.swift',
             'Models/ScreenSaverPreferences.swift',
             'Models/WallpaperReference.swift', 'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift',
             'Models/PersonalSettingsPayload.swift', 'Models/VideoWallpaper.swift',

@@ -86,7 +86,6 @@ extension AppSettingsSection {
         switch self {
         case .playback: String(localized: "Playback")
         case .quality: String(localized: "Quality")
-        case .display: String(localized: "Display")
         case .interface: String(localized: "Interface")
         case .system: String(localized: "General Settings")
         case .hotkeys: String(localized: "Shortcuts")
@@ -109,7 +108,6 @@ extension AppSettingsSection {
         switch self {
         case .playback: "play.circle"
         case .quality: "slider.horizontal.3"
-        case .display: "photo.tv"
         case .interface: "macwindow"
         case .system: "gear"
         case .hotkeys: "keyboard"
@@ -178,9 +176,6 @@ private final class SettingsContentViewController: NSSplitViewController {
                 ScreenSaverWindowController.shared.show(relativeTo: self?.view.window)
             },
             updateVolume: { manager.updateVolume($0) },
-            openProjectWebsite: {
-                NSWorkspace.shared.open(URL(string: "https://github.com/songziqiang9512/MyWallpaperX")!)
-            },
             checkForUpdates: { AppUpdateController.shared.checkForUpdates($0) },
             automaticUpdateChecksEnabled: { AppUpdateController.shared.automaticUpdateChecksEnabled },
             automaticUpdateDownloadsEnabled: { AppUpdateController.shared.automaticUpdateDownloadsEnabled },
@@ -194,7 +189,8 @@ private final class SettingsContentViewController: NSSplitViewController {
     private lazy var settingsView = AppKitSettingsContainerView(
         dependency: AppSettingsPanelDependency(
             settings: WallpaperManager.shared.settings,
-            actions: settingsActions
+            actions: settingsActions,
+            menuShortcuts: { MainMenuBuilder.shortcutDefinitions }
         ),
         visibleSection: .system
     )
@@ -234,7 +230,7 @@ private final class SettingsContentViewController: NSSplitViewController {
         if let window = view.window, let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
             window.makeFirstResponder(nil)
         }
-        if category == .interface { settingsView.interfaceForm.refreshStartupPages() }
+        if category == .system { settingsView.interfaceForm.refreshStartupPages() }
         settingsView.showSection(category)
         view.window?.title = category.title
     }
@@ -273,7 +269,7 @@ private final class SettingsContentViewController: NSSplitViewController {
     }
 
     func refresh() {
-        if settingsView.visibleSection == .interface { settingsView.interfaceForm.refreshStartupPages() }
+        if settingsView.visibleSection == .system { settingsView.interfaceForm.refreshStartupPages() }
         settingsView.refreshFromState()
         settingsView.reapplySceneQualityButton.isEnabled = WallpaperManager.shared.canReapplySceneQuality
         settingsView.refreshUpdaterControls()

@@ -12,12 +12,7 @@ import Combine
     var isUpdatingUI = false
     let libraryBackgroundPopup = NSPopUpButton()
     let libraryCardClickPopup = NSPopUpButton()
-    let multiDisplaySwitch = SettingsToggle()
-    let keepDockIconSwitch = SettingsToggle()
-    let fillModeFitButton = NSButton(radioButtonWithTitle: "Fit", target: nil, action: nil)
-    let fillModeFillButton = NSButton(radioButtonWithTitle: "Fill", target: nil, action: nil)
-    @objc private func openScreenSaverSettings() {}
-    // ACTUAL_DISPLAY_SETUP
+    // ACTUAL_LIBRARY_APPEARANCE_SETUP
     // ACTUAL_STYLE_ACTION
     // ACTUAL_CLICK_ACTION
     func bind() {
@@ -77,7 +72,7 @@ struct BackgroundPresentation {
         var checks: [String: Bool] = [:]
         let controls = BackgroundSettingsControls()
         let form = SettingsFormView()
-        controls.setupDisplaySection(form); controls.bind(); controls.refresh()
+        controls.setupLibraryAppearance(in: form); controls.bind(); controls.refresh()
         checks["settings-uses-two-native-popup-choices-and-defaults-to-existing-tint"] = controls.libraryBackgroundPopup.itemTitles == LibraryBackgroundStyle.allCases.map(\.title)
             && (controls.libraryBackgroundPopup.selectedItem?.representedObject as? LibraryBackgroundStyle) == .listCoverTint
             && controls.libraryBackgroundPopup.isDescendant(of: form)

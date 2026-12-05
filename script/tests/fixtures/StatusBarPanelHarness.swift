@@ -448,7 +448,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         precondition(!WallpaperInterfaceSettings(defaults: defaults).values.playbackBar.automaticallyCompacts)
         let form = SettingsFormView()
         let interfaceBindings = AppKitInterfaceSettingsForm(settings: preferences)
-        interfaceBindings.install(in: form)
+        interfaceBindings.install(in: form, keepDockIcon: SettingsToggle())
         func toggles(in view: NSView) -> [SettingsToggle] {
             if let control = view as? SettingsToggle { return [control] }
             return view.subviews.flatMap { toggles(in: $0) }

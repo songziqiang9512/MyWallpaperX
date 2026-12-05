@@ -15,24 +15,36 @@ import Combine
         super.init()
     }
 
-    func install(in form: SettingsFormView) {
-        form.addSection(String(localized: "Startup"))
+    func installStartup(in form: SettingsFormView) {
         startupPopup.target = self
         startupPopup.action = #selector(selectStartupPage)
         startupPopup.setAccessibilityLabel(String(localized: "Page on Launch"))
         form.addGroup(String(localized: "Page on Launch"), controls: [startupPopup], symbol: "macwindow.badge.plus")
         refreshStartupPages()
+        settings.publisher(for: \.startupPage).dropFirst()
+            .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
+        NotificationCenter.default.publisher(for: NSPopUpButton.willPopUpNotification, object: startupPopup)
+            .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
+    }
+
+    func install(in form: SettingsFormView, keepDockIcon: SettingsToggle) {
+        form.addSection(String(localized: "App Appearance"))
         addPopup(String(localized: "App Appearance"), to: form, key: \.appearance, symbol: "circle.lefthalf.filled", titles: [
             String(localized: "Follow System"), String(localized: "Light"), String(localized: "Dark")
         ])
         addPopup(String(localized: "Dock App Icon"), to: form, key: \.iconAppearance, symbol: "app", titles: [
             String(localized: "Automatic"), String(localized: "Light"), String(localized: "Dark")
         ])
+        keepDockIcon.title = String(localized: "Keep Dock Icon When the Main Window Is Closed")
+        form.addGroup("Dock", controls: [keepDockIcon], symbol: "dock.rectangle")
+
+        form.addSection(String(localized: "Menu Bar"))
         addPopup(String(localized: "Menu Bar Icon"), to: form, key: \.statusIcon, symbol: "menubar.rectangle", titles: [
             String(localized: "GPU Percentage"), String(localized: "Wallpaper Icon")
         ])
         let panelTitle = String(localized: "Menu Bar Panel Title")
         let titleField = NSTextField(string: "")
+        titleField.alignment = .right
         titleField.placeholderString = WallpaperInterfaceSettings.defaultStatusPanelTitle
         titleField.setAccessibilityLabel(panelTitle)
         titleField.cell?.usesSingleLineMode = true
@@ -70,10 +82,6 @@ import Combine
             String(localized: "On Hover and in Details"), String(localized: "In Details Only"), String(localized: "Static Covers")
         ])
         addSidebarSources(to: form)
-        settings.publisher(for: \.startupPage).dropFirst()
-            .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
-        NotificationCenter.default.publisher(for: NSPopUpButton.willPopUpNotification, object: startupPopup)
-            .sink { [weak self] _ in self?.refreshStartupPages() }.store(in: &subscriptions)
 
         func playbackBarToggle(_ title: String, key: WritableKeyPath<Preferences.PlaybackBar, Bool>, symbol: String) -> SettingsToggle {
             let button = SettingsToggle()

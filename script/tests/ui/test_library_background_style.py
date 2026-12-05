@@ -27,7 +27,7 @@ class LibraryBackgroundStyleTests(unittest.TestCase):
         composition_path = APP / "App/WallpaperLibraryWindowComposition.swift"
         fixture_path = ROOT / "script/tests/fixtures/LibraryBackgroundStyleHarness.swift"
         components = APP / "Shared/Components/AppKitSettingsComponents.swift"
-        models = [APP / "Models/WallpaperControls.swift", APP / "Models/WallpaperSettings.swift",
+        models = [APP / "Models/WallpaperKeyboardShortcut.swift", APP / "Models/WallpaperControls.swift", APP / "Models/WallpaperSettings.swift",
                   APP / "Models/ScreenSaverPreferences.swift", APP / "Models/WallpaperReference.swift"]
         inputs = [*models, components, settings_path, layout_path, composition_path, fixture_path, Path(__file__).resolve()]
         hashes = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
@@ -44,7 +44,7 @@ class LibraryBackgroundStyleTests(unittest.TestCase):
         for fragment, source in [(binding, settings), (click_binding, settings), (refresh, settings), (click_refresh, settings), (subscription, composition)]:
             self.assertEqual(source.count(fragment), 1)
         fragments = {
-            "// ACTUAL_DISPLAY_SETUP": declaration(layout_path.read_text(), "    private func setupDisplaySection(").replace("private func", "func", 1),
+            "// ACTUAL_LIBRARY_APPEARANCE_SETUP": declaration(layout_path.read_text(), "    private func setupLibraryAppearance(").replace("private func", "func", 1),
             "// ACTUAL_STYLE_ACTION": declaration(settings, "    @objc private func handleLibraryBackgroundChange(").replace("private func", "func", 1),
             "// ACTUAL_CLICK_ACTION": declaration(settings, "    @objc private func handleLibraryCardClickChange(").replace("private func", "func", 1),
             "// ACTUAL_CLICK_BINDING": click_binding,

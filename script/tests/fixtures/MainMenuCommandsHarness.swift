@@ -175,6 +175,23 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
         checks["playlist-naming-and-original-key-equivalents-remain"] = item(.createPlaylist).title == "新建列表…"
             && item(.createPlaylist).keyEquivalent == "n" && item(.addToPlaylist).keyEquivalent == "t"
             && item(.favorite).keyEquivalent == "d" && item(.importFiles).keyEquivalent == "o"
+        let bindings = MainMenuBuilder.shortcutDefinitions
+        let defaults = Dictionary(uniqueKeysWithValues: bindings.compactMap { entry in
+            entry.commandID.map { ($0, entry.defaultBinding) }
+        })
+        checks["settings-use-editable-bindings-from-the-installed-native-menu"] = defaults.count == 11
+            && defaults["toggleSelection"]?.displayName == "⌘E"
+            && defaults["revealOrRefresh"]?.displayName == "⌘R"
+            && defaults["addToPlaylist"]?.displayName == "⌘T"
+            && defaults["importFiles"]?.displayName == "⌘O"
+            && bindings.contains { $0.commandID == nil && $0.defaultBinding.displayName == "⌘⌫" }
+        let rebind = WallpaperKeyboardShortcut(key: "e", modifiers: [.command, .option])
+        MainMenuBuilder.applyShortcutOverrides(["importFiles": rebind])
+        checks["remapping-retains-the-original-native-menu-action"] = item(.importFiles).keyEquivalent == "e"
+            && item(.importFiles).keyEquivalentModifierMask == [.command, .option]
+            && item(.importFiles).action == #selector(AppDelegate.importMenuAction(_:))
+        MainMenuBuilder.applyShortcutOverrides([:])
+        checks["reset-restores-native-menu-default"] = item(.importFiles).keyEquivalent == "o"
         checks["fixed-sidebar-has-no-menu-toggle-identifier-or-selector"] = !items.contains {
             $0.identifier?.rawValue == "MyWallpaperX.Menu.toggleSidebar"
                 || $0.action == #selector(NSSplitViewController.toggleSidebar(_:))

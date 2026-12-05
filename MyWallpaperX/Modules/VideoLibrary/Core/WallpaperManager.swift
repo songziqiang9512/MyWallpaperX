@@ -20,10 +20,10 @@ class WallpaperManager: ObservableObject {
     }
 
     struct HotkeySettingsSnapshot: Equatable {
-        let previousWallpaperHotkey: FunctionKeyShortcut
-        let nextWallpaperHotkey: FunctionKeyShortcut
-        let togglePlaybackHotkey: FunctionKeyShortcut
-        let toggleMuteHotkey: FunctionKeyShortcut
+        let previousWallpaperHotkey: WallpaperKeyboardShortcut
+        let nextWallpaperHotkey: WallpaperKeyboardShortcut
+        let togglePlaybackHotkey: WallpaperKeyboardShortcut
+        let toggleMuteHotkey: WallpaperKeyboardShortcut
 
         init(settings: WallpaperSettings) {
             previousWallpaperHotkey = settings.previousWallpaperHotkey

@@ -89,6 +89,16 @@ final class SettingsFormView: NSStackView {
 
     func addDivider() { card = nil }
 
+    func addCenteredCard(_ contents: [NSView]) {
+        let container = SettingsCard()
+        container.stack.alignment = .centerX
+        container.stack.spacing = 10
+        container.stack.edgeInsets = NSEdgeInsets(top: 14, left: 10, bottom: 12, right: 10)
+        contents.forEach(container.stack.addArrangedSubview)
+        addArrangedSubview(container)
+        container.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
+    }
+
     static func controls(_ views: [NSView], horizontal: Bool = false, indent: CGFloat = 0) -> NSStackView {
         let stack = NSStackView(views: views)
         stack.orientation = horizontal ? .horizontal : .vertical
