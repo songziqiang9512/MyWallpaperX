@@ -10,7 +10,7 @@ extension WallpaperEngine {
         let ticket: PlaybackSwitchTicket
         let wallpaper: VideoWallpaper
         let path: String
-        let multiDisplayEnabled: Bool
+        var multiDisplayEnabled: Bool
         var fillMode: String
         var shouldLoop: Bool
         var sessions: [UInt32: DisplayDaemonSession] = [:]
@@ -41,7 +41,7 @@ extension WallpaperEngine {
     struct DeferredVideoSwitchPreparation {
         let wallpaper: VideoWallpaper
         let ticket: PlaybackSwitchTicket
-        let multiDisplayEnabled: Bool
+        var multiDisplayEnabled: Bool
         let fillMode: String
         let shouldLoop: Bool
     }
@@ -67,6 +67,23 @@ extension WallpaperEngine {
                 multiDisplayEnabled: deferred.multiDisplayEnabled,
                 fillMode: fillMode ?? deferred.fillMode, shouldLoop: shouldLoop ?? deferred.shouldLoop)
         }
+    }
+
+    func updatePreparedVideoDisplayScope(_ enabled: Bool) {
+        videoCandidate?.multiDisplayEnabled = enabled
+        deferredVideoPreparation?.multiDisplayEnabled = enabled
+    }
+
+    func applyActiveVideoDisplayScope(_ enabled: Bool, executionID: UUID) {
+        guard let active = activeVideoExecution, active.id == executionID, !active.retired,
+              videoCandidate == nil, deferredVideoPreparation == nil,
+              active.multiDisplayEnabled != enabled else { return }
+        active.multiDisplayEnabled = enabled
+        currentMultiDisplayEnabled = enabled
+        let targets = videoTargetDisplayIDs(multiDisplayEnabled: enabled)
+        guard !targets.isEmpty, Set(active.sessions.keys) != Set(targets) else { return }
+        prepareVideoSwitch(active.wallpaper, ticket: active.ticket,
+            multiDisplayEnabled: enabled, videoFillMode: active.fillMode, shouldLoopCurrentItem: active.shouldLoop)
     }
 
     func videoTargetDisplayIDs(multiDisplayEnabled: Bool) -> [CGDirectDisplayID] {

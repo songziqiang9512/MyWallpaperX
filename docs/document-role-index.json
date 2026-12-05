@@ -132,9 +132,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "60669fa4d482c9b245b4f78e78987eaaae7b63f6e4f89392297540a472301719",
-        "scope": "记录 Video 撤权冻结、淡入与倍速恢复的边界。",
-        "limitations": "M4 两部原片。隔离 helper、真实媒体时间及画面，音频实际出声未测。"
+        "sourceSHA256": "ed3b6d681e37879044448e0bc4c4c7c7c845a4ae8407ac4a12b3c41f190577bf",
+        "scope": "明确定义多屏设置在跨引擎接管或回滚时的恢复边界。",
+        "limitations": "原生端点夹具模拟两显示器，物理双屏未覆盖。"
       }
     },
     {

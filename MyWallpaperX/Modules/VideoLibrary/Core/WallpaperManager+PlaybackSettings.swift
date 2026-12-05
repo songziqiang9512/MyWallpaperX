@@ -60,23 +60,23 @@ extension WallpaperManager {
         // 时不再依赖 currentWallpaper 重载分支。
         SceneDaemonClient.shared.setMultiDisplayEnabled(settings.multiDisplayEnabled)
         if reloadWallpaper {
+            let enabled = settings.multiDisplayEnabled
+            WallpaperEngine.shared.updatePreparedVideoDisplayScope(enabled)
             if activeWallpaperRuntime == .web || requestedRuntime == .web {
-                WallpaperEngine.shared.updateWebDisplayConfiguration(
-                    multiDisplayEnabled: settings.multiDisplayEnabled
-                )
-            } else if let session = libraryPlaybackSequence.committed {
-                reloadLibrarySession(session)
-                return
-            } else if let currentWallpaper {
-                _ = requestLibraryPlayback(reference: .init(provider: .videoLibrary, sourceID: currentWallpaper.id),
-                                           cause: .settingsReload)
-                return
+                WallpaperEngine.shared.updateWebDisplayConfiguration(multiDisplayEnabled: enabled)
             }
+            settleVideoDisplayScope()
+            return
         }
 
         // 频谱由启动播种和 settings 差分投影负责；这里仅投影音量。
         PlaybackVolumeState.shared.setNormalizedVolume(Float(settings.volume / 100))
         PlaybackCommandMultiplexer.shared.dispatch(.setVolume(Float(settings.volume)))
+    }
+
+    func settleVideoDisplayScope() {
+        guard hasSettledVideoSelection(), let executionID = playbackSwitch.committed?.executionID else { return }
+        WallpaperEngine.shared.applyActiveVideoDisplayScope(settings.multiDisplayEnabled, executionID: executionID)
     }
 
     var canReapplySceneQuality: Bool { sceneQualityReloadSession != nil }

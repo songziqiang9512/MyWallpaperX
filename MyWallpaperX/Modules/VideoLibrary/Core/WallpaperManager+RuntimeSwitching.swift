@@ -84,7 +84,7 @@ extension WallpaperManager {
         runtimeSwitchingConfigured = true
         let engine = WallpaperEngine.shared
         engine.videoEndDeliveryAdmission = { [weak self] in
-            self?.admitsDeferredVideoEnd() ?? false
+            self?.hasSettledVideoSelection() ?? false
         }
         engine.switchPrepared = { [weak self] ticket, endpoint in self?.switchPrepared(ticket, endpoint: endpoint) }
         engine.switchVisible = { [weak self] ticket, id in self?.switchVisible(ticket, executionID: id) }
@@ -155,8 +155,8 @@ extension WallpaperManager {
             shouldLoopCurrentItem: shouldLoopCurrentItemInEngine())
     }
 
-    func admitsDeferredVideoEnd() -> Bool {
-        playbackSwitch.pending == nil && playbackSwitch.activity == nil
+    func hasSettledVideoSelection() -> Bool {
+        playbackSwitch.pending == nil && playbackSwitch.activity == nil && playbackSwitch.committedOutputActive
             && playbackSwitch.cancellations.isEmpty && playbackSwitch.retirements.isEmpty
             && playbackSwitch.committed?.ticket.runtime == .video
     }
@@ -305,6 +305,7 @@ extension WallpaperManager {
         drainingSwitchEffects = true
         defer {
             drainingSwitchEffects = false
+            settleVideoDisplayScope()
             WallpaperEngine.shared.replayDeferredVideoEndIfNeeded()
         }
         while !switchEffectQueue.isEmpty {

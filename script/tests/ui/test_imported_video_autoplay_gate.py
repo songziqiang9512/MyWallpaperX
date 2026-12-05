@@ -62,6 +62,10 @@ struct VideoWallpaper {let path:String;var id:String{path}}
     var videoPreparations=0
     var epoch:UInt64=0,cleanups=0
     var cancellation:((PlaybackSwitchTicket)->Void)?
+    var displayScopeRequests: [(Bool, UUID)] = []
+    func applyActiveVideoDisplayScope(_ enabled: Bool, executionID: UUID) {
+        displayScopeRequests.append((enabled, executionID))
+    }
     func prepareVideoSwitch(_ wallpaper:VideoWallpaper,ticket:PlaybackSwitchTicket,
         multiDisplayEnabled:Bool,videoFillMode:String,shouldLoopCurrentItem:Bool) {
         lastPreparedVideoTicket=ticket;videoPreparations += 1
@@ -78,7 +82,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     static let shared=WallpaperManager()
     let objectWillChange=ObservableObjectPublisher()
     var playbackIntentDidAdvance:((WallpaperRuntimeKind?)->Void)?
-    init() { WallpaperEngine.shared.videoEndDeliveryAdmission = { [weak self] in self?.admitsDeferredVideoEnd() ?? false } }
+    init() { WallpaperEngine.shared.videoEndDeliveryAdmission = { [weak self] in self?.hasSettledVideoSelection() ?? false } }
     // SELECTION
     struct Settings {
         enum Unit {case seconds;var secondsValue:Int{1}}
@@ -136,12 +140,15 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     var replacements:[PlaybackSwitchTicket?]=[]
     var onCancel:(()->Void)?,onFinalize:(()->Void)?
     var onRetire: ((@escaping () -> Void) -> Void)?
+    var onActivity: ((Bool, @escaping (Bool) -> Void) -> Void)?
     init(_ ticket:PlaybackSwitchTicket){self.ticket=ticket}
     var endpoint:PlaybackSwitchEndpoint {
         .init(id:id,activate:{[self] in activations += 1},finalize:{[self] in
             finalizations += 1;onFinalize?()
         },cancel:{[self] done in cancellations += 1;onCancel?();done()},
-        setOutputActive:{_,done in done(true)},retire:{[self] replacement,done in
+        setOutputActive:{[self] active, done in
+            if let onActivity { onActivity(active, done) } else { done(true) }
+        },retire:{[self] replacement,done in
             replacements.append(replacement);retirements += 1
             if let onRetire { onRetire(done) } else { done() }
         })
@@ -195,13 +202,13 @@ def product_harness():
         "func requestLibraryPlayback(reference: WallpaperReference, from snapshot:",
         "func requestLibraryPlayback(reference: WallpaperReference, source:",
         "func dispatchLibraryPlayback(", "func acceptsLibraryPlayback(",
-        "func admitsDeferredVideoEnd(", "func admitImportedVideoPlayback(", "func acceptsImportedVideoPlayback(",
+        "func hasSettledVideoSelection(", "func admitImportedVideoPlayback(", "func acceptsImportedVideoPlayback(",
         "func failImportedVideoPlayback(", "func prepareVideoSwitch(", "func switchPrepared(", "func switchVisible(", "func switchFailed(",
         "func scheduleSwitchDeadline(", "func runSwitchEffects(", "private func commitSwitch(",
         "private func pruneSwitchSelection(", "private func finishSwitchSettlementObservers(",
     )]
     methods += [method(settings, signature) for signature in (
-        "var libraryRotationInterval:", "var libraryRotationEligible:", "func rescheduleLibraryRotationTimer()",
+        "func settleVideoDisplayScope(", "var libraryRotationInterval:", "var libraryRotationEligible:", "func rescheduleLibraryRotationTimer()",
         "func startAutoSwitchTimer()", "func stopAutoSwitchTimer()",
         "func refreshAutoSwitchTimerIfNeeded(",
         "struct SceneQualityReload", "func reapplyEditedSceneQuality()", "func acceptsSceneQualityReload(",
@@ -259,7 +266,15 @@ class ImportedVideoAutoplayGateTests(unittest.TestCase):
         precondition(manager.playbackSwitch.pending?.selection.ticket.runtime == .web
             && !manager.libraryRotationDeadline.isRunning && manager.autoSwitchTimer == nil,
             "settings refresh cannot restart retained Video timer while Web is pending")
+        let engine = WallpaperEngine.shared
+        engine.displayScopeRequests.removeAll()
+        manager.settings.multiDisplayEnabled = false
+        manager.settleVideoDisplayScope()
+        precondition(engine.displayScopeRequests.isEmpty)
         manager.switchFailed(manager.playbackSwitch.pending!.selection.ticket,reason:"controlled cancellation")
+        precondition(engine.displayScopeRequests.count == 1
+            && engine.displayScopeRequests.first?.0 == false
+            && engine.displayScopeRequests.first?.1 == manager.playbackSwitch.committed?.executionID)
         precondition(manager.requestedRuntime == .video && manager.activeWallpaperRuntime == .video
             && manager.currentWallpaper?.path == "/old-video" && manager.autoSwitchTimer != nil)
         let failedVideo=candidate(manager,.video)
@@ -275,6 +290,35 @@ class ImportedVideoAutoplayGateTests(unittest.TestCase):
             && manager.libraryPlaybackSequence.committed?.ticket.runtime == .scene,
             "Scene now receives the same source-bound automatic rotation clock")
         manager.stopAutoSwitchTimer()
+
+        for rollback in ["failed", "withdrawn", "rejected-output"] {
+            let isolated=WallpaperManager()
+            let active=candidate(isolated,.video,path:"/retained")
+            active.show(isolated)
+            let engine=WallpaperEngine.shared
+            engine.displayScopeRequests.removeAll()
+            var restore: ((Bool) -> Void)?
+            active.onActivity={ enabled, done in
+                if enabled { restore=done } else { done(true) }
+            }
+            let pending=candidate(isolated,.web)
+            precondition(!isolated.playbackSwitch.committedOutputActive && pending.activations == 1)
+            isolated.settings.multiDisplayEnabled=false
+            if rollback == "withdrawn" {
+                isolated.runSwitchEffects(isolated.playbackSwitch.withdraw(pending.ticket))
+            } else {
+                isolated.switchFailed(pending.ticket,reason:"injected Web failure after activation")
+            }
+            precondition(restore != nil && engine.displayScopeRequests.isEmpty)
+            restore?(rollback != "rejected-output")
+            if rollback == "rejected-output" {
+                precondition(engine.displayScopeRequests.isEmpty)
+            } else {
+                precondition(engine.displayScopeRequests.count == 1
+                    && engine.displayScopeRequests[0].0 == false && engine.displayScopeRequests[0].1 == active.id)
+            }
+            isolated.stopAutoSwitchTimer()
+        }
         print("preparation-intent-restore-pass")
     }
 }

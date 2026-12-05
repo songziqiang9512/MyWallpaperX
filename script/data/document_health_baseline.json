@@ -10,7 +10,7 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
-      "bytes": 13879
+      "bytes": 14543
     },
     "docs/architecture/repository-map.md": {
       "lines": 76,
@@ -700,15 +700,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "25639e6b4a255c677631950405de2894583ec37a3bd3d9fff25cb104aa66ccbc",
-      "after": "698d1c56c03f9d50057f84682ec576483c169eb423eeffc53fb9f1c9426b08e3",
-      "owner": "wallpaper-quality",
-      "reason": "记录 Video 撤权冻结、淡入与倍速恢复的边界。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#video-playback-rate-transition-result"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "4a153bcaf6ed1f44e5415ee3f5aadabb36f8e67f1c16b7902452daeca0734209",
       "after": "ea4a495f4fa4eb1986e014008bced8443d0da0cb3d18658dc307c64fcb961a03",
@@ -805,6 +796,15 @@
       "owner": "wallpaper-quality",
       "reason": "追加 Web／Video 实窗切档与两引擎的声音开关证据。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
+      "before": "698d1c56c03f9d50057f84682ec576483c169eb423eeffc53fb9f1c9426b08e3",
+      "after": "9da137d0881171cbca3d4e5bcd8dcdb333bcead84b68fd24d27aedc941def5b0",
+      "owner": "wallpaper-quality",
+      "reason": "明确定义多屏设置在跨引擎接管或回滚时的恢复边界。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#shared-display-scope-settlement"
     }
   ]
 }

@@ -21,7 +21,7 @@ import Foundation
             event.visibility = [evidence(display: session.displayID, pid: session.process.processIdentifier)]
             return event
         }
-        for mode in ["early", "resize", "remove", "exit", "reconnect", "newer", "headless"] {
+        for mode in ["early", "resize", "remove", "exit", "reconnect", "newer", "headless", "scope-toggle", "scope-equivalent"] {
             let owner = WallpaperEngine()
             var transaction = PlaybackSwitchTransaction()
             let (oldTicket, _) = transaction.begin(.web)
@@ -90,6 +90,10 @@ import Foundation
             case "exit": sessions[1].transport.end()
             case "reconnect": configure([1]); configure([1, 2])
             case "headless": configure([])
+            case "scope-toggle": owner.updatePreparedVideoDisplayScope(false)
+            case "scope-equivalent":
+                owner.updatePreparedVideoDisplayScope(false)
+                owner.updatePreparedVideoDisplayScope(true)
             case "newer":
                 configure([1])
                 let (next, _) = transaction.begin(.video)
@@ -102,7 +106,7 @@ import Foundation
                 "display change cancelled fully visible Video still waiting for retirement")
             apply(transaction.retired(handoff!))
             precondition(owner.activeVideoExecution === joining && joining.finalized)
-            if mode == "resize" {
+            if mode == "resize" || mode == "scope-equivalent" {
                 precondition(owner.videoCandidate == nil, "geometry alone rebuilt the video")
                 continue
             }
@@ -112,7 +116,8 @@ import Foundation
             }
             let replacement = owner.videoCandidate!
             precondition(replacement.requests[1] != joining.requests[1])
-            precondition(Set(replacement.sessions.keys) == Set(owner.displayIDs))
+            let expectedDisplays = mode == "scope-toggle" ? [UInt32(1)] : owner.displayIDs
+            precondition(Set(replacement.sessions.keys) == Set(expectedDisplays))
             if mode == "newer" {
                 precondition(replacement.path == "/next" && replacement.ticket == transaction.pending?.selection.ticket)
             } else {
@@ -205,6 +210,33 @@ import Foundation
             endpoint!.finalize()
             precondition(owner.currentContentPath == capturedPath)
         }
+        do {
+            let owner = WallpaperEngine()
+            owner.displayIDs = [1]
+            let videoTicket = ticket(.video)
+            owner.prepareVideoSwitch(.init(path: "/single-screen"), ticket: videoTicket, multiDisplayEnabled: true,
+                videoFillMode: "fit", shouldLoopCurrentItem: true)
+            let active = owner.videoCandidate!
+            let primary = active.sessions[1]!
+            var endpoint: PlaybackSwitchEndpoint?
+            owner.switchPrepared = { _, value in endpoint = value }
+            owner.videoDidPrepare(videoEvent("prepared", active, primary), session: primary)
+            endpoint?.activate()
+            owner.videoDidBecomeVisible(videoEvent("ready", active, primary), session: primary)
+            precondition(owner.activeVideoExecution === active)
+            owner.applyActiveVideoDisplayScope(false, executionID: active.id)
+            precondition(!active.multiDisplayEnabled && owner.videoCandidate == nil,
+                "a single-screen display-scope change must keep the original Video")
+            owner.displayIDs = [1, 2]
+            owner.applyActiveVideoDisplayScope(true, executionID: UUID())
+            precondition(owner.videoCandidate == nil)
+            owner.applyActiveVideoDisplayScope(true, executionID: active.id)
+            let replacement = owner.videoCandidate!
+            precondition(replacement.ticket == videoTicket && Set(replacement.sessions.keys) == [1, 2])
+            owner.applyActiveVideoDisplayScope(true, executionID: active.id)
+            precondition(owner.videoCandidate === replacement)
+        }
+
         let engine = WallpaperEngine()
         engine.playbackPaused = true
         var videoEndpoints: [UUID: PlaybackSwitchEndpoint] = [:], videoVisible: [UUID] = []
