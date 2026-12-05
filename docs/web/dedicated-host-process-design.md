@@ -106,6 +106,8 @@ HTML 的媒体加载会把实际倍速置回 `defaultPlaybackRate`。原桥接�
 
 沿现有 HTML 媒体记录观察原生 `loadstart`。元素回到自身默认速率时，使用其所属文档最新的非 1 倍宿主请求。保作者的 `defaultPlaybackRate`，且在事件到达前作者已选择不同的实时速率时尊重该选择。中性档的资源加载按 DOM 原行为，开关倍速或改值仍由原状态投递。保持同一监听寿命、暂停与跨 frame 路由，无额外 DOM 扫描。验收覆盖两作的原作者换源、暂停中的换源、直接源与子 source、作者默认及显式速率、节点移入子 frame。 [HTML 媒体加载过程](https://html.spec.whatwg.org/multipage/media.html#loading-the-media-resource) · [实际结果](current-state.md#web-media-source-playback-rate-result)
 
+<a id="web-detached-media-playback-rate"></a> **运行中改速与离 DOM 音频。** 设置变更和首次附着沿原媒体分发；热更额外复用音量已经使用的活跃弱引用，覆盖播放中且未显式登记的原生媒体。原媒体记录仅记最后一次宿主写入的倍速。原生开始播放、恢复或加载时，按元素所属文档读取当前设置。已有宿主写入记录的元素，仅在当前值仍等于记录值时接续新档。未有宿主写入的元素在同一片源复播时从原生 1× 默认接手，换源后的原生加载仍按作者默认与当前档的既有约定。作者另选且与最近一次宿主写值不同的实时倍速，以及作者默认值均保留。同数值写入以当前值处理。应用恢复与完整状态投递仅对仍处于宿主写值或尚为原生 1× 默认的未登记活跃媒体接续档位。用户显式改速则同等投递给已登记和刚被弱引用跟踪的活跃媒体。暂停中的离 DOM 元素保持暂停。复用原 play、playing、loadstart 与回收边界。无逐帧轮询，也无需把作者的离 DOM 媒体放入长期强引用。用 3833998334 原作者 BGM 及 3827024948 原开场声音验证同一元素、同一片源的连续改速和作者暂停后恢复，另验作者独立倍速的邻例。 [HTML 媒体播放](https://html.spec.whatwg.org/multipage/media.html#playing-the-media-resource)
+
 <a id="web-live-property-projection"></a>
 ### 运行中只交付变化的作者属性
 

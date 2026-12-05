@@ -510,13 +510,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         applyGeneralProperties(to: webView)
     }
 
-    func applyPlaybackRate(_ playbackRate: Float, to webView: WKWebView) {
+    func applyPlaybackRate(_ playbackRate: Float, to webView: WKWebView, overridesUnregisteredMedia: Bool = true) {
         let playbackRateLiteral = String(format: "%.6f", playbackRate)
         deliverStatePush(to: webView) { endpoint in
             sequencedPushScript(
                 """
                 if (typeof window.__myWallpaperSetPlaybackRate === 'function') {
-                  window.__myWallpaperSetPlaybackRate(\(playbackRateLiteral));
+                  window.__myWallpaperSetPlaybackRate(\(playbackRateLiteral), \(overridesUnregisteredMedia));
                 }
                 """,
                 sequence: endpoint.advancePushSequence()

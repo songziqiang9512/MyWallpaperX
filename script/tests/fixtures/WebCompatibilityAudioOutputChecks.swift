@@ -227,6 +227,39 @@ extension Scenarios {
             detached.pause(); await sleep(30);
             const pausedWrites = writes(detached); setVolume(0);
             check('paused-detached-media-retires-active-demand', writes(detached) === pausedWrites);
+            await detached.play();
+            const setRate = rate => window.__myWallpaperSetPlaybackRate(rate, true);
+            setRate(0.75);
+            check('active-unregistered-detached-media-adopts-new-speed', detached.playbackRate === 0.75 && !detached.isConnected);
+            detached.pause();
+            const frozenTime = detached.currentTime;
+            setRate(0.5);
+            await sleep(40);
+            check('detached-speed-edit-keeps-author-pause', detached.paused && detached.playbackRate === 0.75
+              && detached.currentTime === frozenTime);
+            await detached.play();
+            check('detached-replay-uses-latest-speed-without-reload', await wait(() => detached.playbackRate === 0.5));
+            window.__myWallpaperSetPlaybackRate(1.25);
+            check('late-frame-snapshot-updates-actively-playing-host-owned-speed', detached.playbackRate === 1.25);
+
+            detached.pause(); detached.playbackRate = 1; setRate(0.75);
+            await detached.play();
+            check('detached-replay-keeps-author-reset-to-one', detached.playbackRate === 1);
+            detached.pause(); detached.playbackRate = 0.9; setRate(1);
+            await detached.play();
+            check('detached-replay-keeps-distinct-author-speed', detached.playbackRate === 0.9);
+            window.__myWallpaperSetPlaybackRate(1, false);
+            check('host-resume-replay-keeps-actively-playing-detached-author-speed', detached.playbackRate === 0.9);
+            detached.pause();
+            detached.defaultPlaybackRate = 1.4; detached.playbackRate = 1.4; setRate(0.75);
+            await detached.play();
+            check('detached-replay-keeps-author-speed-equal-to-its-custom-default',
+              detached.playbackRate === 1.4 && detached.defaultPlaybackRate === 1.4);
+            detached.defaultPlaybackRate = 0.5; setRate(0.5); detached.pause(); setRate(1);
+            const neutralLoad = new Promise(resolve => detached.addEventListener('loadstart', resolve, { once:true }));
+            detached.load(); await neutralLoad;
+            check('detached-neutral-reload-keeps-native-default-matching-old-host-speed', detached.playbackRate === 0.5
+              && detached.defaultPlaybackRate === 0.5 && detached.paused);
             detached.loop = false; detached.currentTime = 0.98; await detached.play();
             check('detached-media-reaches-real-ended', await wait(() => detached.ended));
             const endedWrites = writes(detached); setVolume(0);

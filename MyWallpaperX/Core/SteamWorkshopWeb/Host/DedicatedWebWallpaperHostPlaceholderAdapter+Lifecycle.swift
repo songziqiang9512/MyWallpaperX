@@ -269,7 +269,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 appliedFrameRateSuggestion = currentFrameRateSuggestion
                 forEachWebView {
                     self.applyPausedState(false, to: $0, frameRateChanged: frameRateChanged)
-                    self.applyPlaybackRate(playbackRate, to: $0)
+                    self.applyPlaybackRate(playbackRate, to: $0, overridesUnregisteredMedia: false)
                 }
             case let .setVolume(volume):
                 currentVolume = volume

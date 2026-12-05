@@ -214,7 +214,7 @@ let webCompatibilityScriptMediaObservers = #"""
       } catch (_) {}
       try {
         const hostPlaybackRate = Number(window.__myWallpaperLastHostPlaybackRate);
-        if (Number.isFinite(hostPlaybackRate)) node.playbackRate = hostPlaybackRate;
+        if (Number.isFinite(hostPlaybackRate)) applyWallpaperMediaRate(node, hostPlaybackRate);
       } catch (_) {}
       \#(webCompatibilityScriptMediaDiagnosticListeners)
     };

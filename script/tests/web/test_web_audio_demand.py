@@ -611,7 +611,7 @@ console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true,
         volume_helpers = foundation[foundation.index("  const wallpaperHostVolume ="):foundation.index("  const nativeAudioConnect =")]
         production = volume_helpers + discovery + ";\n" + source_block(foundation, "window.wallpaperRegisterAudioStream = function(audio)")
         for marker in ["window.__myWallpaperSetGlobalVolume = function(value)",
-                       "window.__myWallpaperSetPlaybackRate = function(value)"]:
+                       "window.__myWallpaperSetPlaybackRate = function("]:
             production += ";\n" + source_block(bridge, marker)
         script = r"""
 const vm = require('node:vm'), assert = require('node:assert/strict');

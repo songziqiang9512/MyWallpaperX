@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a120bf7613644e09683656c801186dbdd74ed829dd239c11918b28d72f8db1e5",
+        "sourceSHA256": "f04f04dd294478fa6ab7289dcf7f71981daf2a1fb4738aa8f9cec37fde10c39f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "增加 Scene 原位采样的执行合同和提交 owner 入口。",
-        "limitations": "仅为源码导航。"
+        "scope": "链接 Web 倍速实际消费的原生媒体记录。",
+        "limitations": "仅源码导航。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "57d9c528914c3df60542c51c2e81483213cdfce7ffa5bee9c8a7879f8c5c3da3",
-        "scope": "登记两部独立原作的真实 1×／4× 终图与原生往返。",
-        "limitations": "M4 单屏。固定相位预检和真实连续播放分轮。"
+        "sourceSHA256": "d1be9aaf8622b26a264162f7189065cd00735adb98e47a5da8dea99d2aae8756",
+        "scope": "更新可验证的 Web 媒体改速与复播入口。",
+        "limitations": "运行样本与原生回归并列。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4d27270768231c34b87f4074fb1accf1254bcc5edef9e42e241db0845679f52d",
+        "sourceSHA256": "673f5a8c9814bf4b217d66227b9a993d21e6927a2927654609d62c66af255775",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步两部独立原作的画质编辑实际资源调用和显示。",
-        "limitations": "M4 签名 WKWebView，未量完整桌面 IPC、长期 GPU 或整机功耗。"
+        "scope": "登记两部独立作者作品的热改档和原媒体时钟。",
+        "limitations": "签名独立 WKWebView，未量完整播放 IPC 或音频设备输出。"
       }
     },
     {
@@ -1176,10 +1176,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f27aef7b7350a1385a2e68fa984463ec57d9ce074f292598161d60e86d0944f0",
+        "sourceSHA256": "7a472b423d2f0e7513c107ae81af199fca9ee9663fa587e221ced45fbcc6efb0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定义实时作者属性的队列差分、回放与动态代理边界。",
-        "limitations": "原 Web 恢复及资源授权继续使用完整快照。"
+        "scope": "定义离 DOM 媒体的显式倍速、原生复播和状态回放。",
+        "limitations": "复用现有弱引用和媒体记录。"
       }
     },
     {

@@ -623,13 +623,20 @@ let webCompatibilityScriptHostBridge = #"""
       try { listener(volume); } catch (_) {}
     }
   };
-  window.__myWallpaperSetPlaybackRate = function(value) {
+  window.__myWallpaperSetPlaybackRate = function(value, overridesUnregisteredMedia = false) {
     const playbackRate = Math.max(0.25, Math.min(2, Number(value) || 1));
     window.__myWallpaperLastHostPlaybackRate = playbackRate;
-    // 同 __myWallpaperSetGlobalVolume：穿透 shadow 边界的全量遍历。
-    for (const node of new Set(wallpaperMediaNodes().concat(audioStreams))) {
+    const registeredMedia = new Set(wallpaperMediaNodes().concat(audioStreams));
+    for (const node of registeredMedia) {
       if (!node) continue;
-      try { node.playbackRate = playbackRate; } catch (_) {}
+      try { applyWallpaperMediaRate(node, playbackRate); } catch (_) {}
+    }
+    for (const node of wallpaperActiveMediaNodes()) {
+      if (registeredMedia.has(node)) continue;
+      try {
+        if (overridesUnregisteredMedia) applyWallpaperMediaRate(node, playbackRate);
+        else refreshWallpaperMediaRate(node, node.__mwxMediaVolume);
+      } catch (_) {}
     }
     try {
       window.dispatchEvent(new CustomEvent('wallpaper-playback-rate-changed', { detail: playbackRate }));

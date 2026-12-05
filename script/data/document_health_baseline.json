@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 44580
+      "bytes": 44844
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 339484
+      "bytes": 339587
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,11 +218,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 62353
+      "bytes": 63059
     },
     "docs/web/dedicated-host-process-design.md": {
-      "lines": 116,
-      "bytes": 28019
+      "lines": 118,
+      "bytes": 29431
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -719,29 +719,29 @@
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "dc2dcbb9921eeca660b483d49ad2efdc7efbd242908e043109981f05ba2f1253",
-      "after": "1b61d4d3beae938ab611136f8f58bc6d530facc102a24ee1960e665d69a2d1be",
+      "before": "1b61d4d3beae938ab611136f8f58bc6d530facc102a24ee1960e665d69a2d1be",
+      "after": "4a153bcaf6ed1f44e5415ee3f5aadabb36f8e67f1c16b7902452daeca0734209",
       "owner": "wallpaper-quality",
-      "reason": "同步两部独立原作的画质编辑实际资源调用和显示。",
-      "decision": "docs/web/current-state.md#web-live-property-projection-result"
+      "reason": "登记两部独立作者作品的热改档和原媒体时钟。",
+      "decision": "docs/web/current-state.md#web-detached-media-playback-rate-result"
     },
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "f8e1f1728b79d838f4f329c3fdf4aff82eb34af0955ee8daebc2998526138ffd",
-      "after": "41d799c7d226307cbc2ab5887e4fbab40e683ae76201dfb77d4d859906f91b8b",
+      "before": "41d799c7d226307cbc2ab5887e4fbab40e683ae76201dfb77d4d859906f91b8b",
+      "after": "472b8dfe49bd2be3b22457a8c05fa4a161cd052a3d9511cd36840f8fa98d2b76",
       "owner": "wallpaper-quality",
-      "reason": "定义实时作者属性的队列差分、回放与动态代理边界。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-live-property-projection"
+      "reason": "定义离 DOM 媒体的显式倍速、原生复播和状态回放。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-detached-media-playback-rate"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "d5c92f44bec5db6fa1ab4368a8690029dc169c8965a255bef27a86aa237fedf8",
-      "after": "d292cbc3e2372a3b7df718e6b4d644122faea291882c5942a3e26b0832f81eb7",
+      "before": "d292cbc3e2372a3b7df718e6b4d644122faea291882c5942a3e26b0832f81eb7",
+      "after": "776b1b1d7078825877c4065fe15a2be782a1f9b375c2a7365cee427b9bf51e1b",
       "owner": "wallpaper-quality",
-      "reason": "增加 Scene 原位采样的执行合同和提交 owner 入口。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-prepared-msaa-switch"
+      "reason": "链接 Web 倍速实际消费的原生媒体记录。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-detached-media-playback-rate"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "cb5c8a542ca171778d7f59787aed7207d53a68db3bf2c8ddfb29cd421e391d47",
-      "after": "45ae346c6b0a697a9b0800350663b0dd4132ee933bb744db5ba797c8931079eb",
+      "before": "45ae346c6b0a697a9b0800350663b0dd4132ee933bb744db5ba797c8931079eb",
+      "after": "6e50228ab9c70af44d922f7fcdc3ed41e0f10bfa5752e13dbb23bd0bbc82e3aa",
       "owner": "wallpaper-quality",
-      "reason": "登记两部独立原作的真实 1×／4× 终图与原生往返。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-aa-prepared-in-place-result"
+      "reason": "更新可验证的 Web 媒体改速与复播入口。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#playback-rate-readout"
     },
     {
       "section": "bodies",
