@@ -370,6 +370,14 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["notice-reappearance-preserves-the-same-middle-anchor-without-a-second-owner"] = abs(restoredOffset - offset) < 1
         probe.workspace.recoveryMessage = nil
         probe.apply(filled); settle()
+        let fullViewport = grid.scrollView.contentView.bounds
+        chrome.setQueueTrailingOcclusion(200)
+        settle()
+        let overlayViewport = grid.scrollView.contentView.bounds
+        chrome.setQueueTrailingOcclusion(0)
+        settle()
+        checks["queue-occlusion-preserves-the-full-grid-and-its-browsing-position"] = overlayViewport == fullViewport
+            && grid.scrollView.contentView.bounds == fullViewport
         let countFrame = grid.collection.frame, countOrigin = grid.scrollView.contentView.bounds.origin
         let countInsets = grid.scrollView.contentInsets
         for page in [WallpaperLibraryPage.videos, .images, .downloads, .recent, .favorites] {

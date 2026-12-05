@@ -232,14 +232,17 @@ final class OnlineImageGridItem: WallpaperCardCollectionViewItem, WallpaperGridH
         hovering = value; updateAppearance(); updateVisibility()
     }
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        hovering = true; updateAppearance(animated: true); updateVisibility(animated: true)
+        mouseMoved(with: event)
     }
     override func mouseExited(with event: NSEvent) {
         guard !view.isGridHoverSuppressed else { return }
         hovering = false; updateAppearance(animated: true); updateVisibility(animated: true)
     }
-    override func mouseMoved(with event: NSEvent) { refreshGridHover(isScrolling: view.isGridHoverSuppressed) }
+    override func mouseMoved(with event: NSEvent) {
+        let inside = view.isGridPointerInside(at: event.locationInWindow)
+        guard hovering != inside else { return }
+        hovering = inside; updateAppearance(animated: true); updateVisibility(animated: true)
+    }
 
     private func updateVisibility(animated: Bool = false) {
         let show = visible && !selecting && (hovering || playing || switching || busy)

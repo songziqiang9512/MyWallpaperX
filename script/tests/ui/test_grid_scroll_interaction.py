@@ -299,13 +299,17 @@ class GridScrollInteractionTests(unittest.TestCase):
                                     for name in ("PlaybackBarDockView", "PlaybackBarGlassView"))
             controls_source = (ROOT / "MyWallpaperX/App/StatusBarPanelControls.swift").read_text()
             view_source += "\n" + declaration(controls_source, "class StatusBarPanelSymbolButton")
+            card_source = (ROOT / "MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift").read_text()
+            view_source += "\n" + declaration(card_source, "final class WallpaperCardMarqueeTextView")
             view_source += "\n" + (ROOT / "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift").read_text()
+            queue_source = (ROOT / "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift").read_text()
+            view_source += "\n@MainActor " + declaration(queue_source, "private final class WallpaperPlaybackQueueScrollView")
             view_source = view_source.replace("NSWorkspace.shared.accessibilityDisplayShouldReduceMotion",
                                               "PlaybackBarCapsuleMotionChecks.reduceMotion")
             combined.write_text(fixture.read_text() + "\n" + view_source)
             harness = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
             compiled = subprocess.run(
-                ["xcrun", "swiftc", "-parse-as-library", str(harness), str(combined), "-o", str(binary)],
+                ["xcrun", "swiftc", "-parse-as-library", str(harness), str(combined), str(REQUEST), str(PRODUCTION), "-o", str(binary)],
                 capture_output=True, text=True, timeout=60)
             self.assertEqual(compiled.returncode, 0, compiled.stderr)
             ran = run_native_app(binary, timeout=20)

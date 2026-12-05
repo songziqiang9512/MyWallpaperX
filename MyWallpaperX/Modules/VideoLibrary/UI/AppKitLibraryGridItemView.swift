@@ -448,9 +448,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
     }
 
     override func mouseEntered(with event: NSEvent) {
-        guard !view.isGridHoverSuppressed else { return }
-        // hover 进入只触发视觉态，不改 selection。
-        guard Self.hoverTrackingActivated else { return }
+        guard Self.hoverTrackingActivated, view.isGridPointerInside(at: event.locationInWindow) else { return }
         isHovering = true
         updateHoverOutline(true)
         applyHoverVisibility(true, animated: true)
@@ -471,8 +469,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         if !Self.hoverTrackingActivated {
             Self.hoverTrackingActivated = true
         }
-        let localPoint = imageContainer.convert(event.locationInWindow, from: nil)
-        let hoveringNow = imageContainer.bounds.contains(localPoint)
+        let hoveringNow = view.isGridPointerInside(at: event.locationInWindow)
         guard hoveringNow != isHovering else { return }
         isHovering = hoveringNow
         updateHoverOutline(hoveringNow)

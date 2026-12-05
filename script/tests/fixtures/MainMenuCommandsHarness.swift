@@ -113,6 +113,8 @@ final class MainWindowController:NSWindowController {
     let libraryPresentation=WallpaperLibraryPresentation()
     var searches=0,zooms:[Int]=[],pages:[WallpaperLibraryPage]=[]
     var canZoomIn=true,canZoomOut=true
+    var playbackQueueActionTitle: String?
+    var playbackQueueToggles = 0
     var canDeleteSelectedPlaylist=false,playlistDeleteCalls=0
     var browserActions:WallpaperInspectorActions?
     lazy var browser = MainMenuBrowserComposition(presentation: libraryPresentation)
@@ -127,6 +129,7 @@ final class MainWindowController:NSWindowController {
     func focusLibrarySearch(){searches += 1}
     func performLibraryZoom(_ value:Int){zooms.append(value)}
     func canZoomLibrary(_ value:Int)->Bool{value > 0 ? canZoomIn : canZoomOut}
+    func togglePlaybackQueue() { if playbackQueueActionTitle != nil { playbackQueueToggles += 1 } }
     func navigateLibraryPage(_ page:WallpaperLibraryPage){pages.append(page);libraryPresentation.page=page}
     func deleteSelectedPlaylist(){if canDeleteSelectedPlaylist{playlistDeleteCalls += 1}}
 }
@@ -169,13 +172,22 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
             && item(.redo).keyEquivalent == "z" && item(.redo).keyEquivalentModifierMask == [.command,.shift]
         checks["select-all-uses-native-responder-chain-without-app-interception"] = item(.selectAll).target == nil
             && item(.selectAll).action == #selector(NSText.selectAll(_:)) && item(.selectAll).keyEquivalent == "a"
-        checks["playlist-naming-and-original-key-equivalents-remain"] = item(.createPlaylist).title.contains("播放列表")
+        checks["playlist-naming-and-original-key-equivalents-remain"] = item(.createPlaylist).title == "新建列表…"
             && item(.createPlaylist).keyEquivalent == "n" && item(.addToPlaylist).keyEquivalent == "t"
             && item(.favorite).keyEquivalent == "d" && item(.importFiles).keyEquivalent == "o"
         checks["fixed-sidebar-has-no-menu-toggle-identifier-or-selector"] = !items.contains {
             $0.identifier?.rawValue == "MyWallpaperX.Menu.toggleSidebar"
                 || $0.action == #selector(NSSplitViewController.toggleSidebar(_:))
         }
+        let queueItem = item(.togglePlaybackQueue)
+        let queueRequiresPlayback = !delegate.validateMenuItem(queueItem)
+        controller.playbackQueueActionTitle = "Current queue action"
+        let queueUsesCurrentAction = delegate.validateMenuItem(queueItem) && queueItem.title == "Current queue action"
+            && send(.togglePlaybackQueue) && controller.playbackQueueToggles == 1
+        MenuTestFocus.keyWindow = nil
+        checks["queue-menu-uses-the-current-window-and-playback-action"] = queueRequiresPlayback && queueUsesCurrentAction
+            && !delegate.validateMenuItem(queueItem)
+        MenuTestFocus.keyWindow = window
         // The original Toolbar owns the geometry rule. These supplied facade
         // facts prove menu validation consumes it without another width model.
         controller.canZoomIn=false
@@ -274,7 +286,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
             controller.libraryPresentation.page=page;controller.libraryCommands.canImport=false;controller.libraryCommands.canToggleSelection=false
             checks["remote-import-and-bulk-selection-disabled-\(page.persistenceKey)"] = !delegate.validateMenuItem(item(.importFiles)) && !delegate.validateMenuItem(item(.toggleSelection))
             checks["remote-search-zoom-remain-without-manual-refresh-\(page.persistenceKey)"] = delegate.validateMenuItem(item(.search))
-                && delegate.validateMenuItem(item(.zoomIn)) && !delegate.validateMenuItem(item(.revealOrRefresh)) && item(.revealOrRefresh).title == "在 Finder 中显示"
+                && delegate.validateMenuItem(item(.zoomIn)) && !delegate.validateMenuItem(item(.revealOrRefresh)) && item(.revealOrRefresh).title == "在访达中显示"
             _ = send(.search);_ = send(.zoomIn);_ = send(.zoomOut);_ = send(.revealOrRefresh)
             checks["retired-refresh-cannot-dispatch-to-any-source-\(page.persistenceKey)"] =
                 SteamWorkshopService.shared.refreshes - steamRefreshes == 0

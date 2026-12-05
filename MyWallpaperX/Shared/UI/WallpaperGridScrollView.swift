@@ -21,7 +21,7 @@ final class WallpaperGridHoverTracking {
         guard trackedView !== view || area == nil else { return }
         detach()
         let next = NSTrackingArea(rect: .zero,
-            options: [.mouseEnteredAndExited, .mouseMoved, .activeInActiveApp, .inVisibleRect],
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
             owner: owner, userInfo: nil)
         trackedView = view
         area = next
@@ -100,20 +100,14 @@ final class WallpaperGridScrollView: NSScrollView {
         // A native context gesture replaces the preceding scroll gesture. Its
         // modal loop may consume the wheel end; settle the existing owner now.
         if isGridScrolling { setScrolling(false) }
-        else {
-            for case let item as WallpaperGridHoverItem in (documentView as? NSCollectionView)?.visibleItems() ?? [] {
-                item.refreshGridHover(isScrolling: false)
-            }
-        }
+        else { resampleVisibleHover() }
     }
 
     func endContextMenu() {
         let wasTracking = isTrackingContextMenu
         contextMenuPointer = nil
         guard wasTracking, !isGridScrolling, window != nil else { return }
-        for case let item as WallpaperGridHoverItem in (documentView as? NSCollectionView)?.visibleItems() ?? [] {
-            item.refreshGridHover(isScrolling: false)
-        }
+        resampleVisibleHover()
     }
 
     private func updateRefreshController() {
@@ -165,7 +159,7 @@ final class WallpaperGridScrollView: NSScrollView {
             name: NSView.boundsDidChangeNotification, object: contentView)
         for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification,
                      NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification] {
-            NotificationCenter.default.addObserver(self, selector: #selector(updatePullCount), name: name, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(windowInputChanged(_:)), name: name, object: nil)
         }
         NotificationCenter.default.addObserver(self, selector: #selector(liveScrollStarted),
             name: NSScrollView.willStartLiveScrollNotification, object: self)
@@ -173,6 +167,12 @@ final class WallpaperGridScrollView: NSScrollView {
             name: NSScrollView.didEndLiveScrollNotification, object: self)
         NotificationCenter.default.addObserver(self, selector: #selector(reportDirectVerticalMotion),
             name: NSScrollView.didLiveScrollNotification, object: self)
+    }
+
+    @objc private func windowInputChanged(_ notification: Notification) {
+        guard let changed = notification.object as? NSWindow, changed === window else { return }
+        updatePullCount()
+        resampleVisibleHover()
     }
 
     @objc private func liveScrollStarted() {
@@ -350,12 +350,14 @@ final class WallpaperGridScrollView: NSScrollView {
         isGridScrolling = scrolling
         if !scrolling { directWheel = nil }
         updatePullCount()
-        if let collection = documentView as? NSCollectionView {
-            for case let item as WallpaperGridHoverItem in collection.visibleItems() {
-                item.refreshGridHover(isScrolling: scrolling)
-            }
-        }
+        resampleVisibleHover()
         if !scrolling { onScrollSettled?() }
+    }
+
+    fileprivate func resampleVisibleHover() {
+        for case let item as WallpaperGridHoverItem in (documentView as? NSCollectionView)?.visibleItems() ?? [] {
+            item.refreshGridHover(isScrolling: isGridScrolling)
+        }
     }
 }
 
@@ -408,9 +410,29 @@ extension NSView {
     }
 
     var isGridPointerInside: Bool {
-        guard !isGridHoverSuppressed, !isHiddenOrHasHiddenAncestor, NSApp.isActive,
-              let window, window.isVisible, !window.isMiniaturized else { return false }
-        let point = window.mouseLocationOutsideOfEventStream
-        return bounds.intersection(gridVisibleRect).contains(convert(point, from: nil))
+        guard let window else { return false }
+        return isGridPointerInside(at: window.mouseLocationOutsideOfEventStream)
+    }
+
+    func isGridPointerInside(at windowPoint: NSPoint) -> Bool {
+        guard !isGridHoverSuppressed, !isHiddenOrHasHiddenAncestor,
+              bounds.intersection(gridVisibleRect).contains(convert(windowPoint, from: nil)),
+              let hit = libraryHoverHit(at: windowPoint) else { return false }
+        // Some source grids keep decorative clicks on the collection itself.
+        let document = (enclosingScrollView as? WallpaperGridScrollView)?.documentView
+        return hit === self || hit.isDescendant(of: self) || hit === document
+    }
+
+    /// Tracking rectangles can overlap even when only one view owns the pointer.
+    func libraryHoverHit(at windowPoint: NSPoint) -> NSView? {
+        guard NSApp.isActive, let window, window.isKeyWindow, window.isVisible, !window.isMiniaturized,
+              window.attachedSheet == nil, NSApp.modalWindow == nil, let content = window.contentView else { return nil }
+        return content.hitTest(content.superview?.convert(windowPoint, from: nil) ?? windowPoint)
+    }
+
+    func refreshLibraryGridHover() {
+        guard !isHidden else { return }
+        if let grid = self as? WallpaperGridScrollView { grid.resampleVisibleHover() }
+        else { subviews.forEach { $0.refreshLibraryGridHover() } }
     }
 }

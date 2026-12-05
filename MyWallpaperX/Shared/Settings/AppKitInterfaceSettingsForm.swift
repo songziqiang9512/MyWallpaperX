@@ -3,12 +3,17 @@ import Combine
 
 /// Native form rows and their bindings. Menus contain the real persisted
 /// value or a playlist UUID, so changes to labels don't change preferences.
-final class AppKitInterfaceSettingsForm: NSObject {
+@MainActor final class AppKitInterfaceSettingsForm: NSObject {
     private typealias Preferences = WallpaperInterfacePreferences
-    private let settings = WallpaperInterfaceSettings.shared
+    private let settings: WallpaperInterfaceSettings
     private var subscriptions = Set<AnyCancellable>()
     private let startupPopup = NSPopUpButton()
     var playlists: () -> [(id: UUID, name: String)] = { [] }
+
+    init(settings: WallpaperInterfaceSettings = .shared) {
+        self.settings = settings
+        super.init()
+    }
 
     func install(in form: SettingsFormView) {
         form.addSection(String(localized: "Startup"))
@@ -46,12 +51,19 @@ final class AppKitInterfaceSettingsForm: NSObject {
 
         form.addSection(String(localized: "Playback Bar"))
         form.addGroup("", controls: [
-            playbackBarToggle(String(localized: "Show Playback Bar"), key: \.enabled, symbol: "play.rectangle"),
+            playbackBarToggle(String(localized: "Enable Playback Bar"), key: \.enabled, symbol: "play.rectangle")
+        ])
+        let playbackBarOptions = form.addGroup("", controls: [
             playbackBarToggle(String(localized: "Show Only With an Active Wallpaper"), key: \.requiresWallpaper,
                               symbol: "photo.on.rectangle"),
+            playbackBarToggle(String(localized: "Automatically Compact Playback Bar"), key: \.automaticallyCompacts,
+                              symbol: "arrow.down.right.and.arrow.up.left"),
             playbackBarToggle(String(localized: "Automatically Hide on Scroll"), key: \.followsScrolling,
                               symbol: "arrow.up.and.down")
         ])
+        settings.publisher(for: \.playbackBar.enabled)
+            .sink { [weak playbackBarOptions] in playbackBarOptions?.isHidden = !$0 }
+            .store(in: &subscriptions)
 
         form.addSection(String(localized: "Workshop"))
         addPopup(String(localized: "Workshop Preview"), to: form, key: \.workshopPreview, symbol: "play.rectangle", titles: [
@@ -71,10 +83,9 @@ final class AppKitInterfaceSettingsForm: NSObject {
                 guard let self, let button else { return }
                 self.settings.update { $0.playbackBar[keyPath: key] = button.state == .on }
             }
-            settings.publisher(for: \.playbackBar).sink { [weak button] values in
-                button?.state = values[keyPath: key] ? .on : .off
-                button?.isEnabled = key == \.enabled || values.enabled
-            }.store(in: &subscriptions)
+            settings.publisher(for: (\Preferences.playbackBar).appending(path: key))
+                .sink { [weak button] in button?.state = $0 ? .on : .off }
+                .store(in: &subscriptions)
             return button
         }
     }

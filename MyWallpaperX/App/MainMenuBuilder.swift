@@ -7,7 +7,7 @@ import AppKit
 
 @MainActor enum MainMenuCommand: String, CaseIterable {
     case about, settings, closeWindow, createPlaylist, importFiles, undo, redo
-    case selectAll, toggleSelection, deleteSelected, search, zoomIn, zoomOut
+    case selectAll, toggleSelection, deleteSelected, search, zoomIn, zoomOut, togglePlaybackQueue
     case applyWallpaper, nextWallpaper, previousWallpaper, favorite, addToPlaylist, info, preview, revealOrRefresh
     case videos, images, downloads, recent, workshop, pixabay, wallhaven, pixiv, playlists, favorites
 
@@ -42,6 +42,7 @@ import AppKit
         case .search: return #selector(AppDelegate.focusSearchMenuAction(_:))
         case .zoomIn: return #selector(AppDelegate.zoomInMenuAction(_:))
         case .zoomOut: return #selector(AppDelegate.zoomOutMenuAction(_:))
+        case .togglePlaybackQueue: return #selector(AppDelegate.togglePlaybackQueueMenuAction(_:))
         case .applyWallpaper: return #selector(AppDelegate.setAsWallpaperMenuAction(_:))
         case .nextWallpaper: return #selector(AppDelegate.nextWallpaperMenuAction(_:))
         case .previousWallpaper: return #selector(AppDelegate.previousWallpaperMenuAction(_:))
@@ -214,6 +215,8 @@ enum MainMenuBuilder {
             action: #selector(AppDelegate.zoomOutMenuAction(_:)),
             keyEquivalent: "-"
         )
+        menu.addItem(title: String(localized: "Playback Queue"),
+                     action: MainMenuCommand.togglePlaybackQueue.action, keyEquivalent: "", systemImageName: "list.bullet")
         menu.addItem(.separator())
         let navigation = NSMenu(title: String(localized: "Go"))
         for (command, title) in [(MainMenuCommand.videos, String(localized: "My Videos")), (.images, String(localized: "My Images")), (.downloads, String(localized: "My Downloads")),

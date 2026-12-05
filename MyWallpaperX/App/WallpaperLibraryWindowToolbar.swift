@@ -133,15 +133,20 @@ import Combine
         layoutObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    func setQueueTrailingInset(_ width: CGFloat) {
+    func setQueueTrailingInset(_ width: CGFloat, header: NSView) {
         guard let window else { return }
         if width > 0, !queueInset.isViewLoaded {
             queueInset.layoutAttribute = .right
-            queueInset.view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 1))
+            queueInset.view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 36))
+            queueInset.view.clipsToBounds = true
+            header.setFrameSize(NSSize(width: header.frame.width, height: queueInset.view.bounds.height))
+            header.autoresizingMask = [.height]
+            queueInset.view.addSubview(header)
             window.addTitlebarAccessoryViewController(queueInset)
         } else if queueInset.isViewLoaded, queueInset.view.frame.width != width {
             queueInset.view.setFrameSize(NSSize(width: width, height: queueInset.view.frame.height))
         }
+        header.isHidden = width == 0
     }
 
     private var title: String {

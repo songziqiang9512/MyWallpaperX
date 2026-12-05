@@ -73,6 +73,10 @@ import AppKit
         case .search: return picker.map { $0.canFocusSearch } ?? (controller != nil)
         case .zoomIn: return picker.map { $0.canZoom(1) } ?? (controller?.canZoomLibrary(1) == true)
         case .zoomOut: return picker.map { $0.canZoom(-1) } ?? (controller?.canZoomLibrary(-1) == true)
+        case .togglePlaybackQueue:
+            let title = controller?.playbackQueueActionTitle
+            item.title = title ?? String(localized: "Playback Queue")
+            return title != nil
         case .applyWallpaper:
             item.representedObject = nil
             item.title = String(localized: "Set as Wallpaper")
@@ -177,6 +181,7 @@ import AppKit
         if let picker { picker.performZoom(delta); return }
         controller?.performLibraryZoom(delta)
     }
+    static func menuTogglePlaybackQueue() { controller?.togglePlaybackQueue() }
     static func menuApplyWallpaper(_ sender: Any?) {
         if let textView, textView.isEditable {
             textView.insertNewline(sender)

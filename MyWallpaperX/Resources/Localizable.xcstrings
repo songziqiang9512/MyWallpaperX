@@ -5999,6 +5999,40 @@
         }
       }
     },
+    "Automatically Compact Playback Bar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically Compact Playback Bar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动缩小播放条"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически сворачивать панель воспроизведения"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiedergabeleiste automatisch verkleinern"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Réduire automatiquement la barre de lecture"
+          }
+        }
+      }
+    },
     "Automatically Download and Install Updates": {
       "localizations": {
         "en": {
@@ -15048,7 +15082,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "隐藏播放列表"
+            "value": "收起播放队列"
           }
         },
         "ru": {
@@ -15388,7 +15422,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "播放历史"
+            "value": "历史记录"
           }
         },
         "ru": {
@@ -15422,7 +15456,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "播放列表"
+            "value": "播放队列"
           }
         },
         "ru": {
@@ -15441,6 +15475,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "File de lecture"
+          }
+        }
+      }
+    },
+    "From: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自：%@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Источник: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source : %@"
           }
         }
       }
@@ -38007,36 +38075,36 @@
         }
       }
     },
-    "Show Playback Bar": {
+    "Enable Playback Bar": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show Playback Bar"
+            "value": "Enable Playback Bar"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示播放条"
+            "value": "开启播放条"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показывать панель воспроизведения"
+            "value": "Включить панель воспроизведения"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wiedergabeleiste anzeigen"
+            "value": "Wiedergabeleiste aktivieren"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afficher la barre de lecture"
+            "value": "Activer la barre de lecture"
           }
         }
       }
@@ -52160,7 +52228,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续播放"
+            "value": "即将播放"
           }
         },
         "ru": {

@@ -26,6 +26,17 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
         var enabled = true
         var requiresWallpaper = true
         var followsScrolling = false
+        private var automaticCompactionOverride: Bool?
+
+        var automaticallyCompacts: Bool {
+            get { automaticCompactionOverride ?? true }
+            set { automaticCompactionOverride = newValue ? nil : false }
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case enabled, requiresWallpaper, followsScrolling
+            case automaticCompactionOverride = "automaticallyCompacts"
+        }
     }
 
     var workshopPreview: WorkshopPreview = .hoverAndDetails

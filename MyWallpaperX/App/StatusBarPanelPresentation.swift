@@ -24,20 +24,24 @@ struct StatusBarPanelPresentation {
             }
         }
 
-        var kind: String {
+        var mediaKind: WallpaperMediaKind? {
             switch self {
-            case .none: return ""
-            case .video: return "Video"
-            case let .workshop(item): return item.contentType == .scene ? "Scene" : "Web"
-            case let .remembered(_, item):
-                switch item?.kind {
-                case .image: return String(localized: "Static Wallpaper")
-                case .video: return "Video"
-                case .web: return "Web"
-                case .scene: return "Scene"
-                default: return String(localized: "Wallpaper")
-                }
-            case .still: return String(localized: "Static Wallpaper")
+            case .none: nil
+            case .video: .video
+            case let .workshop(item): item.contentType == .scene ? .scene : .web
+            case let .remembered(_, item): item?.kind ?? .unknown
+            case .still: .image
+            }
+        }
+
+        var kind: String {
+            switch mediaKind {
+            case .none: ""
+            case .image: String(localized: "Static Wallpaper")
+            case .video: "Video"
+            case .web: "Web"
+            case .scene: "Scene"
+            case .unknown: String(localized: "Wallpaper")
             }
         }
 

@@ -342,6 +342,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             overlayWidthConstraint.constant = hostWidth
             view.needsLayout = true
             view.layoutSubtreeIfNeeded()
+            contentController.view.refreshLibraryGridHover()
 
             let animations = {
                 overlayTrailingConstraint.constant = 0
@@ -378,6 +379,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             self.overlayController.view.isHidden = true
             self.overlayAnimationHostView.isHidden = true
             overlayWidthConstraint.constant = 0
+            self.contentController.view.refreshLibraryGridHover()
             completion?()
         }
 

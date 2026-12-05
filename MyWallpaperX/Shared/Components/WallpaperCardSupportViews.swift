@@ -12,6 +12,12 @@ final class WallpaperCardMarqueeTextView: NSView {
     private var isActive = false
     private var isPerformingLayout = false
     private let repeatedGap = "     "
+    var usesPlaybackLayout = false
+
+    override var intrinsicContentSize: NSSize {
+        usesPlaybackLayout ? NSSize(width: measuredWidth(for: displayText), height: ceil(font.pointSize + 4))
+            : super.intrinsicContentSize
+    }
 
     var text: String = "" {
         didSet {
@@ -109,6 +115,10 @@ final class WallpaperCardMarqueeTextView: NSView {
         marqueeSegmentWidth = 0
         leadingTextLayer.string = displayText
         trailingTextLayer.string = displayText
+        if usesPlaybackLayout {
+            stopMarqueeAnimation()
+            invalidateIntrinsicContentSize()
+        }
         if !isPerformingLayout {
             needsLayout = true
         }
@@ -143,7 +153,7 @@ final class WallpaperCardMarqueeTextView: NSView {
             trailingTextLayer.frame = CGRect(x: marqueeSegmentWidth, y: 0, width: max(0, baseWidth), height: textHeight)
         } else {
             marqueeSegmentWidth = 0
-            let centeredX = floor((bounds.width - baseWidth) * 0.5)
+            let centeredX = usesPlaybackLayout ? 0 : floor((bounds.width - baseWidth) * 0.5)
             containerLayer.frame = CGRect(x: centeredX.isFinite ? centeredX : 0, y: y.isFinite ? y : 0, width: max(0, baseWidth), height: textHeight)
             leadingTextLayer.isHidden = false
             trailingTextLayer.isHidden = true
@@ -156,8 +166,14 @@ final class WallpaperCardMarqueeTextView: NSView {
         fadeMaskLayer.frame = bounds
         fadeMaskLayer.startPoint = CGPoint(x: 0, y: 0.5)
         fadeMaskLayer.endPoint = CGPoint(x: 1, y: 0.5)
-        fadeMaskLayer.colors = [NSColor.clear.cgColor, NSColor.black.cgColor, NSColor.black.cgColor, NSColor.clear.cgColor]
-        fadeMaskLayer.locations = [0, 0.09, 0.91, 1]
+        let opaque = NSColor.black.cgColor, clear = NSColor.clear.cgColor
+        if usesPlaybackLayout {
+            fadeMaskLayer.colors = [opaque, opaque, shouldScroll(baseWidth: measuredWidth(for: displayText)) ? clear : opaque]
+            fadeMaskLayer.locations = [0, NSNumber(value: Double(max(0, 1 - 12 / bounds.width))), 1]
+        } else {
+            fadeMaskLayer.colors = [clear, opaque, opaque, clear]
+            fadeMaskLayer.locations = [0, 0.09, 0.91, 1]
+        }
     }
 
     /// Desired marquee state. The scroll distance keeps the value from the
@@ -204,10 +220,21 @@ final class WallpaperCardMarqueeTextView: NSView {
         containerLayer.transform = CATransform3DIdentity
         CATransaction.commit()
 
-        let animation = CABasicAnimation(keyPath: "transform.translation.x")
-        animation.fromValue = 0
-        animation.toValue = -marqueeSegmentWidth
-        animation.duration = max(7, Double(marqueeSegmentWidth / 22))
+        let animation: CAPropertyAnimation
+        if usesPlaybackLayout {
+            let cycle = CAKeyframeAnimation(keyPath: "transform.translation.x")
+            let duration = 3 + Double(marqueeSegmentWidth / 33)
+            cycle.values = [0, 0, -marqueeSegmentWidth]
+            cycle.keyTimes = [0, NSNumber(value: 3 / duration), 1]
+            cycle.duration = duration
+            animation = cycle
+        } else {
+            let cycle = CABasicAnimation(keyPath: "transform.translation.x")
+            cycle.fromValue = 0
+            cycle.toValue = -marqueeSegmentWidth
+            cycle.duration = max(7, Double(marqueeSegmentWidth / 22))
+            animation = cycle
+        }
         animation.repeatCount = .infinity
         animation.isRemovedOnCompletion = false
         animation.timingFunction = CAMediaTimingFunction(name: .linear)
@@ -237,7 +264,7 @@ final class WallpaperCardMarqueeTextView: NSView {
 
     private func shouldScroll(baseWidth: CGFloat) -> Bool {
         guard baseWidth.isFinite, bounds.width.isFinite else { return false }
-        return baseWidth > max(24, bounds.width - 8)
+        return usesPlaybackLayout ? baseWidth > bounds.width : baseWidth > max(24, bounds.width - 8)
     }
 
     private func measuredWidth(for text: String) -> CGFloat {
