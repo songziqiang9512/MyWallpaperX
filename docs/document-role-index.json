@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cf9c0c683894be8e9c3eb9ab8aca0a6f78a77cb3c07b22b52d08528e17ad8491",
+        "sourceSHA256": "1fa019178ac6ba979667cdfebbf4aa4fc9ea65e17945270449227de82ae42b1f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
+        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
       }
     },
     {
@@ -942,13 +942,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7f66ba4e697d327eab364a72c01f6e9751970a6305ef8439eff91d613ce056eb",
+        "sourceSHA256": "18aedcfd2684fb3d2a59e82b5432f38cb76176bab8c299c5b93ee776eef3c180",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录高性能门内 RAW 源的索引复用、完整读取与非法映射边界。",
-        "limitations": "M4 两部原作的签名颜色绑定与选中级解包，启动时长与整机峰值未量。"
+        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
       }
     },
     {
@@ -997,13 +997,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "视频与声音运行边界",
-      "lastReviewed": "2026-11-25",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4e438b98ad5c47eb0f805e655cdfd6a6b9ce557b1b869dde1508362838a4ef8b",
+        "sourceSHA256": "00785d699c23cc451ba5b5d3e3b7deb2723403540e4863686d25778c0ea7b8d1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留并行主线视频供货事实与现役分层消费说明。",
-        "limitations": "沿合入后的真实链路与最近验收。多屏组合以受控计算为证，运行证据限所测目标。"
+        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
       }
     },
     {

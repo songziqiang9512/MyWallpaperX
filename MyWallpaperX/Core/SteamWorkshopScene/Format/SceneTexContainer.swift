@@ -7,7 +7,7 @@ nonisolated extension SceneTexContainer {
     /// source subset that contains a caller.
     static func isMP4Payload(_ data: Data?) -> Bool {
         guard let data, data.count >= 12 else { return false }
-        return data[4...7].elementsEqual(Data("ftyp".utf8))
+        return data.dropFirst(4).prefix(4).elementsEqual("ftyp".utf8)
     }
 
     static func isWebMPayload(_ data: Data) -> Bool {
@@ -349,11 +349,13 @@ nonisolated struct SceneTexContainerReader {
         }
     }
 
-    func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation) throws -> Prepared {
-        try readPrepared(data: data, colorMipPreparation: colorMipPreparation, maximumDecodedByteCount: 1_024 * 1_024 * 1_024)
+    func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, retainsOwnedMP4Snapshot: Bool = false) throws -> Prepared {
+        try readPrepared(data: data, colorMipPreparation: colorMipPreparation,
+            maximumDecodedByteCount: 1_024 * 1_024 * 1_024, retainsOwnedMP4Snapshot: retainsOwnedMP4Snapshot)
     }
 
-    private func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, maximumDecodedByteCount: Int) throws -> Prepared {
+    private func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, maximumDecodedByteCount: Int,
+                              retainsOwnedMP4Snapshot: Bool = false) throws -> Prepared {
         guard data.count >= 55,
               let format = Self.rawFormat(inHeader: data) else {
             throw ReadError.invalidHeader
@@ -443,6 +445,7 @@ nonisolated struct SceneTexContainerReader {
         let canIndexColor = colorMipPreparation.permitsIndex(format: format)
             && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
         let rawMip = format == 0 && freeImageFormat == -1 ? colorMipPreparation.rawRGBA : nil
+        let plainMediaContainer = format == 0 && !volumeHeader && flags & 4 == 0 && imageCount == 1
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -462,8 +465,7 @@ nonisolated struct SceneTexContainerReader {
                         containerVersion: effectiveContainerVersion,
                         metadataEntryCount: mipMetadataEntryCount,
                         volumeHeader: volumeHeader,
-                        permitsLargeVideoPayload: format == 0 && !volumeHeader
-                            && flags & 4 == 0 && imageCount == 1 && mipCount == 1,
+                        permitsLargeVideoPayload: plainMediaContainer && mipCount == 1,
                         permitsExactRGBA8: format == 0 && freeImageFormat == -1 && !volumeHeader,
                         remainingDecodedBytes: &remainingDecodedBytes
                     )
@@ -504,7 +506,8 @@ nonisolated struct SceneTexContainerReader {
                 } else {
                     var parsedMips: [SceneTexContainer.Mip] = []
                     parsedMips.reserveCapacity(mipCount)
-                    parsedMips.append(try first.materialize(data: data))
+                    parsedMips.append(try first.materialize(data: data, retainsOwnedMP4Snapshot:
+                        retainsOwnedMP4Snapshot && plainMediaContainer && mipCount == 1 && mipMetadataEntryCount == 0))
                     for _ in 1..<mipCount { parsedMips.append(try nextRecord().materialize(data: data)) }
                     images.append(.init(mips: parsedMips))
                 }

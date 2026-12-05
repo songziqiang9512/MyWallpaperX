@@ -202,7 +202,8 @@ nonisolated final class SceneTextureLoader {
             var total = frameBytes
             for image in container.images {
                 for mip in image.mips {
-                    let (next, overflow) = total.addingReportingOverflow(mip.data.count)
+                    // An MP4 slice through EOF also retains its small TEX prefix.
+                    let (next, overflow) = total.addingReportingOverflow(mip.data.endIndex)
                     guard !overflow else { return nil }
                     total = next
                 }
@@ -693,7 +694,9 @@ nonisolated final class SceneTextureLoader {
         } else {
             guard let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation)
             else { return nil }
-            resource = prepareTexResource(snapshot.data, colorMipPreparation: colorMipPreparation)
+            let ownsSnapshot = if case .resource = input { true } else { false }
+            resource = prepareTexResource(snapshot.data, colorMipPreparation: colorMipPreparation,
+                retainsOwnedMP4Snapshot: ownsSnapshot)
         }
         try checkCancellation?()
         if resource.indexedColor != nil || resource.decodedByteCost.map(decodeCacheLease.reserve) == true {
@@ -702,9 +705,11 @@ nonisolated final class SceneTextureLoader {
         return resource
     }
 
-    private func prepareTexResource(_ data: Data, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation) -> TexResource {
+    private func prepareTexResource(_ data: Data, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation,
+                                    retainsOwnedMP4Snapshot: Bool) -> TexResource {
         do {
-            switch try SceneTexContainerReader().readPrepared(data: data, colorMipPreparation: colorMipPreparation) {
+            switch try SceneTexContainerReader().readPrepared(data: data, colorMipPreparation: colorMipPreparation,
+                retainsOwnedMP4Snapshot: retainsOwnedMP4Snapshot) {
             case let .full(container):
                 return .init(container: container, parseError: nil)
             case let .indexedColor(index):

@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 328597
+      "bytes": 329740
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -133,8 +133,8 @@
       "bytes": 10579
     },
     "docs/scene/architecture/scene-resource-admission.md": {
-      "lines": 103,
-      "bytes": 16358
+      "lines": 105,
+      "bytes": 16980
     },
     "docs/scene/architecture/scene-runtime-daemon-contract.md": {
       "lines": 74,
@@ -154,7 +154,7 @@
     },
     "docs/scene/capabilities/material-video-assets.md": {
       "lines": 71,
-      "bytes": 8282
+      "bytes": 8372
     },
     "docs/scene/capabilities/model-runtime-evidence.md": {
       "lines": 600,
@@ -484,30 +484,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/scene-resource-admission.md",
-      "before": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
-      "after": "8ab863dab41a3f75919418dabfca9b8c135a2729e9758a492be30e3955f5686e",
-      "owner": "Scene TEX source preparation",
-      "reason": "记录高性能门内 RAW 源的索引复用、完整读取与非法映射边界。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-performance-projected-raw-preparation"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/effect-execution-coverage.md",
       "before": "84fbef00fe1369c449bad164149085f97301e4b73bb0bd57d09d37501b211e29",
       "after": "bec870c8ef191c5c0e3419b4eaaf287d088741ef53c869042e9a96ca1ae8adc5",
       "owner": "Scene 聚光照明与排序",
       "reason": "记录可绘聚光计划的排序和绘制边界、保持作者依赖及实测条件。",
       "decision": "docs/scene/capabilities/advanced-object-coverage.md#spot-light-frame"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/material-video-assets.md",
-      "before": "39571f9da1381399868fd44063a69cb0d568aad13e600334bc231d34b767ef9c",
-      "after": "2519fbf3e9e39d903d588bd3b9cfc0bd31aa81baa223d94b044c8ae886295d59",
-      "owner": "Scene presentation and resource preparation",
-      "reason": "保留并行主线视频供货事实与现役分层消费说明。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-work-presentation"
     },
     {
       "section": "bodies",
@@ -781,15 +763,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "31f163ed7d505661249790d1bc17519a8fd967819b2057b344241658b3194663",
-      "after": "e37572e42bc8e2b365542f3572c60a9b68f97f836c3fe89bcd007ba889f470a3",
-      "owner": "wallpaper-quality",
-      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "ae649158cc5b374fe13fccf3b4a30168be7fe7989fc2b6688234357930987916",
       "after": "8be9f25d850a179cb9c6dda9759ae3b06c435b30325efe02e2c5bffa23c7ced9",
@@ -805,6 +778,33 @@
       "owner": "wallpaper-quality",
       "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
       "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "e37572e42bc8e2b365542f3572c60a9b68f97f836c3fe89bcd007ba889f470a3",
+      "after": "3aa3fe5d7c418b2a279da63af847545369e1fa438e4f67ae5160f29fec5a15d3",
+      "owner": "wallpaper-quality",
+      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/scene-resource-admission.md",
+      "before": "8ab863dab41a3f75919418dabfca9b8c135a2729e9758a492be30e3955f5686e",
+      "after": "825c285b3175d1588c438e849255330128a337c784d8e282200e20ac9e8a6298",
+      "owner": "wallpaper-quality",
+      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/material-video-assets.md",
+      "before": "2519fbf3e9e39d903d588bd3b9cfc0bd31aa81baa223d94b044c8ae886295d59",
+      "after": "a2965195198c733b642c32d7c5fd53580991f03542cf3e4cf910e466c98fef27",
+      "owner": "wallpaper-quality",
+      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
     }
   ]
 }

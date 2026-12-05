@@ -161,6 +161,13 @@ import Metal
             video = (b'TEXV0005\0TEXI0001\0' + struct.pack('<7I', 0, 2, 2, 2, 2, 2, 0)
                 + b'TEXB0001\0' + struct.pack('<5I', 1, 1, 2, 2, len(video_payload)) + video_payload)
             (root / 'video.tex').write_bytes(video)
+            (root / 'video-with-tail.tex').write_bytes(video + b'outside the recorded mip')
+            (root / 'video-truncated.tex').write_bytes(video[:-1])
+            (root / 'video-webm-magic.tex').write_bytes(video[:-16] + b'\x1a\x45\xdf\xa3' + video_payload[4:])
+            (root / 'video-png-magic.tex').write_bytes(video[:-16] + b'\x89PNG' + video_payload[4:])
+            compressed_video = b'\xf0\x01' + video_payload
+            (root / 'video-lz4.tex').write_bytes(video[:46] + b'TEXB0002\0'
+                + struct.pack('<7I', 1, 1, 2, 2, 1, len(video_payload), len(compressed_video)) + compressed_video)
             (root / 'broken.tex').write_bytes(b'not a TEX')
             header = root / 'faults.h'
             faults = root / 'faults.m'
@@ -262,6 +269,39 @@ enum TextureMetadataProbe { static var calls = 0 }
         if case .failed(.texContainsVideoPayload) = (try loader.loadCandidate(from: video, purpose: .preservedChannels, device: device)) {
             results["videoOrdinaryCandidateRefused"] = true
         }
+        let managed = SceneResourceView.Root(source: .loose, url: root)
+        let videoInput = SceneResourceView.FileInput.resource(managed.handle(relativePath: "video.tex")!)
+        let retainedSize = Int(try videoInput.currentIdentity().size)
+        let videoBudget = SceneTextureDecodeCacheBudget(maximumBytes: retainedSize)
+        let ownedLoader = SceneTextureLoader(decodeCacheBudget: videoBudget)
+        let ownedVideo = try ownedLoader.prepareTexSource(from: videoInput)!
+        let managedDeclaration = try ownedLoader.videoSourceDeclaration(from: ownedVideo)!
+        results["managedMP4UsesWholeSnapshotLease"] = managedDeclaration.payload.startIndex == retainedSize - 16
+            && managedDeclaration.payload == declaration?.payload && declaration?.payload.startIndex == 0
+            && managedDeclaration.payload.endIndex == retainedSize && videoBudget.residentBytes == retainedSize
+        ownedLoader.evictDecodedCaches()
+        results["managedMP4RemainsUsableAfterEviction"] = videoBudget.residentBytes == 0
+            && SceneTexContainer.isMP4Payload(managedDeclaration.payload)
+        let nearBudget = SceneTextureDecodeCacheBudget(maximumBytes: retainedSize - 1)
+        let nearLoader = SceneTextureLoader(decodeCacheBudget: nearBudget)
+        let deniedVideo = try nearLoader.prepareTexSource(from: videoInput)!
+        let deniedDeclaration = try nearLoader.videoSourceDeclaration(from: deniedVideo)
+        results["managedMP4BudgetDeniesOnlyCache"] = nearBudget.rejectionCount == 1 && nearBudget.residentBytes == 0
+            && deniedDeclaration?.payload == managedDeclaration.payload
+        for (name, isWebM) in [
+            ("video-with-tail.tex", false), ("video-lz4.tex", false),
+            ("video-webm-magic.tex", true), ("video-png-magic.tex", false)
+        ] {
+            let input = SceneResourceView.FileInput.resource(managed.handle(relativePath: name)!)
+            let prepared = try ownedLoader.prepareTexSource(from: input)!
+            let media = try ownedLoader.videoSourceDeclaration(from: prepared)!
+            results[name] = media.payload.startIndex == 0 && media.payload.count == 16 && media.isWebM == isWebM
+            ownedLoader.evictDecodedCaches()
+        }
+        let truncated = SceneResourceView.FileInput.resource(managed.handle(relativePath: "video-truncated.tex")!)
+        let truncatedVideo = try ownedLoader.prepareTexSource(from: truncated)!
+        results["truncatedMP4StillFailsParser"] = (try ownedLoader.videoSourceDeclaration(from: truncatedVideo)) == nil
+            && truncatedVideo.container == nil && videoBudget.residentBytes == 0
         let badBudget = SceneTextureDecodeCacheBudget(maximumBytes: 0)
         let badLoader = SceneTextureLoader(decodeCacheBudget: badBudget)
         let bad = (try badLoader.prepareTexSource(from: root.appendingPathComponent("broken.tex")))!
@@ -276,11 +316,20 @@ enum TextureMetadataProbe { static var calls = 0 }
             && currentRevision != previousRevision && budget.rejectionCount == 4
         let previousVideoRevision = video.source
         let videoURL = root.appendingPathComponent("video.tex")
-        try Data(contentsOf: videoURL).write(to: videoURL, options: .atomic)
+        var nextVideoBytes = try Data(contentsOf: videoURL)
+        nextVideoBytes.replaceSubrange((nextVideoBytes.count - 8)..<(nextVideoBytes.count - 4), with: "mp42".utf8)
+        try nextVideoBytes.write(to: videoURL, options: .atomic)
         let capturedVideo = try loader.videoSourceDeclaration(from: video)
         let currentVideoRevision = try loader.sourceKey(for: video.input)
         results["completedVideoDeclarationSurvivesLaterAuthorWrite"] = capturedVideo?.payload == declaration?.payload
             && currentVideoRevision != previousVideoRevision
+        let updatedOwnedVideo = try ownedLoader.prepareTexSource(from: videoInput)!
+        let updatedDeclaration = try ownedLoader.videoSourceDeclaration(from: updatedOwnedVideo)
+        results["managedMP4RevisionStaysWithItsSnapshot"] = updatedOwnedVideo.source == currentVideoRevision
+            && managedDeclaration.source != updatedOwnedVideo.source
+            && managedDeclaration.payload == declaration?.payload
+            && updatedDeclaration?.payload == nextVideoBytes.suffix(16)
+            && updatedDeclaration?.payload != managedDeclaration.payload
         let current = (try loader.prepareTexSource(from: url))!
         let currentCandidate = candidate((try loader.loadCandidate(from: current, purpose: .preservedChannels, device: device)))
         results["currentRevisionLoadsIndependently"] = currentCandidate.generation != data.generation &&
@@ -414,6 +463,9 @@ enum TextureMetadataProbe { static var calls = 0 }
                 'badFormatRemainsLocal', 'completedPreparedSurvivesLaterAuthorWrite', 'completedVideoDeclarationSurvivesLaterAuthorWrite',
                 'currentRevisionLoadsIndependently', 'opaqueMetadataPreserved', 'volumeDeclarationRefused',
                 'volumeColorPurposeRefused', 'volumeLookupRemainsThreeDimensional',
+                'managedMP4UsesWholeSnapshotLease', 'managedMP4RemainsUsableAfterEviction', 'managedMP4BudgetDeniesOnlyCache',
+                'video-with-tail.tex', 'video-lz4.tex', 'video-webm-magic.tex', 'video-png-magic.tex', 'truncatedMP4StillFailsParser',
+                'managedMP4RevisionStaysWithItsSnapshot',
                 'volumeTypedTwoDimensionalCandidateRefused', 'temporaryResultsNotChargedAsPersistentCache',
                 'preparedInputMismatchIsHard', 'preparedExpectedKeyMismatchIsHard',
                 'scalarFactsCannotLabelNewlyReadBytesWithOldKey', 'coldCandidateQueriesIdentityOnce',
