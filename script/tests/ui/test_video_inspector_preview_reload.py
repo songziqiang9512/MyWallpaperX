@@ -58,6 +58,7 @@ INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/FinderRevealCoordinator.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     INSPECTOR_HARNESS_SOURCE, REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorHostBackfillChecks.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorSourceRevisionChecks.swift",
     HOST_VIEW_SOURCE, TOOLBAR_SOURCE,
     *[REPOSITORY_ROOT / "MyWallpaperX" / name for name in (
         "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",

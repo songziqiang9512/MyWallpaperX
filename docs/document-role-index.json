@@ -117,10 +117,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "365ee9ffd301131a387812085cb140a67442a26b13587bffa27638884445d332",
+        "sourceSHA256": "7e65349e835f65e411fbf91a1681334e044ef59c327331c516fb088bcaa7e91e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "壁纸质量分区迁移和从属控件的布局导航。",
-        "limitations": "归并原生设置页面，执行行为归画质合同。"
+        "scope": "明确 Scene 公共取景控件与主菜单语义的现役所有权。",
+        "limitations": "验证原生编辑与菜单接线，未改变 Scene 渲染。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "db01c7998e261e59421bd91251323b9541da2c4970dc8b8ca1ccb7fe0a9fc577",
-        "scope": "追加 Web／Video 实窗切档与两引擎的声音开关证据。",
-        "limitations": "当前采集限定单内屏和所列原作。"
+        "sourceSHA256": "bc34250aa64de39993ecccbd1819c0c1c34592c3e6d4682bffefc9127c0d13d5",
+        "scope": "记录 2.13.0 正式发布后的审查范围、实际修复及回归门。",
+        "limitations": "风险定向静态审查与选择性原生回归，未作全量硬件复演。"
       }
     },
     {

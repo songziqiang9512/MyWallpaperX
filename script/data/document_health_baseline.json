@@ -5,8 +5,8 @@
   "maxReviewAgeDays": 60,
   "bodies": {
     "docs/architecture/appkit-migration.md": {
-      "lines": 229,
-      "bytes": 30106
+      "lines": 230,
+      "bytes": 30496
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 342047
+      "bytes": 342931
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -745,15 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
-      "after": "5307a3da0b0021efa70f934276d62913e0a10f7d8d015ac8397c089db4ca6d53",
-      "owner": "wallpaper-quality",
-      "reason": "壁纸质量分区迁移和从属控件的布局导航。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/repository-map.md",
       "before": "51c547076ee63d73e1b5510d86815b1962a58c2ae0f714f6df13955df4153bc9",
       "after": "5336be426b09b3d94eb908fa7142ac127bc74221f7537ace4cac6413afb81d47",
@@ -781,15 +772,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "b80f80af2db943a1dcdcb22c91687dcef8379483b2e5e524d501271758461942",
-      "after": "8d5b454365d07dec4993182f5e491336e3dc88477938cfcd972e6ccb72cc01ef",
-      "owner": "wallpaper-quality",
-      "reason": "追加 Web／Video 实窗切档与两引擎的声音开关证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
       "before": "698d1c56c03f9d50057f84682ec576483c169eb423eeffc53fb9f1c9426b08e3",
       "after": "9da137d0881171cbca3d4e5bcd8dcdb333bcead84b68fd24d27aedc941def5b0",
@@ -805,6 +787,24 @@
       "owner": "wallpaper-quality",
       "reason": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
       "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "5307a3da0b0021efa70f934276d62913e0a10f7d8d015ac8397c089db4ca6d53",
+      "after": "4fc3e48341ce937bf9c56acc67465db6bd05314ed61810edd8eb256df6298e6a",
+      "owner": "wallpaper-quality",
+      "reason": "明确 Scene 公共取景控件与主菜单语义的现役所有权。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#post-release-quality-audit"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "8d5b454365d07dec4993182f5e491336e3dc88477938cfcd972e6ccb72cc01ef",
+      "after": "63a2c552900366e5bcce3a2482c5fc73c42f9e3d278512612a348bce6d18c3e0",
+      "owner": "wallpaper-quality",
+      "reason": "记录 2.13.0 正式发布后的审查范围、实际修复及回归门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#post-release-quality-audit"
     }
   ]
 }

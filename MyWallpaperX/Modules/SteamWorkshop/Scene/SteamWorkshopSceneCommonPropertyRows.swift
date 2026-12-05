@@ -79,9 +79,8 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
 
     required init?(coder: NSCoder) { nil }
 
-    func configure(_ value: ScenePlaybackPresentation, hasCanvas: Bool, showsCrop: Bool,
-                   fittedPositionAxes: (horizontal: Bool, vertical: Bool),
-                   freeBackdropBase: [Float]?,
+    func configure(_ value: ScenePlaybackPresentation, canvasAspect: CGFloat?, screens: [NSScreen],
+                   systemFit: Bool, freeBackdropBase: [Float]?,
                    hasParallax: Bool, hasAudio: Bool, hasSound: Bool) -> Bool {
         let mode = ScenePlaybackPresentation.Alignment.allCases.firstIndex(of: value.alignment)!
         if alignmentMenu.indexOfSelectedItem != mode { alignmentMenu.selectItem(at: mode) }
@@ -96,6 +95,23 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
         parallax.state = value.allowsMouseParallax ? .on : .off
 
         let expanded = isExpanded
+        let hasCanvas = canvasAspect != nil
+        var showsCrop = false
+        var showsHorizontalFit = false
+        var showsVerticalFit = false
+        if expanded, let aspect = canvasAspect {
+            switch value.resolvedAlignment(systemFit: systemFit) {
+            case .cover:
+                showsCrop = screens.contains { abs($0.frame.width - $0.frame.height * aspect) > 1 }
+            case .fit:
+                for screen in screens {
+                    let widthDifference = screen.frame.width - screen.frame.height * aspect
+                    showsHorizontalFit = showsHorizontalFit || widthDifference > 1
+                    showsVerticalFit = showsVerticalFit || widthDifference < -aspect
+                }
+            default: break
+            }
+        }
         let showsFree = expanded && hasCanvas && value.alignment == .free
         let showsBackdrop = showsFree && freeBackdropBase != nil
         if showsFree, let base = freeBackdropBase {
@@ -117,9 +133,9 @@ final class SteamWorkshopSceneCommonPropertyRows: NSStackView {
             layoutChanged = true
         }
         show(alignmentRow, when: expanded && hasCanvas)
-        show(crop, when: expanded && showsCrop)
-        show(horizontal, when: expanded && (showsFree || fittedPositionAxes.horizontal))
-        show(vertical, when: expanded && (showsFree || fittedPositionAxes.vertical))
+        show(crop, when: showsCrop)
+        show(horizontal, when: showsFree || showsHorizontalFit)
+        show(vertical, when: showsFree || showsVerticalFit)
         show(backdropRow, when: showsBackdrop)
         show(zoom, when: expanded)
         show(rate, when: expanded)

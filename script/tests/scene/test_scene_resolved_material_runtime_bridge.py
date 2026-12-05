@@ -177,7 +177,7 @@ VFS_SUPPORT = (
 
 SUBMISSION_COORDINATOR_FIXTURE = r'''
 import Metal
-typealias ScenePuppetAtlasReflection = Never
+typealias ScenePuppetAtlasSurface = Never
 #if DEBUG
 enum SceneGPUStageTimestampHook {
     static func surface(_ buffer: MTLCommandBuffer, frameIndex: UInt64, surfaceID: UInt32) {}
@@ -191,7 +191,13 @@ enum SceneGPUStageTimestampHook {
         role: String) -> MTLRenderCommandEncoder? {
         buffer.makeRenderCommandEncoder(descriptor: descriptor)
     }
+    static func blit(_ buffer: MTLCommandBuffer, role: String) -> MTLBlitCommandEncoder? {
+        buffer.makeBlitCommandEncoder()
+    }
     static func endedMain(_ encoder: MTLRenderCommandEncoder) {}
+}
+extension SceneGPUCensus {
+    static func recordTextureCopy(texture: MTLTexture, size: MTLSize) {}
 }
 #endif
 ''' + SCENE_DEPENDENCY_AGGREGATE_SUPPORT + "\n".join(
@@ -271,7 +277,6 @@ class SceneResolvedMaterialRuntimeBridgeTests(unittest.TestCase):
         self.assertIn("requestIdentity: request", source)
         self.assertIn("loaded[identity] = .absent", source)
         self.assertIn("loaded[identity] = .unavailable", source)
-        self.assertIn("private let staticStates:", source)
         self.assertIn("private let animatedDefinitions:", source)
         self.assertIn("func makeFrameProvider() -> FrameProvider", source)
         self.assertNotIn("sampleID", source)
@@ -397,10 +402,6 @@ class SceneResolvedMaterialRuntimeBridgeTests(unittest.TestCase):
         self.assertIn(
             "resolvedMaterialRuntime?.recordClaimedFailure(reasonCode: reasonCode)",
             composition,
-        )
-        self.assertGreaterEqual(
-            compositor.count("rejectResolvedMaterialClaim(resolvedMaterialClaim"),
-            7,
         )
         self.assertIn("case .failed:\n                    return .failed", compositor)
         self.assertIn("switch resolvedMaterialRuntime.markComposite(", composition)

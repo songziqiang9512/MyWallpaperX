@@ -73,7 +73,9 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
     }
     var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
-    var selectedPrimaryAction: (() -> Void)? { selectedItem.flatMap { primaryAction(for: $0.id) } }
+    var selectedPrimaryAction: (title: String, action: () -> Void)? {
+        selectedItem.flatMap { primaryAction(for: $0.id) }
+    }
     private var currentColumnCount = 1
     private var footerState: SteamWorkshopBrowserFooterSupport.State = .hidden
     private var isApplyingSnapshot = false
@@ -593,30 +595,39 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         return true
     }
 
-    private func primaryAction(for id: String) -> (() -> Void)? {
+    private func primaryAction(for id: String) -> (title: String, action: () -> Void)? {
         guard let item = itemsByID[id] else { return nil }
         let organization = makeOrganization?(item)
         guard organization?.isSwitching != true, !service.isLaunchPending(id) else { return nil }
-        if organization?.isPlaying == true { return organization?.canPlay == true ? organization?.onPrimary : nil }
+        if let organization, organization.isPlaying {
+            guard organization.canPlay, let action = organization.onPrimary else { return nil }
+            return (String(localized: "Stop Playback"), action)
+        }
         guard !service.isDownloading(itemID: id), !service.isQueuedForDownload(itemID: id) else { return nil }
+        let download: () -> Void = { [weak self] in self?.onDownload(item) }
         if let progress = service.downloadProgressStore.snapshot(for: id) {
             guard progress.phase == .failed, organization?.canDownload != false else { return nil }
-            return { [weak self] in self?.onDownload(item) }
+            return (String(localized: "Retry Download"), download)
         }
         if let record = service.downloadRecord(for: id) {
-            if record.requiredWebDependencyID != nil { return { [weak self] in self?.onOpen(item) } }
-            if let organization { return organization.canPlay ? organization.onPrimary : nil }
-            return { [weak self] in self?.onSetAsWallpaper(record) }
+            if record.requiredWebDependencyID != nil {
+                return (String(localized: "Open Details"), { [weak self] in self?.onOpen(item) })
+            }
+            if let organization {
+                guard organization.canPlay, let action = organization.onPrimary else { return nil }
+                return (String(localized: "Set as Wallpaper"), action)
+            }
+            return (String(localized: "Set as Wallpaper"), { [weak self] in self?.onSetAsWallpaper(record) })
         }
         guard organization?.canDownload != false else { return nil }
-        return { [weak self] in self?.onDownload(item) }
+        return (String(localized: "Download Wallpaper"), download)
     }
 
     @discardableResult
     private func performPrimaryAction(for id: String) -> Bool {
         guard thumbnailDemandIsVisible, WallpaperLibrarySheetPresentation.permitsInput(in: window),
-              let action = primaryAction(for: id) else { return false }
-        action()
+              let primary = primaryAction(for: id) else { return false }
+        primary.action()
         return true
     }
 

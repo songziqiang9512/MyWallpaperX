@@ -170,6 +170,8 @@ enum AppKitSteamWorkshopBrowserItem {
         precondition(grid.performSelectedPrimaryAction() && grid.applied == ["second"],
             "the same selected primary applies its published local record")
         grid.service.records["second"]?.requiredWebDependencyID = "host"
+        precondition(grid.selectedPrimaryAction?.title == String(localized: "Open Details"),
+            "the native menu should offer details for the item requiring a Web host")
         precondition(grid.performSelectedPrimaryAction() && grid.opened.last == "second" && grid.applied == ["second"],
             "a downloaded Web shell opens dependency details from the same keyboard action as its card")
         grid.opened.removeLast()
@@ -179,7 +181,7 @@ enum AppKitSteamWorkshopBrowserItem {
         }
         precondition(grid.performSelectedPrimaryAction() && grid.stopped == ["second"],
             "a playing item delegates Stop to its original fixed organization action")
-        let heldStop = grid.selectedPrimaryAction!
+        let heldStop = grid.selectedPrimaryAction!.action
         grid.makeOrganization = nil
         heldStop()
         precondition(grid.stopped == ["second", "second"] && grid.applied == ["second"],
