@@ -590,11 +590,34 @@ import Foundation
         wa.transport.end(); precondition(webRetired)
         precondition(adapter.audioSpectrumRequested && audioDemands.last == true,
             "retiring old Web withdrew the successor's live audio demand")
+        editEngine.currentPlaybackContentKind = .web
+        let holdingCommands = wd.transport.sent.count
+        for enabled in [true, false, true] {
+            editEngine.updateWebDisplayConfiguration(multiDisplayEnabled: enabled)
+            precondition(adapter.candidate === wd && !wd.isCancelling && wd.transport.sent.count == holdingCommands
+                && adapter.deferredPreparation?.request.multiDisplayEnabled == enabled,
+                "display setting revoked the already visible Web candidate or missed the next request")
+        }
+        adapter.eventHandler = { event in
+            if case .ready = event {
+                precondition(adapter.activeRequest?.multiDisplayEnabled == true, "ready read stale display scope")
+            }
+        }
         webD.finalize(); precondition(adapter.active === wd)
+        let finish = try wd.transport.sent.suffix(2).map {
+            try JSONDecoder().decode(WebDaemonEnvelope<WebDaemonCommand>.self, from: $0).payload
+        }
+        guard case .finalize = finish[0], case .displays(true) = finish[1] else {
+            fatalError("the existing window must finalize before applying its new display scope")
+        }
         let delayed = adapter.candidate!
         precondition(delayed.ticket == delayedTicket && delayed.request.id == wc.request.id)
+        editEngine.updateWebDisplayConfiguration(multiDisplayEnabled: false)
+        precondition(adapter.candidate === delayed && delayed.transport.sent.isEmpty && !delayed.transport.stopRequested,
+            "scope before hello restarted a process that had not launched content")
         adapter.receive(.hello, from: delayed)
-        precondition(webLaunch(for: delayed).state.frameRateSuggestion == 60, "delayed launch read its obsolete initial suggestion")
+        precondition(!webLaunch(for: delayed).multiDisplayEnabled && webLaunch(for: delayed).state.frameRateSuggestion == 60,
+            "delayed launch read its obsolete initial display scope or suggestion")
         precondition(webLaunch(for: delayed).propertyRevision == 1
             && webLaunch(for: delayed).propertiesJSON?.contains("quality") == true)
         let liveTarget = editEngine.webPropertyRequests(recordID: "WC", entryURL: nil).first!
@@ -651,7 +674,13 @@ import Foundation
         var failedCandidateCancelled = false
         recoveryAdapter.cancelSwitch(ticket: preparing.ticket) { failedCandidateCancelled = true }
         preparing.transport.end(); precondition(failedCandidateCancelled)
-        precondition(!recoveryAdapter.hasLivePlayback && recoveryAdapter.pendingRecovery?.session === dead)
+        precondition(recoveryAdapter.liveSessions.isEmpty && recoveryAdapter.pendingRecovery?.session === dead)
+        let deadCommands = dead.transport.sent.count
+        for enabled in [true, false, true] {
+            propertyEngine.updateWebDisplayConfiguration(multiDisplayEnabled: enabled)
+            precondition(dead.request.multiDisplayEnabled == enabled && propertyEngine.currentMultiDisplayEnabled == enabled
+                && dead.transport.sent.count == deadCommands, "recovery lost display scope or wrote to the exited transport")
+        }
         propertyEngine.applyPlaybackPaused(true)
         propertyEngine.setVolume(31)
         propertyEngine.setPlaybackRate(1.35)
@@ -660,7 +689,9 @@ import Foundation
         let restarted = recoveryAdapter.candidate!
         precondition(restarted.ticket == originalTicket && restarted.executionID != dead.executionID)
         recoveryAdapter.receive(.hello, from: restarted)
-        let recoveredState = webLaunch(for: restarted).state
+        let recoveredInput = webLaunch(for: restarted)
+        precondition(recoveredInput.multiDisplayEnabled, "same-ticket recovery launched with stale display scope")
+        let recoveredState = recoveredInput.state
         precondition(recoveredState.frameRateSuggestion == 30 && recoveredState.paused
             && recoveredState.volume == 0.31 && recoveredState.playbackRate == 1.35,
             "recovery must seed current playback controls even when no Web process could receive them")
@@ -777,6 +808,41 @@ import Foundation
         toggleAdapter.handle(.setFrameRateSuggestion(nil))
         try checkFrameRateCommand(nil, to: committedA)
         try checkFrameRateCommand(nil, to: nextC)
+
+        for rejectsScopeWrite in [false, true] {
+            let host = WebDaemonHostAdapter(spectrumDelivery: .init())
+            var endpoint: PlaybackSwitchEndpoint?
+            var reportedReady = false
+            host.switchPrepared = { _, value in endpoint = value }
+            host.switchVisible = { _, _ in }
+            host.eventHandler = { event in if case .ready = event { reportedReady = true } }
+            var request = wa.request
+            request.multiDisplayEnabled = false
+            let selected = ticket(.web)
+            host.prepareSwitch(ticket: selected, request: request, runtimeState: wa.state)
+            let candidate = host.candidate!
+            feedPrepared(host, candidate)
+            endpoint!.activate()
+            host.receive(.activationConfirmed(candidate.activationIdentity!,
+                [evidence(display: 1, pid: candidate.transport.process.processIdentifier)]), from: candidate)
+            let initialCommands = candidate.transport.sent.count
+            host.updateDisplayConfiguration(multiDisplayEnabled: true)
+            if rejectsScopeWrite {
+                candidate.transport.requiredWriteLimit = initialCommands + 1
+            } else {
+                host.updateDisplayConfiguration(multiDisplayEnabled: false)
+            }
+            endpoint!.finalize()
+            if rejectsScopeWrite {
+                precondition(!reportedReady && candidate.isRetiring && candidate.request.multiDisplayEnabled,
+                    "failed handoff display write published premature ready or lost the latest scope")
+                candidate.transport.end()
+                precondition(host.pendingRecovery?.session === candidate)
+            } else {
+                precondition(reportedReady && host.active === candidate && candidate.transport.sent.count == initialCommands + 1
+                    && !candidate.request.multiDisplayEnabled, "returning to the original range still wrote a display command")
+            }
+        }
 
         // With no superseding intent, the same ticket is rebuilt only after
         // old physical exit, with the latest display and pause/volume policy.

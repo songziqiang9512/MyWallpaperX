@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dea66bca6fc6efa4ccd813818421a6beddf967d83225d38ebb42ae5cd172f9f6",
+        "sourceSHA256": "68812be347d97d61ea1bd601b19d123079a7008b84592da60d0cf852e09f444e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5bd3f06aef268cb513c853df2641d4c366d43feb668c76f95746506b983d6abc",
+        "sourceSHA256": "3abc4aa058134485a0af63148a3007c835d2b03b4c712a48bda4435fdb6992e9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4fe82b26a09983f41c2f25943ef955428658887d33c3960931ab0dd706528ca1",
+        "sourceSHA256": "21f2dbc99c71493e0e8258b92435d25693843a3dc9319b425de9057cbf0f6b43",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "25dbdbfd36d08065215d8e44bd9c71c6034ea970b3dc105fbe63bf4054f165d5",
+        "sourceSHA256": "44044acda23e85acd2dd4912e98722d9795ee153b7e48f2abe832b393e5e9075",
         "method": "document_registry --audit + document_health --check",
-        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
-        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "496062476ab86c8c75532daba345cde4452dd6c2918ba8eea7cdb47292fd16d5",
+        "sourceSHA256": "a90afa99a784a6fd659f5ffeff09ee595005a41bcf25c8b468027cae6369904d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
-        "limitations": "M4 签名 Debug 两原作各一有序组。视觉取采样窗口差，资源取专属 daemon/WebContent CPU，未测 GPU 和整机功耗。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {
@@ -1176,10 +1176,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "98742ec4cc1456326e9bea7e47b891d8aa9ab9c78ac5be172a51b48db9be0224",
+        "sourceSHA256": "01954583f570506dc479e523f09914686f84260c4ba9c4b405ab3688d46a0507",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核原作者 CSS 无导入路径的隔离预检及退出条件。",
-        "limitations": "Swift -O 原始正文微测，三份作者原样。首作未达双样本收益门，无产品路径改动。"
+        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
+        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
       }
     },
     {

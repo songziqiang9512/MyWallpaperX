@@ -27,13 +27,18 @@ final class DaemonProcessTransport {
     let inputPipe = Pipe(), outputPipe = Pipe(), errorPipe = Pipe()
     var onOutput: ((Data)->Void)?, onError: ((String)->Void)?, onTermination: ((Int32)->Void)?
     var sent: [Data] = []; var stopRequested = false
+    var requiredWriteLimit = Int.max
     var isRunning: Bool { process.isRunning }
     init(executableURL: URL, arguments: [String], playbackRenderer: Bool = false) {
         self.arguments = arguments
         Self.nextPID += 1; process = FakeProcess(Self.nextPID)
     }
     func start() throws {}
-    @discardableResult func sendRequired(_ data: Data) -> Bool { sent.append(data); return isRunning }
+    @discardableResult func sendRequired(_ data: Data) -> Bool {
+        guard sent.count < requiredWriteLimit else { return false }
+        sent.append(data)
+        return isRunning
+    }
     @discardableResult func sendLatest(_ data: Data) -> Bool { sendRequired(data) }
     func requestGracefulStop(_ command: Data? = nil, gracePeriod: TimeInterval = 2) {
         if let command { sent.append(command) }; stopRequested = true
@@ -439,7 +444,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             pause = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift").read_text()
             web = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift").read_text()
             properties = "\n".join(source_block(web, marker) for marker in (
-                "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
+                "func updateWebDisplayConfiguration(", "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
                 "private func jsonObjectDictionary("))
             shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()

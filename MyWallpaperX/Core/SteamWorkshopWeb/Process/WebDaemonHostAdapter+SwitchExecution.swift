@@ -113,10 +113,14 @@ extension WebDaemonHostAdapter {
         active = session; candidate = nil
         session.committedAt = ProcessInfo.processInfo.systemUptime
         session.timeout?.cancel(); session.timeout = nil
+        let displayScope = session.displayScopeAfterHandoff
+        session.displayScopeAfterHandoff = nil
+        if let displayScope { session.request.multiDisplayEnabled = displayScope }
         send(.finalize(identity), to: session)
-        eventHandler?(.ready(requestID: session.request.id))
+        if let displayScope, !session.isRetiring { send(.displays(displayScope), to: session) }
+        if active === session, !session.isRetiring { eventHandler?(.ready(requestID: session.request.id)) }
         if switchPrepared == nil, let previous { retireEndpoint(previous, completion: {}) }
-        if active === session { scheduleIdlePreparation() }
+        if active === session, !session.isRetiring { scheduleIdlePreparation() }
         publishAudioDemand(force: true)
         runDeferredPreparationIfPossible()
     }

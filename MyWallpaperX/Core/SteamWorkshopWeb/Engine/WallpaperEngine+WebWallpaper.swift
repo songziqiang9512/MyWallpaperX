@@ -39,7 +39,6 @@ extension WallpaperEngine {
     }
 
     func updateWebDisplayConfiguration(multiDisplayEnabled: Bool) {
-        guard (dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.hasLivePlayback == true else { return }
         if currentPlaybackContentKind == .web { currentMultiDisplayEnabled = multiDisplayEnabled }
         dedicatedWebHostAdapter.updateDisplayConfiguration(multiDisplayEnabled: multiDisplayEnabled)
     }

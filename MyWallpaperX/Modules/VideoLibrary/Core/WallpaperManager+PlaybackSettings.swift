@@ -60,7 +60,7 @@ extension WallpaperManager {
         // 时不再依赖 currentWallpaper 重载分支。
         SceneDaemonClient.shared.setMultiDisplayEnabled(settings.multiDisplayEnabled)
         if reloadWallpaper {
-            if activeWallpaperRuntime == .web {
+            if activeWallpaperRuntime == .web || requestedRuntime == .web {
                 WallpaperEngine.shared.updateWebDisplayConfiguration(
                     multiDisplayEnabled: settings.multiDisplayEnabled
                 )

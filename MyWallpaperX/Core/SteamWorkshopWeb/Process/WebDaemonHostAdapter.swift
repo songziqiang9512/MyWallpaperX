@@ -24,6 +24,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         var isCancelling = false
         var shouldRecoverOnExit = false
         var visibilityConfirmed = false
+        var displayScopeAfterHandoff: Bool?
         var activationSent = false
         var cancelCompletions: [() -> Void] = []
         var retirementCompletions: [() -> Void] = []
@@ -282,7 +283,6 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         if let active { send(.debugExerciseFailure, to: active) }
     }
 #endif
-    var hasLivePlayback: Bool { !liveSessions.isEmpty }
     var hasPendingRequest: Bool { candidate != nil || displayRebuildSource != nil || preparedProcess?.isIdle == false }
     var activeRequest: WallpaperEngine.WebWallpaperLaunchRequest? { active?.request }
 
@@ -422,12 +422,20 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     }
 
     func updateDisplayConfiguration(multiDisplayEnabled: Bool) {
+        pendingRecovery?.session.request.multiDisplayEnabled = multiDisplayEnabled
+        deferredPreparation?.request.multiDisplayEnabled = multiDisplayEnabled
         displayRebuildSource?.request.multiDisplayEnabled = multiDisplayEnabled
-        if let candidate, candidate.request.multiDisplayEnabled != multiDisplayEnabled {
-            candidate.request.multiDisplayEnabled = multiDisplayEnabled
-            rebuildCandidateSession(candidate)
+        if let candidate {
+            let changed = candidate.request.multiDisplayEnabled != multiDisplayEnabled
+            if candidate.visibilityConfirmed {
+                candidate.displayScopeAfterHandoff = changed ? multiDisplayEnabled : nil
+            } else if changed {
+                candidate.request.multiDisplayEnabled = multiDisplayEnabled
+                if candidate.hello { rebuildCandidateSession(candidate) }
+            }
         }
-        for session in [active, candidate].compactMap({ $0 }) + Array(standby.values) {
+        for session in [active].compactMap({ $0 }) + Array(standby.values)
+            where session.request.multiDisplayEnabled != multiDisplayEnabled {
             session.request.multiDisplayEnabled = multiDisplayEnabled
             if session.hello { send(.displays(multiDisplayEnabled), to: session) }
         }
