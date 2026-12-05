@@ -408,16 +408,13 @@ final class SceneDesktopWallpaperSession {
         } else {
             .none
         }
-        let mayReadSourceSceneEnvironment =
-            context.resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment)
-        if !context.hasPotentialNativeReflectionReceivers, !mayReadSourceSceneEnvironment,
-           !context.resolvedMaterialExecutionCapabilities.hasPotentialSceneEnvironmentReaders {
+        if context.hasNoReflectionReceivers {
             inPlaceReflectionSupport = .noReceiver
         }
         let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
         inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
            context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,
-           !mayReadSourceSceneEnvironment,
+           !context.mayReadSourceSceneEnvironment,
            renderers.allSatisfy({ !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }) {
             context.materialAssetCatalog.modelAlbedoSurvivesShadowToggle ? .allTiers : .enabledTiers
         } else {

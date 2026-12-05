@@ -262,6 +262,7 @@ extension SceneDesktopWallpaperSession {
                     launchContext.preparedDeviceResources.staticModels,
                 allowsProjectedSpotVolume: preparedVolumeLighting.isEnabled,
                 allowsSceneReflection: sceneReflectionEnabled,
+                hasNoReflectionReceivers: launchContext.hasNoReflectionReceivers,
                 bloomPreparation: bloomPreparation,
                 instantiatedSceneScriptTargets: Set(
                     (launchContext.sceneScriptScalarProgram.definitions

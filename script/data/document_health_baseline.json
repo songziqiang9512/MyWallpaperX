@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43329
+      "bytes": 43370
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 328091
+      "bytes": 328919
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 322765
+      "bytes": 323720
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 93894
+      "bytes": 94283
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,29 +746,29 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "600faa9ba123560500ef9fda4d555bb13277c1016a75e0105133c56a0023b135",
-      "after": "87f1a15930753ac8b354056f58e10756924d1de354427e0186dd5575d1d23389",
+      "before": "87f1a15930753ac8b354056f58e10756924d1de354427e0186dd5575d1d23389",
+      "after": "b53d645374095537b4792c9e3c0030fe8be567ad89d6827706a48f96772f6cbb",
       "owner": "wallpaper-quality",
-      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
+      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "675cc7492021aeddf3cd07f63138ce923fbc915e46daa07c2c7fdd2a810671b5",
-      "after": "33904d6a341f0567440fb7232e983ce21ea9a24654b9332d60f5c09e825b3f0a",
+      "before": "33904d6a341f0567440fb7232e983ce21ea9a24654b9332d60f5c09e825b3f0a",
+      "after": "2a80cd902b7fd4858081602f1d7103452aab71af7571cdad372d0ab9780e7e04",
       "owner": "wallpaper-quality",
-      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
+      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "7bdb9b2a6ed92461208c3b26f79d2657e538c22115726b862e92994481210406",
-      "after": "c0078765d2edffb9eb642a22e2b573c20a98cc083b0bc22f91e517c2eb2278cd",
+      "before": "c0078765d2edffb9eb642a22e2b573c20a98cc083b0bc22f91e517c2eb2278cd",
+      "after": "2218319a31fde0a2685892d29ea453176eecd60f02e3a1a2383c67d285c8ee92",
       "owner": "wallpaper-quality",
-      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
+      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
     },
     {
       "section": "bodies",
@@ -782,11 +782,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "6c419e51cf07f26cbbcee27f6b3bf9699e0872a7e86bbdb8f21c9a417df87807",
-      "after": "232d94a7d1b97938c094a017880a34c7441e4eba90c4adefb8b47bdb926eb3f4",
+      "before": "232d94a7d1b97938c094a017880a34c7441e4eba90c4adefb8b47bdb926eb3f4",
+      "after": "f97e01360086f3a9df5b0b3b8685010e8ff8830dca8ee96a0f430b11941672c2",
       "owner": "wallpaper-quality",
-      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
+      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
     },
     {
       "section": "bodies",

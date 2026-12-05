@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5fd93290438de560e75535ebffab92d1bd2ce6cbd80fb3790f331a39c4b9477d",
+        "sourceSHA256": "252cf2cc27c865cb9091b476da823fa18d7831d754cc88bec4fc883493ec2bb8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
+        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f407c94d14c7d9726560bd48ad4d942e81e4b5f05ea2add47848bb9d5d41d5ff",
+        "sourceSHA256": "51302f6cd2b332bd2f9ff9d2e5b89690c107412da0ec2dab7ef0f940a4b36d59",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
+        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4f8464791ee6faba012af2c7fd6de94e8ebb692dd1350b786c475723935a9482",
+        "sourceSHA256": "756f46c15c14f7e2e5af498d439c30663c026360b0d390cd4563c36b8474b1ea",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
+        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "faced3d6bf604fbc76454f95126dece7dc1bea614d1e5896b1f50b6bf3de36cb",
+        "sourceSHA256": "868dbbd5b7f2791d8e3622ce2654ec76657b71e15cfc5a5ee5692f77713b3047",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
+        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
+        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
       }
     },
     {

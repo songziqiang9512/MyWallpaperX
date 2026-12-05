@@ -4,7 +4,8 @@ import Metal
 struct SceneDesktopWallpaperLaunchContext {
     let runtimeInput: SceneRuntimeInput
     let canKeepOrdinaryPostProcessingWithoutBloom: Bool
-    let hasPotentialNativeReflectionReceivers: Bool
+    let hasNoReflectionReceivers: Bool
+    let mayReadSourceSceneEnvironment: Bool
     let automaticMipZoomUpperBound: Float?
     let preparedParticleAssets: SceneParticleAssetGraph
     let particleLayerIDs: Set<Int>

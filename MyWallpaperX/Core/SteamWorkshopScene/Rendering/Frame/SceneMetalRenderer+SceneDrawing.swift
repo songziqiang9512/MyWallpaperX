@@ -490,7 +490,7 @@ extension SceneMetalRenderer {
             sourceConsumers = demanded
             return demanded
         }
-        var reflectionDemand: ImageReflectionDemand?
+        var reflectionDemand: ImageReflectionDemand? = hasNoReflectionReceivers ? .init() : nil
         func reflectionConsumers() -> ImageReflectionDemand {
             if let reflectionDemand { return reflectionDemand }
             var demand = imageReflectionDemand(imageTextures: imageTextures,

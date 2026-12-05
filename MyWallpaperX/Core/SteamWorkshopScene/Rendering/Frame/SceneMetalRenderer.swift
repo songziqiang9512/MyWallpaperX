@@ -31,6 +31,7 @@ struct SceneMetalRenderer {
     let baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram
     let staticModelResources: ScenePreparedStaticModelResources
     let allowsSceneReflection: Bool
+    let hasNoReflectionReceivers: Bool
     let spotLightRuntime: SceneSpotLightRuntime?
     let pointVolumePipeline: ScenePointVolumePipeline?
     let drawsCanvasPointVolume: Bool

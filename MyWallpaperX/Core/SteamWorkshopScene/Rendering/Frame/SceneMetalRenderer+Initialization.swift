@@ -27,6 +27,7 @@ extension SceneMetalRenderer {
         ordinaryRasterSampleCount: Int = 1,
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
+        hasNoReflectionReceivers: Bool,
         preparesBloom: Bool,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
@@ -60,6 +61,7 @@ extension SceneMetalRenderer {
         self.stockNoiseTextures = stockNoiseTextures
         self.staticModelResources = staticModelResources
         self.allowsSceneReflection = allowsSceneReflection
+        self.hasNoReflectionReceivers = hasNoReflectionReceivers
         let rasterSampleCount = staticModelResources.isEmpty
             ? ordinaryRasterSampleCount : (staticModelResources.pipeline?.rasterSampleCount ?? 1)
         self.multisampleTargets = rasterSampleCount > 1 ? MainMultisampleTargets(sampleCount: rasterSampleCount) : nil
