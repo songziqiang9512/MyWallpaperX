@@ -93,7 +93,16 @@ final class WebRuntimeDiagnosticsStore {
     var normalizedPathCalls = 0
     // REAL_NORMALIZED_PATH
     func adoptIntentEpoch(_ epoch: UInt64) {}
-    func scanDisplays() {}
+    // REAL_VIDEO_TOPOLOGY
+    var displayFrames = Array(repeating: CGRect(x: 0, y: 0, width: 200, height: 100), count: 2)
+    var nextDisplays: (ids: [UInt32], frames: [CGRect])?
+    @discardableResult func scanDisplays() -> Bool {
+        guard let nextDisplays else { return false }
+        self.nextDisplays = nil
+        let changed = displayIDs != nextDisplays.ids || displayFrames != nextDisplays.frames
+        (displayIDs, displayFrames) = (nextDisplays.ids, nextDisplays.frames)
+        return changed
+    }
     // REAL_VIDEO_PAUSE
     func refreshVideoSpectrumTargets() {}
     func refreshSystemAudioSpectrumCapture() {}
@@ -434,9 +443,12 @@ protocol PlaybackResourceLifetime: AnyObject {}
                 "private func jsonObjectDictionary("))
             shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()
-            controls = [source_block(pause, "func applyPlaybackPaused(")]
+            controls = [source_block(pause, "func applyPlaybackPaused("),
+                source_block(pause, "func handleScreenParametersChanged("),
+                source_block(engine, "func applyWallpaper(")]
             controls.extend(source_block(engine, marker) for marker in ("public func setVolume(", "public func setPlaybackRate("))
             shell += "\n" + source_block(ASSEMBLY_SUPPORT, "final class PlaybackMuteState")
+            shell = shell.replace("// REAL_VIDEO_TOPOLOGY", "var playbackIntentEpoch: UInt64 = 0")
             shell += "\nextension WallpaperEngine {\n" + "\n".join(controls) + "\n}\n"
             navigation = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationIdentity.swift").read_text()
             producers = "\n".join(source_block(navigation, marker) for marker in (

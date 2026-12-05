@@ -131,10 +131,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "bfe17a248aa0ebf69061bbc20690f0fa9a7932624e0ed2904c33f34ed4ed8372",
+        "sourceSHA256": "6c5eed0932383d9c680378492697bd8e1a57d6ba3fde8f116068cbb3f0a74323",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-        "limitations": "限 Apple M4 单内屏、签名优化 helper 与两部实际原片。续段备用深度按当前实现与原样本边界。"
+        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "252cf2cc27c865cb9091b476da823fa18d7831d754cc88bec4fc883493ec2bb8",
+        "sourceSHA256": "dea66bca6fc6efa4ccd813818421a6beddf967d83225d38ebb42ae5cd172f9f6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
+        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "aac067daaeeb3bd3a03087291a1f4604f654aa947d8b17f4350ce49100aa7360",
+        "sourceSHA256": "5bd3f06aef268cb513c853df2641d4c366d43feb668c76f95746506b983d6abc",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-        "limitations": "M4 单内屏签名 AppKit 两部无受体原作冻结往返，以及独立玻璃与模型的实际环境采样。"
+        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "51302f6cd2b332bd2f9ff9d2e5b89690c107412da0ec2dab7ef0f940a4b36d59",
+        "sourceSHA256": "4fe82b26a09983f41c2f25943ef955428658887d33c3960931ab0dd706528ca1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
+        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "9e188d14a7534704ca701e69b5d294a60a2dc17d7730e39a4170d5a24c2988d7",
+        "sourceSHA256": "25dbdbfd36d08065215d8e44bd9c71c6034ea970b3dc105fbe63bf4054f165d5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "更新当前 Apple M4 原生采样和物理屏边界，以及聚光原作投影资格。",
-        "limitations": "单台 M4 设备 API 和一次安装原包的静态筛查，不证明其它设备或实际聚光尺寸变化。"
+        "scope": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+        "limitations": "双屏使用生产端点的故障注入时序。M4 单内屏独立原作证明播放，物理外屏仍待验证。"
       }
     },
     {

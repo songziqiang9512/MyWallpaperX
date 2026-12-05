@@ -10,11 +10,11 @@
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
-      "bytes": 13260
+      "bytes": 13587
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43370
+      "bytes": 43518
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 51699
+      "bytes": 51813
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 328919
+      "bytes": 329394
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 323974
+      "bytes": 325052
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -736,57 +736,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "525354edc35ddbfaa41a7edb5dab26f0a15283817cae25a42808e18d0cf3ab1b",
-      "after": "519cb69855d1496e30de3868a82a399bcbee5db0e1fb6b40c457091f21740f2c",
-      "owner": "wallpaper-quality",
-      "reason": "补齐非循环单音轨的静音消费、停用退出和两部原作的证据路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-selected-item-audio"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "87f1a15930753ac8b354056f58e10756924d1de354427e0186dd5575d1d23389",
-      "after": "b53d645374095537b4792c9e3c0030fe8be567ad89d6827706a48f96772f6cbb",
-      "owner": "wallpaper-quality",
-      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "33904d6a341f0567440fb7232e983ce21ea9a24654b9332d60f5c09e825b3f0a",
       "after": "2a80cd902b7fd4858081602f1d7103452aab71af7571cdad372d0ab9780e7e04",
       "owner": "wallpaper-quality",
       "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "c0078765d2edffb9eb642a22e2b573c20a98cc083b0bc22f91e517c2eb2278cd",
-      "after": "2218319a31fde0a2685892d29ea453176eecd60f02e3a1a2383c67d285c8ee92",
-      "owner": "wallpaper-quality",
-      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "7e8359ac8cd5454b8ee4d674f628782d6c2964af19790bcf75155a1bf2520e34",
-      "after": "583e3d241bdad745ad02a8c55a315570492da1fcea7a270ee563fb071f8e9365",
-      "owner": "wallpaper-quality",
-      "reason": "同步反射受体准备证据、即时切档和实际环境使用的原作对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-receiver-proof"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "f97e01360086f3a9df5b0b3b8685010e8ff8830dca8ee96a0f430b11941672c2",
-      "after": "6b3556fccad0a9b53060cdfc09df8fce8eb8a9b829adce6c52757d85475c5f47",
-      "owner": "wallpaper-quality",
-      "reason": "更新当前 Apple M4 原生采样和物理屏边界，以及聚光原作投影资格。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-local-shadow-author-scope"
     },
     {
       "section": "bodies",
@@ -805,6 +760,51 @@
       "owner": "wallpaper-quality",
       "reason": "复核原作者 CSS 无导入路径的隔离预检及退出条件。",
       "decision": "docs/web/dedicated-host-process-design.md#web-css-import-byte-preflight"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
+      "before": "519cb69855d1496e30de3868a82a399bcbee5db0e1fb6b40c457091f21740f2c",
+      "after": "25639e6b4a255c677631950405de2894583ec37a3bd3d9fff25cb104aa66ccbc",
+      "owner": "wallpaper-quality",
+      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "2218319a31fde0a2685892d29ea453176eecd60f02e3a1a2383c67d285c8ee92",
+      "after": "3052cfb0909eb2cbb4bb233c5e2cdeca81584f9830bbb7ac08c6c141e92a5013",
+      "owner": "wallpaper-quality",
+      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "583e3d241bdad745ad02a8c55a315570492da1fcea7a270ee563fb071f8e9365",
+      "after": "c6ab32c89b2f85bcb5fd8647c3d44867e9c6ff5a37540aafa09d760b9419aa37",
+      "owner": "wallpaper-quality",
+      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "b53d645374095537b4792c9e3c0030fe8be567ad89d6827706a48f96772f6cbb",
+      "after": "4e2b7a1eb0c4f04ea21df67681836270e1ce67ecb728edb6d6dc6dd0d951b62d",
+      "owner": "wallpaper-quality",
+      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "6b3556fccad0a9b53060cdfc09df8fce8eb8a9b829adce6c52757d85475c5f47",
+      "after": "1ba141a049aa286776662204148b65b1804f41565bb68f1e5f60c40636621393",
+      "owner": "wallpaper-quality",
+      "reason": "记录已可见 Video 的拓扑／helper 退出、原票恢复与真窗口验证。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#video-visible-handoff-topology-result"
     }
   ]
 }

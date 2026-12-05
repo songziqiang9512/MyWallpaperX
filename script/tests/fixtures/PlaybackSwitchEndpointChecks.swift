@@ -21,6 +21,130 @@ import Foundation
             event.visibility = [evidence(display: session.displayID, pid: session.process.processIdentifier)]
             return event
         }
+        for mode in ["early", "resize", "remove", "exit", "reconnect", "newer", "headless"] {
+            let owner = WallpaperEngine()
+            var transaction = PlaybackSwitchTransaction()
+            let (oldTicket, _) = transaction.begin(.web)
+            let oldID = UUID()
+            _ = transaction.prepared(oldTicket, executionID: oldID)
+            _ = transaction.visible(oldTicket, executionID: oldID)
+            let (videoTicket, _) = transaction.begin(.video)
+            var endpoints: [UUID: PlaybackSwitchEndpoint] = [:]
+            var handoff: UUID?
+            var failures: [PlaybackSwitchTicket] = []
+            owner.playbackPaused = true
+            func apply(_ effects: [PlaybackSwitchTransaction.Effect]) {
+                for effect in effects {
+                    switch effect {
+                    case .activate(let selection):
+                        endpoints[selection.executionID!]!.activate()
+                    case .output(let activity):
+                        if activity.executionID == oldID {
+                            apply(transaction.activityCompleted(activity, succeeded: true))
+                        } else {
+                            endpoints[activity.executionID]!.setOutputActive(activity.active) { succeeded in
+                                apply(transaction.activityCompleted(activity, succeeded: succeeded))
+                            }
+                        }
+                    case .handoff(let barrier, let old, let new):
+                        if old.executionID == oldID { handoff = barrier }
+                        else {
+                            endpoints[old.executionID!]!.retire(new.ticket) { apply(transaction.retired(barrier)) }
+                        }
+                    case .finalize(let selection):
+                        endpoints[selection.executionID!]!.finalize()
+                    default: break
+                    }
+                }
+            }
+            owner.switchPrepared = { ticket, endpoint in
+                endpoints[endpoint.id] = endpoint
+                apply(transaction.prepared(ticket, executionID: endpoint.id))
+            }
+            owner.switchVisible = { ticket, id in apply(transaction.visible(ticket, executionID: id)) }
+            owner.switchFailed = { ticket, reason in
+                failures.append(ticket)
+                _ = transaction.failed(ticket, reason: reason)
+            }
+            owner.prepareVideoSwitch(.init(path: "/topology"), ticket: videoTicket, multiDisplayEnabled: true,
+                videoFillMode: "fit", shouldLoopCurrentItem: true)
+            let joining = owner.videoCandidate!
+            let sessions = joining.sessions.values.sorted { $0.displayID < $1.displayID }
+            for session in sessions { owner.videoDidPrepare(videoEvent("prepared", joining, session), session: session) }
+            let visibleSessions = mode == "early" ? sessions.prefix(1) : sessions.prefix(2)
+            for session in visibleSessions {
+                owner.videoDidBecomeVisible(videoEvent("ready", joining, session), session: session)
+            }
+            func configure(_ ids: [UInt32], width: CGFloat = 200) {
+                owner.nextDisplays = (ids, ids.map { _ in CGRect(x: 0, y: 0, width: width, height: 100) })
+                owner.handleScreenParametersChanged()
+            }
+            if mode == "early" {
+                configure([1])
+                precondition(handoff == nil && failures == [videoTicket] && joining.cancelling)
+                continue
+            }
+            precondition(handoff != nil && transaction.committed?.executionID == joining.id && !joining.finalized)
+            switch mode {
+            case "resize": configure([1, 2], width: 400)
+            case "exit": sessions[1].transport.end()
+            case "reconnect": configure([1]); configure([1, 2])
+            case "headless": configure([])
+            case "newer":
+                configure([1])
+                let (next, _) = transaction.begin(.video)
+                owner.prepareVideoSwitch(.init(path: "/next"), ticket: next, multiDisplayEnabled: true,
+                    videoFillMode: "fill", shouldLoopCurrentItem: false)
+                precondition(owner.deferredVideoPreparation?.ticket == next)
+            default: configure([1])
+            }
+            precondition(owner.videoCandidate === joining && !joining.cancelling && failures.isEmpty,
+                "display change cancelled fully visible Video still waiting for retirement")
+            apply(transaction.retired(handoff!))
+            precondition(owner.activeVideoExecution === joining && joining.finalized)
+            if mode == "resize" {
+                precondition(owner.videoCandidate == nil, "geometry alone rebuilt the video")
+                continue
+            }
+            if mode == "headless" {
+                precondition(owner.videoCandidate == nil && failures.isEmpty)
+                configure([1])
+            }
+            let replacement = owner.videoCandidate!
+            precondition(replacement.requests[1] != joining.requests[1])
+            precondition(Set(replacement.sessions.keys) == Set(owner.displayIDs))
+            if mode == "newer" {
+                precondition(replacement.path == "/next" && replacement.ticket == transaction.pending?.selection.ticket)
+            } else {
+                precondition(replacement.ticket == videoTicket && replacement.path == joining.path
+                    && replacement.fillMode == "fit" && replacement.shouldLoop)
+                let session = replacement.sessions[1]!
+                let command = try JSONDecoder().decode(DaemonCommand.self, from: Data(session.transport.sent.last!.dropLast()))
+                precondition(command.action == "pause")
+            }
+            if mode == "exit" {
+                precondition(replacement.sessions[2] !== sessions[1], "dead helper was reused")
+            }
+            if mode == "remove" {
+                let shared = sessions[0]
+                owner.videoDidPrepare(videoEvent("prepared", replacement, shared), session: shared)
+                for session in sessions {
+                    let sent = try JSONDecoder().decode(DaemonCommand.self, from: Data(session.transport.sent.last!.dropLast()))
+                    precondition(sent.action == "setOutputActivity" && sent.outputActive == false)
+                    var event = videoEvent("outputActivityChanged", joining, session)
+                    event.activityID = sent.activityID
+                    event.outputActive = false
+                    owner.videoDidChangeOutputActivity(event, session: session)
+                }
+                owner.videoDidBecomeVisible(videoEvent("ready", replacement, shared), session: shared)
+                precondition(transaction.committed?.executionID == replacement.id && !replacement.finalized)
+                precondition(sessions[1].transport.stopRequested && !shared.transport.stopRequested)
+                sessions[1].transport.end()
+                precondition(owner.activeVideoExecution === replacement && replacement.finalized
+                    && owner.videoCandidate == nil && transaction.retirements.isEmpty
+                    && shared.latestFinalizedPlayRequestID == replacement.requests[1] && !shared.transport.stopRequested)
+            }
+        }
         do {
             let root = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent()
                 .appendingPathComponent("prepared-path-" + UUID().uuidString, isDirectory: true)
