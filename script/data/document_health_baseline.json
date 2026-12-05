@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52053
+      "bytes": 52151
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 331899
+      "bytes": 332962
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 330895
+      "bytes": 332087
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 95994
+      "bytes": 96143
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -773,38 +773,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "87f5dee2286d78436e357e2b7966a8def7b7dc8f96d56328e0b6ff89046eeb0c",
-      "after": "ec35d504ba482151f9e5141c279fbff1eb8e6ad626b42df192c8bd5452e58a9b",
+      "before": "ec35d504ba482151f9e5141c279fbff1eb8e6ad626b42df192c8bd5452e58a9b",
+      "after": "b553b0736c5be5fd81248681fae81c2849b349d4839f345d43047c199227478f",
       "owner": "wallpaper-quality",
-      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "1e8752187733489b71fbf051c7093084e0d02eb4e0f3fed39fb20563918c1111",
-      "after": "f12ddd6f839b883a029aa2b3ab42577f1292fc43f4676f7803f51d9315cb935b",
+      "before": "f12ddd6f839b883a029aa2b3ab42577f1292fc43f4676f7803f51d9315cb935b",
+      "after": "207d5ec83c4357a6e15f56fdc86eaa6e32549a0d78b6fd0a809d57bfddaec500",
       "owner": "wallpaper-quality",
-      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "3aa3fe5d7c418b2a279da63af847545369e1fa438e4f67ae5160f29fec5a15d3",
-      "after": "ed0e774a30f16e2592a1e1c0a485ec0e6e323e5e4af7b9b85303c7aa7e497eef",
+      "before": "ed0e774a30f16e2592a1e1c0a485ec0e6e323e5e4af7b9b85303c7aa7e497eef",
+      "after": "ac52ea97be231baa65523ecfe02bf43a45f6e35ecadd4141e84eead8dee27700",
       "owner": "wallpaper-quality",
-      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "8be9f25d850a179cb9c6dda9759ae3b06c435b30325efe02e2c5bffa23c7ced9",
-      "after": "2f7f72ee971d9bdc37d0f70fa607757253c1be2ede38de1102d621791fc251eb",
+      "before": "2f7f72ee971d9bdc37d0f70fa607757253c1be2ede38de1102d621791fc251eb",
+      "after": "8334b90b6ba7d6daae901e62e4e38471c5736d11f709e19a1bf5fbb6a541b550",
       "owner": "wallpaper-quality",
-      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
     }
   ]
 }

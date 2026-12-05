@@ -433,7 +433,7 @@ final class SceneDesktopWallpaperSession {
         }
         if !hasPotentialPointVolume && !hasPotentialSpotVolume {
             inPlaceVolumeSupport = .noProducer
-        } else if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
+        } else if preparedVolumeLighting.isEnabled {
             let volumeSupport: SceneVolumeInPlaceSupport
             let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
             if renderers.allSatisfy({ $0.preparedPointVolumeQuadratureCount == pointCount }) {
@@ -445,9 +445,11 @@ final class SceneDesktopWallpaperSession {
             } else {
                 volumeSupport = .none
             }
-            // Scene reflection can sample the previous frame's volume.
+            // Unlike the resolved point tail, a cone participates in root sample selection.
+            let requestsSingleSample = context.rasterSamples.requested == 1
             if volumeSupport != .none, renderers.allSatisfy({
-                !$0.hasPreparedReflectionConsumers && !($0.hasPreparedSpotlight && $0.mayKeepRenderedColorHistory)
+                !$0.hasPreparedReflectionConsumers
+                    && (!$0.hasPreparedSpotlight || (requestsSingleSample && !$0.mayKeepRenderedColorHistory))
             }) {
                 inPlaceVolumeSupport = volumeSupport
             }

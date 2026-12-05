@@ -101,6 +101,10 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
         for field, filename in (("package", "scene.pkg"), ("project", "project.json")):
             self.assertEqual(app_runner.sha256(work / "content" / filename), identity[field])
         self.assertRegex(log, rf"phase=session-candidate .*shadowQuality=disabled pointVolumeQuality={quality}\b")
+        if contributes:
+            self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=pointLight\b")
+        elif quality == "disabled" and variant == "base":
+            self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=none\b")
         captures = {}
         for path, event in world.SceneNativeWorldCompositionTests.composition_captures(self, work, log):
             rows = event["rows"]
@@ -200,8 +204,9 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
             self, 0, capture=True, name=name, entries=entries, material_input_path="scene.json",
             extra_arguments=("--mwx-debug-scene-start-paused", "-mwx.playback.quality", defaults))
         work = self.evidence_root / name
-        captures = list(world.SceneNativeWorldCompositionTests.composition_captures(
-            self, work, (work / "app.log").read_text()))
+        log = (work / "app.log").read_text()
+        self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=pointLight\b")
+        captures = list(world.SceneNativeWorldCompositionTests.composition_captures(self, work, log))
         self.assertTrue(captures)
         for _, frame in captures:
             rows = frame["rows"]

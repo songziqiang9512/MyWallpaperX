@@ -91,8 +91,9 @@ extension SceneDesktopWallpaperHost {
                 session.promote(firstPresentation: firstPresentation)
                 if self.candidatePreparedHandler != nil { previous?.suspendPresentationForHandoff() }
 #if DEBUG
-                NSLog("MWX Scene: phase=session-activated session=%@ previous=%@ surfaces=%d",
-                    session.lifecycleID.uuidString, previous?.lifecycleID.uuidString ?? "none", session.surfaces.count)
+                NSLog("MWX Scene: phase=session-activated session=%@ previous=%@ surfaces=%d inPlaceVolumeSupport=%@",
+                    session.lifecycleID.uuidString, previous?.lifecycleID.uuidString ?? "none", session.surfaces.count,
+                    session.inPlaceVolumeSupport.rawValue)
 #endif
                 if self.candidatePreparedHandler == nil {
                     session.presentation = self.pendingPresentation

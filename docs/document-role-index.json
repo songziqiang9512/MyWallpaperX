@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "09ebf1ea93fe575055fc75527ea1d8888737c1d22a62a28582014e87570a03c9",
+        "sourceSHA256": "ac864221b3d6894b8563adfa182931c4f7370a1069b13d5c0f297b2c62086496",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
+        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "dbb619766dcd628b044cc2a757c5b03bb1de168f10c41ac905b5b6e786b605cb",
+        "sourceSHA256": "72805e27f5f717aaf5598fa00b5904b2de99393904d534da837de38d1dd91661",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
+        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "99dd605459f73a6b1896b3c59981d2c2a691db8f3614f0a480ae12ea1d392bd6",
+        "sourceSHA256": "e5189441e630e2fe1008ae900451176ee74b7a84993520d0a3114bc493bc348c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
+        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "65f3e51807807e24b1b145098ce302e8ca7e7b68d9c4a4fd099003a1924397e6",
+        "sourceSHA256": "cc14b6d9b551d00974c8a1c33039ed365da94b51c2ea82c465c9834d3b448f9a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
-        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
+        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
+        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
       }
     },
     {
