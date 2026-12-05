@@ -167,7 +167,7 @@ HARNESS = r'''
         let off = SceneRenderQuality(volumeLighting: .disabled)
         let ultra = SceneRenderQuality(volumeLighting: .ultra)
         let warm = SceneRenderPreparation(quality: high, inPlaceReflectionSupport: .none,
-            inPlaceVolumeSupport: .canvas)
+            inPlaceVolumeSupport: .pointLight)
         var anotherPreparation = off
         anotherPreparation.antiAliasing = .msaa4
         var payload: [String: Any] = [:]
@@ -186,13 +186,13 @@ HARNESS = r'''
             precondition(unqualified?.inPlaceVolumeSupport == SceneVolumeInPlaceSupport.none
                 && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
         }
-        let sixPointCanvas = SceneRenderPreparation(quality: ultra, inPlaceReflectionSupport: .none,
-            inPlaceVolumeSupport: .canvas)
-        SceneDaemonProtocol.writeRenderPreparation(sixPointCanvas, to: &payload)
-        precondition(SceneDaemonProtocol.renderPreparation(payload) == sixPointCanvas)
-        precondition(sixPointCanvas.satisfies(off) && sixPointCanvas.satisfies(ultra))
-        precondition(!sixPointCanvas.satisfies(high) && !sixPointCanvas.satisfies(anotherPreparation),
-                     "a six-point canvas cannot apply the four-point tier or change its raster sample count")
+        let sixPointPreparation = SceneRenderPreparation(quality: ultra, inPlaceReflectionSupport: .none,
+            inPlaceVolumeSupport: .pointLight)
+        SceneDaemonProtocol.writeRenderPreparation(sixPointPreparation, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == sixPointPreparation)
+        precondition(sixPointPreparation.satisfies(off) && sixPointPreparation.satisfies(ultra))
+        precondition(!sixPointPreparation.satisfies(high) && !sixPointPreparation.satisfies(anotherPreparation),
+                     "a six-point preparation cannot apply the four-point tier or change its raster sample count")
         for quality in [high, ultra] {
             let spot = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
                 inPlaceVolumeSupport: .spotlight)

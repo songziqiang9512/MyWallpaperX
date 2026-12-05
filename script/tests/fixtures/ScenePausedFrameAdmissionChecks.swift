@@ -99,7 +99,7 @@ extension Harness {
             precondition(owner.sceneReflectionEnabled && view.commits == 1)
             owner.applySceneRenderQuality(.init(postProcessing: initial, reflections: .disabled))
             precondition(!owner.sceneReflectionEnabled && view.commits == 1)
-            owner.inPlaceVolumeSupport = .canvas
+            owner.inPlaceVolumeSupport = .pointLight
             owner.applySceneRenderQuality(.init(postProcessing: other, volumeLighting: .disabled))
             precondition(owner.scenePostProcessing == other && view.commits == 2
                 && owner.sceneReflectionEnabled && view.qualityInputs.map(\.volume) == [true, false])
@@ -176,7 +176,7 @@ extension Harness {
         let shadow = SceneShadowUse.active([.init(family: .point, face: 0, limit: .receiverExtent)])
         owner.preparedVolumeLighting = prepared
         owner.sceneVolumeLighting = prepared
-        owner.inPlaceVolumeSupport = .canvas
+        owner.inPlaceVolumeSupport = .pointLight
         owner.onDisplayQualityChanged = {}
         view.renderQuality = (1, shadow)
         view.renderVolumeUse = high
@@ -249,7 +249,7 @@ extension Harness {
             owner.scenePostProcessing = .enabled
             owner.sceneReflectionEnabled = hasReflectionHistory
             owner.inPlacePostProcessingSupport = .standardBloom
-            owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .canvas
+            owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .pointLight
             owner.inPlaceReflectionSupport = hasReflectionHistory ? .prepared : .none
             let prepared = SceneRenderPreparation(quality: on,
                 inPlaceReflectionSupport: hasReflectionHistory ? .prepared : .none, inPlacePostProcessingSupport: .standardBloom,
@@ -296,7 +296,7 @@ extension Harness {
         let hdr = owner.attach(1), sdr = owner.attach(2)
         hdr.window.screen = Screen(maximumPotentialExtendedDynamicRangeColorComponentValue: 4)
         sdr.window.screen = Screen()
-        owner.inPlaceVolumeSupport = .canvas
+        owner.inPlaceVolumeSupport = .pointLight
         let paused = owner.sceneClock.snapshot()
         owner.startFrameDriver()
         complete(hdr.metalView, 0, true)

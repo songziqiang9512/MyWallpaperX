@@ -35,9 +35,7 @@ struct SceneMetalRenderer {
     let spotLightRuntime: SceneSpotLightRuntime?
     let pointVolumePipeline: ScenePointVolumePipeline?
     let drawsCanvasPointVolume: Bool
-    var preparedCanvasVolumePointCount: Int? {
-        drawsCanvasPointVolume ? pointVolumePipeline?.quadraturePointCount : nil
-    }
+    var preparedPointVolumeQuadratureCount: Int? { pointVolumePipeline?.quadraturePointCount }
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()
     let utilityCaptureTelemetry = SceneGPUCompletionTelemetry(phase: "utility-capture")

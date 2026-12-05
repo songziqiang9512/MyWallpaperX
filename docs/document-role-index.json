@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "eca468c8678c48b7a04e7214d9c6ad98b8fb62edfdf09d61ccc28e927ba7c307",
+        "sourceSHA256": "a34ea8603cdcc82639e1a84c31d2e0f5edb6a1b2fc66bfaf761cf3914f7f0c8b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
+        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
+        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8a85cd500ff862d7ecaeda2c4b4740e30fd58c7d51190cb567202f154274fe42",
+        "sourceSHA256": "b78412ce7d7e5243e25728e4e4a18f3da16613ade5f8dc7f78845212d074a7e1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
+        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
+        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cba9a176220a6c0010d5ba58e383fe34d8cfe786ee46b07b2369796ae5072a4e",
+        "sourceSHA256": "d4766eecfd26132c22985dae78a1c0c842ff1c751397f7037cc56df3ddfbca64",
         "method": "document_registry --audit + document_health --check",
-        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
+        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
+        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8b7c44ff13d2cb0361409f7ec29e61e81d93184a105eff17dee4b221e67006de",
+        "sourceSHA256": "2c79e43a0c68a7f924cedaa7913b3f609de15f8996cb94c5b208e61738c613c5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
+        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
+        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fd4e300ca4cebb7641f073bd12d08de4434daf0a5921061160f76108161cea21",
+        "sourceSHA256": "b96f7d757db5585d46cff69a94200d06acdce5ea9889214e1466fe096dff213f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
+        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
+        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
       }
     },
     {

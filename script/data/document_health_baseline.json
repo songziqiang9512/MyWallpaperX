@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43527
+      "bytes": 43542
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 51969
+      "bytes": 52032
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 329561
+      "bytes": 330882
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 326895
+      "bytes": 327919
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 95105
+      "bytes": 95376
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -745,15 +745,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "4e2b7a1eb0c4f04ea21df67681836270e1ce67ecb728edb6d6dc6dd0d951b62d",
-      "after": "4de89ed158af1c7b1ddc3646705240fb6584c2f8bd434833c22fa08d51a07c8b",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/current-state.md",
       "before": "c1e1a1172285396f65f264f66ec01554a330a82ce4a33c27b0ea5bd490ddce1b",
       "after": "94567d1e007a4b67eedb14da9cb9900e577533bf598c14167115403208f70a61",
@@ -773,38 +764,47 @@
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "47015f22c28b5f6cc4e9ac458c734ec644852f52cdea8f6e9ab5e4a1b086807e",
-      "after": "67cc885db5c566191ae38c0569834a04db1cb010f041e24b12ce22a7b577f31f",
+      "before": "67cc885db5c566191ae38c0569834a04db1cb010f041e24b12ce22a7b577f31f",
+      "after": "0605b5b55ecdef0ad37596c7e0df7609c911d88f3373581b79780a6d809e8898",
       "owner": "wallpaper-quality",
-      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "7a727671f65a7df97dc3d32eec1feb75ba0b9b655535ba49a86d5f68d11dffb6",
-      "after": "7302be60766c848261d5cebe4e36f8fad1c809d4073de95ebf81f3e4e1cdb4ea",
+      "before": "7302be60766c848261d5cebe4e36f8fad1c809d4073de95ebf81f3e4e1cdb4ea",
+      "after": "87f5dee2286d78436e357e2b7966a8def7b7dc8f96d56328e0b6ff89046eeb0c",
       "owner": "wallpaper-quality",
-      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "a798aff815f56bb97771fbb3c322da024247e5e95787897facf5a7d186da37e5",
+      "after": "575cdd0b4e3ddab9e05630dbdbc53e6ca512925594ab1e8dc8db465ee8b669aa",
+      "owner": "wallpaper-quality",
+      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "4f017d934d87c87fe72b34436e4a01b934c1dac491f33ad61fed64f68f6dda46",
-      "after": "1ee135ab1f6515fd8b791f56239464fabc29641f24563de3877b69d22461b5d8",
+      "before": "1ee135ab1f6515fd8b791f56239464fabc29641f24563de3877b69d22461b5d8",
+      "after": "31f163ed7d505661249790d1bc17519a8fd967819b2057b344241658b3194663",
       "owner": "wallpaper-quality",
-      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "2a80cd902b7fd4858081602f1d7103452aab71af7571cdad372d0ab9780e7e04",
-      "after": "3383b870f72760623f7d0bfbab372ef2cfc1617983135d65e938014cb7234984",
+      "before": "3383b870f72760623f7d0bfbab372ef2cfc1617983135d65e938014cb7234984",
+      "after": "ae649158cc5b374fe13fccf3b4a30168be7fe7989fc2b6688234357930987916",
       "owner": "wallpaper-quality",
-      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
     }
   ]
 }

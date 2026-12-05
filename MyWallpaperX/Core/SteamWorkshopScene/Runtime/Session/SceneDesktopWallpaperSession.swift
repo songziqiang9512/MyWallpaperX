@@ -433,8 +433,8 @@ final class SceneDesktopWallpaperSession {
         } else if preparedVolumeLighting.isEnabled, context.rasterSamples.requested == 1 {
             let volumeSupport: SceneVolumeInPlaceSupport
             let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
-            if renderers.allSatisfy({ $0.preparedCanvasVolumePointCount == pointCount }) {
-                volumeSupport = .canvas
+            if renderers.allSatisfy({ $0.preparedPointVolumeQuadratureCount == pointCount }) {
+                volumeSupport = .pointLight
             } else if descriptor.camera.clearEnabled,
                       renderers.allSatisfy(\.hasPreparedSpotlight),
                       !hasPotentialPointVolume {
