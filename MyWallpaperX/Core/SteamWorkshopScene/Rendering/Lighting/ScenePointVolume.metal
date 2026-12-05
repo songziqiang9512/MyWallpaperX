@@ -2,6 +2,7 @@
 using namespace metal;
 
 constant bool scenePointVolumeUsesSixPointQuadrature [[function_constant(0)]];
+constant bool scenePointVolumeUsesDepth [[function_constant(1)]];
 
 struct ScenePointVolumeVertex {
     float4 position [[position]];
@@ -82,18 +83,28 @@ fragment float4 scenePointVolumeFragment(
     constant ScenePointVolumeLight *lights [[buffer(0)]],
     constant ScenePointVolumeCamera &camera [[buffer(1)]],
     constant uint &count [[buffer(2)]],
-    depth2d<float, access::read> depth [[texture(0)]]
+    depth2d<float, access::read> depth [[texture(0), function_constant(scenePointVolumeUsesDepth)]]
 ) {
-    const float sceneDepth = depth.read(uint2(input.position.xy) - camera.depthOrigin);
-    const float near = camera.originAndNear.w;
+    const float3 lateral = input.clip.x * camera.horizontal.xyz + input.clip.y * camera.vertical.xyz;
     const float far = camera.forwardAndFar.w;
-    const float viewDepth = sceneDepth == 0.0 ? far : near / mix(near / far, 1.0, sceneDepth);
-    const float3 ray = camera.forwardAndFar.xyz
-        + input.clip.x * camera.horizontal.xyz + input.clip.y * camera.vertical.xyz;
-    const float rayScale = length(ray);
-    const float rayLength = (viewDepth - near) * rayScale;
-    const float3 nearPoint = camera.originAndNear.xyz + ray * near;
-    const float3 direction = ray / rayScale;
+    float3 nearPoint;
+    float3 direction;
+    float rayLength;
+    if (scenePointVolumeUsesDepth) {
+        const float sceneDepth = depth.read(uint2(input.position.xy) - camera.depthOrigin);
+        const float near = camera.originAndNear.w;
+        const float viewDepth = sceneDepth == 0.0 ? far : near / mix(near / far, 1.0, sceneDepth);
+        const float3 ray = camera.forwardAndFar.xyz
+            + input.clip.x * camera.horizontal.xyz + input.clip.y * camera.vertical.xyz;
+        const float rayScale = length(ray);
+        nearPoint = camera.originAndNear.xyz + ray * near;
+        direction = ray / rayScale;
+        rayLength = (viewDepth - near) * rayScale;
+    } else {
+        nearPoint = camera.originAndNear.xyz + lateral;
+        direction = camera.forwardAndFar.xyz;
+        rayLength = far;
+    }
     float3 result = float3(0.0);
     for (uint index = 0; index < count; ++index) {
         result += lights[index].radianceAndExponent.xyz *

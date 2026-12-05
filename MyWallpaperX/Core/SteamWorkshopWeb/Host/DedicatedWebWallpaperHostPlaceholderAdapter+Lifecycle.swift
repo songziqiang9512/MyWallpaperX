@@ -153,7 +153,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
 
         let displays = screens.compactMap { screen in
-            Self.screenID(for: screen).map { (id: $0, screen: screen, inputs: displayInputs(for: screen)) }
+            Self.screenID(for: screen).map { (id: $0, screen: screen, inputs: displayInputs(for: screen, screenID: $0)) }
         }
         let targetScreenIDs = Set(displays.map(\.id))
         guard targetScreenIDs.count == screens.count else {
@@ -230,8 +230,9 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         installDefaultInteractiveRegionsIfNeeded()
     }
 
-    func displayInputs(for screen: NSScreen) -> SurfaceDisplayInputs {
-        .init(frame: screen.frame, scale: screen.backingScaleFactor, defaultFPS: displayFrameRate(for: screen))
+    func displayInputs(for screen: NSScreen, screenID: CGDirectDisplayID) -> SurfaceDisplayInputs {
+        let defaultFPS = paused ? adoptedDisplayFPS(for: screen, screenID: screenID) : displayFrameRate(for: screen)
+        return .init(frame: screen.frame, scale: screen.backingScaleFactor, defaultFPS: defaultFPS)
     }
 
     private func updateSurface(_ surface: HostSurface, for screen: NSScreen, inputs: SurfaceDisplayInputs) {
@@ -249,6 +250,24 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         }
     }
 
+    private func resumePlayback(at playbackRate: Float) {
+        outputActivityRevision &+= 1
+        paused = false
+        currentPlaybackRate = playbackRate
+        let priorSuggestion = appliedFrameRateSuggestion
+        appliedFrameRateSuggestion = currentFrameRateSuggestion
+        let screens = NSScreen.screens
+        for surface in surfaces.values {
+            let priorDefault = surface.displayInputs.defaultFPS
+            let screen = screens.first { Self.screenID(for: $0) == surface.screenID }
+            let latestDefault = screen.map { displayFrameRate(for: $0) } ?? priorDefault
+            surfaces[surface.screenID]?.displayInputs.defaultFPS = latestDefault
+            let frameRateChanged = (priorSuggestion ?? priorDefault) != (appliedFrameRateSuggestion ?? latestDefault)
+            applyPausedState(false, to: surface.webView, frameRateChanged: frameRateChanged)
+            applyPlaybackRate(playbackRate, to: surface.webView, overridesUnregisteredMedia: false)
+        }
+    }
+
     func handle(_ command: WallpaperEngine.WebWallpaperRuntimeCommand) {
         switch command {
         case let .pushAudioSpectrum(levels):
@@ -262,15 +281,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
                 paused = true
                 forEachWebView { self.applyPausedState(true, to: $0) }
             case let .resume(playbackRate):
-                outputActivityRevision &+= 1
-                paused = false
-                currentPlaybackRate = playbackRate
-                let frameRateChanged = appliedFrameRateSuggestion != currentFrameRateSuggestion
-                appliedFrameRateSuggestion = currentFrameRateSuggestion
-                forEachWebView {
-                    self.applyPausedState(false, to: $0, frameRateChanged: frameRateChanged)
-                    self.applyPlaybackRate(playbackRate, to: $0)
-                }
+                resumePlayback(at: playbackRate)
             case let .setVolume(volume):
                 currentVolume = volume
                 forEachWebView { self.applyVolume(volume, to: $0) }
@@ -280,31 +291,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             case let .setFrameRateSuggestion(suggestion):
                 applyFrameRateSuggestion(suggestion)
             case let .applyProperties(update):
-                guard let request = currentRequest, update.requestID == request.id,
-                      update.revision > request.propertyRevision,
-                      update.resourceRevision >= request.resourceRevision,
-                      update.resourceGrants == request.resourceGrants || update.resourceRevision > request.resourceRevision else { return }
+                guard var request = currentRequest else { return }
                 let resourcesChanged = update.resourceRevision != request.resourceRevision
-                let effectivePropertiesJSON = update.propertiesJSON
-                currentRequest = WallpaperEngine.WebWallpaperLaunchRequest(
-                    id: request.id,
-                    entryURL: request.entryURL,
-                    rootURL: request.rootURL,
-                    propertiesJSON: effectivePropertiesJSON,
-                    source: request.source,
-                    recordID: request.recordID,
-                    language: request.language,
-                    runtimeProfile: request.runtimeProfile,
-                    multiDisplayEnabled: request.multiDisplayEnabled,
-                    resourceLifetime: request.resourceLifetime,
-                    resourceGrants: update.resourceGrants,
-                    propertyRevision: update.revision,
-                    resourceRevision: update.resourceRevision,
-                    allowedNetworkHosts: request.allowedNetworkHosts
-                )
+                guard request.apply(update) else { return }
+                currentRequest = request
                 if resourcesChanged {
-                    refreshReadableResourceRoots(using: effectivePropertiesJSON)
-                    syncFetchAllDirectoryProperties(using: effectivePropertiesJSON)
+                    refreshReadableResourceRoots(using: update.propertiesJSON)
+                    syncFetchAllDirectoryProperties(using: update.propertiesJSON)
                 }
                 forEachWebView { self.applyProperties(update.propertiesJSON, to: $0) }
             case .stop:

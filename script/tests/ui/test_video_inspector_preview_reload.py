@@ -46,6 +46,7 @@ INSPECTOR_HARNESS_SOURCE = REPOSITORY_ROOT / "script/tests/fixtures/VideoInspect
 HOST_VIEW_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/InspectorHostViewController.swift"
 TOOLBAR_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/ToolbarMenuPopover.swift"
 INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
+    REPOSITORY_ROOT / "MyWallpaperX/Shared/VideoStillFrame.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/ThumbnailRequest.swift", PROVIDER_SOURCE, PIPELINE_SOURCE, MANAGER_SOURCE,
     DECODER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/DecodedThumbnailMemoryCache.swift", THUMBNAIL_CACHE_SOURCE,
@@ -57,6 +58,7 @@ INSPECTOR_SOURCES = [VIDEO_WALLPAPER_SOURCE,
     REPOSITORY_ROOT / "MyWallpaperX/Shared/UI/FinderRevealCoordinator.swift",
     REPOSITORY_ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
     INSPECTOR_HARNESS_SOURCE, REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorHostBackfillChecks.swift",
+    REPOSITORY_ROOT / "script/tests/fixtures/VideoInspectorSourceRevisionChecks.swift",
     HOST_VIEW_SOURCE, TOOLBAR_SOURCE,
     *[REPOSITORY_ROOT / "MyWallpaperX" / name for name in (
         "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostBridge.swift",
@@ -82,7 +84,8 @@ def prepare_inspector_sources(workdir: pathlib.Path, *, observe: bool = True) ->
             content = "import AppKit\nimport Foundation\n" + declaration(content, "final class AppKitThumbnailProvider")
         elif source == PIPELINE_SOURCE:
             content = "import AppKit\nimport CryptoKit\nimport ImageIO\n" + declaration(content, "nonisolated struct VideoThumbnailAsset") + "\nextension WallpaperManager {\n" + "\n".join(
-                declaration(content, signature) for signature in ("    func cacheKey(forNormalizedPath", "    func thumbnailOutputURL(", "    func thumbnailPixelSize(")) + "\n}\n"
+                declaration(content, signature) for signature in ("    func cacheKey(forNormalizedPath", "    func thumbnailCacheSlot(", "    func thumbnailOutputURL(forKey key: String) ->",
+                    "    func thumbnailOutputURL(forKey key: String, revision:", "    func isGeneratedThumbnailPath(", "    func thumbnailPixelSize(")) + "\n}\n"
         elif source == MANAGER_SOURCE:
             content = "import Foundation\nextension WallpaperManager {\n" + "\n".join(
                 declaration(content, signature) for signature in ("    func pathExists(", "    func normalizedSourcePathExists(")) + "\n}\n"

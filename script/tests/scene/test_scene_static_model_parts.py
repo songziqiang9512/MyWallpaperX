@@ -496,7 +496,7 @@ func prepareModelSources(_ descriptor:SceneRenderDescriptor, view:SceneResourceV
  return sources
 }
 '''
-    return frame.pool_fixture.HARNESS.split('@main',1)[0]+s+frame.UNUSED_ORDERED_SUPPORT+RESOURCE_TRANSPORT+bones+targets+source_type+prepared
+    return frame.pool_fixture.SUPPORT+s+frame.UNUSED_ORDERED_SUPPORT+RESOURCE_TRANSPORT+bones+targets+source_type+prepared
 
 
 NATIVE_SOURCES=list(dict.fromkeys([*frame.SOURCES,*reader.SWIFT_SOURCES,*puppet.SWIFT_SOURCES,RESOURCE_SOURCE,

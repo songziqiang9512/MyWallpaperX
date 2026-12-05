@@ -17,14 +17,20 @@ def tex(payload: bytes, decoded_size: int) -> bytes:
     return header + table + struct.pack("<5I", 1, 1, 1, decoded_size, len(payload)) + payload
 
 
-def format_zero_chain(prefix: bytes, *, decoded_length: int, tail_width: int, tail_bytes: int) -> bytes:
-    header = b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 0, 0, 2, 2, 2, 2, 0)
+def format_zero_chain(
+    prefix: bytes, *, decoded_length: int, tail_width: int, tail_bytes: int, padded: bool = False
+) -> bytes:
+    physical, mapped, tail_height = (4, 3, 2) if padded else (2, 2, 1)
+    header = b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 0, 0, physical, physical, mapped, mapped, 0)
     table = b"TEXB0002\0" + struct.pack("<2I", 1, 2)
     rgba = prefix.ljust(decoded_length, b"\x00")
-    literal = b"\xf0\x01" if decoded_length == 16 else bytes([decoded_length << 4])
+    literal = bytes([min(decoded_length, 15) << 4])
+    if decoded_length >= 15:
+        literal += bytes([decoded_length - 15])
     lz4 = literal + rgba
-    first = struct.pack("<5I", 2, 2, 1, 16, len(lz4)) + lz4
-    tail = struct.pack("<5I", tail_width, 1, 0, 0, tail_bytes) + b"\x12\x34\x56\xff"[:tail_bytes]
+    first = struct.pack("<5I", physical, physical, 1, physical * physical * 4, len(lz4)) + lz4
+    tail = struct.pack("<5I", tail_width, tail_height, 0, 0, tail_bytes)
+    tail += (b"\x12\x34\x56\xff" * (tail_width * tail_height))[:tail_bytes]
     return header + table + first + tail
 
 
@@ -43,9 +49,16 @@ import Foundation
             let reader = SceneTexContainerReader()
             do {
                 if url.pathExtension == "chain" {
-                    let limit = url.lastPathComponent.hasPrefix("fits") ? 2 : 1
+                    let name = url.lastPathComponent
+                    typealias RawRGBA = SceneTexContainerReader.ColorMipPreparation.RawRGBA
+                    let raw: RawRGBA
+                    if name.hasPrefix("auto-x") { raw = .projection(minimumExtent: SIMD2(2, 1)) }
+                    else if name.hasPrefix("auto-y") { raw = .projection(minimumExtent: SIMD2(1, 2)) }
+                    else if name.hasPrefix("auto-known") { raw = .projection(minimumExtent: SIMD2(1, 1)) }
+                    else if name.hasPrefix("auto-") { raw = .projection(minimumExtent: nil) }
+                    else { raw = .maximumLongEdge(name.hasPrefix("fits") ? 2 : 1) }
                     switch try reader.readPrepared(data: data,
-                        colorMipPreparation: .init(nativeBC: false, rgbaLongEdge: limit)) {
+                        colorMipPreparation: .init(nativeBC: false, rawRGBA: raw)) {
                     case let .indexedColor(index):
                         let tail = try index.decodedMip(at: 1).map { String(format: "%02x", $0) }.joined()
                         let full: String
@@ -111,6 +124,11 @@ import Foundation
                 ("mp4", b"\0\0\0\x10ftypisom", 16, 1, 4, "mp4"),
                 ("webm", b"\x1a\x45\xdf\xa3", 16, 1, 4, "webm"),
                 ("short", b"\x10\x20\x30\xff", 8, 1, 4, "decompression-failed"),
+                ("auto-cold", b"\x10\x20\x30\xff", 16, 1, 4, "2x2:123456ff:full"),
+                ("auto-known-damaged-base", b"\x10\x20\x30\x00", 12, 1, 4, "2x2:123456ff:decompression-failed"),
+                ("auto-x-needed", b"\x10\x20\x30\x00", 12, 1, 4, "decompression-failed"),
+                ("auto-y-needed", b"\x10\x20\x30\x00", 12, 1, 4, "decompression-failed"),
+                ("auto-png", b"\x89PNG\r\n\x1a\n", 16, 1, 4, "image"),
             ]
             chain_paths = []
             for name, prefix, decoded_length, tail_width, tail_bytes, _ in chain_cases:
@@ -118,7 +136,19 @@ import Foundation
                 path.write_bytes(format_zero_chain(prefix, decoded_length=decoded_length,
                                                    tail_width=tail_width, tail_bytes=tail_bytes))
                 chain_paths.append(str(path))
+            padded_cases = [
+                ("auto-known-padded", "3x3:" + "123456ff" * 4 + ":decompression-failed"),
+                ("auto-x-padded", "decompression-failed"),
+                ("auto-y-padded", "decompression-failed"),
+                ("fits-padded", "decompression-failed"),
+            ]
+            for name, _ in padded_cases:
+                path = root / f"{name}.chain"
+                path.write_bytes(format_zero_chain(b"\x10\x20\x30\x00", decoded_length=12,
+                                                   tail_width=2, tail_bytes=16, padded=True))
+                chain_paths.append(str(path))
             result = subprocess.run([str(binary), *paths, str(trailing), *chain_paths], check=True,
                                     capture_output=True, text=True)
             self.assertEqual(json.loads(result.stdout), [case[2] for case in cases]
-                             + ["decompression-failed"] + [case[-1] for case in chain_cases])
+                             + ["decompression-failed"] + [case[-1] for case in chain_cases]
+                             + [case[-1] for case in padded_cases])

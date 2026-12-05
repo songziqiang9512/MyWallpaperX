@@ -45,7 +45,7 @@ extension WallpaperDaemon {
         checkVideoActivationVisibility(token: token)
     }
 
-    private func checkVideoActivationVisibility(token: Int) {
+    func checkVideoActivationVisibility(token: Int) {
         guard let preparation = videoPreparation, preparation.token == token,
               switchToken == token, preparation.isCommitted, !preparation.visibilityConfirmed else { return }
         activationVisibilityWorkItem?.cancel(); activationVisibilityWorkItem = nil
@@ -63,10 +63,10 @@ extension WallpaperDaemon {
             failVideoActivation(reason: "video_activation_deferred_inactive_space", deferred: true)
             return
         }
-        // Window registration does not prove that the incoming layer has
-        // completed the existing crossfade or still owns its decoded frame.
-        if decision == .confirmed, preparation.transitionComplete,
-           activeLayer.isReadyForDisplay, activeLayer.opacity >= 0.99,
+        // The initial observation can reject an inactive Space. The existing
+        // transition completion wakes confirmation and any remaining retries.
+        guard preparation.transitionComplete else { return }
+        if decision == .confirmed, activeLayer.isReadyForDisplay, activeLayer.opacity >= 0.99,
            (activeLayer.presentation()?.opacity ?? activeLayer.opacity) >= 0.99 {
             videoPreparation?.visibilityConfirmed = true
             stopActivationVisibilityCheck()
@@ -132,7 +132,7 @@ extension WallpaperDaemon {
             outputActivityAllowed = active
             for player in players { player.volume = 0; player.pause() }
             if active {
-                activePlayer.volume = currentVolume
+                applyVideoOutputVolume(to: activeSlot)
                 if !paused { activePlayer.rate = playbackRate }
             }
             window.ignoresMouseEvents = true

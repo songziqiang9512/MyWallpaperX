@@ -478,7 +478,7 @@ main/named consumer 分别按实际 extent/MVP、target bounds 和采样密度�
 
 - 只有实际启用 lighting/reflection 的材质参与对应 producer；plain image 不因场景有灯而自动受光。
 - base material 光照在 layer effects 之前完成，graph 捕获该真实 source。albedo/emissive 与 normal/PBR data 分用途读取；normal、radius、锥角与世界距离使用 canonical 坐标，不随 card 非均匀 scale 错变。
-- 2D image 与变形后 mesh 的 receiver mapping 不同；不能从 source atlas unit quad 推出 Puppet/模型的世界位置。未支持 receiver 局部保 unlit，并保原 alpha/geometry。
+- 2D 图像与变形网格各用实际接收位置。合格 SDR 正交 `genericimage4` Puppet 在带作者效果的图集内用变形 XYZ 和 UV 切线走同一 LightingV1 直接项。RGB 覆盖只写网格落入图集的区域，保基础 alpha、直色透明像素和原合成层序。点光投影及受影仍由现有模型能力独立决定。其他网格接收域沿原回退。 [图集设计](../../development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting)
 - 模型 directional/spot/point 阴影沿现 typed light、真实 geometry、target 与 submission；可见光束、受光和投影是三种消费者，不能互作证明。
 - 现代点光 `lpoint` 的径向项由作者 `exponent` 决定。Format 保留有限非负的显式值，共享 light snapshot 将缺省解析为 2，StaticModel 和 LightingV1 图像消费同一世界距离衰减。平方保乘法；0 无径向衰减，正指数才在半径边界及外截止。各自现有 GPU 参数末尾追加一个四灯指数向量，保持颜色和强度分立以保浮点动态范围。退出两条现代点光的固定平方，保 legacy `point` 平面距离与阴影投影；与spot的共同规则及有限官方资格见[径向合同](#spot-radial-falloff)和[运行证据](model-runtime-evidence.md#spot-radial-falloff)。
 - 作者 shader 的直照由 `SceneAuthoredShaderLightingInputs` 单独供货：场景 `lightconfig` 的 `point`／`spot` 槽数投影为 `LIGHTS_POINT`／`LIGHTS_SPOT` host 数组，颜色×强度、半径、位置指数和锥角余弦沿槽写入；可见灯按类前移，未占槽为零，显隐不重编。方向光／管灯不进入该投影。stock 直绘材质以编辑器 albedo label 证明槽 0 直色；旧 effect 数组仍走 `g_LightsPosition`／`g_LightsColorPremultiplied`。 [设计](../development/wallpaper-quality-settings-plan.md#scene-source-reflection-direct-lights) · [实测](../development/wallpaper-quality-work-card.md#scene-source-direct-lighting-result)
@@ -530,15 +530,15 @@ main/named consumer 分别按实际 extent/MVP、target bounds 和采样密度�
 原SpotSnapshot只加一个default2 Float，两surface原ABI末各加四灯指数向量16B；原图像preflight/packer直传，只带消费者需要的值。图像packer退出首次整包finite扫描，唯一产品caller补scene VP/reflection后由原Capture.init作一次最终完整检查，也覆盖逆矩阵运算溢出；不为direct pack的NaN测试保留双扫或另加指数门。无新缓存/索引/纹理/PSO/光列表排序或重复非负检查。验收用真实parser/snapshot核缺省/0/.54/坏值及颜色/变换更新保值，模型与图像实际Metal核多归一距离、默认2逐像素不变、.54/0与等值入射控制、cone过渡/锥外/半径边界、shadow/alpha/depth和改名；不复制BRDF。复用真实球MDL/TEX、无脚本单spot固定相机/灯/半径/I/cone，仅指数.54/2，旧.54→新.54/2的终端贡献及新2旧图相等，原343与独立作者保完整播放。未参与渲染的单位、更多动态值和经验体积束不由此扩大资格。当前读回与真实资产资格见[运行证据](model-runtime-evidence.md#spot-radial-falloff)。
 
 <a id="point-light-volume"></a>
-### 透视世界的无阴影点光体积
+### 透视实体与无遮挡画布的点光体积
 
-作者 `lpoint` 开启 `castvolumetrics` 时，显式体积密度与体积指数独立于表面光的径向指数。沿同一 light snapshot 消费已解析的世界位置、颜色、强度、半径及当前显隐。显式未开启、零密度或零强度无体积贡献，普通受光继续走原消费者。首批接入逐帧清屏、具有根域实体模型的透视场景和无投影阴影的点光。累积画布的体积色须在历史原色之外发布。
+作者 `lpoint` 开启 `castvolumetrics` 时，显式体积密度与体积指数独立于表面光的径向指数。沿同一 light snapshot 消费已解析的世界位置、颜色、强度、半径及当前显隐。显式未开启、零密度或零强度无体积贡献，普通受光继续走原消费者。模型支路使用清屏透视根域和无作者投影的点光。清屏正交画布以同一投影确定平行射线。具有有效宽高、深度区间且无实体、显式透视场景层、相机深度或距离雾时，沿原积分从近面走至远面，无 D32。作者投影声明保给阴影链，独立粒子深度不充当世界深度。累积画布保原边界。
 
-普通透明轨道按有效终端策略不写相机深度；体积积分仍只由实际绘制的实体表面截止，不以alpha或普通颜色混合替代实体覆盖。活跃体积光的帧收集已编码的根域透视模型部件，条件为写深度、普通不透明混合与层 alpha 为 1。该类颜色 draw 的覆盖来自几何，体积深度直接复用同一 mesh、投影和剔除做 depth-only draw，无材质采样。该目标由现有有界 offscreen pool 及同一 command buffer 持有，并沿[原像素网格](../architecture/runtime-architecture.md#scene-volume-lighting-policy)读取。普通共享深度和投影阴影各自保持，终端显示映射的必需 scratch 先保容量。无活动光、无实体或可选目标失败均无此绘制。
+普通透明轨道按有效终端策略不写相机深度；体积积分仍只由实际绘制的实体表面截止，不以alpha或普通颜色混合替代实体覆盖。活跃体积光的帧收集已编码的根域透视模型部件，条件为写深度、普通不透明混合与层 alpha 为 1。该类颜色 draw 的覆盖来自几何，体积深度直接复用同一 mesh、投影和剔除做 depth-only draw，无材质采样。该目标由现有有界 offscreen pool 及同一 command buffer 持有，并沿[原像素网格](../architecture/runtime-architecture.md#scene-volume-lighting-policy)读取。普通共享深度和投影阴影各自保持，终端显示映射的必需 scratch 先保容量。透视无活动光、无实体或可选目标失败均无此绘制。
 
-根层完成后，主画布在 Bloom 和显示映射之前加上体积色。复用透视相机的解析视锥和这张同帧实体深度，得到每个像素从近裁面到首个实体深度面的视线段。视线与作者半径球相交后积分径向衰减，再用半径、密度、颜色与强度定标。深度清零像素使用解析远裁面，相机在球内取近裁面起点。求积在最接近光源的位置分开两个单调段，避免窄峰由单个样点过度放大。所有点光复用每像素的深度与视线并合在一次 draw，无额外颜色目标、背面深度、模糊或纹理缓存。
+根层完成后，主画布在 Bloom 和显示映射之前加上体积色。复用透视相机的解析视锥和这张同帧实体深度，得到每个像素从近裁面到首个实体深度面的视线段。视线与作者半径球相交后积分径向衰减，再用半径、密度、颜色与强度定标。深度清零像素使用解析远裁面，相机在球内取近裁面起点。求积在最接近光源的位置分开两个单调段，避免窄峰由单个样点过度放大。每像素的视线供各点光共用。透视支路还共用同一深度。两种支路各一次 draw，无额外颜色目标、背面深度、模糊或纹理缓存。
 
-官方原包开关对照确立盘外体积色与直接受光的区别。stock 资料用于确定可读深度、有限半径和径向积分的合同；求积、资源及合成落点由本引擎实现。验收包含实体遮挡与透轨、半径边缘、相机内外、开关与非体积点光、动态显隐、作者原包与独立体积点光。投影阴影、组域、无可用世界深度、雾与体积混用及官方精确质量/色值分别取证。
+官方原包开关对照确立盘外体积色与直接受光的区别。stock 资料用于确定可读深度、有限半径和径向积分的合同；求积、资源及合成落点由本引擎实现。验收覆盖实体遮挡、透轨、正交裁切、非体积点光与独立原作。实际投影遮挡、组域、雾及官方精确色值继续分域取证。 [画布实绘](../../development/wallpaper-quality-work-card.md#scene-volume-orthographic-result)
 
 <a id="limits"></a>
 ## 当前缺口与最近门

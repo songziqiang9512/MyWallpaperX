@@ -597,6 +597,30 @@ class SceneTimelineTargetCompilerTests(unittest.TestCase):
                 result = self.compile_fixture(fixture, "layer-color-" + name)
                 assert_layer_color_result(self, result, expected)
 
+    def test_layer_intensity_reaches_lighting_and_yields_to_published_script_values(self) -> None:
+        def pulse(end):
+            return {"value": 8, "animation": animation(
+                [[keyframe(0, 0), keyframe(30, end)]], mode="single", length=30)}
+        relative = pulse(6)
+        relative["animation"]["relative"] = True
+        scene = {**SCENE_FIXTURE, "objects": [
+            {"id": 91, "name": "renamed point", "light": "lpoint", "intensity": pulse(6), "radius": 50},
+            {"id": 92, "name": "dim spot", "light": "lspot", "intensity": pulse(-1), "radius": 50},
+            {"id": 93, "image": "models/user/x.json", "intensity": pulse(6)},
+            {"id": 94, "light": "lpoint", "intensity": relative, "radius": 50},
+            {"id": 95, "light": "lpoint", "radius": 50, "intensity": {
+                "value": 8, "animation": animation(
+                    [[keyframe(0, 5), keyframe(30, 0), keyframe(60, 6)]])}},
+        ]}
+        result = self.compile_fixture(scene, "light-intensity")
+        self.assertEqual(result["lightRuntime"], {
+            "layer:91:intensity": [0, 6, 11, 7],
+            "layer:92:intensity": [0, 0, 11, 7],
+            "layer:95:intensity": [5, 0, 11, 7],
+        })
+        self.assertIn("layer 93 intensity: unsupportedHost", result["diagnostics"])
+        self.assertIn("layer 94 intensity: relativeUnsupported", result["diagnostics"])
+
     def test_vector_host_compiles_to_vector3_with_authored_base(self) -> None:
         binding = self.binding("layer:20:angles")
         self.assertEqual(binding["valueType"], "vector3")

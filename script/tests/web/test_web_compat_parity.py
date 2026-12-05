@@ -159,6 +159,9 @@ class WebCompatibilityParityTests(unittest.TestCase):
     def test_empty_source_is_retained_for_late_author_assignment(self) -> None:
         self.scenario("empty-source")
 
+    def test_text_refreshes_input_without_rescanning_song_demand(self) -> None:
+        self.scenario("text-media-demand")
+
     def test_f01_shadow_root_attach_and_media_takeover(self) -> None:
         self.scenario("f01")
 

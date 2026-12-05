@@ -17,17 +17,17 @@ import AppKit
     private var imageGeneration: UInt64 = 0
 
     private enum CoverSource: Equatable {
-        case video(VideoWallpaper)
+        case video(VideoWallpaper, ticketID: UUID?)
         case images([URL], revision: String?)
 
-        init(_ content: StatusBarPanelPresentation.Content) {
+        init(_ content: StatusBarPanelPresentation.Content, playbackTicketID: UUID?) {
             var urls: [URL]
             var revision: String? = nil
             switch content {
             case .none, .remembered(_, nil):
                 urls = []
             case let .video(item):
-                self = .video(item)
+                self = .video(item, ticketID: playbackTicketID)
                 return
             case let .remembered(_, item?):
                 let thumbnail = item.metadata.thumbnailPath.map { URL(fileURLWithPath: $0) }
@@ -48,8 +48,8 @@ import AppKit
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             switch (lhs, rhs) {
-            case let (.video(lhs), .video(rhs)):
-                return lhs.path == rhs.path && lhs.thumbnailPath == rhs.thumbnailPath
+            case let (.video(lhs, leftTicket), .video(rhs, rightTicket)):
+                return leftTicket == rightTicket && lhs.path == rhs.path && lhs.thumbnailPath == rhs.thumbnailPath
             case let (.images(lhs, lhsRevision), .images(rhs, rhsRevision)):
                 return lhs == rhs && lhsRevision == rhsRevision
             default:
@@ -71,8 +71,8 @@ import AppKit
         localImageCancellation?.cancel()
     }
 
-    func update(_ content: StatusBarPanelPresentation.Content, refreshToken: Int) {
-        let source = CoverSource(content)
+    func update(_ content: StatusBarPanelPresentation.Content, refreshToken: Int, playbackTicketID: UUID? = nil) {
+        let source = CoverSource(content, playbackTicketID: playbackTicketID)
         let needsPreview = displayedCoverSource != source || self.refreshToken != refreshToken
         // Retain the latest video snapshot for thumbnail-ready demand, while
         // title/favorite/usage changes keep the current image and request.
@@ -87,7 +87,7 @@ import AppKit
         workshopPreview.reset()
         self.refreshToken = refreshToken
         switch source {
-        case let .video(item):
+        case let .video(item, _):
             loadVideoCover(item, generation: expected)
         case let .images(urls, _):
             loadImageCover(urls, generation: expected)
@@ -107,7 +107,7 @@ import AppKit
     }
 
     func thumbnailBecameReady(at normalizedPath: String) {
-        guard videoCancellation == nil, case let .video(item) = displayedCoverSource,
+        guard videoCancellation == nil, case let .video(item, _) = displayedCoverSource,
               manager.normalizedPath(item.path) == normalizedPath else { return }
         // Only the derived asset changed; the wallpaper model may be identical.
         // Invalidate this consumer, not the shared cache or another card.

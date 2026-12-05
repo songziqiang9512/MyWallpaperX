@@ -194,18 +194,46 @@ import Foundation
             return decode(invalid) == .failure(.invalidPayload("setSceneRenderQuality"))
         }
         var preparedPayload: [String: Any] = ["event": "candidatePrepared", "requestID": UUID().uuidString]
-        SceneDaemonProtocol.writeRenderQuality(antiAliasQuality, to: &preparedPayload)
-        let preparedQualityRoundTrips = SceneDaemonProtocol.preparedRenderQuality(preparedPayload) == antiAliasQuality
+        var preparedReflection = antiAliasQuality
+        preparedReflection.reflections = .enabled
+        let capable = SceneRenderPreparation(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
+        SceneDaemonProtocol.writeRenderPreparation(capable, to: &preparedPayload)
+        let warm = SceneRenderPreparation(quality: .init(postProcessing: .enabled, antiAliasing: .msaa4),
+            inPlaceReflectionSupport: .none, inPlacePostProcessingSupport: .standardBloom)
+        var warmPayload = preparedPayload
+        SceneDaemonProtocol.writeRenderPreparation(warm, to: &warmPayload)
+        let ordinaryOff = SceneRenderQuality(postProcessing: .disabled, antiAliasing: .msaa4)
+        let encodedPreparation = try JSONSerialization.data(withJSONObject: ["reflection": preparedPayload, "bloom": warmPayload])
+        let wirePreparation = try JSONSerialization.jsonObject(with: encodedPreparation) as! [String: [String: Any]]
+        let preparedQualityRoundTrips = SceneDaemonProtocol.renderPreparation(wirePreparation["reflection"]!) == capable
+            && capable.quality == preparedReflection.preparationQuality && capable.satisfies(antiAliasQuality)
+            && SceneDaemonProtocol.renderPreparation(wirePreparation["bloom"]!) == warm && warm.satisfies(ordinaryOff)
+        var differentColdQuality = antiAliasQuality
+        differentColdQuality.textures = .full
+        let coldDifferencesStillRequirePreparation = !capable.satisfies(differentColdQuality)
+            && !warm.satisfies(.init(postProcessing: .disabled, antiAliasing: .msaa2))
+        let deniedCapabilities: [Any?] = [nil, false, NSNumber(value: 1), "true", NSNull()]
+        let unqualifiedPreparationRemainsCold = deniedCapabilities.allSatisfy { value in
+            var unsupported = preparedPayload
+            unsupported["inPlaceReflectionSupport"] = value
+            var unsupportedBloom = warmPayload
+            unsupportedBloom["inPlacePostProcessingSupport"] = value
+            guard let decoded = SceneDaemonProtocol.renderPreparation(unsupported),
+                  let bloom = SceneDaemonProtocol.renderPreparation(unsupportedBloom) else { return false }
+            return decoded.inPlaceReflectionSupport == .none && decoded.satisfies(preparedReflection)
+                && !decoded.satisfies(antiAliasQuality)
+                && bloom.inPlacePostProcessingSupport == .none && bloom.satisfies(warm.quality) && !bloom.satisfies(ordinaryOff)
+        }
         let allPreparedQualityFieldsRequired = allQualityKeys.allSatisfy { key in
             var incomplete = preparedPayload
             incomplete.removeValue(forKey: key)
-            return SceneDaemonProtocol.preparedRenderQuality(incomplete) == nil
+            return SceneDaemonProtocol.renderPreparation(incomplete) == nil
         }
         let malformedPreparedQualityRejected = allQualityKeys.allSatisfy { key in
             invalidQualityValues.allSatisfy { value in
                 var invalid = preparedPayload
                 invalid[key] = value
-                return SceneDaemonProtocol.preparedRenderQuality(invalid) == nil
+                return SceneDaemonProtocol.renderPreparation(invalid) == nil
             }
         }
         let presentation = ScenePlaybackPresentation(alignment: .free, position: 0, zoom: 150, listensToAudio: false,
@@ -577,6 +605,16 @@ import Foundation
             SceneDaemonProtocol.rasterDisplayStatuses([["displayID": 7, "samples": 4, "shadow": shadow]])
                 == [.init(displayID: 7, samples: 4)]
         }
+        let localRasterStatus = SceneRasterDisplayStatus(displayID: 11, samples: 1, localSamples: 4, requestedSamples: 4)
+        let mixedRasterStatus = SceneRasterDisplayStatus(displayID: 12, samples: 4, localSamples: 2)
+        let localRasterRoundTrip = SceneDaemonProtocol.rasterDisplayStatuses(
+            [localRasterStatus.wireObject, mixedRasterStatus.wireObject]) == [localRasterStatus, mixedRasterStatus]
+        let invalidLocalRasterKeepsRoot = SceneDaemonProtocol.rasterDisplayStatuses([
+            ["displayID": 11, "samples": 1, "localSamples": true],
+            ["displayID": 12, "samples": 4, "localSamples": 8],
+            ["displayID": 13, "localSamples": 2]
+        ]) == [.init(displayID: 11, samples: 1), .init(displayID: 12, samples: 4),
+               .init(displayID: 13, samples: nil)]
         let volumeOutcomes: [SceneVolumeUse?] = [
             nil, .disabled, .rendered(.init()), .rendered(.init(spot: true)),
             .rendered(.init(point: .analytic)), .rendered(.init(point: .fourPoint)),
@@ -774,6 +812,8 @@ import Foundation
             "malformedQualityRejected": malformedQualityRejected,
             "incompleteQualityUpdateRejected": incompleteQualityUpdateRejected,
             "preparedQualityRoundTrips": preparedQualityRoundTrips,
+            "coldDifferencesStillRequirePreparation": coldDifferencesStillRequirePreparation,
+            "unqualifiedPreparationRemainsCold": unqualifiedPreparationRemainsCold,
             "allPreparedQualityFieldsRequired": allPreparedQualityFieldsRequired,
             "malformedPreparedQualityRejected": malformedPreparedQualityRejected,
             "storageResetPreservesRecordAndOperation": storageResetPreservesRecordAndOperation,
@@ -816,6 +856,8 @@ import Foundation
             "rasterSamplesValid": rasterSamplesValid,
             "malformedShadowPreservesRaster": malformedShadowPreservesRaster,
             "volumeRoundTrips": volumeRoundTrips,
+            "localRasterRoundTrip": localRasterRoundTrip,
+            "invalidLocalRasterKeepsRoot": invalidLocalRasterKeepsRoot,
             "reflectionRoundTrips": reflectionRoundTrips,
             "malformedReflectionKeepsRaster": malformedReflectionKeepsRaster,
             "texturesRoundTrip": texturesRoundTrip,

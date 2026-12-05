@@ -1,4 +1,4 @@
-"""Bounded Range delivery through the production scheme and TCP connection owners.
+"""Bounded Range and complete TCP resource delivery through the production owners.
 
 The sparse HTTP fixture is synthetic; no App, Web page or user media is launched.
 """
@@ -173,6 +173,8 @@ final class TCP {
         let peer = external.appendingPathComponent("private-peer.bin")
         let body = Data((0..<(3 * 1024 * 1024 + 131)).map { UInt8(truncatingIfNeeded: $0 * 37 + 11) })
         try body.write(to: file); try Data("private".utf8).write(to: peer)
+        let middleBody = body + body
+        try middleBody.write(to: root.appendingPathComponent("ordinary-full.shtml"))
         func absolute(_ file: URL) -> URL {
             var url = URLComponents()
             url.scheme = "mwx-local"; url.host = "wallpaper"; url.path = "/__absolute__" + file.path
@@ -205,6 +207,78 @@ final class TCP {
         check(resourceIOTrace.count("prepare") == 0 && resourceIOTrace.count("open") == 0
             && cancelled.response == nil && !cancelled.done && cancelled.bytes.isEmpty,
             "stopped queued task has zero preparation/read/callback work")
+
+        let script = external.appendingPathComponent("small script.js")
+        let limit = WebWallpaperLocalSchemeHandler.inlineBodyLimit
+        let scriptBytes = Data(body.prefix(limit))
+        try scriptBytes.write(to: script)
+        let scriptURL = absolute(script)
+        let scriptGrant = WebWallpaperResourceGrant(kind: .file, url: script)
+        handler.updateResourceGrants([grant, scriptGrant])
+        resourceIOTrace.reset()
+        let buffered = SchemeTask(scriptURL)
+        var headerCount = 0
+        buffered.onResponse = {
+            headerCount += 1
+            check(resourceIOTrace.count("schemeRead") == 1 && resourceIOTrace.count("preparedClose") == 1,
+                "small full GET reads and closes its original FD before headers")
+            handler.updateResourceGrants([scriptGrant])
+        }
+        _ = deliver(buffered)
+        check(headerCount == 1 && buffered.response?.statusCode == 200
+            && buffered.response?.value(forHTTPHeaderField: "Content-Length") == "\(limit)"
+            && buffered.chunks == [limit] && buffered.bytes == scriptBytes
+            && resourceIOTrace.count("schemeRead") == 1 && resourceIOTrace.count("revalidate") == 1,
+            "an unrelated grant change preserves the single response and exact buffered body")
+        let revokedSmall = SchemeTask(scriptURL)
+        revokedSmall.onResponse = { handler.updateResourceGrants([]) }
+        _ = deliver(revokedSmall)
+        check(revokedSmall.failures == 1 && revokedSmall.finishes == 0 && revokedSmall.bytes.isEmpty,
+            "revocation in the header callback blocks buffered bytes")
+        handler.updateResourceGrants([grant, scriptGrant])
+        for stopAtHeader in [true, false] {
+            let stoppedSmall = SchemeTask(scriptURL)
+            if stopAtHeader { stoppedSmall.onResponse = { handler.webView(view, stop: stoppedSmall) } }
+            else { stoppedSmall.onChunk = { handler.webView(view, stop: stoppedSmall) } }
+            handler.webView(view, start: stoppedSmall)
+            spin { stoppedSmall.response != nil && handler.cancellation(for: stoppedSmall) == nil }
+            check(!stoppedSmall.done && stoppedSmall.bytes == (stopAtHeader ? Data() : scriptBytes),
+                "stop at header or body suppresses later buffered callbacks")
+        }
+        for (method, range) in [("GET", nil), ("GET", "bytes=1-13"), ("POST", nil)] as [(String, String?)] {
+            let bytes = method == "GET" && range == nil ? Data(body.prefix(limit + 1)) : scriptBytes
+            try bytes.write(to: script)
+            resourceIOTrace.reset()
+            let streamed = SchemeTask(scriptURL, method: method, range: range)
+            streamed.onResponse = {
+                check(resourceIOTrace.count("schemeRead") == 0, "larger GET, Range and POST read after headers")
+            }
+            _ = deliver(streamed)
+            check(streamed.bytes == (range == nil ? bytes : Data(bytes[1...13])),
+                "larger GET, Range and POST preserve their bytes")
+        }
+        try Data().write(to: script)
+        resourceIOTrace.reset()
+        let empty = deliver(SchemeTask(scriptURL))
+        check(empty.finishes == 1 && empty.bytes.isEmpty && resourceIOTrace.count("schemeRead") == 0,
+            "a file opened empty is successful without a read")
+        for size in [0, 137, limit + 138] {
+            try scriptBytes.write(to: script)
+            resourceIOTrace.reset()
+            resourceIOTrace.arm("after", at: script) {
+                let writer = try! FileHandle(forWritingTo: script)
+                try! writer.truncate(atOffset: UInt64(size))
+                try! writer.close()
+            }
+            let changedFile = deliver(SchemeTask(scriptURL))
+            check(changedFile.bytes == scriptBytes.prefix(size)
+                && (size < limit ? changedFile.failures == 1 : changedFile.finishes == 1)
+                && resourceIOTrace.count("schemeRead") == (size == 137 ? 2 : 1)
+                && resourceIOTrace.count("open") == 1,
+                "a short prefetch continues on the same FD until EOF; growth never exceeds the measured length")
+        }
+        handler.updateResourceGrants([grant])
+
         resourceIOTrace.reset()
         let ranged = deliver(SchemeTask(url, range: "bytes=137-"))
         check(ranged.response?.statusCode == 206 && ranged.bytes == body.dropFirst(137), "scheme exact seek/body")
@@ -556,6 +630,25 @@ final class TCP {
             client.send("GET \(selectedPath) HTTP/1.1\r\nHost: localhost\r\nRange: bytes=11-18\r\n\r\n"
                 + "GET \(selectedPath) HTTP/1.1\r\nHost: localhost\r\nRange: bytes=21-27\r\nConnection: close\r\n\r\n")
             check(client.response().body == body[11...18] && client.response().body == body[21...27], "pipelined Range bytes preserve response boundaries")
+            let middle = TCP(endpointURL)
+            resourceIOTrace.reset()
+            middle.send("GET \(prefix)ordinary-full.shtml HTTP/1.1\r\nHost: localhost\r\n\r\n"
+                + "GET \(selectedPath) HTTP/1.1\r\nHost: localhost\r\nRange: bytes=21-27\r\nConnection: close\r\n\r\n")
+            let whole = middle.response()
+            check(whole.status == 200 && whole.complete && whole.body == middleBody
+                && whole.headers["content-length"] == String(middleBody.count) && whole.headers["connection"] != "close",
+                "mid-size whole file streams as an ordinary 200 with keep-alive")
+            check(middle.response().body == body[21...27], "pipelined Range begins at the end of the streamed 200")
+            check(resourceIOTrace.count("streamRead") >= 7 && resourceIOTrace.count("open") == 2,
+                "complete 200 uses multiple reads on its original descriptor, then serves the next request")
+            let cookie = whole.headers["set-cookie"]?.components(separatedBy: ";").first
+            check(whole.headers["content-type"]?.hasPrefix("text/html") == true && cookie != nil,
+                "streamed HTML alias retains its session cookie")
+            let cookieClient = TCP(endpointURL)
+            cookieClient.request("/ordinary-full.shtml", range: "bytes=0-31", extra: "Cookie: \(cookie!)\r\n")
+            let cookieResponse = cookieClient.response()
+            check(cookieResponse.status == 206 && cookieResponse.body == middleBody.prefix(32)
+                && cookieResponse.headers["set-cookie"] == nil, "cookie admits unprefixed resource and Range issues no cookie")
             let unauthorized = TCP(endpointURL)
             unauthorized.request("/unprefixed.bin", range: "bytes=0-2", connection: "close")
             check(unauthorized.response().status == 403, "TCP token auth still required")
@@ -660,20 +753,36 @@ final class TCP {
         let largeLength = 65 * 1024 * 1024 + 123
         let largeGrant = WebWallpaperResourceGrant(kind: .file, url: large)
         let largePath = prefix + "__absolute__/" + absolute(large).absoluteString.components(separatedBy: "/__absolute__/")[1]
-        func restoreLarge() {
+        func restoreLarge(length: Int = largeLength) {
             let handle = try! FileHandle(forWritingTo: large)
-            try! handle.truncate(atOffset: UInt64(largeLength)); try! handle.close()
+            try! handle.truncate(atOffset: UInt64(length)); try! handle.close()
             handler.updateResourceGrants([grant, largeGrant])
         }
         restoreLarge()
         network {
             let client = TCP(endpointURL)
-            client.request(largePath, range: "bytes=137-", connection: "close")
-            let response = client.response(collect: false, firstBody: {
-                let writer = try! FileHandle(forWritingTo: large)
-                try! writer.truncate(atOffset: 0); try! writer.close()
-            })
-            check(response.status == 206 && !response.complete && response.count < largeLength - 137, "TCP Range must observe mid-stream truncation")
+            client.request(largePath)
+            let response = client.response(collect: false)
+            var byte: UInt8 = 0
+            let closeResult = Darwin.recv(client.fd, &byte, 1, 0)
+            check(response.status == 200 && response.complete && response.count == largeLength
+                && response.headers["connection"] == "close" && client.pending.isEmpty && closeResult == 0,
+                "complete GET over 64 MiB retains explicit close after the declared bytes")
+        }
+        for (range, status, fileLength) in [(nil as String?, 200, 21 * 1024 * 1024), ("bytes=137-", 206, largeLength)] {
+            restoreLarge(length: fileLength)
+            network {
+                let client = TCP(endpointURL)
+                client.request(largePath, range: range, connection: "close")
+                let response = client.response(collect: false, firstBody: {
+                    let writer = try! FileHandle(forWritingTo: large)
+                    try! writer.truncate(atOffset: 0); try! writer.close()
+                })
+                let expectedLength = range == nil ? fileLength : fileLength - 137
+                check(response.status == status && response.headers["content-length"] == String(expectedLength)
+                    && !response.complete && response.count < expectedLength,
+                    "streamed TCP body must observe mid-stream truncation")
+            }
         }
         restoreLarge()
         network {
@@ -722,6 +831,10 @@ class WebRangeStreamingTests(unittest.TestCase):
             SUPPORT / "WebWallpaperLoopbackServer+Connection.swift",
         ]
         edits = {
+            "WebWallpaperLoopbackServer+Connection.swift": [
+                ("        let chunk = try? fileHandle.read(upToCount:",
+                 '        resourceIOTrace.record("streamRead")\n        let chunk = try? fileHandle.read(upToCount:'),
+            ],
             "WebWallpaperLocalSchemeHandler.swift": [
                 ("    func revalidatedResource(_ resource: ResolvedResource) -> ResolvedResource? {",
                  '    func revalidatedResource(_ resource: ResolvedResource) -> ResolvedResource? {\n        resourceIOTrace.record("revalidate")\n        resourceIOTrace.hook("revalidate", at: resource.fileURL)')],
@@ -731,6 +844,10 @@ class WebRangeStreamingTests(unittest.TestCase):
                 ("    static func httpDateString(from date: Date) -> String {",
                  '    static func httpDateString(from date: Date) -> String {\n        resourceIOTrace.record("httpDate")')],
             "WebWallpaperLocalSchemeHandler+IO.swift": [
+                ("            guard let bytes = try? handle.read(upToCount: count),",
+                 '            resourceIOTrace.record("schemeRead")\n            guard let bytes = try? handle.read(upToCount: count),'),
+                ("            defer { if !transferredHandle { try? opened.handle.close() } }",
+                 '            defer { if !transferredHandle { try? opened.handle.close(); resourceIOTrace.record("preparedClose") } }'),
                 ("        let outcome = resolveResource(for: requestURL)",
                  '        resourceIOTrace.record("prepare")\n        let outcome = resolveResource(for: requestURL)'),
                 ("        var descriptor = Darwin.open(resource.fileURL.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)",

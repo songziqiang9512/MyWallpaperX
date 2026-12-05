@@ -1,9 +1,7 @@
 import Foundation
 import Metal
 struct SceneGraphMaterialFunctionInvocationRequest {}
-struct SceneGraphClearFunctionRegistry {
-    init() {}
-}
+struct SceneGraphClearFunctionRegistry {}
 struct SceneAuthoredEffectRenderPlan {
     struct EffectKey: Hashable {
         let layerID: Int
@@ -535,6 +533,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
     }
     typealias LayerCapability = ChainCapability
     let capabilitiesByLayerID: [Int: ChainCapability]
+    let mayKeepCapturedSceneColorHistory = false
     let resolvesClaims: Bool
     init(
         capability: ChainCapability? = nil,
@@ -630,6 +629,7 @@ final class SceneOffscreenTexturePool {
         -> (texture: MTLTexture, pin: SceneGraphRenderTargetResidencyPin)? { nil }
     func reserveSceneColor(width: Int, height: Int,
                            intent: SceneColorIntent = .persistence) -> SceneColorLease? { nil }
+    func retireReflectionSnapshots() {}
     typealias Factory = (
         ScenePersistentGraphTargetFramePlan
     ) -> ScenePreparedPersistentGraphTargets?
@@ -706,8 +706,6 @@ final class SceneOffscreenTexturePool {
 struct SceneBaseMaterialLitCapturePayload {}
 struct SceneLayerFragmentUniforms {}
 struct SceneImageLayerPipeline { static func bindQuad(encoder: MTLRenderCommandEncoder) {} }
-struct SceneImageLayerMasks {}
-struct SceneAuthoredEffectPipelineSet {}
 struct SceneAudioSpectrumSnapshot {}
 typealias SceneNamedGraphOutput = (frameEpoch: UInt64, texture: MTLTexture, content: SceneTextureContent)
 struct SceneDependencyEffectInput {
@@ -930,6 +928,7 @@ final class SceneResolvedMaterialGraphExecutor {
     init?(
         device: MTLDevice,
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
+        terminalSamples: Int = 1,
         capturesExecutionDiagnostics: Bool = true
     ) { self.capabilities = capabilities }
     func prepare(

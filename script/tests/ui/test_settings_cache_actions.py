@@ -73,7 +73,13 @@ class SettingsCacheActionsTests(unittest.TestCase):
             ("// ACTUAL_FRAME_RATE_READOUT", "    private func updateSceneFrameRateReadout("),
             ("// ACTUAL_FRAME_RATE_COMMIT", "    func commitSceneFrameRate("),
             ("// ACTUAL_FRAME_RATE_ACTION", "    @objc private func handleSceneFrameRateSlider("),
-            ("// ACTUAL_FRAME_RATE_SLIDER", "final class SceneFrameRateSlider:"),
+            ("// ACTUAL_WEB_QUALITY_SECTION", "    private func setupWebQualitySection("),
+            ("// ACTUAL_FRAME_RATE_INPUT", "    private func configureFrameRateInput("),
+            ("// ACTUAL_WEB_FPS_REFRESH", "    private func refreshWebFrameRateControls("),
+            ("// ACTUAL_WEB_MODE_CHANGE", "    @objc private func handleWebFrameRateMode("),
+            ("// ACTUAL_WEB_FPS_ACTION", "    @objc private func handleWebFrameRateSlider("),
+            ("// ACTUAL_WEB_FPS_COMMIT", "    func commitWebFrameRate("),
+            ("// ACTUAL_FRAME_RATE_SLIDER", "final class AnimationFrameRateSlider:"),
         ):
             actual = actual.replace(marker, declaration(layout_source, signature))
         for marker, signature in (

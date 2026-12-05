@@ -45,7 +45,7 @@ enum MyWallpaperXApplication {
             NSLog("MWX STARTUP: dedicated test bundle identity, standard-defaults token and isolated HOME/Library/cache/workshop/report required")
             return
         }
-        let coexistenceMain = Bundle.main.bundleIdentifier == DebugPlaybackCoexistenceRunner.bundleID
+        let coexistenceMain = DebugPlaybackCoexistenceRunner.reservedBundleID != nil
             && !WebDaemonRuntime.isRequested && !SceneDaemonRuntime.isRequested
         if coexistenceMain || DebugPlaybackCoexistenceRunner.isRequested {
             guard DebugPlaybackCoexistenceRunner.hasIsolatedEnvironment else {

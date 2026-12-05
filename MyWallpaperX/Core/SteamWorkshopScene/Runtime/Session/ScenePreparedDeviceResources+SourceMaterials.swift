@@ -7,6 +7,7 @@ struct ScenePreparedDeviceResources {
     let spriteTextureLoader: SceneMultiImageSpriteTextureLoader
     let baseImages: ScenePreparedBaseImageResources
     let staticModels: ScenePreparedStaticModelResources
+    let particleColorMipSelection: SceneOrdinaryImageMipSelection?
 
     var device: MTLDevice { pipelineRepository.device }
 }
@@ -19,6 +20,7 @@ extension ScenePreparedDeviceResources {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int,
         visibleExecutionRootLayerIDs: Set<Int> = [],
         capturesExecutionObservations: Bool
     ) -> SceneResolvedMaterialRuntimeBridge {
@@ -26,7 +28,7 @@ extension ScenePreparedDeviceResources {
             userPropertyDemands: catalog.userPropertyDemands,
             systemProviderDemands: catalog.systemProviderDemands,
             capabilities: capabilities, assets: assets, device: device,
-            visibleExecutionRootLayerIDs: visibleExecutionRootLayerIDs,
+            terminalSamples: terminalSamples, visibleExecutionRootLayerIDs: visibleExecutionRootLayerIDs,
             capturesExecutionObservations: capturesExecutionObservations)
         runtime.sourceMaterials = prepareSourceMaterialPrograms(catalog: catalog,
             assets: assets, device: device,
@@ -244,6 +246,15 @@ extension ScenePreparedBaseImageResources {
                 try failure.rethrowResourceReadFailure()
                 return nil
             }
+        }
+    }
+}
+
+extension ScenePreparedBaseImageResources {
+    func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
+        deferredLock.withLock {
+            guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }
+            return loaded.candidate
         }
     }
 }

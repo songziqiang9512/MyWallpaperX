@@ -224,6 +224,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         var vertexCoordinates: SceneShaderQuadCoordinates { directDrawGeometry?.coordinates ?? .unit }
         var vertexInputSize: CGSize? { directDrawGeometry?.vertexInputSize }
         var dependencyUnavailability: DependencyUnavailability? = nil
+        var puppetAtlasSurface: ScenePuppetAtlasSurface?
         var stageActivationDecisions: [Graph.EffectKey:
             SceneResolvedMaterialStageActivationPolicy.Decision] = [:]
 
@@ -336,6 +337,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int = 1,
         visibleExecutionRootLayerIDs: Set<Int> = [],
         capturesExecutionObservations: Bool = true,
         logSink: @escaping LogSink = {
@@ -354,6 +356,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         submissions = .init(
             device: device,
             capabilities: capabilities,
+            terminalSamples: terminalSamples,
             capturesExecutionObservations: capturesExecutionObservations,
             logSink: logSink
         )
@@ -432,8 +435,8 @@ final class SceneResolvedMaterialRuntimeBridge {
             frameIndex: frameIndex, commandBuffer: commandBuffer, intent: intent, waitingForHistory: waitingForHistory)
     }
 
-    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {
-        submissions.markSceneColorSnapshot(on: commandBuffer)
+    func markSceneColorSnapshot(on commandBuffer: MTLCommandBuffer, onPublished: (() -> Void)? = nil) -> Bool {
+        submissions.markSceneColorSnapshot(on: commandBuffer, onPublished: onPublished)
     }
 
     func detachPreparedSceneColorSnapshot(on commandBuffer: MTLCommandBuffer) -> Bool {
@@ -475,6 +478,8 @@ final class SceneResolvedMaterialRuntimeBridge {
         [Int: [SceneDependencyRenderPlan.Binding]] {
         capabilities.preparedNamedInputBindingsByConsumerLayerID
     }
+
+    var mayKeepCapturedSceneColorHistory: Bool { capabilities.mayKeepCapturedSceneColorHistory }
 
     func requiresSceneEnvironment(layerID: Int) -> Bool {
         capabilities.requiresSceneEnvironment(layerID: layerID)

@@ -316,6 +316,15 @@ import Darwin
                 storageIdentities: [commitIdentity, dependencyVersion]
             )
             precondition(leases.protectedStorageIdentities() == [commitIdentity, dependencyVersion])
+            let replacementDependency = "v2:web:654321-22222222-2222-4222-8222-222222222222"
+            precondition(SteamWorkshopLibraryVersionLeaseRegistry.coversResourceEdit(
+                [commitIdentity, dependencyVersion], lifetime: lifetime))
+            precondition(!SteamWorkshopLibraryVersionLeaseRegistry.coversResourceEdit(
+                [commitIdentity, replacementDependency], lifetime: lifetime),
+                "a stale Web request must not acquire the replacement dependency namespace")
+            precondition(!SteamWorkshopLibraryVersionLeaseRegistry.coversResourceEdit([], lifetime: lifetime),
+                "a managed request cannot switch to a different unmanaged resource projection")
+            precondition(SteamWorkshopLibraryVersionLeaseRegistry.coversResourceEdit([], lifetime: nil))
             precondition(!leases.beginReclamation(commitIdentity))
             precondition(!leases.beginReclamation(dependencyVersion))
             lifetime = nil

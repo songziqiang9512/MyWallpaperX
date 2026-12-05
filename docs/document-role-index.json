@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "195e8bfe79b8bbb134ffd6554cd47257038a532103e63efd11a570f7c6d55ab8",
+        "sourceSHA256": "7e65349e835f65e411fbf91a1681334e044ef59c327331c516fb088bcaa7e91e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核设置关于页的原生控件、项目入口和更新控件职责。",
-        "limitations": "运行验证覆盖五语最窄窗口和签名 Release 的自动检查持久、手动检查启动。"
+        "scope": "明确 Scene 公共取景控件与主菜单语义的现役所有权。",
+        "limitations": "验证原生编辑与菜单接线，未改变 Scene 渲染。"
       }
     },
     {
@@ -128,13 +128,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "三引擎退出、可见交接与唯一产品事务实施且有界验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5d31c0849c08cf05e23a7d95dfcbe3b7956dd319bbc3db844ec9eb1955933867",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Video 目标成员、同窗重排及两部原作的连续播放证据。",
-        "limitations": "原生渲染证据绑定签名 helper 实窗。物理模式、混合屏与功耗未验。"
+        "sourceSHA256": "ed3b6d681e37879044448e0bc4c4c7c7c845a4ae8407ac4a12b3c41f190577bf",
+        "scope": "明确定义多屏设置在跨引擎接管或回滚时的恢复边界。",
+        "limitations": "原生端点夹具模拟两显示器，物理双屏未覆盖。"
       }
     },
     {
@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1d88d358ab20219f5bcc2eae5d52dfd2a2c1cb4e227c32f2bd1b19c72ae9b141",
+        "sourceSHA256": "0cf7637ebba751bc1dbecfcd06f12a88e71143f6f9b7b317b47a5da6948e0d9e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "标出工坊入库识别、播放分发与 Scene 来源租约的各自入口。",
-        "limitations": "本次只复核工坊 Scene 入口和其现有文件事务。"
+        "scope": "接到 Web 自定与 Video 构图／频谱的现役设置及消费入口。",
+        "limitations": "运行验收归画质工作卡。"
       }
     },
     {
@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a9e2dfd6e1af261b0444c9fa0346af2e89af444a138611e22fb0ef9a576a4326",
+        "sourceSHA256": "16d020113ba3ffd5a07e4b93486da95bd427b43aa72a7ca77761a99ab505a076",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对三类工坊实际入口、必需的宿主关系与已发布身份。",
-        "limitations": "签名本机以真实副本和隔离变体验证，未发起 Steam 账号下载。"
+        "scope": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
+        "limitations": "实际入口语义由编目行为门验证，运行时仍负责格式解析。"
       }
     },
     {
@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3468ee313bb20174428ae9a39896acdf94c2655a1678727211280ed1006bd197",
+        "sourceSHA256": "a7cf2cb2f95514a6a917ec50aa69ba9f32dfa5ce3e123482cc6aef19ef009fde",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "同步 Web 自定 FPS、系统声音与 Video 构图／频谱的真实消费。",
+        "limitations": "源规格与质量衍生沿原 Video 交付门。"
       }
     },
     {
@@ -224,13 +224,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "用户认可效果图后按唯一执行计划完成全功能与旧 UI 退役验收；稳定职责交回 AppKit/业务合同，不保并列旧 UI 目标。",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8237f4463fdcd8f6295853112e5f6915d47c48cea9674f0250bdd0429f283c63",
+        "sourceSHA256": "291da8bcf8ac023c9ec674c99750cd6ad7fc29009cca4d4213f3709fb6d69b30",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对主线与画质合并后的导航、现行职责入口及其链接。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
+        "limitations": "当前布局和验证来自合入的主仓批次，保留各自签名收据。"
       }
     },
     {
@@ -382,13 +382,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "各质量项完成验收或明确退役，稳定语义归对应引擎合同，专项顺序与设计登记一并退役。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e65e068b16ee98dde815d9e16fbafa539b843f15028cf7d939390978d3c9ccd2",
+        "sourceSHA256": "850b63b3e3d33c78df619abae5f0d922dfc5ccaa87bd04797967b5e49c3a7035",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "scope": "登记 Web 独立帧率和现有 Web／Video 可用控件的设计与验收。",
+        "limitations": "宿主作者建议沿原协议，视频保持实际原轨。"
       }
     },
     {
@@ -396,13 +396,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "完成各引擎画质纵向链、实际退役与验收，稳定规则交现有合同后撤除工作卡。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "8b017b1f882b35b7c8c2f6f4ab7cf9e41c62c954b2ab06c056a95998db7c815e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene Auto 对已编译默认相机路径和 General 缩放的覆盖。",
-        "limitations": "M4 单内屏、原作者的相位对照与扩窗实绑。分配限目标纹理。"
+        "sourceSHA256": "bc34250aa64de39993ecccbd1819c0c1c34592c3e6d4682bffefc9127c0d13d5",
+        "scope": "记录 2.13.0 正式发布后的审查范围、实际修复及回归门。",
+        "limitations": "风险定向静态审查与选择性原生回归，未作全量硬件复演。"
       }
     },
     {
@@ -897,13 +897,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "36e6e3ba196095e4a7cce382cbb1fac608ee89a59875e88098b26f2094d44d98",
+        "sourceSHA256": "3796547b6812bf9f4a1df2920e0067673078bc50c9ec35f4a6b3f164b00cf73f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "作品画幅、原生通用折叠与重置、留边底色和根清色职责。",
-        "limitations": "取景实机覆盖单屏横纵原包。属性面板核辅助功能树、实际重置与键盘夹具，未用 VoiceOver 语音实测。"
+        "scope": "同步普通正交根图的纹理旋转资格和实际读数。",
+        "limitations": "适用独立普通色。精确用途及祖先变化沿原准备。"
       }
     },
     {
@@ -927,13 +927,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 准备、启动与缓存",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-11-09",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e03b345ccc01c7820a088ba289fe083970e6e417e459d1543740042008bdaf6d",
+        "sourceSHA256": "2c2e43c4a0373d26bbceed4ed942abdd87f114617b69516284642ac5f885087e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态模型材质的冷准备范围、原 owner 和启动证据入口。",
-        "limitations": "仅为文档导航回执。实际启动和GPU范围由运行证据维护。"
+        "scope": "同步 Scene 作者本地存储的生命周期事务。",
+        "limitations": "同步主仓 82cd66408 的运行事实与作者存储边界。"
       }
     },
     {
@@ -942,13 +942,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 资源计费与使用期",
       "currentStateAuthority": "docs/scene/capabilities/advanced-object-coverage.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "330ff246508b253bd87b0b7cd47c5ddf0120f87addacbfbf049f0edcb7f2392a",
+        "sourceSHA256": "d3edc8d73eb9377b0b7d6973c2025bea1b040231813f06d2c33bdd8b0f838d4c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对物理纹理及 PNG 输入输出预算。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "登记复用已完成的包媒体文件与原 TEX 数据快照的资源边界。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {
@@ -977,13 +977,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e328975156456143889c0347ec1b39f8d7eec3265d69a58a9e3f8449fd9f1f79",
+        "sourceSHA256": "e4f4ebf8515b22b5d2a78582c2b53eb22bac1227e25319cad669ffbe149faef4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Scene 点光遮挡深度的像素域、池驻留职责与原作证据入口。",
-        "limitations": "仅覆盖本批导航和对应的签名运行证据。"
+        "scope": "同步 LightingV1 图集及独立投影边界。",
+        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
       }
     },
     {
@@ -997,13 +997,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "视频与声音运行边界",
-      "lastReviewed": "2026-11-25",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4e438b98ad5c47eb0f805e655cdfd6a6b9ce557b1b869dde1508362838a4ef8b",
+        "sourceSHA256": "7ec7c847be64c4fb5e2a317434ef8361476fb4e043d82605bd22408a2be14614",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留并行主线视频供货事实与现役分层消费说明。",
-        "limitations": "沿合入后的真实链路与最近验收。多屏组合以受控计算为证，运行证据限所测目标。"
+        "scope": "定位普通、材质和动态作者视频的已完成文件入口。",
+        "limitations": "M4 单屏两部独立原作。逻辑保留与实际完成写入是观测值，无端到端计时或功耗结论。"
       }
     },
     {
@@ -1029,13 +1029,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "Scene 当前验证范围",
-      "lastReviewed": "2026-11-28",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b1b4b3b03a482be483d833699b0d3c9950a05c642a81318832c7e69588cf57a8",
+        "sourceSHA256": "69956af8b128f490c691c437f7fdeb06c67884d3d4c1cb1bbd59e57ea085f3f6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "保留并行主线作品控制证据与现役质量证据。",
-        "limitations": "沿合入后的真实链路与最近验收。多屏组合以受控计算为证，运行证据限所测目标。"
+        "scope": "记录七部原作三档的已完成底色绑定、取样终图和可读取的 Metal 实配。",
+        "limitations": "限 Apple M4 单内屏签名诊断 Debug 的原作取样与指定实绑对象。未重测历史段落。"
       }
     },
     {
@@ -1070,13 +1070,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "SceneScript 当前接口与语义",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "58fc8ebf78347c8197b85d93733d1c7d86414d6d07338d64fc63233ee23aa9c1",
+        "sourceSHA256": "4e85dfe02e41b538bced1a88c46516fcd9a151744892b29c0cd8357a87dc4e97",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对有状态效果显隐的构造、写入、失败事务及实际绘制证据。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
+        "limitations": "实测口径与待证行为沿主仓原依据及开放队列。"
       }
     },
     {
@@ -1085,13 +1085,13 @@
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 开发与验证",
       "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-12-02",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e2bfda59a1d58f065be0c1b590517ff9465903db20f55d75e73be3791e8d4f43",
+        "sourceSHA256": "39abd46ea2ffaf3aa22376947ee8f0e21f31471380675bc4644d800244914057",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核实际具名供货的调度、运行验收及矩阵刷新入口。",
-        "limitations": "仅审本文导航与具名目标供货验收范围，未授逐帧消费者绑定或官版一致。"
+        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
       }
     },
     {
@@ -1159,13 +1159,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "fb99b65d338e0a24b68240f8d580b0da4d2b9d3b122c48ea04f68cf795ce5160",
+        "sourceSHA256": "673f5a8c9814bf4b217d66227b9a993d21e6927a2927654609d62c66af255775",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
-        "limitations": "单屏主文档，受控延迟握手与独立作者及时握手。作者自主导航、跨屏和媒体时序另验。"
+        "scope": "登记两部独立作者作品的热改档和原媒体时钟。",
+        "limitations": "签名独立 WKWebView，未量完整播放 IPC 或音频设备输出。"
       }
     },
     {
@@ -1173,13 +1173,13 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a985a5c33824d1a8b19430a32ce61cadeae95463aac101cce0ec81d04477ecee",
+        "sourceSHA256": "7a472b423d2f0e7513c107ae81af199fca9ee9663fa587e221ced45fbcc6efb0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 宿主逐屏布局、默认帧率差分、候选代和两部原作运行证据。",
-        "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
+        "scope": "定义离 DOM 媒体的显式倍速、原生复播和状态回放。",
+        "limitations": "复用现有弱引用和媒体记录。"
       }
     },
     {
@@ -1227,13 +1227,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-10-26",
+      "lastReviewed": "2026-12-04",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3ed0a2a7493e9669a765450f7beeb82a4c64d189a4a5b5953a018864e28ecd7f",
+        "sourceSHA256": "118e581d123a3d7215c82c90b868487cb4f29b190e74169f5f2c48c4dc1bc4fd",
         "method": "document_registry --audit + document_health --check",
-        "scope": "仅复核当前正文hash、文档角色、入口及现役/历史指针；精简方案拥有本轮实施与验证状态，历史结算保留原边界。",
-        "limitations": "这是导航与文档治理复核，不代表源码、编译、运行、视觉、性能、真实账号或发布复验；不重授旧证据的适用范围。"
+        "scope": "核对步长只进作者描述、派生缓存及原编辑路径。",
+        "limitations": "实测限工作卡的两部原作、原 AppKit 动作与签名 WebKit 窗口。"
       }
     },
     {
@@ -1241,12 +1241,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-10-01",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
-        "kind": "git-document-change",
-        "revision": "afe8f8c5eefaaecad84e01e33ca98b042d582eec",
-        "scope": "可审计的最近文档维护事件；原合同含义与证据仍由正文自身界定",
-        "limitations": "不是本轮全文或产品运行复验；陈旧门衡量文档维护年龄"
+        "kind": "navigation-audit",
+        "sourceSHA256": "9c286728f9382b24a89325cf0f49895dead76441fc5073f54af1f382bccc7312",
+        "method": "document_registry --audit + document_health --check",
+        "scope": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+        "limitations": "M4 签名 Debug 两原作各一有序组。视觉取采样窗口差，资源取专属 daemon/WebContent CPU，未测 GPU 和整机功耗。"
       }
     }
   ],

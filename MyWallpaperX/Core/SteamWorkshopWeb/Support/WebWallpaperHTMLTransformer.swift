@@ -16,18 +16,40 @@ enum WebWallpaperHTMLTransformer {
         "script", "style", "textarea", "title", "xmp"
     ]
 
+    static func mayContainLink(in data: Data) -> Bool {
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard bytes.count >= 5, let start = bytes.baseAddress else { return false }
+            let end = start + bytes.count - 4
+            var cursor = start
+            while cursor < end,
+                  let match = memchr(cursor, 60, end - cursor) {
+                cursor = UnsafeRawPointer(match) + 1
+                // The parser accepts ASCII tag names. Its existing pass owns
+                // the rest of the name, quoting, comments and raw text.
+                if cursor.load(as: UInt8.self) | 0x20 == 108,
+                   cursor.load(fromByteOffset: 1, as: UInt8.self) | 0x20 == 105,
+                   cursor.load(fromByteOffset: 2, as: UInt8.self) | 0x20 == 110,
+                   cursor.load(fromByteOffset: 3, as: UInt8.self) | 0x20 == 107 {
+                    return true
+                }
+            }
+            return false
+        }
+    }
+
     static func transform(_ html: String) -> String {
         let source = html as NSString
         let ranges = linkTagRanges(in: source)
-        guard !ranges.isEmpty else { return html }
 
-        let output = NSMutableString(string: html)
+        var output: NSMutableString?
         for range in ranges.reversed() {
             let tag = source.substring(with: range)
             guard let rewritten = rewriteLinkTag(tag) else { continue }
-            output.replaceCharacters(in: range, with: rewritten)
+            let working = output ?? NSMutableString(string: html)
+            working.replaceCharacters(in: range, with: rewritten)
+            output = working
         }
-        return output as String
+        return output.map { $0 as String } ?? html
     }
 
     private static func linkTagRanges(in source: NSString) -> [NSRange] {

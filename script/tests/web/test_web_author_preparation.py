@@ -297,9 +297,22 @@ CHECKS = r'''
         func object(_ json: String?) throws -> NSDictionary {
             try JSONSerialization.jsonObject(with: Data(json!.utf8)) as! NSDictionary
         }
-        let typedRoot = try JSONSerialization.jsonObject(with: Data(#"{"general":{"properties":{"amount":{"type":"slider","value":0.75,"min":0,"max":2,"fraction":true,"precision":3},"choice":{"type":"combo","value":"b","options":[{"label":"Alpha","value":"a"},{"label":"Beta","value":"b"}]},"enabled":{"type":"bool","value":true}}}}"#.utf8)) as! [String: Any]
+        let typedRoot = try JSONSerialization.jsonObject(with: Data(#"{"general":{"properties":{"amount":{"type":"slider","value":0.75,"min":0,"max":2,"fraction":true,"precision":3,"step":0.3},"choice":{"type":"combo","value":"b","options":[{"label":"Alpha","value":"a"},{"label":"Beta","value":"b"}]},"enabled":{"type":"bool","value":true}}}}"#.utf8)) as! [String: Any]
         let typed = SteamWorkshopService.webPropertyDefinitions(projectRoot: typedRoot)
         let amount = typed.first { $0.key == "amount" }!
+        check(amount.stepValue == 0.3 && amount.defaultValue == .number(0.75), "author step preserves an off-grid default")
+        let edgeRoot: [String: Any] = ["general": ["properties": [
+            "integer": ["type": "slider", "value": 1, "step": 5, "fraction": false],
+            "inferred": ["value": 1, "step": 0.25],
+            "choice": ["type": "combo", "value": 1, "step": 0.25],
+            "boolean": ["type": "slider", "value": 1, "step": true],
+            "negative": ["type": "slider", "value": 1, "step": -0.5],
+            "integer-fractional": ["type": "slider", "value": 1, "step": 0.25, "fraction": false]
+        ]]]
+        let acceptedSteps = SteamWorkshopService.webPropertyDefinitions(projectRoot: edgeRoot)
+            .compactMap { entry in entry.stepValue.map { (entry.key, $0) } }
+        check(acceptedSteps.count == 1 && acceptedSteps.first?.0 == "integer" && acceptedSteps.first?.1 == 5,
+            "only explicit compatible positive numeric slider steps enter the editor")
         let values = Dictionary(uniqueKeysWithValues: typed.map { ($0.key, $0.defaultValue) })
         let noBindings = SteamWorkshopService.WebAuthorBindingContext(candidateRoots: [], pathlikePresetValues: [:])
         let fullJSON = service.effectiveWebPropertiesJSONString(for: record, definitions: typed,

@@ -34,30 +34,20 @@ extension SteamWorkshopService {
     }
 
     func previewWebPropertyValue(_ value: SteamWorkshopWebPropertyValue, for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) {
-        guard isActiveWebRecord(record) else { return }
-        let delta = resolvedWebRuntimeProperty(
-            forKey: definition.key,
-            definition: definition,
-            rawValue: value,
-            record: record
-        )
-        let deltaJSON = resolvedWebRuntimePropertyPayloadJSON(
-            for: definition,
-            runtimeValue: delta.value,
-            binding: delta.binding,
-            visibleOptions: visibleWebPropertyOptions(for: definition, record: record)
-        )
-        let resourcesChanged = webPropertyChangesResources(definition, record: record)
-        var grants = WallpaperEngine.shared.currentWebResourceGrants
-        if resourcesChanged {
+        let requests = webPropertyPlaybackRequests(for: record)
+        guard !requests.isEmpty else { return }
+        var resourceDefinitions: [SteamWorkshopWebPropertyDefinition]?
+        var previewValues: [String: SteamWorkshopWebPropertyValue]?
+        if webPropertyChangesResources(definition, record: record) {
             let definitions = webPropertyDefinitions(for: record)
-            var effectiveValues = effectiveWebPropertyValues(for: record, definitions: definitions)
-            effectiveValues[definition.key] = value
-            grants = resolvedWebResourceGrants(for: record, definitions: definitions, valuesOverride: effectiveValues,
-                effectiveRootURL: WallpaperEngine.shared.currentWebResourceRootURL)
+            var values = effectiveWebPropertyValues(for: record, definitions: definitions)
+            values[definition.key] = value
+            resourceDefinitions = definitions
+            previewValues = values
         }
-        WallpaperEngine.shared.updateCurrentWebWallpaperProperties(deltaJSON,
-            resourceGrants: grants, resourcesChanged: resourcesChanged)
+        deliverWebPropertyPayload(webPropertyDeltaJSON(value, definition: definition, record: record),
+            record: record, requests: requests, resourceDefinitions: resourceDefinitions,
+            valuesOverride: previewValues)
     }
 
     func updateWebPropertyValue(_ value: SteamWorkshopWebPropertyValue, for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) {
@@ -72,42 +62,62 @@ extension SteamWorkshopService {
         saveWebPropertyOverrides(overrides, for: record)
         updateWebPropertyBookmark(for: definition, value: value, record: record)
 
-        guard isActiveWebRecord(record) else { return }
-        let propertyDefinitions = webPropertyDefinitions(for: record)
-        let resourcesChanged = webPropertyChangesResources(definition, record: record)
-        let grants = resourcesChanged
-            ? resolvedWebResourceGrants(for: record, definitions: propertyDefinitions,
-                effectiveRootURL: WallpaperEngine.shared.currentWebResourceRootURL)
-            : WallpaperEngine.shared.currentWebResourceGrants
-        if shouldRefreshFullWebPropertyPayload(
-            afterUpdating: definition.key,
-            definitions: propertyDefinitions
-        ) {
-            WallpaperEngine.shared.updateCurrentWebWallpaperProperties(
-                effectiveWebPropertiesJSONString(
-                    for: record,
-                    definitions: propertyDefinitions
-                ),
-                resourceGrants: grants, resourcesChanged: resourcesChanged
-            )
-            return
+        let requests = webPropertyPlaybackRequests(for: record)
+        guard !requests.isEmpty else { return }
+        let definitions = webPropertyDefinitions(for: record)
+        let payload: String?
+        let refreshesFullPayload = shouldRefreshFullWebPropertyPayload(afterUpdating: definition.key, definitions: definitions)
+        if refreshesFullPayload {
+            payload = effectiveWebPropertiesJSONString(for: record, definitions: definitions)
+        } else {
+            payload = webPropertyDeltaJSON(currentWebPropertyValue(for: definition, record: record),
+                definition: definition, record: record)
         }
+        deliverWebPropertyPayload(payload, record: record, requests: requests,
+            resourceDefinitions: webPropertyChangesResources(definition, record: record) ? definitions : nil,
+            includesFullPayload: refreshesFullPayload)
+    }
 
-        let committedValue = currentWebPropertyValue(for: definition, record: record)
-        let delta = resolvedWebRuntimeProperty(
-            forKey: definition.key,
-            definition: definition,
-            rawValue: committedValue,
-            record: record
-        )
-        let deltaJSON = resolvedWebRuntimePropertyPayloadJSON(
-            for: definition,
-            runtimeValue: delta.value,
-            binding: delta.binding,
-            visibleOptions: visibleWebPropertyOptions(for: definition, record: record)
-        )
-        WallpaperEngine.shared.updateCurrentWebWallpaperProperties(deltaJSON,
-            resourceGrants: grants, resourcesChanged: resourcesChanged)
+    private func webPropertyPlaybackRequests(for record: SteamWorkshopDownloadRecord) -> [WallpaperEngine.WebWallpaperLaunchRequest] {
+        WallpaperEngine.shared.webPropertyRequests(recordID: record.id, entryURL: record.entryHTMLURL)
+    }
+
+    private func webPropertyDeltaJSON(_ value: SteamWorkshopWebPropertyValue,
+                                      definition: SteamWorkshopWebPropertyDefinition,
+                                      record: SteamWorkshopDownloadRecord) -> String? {
+        let delta = resolvedWebRuntimeProperty(forKey: definition.key, definition: definition,
+            rawValue: value, record: record)
+        return resolvedWebRuntimePropertyPayloadJSON(for: definition, runtimeValue: delta.value,
+            binding: delta.binding, visibleOptions: visibleWebPropertyOptions(for: definition, record: record))
+    }
+
+    private func deliverWebPropertyPayload(_ payload: String?, record: SteamWorkshopDownloadRecord,
+                                           requests: [WallpaperEngine.WebWallpaperLaunchRequest],
+                                           resourceDefinitions: [SteamWorkshopWebPropertyDefinition]?,
+                                           valuesOverride: [String: SteamWorkshopWebPropertyValue]? = nil,
+                                           includesFullPayload: Bool = false) {
+        let managedResources = resourceDefinitions != nil || includesFullPayload ? managedWebResourceIdentities(for: record) : nil
+        for request in requests {
+            if let managedResources,
+               !SteamWorkshopLibraryVersionLeaseRegistry.coversResourceEdit(managedResources,
+                   lifetime: request.resourceLifetime) { continue }
+            let grants = resourceDefinitions.map { definitions in
+                resolvedWebResourceGrants(for: record, definitions: definitions,
+                    valuesOverride: valuesOverride, effectiveRootURL: request.rootURL)
+            }
+            WallpaperEngine.shared.updateWebWallpaperProperties(payload, request: request, resourceGrants: grants)
+        }
+    }
+
+    private func managedWebResourceIdentities(for record: SteamWorkshopDownloadRecord) -> Set<String> {
+        let libraryRoot = steamDownloadLibraryRootURL
+        var roots = Set(webResourceCandidateRoots(for: record).map(\.1))
+        if let definitionsFolder = webPropertyDefinitionSource(for: record)?.folderURL {
+            roots.insert(definitionsFolder)
+        }
+        return Set(roots.compactMap {
+            SteamWorkshopLibraryTransaction.storageIdentity(containing: $0, libraryRoot: libraryRoot)
+        })
     }
 
     private func webPropertyChangesResources(_ definition: SteamWorkshopWebPropertyDefinition,
@@ -142,11 +152,11 @@ extension SteamWorkshopService {
         objectWillChange.send()
         saveWebPropertyOverrides([:], for: record)
         clearWebPropertyBookmarks(for: record)
-        guard isActiveWebRecord(record) else { return }
+        let requests = webPropertyPlaybackRequests(for: record)
+        guard !requests.isEmpty else { return }
         let definitions = webPropertyDefinitions(for: record)
-        WallpaperEngine.shared.updateCurrentWebWallpaperProperties(effectiveWebPropertiesJSONString(for: record, definitions: definitions),
-            resourceGrants: resolvedWebResourceGrants(for: record, definitions: definitions,
-                effectiveRootURL: WallpaperEngine.shared.currentWebResourceRootURL), resourcesChanged: true)
+        deliverWebPropertyPayload(effectiveWebPropertiesJSONString(for: record, definitions: definitions),
+            record: record, requests: requests, resourceDefinitions: definitions)
     }
 
     func visibleWebPropertyOptions(for definition: SteamWorkshopWebPropertyDefinition, record: SteamWorkshopDownloadRecord) -> [SteamWorkshopWebPropertyOption] {

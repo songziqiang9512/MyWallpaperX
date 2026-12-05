@@ -30,6 +30,8 @@ extension WallpaperDaemon {
         incomingLayer.frame = targetFrame
         incomingLayer.opacity = 1
         guard !isFirstPlay else {
+            fallbackLayer.contents = nil
+            fallbackLayer.opacity = 0
             CATransaction.commit()
             completeVideoTransition(token: token)
             confirmVideoActivationWhenVisible(requestID: requestID)

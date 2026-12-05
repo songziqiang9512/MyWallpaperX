@@ -44,15 +44,21 @@ from script.tests.support.scene_pkg_fixture import make_package
 
 ADDITIVE_LAYER = 14
 BACKGROUND_LAYER, ALPHA_LAYER, TEXT_LAYER, UNPREPARED_SPOT_LAYER = 29, 30, 31, 32
+TERMINAL_SPOT_LAYER = 935
 
 
 def model_input(variant):
-    if variant in ("ordinary-color-tail", "ordinary-late-reader", "ordinary-clear-prefix"):
+    if variant in ("ordinary-color-tail", "ordinary-broad-tail", "ordinary-near-full-tail",
+                   "ordinary-late-reader", "ordinary-clear-prefix"):
         entries, _ = model_input("color-prefix")
         scene = json.loads(entries["scene.json"])
         background, consumer, *_ = scene["objects"]
         edge = {"id": 89, "image": "models/util/solidlayer.json", "origin": "80 48 0",
                 "size": "34 12", "angles": "0 0 .22", "color": "1 0.8 0", "perspective": False}
+        if variant == "ordinary-broad-tail":
+            edge.update(size="106 62")
+        elif variant == "ordinary-near-full-tail":
+            edge.update(size="159.9 95.75", angles="0 0 0")
         scene["objects"] = [background, edge, consumer] if variant == "ordinary-clear-prefix" else [
             background, consumer, edge]
         if variant == "ordinary-late-reader":
@@ -138,7 +144,7 @@ def model_input(variant):
                   for (x, y), uv in zip(points, [(0., 0.), (1., 0.), (0., 1.)])],
         indices=(0, 2, 1), bounds=(min(xs), min(ys), 0., max(xs), max(ys), 0.), material=material.encode(),
     )
-    if variant == "plain":
+    if variant in ("plain", "spotlight-tail"):
         material = "materials/additive-marker.json"
         model = "models/additive-marker.mdl"
         additive = json.loads(entries["materials/late-blue.json"])
@@ -146,6 +152,12 @@ def model_input(variant):
         entries[material] = json.dumps(additive).encode()
         entries[model] = quad(78, 82, 43, 46, 0, material)
         scene["objects"].append(dict(edge, id=ADDITIVE_LAYER, model=model))
+        if variant == "spotlight-tail":
+            scene["objects"].append({
+                "id": TERMINAL_SPOT_LAYER, "light": "lspot", "origin": "105 57 0", "color": "0 1 0",
+                "radius": 21, "innercone": 20, "outercone": 60, "density": 12, "intensity": 100,
+                "exponent": 1, "volumetricsexponent": 1, "solid": True, "castvolumetrics": True,
+            })
     elif variant in ("suffix", "color-blend"):
         background = dict(suffix, id=BACKGROUND_LAYER, origin="80 48 0", size="160 96",
                           color="0 0 .25", perspective=False)
@@ -188,6 +200,30 @@ def model_input(variant):
     return entries, [layer["id"] for layer in scene["objects"] if "model" in layer]
 
 
+def color_only_solid_fixture(variant):
+    project, entries = composition_fixture(copy_background=False, renamed=True)
+    scene = json.loads(entries["scene.json"])
+    background, _, source, _ = scene["objects"]
+    background["effects"] = source["effects"]
+    edge = {"id": 118, "image": background["image"], "origin": "129 124 0",
+            "size": "160 150" if variant == "wide" else "52 12", "angles": "0 0 .26",
+            "color": "0.2 0.4 0.8", "alpha": .4}
+    if variant == "effect":
+        edge["effects"] = [dict(source["effects"][0], id=1180)]
+    if variant == "textured":
+        path = "materials/patterned-edge.png"
+        edge["instance"] = {"id": 119, "textures": [path]}
+        with BytesIO() as encoded:
+            texture = Image.new("RGBA", (2, 2))
+            texture.putdata([(255, 0, 0, 255), (0, 0, 255, 128),
+                             (0, 255, 0, 192), (255, 255, 255, 64)])
+            texture.save(encoded, format="PNG")
+            entries[path] = encoded.getvalue()
+    scene["objects"] = [background, edge]
+    entries["scene.json"] = json.dumps(scene).encode()
+    return project, entries
+
+
 def canvas_box(image, left, top, right, bottom):
     width, height = image.size
     scale = max(width / CANVAS[0], height / CANVAS[1])
@@ -225,7 +261,7 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
         if any(sha256(Path(path)) != digest for path, digest in cls.identity.items()):
             raise AssertionError("signed App changed between the paired observations")
 
-    def run_arm(self, folder, content, samples, *, requires_presentation):
+    def run_arm(self, folder, content, samples, *, requires_presentation, framebuffer_only=False, volume_quality=None):
         home = folder / "home"
         home.mkdir(parents=True)
         evidence = folder / "evidence"
@@ -239,13 +275,22 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                            MYWALLPAPERX_SCENE_DEBUG_SCENE_TIME="3.25",
                            MYWALLPAPERX_SCENE_DEBUG_WALL_DATE="2026-11-25T10:00:00Z")
         mode = {1: "none", 2: "msaa2", 4: "msaa4"}[samples]
-        command = [str(self.exe), "--mwx-debug-scene-root", str(content),
-                   "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-duration", "7",
+        quality = f"sceneAntiAliasingMode = {mode};"
+        if volume_quality is not None:
+            quality += f" scenePointVolumeQuality = {volume_quality};"
+        command = [str(self.exe), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-duration", "7",
                    "--mwx-debug-scene-after-snapshot-delay", "3.25", "--mwx-debug-scene-audio-silence-fixture",
                    "--mwx-debug-scene-performance-warmup", "1",
                    "--mwx-debug-scene-presentation-diagnostics",
                    "-mwx.playback.quality",
-                   f"{{ sceneAntiAliasingMode = {mode}; }}"]
+                   f"{{ {quality} }}"]
+        if framebuffer_only:
+            stage_report = folder / "stages.json"
+            environment.update(MWX_SCENE_GPU_STAGE_TIMESTAMPS_OUTPUT=str(stage_report),
+                               MWX_SCENE_GPU_STAGE_TIMESTAMPS_DELAY_SECONDS="2")
+            command.append("--mwx-debug-scene-log-only")
+        else:
+            command += ["--mwx-debug-scene-evidence-dir", str(evidence)]
         log_file = folder / "app.log"
         with log_file.open("w") as sink:
             process = subprocess.run(command, env=environment, stdout=sink, stderr=subprocess.STDOUT, timeout=90)
@@ -257,6 +302,10 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
         self.assertTrue(presented, log[-4500:])
         if requires_presentation:
             self.assertGreater(int(presented[-1]), 0, log[-4500:])
+        if framebuffer_only:
+            report = json.loads(stage_report.read_text())
+            self.assertEqual(report["status"], "qualified-stage-timing", report.get("failures"))
+            return report["passes"]
         observation = structured_runtime_observations(log, "MWX SCENE COMPOSITION OBSERVATION: ")
         self.assertEqual(observation["parse_errors"], 0)
         capture = terminal_snapshot_metrics(evidence, log)
@@ -356,6 +405,46 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
 
     def test_model_only_resolves_a_sloped_edge_and_both_depth_orders(self):
         self.check_model_resolve("plain")
+
+    def test_root_samples_follow_a_prepared_terminal_cone(self):
+        entries, model_ids = model_input("spotlight-tail")
+        folder = self.work / "spotlight-tail"
+        content = folder / "input"
+        content.mkdir(parents=True)
+        (content / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))
+        (content / "scene.pkg").write_bytes(make_package(list(entries.items())))
+        for quality, samples, support in (("enabled", 1, "spotlight"), ("disabled", 4, "none")):
+            with self.subTest(quality=quality):
+                arm = folder / quality
+                _, rows = self.run_arm(arm, content, 4, requires_presentation=True, volume_quality=quality)
+                self.assertRegex((arm / "app.log").read_text(),
+                                 rf"phase=session-activated .*inPlaceVolumeSupport={support}\b")
+                model_indexes = [index for index, row in enumerate(rows) if row["kind"] == "model"]
+                openings = [row for row in rows if row["kind"] == "main-raster-open"]
+                self.assertEqual([rows[index]["layerID"] for index in model_indexes], model_ids)
+                self.assertEqual(max(int(row["details"]["sampleCount"]) for row in openings), samples)
+                cone = [index for index, row in enumerate(rows)
+                        if row.get("details", {}).get("geometryKind") == "spotLight"]
+                if quality == "enabled":
+                    self.assertEqual(len(cone), 1)
+                    self.assertGreater(cone[0], model_indexes[-1])
+                    self.assertEqual(rows[cone[0]]["layerID"], TERMINAL_SPOT_LAYER)
+                else:
+                    self.assertEqual(cone, [])
+
+        persistent = folder / "persistent-input"
+        persistent.mkdir()
+        (persistent / "project.json").write_bytes((content / "project.json").read_bytes())
+        scene = json.loads(entries["scene.json"])
+        scene["general"].update(hdr=True, clearenabled=False)
+        entries["scene.json"] = json.dumps(scene).encode()
+        (persistent / "scene.pkg").write_bytes(make_package(list(entries.items())))
+        arm = folder / "persistent"
+        _, rows = self.run_arm(arm, persistent, 4, requires_presentation=True, volume_quality="enabled")
+        log = (arm / "app.log").read_text()
+        self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=none\b")
+        self.assertRegex(log, r"scene-color-completed [^\n]+ intent=persistence\b")
+        self.assertTrue(any(row.get("details", {}).get("geometryKind") == "spotLight" for row in rows))
 
     def test_renamed_model_keeps_hdr_terminal_output(self):
         self.check_model_resolve("renamed-hdr")
@@ -464,25 +553,26 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                                  and row["target"]["textureToken"] == root)
                 self.assertLess(reader, writeback)
                 self.assertLess(writeback, first_model)
-                snapshots = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                seeds = [row for row in rows if row["kind"] == "msaa-prefix-seed"]
                 if samples == 1:
-                    self.assertFalse(snapshots)
+                    self.assertFalse(seeds)
                     self.assertTrue(all(row["details"]["sampleCount"] == "1" for row in openings))
                     continue
-                snapshot, = snapshots
+                seed, = seeds
                 native, = [row for row in openings if row["details"]["sampleCount"] != "1"]
-                self.assertLess(writeback, rows.index(snapshot))
-                self.assertLess(rows.index(snapshot), rows.index(native))
-                self.assertLess(rows.index(native), first_model)
-                self.assertEqual(snapshot["source"]["textureToken"], root)
-                self.assertNotEqual(snapshot["target"]["textureToken"], root)
+                self.assertLess(writeback, rows.index(native))
+                self.assertLess(rows.index(native), rows.index(seed))
+                self.assertLess(rows.index(seed), first_model)
+                self.assertEqual(seed["source"]["textureToken"], root)
+                self.assertEqual(seed["target"]["textureToken"], root)
                 self.assertEqual(native["target"]["textureToken"], root)
                 self.assertEqual(native["details"]["sampleCount"], str(samples))
                 self.assertEqual(native["details"]["depthSamples"], str(samples))
                 self.assertEqual(native["details"]["depthClear"], "0.0")
 
     def test_ordinary_tail_preserves_earlier_color_and_respects_late_reader(self):
-        for variant in ("ordinary-color-tail", "ordinary-late-reader"):
+        for variant in ("ordinary-color-tail", "ordinary-broad-tail", "ordinary-near-full-tail",
+                        "ordinary-late-reader"):
             arms, _ = self.comparison(variant)
             baseline = arms[0][1][0]
             for samples, (image, rows) in arms:
@@ -498,11 +588,13 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                     edge = next(row for row in rows if row["kind"] == "ordinary"
                                 and row.get("layerID") == 89 and row["outcome"] == "draw-encoded")
                     self.assertLess(rows.index(writer), rows.index(edge))
-                    copies = [row for row in rows if row["kind"] == "msaa-prefix-snapshot"]
+                    seeds = [row for row in rows if row["kind"] == "msaa-prefix-seed"]
+                    writebacks = [row for row in rows if row["kind"] == "msaa-color-suffix-writeback"]
                     native = [row for row in openings if row["details"]["sampleCount"] != "1"]
                     difference = ImageChops.difference(image, baseline).getbbox()
                     if variant == "ordinary-late-reader" or samples == 1:
-                        self.assertEqual(copies, [])
+                        self.assertEqual(seeds, [])
+                        self.assertEqual(writebacks, [])
                         self.assertEqual(native, [])
                         self.assertIsNone(difference)
                         if variant == "ordinary-late-reader":
@@ -513,21 +605,67 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                             self.assertLess(rows.index(edge), rows.index(late_read))
                             self.assertLess(rows.index(late_read), rows.index(reader))
                         continue
-                    copied, = copies
+                    seed, = seeds
+                    self.assertEqual(seed["source"]["textureToken"], root)
+                    if variant == "ordinary-near-full-tail":
+                        native_pass, = native
+                        self.assertEqual(writebacks, [])
+                        self.assertEqual(seed["target"]["textureToken"], root)
+                        self.assertEqual(native_pass["target"]["textureToken"], root)
+                        self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
+                        continue
+                    writeback, = writebacks
+                    self.assertEqual(seed["target"]["textureToken"], writeback["source"]["textureToken"])
                     native_pass, = native
-                    self.assertEqual(copied["layerID"], 89)
-                    self.assertEqual(copied["source"]["textureToken"], root)
-                    self.assertEqual(native_pass["target"]["textureToken"], root)
+                    self.assertEqual(writeback["target"]["textureToken"], root)
+                    self.assertEqual(native_pass["target"]["textureToken"], writeback["source"]["textureToken"])
+                    self.assertEqual(edge["target"]["textureToken"], writeback["source"]["textureToken"])
+                    cropped_pixels = writeback["source"]["width"] * writeback["source"]["height"]
+                    full_pixels = writeback["target"]["width"] * writeback["target"]["height"]
+                    self.assertLess(cropped_pixels, full_pixels)
+                    if variant == "ordinary-broad-tail":
+                        self.assertGreater(cropped_pixels, full_pixels // 4)
+                    else:
+                        self.assertLess(cropped_pixels, full_pixels // 4)
                     self.assertEqual(native_pass["details"]["sampleCount"], str(samples))
-                    self.assertLess(rows.index(writer), rows.index(copied))
-                    self.assertLess(rows.index(copied), rows.index(native_pass))
+                    self.assertLess(rows.index(writer), rows.index(native_pass))
                     self.assertLess(rows.index(native_pass), rows.index(edge))
+                    self.assertLess(rows.index(edge), rows.index(writeback))
                     self.assertIsNotNone(difference)
-                    left, top, right, bottom = canvas_box(image, 59, 36, 101, 60)
+                    bounds = (19, 4, 141, 92) if variant == "ordinary-broad-tail" else (59, 36, 101, 60)
+                    left, top, right, bottom = canvas_box(image, *bounds)
                     self.assertGreaterEqual(difference[0], left)
                     self.assertGreaterEqual(difference[1], top)
                     self.assertLessEqual(difference[2], right)
                     self.assertLessEqual(difference[3], bottom)
+
+    def test_color_only_solid_keeps_an_unsampleable_main_attachment(self):
+        for variant, modes in (("narrow", (1, 2, 4)), ("textured", (4,)), ("wide", (4,)), ("effect", (4,))):
+            folder = self.work / variant
+            content = folder / "input"
+            content.mkdir(parents=True)
+            project, entries = color_only_solid_fixture(variant)
+            (content / "project.json").write_text(json.dumps(project))
+            (content / "scene.pkg").write_bytes(make_package(list(entries.items())))
+            for samples in modes:
+                with self.subTest(variant=variant, samples=samples):
+                    stages = self.run_arm(folder / str(samples), content, samples,
+                                          requires_presentation=True, framebuffer_only=True)
+                    main = [row for row in stages if row["role"] == "main-composite"]
+                    self.assertTrue(main)
+                    self.assertTrue(all(row["facts"]["framebufferOnly"] == 1
+                                        and row["target"]["sampleCount"] == 1 for row in main))
+                    self.assertFalse(any(row["role"] == "scene-color-copy" for row in stages))
+                    local = [row for row in stages if row["role"] == "local-solid-msaa"]
+                    if variant in ("wide", "effect") or samples == 1:
+                        self.assertFalse(local)
+                    else:
+                        draw, = local
+                        self.assertEqual(draw["facts"]["layerID"], 118)
+                        self.assertEqual(draw["target"]["sampleCount"], samples)
+                        self.assertEqual(draw["attachments"]["colorStore"], 2)
+                        self.assertEqual(draw["drawPresence"], "yes")
+                        self.assertLess(draw["ordinal"], main[-1]["ordinal"])
 
     def test_ordinary_clear_prefix_resolves_before_root_reader_without_copy(self):
         arms, _ = self.comparison("ordinary-clear-prefix")
@@ -541,7 +679,6 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                 self.assertEqual([r["details"]["sampleCount"] for r in openings], [str(samples), "1"])
                 self.assertEqual([r["details"]["colorLoad"] for r in openings], ["2", "1"])
                 self.assertEqual(first["details"]["colorStore"], "2" if samples > 1 else "1")
-                self.assertFalse(any(r["kind"] == "msaa-prefix-snapshot" for r in rows))
                 edge = next(r for r in rows if r.get("layerID") == 89 and r["kind"] == "ordinary")
                 capture = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "sourceCapture")
                 writer = next(r for r in rows if r.get("layerID") == 87 and r["kind"] == "group"

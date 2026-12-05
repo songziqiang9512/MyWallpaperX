@@ -226,6 +226,7 @@ nonisolated extension SceneDocument {
             case color
             case maxwidth
             case zoom
+            case intensity
         }
 
         let host: Host

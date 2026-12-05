@@ -159,7 +159,7 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
             case .removeTag(let tag):
                 for path in order { values[path]?.tags.removeAll { $0 == tag } }
             case .clearPreviews:
-                for path in order { values[path]?.thumbnailPath = nil; values[path]?.staticFramePath = nil }
+                for path in order { values[path]?.staticFramePath = nil }
             }
         }
         return order.compactMap { values[$0] }

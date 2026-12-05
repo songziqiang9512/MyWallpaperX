@@ -224,9 +224,9 @@ class SceneDirectionalShadowIntegrationTests(unittest.TestCase):
             key = f'{epoch}:{light}:{generation}'
             events.setdefault(key, {}).setdefault(phase, []).append(detail)
         (work/'shadow-events.json').write_text(json.dumps(events, indent=2))
-        prepared_shadow = re.search(r'prepared model shadow limit: (\d+)', preview)
+        prepared_shadow = re.search(r'prepared model shadows: (true|false)', preview)
         report = {'shadowEvents': events, 'pixels': pixels, 'shadowEdgeX': shadow_edges, 'exit': result.returncode,
-                  'preparedShadowLimit': int(prepared_shadow.group(1)) if prepared_shadow else None,
+                  'preparedShadows': prepared_shadow.group(1) == 'true' if prepared_shadow else None,
                   'completion': 'state=completed frame=1 ' in log, 'drained': 'gpuDrained=true' in log,
                   'prepared': set(map(int, re.search(r'prepared static model layers: \[([^\]]*)\]', preview).group(1).replace(' ', '').split(','))) == (({1, 2} if options.get('caster', True) else {1}) | ({5} if options.get('extra_valid_caster') else set())),
                   'immutable': all(sha(Path(k)) == v for k, v in self.identity.items()), 'work': str(work)}
@@ -304,7 +304,7 @@ class SceneDirectionalShadowIntegrationTests(unittest.TestCase):
 
     def test_shadow_preparation_survives_authored_light_reveal(self):
         result = self.run_case('shadow-light-revealed', shadow_quality='low', reveal_light=True, caster_lit=False)
-        self.assertEqual(result['preparedShadowLimit'], 512, result)
+        self.assertIs(result['preparedShadows'], True, result)
         ready = result['pixels']['scene-ready-window.png']
         after = result['pixels']['scene-after-window.png']
         self.assertFalse(any(key.startswith('1:') for key in result['shadowEvents']), result)
@@ -319,7 +319,7 @@ class SceneDirectionalShadowIntegrationTests(unittest.TestCase):
 
     def test_legacy_point_leaves_visible_models_without_shadow_maps(self):
         result = self.run_case('shadow-legacy-point', shadow_quality='low', light_cast=False, legacy_point=True)
-        self.assertEqual(result['preparedShadowLimit'], 0, result)
+        self.assertIs(result['preparedShadows'], False, result)
         self.assertEqual(result['shadowEvents'], {}, result)
         for capture in ('scene-ready-window.png', 'scene-after-window.png'):
             pixels = result['pixels'][capture]

@@ -219,7 +219,10 @@ import CryptoKit
         let firstResult = firstPrograms.vectorProgram.evaluate(inputs: [target(1): .vector3(0,0,0)],
             effectivePropertyValues: [:], frame: frame)
         out["firstInitReadsPreparedValueAndTopLevelRemainsUnavailable"] = firstResult.failures.isEmpty
-            && firstResult.values[target(1)] == .vector3(27,1,0)
+            && firstResult.layerMutations.contains {
+                $0.layerID == 1 && $0.kind == .upsert && $0.fields.contains(.origin)
+                    && $0.origin == .init(27, 1, 0)
+            }
         firstPrograms.vectorProgram.finalizeLayerMutations(committing: true)
         first.commitFrameTransaction()
         out["firstInitMutationStaysInSameSession"] = try value(first,"fromInit")
@@ -423,7 +426,7 @@ import CryptoKit
         do { _ = try edges.read(screenIdentity:nil,globalScope:true,key:"k1",owner:2000).get();out["edgeBudget"] = "none" }
         catch let f as SceneScriptScalarRuntimeFailure { out["edgeBudget"] = f.code }
         let edgeDomain = try domain(edges)
-        let caught = try owner(edgeDomain,8,"export function update(v){try { localStorage.get('k1','global'); } catch(e) {} return new Vec3(77,0,0);}")
+        let caught = try owner(edgeDomain,8,"export function update(v){try { localStorage.get('k1','global'); } catch(e) { return new Vec3(77,0,0); } return v;}")
         out["caughtBudgetValue"] = try run(caught)
         let caughtRejections = edges.resolveRejectedOwners([])
         out["caughtBudgetRejected"] = caughtRejections.contains(target(8))

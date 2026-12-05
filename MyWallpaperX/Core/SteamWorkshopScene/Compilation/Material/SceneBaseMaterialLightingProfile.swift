@@ -14,8 +14,10 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     var scalarMaterial: SIMD2<Float>? = nil
     /// Strength and project world-space sampling distance.
     var reflection: SIMD2<Float>? = nil
+    var hasAuthoredDefaultSceneReflection = false
     var usesScreenTangentReflection = false
     var reflectsFromPuppetGeometry = false
+    var lightsFromPuppetAtlas = false
     var surfaceEnabled: Bool { lightingEnabled || reflection != nil }
     enum TextureSource: Equatable, Sendable {
         case disabled, unsupported, invalid
@@ -58,25 +60,28 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
         materialInstance: SceneDocument.SceneLayerMaterialInstance?,
         materialPasses: [SceneRenderDescriptor.MaterialPassDescriptor],
         materialPropertyTargets: Set<SceneDynamicTarget>,
-        defaultScreenReflectionsEnabled: Bool = true, allowsPuppetReflection: Bool = false
+        defaultScreenReflectionsEnabled: Bool = true, allowsPuppetSurface: Bool = false
     ) -> SceneBaseMaterialLightingProfile {
         guard layer.isImageRenderable,
               materialInstance?.isMalformed != true,
               materialPasses.count <= 1 else { return .disabled }
         let pass = materialPasses.first
-        let reflectsFromPuppetGeometry = allowsPuppetReflection && layer.puppetMeshPath != nil
-            && layer.parentID == nil && layer.effects.isEmpty && layer.utilityLayer == nil
+        let lighting = materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0
+        let allowsPuppetGeometry = allowsPuppetSurface && layer.puppetMeshPath != nil
+            && layer.parentID == nil && layer.utilityLayer == nil
             && layer.dependencyLayerIDs.isEmpty && layer.authoredDependencies.isEmpty
             && (layer.colorBlendMode ?? 0) == 0 && layer.usesPerspective != true
-            && (materialInstance?.combos["LIGHTING"] ?? pass?.combos["LIGHTING"] ?? 0) == 0
             && pass?.shaderPath?.lowercased() == "genericimage4"
-        return profile(layerID: layer.id, usesPuppet: layer.puppetMeshPath != nil,
+        let lightsFromPuppetAtlas = allowsPuppetGeometry && lighting == 1 && !layer.effects.isEmpty
+        var compiled = profile(layerID: layer.id, usesPuppet: layer.puppetMeshPath != nil,
             materialInstance: materialInstance, materialPasses: materialPasses,
             materialPropertyTargets: materialPropertyTargets,
             builtinSurface: SceneMaterialPropertyBindingCompiler.supportsBuiltinImage(
                 layer: layer, instance: materialInstance, passes: materialPasses),
             defaultScreenReflectionsEnabled: defaultScreenReflectionsEnabled,
-            reflectsFromPuppetGeometry: reflectsFromPuppetGeometry)
+            reflectsFromPuppetGeometry: allowsPuppetGeometry && (lighting == 0 || lightsFromPuppetAtlas))
+        compiled.lightsFromPuppetAtlas = lightsFromPuppetAtlas && compiled.lightingFamily == .lightingV1
+        return compiled
     }
 
     /// The prepared model-default caller proves its complete built-in shape
@@ -97,8 +102,8 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
         let usesScreenTangentReflection = pass?.shaderPath?.lowercased() == "genericimage2"
         // This slice owns only the declared default environment. Empty/null
         // instance slots inherit; they cannot erase an authored provider.
-        var reflection: SIMD2<Float>?
-        if defaultScreenReflectionsEnabled, builtinSurface, !usesPuppet || reflectsFromPuppetGeometry,
+        var authoredReflection: SIMD2<Float>?
+        if builtinSurface, !usesPuppet || reflectsFromPuppetGeometry,
            (materialInstance?.combos["REFLECTION"] ?? pass?.combos["REFLECTION"]) == 1,
            let pass,
            ![materialInstance?.textureSlots, pass.textureSlots].compactMap({ $0 })
@@ -110,8 +115,9 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
            let distance = SceneMaterialPropertyBindingCompiler.staticComponents(
             "reflectivitydistance", instance: materialInstance, pass: pass, count: 1, fallback: [4])?.first,
            strength > 0, distance >= 0, Float(strength).isFinite, Float(distance).isFinite {
-            reflection = SIMD2(Float(strength), Float(distance))
+            authoredReflection = SIMD2(Float(strength), Float(distance))
         }
+        let reflection = defaultScreenReflectionsEnabled ? authoredReflection : nil
         // Fixed built-in slot 1 is the normal input. Null instance slots inherit
         // the material; an explicit NORMALMAP=0 disables that optional input.
         func slot(_ slots: [String?]) -> String? {
@@ -137,7 +143,8 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
             lightingFamily: builtinSurface && isBuiltin
                 && pass?.shaderPath?.lowercased() == "genericimage4"
                 ? .lightingV1 : .legacyImage,
-            reflection: reflection, usesScreenTangentReflection: usesScreenTangentReflection && reflection != nil,
+            reflection: reflection, hasAuthoredDefaultSceneReflection: authoredReflection != nil,
+            usesScreenTangentReflection: usesScreenTangentReflection && reflection != nil,
             reflectsFromPuppetGeometry: reflectsFromPuppetGeometry && reflection != nil,
             normalSource: normalSource
         )
@@ -226,7 +233,7 @@ nonisolated enum SceneBaseMaterialLightingProfileCompiler {
                 materialPasses: passes[layer.id] ?? [],
                 materialPropertyTargets: materialPropertyTargets,
                 defaultScreenReflectionsEnabled: defaultScreenReflectionsEnabled,
-                allowsPuppetReflection: !descriptor.hdrEnabled
+                allowsPuppetSurface: !descriptor.hdrEnabled
             )
         }
     }

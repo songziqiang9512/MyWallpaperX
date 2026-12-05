@@ -111,12 +111,18 @@ nonisolated struct SceneRasterDisplayStatus: Equatable, Sendable {
     var textures: SceneTextureUse? = nil
     var postProcessing: ScenePostProcessingUse? = nil
     var reflection: SceneReflectionUse? = nil
+    var localSamples: Int? = nil
+    var shadowTier: SceneShadowQuality? = nil
+    var requestedSamples: Int? = nil
 
     var wireObject: [String: Any] {
         var object: [String: Any] = ["displayID": displayID]
         object["samples"] = samples
+        object["localSamples"] = localSamples
+        object["requestedSamples"] = requestedSamples
         object["fallback"] = fallback?.rawValue
         object["reflection"] = reflection?.rawValue
+        object["shadowTier"] = shadowTier?.rawValue
         switch shadow {
         case nil: break
         case .disabled: object["shadow"] = "disabled"
@@ -183,10 +189,17 @@ nonisolated enum SceneDaemonProtocol {
             if object["samples"] != nil, samples != 1 && samples != 2 && samples != 4 { return nil }
             let fallback = (object["fallback"] as? String).flatMap(SceneRasterDisplayStatus.Fallback.init(rawValue:))
             if object["fallback"] != nil, (samples != 1 || fallback == nil) { return nil }
+            let local = unsignedInteger(object["localSamples"])
+            let localSamples = samples != nil && (local == 2 || local == 4) ? local.map(Int.init) : nil
+            let requested = unsignedInteger(object["requestedSamples"])
+            let requestedSamples = requested == 1 || requested == 2 || requested == 4 ? requested.map(Int.init) : nil
             statuses.append(.init(displayID: id, samples: samples.map(Int.init), fallback: fallback,
                 shadow: shadowUse(object["shadow"]), volume: volumeUse(object["volume"]),
                 textures: textureUse(object["textures"]), postProcessing: postProcessingUse(object["postProcessing"]),
-                reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:))))
+                reflection: (object["reflection"] as? String).flatMap(SceneReflectionUse.init(rawValue:)),
+                localSamples: localSamples,
+                shadowTier: (object["shadowTier"] as? String).flatMap(SceneShadowQuality.init(rawValue:)),
+                requestedSamples: requestedSamples))
         }
         return statuses
     }
@@ -203,8 +216,8 @@ nonisolated enum SceneDaemonProtocol {
         guard let row = raw as? [String: Any] else { return nil }
         let reduced = textureBinding(row["reduced"])
         let retained = textureBinding(row["retained"])
-        guard row["reduced"] == nil || (reduced?.baseMip ?? 0) > 0,
-              row["retained"] == nil || retained?.baseMip == 0 else { return nil }
+        guard row["reduced"] == nil || reduced?.isReduced == true,
+              row["retained"] == nil || retained?.isReduced == false else { return nil }
         return .init(reduced: reduced, retained: retained)
     }
 
@@ -593,9 +606,32 @@ nonisolated enum SceneDaemonProtocol {
         payload["antiAliasingMode"] = quality.antiAliasing.rawValue
     }
 
-    static func preparedRenderQuality(_ payload: [String: Any]) -> SceneRenderQuality? {
-        guard payload["textureQuality"] != nil, payload["antiAliasingMode"] != nil else { return nil }
-        return renderQuality(payload)
+    static func writeRenderPreparation(_ preparation: SceneRenderPreparation, to payload: inout [String: Any]) {
+        writeRenderQuality(preparation.quality, to: &payload)
+        payload["inPlaceReflectionSupport"] = preparation.inPlaceReflectionSupport.rawValue
+        payload["inPlacePostProcessingSupport"] = preparation.inPlacePostProcessingSupport.rawValue
+        payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
+        payload["hasNoPotentialShadowMaps"] = preparation.hasNoPotentialShadowMaps
+        payload["inPlaceShadowSupport"] = preparation.inPlaceShadowSupport.rawValue
+        payload["hasNoTierSensitiveTextures"] = preparation.hasNoTierSensitiveTextures
+        payload["canSwitchPreparedMSAA"] = preparation.canSwitchPreparedMSAA
+    }
+
+    static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation? {
+        guard payload["textureQuality"] != nil, payload["antiAliasingMode"] != nil,
+              let quality = renderQuality(payload) else { return nil }
+        return .init(quality: quality,
+            inPlaceReflectionSupport: (payload["inPlaceReflectionSupport"] as? String)
+                .flatMap(SceneReflectionInPlaceSupport.init(rawValue:)) ?? .none,
+            inPlacePostProcessingSupport: (payload["inPlacePostProcessingSupport"] as? String)
+                .flatMap(ScenePostProcessingInPlaceSupport.init(rawValue:)) ?? .none,
+            inPlaceVolumeSupport: (payload["inPlaceVolumeSupport"] as? String)
+                .flatMap(SceneVolumeInPlaceSupport.init(rawValue:)) ?? .none,
+            hasNoPotentialShadowMaps: boolean(payload["hasNoPotentialShadowMaps"]) == true,
+            inPlaceShadowSupport: (payload["inPlaceShadowSupport"] as? String)
+                .flatMap(SceneShadowInPlaceSupport.init(rawValue:)) ?? .none,
+            hasNoTierSensitiveTextures: boolean(payload["hasNoTierSensitiveTextures"]) == true,
+            canSwitchPreparedMSAA: boolean(payload["canSwitchPreparedMSAA"]) == true)
     }
 
     private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality? {

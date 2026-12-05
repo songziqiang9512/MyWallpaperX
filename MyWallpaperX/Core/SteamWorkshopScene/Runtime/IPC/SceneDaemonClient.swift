@@ -106,8 +106,8 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     var pendingSwitchTicket: PlaybackSwitchTicket?
     var activeSwitchExecution: SwitchExecution? {
         didSet {
-            let previous = oldValue?.generation == sessionGeneration ? oldValue?.preparationQuality : nil
-            if previous != activePreparedRenderQuality { notifyPreparedQualityChanged() }
+            let previous = oldValue?.generation == sessionGeneration ? oldValue?.renderPreparation : nil
+            if previous != activeRenderPreparation { notifyPreparedQualityChanged() }
         }
     }
     var pendingSwitchExecution: SwitchExecution?

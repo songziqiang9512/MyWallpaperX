@@ -91,12 +91,14 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     }
 
     struct Emission {
+        var reflectionSnapshotPublications: [() -> Void] = []
 #if DEBUG
         var observations: [SceneGraphExecutionObservation] = []
         var diagnostics: [String] = []
 #endif
 
         mutating func append(_ other: Self) {
+            reflectionSnapshotPublications.append(contentsOf: other.reflectionSnapshotPublications)
 #if DEBUG
             observations.append(contentsOf: other.observations)
             diagnostics.append(contentsOf: other.diagnostics)
@@ -185,6 +187,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     init(
         device: MTLDevice,
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
+        terminalSamples: Int = 1,
         capturesExecutionObservations: Bool = true,
         logSink: @escaping LogSink
     ) {
@@ -192,6 +195,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         executor = .init(
             device: device,
             capabilities: capabilities,
+            terminalSamples: terminalSamples,
             capturesExecutionDiagnostics: capturesExecutionObservations
         )
 #if DEBUG

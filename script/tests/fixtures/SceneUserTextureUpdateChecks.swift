@@ -8,11 +8,12 @@ nonisolated final class MTLTexture {
     let name: String
     let width = 9
     let height = 5
+    let allocatedSize = 180
     init(_ name: String) { self.name = name }
 }
-nonisolated final class MTLDevice { let registryID: UInt64; init(_ id: UInt64 = 1) { registryID = id } }
-nonisolated final class SceneTextureUploadCommandQueue {}
-nonisolated final class SceneTextureDecodeCacheBudget { init(maximumBytes: Int = 0) {} }
+nonisolated final class MTLDevice: Sendable { let registryID: UInt64; init(_ id: UInt64 = 1) { registryID = id } }
+nonisolated final class SceneTextureUploadCommandQueue: Sendable {}
+nonisolated final class SceneTextureDecodeCacheBudget: Sendable { init(maximumBytes: Int = 0) {} }
 nonisolated enum SceneTextureLoadPurpose: String, Hashable {
     case premultipliedColor, straightAlbedo, preservedChannels, mask, normal, flow
     var reportToken: String { rawValue }
@@ -26,7 +27,15 @@ nonisolated struct SceneUserPropertyTextureIdentity: Hashable {
     }
 }
 nonisolated enum SceneFrameTextureIdentity: Equatable { case materialUserProperty(SceneUserPropertyTextureIdentity) }
-nonisolated struct SceneTextureCandidate { let texture: MTLTexture; let purpose: SceneTextureLoadPurpose }
+nonisolated enum SceneTextureResourceGeneration: Equatable { case fixture }
+nonisolated enum FixtureTextureUse { case resampledColor }
+nonisolated struct SceneTextureCandidate {
+    let texture: MTLTexture
+    let purpose: SceneTextureLoadPurpose
+    let generation = SceneTextureResourceGeneration.fixture
+    var ordinaryMipReason: FixtureTextureUse? = nil
+    var mappedSize: CGSize { CGSize(width: texture.width, height: texture.height) }
+}
 nonisolated struct SceneTextureProviderPublication {
     let requestIdentity: SceneFrameTextureIdentity
     let candidate: SceneTextureCandidate
@@ -34,6 +43,9 @@ nonisolated struct SceneTextureProviderPublication {
     var texture: MTLTexture { candidate.texture }
     var isComplete: Bool { !texture.name.contains("incomplete") }
     var generationIsCurrent: Bool { contentGeneration > 0 }
+    func isSameAtom(as other: Self) -> Bool {
+        requestIdentity == other.requestIdentity && contentGeneration == other.contentGeneration && texture === other.texture
+    }
 }
 nonisolated enum SceneTextureProviderState { case ready(SceneTextureProviderPublication), absent, pending, unavailable }
 nonisolated enum SceneTextureLoadOutcome {
@@ -63,6 +75,8 @@ nonisolated final class SceneTextureLoader {
         return try Self.currentSourceKey(for: input)
     }
     func loadDirectImageCandidates(from input: SceneResourceView.FileInput, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
+                                   colorSelection: SceneOrdinaryImageMipSelection? = nil,
+                                   replacingGeneration: SceneTextureResourceGeneration? = nil,
                                    isCancelled: () -> Bool, checkCancellation: (() throws -> Void)? = nil) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
         try checkCancellation?()
         let url = URL(fileURLWithPath: input.diagnosticPath)
@@ -73,7 +87,10 @@ nonisolated final class SceneTextureLoader {
             if url.lastPathComponent == "broken.png" || (url.lastPathComponent == "partial.png" && purpose == .normal) {
                 outcome = .failed(.decodeFailed("injected"))
             } else {
-                outcome = .loaded(.init(texture: MTLTexture(url.lastPathComponent + ":" + purpose.rawValue), purpose: purpose))
+                var candidate = SceneTextureCandidate(
+                    texture: MTLTexture(url.lastPathComponent + ":" + purpose.rawValue), purpose: purpose)
+                if case .minimumExtent? = colorSelection { candidate.ordinaryMipReason = .resampledColor }
+                outcome = .loaded(candidate)
             }
             return (purpose, outcome)
         })
@@ -221,12 +238,13 @@ nonisolated enum ScenePlaybackTextureUpdateOutcome: Equatable { case applied, fa
 nonisolated final class SceneWallpaperLaunchCancellation: @unchecked Sendable {
     private let lock = NSLock(); private var cancelled = false
     func cancel() { lock.lock(); cancelled = true; lock.unlock() }
-    func check() throws { lock.lock(); defer { lock.unlock() }; if cancelled { throw CancellationError() } }
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
+    func check() throws { if isCancelled { throw CancellationError() } }
 }
 struct DemandCatalog { let userPropertyDemands: Set<SceneUserPropertyTextureIdentity> }
 struct RenderDescriptor { let texturePropertyKeys: [String] }
 struct RuntimeInput { let renderDescriptor: RenderDescriptor }
-struct BaseImages { let textureLoader = SceneTextureLoader() }
+struct BaseImages { let textureLoader = SceneTextureLoader(); var automaticMipDemand: Double = 0 }
 struct DeviceResources {
     var device = MTLDevice(); let baseImages = BaseImages()
     var staticModels = DemandCatalog(userPropertyDemands: [])
@@ -245,13 +263,26 @@ struct SceneDesktopWallpaperLaunchContext {
     let baseMaterialProviderBindings: DemandCatalog
     let runtimeInput = RuntimeInput(renderDescriptor: .init(texturePropertyKeys: ["photo", "other"]))
     var preparedDeviceResources = DeviceResources()
+    var userTextureDemands: Set<SceneUserPropertyTextureIdentity> {
+        resolvedMaterialCatalog.userPropertyDemands.union(baseMaterialProviderBindings.userPropertyDemands)
+            .union(preparedDeviceResources.staticModels.userPropertyDemands)
+            .union(runtimeInput.renderDescriptor.texturePropertyKeys.compactMap {
+                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
+            })
+    }
+    var userTextureColorBudget: SceneUserPropertyTextureLoader.ColorBudget = [:]
+    var userTextureProjection: [String: SceneAutomaticTextureProjection.Source] = [:]
     var propertyVectorScriptProgram = ScriptProgram()
     let cacheDirectory = URL(fileURLWithPath: "/fixture/cache")
     let privateMediaCacheDirectory = URL(fileURLWithPath: "/fixture/private-media")
 }
 class SceneMetalView {
+    enum Invalidation { case allocationReprepare }
     var snapshot: SceneUserPropertyTextureLoadResult = .empty
     var videoSources: [SceneUserPropertyTextureIdentity: SceneVideoTextureSource] = [:]
+    var keepsSceneColorHistory = false
+    var colorInvalidations = 0
+    func invalidateResolvedMaterialRuntime(reason: Invalidation, notifyRender: Bool) { colorInvalidations += 1 }
     func adoptUserPropertyTextures(_ snapshot: SceneUserPropertyTextureLoadResult,
         videoSources: [SceneUserPropertyTextureIdentity: SceneVideoTextureSource] = [:]) {
         self.snapshot = snapshot
@@ -274,6 +305,9 @@ final class SceneDesktopWallpaperSession {
     var onFirstFrameCompletion: ((UInt64, Bool) -> Void)?
     var staticFrameRequests = 0
     func startFrameDriver() { staticFrameRequests += 1 }
+    func currentUserTextureCover(in context: SceneDesktopWallpaperLaunchContext) -> Double {
+        context.preparedDeviceResources.baseImages.automaticMipDemand
+    }
     let userTexturePreparationQueue = DispatchQueue(label: "fixture.resource.worker")
     var surfaces: [UInt64: Surface] = [1: .init(), 2: .init()]
     func unavailableLiveConsumerTargets(in context: SceneDesktopWallpaperLaunchContext) -> Set<SceneDynamicTarget> { [] }
@@ -447,6 +481,7 @@ final class SceneDesktopWallpaperSession {
             && releaseSession.surfaces.isEmpty
         results.merge(videoChecks()) { _, new in new }
         results.merge(initialPreparationChecks()) { _, new in new }
+        results.merge(automaticPromotionChecks()) { _, new in new }
         let blocked = SceneDesktopWallpaperSession()
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         blocked.userTexturePreparationQueue.async { entered.signal(); release.wait() }
@@ -480,6 +515,72 @@ final class SceneDesktopWallpaperSession {
         let encoded = try! JSONSerialization.data(withJSONObject: results, options: [.sortedKeys])
         FileHandle.standardOutput.write(encoded + Data([10]))
         precondition(results.values.allSatisfy { $0 }, "failed checks")
+    }
+
+    static func automaticPromotionChecks() -> [String: Bool] {
+        let key = "other"
+        let identity = SceneUserPropertyTextureIdentity(propertyKey: key, purpose: .premultipliedColor)!
+        let image = URL(fileURLWithPath: "/fixture/slow-auto.jpg")
+        func prepared() -> SceneDesktopWallpaperSession {
+            let session = SceneDesktopWallpaperSession()
+            session.userPropertyTextureLoad = SceneUserPropertyTextureLoader().load(
+                urlsByPropertyKey: [key: image], device: session.launchContext!.preparedDeviceResources.device,
+                colorBudget: [key: .minimumExtent(SIMD2(4, 2))]
+            )
+            session.surfaces.values.forEach { $0.metalView.keepsSceneColorHistory = true }
+            return session
+        }
+        func wait(_ session: SceneDesktopWallpaperSession) {
+            let deadline = Date().addingTimeInterval(2)
+            while !session.pendingUserTextureUpdates.isEmpty && Date() < deadline {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+            }
+        }
+        let active = prepared()
+        let old = active.userPropertyTextureLoad.textures[key]
+        active.promoteAutomaticUserTextures(keys: [key])
+        active.cancelPendingUserTextureUpdates(includingPromotions: false)
+        wait(active)
+        guard case let .ready(ready)? = active.userPropertyTextureLoad.providerStates[identity] else {
+            return ["automaticPromotionPublishesNewAtom": false]
+        }
+        let cleared = prepared()
+        cleared.promoteAutomaticUserTextures(keys: [key])
+        var clearOutcome: ScenePlaybackTextureUpdateOutcome?
+        cleared.applyUserTextureUpdate(.init(references: [:], resetKeys: [key], values: [key: .string("")],
+            revision: 1, recordID: "record"), resolvedURLs: [:]) { clearOutcome = $0 }
+        wait(cleared)
+        let stopped = prepared()
+        let stoppedAtom = stopped.userPropertyTextureLoad.textures[key]
+        stopped.promoteAutomaticUserTextures(keys: [key])
+        stopped.cancelPendingUserTextureUpdates()
+        wait(stopped)
+        var failedPromotions: [String: Bool] = [:]
+        for blocksScriptFrame in [false, true] {
+            let failed = prepared()
+            let inHand = failed.userPropertyTextureLoad.textures[key]
+            failed.userPropertyTextureLoad.projectionReloadURLs[key] = URL(fileURLWithPath: "/fixture/broken.png")
+            failed.promoteAutomaticUserTextures(keys: [key])
+            if blocksScriptFrame { failed.promoteAutomaticUserTextures(keys: [key], blocksScriptFrame: true) }
+            let retainedWorker = failed.pendingUserTextureUpdates.count == 1
+            wait(failed)
+            failedPromotions["failedPromotionRequestsFrameOnlyWhenScriptIsWaiting-\(blocksScriptFrame)"] =
+                retainedWorker && failed.pendingUserTextureUpdates.isEmpty && failed.userPropertyTextureLoad.textures[key] === inHand
+                && failed.surfaces.values.allSatisfy(\.didSubmitSimulationFrame)
+                && failed.staticFrameRequests == (blocksScriptFrame ? 1 : 0)
+        }
+        return [
+            "automaticPromotionPublishesNewAtom": ready.texture !== old && ready.contentGeneration == 2
+                && active.latestUserTextureRevisions.isEmpty && active.userPropertyTextureLoad.projectionReloadURLs.isEmpty
+                && active.staticFrameRequests == 1,
+            "frozenPersistentColorRetiresPriorReceipt": active.surfaces.values.allSatisfy {
+                $0.metalView.colorInvalidations == 1 && $0.metalView.snapshot.textures[key] === ready.texture
+            },
+            "clearWinsPendingAutomaticPromotion": clearOutcome == .applied
+                && cleared.userPropertyTextureLoad.textures[key] == nil,
+            "cancelledAutomaticPromotionDoesNotPublish": stopped.userPropertyTextureLoad.textures[key] === stoppedAtom
+                && stopped.retiringSurfaceDrain.wait(timeout: .now()) == .success,
+        ].merging(failedPromotions) { first, _ in first }
     }
 
     static func initialPreparationChecks() -> [String: Bool] {

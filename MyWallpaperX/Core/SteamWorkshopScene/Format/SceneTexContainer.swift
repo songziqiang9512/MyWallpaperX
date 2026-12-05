@@ -7,7 +7,7 @@ nonisolated extension SceneTexContainer {
     /// source subset that contains a caller.
     static func isMP4Payload(_ data: Data?) -> Bool {
         guard let data, data.count >= 12 else { return false }
-        return data[4...7].elementsEqual(Data("ftyp".utf8))
+        return data.dropFirst(4).prefix(4).elementsEqual("ftyp".utf8)
     }
 
     static func isWebMPayload(_ data: Data) -> Bool {
@@ -96,6 +96,15 @@ nonisolated struct SceneTexContainer {
             size.0 == max(1, first.0 >> level)
                 && size.1 == max(1, first.1 >> level)
         }
+    }
+
+    static func halvedMappedSize(
+        _ mapped: CGSize, physical: (width: Int, height: Int), next: (width: Int, height: Int)
+    ) -> CGSize? {
+        guard mapped.width > 0, mapped.height > 0,
+              mapped.width <= CGFloat(physical.width), mapped.height <= CGFloat(physical.height),
+              physical.width == next.width * 2, physical.height == next.height * 2 else { return nil }
+        return CGSize(width: mapped.width / 2, height: mapped.height / 2)
     }
 
     struct SpriteFrame {
@@ -203,14 +212,51 @@ nonisolated struct SceneTexContainer {
 
 nonisolated struct SceneTexContainerReader {
     struct ColorMipPreparation {
+        enum RawRGBA {
+            case maximumLongEdge(Int, projectsWithinLimit: Bool = false)
+            case projection(minimumExtent: SIMD2<Int>?)
+
+            func maySkipBase(width: Int, height: Int, imageWidth: Int, imageHeight: Int,
+                             hasValidMappedExtent: Bool) -> Bool {
+                switch self {
+                case let .maximumLongEdge(limit, projectsWithinLimit):
+                    let withinLimit = max(width, height) <= limit
+                    return withinLimit ? projectsWithinLimit && hasValidMappedExtent : imageWidth == width && imageHeight == height
+                case .projection:
+                    return selectsTail(width: max(1, imageWidth / 2), height: max(1, imageHeight / 2))
+                }
+            }
+
+            func hasUsableTail(_ records: [MipRecord], imageWidth: Int, imageHeight: Int) -> Bool {
+                let base = records[0]
+                if base.width == imageWidth, base.height == imageHeight {
+                    return records.dropFirst().contains { selectsTail(width: $0.width, height: $0.height) }
+                }
+                let tail = records[1]
+                guard let mapped = SceneTexContainer.halvedMappedSize(
+                    CGSize(width: CGFloat(imageWidth), height: CGFloat(imageHeight)),
+                    physical: (base.width, base.height), next: (tail.width, tail.height)
+                ) else { return false }
+                return selectsTail(width: Int(mapped.width), height: Int(mapped.height))
+            }
+
+            private func selectsTail(width: Int, height: Int) -> Bool {
+                switch self {
+                case let .maximumLongEdge(limit, _): max(width, height) <= limit
+                case let .projection(minimum):
+                    minimum.map { width >= $0.x && height >= $0.y } ?? true
+                }
+            }
+        }
+
         let nativeBC: Bool
-        var rgbaLongEdge: Int? = nil
+        var rawRGBA: RawRGBA? = nil
 
         static let full = Self(nativeBC: false)
 
         func permitsIndex(format: UInt32) -> Bool {
             switch format {
-            case 0: rgbaLongEdge != nil
+            case 0: rawRGBA != nil
             case 4, 6, 7: nativeBC
             default: false
             }
@@ -303,11 +349,13 @@ nonisolated struct SceneTexContainerReader {
         }
     }
 
-    func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation) throws -> Prepared {
-        try readPrepared(data: data, colorMipPreparation: colorMipPreparation, maximumDecodedByteCount: 1_024 * 1_024 * 1_024)
+    func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, retainsOwnedMP4Snapshot: Bool = false) throws -> Prepared {
+        try readPrepared(data: data, colorMipPreparation: colorMipPreparation,
+            maximumDecodedByteCount: 1_024 * 1_024 * 1_024, retainsOwnedMP4Snapshot: retainsOwnedMP4Snapshot)
     }
 
-    private func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, maximumDecodedByteCount: Int) throws -> Prepared {
+    private func readPrepared(data: Data, colorMipPreparation: ColorMipPreparation, maximumDecodedByteCount: Int,
+                              retainsOwnedMP4Snapshot: Bool = false) throws -> Prepared {
         guard data.count >= 55,
               let format = Self.rawFormat(inHeader: data) else {
             throw ReadError.invalidHeader
@@ -396,8 +444,8 @@ nonisolated struct SceneTexContainerReader {
         var conditionalVariants: [SceneTexContainer.ConditionalVariant] = []
         let canIndexColor = colorMipPreparation.permitsIndex(format: format)
             && !volumeHeader && flags & 4 == 0 && imageCount == 1 && mipMetadataEntryCount == 0
-        let rawMipLimit = format == 0 && freeImageFormat == -1 && imageWidth == textureWidth
-            && imageHeight == textureHeight ? colorMipPreparation.rgbaLongEdge : nil
+        let rawMip = format == 0 && freeImageFormat == -1 ? colorMipPreparation.rawRGBA : nil
+        let plainMediaContainer = format == 0 && !volumeHeader && flags & 4 == 0 && imageCount == 1
         if mipMetadataEntryCount > 0, format == 0, freeImageFormat == 13,
            !volumeHeader, flags & 4 == 0, imageCount == 1,
            let table = conditionalTable(data: data, offset: offset, count: mipMetadataEntryCount) {
@@ -417,30 +465,33 @@ nonisolated struct SceneTexContainerReader {
                         containerVersion: effectiveContainerVersion,
                         metadataEntryCount: mipMetadataEntryCount,
                         volumeHeader: volumeHeader,
-                        permitsLargeVideoPayload: format == 0 && !volumeHeader
-                            && flags & 4 == 0 && imageCount == 1 && mipCount == 1,
+                        permitsLargeVideoPayload: plainMediaContainer && mipCount == 1,
                         permitsExactRGBA8: format == 0 && freeImageFormat == -1 && !volumeHeader,
                         remainingDecodedBytes: &remainingDecodedBytes
                     )
                 }
                 let first = try nextRecord()
-                if canIndexColor, mipCount > 1, first.isLZ4,
-                   format != 0 || rawMipLimit.map({ limit in
-                       max(first.width, first.height) > limit
+                let canIndexMipTable = canIndexColor && mipCount > 1 && first.isLZ4
+                let hasValidMappedExtent = canIndexMipTable
+                    && (1...first.width).contains(imageWidth) && (1...first.height).contains(imageHeight)
+                if canIndexMipTable,
+                   format != 0 || rawMip.map({ policy in
+                       policy.maySkipBase(width: first.width, height: first.height,
+                                          imageWidth: imageWidth, imageHeight: imageHeight,
+                                          hasValidMappedExtent: hasValidMappedExtent)
                            && first.width == textureWidth && first.height == textureHeight
                            && first.outputByteCount == SceneTexContainer.byteCount2D(
                                width: first.width, height: first.height, bytesPerElement: 4)
                    }) == true {
-                    guard first.width == textureWidth, first.height == textureHeight,
-                          (1...first.width).contains(imageWidth), (1...first.height).contains(imageHeight) else {
+                    guard first.width == textureWidth, first.height == textureHeight, hasValidMappedExtent else {
                         throw ReadError.invalidMipTable
                     }
                     var records: [MipRecord] = []
                     records.reserveCapacity(mipCount)
                     records.append(first)
                     for _ in 1..<mipCount { records.append(try nextRecord()) }
-                    if format != 0 || rawMipLimit.map({ limit in
-                        records.dropFirst().contains { max($0.width, $0.height) <= limit }
+                    if format != 0 || rawMip.map({ policy in
+                        policy.hasUsableTail(records, imageWidth: imageWidth, imageHeight: imageHeight)
                             && SceneTexContainer.valid2DMipDimensions(records.map { ($0.width, $0.height) })
                             && records.allSatisfy { $0.outputByteCount == SceneTexContainer.byteCount2D(
                                 width: $0.width, height: $0.height, bytesPerElement: 4) }
@@ -455,7 +506,8 @@ nonisolated struct SceneTexContainerReader {
                 } else {
                     var parsedMips: [SceneTexContainer.Mip] = []
                     parsedMips.reserveCapacity(mipCount)
-                    parsedMips.append(try first.materialize(data: data))
+                    parsedMips.append(try first.materialize(data: data, retainsOwnedMP4Snapshot:
+                        retainsOwnedMP4Snapshot && plainMediaContainer && mipCount == 1 && mipMetadataEntryCount == 0))
                     for _ in 1..<mipCount { parsedMips.append(try nextRecord().materialize(data: data)) }
                     images.append(.init(mips: parsedMips))
                 }

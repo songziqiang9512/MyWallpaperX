@@ -42,9 +42,10 @@ nonisolated enum SceneDeferredBaseImageStatus: Equatable {
 final class ScenePreparedBaseImageResources {
     var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
     var automaticMipDemand: Double
+    var automaticParticleColors: [Int: SceneParticleAutomaticColor] = [:]
     var preparingAutomaticMips = false
     var scriptMipPromotions: Set<SceneTextureLoader.SourceKey> = []
-    let watchesScriptMipProjection: Bool
+    private(set) var watchesScriptMipProjection: Bool
     var automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>]
 
     struct Entry {
@@ -94,7 +95,6 @@ final class ScenePreparedBaseImageResources {
     let deferredQueue: DispatchQueue
     private let sceneGeneration: UInt64
     let device: MTLDevice
-    private let deviceRegistryID: UInt64
     var entries: [Int: Entry]
     private var conditionalAtlases: [SceneTextureLoader.SourceKey: ConditionalAtlas]
     private(set) var conditionalPropertyKeys: Set<String>
@@ -107,6 +107,7 @@ final class ScenePreparedBaseImageResources {
     var cancelled = false
     let dynamicImageResources: [String: ScenePreparedDynamicImageResource]
     let deferredLayerIDs: Set<Int>
+    let hasPotentialBaseImageMips: Bool
     let loadedCount: Int
     let failedCount: Int
 
@@ -116,7 +117,6 @@ final class ScenePreparedBaseImageResources {
         puppetClipping: [String: PuppetClippingPreparation],
         sceneGeneration: UInt64,
         device: MTLDevice,
-        deviceRegistryID: UInt64,
         entries: [Int: Entry],
         conditionalAtlases: [SceneTextureLoader.SourceKey: ConditionalAtlas],
         conditionalProducts: [SceneTextureLoader.SourceKey: ConditionalProduct],
@@ -126,7 +126,7 @@ final class ScenePreparedBaseImageResources {
         automaticMipDemand: Double,
         watchesScriptMipProjection: Bool,
         automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>],
-        loadedCount: Int,
+        hasPotentialBaseImageMips: Bool, loadedCount: Int,
         failedCount: Int
     ) {
         self.textureLoader = textureLoader
@@ -138,7 +138,6 @@ final class ScenePreparedBaseImageResources {
         )
         self.sceneGeneration = sceneGeneration
         self.device = device
-        self.deviceRegistryID = deviceRegistryID
         self.entries = entries
         self.automaticMipTails = automaticMipTails
         self.automaticMipDemand = automaticMipDemand
@@ -150,6 +149,7 @@ final class ScenePreparedBaseImageResources {
         self.dynamicImageResources = dynamicImageResources
         self.deferredStates = Dictionary(uniqueKeysWithValues: deferredLayerIDs.map { ($0, .pending) })
         self.deferredLayerIDs = deferredLayerIDs
+        self.hasPotentialBaseImageMips = hasPotentialBaseImageMips
         self.loadedCount = loadedCount
         self.failedCount = failedCount
         self.deferredQueue = DispatchQueue(
@@ -204,8 +204,10 @@ final class ScenePreparedBaseImageResources {
             var imageRequests: [Int: (url: SceneResourceView.FileInput, source: SceneTextureLoader.SourceKey,
                 direct: SceneTextureLoader.PreparedDirectImageSource?, videoPayload: Bool)] = [:]
             var videoModelPaths: Set<String> = []
+            var hasPotentialBaseImageMips = false
             var geometry: [Int: [Float]] = [:]
             var automaticGroupCandidates: [SceneRenderDescriptor.Layer] = []
+            var mipEligibility: [Int: (fixedLongEdge: Int?, projects: Bool)] = [:]
             let automaticCover = automaticMipDensity.flatMap { $0 > 0 ? $0 : nil }
             let fullResolutionLayerIDs = ordinaryColorMipLongEdge != nil || automaticCover != nil
                 ? Self.fullResolutionMipLayerIDs(in: descriptor) : []
@@ -213,27 +215,41 @@ final class ScenePreparedBaseImageResources {
                 && (ordinaryColorMipLongEdge != nil || automaticMipDensity != nil)
             for layer in descriptor.layers where layer.isImageRenderable {
                 try cancellationCheck()
-                guard layer.contentKind != "solid" || layer.staticBaseTexturePath != nil,
-                      let url = resolver.resolvePrimaryTexture(for: layer) else {
+                guard layer.contentKind != "solid" || layer.staticBaseTexturePath != nil else { continue }
+                guard let url = resolver.resolvePrimaryTexture(for: layer) else {
+                    hasPotentialBaseImageMips = hasPotentialBaseImageMips || layer.colorMipSource != nil
                     continue
                 }
-                let allowsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil || automaticCover != nil)
+                let fixedLongEdge = layer.colorMipSource == .projectedOrdinary ? nil : ordinaryColorMipLongEdge
+                let allowsMip = (fixedLongEdge != nil || automaticCover != nil)
                     && Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
                         highPerformance: ordinaryColorMipLongEdge != nil)
-                let selectsMip = (preparesNativeBC || ordinaryColorMipLongEdge != nil) && allowsMip
-                let preparedTex = try textureLoader.prepareTexSource(from: url,
-                    colorMipPreparation: .init(nativeBC: preparesNativeBC && selectsMip,
-                        rgbaLongEdge: selectsMip ? ordinaryColorMipLongEdge : nil), checkCancellation: cancellationCheck)
+                let projectsWithinLimit = automaticCover != nil && layer.parentID == nil
+                    && layer.colorMipSource == .ordinary && (layer.colorBlendMode ?? 0) == 0
+                let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = if !allowsMip {
+                    nil
+                } else if let fixedLongEdge {
+                    .maximumLongEdge(fixedLongEdge, projectsWithinLimit: projectsWithinLimit)
+                } else {
+                    automaticCover == nil ? nil : .projection(minimumExtent: nil)
+                }
+                let colorMipPreparation = SceneTexContainerReader.ColorMipPreparation(
+                    nativeBC: preparesNativeBC && allowsMip, rawRGBA: rawRGBA)
+                let preparedTex = try textureLoader.prepareTexSource(from: url, colorMipPreparation: colorMipPreparation,
+                    checkCancellation: cancellationCheck)
                 let direct = try textureLoader.prepareDirectImageSource(from: url, checkCancellation: cancellationCheck)
-                guard let source = preparedTex?.source ?? direct?.source else { continue }
                 let container = preparedTex?.container
                 let isVideo = container?.isVideoMp4 == true
                 let videoModelPath = isVideo && layer.contentKind == "image" ? layer.imagePath.flatMap {
                     url == resolver.resolvePrimaryTexture(modelPath: $0) ? $0 : nil
                 } : nil
-                if let videoModelPath {
-                    videoModelPaths.insert(videoModelPath)
+                if let videoModelPath { videoModelPaths.insert(videoModelPath) }
+                let videoPayload = videoModelPath != nil && layer.puppetMeshPath == nil
+                    && container?.format == 0 && container?.isVolume == false
+                if layer.colorMipSource != nil && !(videoPayload && container?.mips.count == 1) {
+                    hasPotentialBaseImageMips = true
                 }
+                guard let source = preparedTex?.source ?? direct?.source else { continue }
                 guard preparedTex?.indexedColorSize != nil || SceneBaseImageTextureLoad.specializedLoadReason(
                     url: url, container: container, usesPuppet: false
                 ) == nil else {
@@ -264,17 +280,22 @@ final class ScenePreparedBaseImageResources {
                     conditionalAtlases[source]?.layerIDs.insert(layer.id)
                     continue
                 }
-                if automaticCover != nil, allowsMip, layer.parentID != nil, layer.usesPerspective != true,
+                if automaticCover != nil, fixedLongEdge == nil, allowsMip,
+                   layer.parentID != nil, layer.usesPerspective != true,
                    naturalSizeWH != nil,
                    (preparedTex?.resource.indexedColor?.index.mips.count ?? container?.mips.count ?? 0) > 1 {
                     automaticGroupCandidates.append(layer)
+                }
+                if allowsMip, let preparedTex {
+                    mipEligibility[layer.id] = (fixedLongEdge, fixedLongEdge.map {
+                        projectsWithinLimit && Self.permitsInBudgetMipProjection(preparedTex,
+                            preparation: colorMipPreparation, longEdge: $0)
+                    } ?? true)
                 }
                 if deferredBaseImageLayerIDs.contains(layer.id) {
                     deferredLayerIDs.insert(layer.id)
                     continue
                 }
-                let videoPayload = videoModelPath != nil && layer.puppetMeshPath == nil
-                    && container?.format == 0 && container?.isVolume == false
                 imageRequests[layer.id] = (url, source, direct?.admitForPreparation() == true ? direct : nil, videoPayload)
             }
             try cancellationCheck()
@@ -324,31 +345,29 @@ final class ScenePreparedBaseImageResources {
                     failedCount += 1
                 }
             }
-            var mipTailLayers: [SceneRenderDescriptor.Layer] = []
+            var mipTailLayers: [(layer: SceneRenderDescriptor.Layer, fixedLimit: Bool)] = []
             var automaticSources: [SceneTextureLoader.SourceKey: SceneAutomaticTextureProjection.Source] = [:]
-            var exactSources: Set<SceneTextureLoader.SourceKey> = []
+            let fixedExactSources = Set(fullResolutionLayerIDs.compactMap { entries[$0]?.source })
+            var exactSources = fixedExactSources
             let automaticGroups = Self.automaticMipGroupPlacements(automaticGroupCandidates, descriptor: descriptor)
             for layer in descriptor.layers {
                 var mipReason = defaultMipReason
-                if Self.permitsMipSelection(layer, exactLayers: fullResolutionLayerIDs,
-                   highPerformance: ordinaryColorMipLongEdge != nil), let entry = entries[layer.id],
-                   imageRequests[layer.id] != nil || deferredLayerIDs.contains(layer.id),
-                   entry.input.pathExtension.lowercased() == "tex", let size = entry.naturalSizeWH {
-                    if let ordinaryColorMipLongEdge {
-                        if size.contains(where: { $0 > Float(ordinaryColorMipLongEdge) }) {
-                            mipTailLayers.append(layer)
+                if let eligibility = mipEligibility[layer.id], let entry = entries[layer.id], let size = entry.naturalSizeWH {
+                    if let fixedLongEdge = eligibility.fixedLongEdge {
+                        if size.contains(where: { $0 > Float(fixedLongEdge) }) {
+                            mipTailLayers.append((layer, true))
                             continue
                         }
                         mipReason = .alreadyFits
                     }
-                    if let automaticCover,
+                    if eligibility.projects, let automaticCover,
                        let use = Self.automaticMipUse(layer, size: geometry[layer.id], originalSize: size,
                            group: automaticGroups[layer.id]),
                        let required = SceneAutomaticTextureProjection.minimumExtent(worldExtent: use.world, coverScale: automaticCover) {
                         if size[0] / 2 >= Float(max(required.x, use.capture.x)), size[1] / 2 >= Float(max(required.y, use.capture.y)) {
                             automaticSources[entry.source, default: .init(worldExtent: use.world, layerIDs: [])]
                                 .include(layerID: layer.id, worldExtent: use.world, capture: use.capture)
-                            mipTailLayers.append(layer)
+                            mipTailLayers.append((layer, false))
                             continue
                         }
                         mipReason = .projection
@@ -376,17 +395,22 @@ final class ScenePreparedBaseImageResources {
                     constraints?.preservedLayerIDs.formUnion(deferredLayerIDs)
                 }
             }
+            let particleSources = try Self.resolveAutomaticParticleColors(constraints?.particleColorUses ?? [:],
+                loader: textureLoader, cancellationCheck: cancellationCheck)
             let automaticPlans = Self.automaticMipPlans(automaticSources, cover: automaticCover,
-                exactSources: exactSources, constraints: constraints, groups: automaticGroups)
-            for layer in mipTailLayers {
-                let performance = layer.effects.isEmpty || planning.scalableEffectColorLayerIDs.contains(layer.id)
-                    ? performanceSelection : nil
+                exactSources: exactSources.union(particleSources.keys), constraints: constraints, groups: automaticGroups)
+            for (layer, fixedLimit) in mipTailLayers {
+                let canScale = !Self.requiresPlannedColorMip(layer)
+                    || planning.scalablePlannedColorLayerIDs.contains(layer.id)
+                let sharesExactFallback = layer.colorMipSource == .userPropertyFallback
+                    && entries[layer.id].map { fixedExactSources.contains($0.source) } == true
+                let performance = fixedLimit && canScale && !sharesExactFallback ? performanceSelection : nil
                 if deferredLayerIDs.contains(layer.id) {
                     entries[layer.id]?.deferredMip = (performance, .preservedPixels)
                 } else {
-                    let selection = imageRequests[layer.id].flatMap { automaticPlans[$0.source]?.selection } ?? performance
+                    let selection = fixedLimit ? performance : imageRequests[layer.id].flatMap { automaticPlans[$0.source]?.selection }
                     try loadInitialImage(layer, mipSelection: selection, originalMipReason: .preservedPixels)
-                    Self.shareRequestedModelAlias(layer, entry: entries[layer.id], keys: requestedAliasKeys,
+                    Self.shareRequestedModelAlias(layer, entry: entries[layer.id], keys: fixedLimit ? requestedAliasKeys : [],
                         materials: imageMaterials, into: &dynamicImageResources)
                 }
             }
@@ -422,7 +446,7 @@ final class ScenePreparedBaseImageResources {
                     guard !declaration.isWebM, let container,
                           container.imageWidth > 0, container.imageHeight > 0 else { continue }
                     let prepared = videoFiles[declaration.source] ?? Result {
-                        try SceneVideoOwnedFile.snapshot(payload: declaration.payload,
+                        try SceneVideoOwnedFile.snapshotAuthoredMP4(payload: declaration.payload, source: declaration.source,
                             cacheDirectory: cacheDirectory, checkCancellation: cancellationCheck)
                     }
                     videoFiles[declaration.source] = prepared
@@ -473,8 +497,7 @@ final class ScenePreparedBaseImageResources {
                 }
             }
             try cancellationCheck()
-            // Failed GPU publications lose their outcome and cache entry. Particle
-            // image providers take the existing inline retry here, before prewarm.
+            // Failed GPU publications are evicted before the particle provider retry.
             let mipmapFlush = uploadCommandQueue.flushMipmapBatch()
             let conversionFlush = uploadCommandQueue.flushUncommittedCommandBuffers()
             let failedTextures = mipmapFlush.failedTextures + conversionFlush
@@ -541,7 +564,7 @@ final class ScenePreparedBaseImageResources {
                 let pose = puppets.defaultPose(for: layer)
                 guard layer.puppetMeshPath == nil || pose != nil else { continue }
                 let product: ScenePreparedDynamicImageResource.Product
-                if automaticMipTails[entry.source] != nil, let naturalSize = entry.naturalSizeWH {
+                if automaticMipTails[entry.source]?.use.layerIDs.contains(layer.id) == true, let naturalSize = entry.naturalSizeWH {
                     guard planning.retainsModelDefaultAliases else { continue }
                     product = .ordinaryAlias(layerID: layer.id, sizeWH: naturalSize)
                 } else {
@@ -560,13 +583,12 @@ final class ScenePreparedBaseImageResources {
                 cancellationCheck: cancellationCheck)
             // GPU publications no longer need the loader's decoded CPU copies.
             textureLoader.evictDecodedCaches()
-            return ScenePreparedBaseImageResources(
+            let resources = ScenePreparedBaseImageResources(
                 textureLoader: textureLoader,
                 puppets: puppets,
                 puppetClipping: puppetClipping,
                 sceneGeneration: sceneGeneration,
                 device: device,
-                deviceRegistryID: device.registryID,
                 entries: entries,
                 conditionalAtlases: conditionalAtlases.filter { conditionalProducts[$0.key] != nil },
                 conditionalProducts: conditionalProducts,
@@ -577,10 +599,30 @@ final class ScenePreparedBaseImageResources {
                 watchesScriptMipProjection: planning.retainsModelDefaultAliases && !automaticMipTails.isEmpty,
                 automaticMipSourcesByAncestor: planning.retainsModelDefaultAliases
                     ? Self.automaticMipSourcesByAncestor(automaticMipTails, groups: automaticGroups) : [:],
-                loadedCount: loadedCount,
+                hasPotentialBaseImageMips: hasPotentialBaseImageMips, loadedCount: loadedCount,
                 failedCount: failedCount
             )
+            if let automaticCover, let constraints, !particleSources.isEmpty {
+                let hasReducedColor = try resources.prepareAutomaticParticleColors(particleSources, cover: automaticCover,
+                    preserving: exactSources.union(constraints.exactSources).union(entries.values.map(\.source)),
+                    performanceLongEdge: ordinaryColorMipLongEdge, cancellationCheck: cancellationCheck)
+                resources.watchesScriptMipProjection = resources.watchesScriptMipProjection || hasReducedColor
+            }
+            return resources
         }
+    }
+
+    func outcome(
+        for layerID: Int,
+        url: SceneResourceView.FileInput,
+        device: MTLDevice
+    ) -> SceneBaseImageTextureLoad.Outcome? {
+        guard self.device.registryID == device.registryID else { return nil }
+        guard let entry = deferredLock.withLock({ entries[layerID] }) else { return nil }
+        // Reuse the prepared GPU result without reopening the input on the main thread.
+        guard entry.input == url else { return .failed(.resourceReadFailed(SceneResourceView.ReadError.invalidHandle)) }
+        if let atlas = conditionalOutcome(for: entry.source) { return .loaded(atlas) }
+        return entry.outcome
     }
 
     func particleLayerImageCompilation(descriptor: SceneRenderDescriptor, destroyedIDs: Set<Int> = [])
@@ -596,26 +638,6 @@ final class ScenePreparedBaseImageResources {
             texturesByLayerID: loaded.mapValues(\.texture),
             animatedSourceLayerIDs: Set(loaded.compactMap { $0.value.animation == nil ? nil : $0.key }),
             destroyedAuthoredLayerIDs: destroyedIDs)
-    }
-
-    func outcome(
-        for layerID: Int,
-        url: SceneResourceView.FileInput,
-        device: MTLDevice
-    ) -> SceneBaseImageTextureLoad.Outcome? {
-        guard device.registryID == deviceRegistryID else { return nil }
-        guard let entry = deferredLock.withLock({ entries[layerID] }) else { return nil }
-        // Reuse the prepared GPU result without reopening the input on the main thread.
-        guard entry.input == url else { return .failed(.resourceReadFailed(SceneResourceView.ReadError.invalidHandle)) }
-        if let atlas = conditionalOutcome(for: entry.source) { return .loaded(atlas) }
-        return entry.outcome
-    }
-
-    func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
-        deferredLock.withLock {
-            guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }
-            return loaded.candidate
-        }
     }
 
     private func conditionalOutcome(for source: SceneTextureLoader.SourceKey) -> SceneBaseImageTextureLoad.Loaded? {
@@ -904,12 +926,19 @@ final class ScenePreparedBaseImageResources {
             deferredLock.unlock()
 #if DEBUG
             if SceneDesktopWallpaperHost.usesDebugEvidenceWindow {
+                let statusName = if case let .failed(code) = status {
+                    "failed:\(code)"
+                } else if status == .notDeferred {
+                    "not-deferred"
+                } else {
+                    String(describing: status)
+                }
                 NSLog(
                     "MWX deferred base image: schema=deferred-base-image-v2 sceneGeneration=%llu requestGeneration=%llu layer=%d status=%@",
                     sceneGeneration,
                     generation,
                     layerID,
-                    Self.statusName(status)
+                    statusName
                 )
             }
 #endif
@@ -956,18 +985,6 @@ final class ScenePreparedBaseImageResources {
         }
     }
 
-    private nonisolated static func statusName(
-        _ status: SceneDeferredBaseImageStatus
-    ) -> String {
-        switch status {
-        case .notDeferred: "not-deferred"
-        case .pending: "pending"
-        case .loading: "loading"
-        case .ready: "ready"
-        case let .failed(code): "failed:\(code)"
-        }
-    }
-
     deinit {
         cancelDeferredPreparation()
     }
@@ -977,6 +994,6 @@ final class ScenePreparedBaseImageResources {
             + " dynamicImages=\(dynamicImageResources.count)"
             + " deferred=\(deferredLayerIDs.count)"
             + " loaded=\(loadedCount) failed=\(failedCount)"
-            + " device=\(deviceRegistryID)"
+            + " device=\(device.registryID)"
     }
 }

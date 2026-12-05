@@ -253,7 +253,7 @@ class SceneDirectionalShadowResourceTests(unittest.TestCase):
     def setUpClass(cls):
         flags = ('-D', 'MWX_SHADOW_COHORT_OLD_API') if os.environ.get('MWX_SHADOW_COHORT_OLD_API') == '1' else ()
         cls.report = run_swift([*pool_fixture.SWIFT_SOURCES, model_fixture.DYNAMIC_SNAPSHOT_SOURCE, SCENE/'Rendering/Composition/SceneBloomPostProcess.swift', SCENE/'Rendering/Particles/SceneParticleDepthTargetPool.swift', COHORT_FIXTURE],
-                              pool_fixture.HARNESS.split('@main', 1)[0] + POOL_MAIN, label='pool', metal_sources=[SCENE/'Rendering/Composition/SceneBloomPostProcess.metal'], swift_flags=flags)
+                              pool_fixture.SUPPORT + POOL_MAIN, label='pool', metal_sources=[SCENE/'Rendering/Composition/SceneBloomPostProcess.metal'], swift_flags=flags)
 
     def test_format_budget_and_real_factory_failure(self):
         for key in ['budget-refuses-before-factory', 'actual-factory-nil-no-residency', 'same-pool-recovers-after-factory-failure', 'depth32-exact-cost-and-usage', 'global-physical-quota-rejection', 'global-physical-lease-retained-by-pin', 'global-physical-retry-cancel-releases']:

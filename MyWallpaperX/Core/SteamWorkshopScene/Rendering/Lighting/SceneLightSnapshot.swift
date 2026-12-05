@@ -101,7 +101,9 @@ struct SceneLightSnapshot {
         candidateLayerIDs: [Int]? = nil,
         layersByID: [Int: SceneRenderDescriptor.Layer]? = nil,
         visibleLayerIDs: Set<Int>? = nil,
-        directLightSlots: (point: Int, spot: Int) = (0, 0)
+        directLightSlots: (point: Int, spot: Int) = (0, 0),
+        pointVolumeWithoutOccluders: Bool = false,
+        includesPointVolume: Bool = true
     ) -> SceneLightSnapshot {
         let resolvedLayersByID = layersByID ?? Dictionary(
             uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) }
@@ -170,10 +172,10 @@ struct SceneLightSnapshot {
             let intensity = dynamicSnapshot.flatMap {
                 SceneDynamicLayerValues.lightIntensity(
                     layerID: layer.id,
-                    authoredValue: authoredIntensity(layer),
+                    authoredValue: layer.authoredLightIntensity,
                     snapshot: $0
                 )
-            } ?? authoredIntensity(layer)
+            } ?? layer.authoredLightIntensity
             let authoredRadius = layer.pointLight?.radius ?? layer.tubeLight?.radius
             let radius = layer.pointLight != nil || isTubeLight
                 ? dynamicSnapshot.flatMap {
@@ -209,7 +211,8 @@ struct SceneLightSnapshot {
             }
             if isLegacyPoint, let light = point(
                 layer: layer, frame: frame, dynamicColor: dynamicColor,
-                intensity: intensity, radius: radius
+                intensity: intensity, radius: radius,
+                volumeWithoutOccluders: pointVolumeWithoutOccluders, includesVolume: includesPointVolume
             ) {
                 pointLights.append(light)
                 continue
@@ -227,7 +230,8 @@ struct SceneLightSnapshot {
                 }
             } else if let light = point(
                 layer: layer, frame: frame, dynamicColor: dynamicColor,
-                intensity: intensity, radius: radius
+                intensity: intensity, radius: radius,
+                volumeWithoutOccluders: pointVolumeWithoutOccluders, includesVolume: includesPointVolume
             ) {
                 authoredLighting.appendDirectPoint(position: light.position, color: light.color,
                     intensity: light.intensity, radius: light.radius, exponent: light.falloffExponent)
@@ -353,7 +357,7 @@ struct SceneLightSnapshot {
         ).reduce(into: Set<SceneDynamicTarget>()) { targets, layerID in
             guard let layer = layersByID[layerID] else { return }
             targets.insert(.layer(layerID: layerID, field: .color))
-            if authoredIntensity(layer) != nil {
+            if layer.authoredLightIntensity != nil {
                 targets.insert(.layer(layerID: layerID, field: .intensity))
             }
             if let point = layer.pointLight,
@@ -392,15 +396,6 @@ struct SceneLightSnapshot {
         )
     }
 
-    private static func authoredIntensity(
-        _ layer: SceneRenderDescriptor.Layer
-    ) -> Float? {
-        layer.pointLight?.intensity
-            ?? layer.spotLight?.intensity
-            ?? layer.directionalLight?.intensity
-            ?? layer.tubeLight?.intensity
-    }
-
     private static func tube(
         layer: SceneRenderDescriptor.Layer,
         frame: simd_float4x4,
@@ -429,7 +424,8 @@ struct SceneLightSnapshot {
         frame: simd_float4x4,
         dynamicColor: SIMD3<Float>?,
         intensity: Float?,
-        radius: Float?
+        radius: Float?,
+        volumeWithoutOccluders: Bool, includesVolume: Bool
     ) -> Point? {
         guard let definition = layer.pointLight,
               let intensity,
@@ -446,7 +442,8 @@ struct SceneLightSnapshot {
             intensity: intensity,
             radius: radius,
             falloffExponent: definition.exponent ?? 2,
-            volume: intensity > 0 ? definition.unshadowedVolume : nil
+            volume: includesVolume && intensity > 0
+                ? definition.volumeContribution(withoutOccluders: volumeWithoutOccluders) : nil
         )
     }
 

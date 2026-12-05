@@ -110,7 +110,13 @@
         far.utilityLayer = nil; far.usesPerspective = true
         far.originXYZ = [0, 0, opacityPass == nil && gradientShadow ? 20 : 0]
         if opacityPass != nil { far.modelShadowCastIntent = .disabled }
-        var descriptor = SceneRenderDescriptor(lighting: nil, layers: [near, far],
+        var layers = [near, far]
+        if gradientShadow {
+            var shadowLight = SceneRenderDescriptor.Layer(id: 11, contentKind: "object")
+            shadowLight.directionalLight = .init(colorRGB: nil, intensity: nil, shadowCastIntent: .enabled)
+            layers.append(shadowLight)
+        }
+        var descriptor = SceneRenderDescriptor(lighting: nil, layers: layers,
             renderOrderLayerIDs: [7, 9], materialPasses: [primary, farPass])
         descriptor.hdrEnabled = item["hdr"] as? Bool ?? false
         descriptor.camera = .init(eye: [0, 0, 160], center: [0, 0, 0], up: [0, 1, 0],
@@ -310,7 +316,8 @@
         let output = device.makeTexture(descriptor: outputDescriptor)!, cb = queue.makeCommandBuffer()!
         let pass = SceneMainPassEncoder(commandBuffer: cb, target: output,
             clearColor: MTLClearColorMake(item["additive"] as! Bool ? 64.0 / 255.0 : 0, 0, 0, 0), clearEnabled: true)
-        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb)
+        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb,
+            shadowDimensionLimit: gradientShadow ? SceneShadowQuality.high.directionalDimensionLimit : nil)
         var leases: [SceneParticleDepthTargetLease] = []
         var snapshot = SceneDynamicSnapshot.empty(frameIndex: 1, generation: 1)
         if let components = item["dynamicBack"] as? [NSNumber] {

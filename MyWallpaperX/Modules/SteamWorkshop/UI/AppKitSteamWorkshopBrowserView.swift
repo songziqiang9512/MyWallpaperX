@@ -14,7 +14,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     var clipWidth: CGFloat { currentState == .grid && gridView.window != nil ? gridView.clipWidth : 0 }
     var selectedItem: SteamWorkshopBrowserItem? { gridView.selectedItem }
     var orderedSelection: [WallpaperReference] { gridView.orderedSelection }
-    var selectedPrimaryAction: (() -> Void)? { gridView.selectedPrimaryAction }
+    var selectedPrimaryCommand: (title: String, action: () -> Void)? { gridView.selectedPrimaryAction }
     @discardableResult func inspectSelectedItem() -> Bool { gridView.inspectSelectedItem() }
     var onClipWidthChange: ((CGFloat) -> Void)? {
         didSet { onClipWidthChange?(clipWidth) }

@@ -26,15 +26,19 @@ final class WallpaperManager {
     func pathExists(_ path: String) -> Bool { normalizedSourcePathExists(path) }
     func isThumbnailGenerationInFlight(for path: String) -> Bool { false }
     func hasRecentThumbnailGenerationFailure(for path: String) -> Bool { false }
-    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); completion?(nil) }
+    func currentCacheGeneration() -> UInt64 { 0 }
+    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); completion?(nil) }
     func resolvedThumbnailPath(for wallpaper: VideoWallpaper) -> String? {
+        resolvedThumbnailAsset(for: wallpaper)?.path
+    }
+    func resolvedThumbnailAsset(for wallpaper: VideoWallpaper) -> VideoThumbnailAsset? {
         lock.lock(); counts[Data(wallpaper.id.utf8), default: 0] += 1
         let block = blockedID == wallpaper.id
         if block { blockedID = nil }
         lock.unlock()
         if block { entered.signal(); release.wait() }
         guard let path = wallpaper.thumbnailPath, FileManager.default.fileExists(atPath: path) else { return nil }
-        return path
+        return VideoThumbnailAsset(path: path, nativeSize: nil, isGenerated: false)
     }
 }
 
@@ -78,6 +82,10 @@ final class WallpaperManager {
         var image: NSImage?
         provider.loadThumbnail(for: a) { image = $0 }
         checks["visibleConsumerReusesReadyPixelsAfterValidation"] = pump { image != nil } && manager.count(a.id) == 3
+        let countBeforeRevision = manager.count(a.id)
+        provider.replacePrefetch(with: [a], sourceRevisions: [Data(a.id.utf8): "replacement"])
+        checks["changedSourceRevisionRevalidatesOtherwiseUnchangedPrefetch"] =
+            pump { manager.count(a.id) == countBeforeRevision + 1 }
         let card = VideoCardProbe()
         func configure(_ wallpaper: VideoWallpaper) {
             card.configure(wallpaper: wallpaper, isSelected: false, isPlaying: false,
@@ -124,10 +132,11 @@ final class WallpaperManager {
         card.setThumbnailVisible(false); card.setThumbnailVisible(true)
         checks["readyCardDoesNotReloadOnHideReshow"] = manager.count(a.id) == beforeReadyHide
         configure(VideoWallpaper(id: "absent", path: root + "/absent.mp4", thumbnailPath: nil))
-        checks["actualFailureAppearsImmediately"] = pump { card.placeholderLabel.stringValue == "请检查文件路径" }
+        let missingFileLabel = String(localized: "Check the file path")
+        checks["actualFailureAppearsImmediately"] = pump { card.placeholderLabel.stringValue == missingFileLabel }
             && !card.placeholderLabel.isHidden && card.thumbnailImageView.image == nil
         RunLoop.main.run(until: Date().addingTimeInterval(0.14))
-        checks["failureCannotBeOverwrittenByDelayedLoading"] = card.placeholderLabel.stringValue == "请检查文件路径"
+        checks["failureCannotBeOverwrittenByDelayedLoading"] = card.placeholderLabel.stringValue == missingFileLabel
         let unicodeA = VideoWallpaper(id: "é", path: root + "/nfc.mp4", thumbnailPath: path + ".nfc")
         let unicodeB = VideoWallpaper(id: "e\u{301}", path: root + "/nfd.mp4", thumbnailPath: path + ".nfd")
         try FileManager.default.copyItem(atPath: path, toPath: unicodeA.thumbnailPath!)

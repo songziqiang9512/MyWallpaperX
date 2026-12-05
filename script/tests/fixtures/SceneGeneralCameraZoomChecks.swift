@@ -74,7 +74,7 @@ extension SceneDefault2DCameraInputChecks {
         var scene = generalZoomScene(["value": 3.0, "animation": generalZoomAnimation()], variant: variant)
         var general = scene["general"] as! [String: Any]
         general["hdr"] = hdr; general["bloom"] = true
-        general["bloomstrength"] = ["value": 0.35,
+        general["bloomstrength"] = ["value": 0.0,
             "animation": single([[0.2, 0.8]], fps: 30, length: 450)]
         scene["general"] = general
         let fixture = try Fixture(scene, key: variant == 0 ? "lensScale" : "renamedMagnification")
@@ -91,12 +91,22 @@ extension SceneDefault2DCameraInputChecks {
                 && (fixture.descriptor.camera.bloom.hdr != nil) == hdr
                 && fixture.timeline.diagnostics.contains { $0.hasPrefix("general bloomstrength:") } == hdr,
         ]
+        if !hdr {
+            let definitions = SceneDynamicSnapshotResolver.prepare(definitions: fixture.definitions)
+            let configuration = fixture.descriptor.camera.bloom
+            facts["zero-seed-bloom-keeps-timeline-producer"] = configuration.strength == 0
+                && configuration.preparation(for: .bgra8Unorm, definitions: definitions) == .pipeline
+        }
         var values: [Double] = []
         for (time, expected) in [(0.0, 3.0), (10, 3), (15, 1), (16, 1)] {
             let (snapshot, _) = try fixture.frame(sceneTime: time)
             values.append(scalar(snapshot[generalZoomTarget]?.value))
             facts["time-\(time)-typed-frame"] = snapshot[generalZoomTarget]?.source == .timeline
                 && generalZoomReachesFrame(snapshot, in: fixture, value: expected)
+            if !hdr && time == 10 {
+                facts["timeline-restores-bloom-contribution"] = snapshot[bloom]?.source == .timeline
+                    && fixture.descriptor.camera.bloom.resolving(snapshot).standardContributes(to: .bgra8Unorm)
+            }
         }
         return ["facts": facts, "zooms": values]
     }

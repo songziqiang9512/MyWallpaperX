@@ -3,6 +3,39 @@ import Metal
 import simd
 
 extension SceneMetalRenderer {
+    func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]?,
+        orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
+        worldFrames: [Int: simd_float4x4], snapshot: SceneDynamicSnapshot,
+        layerByID: [Int: SceneRenderDescriptor.Layer], cameraFrame: SceneParticleCameraFrame,
+        modelFrame: StaticModelFrame, allowsSceneReflection: Bool
+    ) -> Int? {
+        guard let pipeline = staticModelResources.pipeline,
+              let draws = modelFrame.prepared ?? precomputed ?? shadowDrawCandidates(orderedLayers: orderedLayers,
+            visible: visible, worldFrames: worldFrames,
+            snapshot: snapshot, groups: nil, state: modelFrame),
+              let first = orderedLayers.firstIndex(where: {
+                  draws[$0.id]?.isEmpty == false
+              }) else { return nil }
+        modelFrame.prepared = draws
+        let missingAdditive = pipeline.hasMissingMultisampleAdditive
+        let missingReflection = allowsSceneReflection && pipeline.hasMissingMultisampleReflection
+        if missingAdditive || missingReflection {
+            let incompatible = draws.contains { id, parts in
+                let checksReflection = missingReflection
+                    && staticModelResources.reflectiveLayerIDs.contains(id)
+                    && layerByID[id].map { cameraFrame.resolvesPerspective(for: $0) } == true
+                return parts.contains { draw in
+                    let additive = draw.entry.materialBlending == .additive
+                    return additive && missingAdditive
+                        || checksReflection && (draw.material.surfaceProfile?.reflectivity ?? 0) > 0
+                            && !pipeline.preservesReflectionInMultisample(additiveRGB: additive)
+                }
+            }
+            if incompatible { return nil }
+        }
+        return first
+    }
+
     struct StaticModelDraw {
         let entry: ScenePreparedStaticModelResources.Entry
         let mesh: SceneStaticModelMesh
@@ -14,6 +47,7 @@ extension SceneMetalRenderer {
         let normalMatrix: simd_float3x3
         let material: SceneStaticModelMaterial
         let alpha: Float
+        var ordinaryTextureUse: SceneTextureUse.Binding? = nil
     }
 
     /// Pass-scoped scene depth in one command buffer. Models and qualified
@@ -50,8 +84,12 @@ extension SceneMetalRenderer {
             }
         }
         private let commandBuffer: MTLCommandBuffer
-        let collectsVolumeOccluders: Bool
+        enum VolumeOcclusion { case inactive, replay, witness, witnessed }
+
+        var volumeOcclusion: VolumeOcclusion
         var volumeOccluders: [VolumeOccluder] = []
+
+        var hasVolumeOccluder: Bool { !volumeOccluders.isEmpty || volumeOcclusion == .witnessed }
         var cameraParallaxOffset: ((SceneRenderDescriptor.Layer) -> SIMD2<Float>)?
         // A present nil rejects this frame's direct draw; absence preserves the
         // immutable static resource. All passes consume this one publication.
@@ -68,15 +106,21 @@ extension SceneMetalRenderer {
         var imageMaterialStates: [Int: SceneMaterialRenderState] = [:]
         var unavailableImageMaterialLayerIDs: Set<Int> = []
         var sceneDepthFailureReason: String?
+        let shadowDimensionLimit: Int?
         var shadows: [SceneStaticModelShadow] = []
         var shadowLights: [SceneLightSnapshot.ShadowLight] = []
         var hadEligibleShadowReceiver = false
         var shadowUse: SceneShadowUse?
         var pins: [SceneGraphRenderTargetResidencyPin] = []
 
-        init(commandBuffer: MTLCommandBuffer, collectsVolumeOccluders: Bool = false) {
+        let observesTextureUse: Bool
+
+        init(commandBuffer: MTLCommandBuffer, shadowDimensionLimit: Int? = nil, volumeOcclusion: VolumeOcclusion = .inactive,
+             observesTextureUse: Bool = false) {
             self.commandBuffer = commandBuffer
-            self.collectsVolumeOccluders = collectsVolumeOccluders
+            self.shadowDimensionLimit = shadowDimensionLimit
+            self.volumeOcclusion = volumeOcclusion
+            self.observesTextureUse = observesTextureUse
         }
 
         func cameraClipProjection(for layer: SceneRenderDescriptor.Layer,
@@ -218,6 +262,7 @@ extension SceneMetalRenderer {
         let normalMatrix = parts.contains { $0.material.requiresSurfaceNormal }
             ? SceneStaticModelPipeline.normalMatrix(for: world) : nil
         var hasMissingInput = false
+        let observesTextureUse = state?.observesTextureUse == true
         let draws: [StaticModelDraw] = parts.compactMap { entry in
             let material = entry.material.resolvingDynamicValues(
                 layerID: layer.id, materialPath: entry.dynamicMaterialPath, snapshot: snapshot
@@ -237,6 +282,7 @@ extension SceneMetalRenderer {
             let frame: SceneTextureUVTransform
             let sampling: SceneTextureSampling
             let premultiplied: Bool
+            var ordinaryTextureUse: SceneTextureUse.Binding?
             let userAlbedo: SceneTextureCandidate?
             if let property = entry.userAlbedoProperty {
                 switch textureRegistry.lookup(.materialUserProperty(property)) {
@@ -257,6 +303,7 @@ extension SceneMetalRenderer {
                     texture = candidate.texture; frame = candidate.uvTransform
                     sampling = candidate.sampling
                     premultiplied = candidate.content == .color(.resolved(.premultipliedAlpha))
+                    if observesTextureUse { ordinaryTextureUse = candidate.ordinaryTextureUse }
                 case let .named(reference):
                     guard let albedo = dependencyRuntime.staticModelNamedAlbedo(
                         for: layer.id, materialPath: entry.materialPath,
@@ -272,7 +319,8 @@ extension SceneMetalRenderer {
             }
             return StaticModelDraw(entry: entry, mesh: mesh, texture: texture, textureFrame: frame,
                 sampling: sampling, premultiplied: premultiplied,
-                world: world, normalMatrix: partNormalMatrix, material: material, alpha: alpha)
+                world: world, normalMatrix: partNormalMatrix, material: material, alpha: alpha,
+                ordinaryTextureUse: ordinaryTextureUse)
         }
         return (draws, !hasMissingInput)
     }
@@ -363,11 +411,16 @@ extension SceneMetalRenderer {
                 frameEpoch: textureRegistry.frameEpoch, commandBuffer: commandBuffer,
                 rasterSampleCount: rasterSampleCount, observeShadowBindings: observeShadowBindings,
                 observeReflectionBinding: environment?.recordEnvironmentSample, encoder: encoder)
-            if encoded && state.collectsVolumeOccluders && usesPerspective && pass.isSceneRoot
-                && draw.entry.writesDepth && draw.entry.materialBlending == .normal && draw.alpha == 1 {
-                state.volumeOccluders.append(.init(mesh: draw.mesh,
-                    modelToClip: viewProjection * draw.world, cullMode: draw.material.cullMode,
-                    testsDepth: draw.entry.testsDepth))
+            if encoded && (state.volumeOcclusion == .replay || state.volumeOcclusion == .witness)
+                && usesPerspective && pass.isSceneRoot && draw.entry.writesDepth
+                && draw.entry.materialBlending == .normal && draw.alpha == 1 {
+                if state.volumeOcclusion == .replay {
+                    state.volumeOccluders.append(.init(mesh: draw.mesh,
+                        modelToClip: viewProjection * draw.world, cullMode: draw.material.cullMode,
+                        testsDepth: draw.entry.testsDepth))
+                } else {
+                    state.volumeOcclusion = .witnessed
+                }
             }
 #if DEBUG
             if let trace = pass.compositionTrace, trace.isCompositionSelected {
@@ -420,11 +473,8 @@ extension SceneMetalRenderer {
                     String(describing: ObjectIdentifier(commandBuffer)), String(encoded), world)
             }
 #endif
-            if encoded, pass.textureUse != nil,
-               case let .asset(identity) = draw.entry.albedoSource,
-               let source = textureRegistry.resource(for: .asset(identity))?.publication.candidate,
-               source.texture === draw.texture {
-                pass.recordOrdinaryTextureUse(source.ordinaryTextureUse)
+            if encoded, let ordinaryTextureUse = draw.ordinaryTextureUse {
+                pass.recordOrdinaryTextureUse(ordinaryTextureUse)
             }
             encodedLit = encodedLit || (encoded && draw.material.receivesLighting)
             encodedDepthWriter = encodedDepthWriter || (encoded && draw.entry.writesDepth)
@@ -791,7 +841,8 @@ extension SceneMetalRenderer {
                     }
                     if framePlans[layer.id] == nil, ["image", "solid", "text"].contains(layer.contentKind) {
                         let resolution: SceneLitCapturePayloadResolution
-                        if let profile = baseMaterialProviderBindings.lightingProfile(for: layer), profile.surfaceEnabled {
+                        if let profile = baseMaterialProviderBindings.lightingProfile(for: layer),
+                           profile.drawsSurface(allowsSceneReflection: environmentSource != nil) {
                             let model = imageModelMatrix(for: layer, worldFramesByLayerID: worldFrames,
                                 renderSizeOverride: imageTextures.layerSourceRenderSize(for: layer.id),
                                 textPlacement: imageTextures.layerSourceTextPlacement(for: layer.id),
@@ -810,7 +861,8 @@ extension SceneMetalRenderer {
                         } else { resolution = .miss(.profileMissing) }
                         guard let dimensions = compositionScratchDimensions(for: layer, pool: pool,
                             imageTextures: imageTextures, frameContext: frameContext, worldFrames: worldFrames,
-                            cameraFrame: cameraFrame, parallax: parallax, lightingResolution: resolution),
+                            cameraFrame: cameraFrame, parallax: parallax,
+                            allowsSceneReflection: environmentSource != nil, lightingResolution: resolution),
                               let targets = pool.reserveCompositionTargets(dimensions: dimensions, commandBuffer: commandBuffer)
                         else { return nil }
                         targets.forEach { mainPass.retainCompositionPin($0.pin) }

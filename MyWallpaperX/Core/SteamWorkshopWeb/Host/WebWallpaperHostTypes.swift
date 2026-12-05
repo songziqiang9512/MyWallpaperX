@@ -113,16 +113,16 @@ extension WallpaperEngine {
         let id: UUID
         let entryURL: URL
         let rootURL: URL
-        let propertiesJSON: String?
-        let resourceGrants: [WebWallpaperResourceGrant]
-        let propertyRevision: UInt64
-        let resourceRevision: UInt64
+        var propertiesJSON: String?
+        var resourceGrants: [WebWallpaperResourceGrant]
+        var propertyRevision: UInt64
+        var resourceRevision: UInt64
         let source: WebWallpaperLaunchSource
         let recordID: String?
         let language: String
         let allowedNetworkHosts: Set<String>
         let runtimeProfile: WebRuntimeProfile
-        let multiDisplayEnabled: Bool
+        var multiDisplayEnabled: Bool
         let resourceLifetime: PlaybackResourceLifetime?
 
         init(
@@ -155,6 +155,19 @@ extension WallpaperEngine {
             self.runtimeProfile = runtimeProfile
             self.multiDisplayEnabled = multiDisplayEnabled
             self.resourceLifetime = resourceLifetime
+        }
+
+        @discardableResult
+        mutating func apply(_ update: WebWallpaperPropertyUpdate) -> Bool {
+            guard update.requestID == id, update.revision > propertyRevision,
+                  update.resourceRevision >= resourceRevision,
+                  update.resourceGrants == resourceGrants || update.resourceRevision > resourceRevision
+            else { return false }
+            propertiesJSON = update.propertiesJSON
+            resourceGrants = update.resourceGrants
+            propertyRevision = update.revision
+            resourceRevision = update.resourceRevision
+            return true
         }
     }
 
@@ -404,7 +417,7 @@ final class DedicatedWebWallpaperHostPlaceholderAdapter: NSObject, WallpaperEngi
     struct SurfaceDisplayInputs: Equatable {
         let frame: CGRect
         let scale: CGFloat
-        let defaultFPS: Int
+        var defaultFPS: Int
 
         func hasSameLayout(as other: Self) -> Bool {
             frame == other.frame && scale == other.scale

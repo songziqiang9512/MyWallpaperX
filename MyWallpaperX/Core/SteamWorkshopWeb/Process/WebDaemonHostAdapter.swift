@@ -24,20 +24,16 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         var isCancelling = false
         var shouldRecoverOnExit = false
         var visibilityConfirmed = false
+        var displayScopeAfterHandoff: Bool?
         var activationSent = false
         var cancelCompletions: [() -> Void] = []
         var retirementCompletions: [() -> Void] = []
         var outputActivityAwaitingExit: Set<UUID> = []
         var outputActivityCompletions: [UUID: (desired: Bool, completion: (Bool) -> Void)] = [:]
-        let request: WallpaperEngine.WebWallpaperLaunchRequest
+        var request: WallpaperEngine.WebWallpaperLaunchRequest
         let transport: DaemonProcessTransport
         let mediaConsumer = UUID()
         var state: WallpaperEngine.WebWallpaperRuntimeState
-        var propertiesJSON: String?
-        var resourceGrants: [WebWallpaperResourceGrant]
-        var propertyRevision: UInt64
-        var resourceRevision: UInt64
-        var multiDisplayEnabled: Bool
         var frames = DaemonNewlineFrameBuffer()
         var usage: Set<UUID> = []
         var hello = false
@@ -76,27 +72,12 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
              transport: DaemonProcessTransport, recoveryAttempt: Int, ticket: PlaybackSwitchTicket) {
             self.ticket = ticket
             self.request = request; self.state = state; self.transport = transport
-            propertiesJSON = request.propertiesJSON
-            resourceGrants = request.resourceGrants
-            propertyRevision = request.propertyRevision
-            resourceRevision = request.resourceRevision
-            multiDisplayEnabled = request.multiDisplayEnabled
             self.recoveryAttempt = recoveryAttempt
 #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--mwx-debug-web-startup-report") {
                 startupTiming = StartupTimingObservation()
             }
 #endif
-        }
-
-        var executionRequest: WallpaperEngine.WebWallpaperLaunchRequest {
-            .init(id: request.id, entryURL: request.entryURL, rootURL: request.rootURL,
-                  propertiesJSON: propertiesJSON, source: request.source,
-                  recordID: request.recordID, language: request.language,
-                  runtimeProfile: request.runtimeProfile, multiDisplayEnabled: multiDisplayEnabled,
-                  resourceLifetime: request.resourceLifetime, resourceGrants: resourceGrants,
-                  propertyRevision: propertyRevision, resourceRevision: resourceRevision,
-                  allowedNetworkHosts: request.allowedNetworkHosts)
         }
     }
 
@@ -302,21 +283,26 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
         if let active { send(.debugExerciseFailure, to: active) }
     }
 #endif
-    var hasLivePlayback: Bool { !liveSessions.isEmpty }
     var hasPendingRequest: Bool { candidate != nil || displayRebuildSource != nil || preparedProcess?.isIdle == false }
-    var activeRequest: WallpaperEngine.WebWallpaperLaunchRequest? { active?.executionRequest }
+    var activeRequest: WallpaperEngine.WebWallpaperLaunchRequest? { active?.request }
 
-    /// A committed request can temporarily have no active process. Only its
-    /// exact pending/recovering input may receive edits; an unrelated candidate
-    /// is a new selection and never substitutes for that committed identity.
-    func propertyUpdateSession(for requestID: UUID) -> Session? {
-        if let active, active.request.id == requestID { return active }
-        if let pending = pendingRecovery?.session, pending.request.id == requestID { return pending }
-        if let candidate, candidate.recoveryAttempt > 0, candidate.request.id == requestID { return candidate }
-        if let rebuilding = displayRebuildSource, rebuilding.recoveryAttempt > 0,
-           rebuilding.request.id == requestID { return rebuilding }
-        return nil
+    private var propertySessions: [Session] {
+        [active, candidate, displayRebuildSource, pendingRecovery?.session].compactMap { $0 }
     }
+
+    func propertyRequests(recordID: String, entryURL: URL?) -> [WallpaperEngine.WebWallpaperLaunchRequest] {
+        var requests = [deferredPreparation?.request].compactMap { $0 }
+        requests.append(contentsOf: propertySessions.map(\.request))
+        var seen: Set<UUID> = []
+        return requests.filter { request in
+            guard seen.insert(request.id).inserted else { return false }
+            if let owner = request.recordID { return owner == recordID }
+            return entryURL.map {
+                request.entryURL.resolvingSymlinksInPath().standardizedFileURL == $0.resolvingSymlinksInPath().standardizedFileURL
+            } ?? false
+        }
+    }
+
     var activeRecordIDs: Set<String> {
         Set(liveSessions.compactMap { $0.request.recordID })
     }
@@ -436,13 +422,21 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
     }
 
     func updateDisplayConfiguration(multiDisplayEnabled: Bool) {
-        displayRebuildSource?.multiDisplayEnabled = multiDisplayEnabled
-        if let candidate, candidate.multiDisplayEnabled != multiDisplayEnabled {
-            candidate.multiDisplayEnabled = multiDisplayEnabled
-            rebuildCandidateSession(candidate)
+        pendingRecovery?.session.request.multiDisplayEnabled = multiDisplayEnabled
+        deferredPreparation?.request.multiDisplayEnabled = multiDisplayEnabled
+        displayRebuildSource?.request.multiDisplayEnabled = multiDisplayEnabled
+        if let candidate {
+            let changed = candidate.request.multiDisplayEnabled != multiDisplayEnabled
+            if candidate.visibilityConfirmed {
+                candidate.displayScopeAfterHandoff = changed ? multiDisplayEnabled : nil
+            } else if changed {
+                candidate.request.multiDisplayEnabled = multiDisplayEnabled
+                if candidate.hello { rebuildCandidateSession(candidate) }
+            }
         }
-        for session in [active, candidate].compactMap({ $0 }) + Array(standby.values) {
-            session.multiDisplayEnabled = multiDisplayEnabled
+        for session in [active].compactMap({ $0 }) + Array(standby.values)
+            where session.request.multiDisplayEnabled != multiDisplayEnabled {
+            session.request.multiDisplayEnabled = multiDisplayEnabled
             if session.hello { send(.displays(multiDisplayEnabled), to: session) }
         }
     }
@@ -461,6 +455,16 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
             updateSpectrumTargets()
             lastAudioDemand = false
             if let id { eventHandler?(.stopped(requestID: id)) }
+            return
+        }
+        if case let .applyProperties(update) = command {
+            if deferredPreparation?.request.id == update.requestID {
+                deferredPreparation?.request.apply(update)
+            } else if let session = propertySessions.first(where: { $0.request.id == update.requestID }),
+                      session.request.apply(update),
+                      session.hello, !session.didObserveExit, !session.isCancelling, !session.isRetiring {
+                send(.runtime(command), to: session)
+            }
             return
         }
         if case let .setFrameRateSuggestion(suggestion) = command {
@@ -485,16 +489,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
                 session.state.frameRateSuggestion = suggestion
             case let .pushAudioSpectrum(levels):
                 session.state.spectrumLevels = levels
-            case let .applyProperties(update):
-                guard propertyUpdateSession(for: update.requestID) === session,
-                      update.revision > session.propertyRevision,
-                      update.resourceRevision >= session.resourceRevision,
-                      update.resourceGrants == session.resourceGrants || update.resourceRevision > session.resourceRevision else { continue }
-                session.propertiesJSON = update.propertiesJSON
-                session.resourceGrants = update.resourceGrants
-                session.propertyRevision = update.revision
-                session.resourceRevision = update.resourceRevision
-            case .stop: break
+            case .applyProperties, .stop: break
             }
             if session.hello, !session.didObserveExit { send(.runtime(command), to: session) }
         }
@@ -541,7 +536,7 @@ final class WebDaemonHostAdapter: WallpaperEngine.WebWallpaperHostAdapter {
 #if DEBUG
             session.startupTiming?.launchEnqueuedAt = ProcessInfo.processInfo.systemUptime
 #endif
-            send(.launch(.init(session.executionRequest, state: session.state)), to: session)
+            send(.launch(.init(session.request, state: session.state)), to: session)
             updateSpectrumTargets()
         case let .host(event):
             switch event {

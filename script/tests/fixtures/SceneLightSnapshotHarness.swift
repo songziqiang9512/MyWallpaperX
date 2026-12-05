@@ -557,7 +557,8 @@ enum LightSnapshotHarness {
     static func checkAuthoredDirectLights() {
         let point = ScenePointLightDefinition.parse([
             "light": "lpoint", "color": "0.25 0.5 0.75", "intensity": 4,
-            "radius": 80, "exponent": 3,
+            "radius": 80, "exponent": 3, "castvolumetrics": true, "castshadow": true,
+            "density": 2, "volumetricsexponent": 3,
         ])!
         let spot = SceneSpotLightDefinition.parse([
             "light": "lspot", "color": "0.75 0.5 0.25", "intensity": 2,
@@ -577,16 +578,17 @@ enum LightSnapshotHarness {
         ), layers: layers, sceneOrthoHeight: 360)
         let layerMap = Dictionary(uniqueKeysWithValues: layers.map { ($0.id, $0) })
         let frames = SceneLayerWorldFrameResolver.compute(descriptor: descriptor, byID: layerMap)
-        func snapshot(visible: Set<Int>) -> SceneAuthoredShaderLightingInputs {
+        func snapshot(visible: Set<Int>, includesPointVolume: Bool = true) -> SceneLightSnapshot {
             SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: frames,
-                visibleLayerIDs: visible, directLightSlots: (2, 1)).authoredShaderLighting
+                visibleLayerIDs: visible, directLightSlots: (2, 1), pointVolumeWithoutOccluders: true,
+                includesPointVolume: includesPointVolume)
         }
         func vector(_ data: Data, slot: Int = 0) -> SIMD4<Float> {
             data.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: slot * 16, as: SIMD4<Float>.self) }
         }
         let original = snapshot(visible: [51, 70])
-        let direct = original.directLights
-        precondition(original.ambient == SIMD3(0.125, 0.25, 0.5))
+        let direct = original.authoredShaderLighting.directLights
+        precondition(original.authoredShaderLighting.ambient == SIMD3(0.125, 0.25, 0.5))
         precondition(direct.pointOrigin.count == 32 && direct.spotColor.count == 16)
         precondition(vector(direct.pointColor) == SIMD4(1, 2, 3, 80))
         precondition(vector(direct.pointOrigin) == SIMD4(120, 160, 80, 3))
@@ -594,12 +596,24 @@ enum LightSnapshotHarness {
         precondition(vector(direct.spotColor) == SIMD4(1.5, 1, 0.5, 90))
         precondition(simd_length(vector(direct.spotOrigin) - SIMD4(400, 240, 100, 0.8660254)) < 0.0001)
         precondition(simd_length(vector(direct.spotDirection) - SIMD4(0.15425145, -0.9880316, 0, 0.5)) < 0.0001)
-        let moved = snapshot(visible: [52, 70]).directLights
+        let moved = snapshot(visible: [52, 70]).authoredShaderLighting.directLights
         precondition(vector(moved.pointOrigin) == SIMD4(90, 162, 81, 3))
         precondition(vector(moved.pointOrigin, slot: 1) == .zero)
-        let both = snapshot(visible: [51, 52, 70]).directLights
+        let both = snapshot(visible: [51, 52, 70]).authoredShaderLighting.directLights
         precondition(vector(both.pointOrigin) == vector(direct.pointOrigin))
         precondition(vector(both.pointOrigin, slot: 1) == vector(moved.pointOrigin))
+        let disabled = snapshot(visible: [51, 70], includesPointVolume: false)
+        let restored = snapshot(visible: [51, 70])
+        precondition(original.point.first?.volume?.density == 2 && disabled.point.first?.volume == nil
+            && restored.point.first?.volume == original.point.first?.volume)
+        for frame in [original, disabled, restored] {
+            precondition(frame.point.map(\.intensity) == [4] && frame.spot.map(\.intensity) == [2]
+                && frame.shadowLights.compactMap(\.layerID) == [51])
+            let current = frame.authoredShaderLighting.directLights
+            precondition(current.pointColor == direct.pointColor && current.pointOrigin == direct.pointOrigin
+                && current.spotColor == direct.spotColor && current.spotOrigin == direct.spotOrigin
+                && current.spotDirection == direct.spotDirection)
+        }
         let noConsumer = SceneLightSnapshot.make(descriptor: descriptor, worldFramesByLayerID: frames)
         precondition(noConsumer.authoredShaderLighting.directLights.pointOrigin.isEmpty)
         precondition(noConsumer.authoredShaderLighting.directLights.spotColor.isEmpty)

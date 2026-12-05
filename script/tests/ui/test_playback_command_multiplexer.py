@@ -277,6 +277,25 @@ final class Handler: PlaybackEngineControlling {
         precondition(scene.qualityCommands == [.setSceneRenderQuality(quality.scene)])
         precondition(web.qualityCommands == [.setWebFrameRateSuggestion(30)] && video.qualityCommands.isEmpty)
 
+        let fixedFPS = AnimationFrameRate(rawValue: 17)!
+        quality.webFrameRateMode = .fixed(fixedFPS)
+        mux.applyQualityPreference(quality, defaults: defaults)
+        precondition(defaults.dictionary(forKey: PlaybackQualityPreference.userDefaultsKey)?["webFrameRateMode"] as? String == "fixed:17")
+        precondition(PlaybackQualityPreference.read(from: defaults) == quality)
+        precondition(web.qualityCommands.last == .setWebFrameRateSuggestion(17) && web.qualityCommands.count == 2)
+        SceneQualityPreset.low.apply(to: &quality)
+        mux.applyQualityPreference(quality, defaults: defaults)
+        precondition(web.qualityCommands.count == 2 && quality.webFrameRateMode == .fixed(fixedFPS))
+        quality.webFrameRateMode = .fixed(quality.animationFrameRate)
+        mux.applyQualityPreference(quality, defaults: defaults)
+        precondition(web.qualityCommands.last == .setWebFrameRateSuggestion(25))
+        quality.webFrameRateMode = .followAnimationFrameRate
+        mux.applyQualityPreference(quality, defaults: defaults)
+        precondition(web.qualityCommands.count == 3 && video.qualityCommands.isEmpty)
+        for rawValue in ["fixed:", "fixed:9", "fixed:121", "fixed:17.5", "unknown"] {
+            precondition(WebFrameRateMode(rawValue: rawValue) == nil)
+        }
+
         var fresh = PlaybackQualityPreference.defaults
         SceneQualityPreset.ultra.apply(to: &fresh)
         mux.applyQualityPreference(fresh, defaults: defaults)

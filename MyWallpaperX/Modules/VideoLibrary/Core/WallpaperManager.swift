@@ -120,8 +120,7 @@ class WallpaperManager: ObservableObject {
     let thumbnailQueue = DispatchQueue(label: "com.mywallpaper.thumbnail", qos: .utility, attributes: .concurrent)
     let staticFrameQueue = DispatchQueue(label: "com.mywallpaper.staticframe", qos: .background)
     let thumbnailGenerationLimiter = DispatchSemaphore(value: 2)
-    var thumbnailInFlightHandlers: [String: [(request: ThumbnailRequest?, completion: (VideoThumbnailAsset?) -> Void)]] = [:]
-    let thumbnailInFlightLock = NSLock()
+    var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
     var scheduledStaticFramePaths = Set<String>()
     let staticFrameScheduleLock = NSLock()
     var cacheGeneration: UInt64 = 0
@@ -130,8 +129,7 @@ class WallpaperManager: ObservableObject {
     var pendingMissingIndexedTitles = Set<String>()
     var missingIndexedAlertWorkItem: DispatchWorkItem?
     var missingIndexedSourceScanWorkItem: DispatchWorkItem?
-    var thumbnailGenerationFailures: [String: Date] = [:]
-    let thumbnailGenerationFailureLock = NSLock()
+    var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
     var wallpapersAutoSaveWorkItem: DispatchWorkItem?
     struct WallpaperIndexSaveSnapshot {
         let wallpapers: [VideoWallpaper]

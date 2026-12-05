@@ -78,7 +78,6 @@ public final class WallpaperEngine: NSObject {
     var currentWallpaper: VideoWallpaper?
     var currentContentPath: String?
     var currentPlaybackContentKind: PlaybackContentKind?
-    var currentWebPropertiesJSON: String?
     var currentWebRecordID: String?
     var currentWebRequestID: UUID?
     var activeVideoExecution: VideoSwitchExecution?
@@ -209,7 +208,6 @@ public final class WallpaperEngine: NSObject {
         }
         currentContentPath = nil
         currentPlaybackContentKind = nil
-        currentWebPropertiesJSON = nil
         currentWebRecordID = nil
         currentWebRequestID = nil
         currentWallpaper = nil
@@ -226,7 +224,6 @@ public final class WallpaperEngine: NSObject {
         currentWallpaper = nil
         currentContentPath = nil
         currentPlaybackContentKind = nil
-        currentWebPropertiesJSON = nil
         currentWebRecordID = nil
         currentWebRequestID = nil
     }

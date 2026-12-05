@@ -178,9 +178,12 @@ final class SceneResolvedMaterialGraphExecutor {
 #if DEBUG
     var typedUniformPublicationIdentities: Set<String> = []
 #endif
+    let terminalSamples: Int
+
     init?(
         device: MTLDevice,
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
+        terminalSamples: Int = 1,
         capturesExecutionDiagnostics: Bool = true
     ) {
         guard let materialEncoder = SceneResolvedMaterialPassEncoder(device: device) else {
@@ -189,13 +192,14 @@ final class SceneResolvedMaterialGraphExecutor {
         self.device = device
         self.capabilities = capabilities
         self.materialEncoder = materialEncoder
+        self.terminalSamples = terminalSamples
 #if DEBUG
         self.capturesExecutionDiagnostics = capturesExecutionDiagnostics
 #else
         self.capturesExecutionDiagnostics = false
 #endif
         pipelineWarmupReport = materialEncoder.warmup(
-            capabilities.launchPipelineWarmupPlans(device: device)
+            capabilities.launchPipelineWarmupPlans(device: device, terminalSamples: terminalSamples)
         )
 #if DEBUG
         if capturesExecutionDiagnostics {
@@ -317,6 +321,7 @@ final class SceneResolvedMaterialGraphExecutor {
                       uniforms: sourceUniforms,
                       pipeline: sourcePipeline,
                       sourceLighting: sourceLighting,
+                      puppetAtlasSurface: frameInputs.puppetAtlasSurface,
                       prefix: capability.sceneBackgroundRequirement?.capturesTextSourcePrefixRGB == true
                         ? sceneBackgroundResource.map {
                             ($0.publication.texture, frameInputs.terminalReplayModelViewProjection
@@ -677,9 +682,11 @@ final class SceneResolvedMaterialGraphExecutor {
               preparedGraph.queueIdentity == ObjectIdentifier(commandBuffer.commandQueue),
               mainPass.belongs(to: commandBuffer),
               let replay = preparedGraph.terminalMaterialReplay else { return false }
-        return mainPass.encodePreparedDraw { target, buffer in
-            materialEncoder.drawInsideExistingEncoder(replay, target: target, commandBuffer: buffer)
-        }
+        guard let draw = materialEncoder.preparedTerminalDraw(replay, mainPass: mainPass,
+                                                               commandBuffer: commandBuffer),
+              let encoder = mainPass.encoder() else { return false }
+        draw(encoder)
+        return true
     }
 
     func encodeResult(

@@ -46,8 +46,17 @@ nonisolated extension SceneTexContainerReader {
         let isLZ4: Bool
         fileprivate let storedRange: Range<Int>
 
-        func materialize(data: Data) throws -> SceneTexContainer.Mip {
-            try .init(width: width, height: height, depth: depth, data: decode(data: data))
+        func materialize(data: Data, retainsOwnedMP4Snapshot: Bool = false) throws -> SceneTexContainer.Mip {
+            if retainsOwnedMP4Snapshot, !isLZ4, storedRange.upperBound == data.endIndex {
+                let payload = data[storedRange]
+                // Retain only the MP4 and its bounded TEX header in this snapshot.
+                if SceneTexContainer.isMP4Payload(payload),
+                   !SceneTexContainer.isWebMPayload(payload),
+                   !SceneTexContainer.isEmbeddedImagePayload(payload) {
+                    return .init(width: width, height: height, depth: depth, data: payload)
+                }
+            }
+            return try .init(width: width, height: height, depth: depth, data: decode(data: data))
         }
 
         func decode(data: Data) throws -> Data {

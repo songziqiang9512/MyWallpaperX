@@ -322,6 +322,23 @@ enum SceneLayerColorBlendRenderer {
             }
         }
         if blendMode == 0 {
+            if mainPass.localSolidMultisampleLayerID == layer.id,
+               terminalDepth == nil, terminalMaterialState == nil, geometryProduct == nil,
+               dependencyTexture == nil, uniforms.sourceSampling.y <= 1, uniforms.distanceFog.color.w <= 0.5,
+               texture.pixelFormat == .rgba8Unorm || texture.pixelFormat == .rgba8Unorm_srgb
+                   || texture.pixelFormat == .bgra8Unorm || texture.pixelFormat == .bgra8Unorm_srgb,
+               uniforms.alpha > 0, uniforms.alpha <= 1,
+               (0...1).contains(uniforms.tint.x), (0...1).contains(uniforms.tint.y),
+               (0...1).contains(uniforms.tint.z),
+               let local = pipeline.multisampleColorOnlyBinding,
+               let composite = mainPass.prepareLocalTerminal?(mvp, local.samples, layer.id, { encoder, _ in
+                   local.bind(encoder)
+                   pipeline.drawLayer(texture: texture, mvp: mvp, uniforms: uniforms, encoder: encoder)
+               }) {
+                guard let encoder = mainPass.encoder() else { return false }
+                composite(encoder)
+                return true
+            }
             let encoder: MTLRenderCommandEncoder?
             if let terminalDepth { encoder = terminalDepth.encoder(mainPass) }
             else { encoder = mainPass.encoder() }

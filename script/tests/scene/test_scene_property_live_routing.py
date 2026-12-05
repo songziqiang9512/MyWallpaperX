@@ -795,6 +795,7 @@ class SceneTextureSelectionAdmissionTests(unittest.TestCase):
             SCENE_ROOT / "Resources/Textures/SceneTextureLookupIdentity.swift",
             SCENE_ROOT / "Resources/Textures/SceneImageTextureUploader.swift",
             SCENE_ROOT / "Resources/Textures/SceneImageTextureUploader+Resample.swift",
+            SCENE_ROOT / "Resources/Textures/SceneOrdinaryImageMipSelection.swift",
             SCENE_ROOT / "Resources/Textures/SceneResourceBudget.swift",
             SCENE_ROOT / "Resources/Providers/SceneVideoPayloadPreparation.swift",
             SCENE_ROOT / "Resources/Providers/SceneVideoOwnedFile.swift",

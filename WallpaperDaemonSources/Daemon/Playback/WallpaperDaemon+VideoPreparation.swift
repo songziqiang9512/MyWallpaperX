@@ -20,7 +20,7 @@ extension WallpaperDaemon {
         outputActivityAllowed = true
         videoPreparation?.isCommitted = true
         activePlayer.volume = 0
-        inactivePlayer.volume = currentVolume
+        applyVideoOutputVolume(to: preparation.incomingSlot)
         if paused { inactivePlayer.pause() }
         else { inactivePlayer.rate = playbackRate }
         let targetFrame = window.contentView.map {
@@ -39,12 +39,14 @@ extension WallpaperDaemon {
     }
 
     func completeVideoTransition(token: Int) {
-        guard videoPreparation?.token == token, switchToken == token else { return }
+        guard videoPreparation?.token == token, switchToken == token,
+              videoPreparation?.transitionComplete == false else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         inactiveLayer.opacity = 0
         CATransaction.commit()
         videoPreparation?.transitionComplete = true
+        if activationVisibilityDeadline != nil { checkVideoActivationVisibility(token: token) }
     }
 
     func cancelVideoPreparation(requestID: Int? = nil) {
@@ -80,7 +82,7 @@ extension WallpaperDaemon {
         fallbackLayer.opacity = 0
         CATransaction.commit()
         clearVideoSlot(preparation.incomingSlot)
-        activePlayer.volume = outputActivityAllowed ? currentVolume : 0
+        applyVideoOutputVolume(to: activeSlot)
         if paused || !outputActivityAllowed { activePlayer.pause() }
         else { activePlayer.rate = playbackRate }
         window.level = currentVideoPath == nil
@@ -93,6 +95,9 @@ extension WallpaperDaemon {
         let layer = slot == .primary ? primaryLayer : secondaryLayer
         clearLooper(for: slot)
         player.pause()
+        if let muted = audioTrackMutedByVolume, muted.item === player.currentItem {
+            audioTrackMutedByVolume = nil
+        }
         player.removeAllItems()
         player.volume = 0
         layer.removeAllAnimations()

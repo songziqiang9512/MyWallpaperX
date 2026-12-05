@@ -31,8 +31,10 @@ struct SceneMetalRenderer {
     let baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram
     let staticModelResources: ScenePreparedStaticModelResources
     let allowsSceneReflection: Bool
+    let hasNoReflectionReceivers: Bool
     let spotLightRuntime: SceneSpotLightRuntime?
-    let pointVolumePipeline: ScenePointVolumePipeline?
+    let pointVolumePipelines: SceneImageEffectPipelineRepository.PointVolume?
+    let drawsCanvasPointVolume: Bool
     let dependencyRuntime: SceneDependencyFrameRuntime
     let textureRegistry = SceneFrameTextureRegistry()
     let utilityCaptureTelemetry = SceneGPUCompletionTelemetry(phase: "utility-capture")
@@ -62,6 +64,10 @@ struct SceneMetalRenderer {
         particlePipeline: SceneParticleMetalPipeline?,
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
+        bloom: SceneBloomConfiguration,
+        shadowDimensionLimit: Int?, volumeLighting: SceneVolumeLightingQuality = .enabled, usesPreparedMSAA: Bool = true,
+        sceneReflectionEnabled: Bool? = nil,
+        onReflectionSnapshotPublished: (() -> Void)? = nil,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)? = nil,
         encodeSourceUpdates: ((
@@ -155,6 +161,10 @@ struct SceneMetalRenderer {
                 ))
             }
         )
+        let volumeLightingEnabled = volumeLighting.isEnabled
+        let pointVolumePipeline = pointVolumePipelines?.pipeline(for: volumeLighting)
+        let drawsCanvasPointVolume = volumeLightingEnabled && self.drawsCanvasPointVolume
+        let activeSpotLight = volumeLightingEnabled ? spotLightRuntime : nil
         let frameLightSnapshot = SceneLightSnapshot.make(
             descriptor: frameProjection.descriptor,
             worldFramesByLayerID: frameProjection.worldFrames,
@@ -163,13 +173,18 @@ struct SceneMetalRenderer {
             candidateLayerIDs: frameProjection.lightLayerIDs,
             layersByID: frameProjection.layersByID,
             visibleLayerIDs: frameVisibleLayerIDs,
-            directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0)
+            directLightSlots: imageCompositor.resolvedMaterialRuntime?.sourceDirectLightSlots ?? (0, 0),
+            pointVolumeWithoutOccluders: drawsCanvasPointVolume,
+            includesPointVolume: volumeLightingEnabled
         )
+        let needsVolumeOcclusion = volumeLightingEnabled && staticModelResources.requestsPointVolumeDepth
+            && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil
+            && frameLightSnapshot.point.contains { $0.volume != nil && $0.color != .zero }
         let modelFrame = StaticModelFrame(
             commandBuffer: commandBuffer,
-            collectsVolumeOccluders: pointVolumePipeline != nil
-                && frameProjection.descriptor.camera.clearEnabled && cameraFrame.nativeFarPlane != nil
-                && frameLightSnapshot.point.contains { $0.volume != nil }
+            shadowDimensionLimit: staticModelResources.preparesShadows ? shadowDimensionLimit : nil,
+            volumeOcclusion: needsVolumeOcclusion ? (pointVolumePipeline == nil ? .witness : .replay) : .inactive,
+            observesTextureUse: textureUseRevision != nil
         )
         defer { if !didTransferFrameOwnership { modelFrame.cancel() } }
         beginTextureFrame(imageTextures, userPropertyTextures, userPropertyTextureStates,
@@ -179,8 +194,7 @@ struct SceneMetalRenderer {
         SceneGPUStageTimestampHook.frameEpoch(textureRegistry.frameEpoch, on: commandBuffer)
 #endif
         let colorStart = encodeSceneColorStart(pool: offscreenTexturePool, target: drawable.texture,
-            frameIndex: frameContext.frameIndex, clearEnabled: frameProjection.descriptor.camera.clearEnabled,
-            commandBuffer: commandBuffer)
+            frameIndex: frameContext.frameIndex, commandBuffer: commandBuffer)
         if let failure = colorStart.failure { return failure }
         let sceneColor = colorStart.reservation
         let mainTarget = sceneColor?.raw ?? drawable.texture
@@ -213,10 +227,13 @@ struct SceneMetalRenderer {
                 frameProjection: frameProjection,
                 frameVisibleLayerIDs: frameVisibleLayerIDs,
                 frameLightSnapshot: frameLightSnapshot,
+                pointVolumePipeline: pointVolumePipeline,
+                drawsCanvasPointVolume: drawsCanvasPointVolume, activeSpotLight: activeSpotLight,
                 preparedParticleBatches: preparedParticleBatches,
                 particlePipeline: particlePipeline,
                 offscreenTexturePool: offscreenTexturePool,
-                frameContext: frameContext,
+                frameContext: frameContext, bloom: bloom,
+                allowsSceneReflection: sceneReflectionEnabled ?? allowsSceneReflection,
                 cameraFrame: cameraFrame,
                 freeBackdrop: freeBackdrop,
                 encodeSourceUpdates: encodeSourceUpdates,
@@ -226,7 +243,7 @@ struct SceneMetalRenderer {
                 sourceUpdateTransaction: sourceUpdateTransaction,
                 modelFrame: modelFrame,
                 effectExecutionTrace: effectExecutionTrace,
-                mainTarget: mainTarget,
+                mainTarget: mainTarget, multisampleTargets: usesPreparedMSAA ? multisampleTargets : nil,
                 sceneColor: sceneColor,
                 displayMappingInput: &displayMappingInput,
                 volumeUse: &volumeUse,
@@ -247,19 +264,21 @@ struct SceneMetalRenderer {
         let hubCompositorSealStart = ProcessInfo.processInfo.systemUptime
 #endif
         if let failure = encodeReflectionSnapshot(reflectionFrame, source: mainTarget,
-            commandBuffer: commandBuffer) { return failure }
+            commandBuffer: commandBuffer, onPublished: onReflectionSnapshotPublished) { return failure }
         let renderUse = sceneColor?.requiresDraw == false ? sceneColor?.renderUse : SceneFrameRenderUse(
             rasterSampleCount: mainPassForSubmission?.submittedRasterSampleCount,
             didFailMultisamplePreparation: mainPassForSubmission?.didFailMultisamplePreparation == true,
             shadow: modelFrame.shadowUse,
-            volume: .rendered(volumeUse), textures: mainPassForSubmission?.textureUse,
-            reflection: reflectionFrame?.use)
+            volume: volumeLightingEnabled ? .rendered(volumeUse) : .disabled,
+            textures: mainPassForSubmission?.textureUse,
+            reflection: reflectionFrame?.use,
+            terminalRasterSampleCount: mainPassForSubmission?.localTerminalSampleCount)
         var outputUse = renderUse ?? SceneFrameRenderUse(
             rasterSampleCount: nil, didFailMultisamplePreparation: false, shadow: nil)
         if let failure = encodeTerminalColor(
             sourceCompleted: sceneColor?.requiresDraw == false || reflectionFrame?.mainSourceCompleted == true,
             sceneColor: sceneColor, target: drawable.texture,
-            offscreenTexturePool: offscreenTexturePool, dynamicValues: frameContext.dynamicValues,
+            offscreenTexturePool: offscreenTexturePool, bloom: bloom,
             commandBuffer: commandBuffer, output: displayOutput,
             input: displayMappingInput, displayHDRRequest: displayHDRRequest, renderUse: renderUse,
             compositionGroupRuntime: compositionGroupRuntime,

@@ -58,15 +58,18 @@ final class AppKitThumbnailProvider {
     static var batchPaths: [([String], [String])] = []
     static var cancelled = 0
     static var thumbnailRequests: [ThumbnailRequest?] = []
+    static var observedVideoRevisions: [Data: String] = [:]
     init(wallpaperManager: WallpaperManager) {}
-    func replacePrefetch(with values: [VideoWallpaper], retainingVisible: [VideoWallpaper], request: ThumbnailRequest? = nil) {
+    func replacePrefetch(with values: [VideoWallpaper], retainingVisible: [VideoWallpaper], request: ThumbnailRequest? = nil,
+                         sourceRevisions: [Data: String] = [:]) {
+        Self.observedVideoRevisions = sourceRevisions
         Self.thumbnailRequests.append(request)
         Self.batches.append((values.map(\.id), retainingVisible.map(\.id)))
         Self.batchPaths.append((values.map(\.path), retainingVisible.map(\.path)))
     }
     static var visibleDemand: [[String]] = []
     static var repairs = 0
-    func updateVisiblePreviewDemand(with values: [VideoWallpaper]) { Self.visibleDemand.append(values.map(\.id)) }
+    func updateVisiblePreviewDemand(with values: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) { Self.visibleDemand.append(values.map(\.id)) }
     func repairVisiblePreviews() { Self.repairs += 1 }
     func cancelAllPrefetch() { Self.cancelled += 1 }
 }
@@ -206,9 +209,11 @@ final class AppKitWallpaperItem: RecordingCard {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("video")
     var onPlayRequested: ((String) -> Void)?; var onInspectRequested: ((String) -> Void)?
     func setThumbnailVisible(_ visible: Bool) { self.visible = visible }
+    var observedPreviewRevision: String?
     func configure(wallpaper: VideoWallpaper, isSelected: Bool, isPlaying: Bool,
-                   multiSelectMode: Bool, thumbnailRequest: ThumbnailRequest? = nil, wallpaperManager: WallpaperManager, thumbnailProvider: AppKitThumbnailProvider) {
+                   multiSelectMode: Bool, thumbnailRequest: ThumbnailRequest? = nil, sourceRevision: String? = nil, wallpaperManager: WallpaperManager, thumbnailProvider: AppKitThumbnailProvider) {
         configuredRequests.append(thumbnailRequest)
+        observedPreviewRevision = sourceRevision
         configurations += 1; presentedTitle = wallpaper.title; selectedState = isSelected; playing = isPlaying
     }
     func applySelectionState(isSelected: Bool, multiSelectMode: Bool) { selectedState = isSelected; selecting = multiSelectMode }
@@ -276,12 +281,13 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
 
 @main enum Checks {
     static func content(_ provider: WallpaperProvider, _ id: String, canonical: WallpaperReference? = nil,
-                        capabilities: WallpaperContentCapabilities = [.inspect, .play, .organize]) -> WallpaperContentItem {
+                        capabilities: WallpaperContentCapabilities = [.inspect, .play, .organize],
+                        resourceRevision: String? = nil) -> WallpaperContentItem {
         let ref = WallpaperReference(provider: provider, sourceID: id)
         return WallpaperContentItem(reference: canonical ?? ref, providerReference: ref,
             locator: .init(path: "/not-read/\(id)", titleHint: id, mediaKind: .video), title: id, kind: .video,
             publishedAvailability: capabilities.contains(.play) ? .available : .unavailable,
-            capabilities: capabilities, metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+            capabilities: capabilities, metadata: .init(resourceRevision: resourceRevision), acquisition: .idle, update: .idle, aliases: [])
     }
     @MainActor static func main() async throws {
         _ = NSApplication.shared
@@ -806,6 +812,13 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
         checks["new-target-reconfigures-both-original-local-cards-once"] =
             sizedVideo.configurations == beforeSame.0 + 1 && sizedImage.configurations == beforeSame.1 + 1
                 && sizedVideo.configuredRequests.last == ThumbnailRequest(width: 640, height: 640, mode: .fill) && SILThumbnailProvider.thumbnailRequests.last == ThumbnailRequest(width: 640, height: 640, mode: .fill)
+        let beforeRevision = sizedVideo.configurations
+        let revisedVideo = content(.videoLibrary, "size-video", resourceRevision: "new-video-version")
+        adapter.updateCell(sizedVideo, content: revisedVideo, state: larger)
+        adapter.updateViewport(visible: [revisedVideo], prefetch: [])
+        checks["video-published-revision-reaches-the-card-and-original-prefetch-owner"] =
+            sizedVideo.configurations == beforeRevision + 1 && sizedVideo.observedPreviewRevision == "new-video-version"
+            && AppKitThumbnailProvider.observedVideoRevisions[Data("size-video".utf8)] == "new-video-version"
         adapter.updateViewport(visible: [], prefetch: [sizeVideo, sizeImage], request: .init(width: 640, height: 640, mode: .fill))
         let sizeCount = SILThumbnailProvider.requests.count, sizeLease = SILThumbnailProvider.requests.last!.2
         checks["visible-and-nearby-use-the-same-target-value"] =

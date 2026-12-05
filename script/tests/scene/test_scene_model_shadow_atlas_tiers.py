@@ -3,7 +3,7 @@ from pathlib import Path
 import unittest
 
 from script.tests.scene.test_scene_directional_shadow_frame_owner import (
-    SCENE, SHELL, SOURCES, UNUSED_ORDERED_SUPPORT, pool_fixture, shadow_fixture,
+    POOL_SUPPORT, SCENE, SHELL, SOURCES, UNUSED_ORDERED_SUPPORT, shadow_fixture,
 )
 
 
@@ -40,6 +40,9 @@ def model_shadow_density_cases():
              dict(mixed, name='mixed-no-directional-influence', disjointCaster=True)]
     rows += [dict(mixed, name=f'{tier}-mixed-with-spot-gap', directionalLimit=cap)
              for tier, cap in [('ultra', 4096), ('high', 2048), ('medium', 1024), ('low', 512), ('disabled', None)]]
+    rows += [dict(mixed, name=name, directionalLimit=2048, retireAboveFaceLimit=limit)
+             for name, limit in [('retire-oversized-maps', 1024), ('retire-atlas-below-face-limit', 512),
+                                 ('retire-all-maps', 0)]]
     rows.append(dict(name='unlit-large-pass', width=4096, height=8, lit=False,
                      budgetBytes=384 * 1024 * 1024, lights=directional))
     return rows
@@ -51,7 +54,7 @@ class SceneDirectionalShadowDensityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         fixture = Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneDirectionalShadowDensityChecks.swift'
-        support = (pool_fixture.HARNESS.split('@main', 1)[0] + SHELL
+        support = (POOL_SUPPORT + SHELL
                    + UNUSED_ORDERED_SUPPORT + fixture.read_text())
         cls.cases = model_shadow_density_cases()
         report = shadow_fixture.run_swift(SOURCES, support, label='shadow-density',
@@ -114,6 +117,23 @@ class SceneDirectionalShadowDensityTests(unittest.TestCase):
         self.assert_maps(disabled, [])
         self.assertEqual(disabled['shadowResidentBytes'], 0)
         self.assertTrue(disabled['shadowPipelinesSkipped'])
+
+    def test_downgrade_retires_only_oversized_maps_after_their_gpu_use(self):
+        row = self.rows['retire-oversized-maps']
+        self.assert_healthy_color(row)
+        self.assert_maps(row, [(101, [0], 2048, 2048), (103, [2], 3072, 2048), (104, [3], 1024, 1024)])
+        self.assertEqual(row['shadowBytesBeforeRetirement'], row['shadowBytesBeforeCompletion'])
+        self.assertEqual(row['shadowBytesBeforeCompletion'] - row['shadowResidentBytes'], 2048 * 2048 * 4)
+        local_maps = self.rows['medium-mixed-with-spot-gap']['shadowResidentBytes'] - 1024 * 1024 * 4
+        self.assertEqual(row['shadowResidentBytes'], local_maps)
+
+        for name in ('retire-atlas-below-face-limit', 'retire-all-maps'):
+            retired = self.rows[name]
+            self.assert_healthy_color(retired)
+            self.assertEqual(retired['maps'], row['maps'])
+            self.assertEqual(retired['shadowBytesBeforeRetirement'], retired['shadowBytesBeforeCompletion'])
+            self.assertGreater(retired['shadowBytesBeforeCompletion'], 0)
+            self.assertEqual(retired['shadowResidentBytes'], 0)
 
     def test_shadow_use_observes_bound_faces_and_limits(self):
         for name, expected in [

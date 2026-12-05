@@ -138,8 +138,9 @@ enum AppKitSteamWorkshopBrowserItem { static let reuseIdentifier = NSUserInterfa
 enum WallpaperLibraryUnavailableItem { static let reuseIdentifier = NSUserInterfaceItemIdentifier("missing") }
 enum ThumbnailCacheRequestPriority { case visible, prefetch }
 final class AppKitThumbnailProvider {
-    func replacePrefetch(with: [VideoWallpaper], retainingVisible: [VideoWallpaper], request: ThumbnailRequest?) {}
-    func updateVisiblePreviewDemand(with: [VideoWallpaper]) {}
+    func replacePrefetch(with: [VideoWallpaper], retainingVisible: [VideoWallpaper], request: ThumbnailRequest?,
+                         sourceRevisions: [Data: String] = [:]) {}
+    func updateVisiblePreviewDemand(with: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) {}
 }
 enum SILThumbnailLoadResult { case image(NSImage), unavailable }
 final class OnlineImageGridItem: NSCollectionViewItem {

@@ -141,7 +141,9 @@ final class SceneMetalRenderer {
    let sources=SceneBaseImageTextureSnapshot(sources:partial ? [:]:[11:source(green)])
    let epoch=renderer.textureRegistry.beginFrame(frameIndex:UInt64(size),layerSources:[:],assetStates:renderer.fixtureAssetStates())
    let frame=SceneFrameContext(dynamicValues:.empty(frameIndex:UInt64(size),generation:1))
-   let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb);var leases:[SceneParticleDepthTargetLease]=[]
+   let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,
+    shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
+   var leases:[SceneParticleDepthTargetLease]=[]
    let pressured=size==256 && mode != "cold-full" && !lateMixed
    let dd=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:size,height:size,mipmapped:false)
    dd.storageMode = .private;dd.usage = .renderTarget

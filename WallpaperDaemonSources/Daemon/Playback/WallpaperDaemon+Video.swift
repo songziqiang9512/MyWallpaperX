@@ -109,16 +109,8 @@ extension WallpaperDaemon {
         return size
     }
 
-    func activatePreparedPlayer(requestID: Int?, videoPath: String?) {
-        let incomingPlayer = inactivePlayer
+    func prepareIncomingVideoDisplay(requestID: Int?) {
         let incomingLayer = inactiveLayer
-
-        incomingPlayer.volume = 0
-        if paused {
-            incomingPlayer.pause()
-        } else {
-            incomingPlayer.rate = playbackRate
-        }
 
         let targetFrame: CGRect
         if let contentBounds = window.contentView?.bounds {
@@ -130,10 +122,8 @@ extension WallpaperDaemon {
         CATransaction.setDisableActions(true)
         if targetFrame != .zero { incomingLayer.frame = targetFrame }
         incomingLayer.opacity = 0
-        fallbackLayer.contents = nil
-        fallbackLayer.opacity = 0
         CATransaction.commit()
 
-        commitVisualSwitchWhenReady(incomingLayer: incomingLayer, targetFrame: targetFrame, requestID: requestID, videoPath: videoPath)
+        waitUntilIncomingVideoFrameIsReady(incomingLayer: incomingLayer, targetFrame: targetFrame, requestID: requestID)
     }
 }

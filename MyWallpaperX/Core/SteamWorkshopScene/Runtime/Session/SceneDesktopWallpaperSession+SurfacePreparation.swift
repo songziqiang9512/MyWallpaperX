@@ -232,6 +232,10 @@ extension SceneDesktopWallpaperSession {
             for: assetVideoSources, context: launchContext
         )
         let screensByID = Dictionary(uniqueKeysWithValues: surfaceScreens.map { ($0.1, $0.0) })
+        let automaticColors = launchContext.preparedDeviceResources.baseImages.automaticParticleColorBindings()
+        let descriptor = launchContext.runtimeInput.renderDescriptor
+        let bloomPreparation = descriptor.camera.bloom.preparation(
+            for: descriptor.colorTargetFormat.metalPixelFormat, definitions: launchContext.dynamicDefinitionIndex)
         for prepared in preparedSurfaces {
             let screenID = prepared.displayID
             guard let screen = screensByID[screenID] else {
@@ -248,7 +252,7 @@ extension SceneDesktopWallpaperSession {
                 declaredIdentities: Set(launchContext.materialAssetCatalog.videoDeclarations.keys),
                 visibilityTargets: materialVideoVisibility)
             guard let metalView = SceneMetalView(
-                renderDescriptor: launchContext.runtimeInput.renderDescriptor,
+                renderDescriptor: descriptor,
                 utilitySourceRoutes: launchContext.frameSchema.utilitySourceRoutes,
                 verifiedXRayStageKeys: launchContext.effectAdmissionCatalog.verifiedXRayStageKeys,
                 baseMaterialProviderBindings:
@@ -256,10 +260,10 @@ extension SceneDesktopWallpaperSession {
                 stockNoiseTextures: launchContext.stockNoiseTextures,
                 staticModelResources:
                     launchContext.preparedDeviceResources.staticModels,
-                allowsProjectedSpotVolume: allowsProjectedSpotVolume,
-                allowsSceneReflection: allowsSceneReflection,
-                hasDynamicBloom: launchContext.runtimeInput.propertyBindingProgram
-                    .instructions.contains { $0.target == .scene(.bloomEnabled) },
+                allowsProjectedSpotVolume: preparedVolumeLighting.isEnabled,
+                allowsSceneReflection: sceneReflectionEnabled,
+                hasNoReflectionReceivers: launchContext.hasNoReflectionReceivers,
+                bloomPreparation: bloomPreparation,
                 instantiatedSceneScriptTargets: Set(
                     (launchContext.sceneScriptScalarProgram.definitions
                         + launchContext.propertyVectorScriptProgram.definitions).map(\.target)
@@ -371,6 +375,7 @@ extension SceneDesktopWallpaperSession {
                 playbackRuntime: launchContext.puppetAnimationPlaybackRuntime,
                 destroyedAuthoredLayerIDs: committedTopology.destroyedAuthoredLayerIDs)
             let candidateParticles = prepared.playback
+            if !automaticColors.isEmpty { _ = candidateParticles.replaceAutomaticColors(automaticColors) }
             if dynamicValues != nil {
                 candidateParticles.retire(layerIDs: committedTopology.destroyedAuthoredLayerIDs)
                 candidateParticles.adoptPlayback(committedTopology.particlePlayback)
@@ -468,21 +473,32 @@ extension SceneDesktopWallpaperSession {
     func promoteAutomaticTextures(for surface: Surface? = nil) {
         guard let launchContext, let zoom = launchContext.automaticMipZoomUpperBound else { return }
         let images = launchContext.preparedDeviceResources.baseImages
-        let density = surface.map { surface in
-            let view = surface.metalView
-            return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
-                drawable: view.metalLayer.drawableSize, zoomUpperBound: zoom)
-        }
+        let density = surface.map { automaticMipDensity(for: $0, zoom: zoom) }
         images.promoteAutomaticMips(to: density, publish: automaticTexturePublisher(for: images))
+        promoteAutomaticUserTexturesIfNeeded()
+    }
+
+    func currentUserTextureCover(in context: SceneDesktopWallpaperLaunchContext) -> Double {
+        guard let zoom = context.automaticMipZoomUpperBound else { return 0 }
+        return surfaces.values.lazy.map { self.automaticMipDensity(for: $0, zoom: zoom) }.max()
+            ?? context.preparedDeviceResources.baseImages.automaticMipDemand
+    }
+
+    private func automaticMipDensity(for surface: Surface, zoom: Float) -> Double {
+        let view = surface.metalView
+        return view.cameraAdjustment.automaticMipDensity(camera: view.renderer.renderDescriptor.camera,
+            drawable: view.metalLayer.drawableSize, zoomUpperBound: zoom)
     }
 
     var waitingForScriptMip: Bool {
         launchContext?.preparedDeviceResources.baseImages.scriptMipPromotions.isEmpty == false
+            || pendingUserTextureUpdates.values.contains(where: \.blocksScriptFrame)
     }
 
     func prepareScriptMips(_ admission: SceneScriptOwnerEffectsAdmission, before: SceneDynamicSnapshot?) {
-        guard let images = launchContext?.preparedDeviceResources.baseImages,
-              images.watchesScriptMipProjection else { return }
+        guard var context = launchContext else { return }
+        let images = context.preparedDeviceResources.baseImages
+        guard images.watchesScriptMipProjection || !context.userTextureProjection.isEmpty else { return }
         let effects = admission.admittedEffects
         let cameraChanged = effects.contains { !$0.cameraCommands.isEmpty }
             && SceneDynamicCameraField.staticTransformFields.contains { field in
@@ -502,11 +518,15 @@ extension SceneDesktopWallpaperSession {
                 }
                 continue
             }
+            if mutation.fields.contains(.particleSize) { layers.insert(mutation.layerID) }
             for (mask, field) in projectionFields where mutation.fields.contains(mask) {
                 let target = SceneDynamicTarget.layer(layerID: mutation.layerID, field: field)
                 guard let value = admission.layerPlan.authoredLayerValues[target],
                       value != before?[target]?.value else { continue }
-                layers.insert(mutation.layerID)
+                if field != .angles || context.sceneScriptDynamicLayerRuntime.authoredLayer(for: mutation.layerID)
+                    .map(ScenePreparedBaseImageResources.rootRotationKeepsMipProjection) != true {
+                    layers.insert(mutation.layerID)
+                }
                 if (field == .scale || field == .angles), images.automaticMipSourcesByAncestor[mutation.layerID] != nil {
                     ancestors.insert(mutation.layerID)
                 }
@@ -516,24 +536,44 @@ extension SceneDesktopWallpaperSession {
             admission.layerPlan.dynamicLayersByID[$0.layerID]?.imagePath
         }
         guard cameraChanged || !layers.isEmpty || !ancestors.isEmpty || !models.isEmpty else { return }
+        let affectedProperties = context.userTextureProjection.filter {
+            cameraChanged || !layers.isDisjoint(with: $0.value.layerIDs)
+        }.keys
+        if !affectedProperties.isEmpty {
+            for key in affectedProperties { context.userTextureProjection.removeValue(forKey: key) }
+            launchContext = context
+            promoteAutomaticUserTextures(keys: Set(affectedProperties), blocksScriptFrame: true)
+        }
         images.requireOriginalAutomaticMips(layerIDs: layers, ancestorIDs: ancestors, models: models,
             cameraChanged: cameraChanged, publish: automaticTexturePublisher(for: images))
     }
 
     private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
         -> ScenePreparedBaseImageResources.AutomaticMipPublication {
-        { [weak self, weak images] updates, resumesScriptFrame in
+        { [weak self, weak images] updates, colors, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
+            var affectsOutput = false
             for surface in self.surfaces.values {
                 let view = surface.metalView
-                guard view.replacePreparedBaseImages(updates) else { continue }
+                let imagesChanged = !updates.isEmpty
+                    && view.replacePreparedBaseImages(updates, ignoresMaskedChanges: true)
+                var particlesChanged = false
+                if !colors.isEmpty {
+                    let playbackChanged = surface.particlePlayback?.replaceAutomaticColors(colors) == true
+                    let frameChanged = surface.simulationFrame?.particles.replaceAutomaticColors(colors) == true
+                    particlesChanged = playbackChanged || frameChanged
+                    if particlesChanged && !imagesChanged { view.didReplacePreparedParticleColors() }
+                }
+                guard imagesChanged || particlesChanged else { continue }
+                affectsOutput = true
                 if redrawFrozenColor, view.keepsSceneColorHistory {
                     view.invalidateResolvedMaterialRuntime(reason: .allocationReprepare, notifyRender: false)
                 }
                 surface.didSubmitSimulationFrame = false
             }
-            if resumesScriptFrame || (!self.waitingForScriptMip && (self.sceneClock.isPaused || self.awaitsInitialPresentation)) {
+            if resumesScriptFrame || (affectsOutput && !self.waitingForScriptMip
+                && (redrawFrozenColor || self.awaitsInitialPresentation)) {
                 self.startFrameDriver()
             }
         }
@@ -567,7 +607,8 @@ extension SceneDesktopWallpaperSession {
             layersByID: projection.layersByID, staticWorldFrames: projection.staticWorldFrames,
             dynamicLayerIDs: projection.dynamicLayerIDs)
         let media = SceneMediaThumbnailInbox.shared.latest()
-        surface.updateSimulation(timing: timing, dynamicValues: dynamicValues,
+        // A rebuilt surface can seed an older committed snapshot while paused.
+        surface.updateSimulation(timing: timing, dynamicValues: dynamicValues, propertyRevision: nil,
             puppetAnimationFrame: animationFrame,
             spriteTimes: context.textureAnimationPlaybackRuntime.playbackTimes(
                 layerIDs: surface.metalView.spriteAnimationLayerIDs, sceneTime: timing.sceneTime),

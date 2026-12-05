@@ -330,12 +330,13 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        // 下载 / 已下载状态
+        let downloadTitle = isDownloadedState ? String(localized: "Change Download Quality") : String(localized: "Download to Mac")
+        let canDownload = !isDownloadingState && (!isDownloadedState || presentedItem?.preferredVideoDownload != nil)
         menu.addItem(
             makeContextMenuItem(
-                title: String(localized: "Download to Mac"),
+                title: downloadTitle,
                 symbolName: "arrow.down.circle",
-                action: isDownloadingState ? nil : onDownload
+                action: canDownload ? onDownload : nil
             )
         )
 

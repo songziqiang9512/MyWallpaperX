@@ -56,8 +56,9 @@ struct SceneRenderDescriptor {
         let visible: Bool?
         let passes: [PassDescriptor]
     }
+    var persistsSceneColor: Bool { false }
     enum ColorMipSource {
-        case ordinary, projectedOrdinary, litCapture
+        case ordinary, projectedOrdinary, litCapture, userPropertyFallback
     }
 
     struct Layer {
@@ -156,9 +157,9 @@ enum SceneDesktopWallpaperHostLaunchError: Error { case requiredImagePipelineUna
 final class SceneImageLayerPipeline {
     static var reject = false
     init?(device: MTLDevice, pixelFormat: MTLPixelFormat,
-          preparesDepth: Bool = false, preparesAdditive: Bool = false,
+          preparesDepth: Bool = false, preparesReadOnlyDepth: Bool = false, preparesAdditive: Bool = false,
           preparesNormalDepth: Bool = false, rasterSampleCount: Int = 1,
-          preparesMultisampleSeed: Bool = true) {
+          preparesMultisampleSeed: Bool = true, preparesMultisampleColorOnly: Bool = false) {
         if Self.reject { return nil }
     }
 }
@@ -174,7 +175,7 @@ final class SceneImageEffectPipelineRepository {
 enum SceneMdlStaticModel { struct PreparedSource {} }
 struct ScenePreparedStaticModelResources {
     struct MaterialPlan { static let empty = Self() }
-    static func prepare(descriptor: SceneRenderDescriptor, directionalShadowDimensionLimit: Int?, pointVolumeEnabled: Bool, modelReflectionsEnabled: Bool, rasterSampleCount: Int,
+    static func prepare(descriptor: SceneRenderDescriptor, shadowsEnabled: Bool, pointVolumeEnabled: Bool, modelReflectionsEnabled: Bool, rasterSampleCount: Int,
                         resourceView: SceneResourceView, device: MTLDevice, textureLoader: SceneTextureLoader,
                         materialPlan: MaterialPlan,
                         albedoStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState],
@@ -484,7 +485,7 @@ enum Checks {
             "completedDrainStillCompletes":heldDrained.wait(timeout:.now()+5) == .success,
             "cancelledWorkerCannotPublishReady":heldPrepared.deferredStatus(for:1) != .ready]
         func task() -> ScenePreparedDeviceResourcesTask {
-            .init(descriptor: deferredDescriptor, directionalShadowDimensionLimit: 4096, pointVolumeQuality: .enabled, modelReflectionsEnabled: true, resourceView: deferredView, device: device,
+            .init(descriptor: deferredDescriptor, shadowsEnabled: true, pointVolumeQuality: .enabled, modelReflectionsEnabled: true, resourceView: deferredView, device: device,
                 sceneGeneration: 1, cacheDirectory: root, deferredBaseImageLayerIDs: [1], imageGeometryModels: [automatic],
                 cancellationCheck: {})
         }
@@ -505,7 +506,7 @@ enum Checks {
         let workerRelease = DispatchSemaphore(value: 0)
         let waiterEntered = DispatchSemaphore(value: 0)
         let waiterReturned = DispatchSemaphore(value: 0)
-        let pending = ScenePreparedDeviceResourcesTask(descriptor: deferredDescriptor, directionalShadowDimensionLimit: 4096, pointVolumeQuality: .enabled, modelReflectionsEnabled: true,
+        let pending = ScenePreparedDeviceResourcesTask(descriptor: deferredDescriptor, shadowsEnabled: true, pointVolumeQuality: .enabled, modelReflectionsEnabled: true,
             resourceView: deferredView, device: device, sceneGeneration: 1,
             cacheDirectory: root,
             imageGeometryModels: [automatic], cancellationCheck: {
@@ -642,14 +643,14 @@ enum Checks {
         let autoRevealsSameMip = reveal(automatic, hidden.id) && width(automatic, hidden.id) == 1024
         let autoRevealReusesTexture = autoRevealsSameMip && texture(automatic, eager.id) === texture(automatic, hidden.id)
         var promoted: [Int: Int] = [:]
-        automatic.promoteAutomaticMips(to: 0.5) { updates, _ in
+        automatic.promoteAutomaticMips(to: 0.5) { updates, _, _ in
             promoted = updates.mapValues { $0.texture.width }
         }
         let promotedPeers = wait { promoted == [eager.id: 2048, hidden.id: 2048] }
             && width(automatic, eager.id) == 2048 && width(automatic, hidden.id) == 2048
 
         let dormant = try prepare([hidden], deferred: [hidden.id], auto: true)
-        dormant.promoteAutomaticMips(to: 0.5) { _, _ in }
+        dormant.promoteAutomaticMips(to: 0.5) { _, _, _ in }
         let noResizeUpload = noColdUpload && dormant.deferredStatus(for: hidden.id) == .pending
             && width(dormant, hidden.id) == nil
         let resizedBeforeReveal = noResizeUpload && reveal(dormant, hidden.id) && width(dormant, hidden.id) == 2048
@@ -688,11 +689,11 @@ enum Checks {
             resume.wait()
         }
         var firstPublication: [Int: Int]?
-        concurrent.promoteAutomaticMips(to: 0.5) { updates, _ in
+        concurrent.promoteAutomaticMips(to: 0.5) { updates, _, _ in
             if firstPublication == nil { firstPublication = updates.mapValues { $0.texture.width } }
         }
         let midPromotion = started.wait(timeout: .now() + 3) == .success
-        concurrent.promoteAutomaticMips(to: 1) { _, _ in }
+        concurrent.promoteAutomaticMips(to: 1) { _, _, _ in }
         _ = concurrent.requestDeferredBaseImage(layerID: hidden.id, requestGeneration: 1)
         resume.signal()
         let revealDeadline = Date().addingTimeInterval(3)
@@ -720,7 +721,7 @@ enum Checks {
         }
         _ = resizingReveal.requestDeferredBaseImage(layerID: hidden.id, requestGeneration: 1)
         let resizeDuringReveal = revealStarted.wait(timeout: .now() + 3) == .success
-        resizingReveal.promoteAutomaticMips(to: 0.5) { _, _ in }
+        resizingReveal.promoteAutomaticMips(to: 0.5) { _, _, _ in }
         resumeReveal.signal()
         let firstReadyAtLatestSize = resizeDuringReveal
             && wait { resizingReveal.deferredStatus(for: hidden.id) == .ready }

@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 nonisolated struct SteamWorkshopWebAnalysisCacheManifest: Codable {
-    static let currentVersion = 22
+    static let currentVersion = 23
     let version: Int
     let author: CachedWebProjectDescriptor
 }

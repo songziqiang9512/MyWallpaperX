@@ -94,6 +94,7 @@ class WebNavigationPolicyTests(unittest.TestCase):
                 ) {}
 
                 func screenID(for webView: WKWebView) -> CGDirectDisplayID? { nil }
+                func installDocumentStartScripts(in controller: WKUserContentController, screenID: CGDirectDisplayID) {}
                 func screenIDForStartedNavigation(_ navigation: WKNavigation?, webView: WKWebView) -> CGDirectDisplayID? { nil }
                 func screenIDForCurrentNavigation(_ navigation: WKNavigation?, webView: WKWebView) -> CGDirectDisplayID? { nil }
                 func clearAudioSpectrumDemand(for screenID: CGDirectDisplayID) {}

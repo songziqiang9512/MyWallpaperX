@@ -11,4 +11,9 @@ nonisolated enum SceneBuiltinShaderIdentity {
     static func isImage(_ identity: String) -> Bool {
         ["genericimage2", "genericimage4"].contains(identity.lowercased())
     }
+
+    /// Stock image material metadata uses both spellings. Author macros are untouched.
+    static func imageVersionComboKey(in combos: [String: Int]) -> String {
+        combos["VERSION"] == nil ? "version" : "VERSION"
+    }
 }

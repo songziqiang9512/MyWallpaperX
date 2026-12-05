@@ -26,10 +26,10 @@ final class StatusBarPanelViewController: NSViewController {
         panel.volume.action = #selector(volume)
     }
 
-    func apply(_ presentation: StatusBarPanelPresentation, refreshToken: Int) {
+    func apply(_ presentation: StatusBarPanelPresentation, refreshToken: Int, playbackTicketID: UUID?) {
         loadViewIfNeeded()
         panel.apply(presentation)
-        cover.update(presentation.content, refreshToken: refreshToken)
+        cover.update(presentation.content, refreshToken: refreshToken, playbackTicketID: playbackTicketID)
     }
 
     func releasePreview() { cover.releasePreview() }

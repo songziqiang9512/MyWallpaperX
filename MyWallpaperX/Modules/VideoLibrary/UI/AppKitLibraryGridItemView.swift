@@ -44,6 +44,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
     private var currentWallpaperID: String?
     private var currentWallpaper: VideoWallpaper?
     private var currentThumbnailRequest: ThumbnailRequest?
+    private var currentThumbnailRevision: String?
     private var imageTaskID: UUID?
     private var imageCancellation: ThumbnailCacheRequestCancellation?
     private var loadingPlaceholderWorkItem: DispatchWorkItem?
@@ -81,6 +82,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         currentWallpaperID = nil
         currentWallpaper = nil
         currentThumbnailRequest = nil
+        currentThumbnailRevision = nil
         imageTaskID = nil
         imageCancellation?.cancel()
         imageCancellation = nil
@@ -123,13 +125,15 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         isPlaying: Bool,
         multiSelectMode: Bool,
         thumbnailRequest: ThumbnailRequest? = nil,
+        sourceRevision: String? = nil,
         wallpaperManager: WallpaperManager,
         thumbnailProvider: AppKitThumbnailProvider
     ) {
         // item 只接收外部快照，不主动改模型；否则 selection / 收藏 / 预览会出现双向写回竞争。
         let unchangedResource = currentWallpaper?.id == wallpaper.id
             && currentWallpaper?.path == wallpaper.path && currentWallpaper?.thumbnailPath == wallpaper.thumbnailPath
-        if !unchangedResource { thumbnailImageView.image = nil }
+        if !unchangedResource || currentThumbnailRevision != sourceRevision { thumbnailImageView.image = nil }
+        currentThumbnailRevision = sourceRevision
         if currentWallpaperID != wallpaper.id { isSwitching = false }
         currentWallpaperID = wallpaper.id
         currentWallpaper = wallpaper
@@ -165,7 +169,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
 
         thumbnailWallpaperManager = wallpaperManager
         currentThumbnailProvider = thumbnailProvider
-        if let image = thumbnailProvider.cachedThumbnail(for: wallpaper, request: thumbnailRequest) {
+        if let image = thumbnailProvider.cachedThumbnail(for: wallpaper, request: thumbnailRequest, sourceRevision: sourceRevision) {
             thumbnailImageView.image = image
             layoutThumbnail()
         }
@@ -205,7 +209,7 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         loadingPlaceholderWorkItem = loading
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: loading)
         imageCancellation?.cancel()
-        imageCancellation = thumbnailProvider.loadThumbnail(for: wallpaper, request: currentThumbnailRequest) { [weak self] image in
+        imageCancellation = thumbnailProvider.loadThumbnail(for: wallpaper, request: currentThumbnailRequest, sourceRevision: currentThumbnailRevision) { [weak self] image in
             guard let self,
                   self.imageTaskID == requestID,
                   self.currentWallpaperID == wallpaper.id else {

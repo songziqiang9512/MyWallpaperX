@@ -611,7 +611,7 @@ console.log(JSON.stringify({validSources, noSourceCases: 4, missingMarker: true,
         volume_helpers = foundation[foundation.index("  const wallpaperHostVolume ="):foundation.index("  const nativeAudioConnect =")]
         production = volume_helpers + discovery + ";\n" + source_block(foundation, "window.wallpaperRegisterAudioStream = function(audio)")
         for marker in ["window.__myWallpaperSetGlobalVolume = function(value)",
-                       "window.__myWallpaperSetPlaybackRate = function(value)"]:
+                       "window.__myWallpaperSetPlaybackRate = function("]:
             production += ";\n" + source_block(bridge, marker)
         script = r"""
 const vm = require('node:vm'), assert = require('node:assert/strict');
@@ -751,8 +751,60 @@ assert.equal(main.frames.length, 1, 'updates while frames settle share the exist
 assert.equal(main.timers.size, 1, 'only the one existing settled-frame fallback remains');
 main.settled();
 assert.deepEqual(delivered, [20], 'one complete callback consumes the current property bag');
-assert.equal(main.context.__myWallpaperPropertyReplayState.pendingProperties, null);
+assert.equal(main.context.__myWallpaperPropertyReplayState.pending, null);
 assert.equal(main.timers.size, 0);
+
+for (const whileSettling of [false, true]) {
+  const scale = [], slider = page({ applyUserProperties: bag => scale.push(bag.renderScale.value) });
+  const apply = value => slider.context.__myWallpaperApplyProperties({ renderScale: { value } });
+  apply(1);
+  slider.runTimer(0); slider.settled();
+  apply(0.5);
+  if (whileSettling) slider.runTimer(0);
+  apply(1);
+  if (!whileSettling && slider.timers.size) slider.runTimer(0);
+  if (slider.frames.length) slider.settled();
+  assert.deepEqual(scale, [1], 'returning to the live scale supersedes the pending preview');
+  assert.equal(slider.timers.size, 0);
+  apply(0.5);
+  slider.runTimer(0); slider.settled();
+  assert.deepEqual(scale, [1, 0.5], 'a subsequent independently selected scale still reaches the author');
+}
+const edits = [];
+function receive(properties) {
+  const original = JSON.parse(JSON.stringify(properties));
+  edits.push([this.mode, original]);
+  if (properties.rendering) properties.rendering.value.width = 0;
+}
+const editor = page({ mode: 'first', applyUserProperties: receive });
+function edit(snapshot) {
+  editor.context.__myWallpaperApplyProperties(snapshot);
+}
+const rendering = { value: {width: 900, height: 580}, text: 'Resolution' };
+const initial = { rendering, color: { value: 'blue' }, enabled: { value: false } };
+edit(initial);
+editor.runTimer(0); editor.settled();
+assert.equal(rendering.value.width, 900, 'author callbacks must not mutate the native property mirror');
+edit({ ...initial, color: { value: 'green' } });
+edit({ ...initial, color: { value: 'green' }, enabled: { value: true } });
+editor.runTimer(0); editor.settled();
+assert.deepEqual(edits.map(x => Object.keys(x[1])), [['rendering', 'color', 'enabled'], ['color', 'enabled']]);
+assert.deepEqual(JSON.parse(JSON.stringify(editor.events.at(-1).detail.rendering)), rendering,
+  'the legacy applied event retains the complete author snapshot');
+edit({ rendering: { text: 'Quality', value: {height: 580, width: 900} },
+       enabled: { value: true }, color: { value: 'green' } });
+editor.runTimer(0); editor.settled();
+assert.deepEqual(Object.keys(edits.at(-1)[1]), ['rendering'], 'metadata changes are delivered');
+const same = { rendering: { value: {width: 900, height: 580}, text: 'Quality' },
+               color: { value: 'green' }, enabled: { value: true } };
+edit(same);
+assert.equal(editor.timers.size, 0, 'reordering metadata and property keys does not enqueue another callback');
+editor.context.wallpaperPropertyListener = { mode: 'second', applyUserProperties: receive };
+edit(same);
+editor.runTimer(0); editor.settled();
+assert.equal(edits.at(-1)[0], 'second');
+assert.deepEqual(Object.keys(edits.at(-1)[1]), ['rendering', 'color', 'enabled'],
+  'a new listener object sharing the previous function consumes the complete latest snapshot');
 
 const alreadyConsumed = [];
 const empty = page({ applyUserProperties: value => alreadyConsumed.push(value.speed.value) });
@@ -769,14 +821,14 @@ waiting.runTimer(0); waiting.settled();
 for (let attempt = 0; attempt < 3; attempt++) {
   waiting.runTimer(80); waiting.settled();
 }
-assert.equal(waiting.context.__myWallpaperPropertyReplayState.pendingSignature.length > 0, true);
+assert.equal(waiting.context.__myWallpaperPropertyReplayState.pending.signatures.size > 0, true);
 Object.defineProperty(alias, 'applyUserProperties', {
   configurable: true, value: value => late.push(value.renamedSetting.value)
 });
 waiting.runTimer(80); waiting.settled();
 assert.deepEqual(late, ['current'], 'late defineProperty on a captured alias remains supported');
 assert.equal(waiting.timers.size, 0);
-assert.equal(waiting.context.__myWallpaperPropertyReplayState.pendingProperties, null);
+assert.equal(waiting.context.__myWallpaperPropertyReplayState.pending, null);
 
 const stalledCalls = [], stalled = page({ applyUserProperties: value => stalledCalls.push(value.mode.value) });
 stalled.context.__myWallpaperApplyProperties({ mode: { value: 'fallback' } });
@@ -801,7 +853,7 @@ for (const delay of [80, 140, 220, 340, 520, 780, 1100, 1400, 1800, 2200, 2600, 
 }
 assert.deepEqual(JSON.parse(JSON.stringify(isolatedCalls)), [['speed', 0.75], ['tint', [0.1, 0.2, 0.3]]],
   'exhausted initialization retries still isolate properties and preserve color-array compatibility');
-assert.equal(isolated.context.__myWallpaperPropertyReplayState.pendingProperties, null);
+assert.equal(isolated.context.__myWallpaperPropertyReplayState.pending, null);
 assert.equal(isolated.timers.size, 0);
 assert.equal(isolated.events.filter(event => event.type === 'wallpaper-properties-applied').length, 1);
 assert.equal(isolated.logs.filter(log => log.type === 'properties.skipped').length, DEBUG ? 1 : 0);
@@ -809,9 +861,9 @@ assert.equal(isolated.logs.some(log => log.type === 'properties.applied.partial'
 assert.equal(Object.hasOwn(isolated.context.__myWallpaperPropertyReplayState, 'reportedSkips'), DEBUG,
   'Release has no diagnostic history even after a real isolated callback failure');
 vm.runInContext('myWallpaperApplyPropertiesIndividually({broken:{value:true}}, window.wallpaperPropertyListener,' +
-  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperLastAppliedUserPropertySignature);' +
+  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures);' +
   'myWallpaperApplyPropertiesIndividually({broken:{value:true}}, window.wallpaperPropertyListener,' +
-  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperLastAppliedUserPropertySignature);', isolated.context);
+  'window.wallpaperPropertyListener.applyUserProperties, window.__myWallpaperPropertyReplayState.applied.signatures);', isolated.context);
 assert.equal(brokenCalls, 3, 'diagnostic deduplication cannot gate author callbacks');
 assert.equal(isolated.logs.filter(log => log.type === 'properties.skipped').length, DEBUG ? 1 : 0);
 
@@ -837,7 +889,7 @@ asynchronous.runTimer(0); asynchronous.settled(); asynchronous.runTimer(17);
 assert.equal(sideEffects, 1);
 assert.equal(asynchronousCalls, 1, 'initialization failure after scheduling work cannot repeat author side effects');
 assert.equal(asynchronous.timers.size, 0);
-assert.equal(asynchronous.context.__myWallpaperPropertyReplayState.pendingProperties, null);
+assert.equal(asynchronous.context.__myWallpaperPropertyReplayState.pending, null);
 
 let failedCalls = 0;
 const failed = page({ applyUserProperties() { failedCalls++; throw new Error('author property failed'); } });

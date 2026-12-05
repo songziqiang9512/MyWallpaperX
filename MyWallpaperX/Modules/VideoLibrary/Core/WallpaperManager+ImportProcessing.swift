@@ -135,13 +135,8 @@ extension WallpaperManager {
             // 阶段1：优先全量生成缩略图，保证列表可视体验。
             for url in normalizedURLs {
                 autoreleasepool {
-                    guard self.pathExists(url.path) else { return }
                     let semaphore = DispatchSemaphore(value: 0)
-                    self.generateThumbnail(for: url) { [weak self] imagePath in
-                        defer { semaphore.signal() }
-                        guard let self, imagePath != nil else { return }
-                        self.notifyThumbnailReady(forPath: url.path)
-                    }
+                    self.generateThumbnail(for: url) { _ in semaphore.signal() }
                     semaphore.wait()
                 }
             }
@@ -149,7 +144,6 @@ extension WallpaperManager {
             // 阶段2：缩略图全部完成后，再串行提取静帧（静默后台）。
             for url in normalizedURLs {
                 autoreleasepool {
-                    guard self.pathExists(url.path) else { return }
                     guard let staticFramePath = self.generateStaticFrame(for: url) else { return }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, self.wallpaperIndexSaveEpoch == indexEpoch else { return }
@@ -301,10 +295,9 @@ extension WallpaperManager {
                         }
                         knownPaths.insert(normalizedURLPath)
                         let key = cacheKey(forNormalizedPath: normalizedURLPath)
-                        let thumbnailPath = thumbnailOutputURL(forKey: key).path
-                        let staticFramePath = staticFrameOutputURL(forKey: key).path
-                        let cachedThumbnailPath = pathExists(thumbnailPath) ? thumbnailPath : nil
-                        let cachedStaticFramePath = pathExists(staticFramePath) ? staticFramePath : nil
+                        let revision = VideoStillFrame.sourceRevision(at: normalizedURLPath)
+                        let cachedThumbnailPath = revision.flatMap { existingThumbnailPath(forKey: key, sourceRevision: $0) }
+                        let cachedStaticFramePath = revision.flatMap { existingStaticFramePath(forKey: key, sourceRevision: $0) }
                         preparedImports.append(
                             PreparedImportEntry(
                                 sourceURL: resolvedURL,
@@ -496,10 +489,7 @@ extension WallpaperManager {
 
     private func schedulePreviewAssetGeneration(for url: URL) {
         scheduleStaticFrameGeneration(for: url)
-        generateThumbnail(for: url) { [weak self] imagePath in
-            guard let self, imagePath != nil else { return }
-            self.notifyThumbnailReady(forPath: url.path)
-        }
+        generateThumbnail(for: url) { _ in }
     }
 
     private func validateImportSourceURL(_ url: URL) -> ImportSourceValidationResult {
@@ -515,14 +505,16 @@ extension WallpaperManager {
     }
 
     private func makeImportedWallpaper(from url: URL, title: String) -> VideoWallpaper {
-        let wallpaper = VideoWallpaper(
+        let normalized = normalizedPath(url.path)
+        let key = cacheKey(forNormalizedPath: normalized)
+        let revision = VideoStillFrame.sourceRevision(at: normalized)
+        return VideoWallpaper(
             title: title,
             path: url.path,
-            thumbnailPath: existingThumbnailPath(for: url),
-            staticFramePath: existingStaticFramePath(for: url),
+            thumbnailPath: revision.flatMap { existingThumbnailPath(forKey: key, sourceRevision: $0) },
+            staticFramePath: revision.flatMap { existingStaticFramePath(forKey: key, sourceRevision: $0) },
             firstIndexedAt: Date()
         )
-        return wallpaper
     }
 
     private func makePreparedWallpaper(_ entry: PreparedImportEntry) -> VideoWallpaper {

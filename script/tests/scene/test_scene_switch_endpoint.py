@@ -155,13 +155,203 @@ extension Notification.Name {
 
 HARNESS = r'''
 @main enum Harness {
-    static func preparedPayload(_ request:UUID,_ quality:SceneRenderQuality)->[String:Any] {
+    static func preparedPayload(_ request:UUID,_ quality:SceneRenderQuality, supportsReflectionChange:Bool?=nil)->[String:Any] {
         var payload:[String:Any]=["requestID":request.uuidString]
         SceneDaemonProtocol.writeRenderQuality(quality,to:&payload)
+        payload["inPlaceReflectionSupport"] = supportsReflectionChange.map { $0 ? "prepared" : "none" }
         return payload
     }
 
-    @MainActor static func main() {
+    static func volumePreparation() throws {
+        let high = SceneRenderQuality(volumeLighting: .enabled)
+        let off = SceneRenderQuality(volumeLighting: .disabled)
+        let ultra = SceneRenderQuality(volumeLighting: .ultra)
+        let warm = SceneRenderPreparation(quality: high, inPlaceReflectionSupport: .none,
+            inPlaceVolumeSupport: .pointLight)
+        var anotherPreparation = off
+        anotherPreparation.antiAliasing = .msaa4
+        var payload: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(warm, to: &payload)
+        let bytes = try JSONSerialization.data(withJSONObject: payload)
+        let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+        let decoded = SceneDaemonProtocol.renderPreparation(wire)
+        precondition(decoded == warm && warm.satisfies(off) && warm.satisfies(high))
+        precondition(!warm.satisfies(ultra) && !warm.satisfies(anotherPreparation),
+                     "an existing four-point preparation cannot change integration order or raster sample count")
+
+        let unavailableClaims: [Any?] = [nil, false, NSNumber(value: 1), "unknown", NSNull()]
+        for value in unavailableClaims {
+            payload["inPlaceVolumeSupport"] = value
+            let unqualified = SceneDaemonProtocol.renderPreparation(payload)
+            precondition(unqualified?.inPlaceVolumeSupport == SceneVolumeInPlaceSupport.none
+                && unqualified?.satisfies(high) == true && unqualified?.satisfies(off) == false)
+        }
+        let sixPointPreparation = SceneRenderPreparation(quality: ultra, inPlaceReflectionSupport: .none,
+            inPlaceVolumeSupport: .pointLight)
+        SceneDaemonProtocol.writeRenderPreparation(sixPointPreparation, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == sixPointPreparation)
+        precondition(sixPointPreparation.satisfies(off) && sixPointPreparation.satisfies(ultra))
+        precondition(!sixPointPreparation.satisfies(high) && !sixPointPreparation.satisfies(anotherPreparation),
+                     "a six-point preparation cannot apply the four-point tier or change its raster sample count")
+        for quality in [high, ultra] {
+            let both = SceneRenderPreparation(quality: quality, inPlaceVolumeSupport: .pointBothOrders)
+            SceneDaemonProtocol.writeRenderPreparation(both, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == both
+                && both.satisfies(high) && both.satisfies(ultra) && both.satisfies(off)
+                && !both.satisfies(anotherPreparation))
+            let spot = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
+                inPlaceVolumeSupport: .spotlight)
+            SceneDaemonProtocol.writeRenderPreparation(spot, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == spot)
+            precondition(spot.satisfies(high) && spot.satisfies(ultra) && spot.satisfies(off)
+                && !spot.satisfies(anotherPreparation))
+        }
+        let cold = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none)
+        precondition(cold.satisfies(off) && !cold.satisfies(high),
+                     "a session first prepared with volume disabled must prepare the High pipeline")
+        let noProducer = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none,
+            inPlaceVolumeSupport: .noProducer)
+        SceneDaemonProtocol.writeRenderPreparation(noProducer, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == noProducer)
+        precondition(noProducer.satisfies(off) && noProducer.satisfies(high) && noProducer.satisfies(ultra)
+            && !noProducer.satisfies(anotherPreparation))
+    }
+
+    static func reflectionPreparation() throws {
+        let on = SceneRenderQuality(reflections: .enabled, antiAliasing: .msaa4)
+        var off = on
+        off.reflections = .disabled
+        var otherAA = on
+        otherAA.antiAliasing = .msaa2
+        for quality in [on, off] {
+            let inert = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .noReceiver)
+            var payload: [String: Any] = [:]
+            SceneDaemonProtocol.writeRenderPreparation(inert, to: &payload)
+            let bytes = try JSONSerialization.data(withJSONObject: payload)
+            let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            precondition(SceneDaemonProtocol.renderPreparation(wire) == inert)
+            precondition(inert.satisfies(on) && inert.satisfies(off) && !inert.satisfies(otherAA))
+        }
+        let coldOff = SceneRenderPreparation(quality: off)
+        precondition(coldOff.satisfies(off) && !coldOff.satisfies(on))
+    }
+
+    static func postProcessingPreparation() throws {
+        let on = SceneRenderQuality(postProcessing: .enabled, antiAliasing: .msaa4)
+        var off = on
+        off.postProcessing = .disabled
+        var ultra = on
+        ultra.postProcessing = .ultraDisplayHDR
+        var otherAA = on
+        otherAA.antiAliasing = .msaa2
+        for quality in [on, off] {
+            let noBloom = SceneRenderPreparation(quality: quality, inPlaceReflectionSupport: .none,
+                inPlacePostProcessingSupport: .noBloom)
+            var payload: [String: Any] = [:]
+            SceneDaemonProtocol.writeRenderPreparation(noBloom, to: &payload)
+            let bytes = try JSONSerialization.data(withJSONObject: payload)
+            let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            precondition(SceneDaemonProtocol.renderPreparation(wire) == noBloom)
+            precondition(noBloom.satisfies(on) && noBloom.satisfies(off)
+                && !noBloom.satisfies(ultra) && !noBloom.satisfies(otherAA))
+        }
+        let coldOff = SceneRenderPreparation(quality: off, inPlaceReflectionSupport: .none)
+        precondition(coldOff.satisfies(off) && !coldOff.satisfies(on))
+    }
+
+    static func shadowPreparation() throws {
+        let enabled = SceneRenderQuality(shadows: .high)
+        let disabled = SceneRenderQuality(shadows: .disabled)
+        let available = SceneRenderPreparation(quality: enabled, inPlaceReflectionSupport: .none,
+            hasNoPotentialShadowMaps: true)
+        var payload: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(available, to: &payload)
+        let encoded = try JSONSerialization.data(withJSONObject: payload)
+        let wire = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == available)
+        precondition(available.satisfies(disabled) && available.satisfies(enabled))
+        var otherColdField = disabled
+        otherColdField.textures = .performance
+        precondition(!available.satisfies(otherColdField))
+
+        let tiers = SceneRenderPreparation(quality: enabled, inPlaceReflectionSupport: .none,
+            inPlaceShadowSupport: .allTiers)
+        SceneDaemonProtocol.writeRenderPreparation(tiers, to: &payload)
+        precondition(SceneDaemonProtocol.renderPreparation(payload) == tiers)
+        precondition([.low, .medium, .high, .adaptive].allSatisfy(tiers.satisfiesShadows))
+        precondition(tiers.satisfies(disabled) && !tiers.satisfies(otherColdField))
+        var prepared = enabled
+        prepared.textures = .performance
+        var requested = disabled
+        requested.textures = .performance
+        for support: SceneShadowInPlaceSupport in [.enabledTiers, .allTiers] {
+            let modes = SceneRenderPreparation(quality: prepared, inPlaceReflectionSupport: .none,
+                inPlaceShadowSupport: support)
+            SceneDaemonProtocol.writeRenderPreparation(modes, to: &payload)
+            precondition(SceneDaemonProtocol.renderPreparation(payload) == modes)
+            precondition(modes.satisfies(requested) == (support == .allTiers))
+            precondition(modes.satisfiesShadows(.medium) && !modes.satisfies(disabled))
+        }
+        let coldOff = SceneRenderPreparation(quality: requested, inPlaceReflectionSupport: .none)
+        precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
+        for unsupported in [nil, false, NSNumber(value: 1), "true", "futureCapability", NSNull()] as [Any?] {
+            payload["inPlaceShadowSupport"] = unsupported
+            payload["hasNoPotentialShadowMaps"] = unsupported
+            let decoded = SceneDaemonProtocol.renderPreparation(payload)
+            precondition(decoded?.satisfiesShadows(.high) == true
+                && decoded?.satisfiesShadows(.disabled) == false && decoded?.satisfiesShadows(.low) == false)
+        }
+    }
+
+    static func texturePreparation() throws {
+        let full = SceneRenderQuality(textures: .full, antiAliasing: .none)
+        let independent = SceneRenderPreparation(quality: full, hasNoTierSensitiveTextures: true)
+        var wire: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(independent, to: &wire)
+        let encoded = try JSONSerialization.data(withJSONObject: wire)
+        wire = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == independent)
+
+        for tier in SceneTextureQuality.allCases {
+            var quality = full
+            quality.textures = tier
+            precondition(independent.satisfies(quality))
+            quality.antiAliasing = .msaa4
+            precondition(!independent.satisfies(quality))
+        }
+        var performance = full
+        performance.textures = .performance
+        for unavailable in [nil, false, NSNumber(value: 1), NSNull()] as [Any?] {
+            wire["hasNoTierSensitiveTextures"] = unavailable
+            let decoded = SceneDaemonProtocol.renderPreparation(wire)
+            precondition(decoded?.satisfies(full) == true && decoded?.satisfies(performance) == false)
+        }
+    }
+
+    static func preparedMSAA() throws {
+        let four = SceneRenderQuality(antiAliasing: .msaa4)
+        let disabled = SceneRenderQuality(antiAliasing: .none)
+        let two = SceneRenderQuality(antiAliasing: .msaa2)
+        let preparation = SceneRenderPreparation(quality: four, canSwitchPreparedMSAA: true)
+        var wire: [String: Any] = [:]
+        SceneDaemonProtocol.writeRenderPreparation(preparation, to: &wire)
+        precondition(SceneDaemonProtocol.renderPreparation(wire) == preparation)
+        precondition(preparation.satisfies(four) && preparation.satisfies(disabled) && !preparation.satisfies(two))
+        var mixed = disabled
+        mixed.textures = .performance
+        precondition(mixed.textures != four.textures && !preparation.satisfies(mixed))
+        wire.removeValue(forKey: "canSwitchPreparedMSAA")
+        precondition(SceneDaemonProtocol.renderPreparation(wire)?.satisfies(disabled) == false)
+
+    }
+
+    @MainActor static func main() throws {
+        try preparedMSAA()
+        try texturePreparation()
+        try volumePreparation()
+        try reflectionPreparation()
+        try postProcessingPreparation()
+        try shadowPreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
         let next=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
         let oldID=UUID(),id=UUID()
@@ -182,16 +372,17 @@ HARNESS = r'''
         var observed=0
         client.switchPrepared={observed += 1;precondition($0 == ticket);endpoint=$1}
         let sdrQuality=SceneRenderQuality(shadows:.medium,volumeLighting:.ultra,
-            reflections:.disabled,textures:.performance,antiAliasing:.msaa4)
+            reflections:.enabled,textures:.performance,antiAliasing:.msaa4)
         var hdrQuality=sdrQuality;hdrQuality.postProcessing = .ultraDisplayHDR
-        client.handleCandidatePrepared(preparedPayload(UUID(),hdrQuality))
+        var reflectionsOff=hdrQuality;reflectionsOff.reflections = .disabled
+        client.handleCandidatePrepared(preparedPayload(UUID(),hdrQuality,supportsReflectionChange:true))
         precondition(endpoint == nil && client.pendingSwitchExecution == nil && client.sent.isEmpty)
-        client.handleCandidatePrepared(preparedPayload(id,hdrQuality))
+        client.handleCandidatePrepared(preparedPayload(id,hdrQuality,supportsReflectionChange:true))
         let first=endpoint!
         client.handleCandidatePrepared(preparedPayload(id,.init()))
         precondition(observed == 1 && client.sent.isEmpty,"prepared cannot activate itself")
-        precondition(client.pendingSwitchExecution?.preparationQuality == sdrQuality
-            && client.activePreparedRenderQuality == nil,"first prepared fact is frozen and HDR shares the SDR Ultra domain")
+        precondition(client.pendingSwitchExecution?.renderPreparation == .init(quality:sdrQuality,inPlaceReflectionSupport:.prepared)
+            && client.activeRenderPreparation == nil,"first prepared fact is frozen and HDR shares the SDR Ultra domain")
         first.finalize()
         precondition(client.sent.isEmpty,"finalize before actual presentation is rejected")
         first.activate();first.activate()
@@ -210,9 +401,10 @@ HARNESS = r'''
         first.finalize()
         precondition(client.activeRequestID == id && client.activeSwitchTicket == ticket
             && client.pendingIntent == nil && client.sent.last?["cmd"] as? String == "finalizeCandidate"
-            && client.activePreparedRenderQuality == sdrQuality)
+            && client.activePreparedRenderQuality == sdrQuality
+            && client.activeRenderPreparation?.satisfies(reflectionsOff) == true)
         client.activeRequestID=oldID
-        precondition(client.activePreparedRenderQuality == nil,"another request cannot inherit a quality fact")
+        precondition(client.activeRenderPreparation == nil,"another request cannot inherit the reflection capability")
         client.activeRequestID=id
 
         var activity:Bool?
@@ -233,8 +425,10 @@ HARNESS = r'''
         client.pendingIntent = .init(recordID:"second");client.pendingRequestID=secondID
         client.pendingSwitchTicket=next
         client.switchPrepared={_,value in endpoint=value}
-        client.handleCandidatePrepared(preparedPayload(secondID,.init()))
+        client.handleCandidatePrepared(preparedPayload(secondID,sdrQuality))
         let second=endpoint!
+        precondition(client.pendingSwitchExecution?.renderPreparation?.satisfies(reflectionsOff) == false,
+            "legacy receipt with a full vector matches only its prepared reflection setting")
         precondition(client.activePreparedRenderQuality == sdrQuality,"pending replacement does not own active quality")
         second.activate()
         var cancelled=0
@@ -245,11 +439,14 @@ HARNESS = r'''
         let thirdID=UUID()
         client.pendingIntent = .init(recordID:"third");client.pendingRequestID=thirdID
         client.pendingSwitchTicket=next // same product, newer native execution
-        var legacyPrepared=preparedPayload(thirdID,.init())
+        client.handleCandidatePrepared(preparedPayload(secondID,sdrQuality,supportsReflectionChange:true))
+        precondition(client.pendingSwitchExecution == nil && endpoint?.id == second.id,
+            "a revoked wire request cannot qualify its same-ticket replacement")
+        var legacyPrepared=preparedPayload(thirdID,.init(),supportsReflectionChange:true)
         legacyPrepared.removeValue(forKey:"antiAliasingMode")
         client.handleCandidatePrepared(legacyPrepared)
         let third=endpoint!
-        precondition(client.pendingSwitchExecution?.preparationQuality == nil
+        precondition(client.pendingSwitchExecution?.renderPreparation == nil
             && client.activePreparedRenderQuality == sdrQuality)
         second.cancel{cancelled += 1}
         let repeated=client.sent.last!
@@ -344,7 +541,7 @@ HARNESS = r'''
                 generation:"11111111-1111-4111-8111-111111111111"))
             let sourceClient=SceneDaemonClient()
             let visible=SceneDaemonClient.SwitchExecution(ticket:a,requestID:UUID(),generation:1,
-                transport:sourceClient.transport!,quality:nil)
+                transport:sourceClient.transport!,preparation:nil)
             visible.presented=true;sourceClient.pendingSwitchExecution=visible
             var selected=ScenePlaybackLoadRequest(recordID:"same-path");selected.source=capturedSource
             sourceClient.prepareSwitch(selected,ticket:b,resourceLifetime:lease)
@@ -472,7 +669,7 @@ HARNESS = r'''
         let (queued,_,queuedChild)=active(),visibleID=UUID(),queuedLease=PlaybackResourceLifetime()
         queued.pendingIntent = .init(recordID:"B");queued.pendingSwitchTicket=b;queued.pendingRequestID=visibleID
         let visible=SceneDaemonClient.SwitchExecution(ticket:b,requestID:visibleID,generation:1,
-            transport:queuedChild,quality:nil)
+            transport:queuedChild,preparation:nil)
         visible.presented=true;queued.pendingSwitchExecution=visible
         queued.prepareSwitch(.init(recordID:"C"),ticket:c,resourceLifetime:queuedLease)
         queuedChild.isRunning=false;queued.handleTermination(status:1,generation:1)
@@ -497,7 +694,8 @@ class SceneSwitchEndpointTests(unittest.TestCase):
         protocol = (IPC / "SceneDaemonProtocol.swift").read_text()
         support = SUPPORT.replace("// PROTOCOL_METHODS", "\n".join(method(protocol, signature) for signature in (
             "static func boolean(_ raw: Any?) -> Bool?",
-            "static func preparedRenderQuality(_ payload: [String: Any]) -> SceneRenderQuality?",
+            "static func writeRenderPreparation(_ preparation: SceneRenderPreparation, to payload: inout [String: Any])",
+            "static func renderPreparation(_ payload: [String: Any]) -> SceneRenderPreparation?",
             "private static func renderQuality(_ payload: [String: Any], fallback: SceneRenderQuality? = nil) -> SceneRenderQuality?",
             "static func writeRenderQuality(_ quality: SceneRenderQuality, to payload: inout [String: Any])",
         )))
@@ -549,6 +747,7 @@ class SceneSwitchEndpointTests(unittest.TestCase):
         session = (SESSION / "SceneDesktopWallpaperSession.swift").read_text()
         providers = (SESSION / "SceneDesktopWallpaperSession+VideoProviders.swift").read_text()
         host = (SESSION / "SceneDesktopWallpaperHost.swift").read_text()
+        quality = ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
         support = r'''
 import Foundation
 import QuartzCore
@@ -565,21 +764,59 @@ final class Clock {var isPaused=false;func pause(hostTime:Double){isPaused=true}
 final class Video {func pause(hostTime:Double){};func resume(hostTime:Double){}}
 struct LayerTopology {var destroyedAuthoredLayerIDs:Set<Int>=[];func snapshot()->Self{self}}
 struct Context {
+    let rasterSamples = (requested: 1, device: 1)
     var usesSystemMedia=true
     var sceneScriptDynamicLayerRuntime=LayerTopology()
     func requiresSystemMedia(excludingLayerIDs:Set<Int>)->Bool{usesSystemMedia}
 }
-final class Surface {var pendingPausedFrame:Int?}
+final class MetalView {
+    struct UnusedBloom { func setStandardTargetsRetiring(_ retiring: Bool) { preconditionFailure("no Bloom was prepared") } }
+    var renderer: MetalView { self }
+    let bloomPostProcess: UnusedBloom? = nil
+    func retireOversizedModelShadows(faceLimit: Int) { preconditionFailure("no shadow edit was requested") }
+    struct UnusedQueue {
+        struct Barrier {
+            func addCompletedHandler(_ callback: (Bool) -> Void) {}
+            func commit() {}
+        }
+        func makeCommandBuffer() -> Barrier? { preconditionFailure("no shadow edit was requested") }
+    }
+    let commandQueue = UnusedQueue()
+    var retired = 0
+    func retireReflectionSnapshots() { retired += 1 }
+    func retirePointVolumeDepth() -> Bool { preconditionFailure("no point volume edit was requested") }
+    func setDisplayHDRRequested(_ requested: Bool) -> Bool { preconditionFailure("no HDR edit was requested") }
+}
+final class Surface {
+    let metalView = MetalView()
+    var waitsForQualityQueue = false
+    var pendingPausedFrame: Int?
+    var onReflectionSnapshotPublished: (() -> Void)?
+    var simulationFrame: Int? = 1
+    var didSubmitSimulationFrame = true
+}
 @MainActor final class SceneDesktopWallpaperSession {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
+    let inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .prepared
+    let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
+    let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
+    let canSwitchPreparedMSAA = false
+    var requestedRasterSamples = 1
+    var sceneShadowQuality: SceneShadowQuality = .adaptive
+    let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    let preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
+    var sceneReflectionEnabled = true
+    var scenePostProcessing: ScenePostProcessingMode = .ultra
+    var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var soundPlaybackRegistry:Sound?=Sound();var videoTextureSourceRegistry:Video?=Video()
     let sceneClock=Clock();var pausedFrameRetryDeadline:Double?
     var surfaces:[Int:Surface]=[:];var frameTimer:Timer?;var frameDriverDeadline:Double?
     var monitors=true
     func installPointerEventMonitorsIfNeeded(){monitors=isVisible && isOutputActive}
     func removePointerEventMonitors(){monitors=false}
-    func startFrameDriver(){}
+    var frameDriverStarts = 0
+    func startFrameDriver() { frameDriverStarts += 1 }
     // SESSION
 }
 @MainActor final class SceneDesktopWallpaperHost {
@@ -595,6 +832,8 @@ final class Surface {var pendingPausedFrame:Int?}
         let host=SceneDesktopWallpaperHost(),session=SceneDesktopWallpaperSession()
         host.activeSession=session
         let id=session.launchRequestID!
+        let surface = Surface()
+        session.surfaces[1] = surface
         precondition(host.setOutputActive(false,requestID:id))
         precondition(session.isVisible && !session.isOutputActive && session.sceneClock.isPaused
             && session.soundPlaybackRegistry!.muted && !session.monitors
@@ -609,6 +848,14 @@ final class Surface {var pendingPausedFrame:Int?}
         precondition(session.sceneClock.isPaused && session.soundPlaybackRegistry!.muted
             && session.monitors && SceneSystemMediaDemandRegistry.shared.consumers.contains(session.lifecycleID),
             "restoration uses current user pause/mute and reacquires input/media")
+        precondition(session.frameDriverStarts == 0, "clean frozen output needs no redraw")
+        precondition(host.setOutputActive(false, requestID: id))
+        surface.didSubmitSimulationFrame = false
+        precondition(host.setOutputActive(true, requestID: id))
+        precondition(session.frameDriverStarts == 1 && session.sceneClock.isPaused,
+            "restore submits the dirty frozen output without resuming simulation")
+        precondition(host.setOutputActive(true, requestID: id) && session.frameDriverStarts == 1,
+            "repeat activation does not enqueue another frozen frame")
         precondition(!host.setOutputActive(false,requestID:UUID()) && session.isOutputActive,
             "foreign request cannot change active output")
         session.launchContext?.usesSystemMedia=false
@@ -619,12 +866,29 @@ final class Surface {var pendingPausedFrame:Int?}
         session.reconcileSystemMediaDemand()
         precondition(SceneSystemMediaDemandRegistry.shared.consumers.contains(session.lifecycleID),
             "consumer recovery reacquires the same visible-session lease")
+        session.applySceneRenderQuality(.init(reflections: .disabled))
+        precondition(surface.metalView.retired == 1 && !surface.didSubmitSimulationFrame
+            && surface.onReflectionSnapshotPublished == nil)
+        session.applySceneRenderQuality(.init(reflections: .enabled))
+        let published = surface.onReflectionSnapshotPublished!
+        host.setPlaybackPaused(false)
+        precondition(surface.onReflectionSnapshotPublished != nil && !session.sceneClock.isPaused,
+            "resume leaves the first reflection snapshot eligible for a following pause")
+        host.setPlaybackPaused(true)
+        let startsBeforePublication = session.frameDriverStarts
+        published()
+        published()
+        precondition(surface.onReflectionSnapshotPublished == nil && !surface.didSubmitSimulationFrame
+            && session.frameDriverStarts == startsBeforePublication + 1,
+            "only publication of the pending reflection snapshot redraws the frozen frame")
         print("scene-output-activity-ok")
     }
 }
 '''
         support = support.replace("// SESSION", "\n".join((
             method(session, "func setOutputActive(_ active: Bool, playbackPaused: Bool)"),
+            method(session, "func applySceneRenderQuality(_ quality: SceneRenderQuality)"),
+            method(session, "func invalidatePausedDisplayOutput(for surface: Surface) -> Bool"),
             method(session, "func reconcileSystemMediaDemand(requestID: UUID? = nil)"),
             method(providers, "func setPlaybackPaused(_ paused: Bool)"),
         )))
@@ -639,7 +903,7 @@ final class Surface {var pendingPausedFrame:Int?}
             source.write_text(support)
             executable = directory / "harness"
             built = subprocess.run(["swiftc", "-swift-version", "6", "-parse-as-library",
-                                    str(source), "-o", str(executable)],
+                                    str(quality), str(source), "-o", str(executable)],
                                    capture_output=True, text=True, timeout=60)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
             result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=10)

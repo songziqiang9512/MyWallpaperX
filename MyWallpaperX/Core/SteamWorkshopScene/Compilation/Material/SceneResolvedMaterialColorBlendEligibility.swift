@@ -145,17 +145,42 @@ nonisolated enum SceneResolvedMaterialColorBlendEligibility {
 }
 
 nonisolated extension SceneResolvedMaterialVariantCache {
-    /// Immutable launch demand; evaluating it never consults frame readiness.
-    var hasSceneEnvironmentConsumer: Bool {
+    enum SceneEnvironmentDemand {
+        case absent
+        case unresolved
+        case required
+    }
+
+    var hasSceneEnvironmentConsumer: Bool { sceneEnvironmentDemand == .required }
+
+    /// Immutable launch demand. Incomplete variants cannot prove absence.
+    var sceneEnvironmentDemand: SceneEnvironmentDemand {
         let snapshot = launchEnvelopeCapabilitySnapshot()
-        guard snapshot.hasCachedReachability, snapshot.allEntriesReady else { return false }
-        return snapshot.variants.contains { variant in
-            variant.frontendProgram.textureBindings.contains { binding in
-                guard let sampler = variant.activeSamplers[binding.slot] else { return false }
-                return Self.selectsSceneEnvironment(template: snapshot.template,
-                    sampler: sampler, slot: binding.slot)
+        guard snapshot.hasCachedReachability, snapshot.allEntriesReady, !snapshot.variants.isEmpty
+        else { return .unresolved }
+        let reference = Template.TextureReference.provider(.sceneEnvironment)
+        var demand = SceneEnvironmentDemand.absent
+        for variant in snapshot.variants {
+            for binding in variant.frontendProgram.textureBindings {
+                let slot = binding.slot
+                guard snapshot.template.textureSlots.indices.contains(slot),
+                      let sampler = variant.activeSamplers[slot] else {
+                    demand = .unresolved
+                    continue
+                }
+                if Self.selectsSceneEnvironment(template: snapshot.template, sampler: sampler, slot: slot) {
+                    return .required
+                }
+                if snapshot.template.textureSlots[slot]?.candidates.contains(where: { $0.reference == reference }) == true {
+                    demand = .unresolved
+                }
+                if case let .reference(prepared)? = variant.textureSelectionFacts.defaults[slot],
+                   prepared.reference == reference {
+                    demand = .unresolved
+                }
             }
         }
+        return demand
     }
 
     /// Availability may discard only an effect whose cached Program envelope

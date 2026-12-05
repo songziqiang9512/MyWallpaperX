@@ -87,4 +87,3 @@ extension SceneOffscreenTexturePool {
         return preparePersistentGraphTargets(framePlan: plan)
     }
 }
-

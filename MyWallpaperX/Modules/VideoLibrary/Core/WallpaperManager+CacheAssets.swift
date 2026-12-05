@@ -8,24 +8,15 @@ import Foundation
 extension WallpaperManager {
     func clearAllCaches(completion: (@Sendable () -> Void)? = nil) {
         withInitialIndexGlobalMutation(.clearPreviews) {
-            // 清缓存必须同时清理内存态、磁盘态和索引里的派生路径，单清一层会留下孤儿引用。
-            // 缩略图解码缓存（ThumbnailCache 各 namespace）由设置「清除缓存」统一入口的
-            // 显式清单逐实例清空（VideoLibraryThumbnailStore/SILThumbnailStore.sharedCache.clearAll
-            // + OnlineImageThumbnailCache.clearAll），这里负责视频库自身的失败记录与派生路径索引失效。
             clearPreviewCacheArtifacts(completion: completion)
-            thumbnailGenerationFailureLock.lock()
-            thumbnailGenerationFailures.removeAll()
-            thumbnailGenerationFailureLock.unlock()
 
             wallpapers = wallpapers.map { wallpaper in
                 var cleared = wallpaper
-                cleared.thumbnailPath = nil
                 cleared.staticFramePath = nil
                 return cleared
             }
 
             if var currentWallpaper {
-                currentWallpaper.thumbnailPath = nil
                 currentWallpaper.staticFramePath = nil
                 self.currentWallpaper = currentWallpaper
             }
@@ -70,35 +61,45 @@ extension WallpaperManager {
 
     }
 
-    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) {
-        // 资产补齐是按需触发的：能直接命中缓存就不重复生成，没命中才后台补。
-        let sourceURL = URL(fileURLWithPath: wallpaper.path)
-        let normalized = normalizedPath(sourceURL.path)
-        guard pathExists(normalized) else {
-            let title = wallpaper.displayTitle
-            reportMissingIndexedFile(path: normalized, displayTitle: title)
-            completion?(nil)
-            return
-        }
+    func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
+                                        expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) {
+        let generation = expectedGeneration ?? currentCacheGeneration()
+        thumbnailQueue.async {
+            guard self.currentCacheGeneration() == generation else {
+                DispatchQueue.main.async { completion?(nil) }
+                return
+            }
+            let normalized = self.normalizedPath(wallpaper.path)
+            let key = self.cacheKey(forNormalizedPath: normalized)
+            if let configured = self.configuredThumbnailAsset(for: wallpaper, key: key) {
+                DispatchQueue.main.async {
+                    completion?(self.thumbnailForDelivery(configured, forSource: normalized, generation: generation))
+                }
+                return
+            }
 
-        if request == nil, let path = resolvedThumbnailPath(for: wallpaper) {
-            completion?(VideoThumbnailAsset(path: path, nativeSize: nil))
-            return
+            let preparation = self.generateThumbnail(forNormalizedPath: normalized, key: key, request: request, expectedGeneration: generation) { asset in
+                if Thread.isMainThread {
+                    completion?(asset)
+                } else {
+                    DispatchQueue.main.async {
+                        completion?(self.thumbnailForDelivery(asset, forSource: normalized, generation: generation))
+                    }
+                }
+            }
+            switch preparation {
+            case .ready, .retired:
+                break
+            case .pending:
+                guard self.currentCacheGeneration() == generation else { return }
+                let sourceURL = URL(filePath: normalized, directoryHint: .notDirectory)
+                self.scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request))
+            case .missingSource:
+                DispatchQueue.main.async {
+                    self.reportMissingIndexedFile(path: normalized, displayTitle: wallpaper.displayTitle)
+                }
+            }
         }
-
-        guard shouldRetryThumbnailGeneration(for: normalized) || isThumbnailGenerationInFlight(for: normalized) else {
-            notifyThumbnailReady(forPath: sourceURL.path)
-            scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request))
-            completion?(nil)
-            return
-        }
-
-        generateThumbnail(for: sourceURL, request: request) { [weak self] path in
-            guard let self else { completion?(nil); return }
-            self.notifyThumbnailReady(forPath: sourceURL.path)
-            completion?(path)
-        }
-        scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request))
     }
 
     private func applyAssetPaths(

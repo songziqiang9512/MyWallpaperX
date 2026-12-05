@@ -7,16 +7,19 @@ import Foundation
 
 enum WebWallpaperResponseTransformer {
     static func transform(_ data: Data, fileURL: URL) -> Data {
-        guard supportsTransformation(for: fileURL),
-              let source = String(data: data, encoding: .utf8) else { return data }
-        let transformed: String
-        switch fileURL.pathExtension.lowercased() {
+        let type = fileURL.pathExtension.lowercased()
+        switch type {
         case "html", "htm":
-            transformed = WebWallpaperHTMLTransformer.transform(source)
-        case "css":
+            guard WebWallpaperHTMLTransformer.mayContainLink(in: data) else { return data }
+        case "css": break
+        default: return data
+        }
+        guard let source = String(data: data, encoding: .utf8) else { return data }
+        let transformed: String
+        if type == "css" {
             transformed = WebWallpaperCSSImportTransformer.transform(source)
-        default:
-            return data
+        } else {
+            transformed = WebWallpaperHTMLTransformer.transform(source)
         }
         guard transformed != source else { return data }
         return transformed.data(using: .utf8) ?? data

@@ -4,6 +4,10 @@ import Metal
 /// `general` bloom keys (user-directed 2026-09-26; reference: the
 /// MirageWallpaper `__bloom` LDR post-process chain).
 nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
+    enum Preparation {
+        case disabled, zeroContribution, pipeline
+    }
+
     /// Authored HDR Bloom parameters. Display EDR is a separate terminal policy.
     nonisolated struct HDR: Codable, Equatable, Sendable {
         let strength: Float
@@ -11,6 +15,11 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
         let scatter: Float
         let feather: Float
         let iterations: Float
+
+        var canBuildPyramid: Bool {
+            strength > 0 && strength.isFinite && threshold.isFinite && scatter.isFinite
+                && feather.isFinite && iterations >= 2 && iterations.isFinite
+        }
     }
     let enabled: Bool
     let strength: Float
@@ -20,6 +29,36 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
     var suppressedByQuality: Bool? = nil
 
     var allowsBloom: Bool { suppressedByQuality != true }
+    var hdrTintIsBlack: Bool { tint == .zero }
+
+    var suppressed: Self {
+        Self(enabled: false, strength: strength, threshold: threshold, tint: tint, suppressedByQuality: true)
+    }
+
+    func preparation(for pixelFormat: MTLPixelFormat,
+                     definitions: SceneDynamicSnapshotDefinitionIndex) -> Preparation {
+        guard allowsBloom, enabled || definitions.contains(.scene(.bloomEnabled)) else { return .disabled }
+        guard hdr == nil, pixelFormat == .bgra8Unorm, !standardContributes(to: pixelFormat) else { return .pipeline }
+        if definitions.contains(.scene(.bloomStrength)) || definitions.contains(.scene(.bloomThreshold))
+            || definitions.contains(.scene(.bloomTint)) {
+            return .pipeline
+        }
+        return .zeroContribution
+    }
+
+    func standardContributes(to pixelFormat: MTLPixelFormat) -> Bool {
+        guard strength != 0 else { return false }
+        guard pixelFormat == .bgra8Unorm, threshold.isFinite else { return true }
+        let gainLimit = Float.greatestFiniteMagnitude / 2
+        if threshold >= 1 && strength.isFinite && tint.x.isFinite && tint.y.isFinite && tint.z.isFinite {
+            // The normalized extraction is zero. Keep any reassociation of the 2× saturation gain finite.
+            let strengthMagnitude = max(1, Double(strength.magnitude))
+            let tintMagnitude = max(1, Double(tint.x.magnitude), Double(tint.y.magnitude), Double(tint.z.magnitude))
+            if strengthMagnitude * tintMagnitude <= Double(gainLimit) { return false }
+        }
+        // Saturation boost can double a normalized sample before multiplying by tint.
+        return tint != .zero || !(strength.magnitude <= gainLimit)
+    }
 
     func consumes(_ field: SceneDynamicSceneField) -> Bool {
         switch field {
@@ -33,18 +72,30 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 
     /// Read the current frame through the existing typed property snapshot.
     /// Absent or non-representable values retain the authored configuration.
-    nonisolated func resolving(_ snapshot: SceneDynamicSnapshot) -> Self {
+    nonisolated func resolving(_ snapshot: SceneDynamicSnapshot,
+                               frozenUserValues: [SceneDynamicTarget: SceneDynamicValue]? = nil) -> Self {
+        guard allowsBloom else { return self }
+        func value(_ field: SceneDynamicSceneField) -> SceneDynamicValue? {
+            let target = SceneDynamicTarget.scene(field)
+            guard let resolved = snapshot[target] else { return nil }
+            guard let frozenUserValues, resolved.source == .authored || resolved.source == .userProperty else {
+                return resolved.value
+            }
+            return frozenUserValues[target] ?? snapshot.authoredValue(for: target)
+        }
+        let enabledValue = value(.bloomEnabled)
+        guard enabled || enabledValue != nil else { return self }
         func scalar(_ field: SceneDynamicSceneField, fallback: Float) -> Float {
-            guard case let .scalar(value)? = snapshot[.scene(field)]?.value,
+            guard case let .scalar(value)? = value(field),
                   Float(value).isFinite else { return fallback }
             return Float(value)
         }
         var resolvedEnabled = enabled
-        if case let .bool(value)? = snapshot[.scene(.bloomEnabled)]?.value {
+        if case let .bool(value)? = enabledValue {
             resolvedEnabled = value
         }
         var resolvedTint = tint
-        if case let .vector3(x, y, z)? = snapshot[.scene(.bloomTint)]?.value {
+        if case let .vector3(x, y, z)? = value(.bloomTint) {
             let value = SIMD3<Float>(Float(x), Float(y), Float(z))
             if value.x.isFinite && value.y.isFinite && value.z.isFinite {
                 resolvedTint = value
@@ -86,6 +137,7 @@ final class SceneBloomPostProcess {
     private var hdrTargets: HDRTargets?
     private var textureFailureLogged = false
     private var standardTargets: (mip1: MTLTexture, mip2: MTLTexture)?
+    private(set) var pendingStandardTargetRetirement: UUID?
 
     private let pixelFormat: MTLPixelFormat
     var usesHDR: Bool { hdrUpsample != nil }
@@ -165,12 +217,23 @@ final class SceneBloomPostProcess {
         guard configuration.enabled else { return true }
         guard source.pixelFormat == pixelFormat, source.device === device else { return false }
         if usesHDR {
-            guard let hdr = configuration.hdr, hdr.strength != 0 else { return true }
-            guard let dimensions = hdrDimensions(hdr, source: source) else { return true }
-            return prepareHDRTargets(dimensions) != nil
+            guard let hdr = configuration.hdr,
+                  let plan = hdrPlan(hdr, tintIsBlack: configuration.hdrTintIsBlack, source: source)
+            else { return true }
+            return prepareHDRTargets(plan.dimensions) != nil
         }
-        guard configuration.strength != 0 else { return true }
+        guard configuration.standardContributes(to: pixelFormat) else { return true }
         return intermediateTargets(matching: source) != nil
+    }
+
+    func setStandardTargetsRetiring(_ retiring: Bool) {
+        pendingStandardTargetRetirement = retiring && standardTargets != nil ? UUID() : nil
+    }
+
+    func completeStandardTargetRetirement(_ marker: UUID) {
+        guard pendingStandardTargetRetirement == marker else { return }
+        pendingStandardTargetRetirement = nil
+        standardTargets = nil
     }
 
     private func intermediateTargets(matching source: MTLTexture) -> (mip1: MTLTexture, mip2: MTLTexture)? {
@@ -260,9 +323,7 @@ final class SceneBloomPostProcess {
         if usesHDR {
             return encodeHDR(configuration: configuration, source: source, commandBuffer: commandBuffer)
         }
-        // Zero strength contributes no RGB and combine preserves source alpha.
-        // Skip before allocating intermediates; live nonzero values reuse this owner.
-        guard configuration.enabled, configuration.strength != 0,
+        guard configuration.enabled, configuration.standardContributes(to: pixelFormat),
               source.pixelFormat == pixelFormat,
               source.device === device,
               let targets = intermediateTargets(matching: source)
@@ -331,21 +392,24 @@ final class SceneBloomPostProcess {
         let up: [MTLTexture]
     }
 
-    /// Bound GPU work by the source's physical mip chain before converting the
-    /// authored Float to Int. The same plan is used for capacity and encoding.
-    /// Authored counts below two have no spatial Bloom. The terminal owns SDR transfer.
-    /// Keep allocation and encoding on the same empty-pyramid boundary.
-    private func hdrDimensions(_ hdr: SceneBloomConfiguration.HDR, source: MTLTexture) -> [SIMD2<Int>]? {
-        guard [hdr.strength, hdr.threshold, hdr.scatter, hdr.feather, hdr.iterations].allSatisfy(\.isFinite),
-              hdr.strength > 0, hdr.iterations >= 2 else { return nil }
-        var available: [SIMD2<Int>] = []
+    /// The logical level count still determines energy when zero scatter
+    /// makes the fine attachment an exact reconstruction of the pyramid.
+    private func hdrPlan(
+        _ hdr: SceneBloomConfiguration.HDR, tintIsBlack: Bool, source: MTLTexture
+    ) -> (dimensions: [SIMD2<Int>], logicalLevelCount: Int)? {
+        guard !tintIsBlack, hdr.canBuildPyramid else { return nil }
         var size = SIMD2(source.width, source.height)
-        repeat {
+        let maximumEdge = max(size.x, size.y)
+        let maximumLevelCount = max(1, Int.bitWidth - maximumEdge.leadingZeroBitCount - 1)
+        let logicalLevelCount = Int(min(Float(maximumLevelCount), hdr.iterations))
+        let encodedLevelCount = hdr.scatter <= 0 && hdrUpsample?.readsAttachment == true ? 1 : logicalLevelCount
+        var dimensions: [SIMD2<Int>] = []
+        dimensions.reserveCapacity(encodedLevelCount)
+        for _ in 0..<encodedLevelCount {
             size = SIMD2(max(1, size.x / 2), max(1, size.y / 2))
-            available.append(size)
-        } while size.x > 1 || size.y > 1
-        let count = max(1, Int(min(Float(available.count), hdr.iterations)))
-        return Array(available.prefix(count))
+            dimensions.append(size)
+        }
+        return (dimensions, logicalLevelCount)
     }
 
     private func prepareHDRTargets(_ dimensions: [SIMD2<Int>]) -> HDRTargets? {
@@ -397,7 +461,6 @@ final class SceneBloomPostProcess {
     /// observations. Log-space evaluation avoids computing an overflowing
     /// scatter power and dividing it back down after half storage.
     private func hdrScaleWeights(scatter: Float, count: Int) -> (weights: [Float], scale: Float) {
-        guard count > 1 else { return ([1], 0.5) }
         let value = Double(max(0, scatter))
         if value == 0 {
             return ([1] + Array(repeating: 0, count: count - 1), count == 2 ? 0.5 : 1)
@@ -429,8 +492,8 @@ final class SceneBloomPostProcess {
         guard configuration.enabled, let hdr = configuration.hdr,
               source.pixelFormat == pixelFormat, source.device === device,
               let upsample = hdrUpsample,
-              let dimensions = hdrDimensions(hdr, source: source),
-              let targets = prepareHDRTargets(dimensions) else { return false }
+              let plan = hdrPlan(hdr, tintIsBlack: configuration.hdrTintIsBlack, source: source),
+              let targets = prepareHDRTargets(plan.dimensions) else { return false }
         var uniforms = HDRUniforms(threshold: hdr.threshold, feather: hdr.feather,
             reconstructionScale: 1, strength: hdr.strength, tint: configuration.tint)
         guard encodeQuad(brightPipeline, target: targets.down[0], commandBuffer: commandBuffer, bind: {
@@ -442,7 +505,9 @@ final class SceneBloomPostProcess {
                 $0.setFragmentTexture(targets.down[index - 1], index: 0)
             }) else { return false }
         }
-        let reconstruction = hdrScaleWeights(scatter: hdr.scatter, count: targets.down.count)
+        let reconstruction: (weights: [Float], scale: Float) = targets.down.count == 1
+            ? ([], plan.logicalLevelCount <= 2 ? 0.5 : 1)
+            : hdrScaleWeights(scatter: hdr.scatter, count: plan.logicalLevelCount)
         let weights = reconstruction.weights
         uniforms.reconstructionScale = reconstruction.scale
         var reconstructed = targets.down[targets.down.count - 1]

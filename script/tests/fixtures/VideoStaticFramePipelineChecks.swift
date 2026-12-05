@@ -30,6 +30,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     func updateWallpaperAssetPaths(forPath path: String, thumbnailPath: String? = nil, staticFramePath: String? = nil) {
         updates.append((path, staticFramePath, Thread.isMainThread))
     }
+    func notifyThumbnailReady(forPath path: String) { importStages.record("ready-" + path, nil) }
     private func applySystemWallpaperSync(from path: String) {
         precondition(Thread.isMainThread)
         applied.append(path)
@@ -64,8 +65,14 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         func expected(_ owner: WallpaperManager, _ url: URL, suffix: String = "_frame.jpg") -> URL {
             let path = url.resolvingSymlinksInPath().standardizedFileURL.path
             let key = SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
-            return (suffix == "_frame.jpg" ? owner.staticFrameCacheDirectory : owner.thumbnailCacheDirectory)
-                .appendingPathComponent(key + suffix)
+            if suffix == "_thumb.jpg" { return owner.thumbnailCacheDirectory.appendingPathComponent(key + suffix) }
+            return owner.staticFrameCacheSlot(forKey: key)
+                .appendingPathComponent(VideoStillFrame.cacheFileName(for: VideoStillFrame.sourceRevision(at: path)!))
+        }
+        func expectedThumbnail(_ owner: WallpaperManager, _ url: URL) -> URL {
+            let path = owner.normalizedPath(url.path)
+            return owner.thumbnailOutputURL(forKey: owner.cacheKey(forNormalizedPath: path),
+                revision: VideoStillFrame.sourceRevision(at: path)!)
         }
         func signature(_ path: String?) -> String? {
             guard let path, let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
@@ -160,7 +167,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         let fourK = root.appendingPathComponent("four-k.mp4")
         let covered = ThumbnailRequest(width: 128, height: 128, mode: .fill)
         let larger = ThumbnailRequest(width: 800, height: 800, mode: .fill)
-        for name in ["legacy-ready", "four-k-ready", "default-full", "undersized", "bad-header"] {
+        for name in ["current-default-ready", "four-k-ready", "default-full", "undersized", "bad-header", "legacy-only"] {
             let source = name == "four-k-ready" ? fourK : a
             let value = try owner("preparation-" + name, source: source)
             let release = hold(value)
@@ -172,10 +179,14 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
                 value.scheduleStaticFrameGeneration(for: source, preparation: .thumbnailFallback(request))
             }
             precondition(!value.scheduledStaticFramePaths.isEmpty)
-            let thumbnailURL = expected(value, source, suffix: "_thumb.jpg")
+            let thumbnailURL = expectedThumbnail(value, source)
             var thumbnail: VideoThumbnailAsset?
-            if name == "bad-header" { try Data("not a JPEG".utf8).write(to: thumbnailURL) }
-            else {
+            if name == "bad-header" {
+                try fm.createDirectory(at: thumbnailURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try Data("not a JPEG".utf8).write(to: thumbnailURL)
+            } else if name == "legacy-only" {
+                try fm.copyItem(atPath: referenceA!, toPath: expected(value, source, suffix: "_thumb.jpg").path)
+            } else {
                 value.generateThumbnail(for: source, request: covered) { thumbnail = $0 }
                 precondition(pump { thumbnail != nil }, "owned thumbnail did not complete")
             }
@@ -189,7 +200,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             let settled = pump { value.scheduledStaticFramePaths.isEmpty }
             let frame = expected(value, source)
             let framePixels = value.thumbnailPixelSize(at: frame.path)
-            let needsFull = ["default-full", "undersized", "bad-header"].contains(name)
+            let needsFull = ["default-full", "undersized", "bad-header", "legacy-only"].contains(name)
             checks["preparation-" + name + "-preserves-required-work"] = settled
                 && observed.count(source) == beforeStatic + (needsFull ? 1 : 0)
                 && value.updates.count == (needsFull ? 1 : 0)
@@ -202,14 +213,13 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         do {
             let value = try owner("fallback-existing-static")
             let frame = expected(value, a)
+            try fm.createDirectory(at: frame.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.copyItem(atPath: referenceA!, toPath: frame.path)
-            let release = hold(value)
-            defer { release.signal() }
             let before = observed.count(a)
             value.scheduleStaticFrameGeneration(for: a, preparation: .thumbnailFallback(larger))
-            checks["fallbackReusesExistingStaticWithoutThumbnailOrQueueWorker"] = pump { value.updates.count == 1 }
+            checks["fallbackReusesExistingStaticWithoutThumbnailOrAVDecode"] = pump { value.updates.count == 1 }
                 && value.updates.first?.1 == frame.path && signature(frame.path) == pixelsA
-                && !fm.fileExists(atPath: expected(value, a, suffix: "_thumb.jpg").path)
+                && !fm.fileExists(atPath: expectedThumbnail(value, a).path)
                 && value.scheduledStaticFramePaths.isEmpty && observed.count(a) == before
         }
         do {
@@ -246,8 +256,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         late.clearPreviewCacheArtifacts(); decodeHold.release.signal()
         checks["startedOldWorkerCannotPublishCurrentGeneration"] = pump { callbacks.count("cleared-during-decode") == 1 }
             && callbacks.path("cleared-during-decode") == nil && late.updates.isEmpty
-        // A started old worker may recreate a derived JPEG; the existing epoch
-        // rejects its publication. This test does not invent a no-write promise.
+            && !fm.fileExists(atPath: expected(late, a).path)
         request(late, a, "new-generation")
         checks["newGenerationCanUseActualCurrentOutput"] = pump { callbacks.count("new-generation") == 1 }
             && signature(callbacks.path("new-generation")) == pixelsA
@@ -255,46 +264,108 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         let synced = try owner("synced")
         let releaseSync = hold(synced)
         observed.resetWork()
-        synced.syncSystemWallpaper(with: synced.currentWallpaper!)
+        synced.updateCommittedVideoStill(with: synced.currentWallpaper!)
         work["systemSyncSynchronousMiss"] = observed.work
         releaseSync.signal()
         checks["systemSyncMissUsesActualGeneratedCallback"] = pump { synced.applied.count == 1 }
             && signature(synced.applied.first) == pixelsA && synced.updates.count == 1
         synced.applied = []; synced.updates = []
-        synced.syncSystemWallpaper(with: synced.currentWallpaper!)
+        synced.updateCommittedVideoStill(with: synced.currentWallpaper!)
         checks["systemSyncDiskHitUpdatesAndAppliesOnceSynchronously"] = synced.applied == [expected(synced, a).path]
             && synced.updates.count == 1 && synced.updates.first?.1 == expected(synced, a).path
         for change in ["execution", "selection", "setting"] {
             let stopped = try owner("stopped-" + change)
             let release = hold(stopped)
-            stopped.syncSystemWallpaper(with: stopped.currentWallpaper!)
+            stopped.updateCommittedVideoStill(with: stopped.currentWallpaper!)
             if change == "execution" { stopped.playbackSwitch.committed = 2 }
             if change == "selection" { stopped.currentWallpaper = .init(title: "other", path: b.path) }
             if change == "setting" { stopped.settings.syncSystemWallpaper = false }
             release.signal()
             checks["systemSyncRejectsChanged-" + change] = pump { stopped.updates.count == 1 } && stopped.applied.isEmpty
         }
-        let declared = try owner("declared")
-        var declaredWallpaper = declared.currentWallpaper!
-        declaredWallpaper.staticFramePath = referenceA
-        declared.syncSystemWallpaper(with: declaredWallpaper)
-        checks["configuredFrameRemainsImmediateAndDoesNotGenerate"] = declared.applied == [referenceA!]
-            && declared.updates.isEmpty
+        let replaced = root.appendingPathComponent("same-path.mp4")
+        let staged = root.appendingPathComponent("staged-replacement.mp4")
+        let paddedSize = try [a, b].map { try $0.resourceValues(forKeys: [.fileSizeKey]).fileSize! }.max()! + 1
+        func replaceSource(with original: URL) throws {
+            try fm.copyItem(at: original, to: staged)
+            let handle = try FileHandle(forWritingTo: staged)
+            try handle.truncate(atOffset: UInt64(paddedSize))
+            try handle.close()
+            try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 4)], ofItemAtPath: staged.path)
+            guard rename(staged.path, replaced.path) == 0 else { throw POSIXError(.EIO) }
+        }
+        let replacement = try owner("replacement", source: replaced)
+        try replaceSource(with: a)
+        let sourceKey = replacement.cacheKey(forNormalizedPath: replacement.normalizedPath(replaced.path))
+        let legacy = replacement.legacyStaticFrameURL(forKey: sourceKey)
+        try fm.copyItem(atPath: referenceB!, toPath: legacy.path)
+        checks["legacyFrameIsIgnoredForTheCurrentSource"] = replacement.existingStaticFramePath(for: replaced) == nil
+            && VideoStillFrame.currentCachedPath(legacy.path, forSource: replaced.path) == nil
+        let oldFrame = generate(replacement, replaced, "before")!
+        let staleWallpaper = VideoWallpaper(title: "old", path: replaced.path, staticFramePath: oldFrame)
+        try replaceSource(with: b)
+        checks["samePathNewInodeRejectsOldPosterBeforeGeneration"] =
+            VideoStillFrame.currentCachedPath(oldFrame, forSource: replaced.path) == nil
+            && replacement.existingStaticFramePath(for: replaced) == nil
+            && signature(oldFrame) == pixelsA && fm.fileExists(atPath: legacy.path)
+        replacement.updateCommittedVideoStill(with: staleWallpaper)
+        checks["desktopSyncUsesNewPixelsAndRetiresOnlyOldVersion"] = replacement.applied.isEmpty
+            && pump { replacement.applied.count == 1 } && signature(replacement.applied.first) == pixelsB
+            && replacement.applied.first == expected(replacement, replaced).path && !fm.fileExists(atPath: oldFrame)
+        let warmed = observed.count(replaced)
+        replacement.updateCommittedVideoStill(with: staleWallpaper)
+        checks["desktopSyncReusesCurrentRevisionWithoutDecode"] = replacement.applied.count == 2
+            && Set(replacement.applied).count == 1 && observed.count(replaced) == warmed
+
+        try replaceSource(with: a)
+        let inFlight = observed.holdNext(replaced)
+        request(replacement, replaced, "replace-during-decode")
+        precondition(pump { inFlight.didEnter })
+        try replaceSource(with: b)
+        inFlight.release.signal()
+        checks["replacementDuringDecodeCannotPublishOldFrame"] = pump { callbacks.count("replace-during-decode") == 1 }
+            && callbacks.path("replace-during-decode") == nil
+        replacement.settings.syncSystemWallpaper = false
+        let preRefresh = replacement.updates.count
+        replacement.updateCommittedVideoStill(with: staleWallpaper)
+        checks["playbackWithSystemSyncDisabledRepairsThePosterOffMain"] = pump { replacement.updates.count > preRefresh }
+            && replacement.applied.count == 2 && signature(replacement.updates.last?.1) == pixelsB
+        let slot = expected(replacement, replaced).deletingLastPathComponent()
+        checks["retainsOnlyCurrentSourceFrame"] = signature(replacement.updates.last?.1) == pixelsB
+            && (try? fm.contentsOfDirectory(atPath: slot.path)) == [expected(replacement, replaced).lastPathComponent]
+            && Set((try? fm.contentsOfDirectory(atPath: replacement.staticFrameCacheDirectory.path)) ?? [])
+                == [slot.lastPathComponent, legacy.lastPathComponent]
 
         let removed = try owner("removed")
         let frame = generate(removed, a, "removal-frame"), neighbor = generate(removed, b, "removal-neighbor")
-        let thumbnail = expected(removed, a, suffix: "_thumb.jpg")
-        try Data([1, 2, 3]).write(to: thumbnail)
+        removed.generateThumbnail(for: a) { callbacks.record("remove-source-thumbnail", $0?.path) }
+        removed.generateThumbnail(for: b) { callbacks.record("keep-neighbor-thumbnail", $0?.path) }
+        let thumbnailsReady = pump {
+            callbacks.count("remove-source-thumbnail") == 1 && callbacks.count("keep-neighbor-thumbnail") == 1
+        }
+        let generatedThumbnail = callbacks.path("remove-source-thumbnail")
+        let neighborThumbnail = callbacks.path("keep-neighbor-thumbnail")
+        checks["bothVideoThumbnailSlotsExistBeforeRemoval"] = thumbnailsReady
+            && generatedThumbnail.map { fm.fileExists(atPath: $0) } == true
+            && neighborThumbnail.map { fm.fileExists(atPath: $0) } == true
+        let legacyThumbnail = expected(removed, a, suffix: "_thumb.jpg")
+        let configuredThumbnail = root.appendingPathComponent("removed-configured-cover.jpg")
+        try Data([1, 2, 3]).write(to: legacyThumbnail)
+        try Data([4, 5, 6]).write(to: configuredThumbnail)
         let record = WallpaperManager.RemovalRecord(id: "owned", title: "owned", path: a.path,
-            thumbnailPath: nil, staticFramePath: nil)
+            thumbnailPath: configuredThumbnail.path, staticFramePath: nil)
         observed.resetWork()
         let failures = removed.removeDerivedAssets(for: record)
         work["derivedRemoval"] = observed.work
         checks["derivedRemovalKeepsSourceNeighborAndOriginalNamespaces"] = failures.isEmpty
-            && !fm.fileExists(atPath: frame!) && !fm.fileExists(atPath: thumbnail.path)
-            && fm.fileExists(atPath: a.path) && signature(neighbor) == pixelsB
+            && !fm.fileExists(atPath: frame!) && !fm.fileExists(atPath: legacyThumbnail.path)
+            && !fm.fileExists(atPath: configuredThumbnail.path) && fm.fileExists(atPath: a.path)
+            && signature(neighbor) == pixelsB
+        checks["derivedRemovalDeletesOnlyTheTargetVersionedThumbnailSlot"] =
+            generatedThumbnail.map { !fm.fileExists(atPath: URL(fileURLWithPath: $0).deletingLastPathComponent().path) } == true
+            && neighborThumbnail.map { fm.fileExists(atPath: $0) } == true
         checks["allCallbacksOnceOnMainAndUpdatesOnMain"] = callbacks.onceOnMain
-            && [basic, queued, scheduled, cleared, late, synced, declared, removed].allSatisfy { $0.updates.allSatisfy { $0.2 } }
+            && [basic, queued, scheduled, cleared, late, synced, replacement, removed].allSatisfy { $0.updates.allSatisfy { $0.2 } }
         checks["realDecodeOffMainAndNoOutstandingDecode"] = observed.boundedOffMain
         print(String(decoding: try JSONSerialization.data(withJSONObject: ["checks": checks, "work": work,
             "referencePixels": [pixelsA!, pixelsB!], "preparation": preparationFacts], options: [.sortedKeys]), as: UTF8.self))

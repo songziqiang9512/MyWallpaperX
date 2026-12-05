@@ -19,7 +19,6 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     private lazy var commonRows = SteamWorkshopSceneCommonPropertyRows(reset: reset)
     private var schemeIndex: Int? { context.schemeColorIndex }
     private var subscriptions: Set<AnyCancellable> = []
-    private var titles: [Int: String] = [:]
     private var titleContents: [Int: WorkshopPropertyTextContent] = [:]
     private var optionLabels: [Int: [String]] = [:]
     private var dependentRows: [String: Set<Int>] = [:]
@@ -49,7 +48,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         setContentHuggingPriority(.defaultLow, for: .vertical)
         prepareRows()
         setupList()
-        project(indices: Set(titles.keys))
+        project(indices: Set(titleContents.keys))
         list.reloadData()
     }
     required init?(coder: NSCoder) { nil }
@@ -78,7 +77,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             ).receive(on: RunLoop.main).sink { [weak self] _ in
                 self?.refreshPresentation()
             }.store(in: &subscriptions)
-            refreshAcceptedValues(forceRows: Set(titles.keys))
+            refreshAcceptedValues(forceRows: Set(titleContents.keys))
         }
     }
 
@@ -96,9 +95,9 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         let width = scrollView.contentSize.width
         guard width > 0, abs(width - measuredWidth) > 0.5 else { return }
         measuredWidth = width
-        for (index, title) in titles {
+        for (index, title) in titleContents {
             heights[index] = WorkshopPropertyRowView.height(
-                style: Self.rowStyle(for: context.definitions[index].kind), content: titleContents[index] ?? .init(text: title), rowWidth: width)
+                style: Self.rowStyle(for: context.definitions[index].kind), content: title, rowWidth: width)
         }
         updateHeaderHeight()
         flowLayout.invalidateLayout()
@@ -151,24 +150,8 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         let settings = WallpaperManager.shared.settings
         let screens = settings.multiDisplayEnabled ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
         reset.isEnabled = context.hasEditorControls || value != ScenePlaybackPresentation()
-        let layout = value.resolvedAlignment(systemFit: settings.videoFillMode == .aspectFit)
-        var showsCrop = false
-        var fittedAxes = (horizontal: false, vertical: false)
-        if let aspect = context.canvasAspect {
-            switch layout {
-            case .cover:
-                showsCrop = screens.contains { abs($0.frame.width - $0.frame.height * aspect) > 1 }
-            case .fit:
-                for screen in screens {
-                    let widthDifference = screen.frame.width - screen.frame.height * aspect
-                    fittedAxes.horizontal = fittedAxes.horizontal || widthDifference > 1
-                    fittedAxes.vertical = fittedAxes.vertical || widthDifference < -aspect
-                }
-            default: break
-            }
-        }
-        let layoutChanged = commonRows.configure(value, hasCanvas: context.canvasAspect != nil, showsCrop: showsCrop,
-            fittedPositionAxes: fittedAxes, freeBackdropBase: context.freeBackdropBase,
+        let layoutChanged = commonRows.configure(value, canvasAspect: context.canvasAspect, screens: screens,
+            systemFit: settings.videoFillMode == .aspectFit, freeBackdropBase: context.freeBackdropBase,
             hasParallax: context.supportsMouseParallax, hasAudio: context.supportsAudioProcessing,
             hasSound: context.hasSound)
         if layoutChanged { updateHeaderHeight() }
@@ -220,10 +203,9 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             } else if content.isEmpty {
                 content = .init(text: String(localized: "Unnamed Property"))
             }
-            titles[index] = content.text
             titleContents[index] = content
             optionLabels[index] = definition.options.map {
-                displayText(displayResolver.string($0.label)) ?? $0.label
+                WorkshopPropertyDisplayResolver.plainText(displayResolver.string($0.label)) ?? $0.label
             }
             valueRows[definition.key, default: []].insert(index)
             let conditions = [definition.displayCondition] + definition.options.map(\.displayCondition)
@@ -238,7 +220,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     /// Only condition dependants are evaluated after a value change; hidden values remain in inputs.
     private func project(indices: Set<Int>) {
         let inputs = context.conditionInputs(values: values)
-        for index in indices where titles[index] != nil {
+        for index in indices where titleContents[index] != nil {
             let definition = context.definitions[index]
             var show = service.shouldDisplaySceneProperty(definition, inputs: inputs,
                 programs: context.conditionPrograms)
@@ -255,7 +237,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         visibleRows = context.definitions.indices.filter { index in
             let showsRow = displayed.contains(index)
             if context.definitions[index].kind == .group {
-                if titles[index]?.isEmpty == false {
+                if titleContents[index]?.text.isEmpty == false {
                     showsGroupMembers = showsRow && expandedAuthorGroups.contains(index)
                 } else { showsGroupMembers = true }
                 return showsRow
@@ -351,7 +333,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
 
     private func configure(_ cell: PropertyCell, index: Int) {
         cell.configure(editor: self, index: index, definition: context.definitions[index],
-            title: titles[index]!, value: values[context.definitions[index].key],
+            titleContent: titleContents[index]!, value: values[context.definitions[index].key],
             options: visibleOptions[index] ?? [])
     }
 
@@ -490,7 +472,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             switch outcome {
             case .applied:
                 self.clearTextureStatus()
-                self.refreshAcceptedValues(forceRows: Set(self.titles.keys))
+                self.refreshAcceptedValues(forceRows: Set(self.titleContents.keys))
             case .failed(_), .unavailable:
                 self.showTextureStatus(String(localized: "Some properties couldn’t be reset to defaults, so your original choices were kept."), index: nil)
             case .superseded:
@@ -636,7 +618,7 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
                 }
                 self.refreshAcceptedValues(forceRows: [index])
             case .failed(_), .unavailable:
-                self.showTextureStatus(String(localized: "“\(self.titles[index] ?? definition.key)” image or video couldn’t be updated; your previous selection was kept. Choose a readable PNG/JPEG image or MP4/MOV/M4V video."), index: index)
+                self.showTextureStatus(String(localized: "“\(self.titleContents[index]?.text ?? definition.key)” image or video couldn’t be updated; your previous selection was kept. Choose a readable PNG/JPEG image or MP4/MOV/M4V video."), index: index)
             case .superseded:
                 break
             }
@@ -796,14 +778,15 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
         }
 
         func configure(editor: SteamWorkshopScenePropertyEditorView, index: Int,
-                       definition: SceneUserPropertyDefinition, title: String,
+                       definition: SceneUserPropertyDefinition, titleContent: WorkshopPropertyTextContent,
                        value: SceneUserPropertyValue?, options: [SceneUserPropertyOption]) {
             if self.editor !== editor || self.index != index {
                 cancelEditing()
                 self.editor = editor
                 self.index = index
             }
-            self.title.setPresentation(editor.titleContents[index] ?? .init(text: title))
+            let title = titleContent.text
+            self.title.setPresentation(titleContent)
             toggle?.setAccessibilityLabel(title)
             if kind == .group {
                 toggle?.isHidden = title.isEmpty
@@ -991,11 +974,8 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
     private func sliderRange(for definition: SceneUserPropertyDefinition) -> ClosedRange<Double> {
         let current = values[definition.key]?.numberValue ?? definition.defaultValue?.numberValue ?? 0
         let lower = min(definition.minimumValue ?? min(0, current), current)
-        var upper = max(definition.maximumValue ?? max(1, current), current)
-        if upper <= lower {
-            upper = lower + 1
-        }
-        return lower...upper
+        let upper = max(definition.maximumValue ?? max(1, current), current)
+        return lower...(upper <= lower ? lower + 1 : upper)
     }
 
     private func sliderStep(
@@ -1014,10 +994,6 @@ final class SteamWorkshopScenePropertyEditorView: NSView, NSCollectionViewDataSo
             ? max(definition.fractionalPrecision ?? 2, 0)
             : 0
         return String(format: "%.\(precision)f", locale: Locale.current, value)
-    }
-
-    private func displayText(_ rawText: String) -> String? {
-        WorkshopPropertyDisplayResolver.plainText(rawText)
     }
 
 }

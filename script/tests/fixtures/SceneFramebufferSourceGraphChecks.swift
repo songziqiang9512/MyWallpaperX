@@ -54,6 +54,33 @@
             }
             sourceVariants[name] = variants
         }
+        let environment = Template.TextureReference.provider(.sceneEnvironment)
+        let backdrop = Template.TextureReference.provider(.sceneBackground(consumerLayerID: layerID))
+        let contract = shaderContract(nodeIndex: 713, pass: false, fragmentOverride: fragments["pma-copy"]!)
+        let receivers: [([Template.TextureReference], SceneResolvedMaterialVariantCache.SceneEnvironmentDemand)] =
+            [([backdrop], .absent), ([environment], .required), ([environment, backdrop], .unresolved)]
+        for (candidates, expected) in receivers {
+            slots[0] = .init(index: 0, candidates: candidates.enumerated().map {
+                .init(reference: $0.element, provenance: $0.offset == 0 ? .material : .explicitBinding)
+            })
+            guard let template = Template.validated(textureSlots: slots, combos: [],
+                uniformDeclarations: [], renderState: original.renderState,
+                graphRole: .init(effectInput: .layerSource, effectOutput: .layerSource,
+                    nodeTarget: .layerSource, bindings: []),
+                shaderContract: contract,
+                diagnosticProvenance: .init(nodeIndex: 0, authoredShaderPath: contract.identity,
+                    contractIdentity: contract.identity, contractCanonicalSHA256: contract.canonicalSHA256,
+                    textureSources: [], uniformSources: [])),
+                  case let .success(variants) = SceneResolvedMaterialVariantCache.launchValidated(
+                    template: template, textureFormatSlots: SceneResolvedMaterialShaderSchema.textureFormatSlots(in: template),
+                    maximumVariantCount: 32, assetFormatFacts: [:]),
+                  variants.sceneEnvironmentDemand == .unresolved,
+                  case .success = variants.precompileLaunchEnvelope(
+                    implicitFramebufferIdentity: nil, outputIsRGBA8Unorm: true, assetStates: [:]),
+                  variants.sceneEnvironmentDemand == expected else {
+                print("{\"metalAvailable\":true,\"failure\":\"environment-receiver-demand\"}"); return
+            }
+        }
         let sourcePipelinePlans = sourceVariants.values.flatMap { variants in
             variants.launchEnvelopeCapabilitySnapshot().variants.map {
                 SceneResolvedMaterialPassEncoder.WarmupPlan(identity: "framebuffer-source-fixture",

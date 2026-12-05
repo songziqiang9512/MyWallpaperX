@@ -138,7 +138,11 @@ import Combine
             } else { available = false; localKey = nil }
             var actions: Set<DownloadTaskAction> = [.removeHistory]
             if available { actions.insert(.revealFile) }
-            else if !activeReferences.contains(reference) { actions.insert(.retry) }
+            let canRetryReplacement = receipt.outcome != .completed && receipt.pixabayReplacedRevision.map { $0 == localKey } == true
+            if !activeReferences.contains(reference),
+               !available || canRetryReplacement {
+                actions.insert(.retry)
+            }
             return .init(id: receipt.id, title: receipt.title, phase: receipt.outcome.phase,
                 statusText: receipt.outcome == .existingLocal ? String(localized: "Already Local") : receipt.failureMessage,
                 recordedAt: receipt.recordedAt, thumbnailKey: available ? localKey : nil, actions: actions)
@@ -178,7 +182,8 @@ import Combine
             switch action {
             case .retry:
                 if let receipt = history?.entries.first(where: { $0.id == row.id }) {
-                    pixabay.retryDownload(id: id, tierCode: receipt.pixabayTier)
+                    pixabay.retryDownload(id: id, tierCode: receipt.pixabayTier,
+                                          replacedRevision: receipt.pixabayReplacedRevision)
                 }
             case .cancel: if let attempt = UUID(uuidString: row.id.attemptID) { pixabay.cancelDownload(id: id, attemptID: attempt) }
             case .revealFile:

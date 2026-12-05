@@ -22,7 +22,7 @@ class SceneStaticModelDepthPendingTests(unittest.TestCase):
             '->Bool { false }')
         report = frame.shadow_fixture.run_swift(
             frame.SOURCES,
-            frame.pool_fixture.HARNESS.split('@main', 1)[0]
+            frame.pool_fixture.SUPPORT
             + frame.SHELL + ordered_support + MAIN,
             label='model-depth-pending',
             metal_sources=[frame.SCENE / 'Rendering/Composition/SceneStaticModel.metal'])

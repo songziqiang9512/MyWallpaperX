@@ -46,7 +46,7 @@ extension SceneMetalRenderer {
         visible: Set<Int>, cameraFrame: SceneParticleCameraFrame, snapshot: SceneDynamicSnapshot,
         worldFrames: [Int: simd_float4x4],
         utility: SceneUtilityLayerRuntimePlanner.Execution, backgroundCuts: Set<Int>,
-        particleBatches: [Int: [SceneParticleMetalPipeline.PreparedBatch]]
+        particleBatches: [Int: [SceneParticleMetalPipeline.PreparedBatch]], activeSpotLight: SceneSpotLightRuntime?
     ) -> [SceneRenderDescriptor.Layer]? {
         func drawsOpaqueModel(_ layer: SceneRenderDescriptor.Layer) -> Bool {
             layer.contentKind == "model" && cameraFrame.resolvesPerspective(for: layer)
@@ -61,7 +61,7 @@ extension SceneMetalRenderer {
             if layer.utilityLayer != nil || hasWorldOrderDependency(layer.id, utility: utility) { return true }
             switch layer.contentKind {
             case "container", "sound", "pointLight", "directionalLight", "tubeLight": return false
-            case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
+            case "spotLight" where activeSpotLight?.plansByLayerID[layer.id] == nil:
                 return false
             default: break
             }
@@ -73,7 +73,7 @@ extension SceneMetalRenderer {
             if layer.utilityLayer != nil { return true }
             switch layer.contentKind {
             case "container", "sound", "pointLight", "directionalLight", "tubeLight": return false
-            case "spotLight": return spotLightRuntime?.plansByLayerID[layer.id] != nil
+            case "spotLight": return activeSpotLight?.plansByLayerID[layer.id] != nil
             case "particle":
                 return particleBatches[layer.id]?.contains {
                     $0.draw.refraction != nil || $0.draw.renderState.depthWriteEnabled
@@ -193,12 +193,14 @@ extension SceneMetalRenderer {
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameLightSnapshot: SceneLightSnapshot,
         reflection: ReflectionFrame,
-        environmentSource: @escaping (MTLCommandBuffer) -> SceneFrameTextureResource?,
+        environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?,
         modelFrame: StaticModelFrame,
-        volumeUse: inout SceneVolumeUse.Rendered,
+        pointVolumePipeline: ScenePointVolumePipeline?, drawsCanvasPointVolume: Bool,
+        activeSpotLight: SceneSpotLightRuntime?, volumeUse: inout SceneVolumeUse.Rendered,
         mainPass: SceneMainPassEncoder,
         rootMultisample: RootMultisamplePlan?,
         ordinaryRasterProjection: OrdinaryRasterProjection? = nil,
+        boundedSuffix: BoundedColorSuffix? = nil,
         compositionGroupRuntime: SceneCompositionGroupFrameRuntime?,
         commandBuffer: MTLCommandBuffer,
         effectExecutionTrace: SceneEffectExecutionFrameTrace?,
@@ -224,6 +226,23 @@ extension SceneMetalRenderer {
         var readyGraphOutputLayerIDs = preparedGraphOutputLayerIDs
         var stopsAfterClaimedFailure = initiallyStopped
         var lastLayerPass: SceneMainPassEncoder?
+        if rootMultisample == nil, mainPass.colorTarget.isFramebufferOnly,
+           mainPass.prepareLocalTerminal != nil,
+           let last = orderedLayers.last(where: { layer in
+               frameVisibleLayerIDs.contains(layer.id)
+                   || frameProjection.utilityExecution.plansByTriggerLayerID[layer.id] != nil
+                   || preparationSchedule.providersBeforeLayerID[layer.id] != nil
+           }),
+           last.contentKind == "solid", last.utilityLayer == nil,
+           !hasWorldOrderDependency(last.id, utility: frameProjection.utilityExecution),
+           !cameraFrame.resolvesPerspective(for: last),
+           resolvedMaterialFrameTargetPlans[last.id] == nil,
+           baseMaterialProviderBindings.baseMaterialBindings[last.id] == nil,
+           baseMaterialProviderBindings.lightingProfile(for: last)?
+            .drawsSurface(allowsSceneReflection: environmentSource != nil) != true,
+           !last.effects.contains(where: { $0.visible != false }) {
+            mainPass.localSolidMultisampleLayerID = last.id
+        }
 #if DEBUG
         performanceTelemetry?.beginStage("layer-loop")
 #endif
@@ -233,23 +252,20 @@ extension SceneMetalRenderer {
 #endif
         func beginRasterSuffix(at layerID: Int) {
             guard case let .afterColor(start, targets) = rootMultisample, start == layerID,
-                  let imagePipeline, let offscreenTexturePool else { return }
+                  let imagePipeline else { return }
             _ = mainPass.beginMultisamplingAfterColorPrefix(
-                attachmentsForTarget: targets.forTarget
-            ) { target, buffer in
-                guard let snapshot = offscreenTexturePool.reserveDisplayScratch(width: target.width,
-                    height: target.height, commandBuffer: buffer),
-                      copySceneColor(target, to: snapshot.texture, commandBuffer: buffer) else { return nil }
-                mainPass.retainCompositionPin(snapshot.pin)
-#if DEBUG
-                if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
-                    trace.recordComposition(.init(kind: "msaa-prefix-snapshot", layerID: layerID,
-                        source: mainPass.compositionTarget, target: .init(snapshot.texture, role: "msaa-prefix"),
-                        access: "color-copy", outcome: "encoded"))
-                }
-#endif
-                return { imagePipeline.seedMultisampleColor(from: snapshot.texture, encoder: $0) }
-            }
+                attachmentsForTarget: targets.forTarget, prepareCrop: {
+                    guard let suffix = boundedSuffix, let offscreenTexturePool,
+                          let texture = mainPass.reserveColorSuffix(width: suffix.attachment.width,
+                            height: suffix.attachment.height, { width, height, buffer in
+                                offscreenTexturePool.reserveDisplayScratch(width: width, height: height,
+                                    commandBuffer: buffer, use: .colorSuffix)
+                            })
+                    else { return nil }
+                    return (texture, suffix.region)
+                },
+                seedColor: { imagePipeline.seedMultisampleColor(from: $0, origin: $1, encoder: $2) }
+            )
         }
         let resolvesBeforeLayer: Int?
         if !stopsAfterClaimedFailure, case let .leadingOrdinary(boundary, targets) = rootMultisample,
@@ -464,8 +480,9 @@ extension SceneMetalRenderer {
                     layer: layer, snapshot: frameContext.dynamicValues
                 )
                 let usesPerspective = cameraFrame.resolvesPerspective(for: layer)
-                let preparedProjection = ordinaryRasterProjection?.layerID == layer.id ? ordinaryRasterProjection : nil
-                if preparedProjection != nil, baseSource != nil { beginRasterSuffix(at: layer.id) }
+                let isWitness = ordinaryRasterProjection?.layerID == layer.id
+                let preparedProjection = isWitness ? ordinaryRasterProjection : boundedSuffix?.projections[layer.id]
+                if isWitness, baseSource != nil { beginRasterSuffix(at: layer.id) }
                 let model = preparedProjection?.model ?? imageTextures.geometryProducts[layer.id].map {
                     geometryModelMatrix(
                         for: layer, worldFramesByLayerID: frameWorldFrames,
@@ -622,8 +639,8 @@ extension SceneMetalRenderer {
                     break frameLayers
                 }
             case "spotLight":
-                guard let spotLightRuntime, layer.spotLight?.castsVolumetrics == true else { continue }
-                if spotLightRuntime.render(
+                guard let activeSpotLight, layer.spotLight?.castsVolumetrics == true else { continue }
+                if activeSpotLight.render(
                     layerID: layer.id, worldFrame: frameWorldFrames[layer.id],
                     frame: .init(
                         frameContext: frameContext, cameraFrame: cameraFrame,
@@ -691,43 +708,66 @@ extension SceneMetalRenderer {
             return .deferred(reasonCode: reason)
         }
 
-        if !stopsAfterClaimedFailure, let pointVolumePipeline, let farPlane = cameraFrame.nativeFarPlane,
-           !modelFrame.volumeOccluders.isEmpty,
-           let volume = pointVolumePipeline.prepare(
-                lights: frameLightSnapshot.point,
-                camera: .init(
-                    origin: cameraFrame.perspectiveEyePosition,
-                    near: frameProjection.descriptor.camera.nearZ,
-                    forward: cameraFrame.cameraForward, far: farPlane.z,
-                    horizontal: cameraFrame.cameraRight * (farPlane.x / farPlane.z),
-                    vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z)
-                ), viewport: mainPass.targetExtent) {
+        guard mainPass.finishCroppedColorSuffix() else {
+            return .dropped(reasonCode: "scene-color-suffix-writeback-unavailable")
+        }
+        let volumeCamera: ScenePointVolumePipeline.Camera?
+        if stopsAfterClaimedFailure {
+            volumeCamera = nil
+        } else if drawsCanvasPointVolume {
+            volumeCamera = .init(orthographicViewProjection:
+                mainPass.rasterClipProjection(cameraFrame.orthographicViewProjection))
+        } else if modelFrame.hasVolumeOccluder, let farPlane = cameraFrame.nativeFarPlane {
+            volumeCamera = .init(
+                origin: cameraFrame.perspectiveEyePosition,
+                near: frameProjection.descriptor.camera.nearZ,
+                forward: cameraFrame.cameraForward, far: farPlane.z,
+                horizontal: cameraFrame.cameraRight * (farPlane.x / farPlane.z),
+                vertical: cameraFrame.cameraUp * (farPlane.y / farPlane.z))
+        } else {
+            volumeCamera = nil
+        }
+        if let volumeCamera, let volume = ScenePointVolumePipeline.prepare(
+            lights: frameLightSnapshot.point, camera: volumeCamera, viewport: mainPass.targetExtent
+        ) {
             volumeUse.point = .unavailable
-            let footprint = ScenePointVolumePipeline.DepthFootprint(
-                coverage: volume.scissor, extent: mainPass.targetExtent)
-            if let depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
-                footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
-                needsTerminalScratch: needsTerminalScratch),
-               let encoder = mainPass.encoder(required: false) {
-                pointVolumePipeline.draw(volume, depth: depth, depthOrigin: footprint.origin, encoder: encoder)
-                if volume.usesOnlyAnalyticIntegration {
-                    volumeUse.point = .analytic
+            if let pointVolumePipeline {
+                var depth: MTLTexture?
+                var depthOrigin = SIMD2<UInt32>.zero
+                let readyForDraw: Bool
+                if drawsCanvasPointVolume {
+                    readyForDraw = mainPass.resolveForSingleSampleTail()
                 } else {
-                    volumeUse.point = pointVolumePipeline.quadraturePointCount == 6 ? .sixPoint : .fourPoint
+                    let footprint = ScenePointVolumePipeline.DepthFootprint(
+                        coverage: volume.scissor, extent: mainPass.targetExtent)
+                    depth = encodeVolumeOccluderDepth(state: modelFrame, pass: mainPass,
+                        footprint: footprint, pool: offscreenTexturePool, groups: compositionGroupRuntime,
+                        needsTerminalScratch: needsTerminalScratch)
+                    depthOrigin = footprint.origin
+                    readyForDraw = depth != nil
                 }
+                if readyForDraw, let encoder = mainPass.encoder(required: false) {
+                    pointVolumePipeline.draw(volume, depth: depth, depthOrigin: depthOrigin, encoder: encoder)
+                    if volume.usesOnlyAnalyticIntegration {
+                        volumeUse.point = .analytic
+                    } else {
+                        volumeUse.point = pointVolumePipeline.quadraturePointCount == 6 ? .sixPoint : .fourPoint
+                    }
 #if DEBUG
-                if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
-                    let coverage = volume.scissor.map { "\($0.x),\($0.y),\($0.width),\($0.height)" } ?? "full"
-                    trace.recordComposition(.init(kind: "point-volume",
-                        source: .init(depth, role: "model-camera-depth"),
-                        target: mainPass.compositionTarget, access: "texture-bind", outcome: "draw-encoded",
-                        details: ["screenCoverage": coverage,
-                                  "quadrature": String(pointVolumePipeline.quadraturePointCount),
-                                  "layerIDs": frameLightSnapshot.point.compactMap {
-                            $0.volume == nil ? nil : $0.layerID.map(String.init)
-                        }.joined(separator: ",")]))
-                }
+                    if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
+                        let coverage = volume.scissor.map { "\($0.x),\($0.y),\($0.width),\($0.height)" } ?? "full"
+                        trace.recordComposition(.init(kind: "point-volume",
+                            source: depth.map { .init($0, role: "model-camera-depth") },
+                            target: mainPass.compositionTarget,
+                            access: depth == nil ? "unoccluded-canvas" : "texture-bind", outcome: "draw-encoded",
+                            details: ["screenCoverage": coverage,
+                                      "quadrature": String(pointVolumePipeline.quadraturePointCount),
+                                      "layerIDs": frameLightSnapshot.point.compactMap {
+                                $0.volume == nil || $0.color == .zero ? nil : $0.layerID.map(String.init)
+                            }.joined(separator: ",")]))
+                    }
 #endif
+                }
             }
         }
 

@@ -87,6 +87,9 @@ final class AppKitSettingsContainerView: NSView {
     let sceneReflectionsSwitch = NSSwitch()
     let sceneReflectionUseLabel = AppKitSettingsContainerView.makeSceneEffectReadout()
     let webFrameRatePopup = NSPopUpButton()
+    let webFPSControl = AnimationFrameRateSlider()
+    let webFPSField = NSTextField(string: "")
+    var webFPSRow: NSView?
     let reapplySceneQualityButton = NSButton(title: String(localized: "Reapply Current Scene"), target: nil, action: nil)
     var reapplySceneQualityRow: NSView?
     let resetQualityButton = NSButton(title: String(localized: "Restore Default Quality"), target: nil, action: nil)
@@ -118,10 +121,7 @@ final class AppKitSettingsContainerView: NSView {
     let idleTimeoutPopup = NSPopUpButton()
     var idleTimeoutRowView: NSView?
 
-    let sceneFPSControl = SceneFrameRateSlider(
-        value: Double(AnimationFrameRate.standard.rawValue), minValue: Double(AnimationFrameRate.minimum),
-        maxValue: Double(AnimationFrameRate.maximum), target: nil, action: nil
-    )
+    let sceneFPSControl = AnimationFrameRateSlider()
     let sceneFPSField = NSTextField(string: "")
     let sceneFPSStepper = NSStepper()
     let sceneFPSEffectiveLabel = NSTextField(labelWithString: "")
@@ -968,6 +968,10 @@ extension AppKitSettingsContainerView: NSTextFieldDelegate {
         if textField === sceneFPSField {
             let value = Int(input).flatMap(AnimationFrameRate.init(rawValue:))
             commitSceneFrameRate(value)
+            return
+        }
+        if textField === webFPSField {
+            commitWebFrameRate(Int(input).flatMap(AnimationFrameRate.init(rawValue:)))
             return
         }
         guard textField === intervalField else { return }

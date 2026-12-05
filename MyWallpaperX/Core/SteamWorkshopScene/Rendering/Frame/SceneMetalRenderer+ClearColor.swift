@@ -1,5 +1,6 @@
 import CoreGraphics
 import Metal
+import simd
 
 extension SceneMetalRenderer {
     final class MainMultisampleTargets {
@@ -12,9 +13,38 @@ extension SceneMetalRenderer {
         let sampleCount: Int
         private var currentTarget: Target?
         private var current: SceneMainPassEncoder.MultisampleAttachments?
+        private var terminalTarget: Target?
+        private var terminalColor: MTLTexture?
 
         init(sampleCount: Int) {
             self.sampleCount = sampleCount
+        }
+
+        func terminalExtent(for region: MTLRegion, on target: MTLTexture) -> (Int, Int)? {
+            let next = Target(width: target.width, height: target.height, format: target.pixelFormat)
+            if next != terminalTarget {
+                terminalTarget = next
+                terminalColor = nil
+            }
+            let width = min(target.width, (region.size.width + 31) / 32 * 32)
+            let height = min(target.height, (region.size.height + 31) / 32 * 32)
+            let grown = (max(width, terminalColor?.width ?? 0), max(height, terminalColor?.height ?? 0))
+            return grown.0 * grown.1 <= target.width * target.height / 4 ? grown : nil
+        }
+
+        func colorForTerminal(_ target: MTLTexture) -> MTLTexture? {
+            if let terminalColor, terminalColor.width == target.width,
+               terminalColor.height == target.height, terminalColor.pixelFormat == target.pixelFormat {
+                return terminalColor
+            }
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: target.pixelFormat,
+                width: target.width, height: target.height, mipmapped: false)
+            descriptor.storageMode = .memoryless
+            descriptor.usage = .renderTarget
+            descriptor.textureType = .type2DMultisample
+            descriptor.sampleCount = sampleCount
+            terminalColor = target.device.makeTexture(descriptor: descriptor)
+            return terminalColor
         }
 
         func forTarget(_ target: MTLTexture) -> SceneMainPassEncoder.MultisampleAttachments? {
@@ -50,6 +80,7 @@ extension SceneMetalRenderer {
     func clearRootMultisamplePlan(
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>, graphLayers: Set<Int>,
         utility: SceneUtilityLayerRuntimePlanner.Execution, layersByID: [Int: SceneRenderDescriptor.Layer],
+        activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool,
         canPrepareLocalOutput: (SceneRenderDescriptor.Layer) -> Bool,
         firstModelIndex: () -> Int?,
@@ -69,7 +100,8 @@ extension SceneMetalRenderer {
         }
         if let localOutput,
            orderedLayers.first(where: { graphLayers.contains($0.id) })?.id != localOutput { return nil }
-        guard mainLayersAllowMultisampling(geometry, visible: visible, allowsOrdinaryLayer: allowsOrdinaryLayer),
+        guard mainLayersAllowMultisampling(geometry, visible: visible, activeSpotLight: activeSpotLight,
+                                         allowsOrdinaryLayer: allowsOrdinaryLayer),
               let firstModel = firstModelIndex(), firstModel < rootEnd else { return nil }
         if let cut, orderedLayers.dropFirst(cut + 1).contains(where: tailUsesCameraDepth) { return nil }
         return .clear(localOutput: localOutput, resolvesBeforeUtility: cut.map { orderedLayers[$0].id })
@@ -77,15 +109,17 @@ extension SceneMetalRenderer {
 
     func mainLayersAllowMultisampling(
         _ orderedLayers: some Collection<SceneRenderDescriptor.Layer>, visible: Set<Int>,
+        activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
     ) -> Bool {
         orderedLayers.allSatisfy {
-            mainLayerAllowsMultisampling($0, visible: visible, allowsOrdinaryLayer: allowsOrdinaryLayer)
+            mainLayerAllowsMultisampling($0, visible: visible, activeSpotLight: activeSpotLight,
+                                         allowsOrdinaryLayer: allowsOrdinaryLayer)
         }
     }
 
     func mainLayerAllowsMultisampling(
-        _ layer: SceneRenderDescriptor.Layer, visible: Set<Int>,
+        _ layer: SceneRenderDescriptor.Layer, visible: Set<Int>, activeSpotLight: SceneSpotLightRuntime?,
         allowsOrdinaryLayer: (SceneRenderDescriptor.Layer) -> Bool
     ) -> Bool {
         guard visible.contains(layer.id) else { return true }
@@ -94,7 +128,7 @@ extension SceneMetalRenderer {
             return true
         case "image", "solid", "text", "particle":
             return allowsOrdinaryLayer(layer)
-        case "spotLight" where spotLightRuntime?.plansByLayerID[layer.id] == nil:
+        case "spotLight" where activeSpotLight?.plansByLayerID[layer.id] == nil:
             return true
         default:
             return false
@@ -200,7 +234,9 @@ extension SceneMetalRenderer {
 
         func arm() {
             let submittedPins = pins
-            commandBuffer.addCompletedHandler { _ in submittedPins.forEach { $0.release() } }
+            if !submittedPins.isEmpty {
+                commandBuffer.addCompletedHandler { _ in submittedPins.forEach { $0.release() } }
+            }
             pins.removeAll(); resource = nil; history = nil; scratchReady = false
         }
 
@@ -333,10 +369,9 @@ extension SceneMetalRenderer {
     /// Reserve and seed raw color before any authored draw. The caller keeps
     /// the frame's existing cancellation/submit barrier for both outcomes.
     func encodeSceneColorStart(pool: SceneOffscreenTexturePool?, target: MTLTexture,
-                               frameIndex: UInt64, clearEnabled: Bool,
-                               commandBuffer: MTLCommandBuffer)
+                               frameIndex: UInt64, commandBuffer: MTLCommandBuffer)
         -> (reservation: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?, failure: FrameOutcome?) {
-        guard renderDescriptor.persistsSceneColor && !clearEnabled else { return (nil, nil) }
+        guard renderDescriptor.keepsSceneColorHistory else { return (nil, nil) }
         guard let pool,
               let value = imageCompositor.resolvedMaterialRuntime?.reserveSceneColor(
                 pool: pool, width: target.width, height: target.height,
@@ -352,17 +387,17 @@ extension SceneMetalRenderer {
 
     func prepareTerminalCapacity(
         sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
-        target: MTLTexture, dynamicValues: SceneDynamicSnapshot
+        target: MTLTexture, bloom: SceneBloomConfiguration
     ) -> Bool {
         bloomPostProcess?.prepareCapacity(
-            configuration: renderDescriptor.camera.bloom.resolving(dynamicValues),
+            configuration: bloom,
             source: sceneColor?.display ?? target) ?? true
     }
 
     func encodeTerminalColor(sourceCompleted: Bool,
                              sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
                              target: MTLTexture, offscreenTexturePool: SceneOffscreenTexturePool?,
-                             dynamicValues: SceneDynamicSnapshot, commandBuffer: MTLCommandBuffer,
+                             bloom: SceneBloomConfiguration, commandBuffer: MTLCommandBuffer,
                              output: SceneDisplayMappingPostProcess.Output = .sRGB,
                              input: SceneDisplayMappingPostProcess.Input = .textureSource,
                              displayHDRRequest: SceneDisplayMappingPostProcess.HDRRequest = .off,
@@ -375,9 +410,6 @@ extension SceneMetalRenderer {
         guard sourceCompleted else {
             return .dropped(reasonCode: "scene-color-main-encoder-unavailable")
         }
-        let authoredBloom = renderDescriptor.camera.bloom
-        let bloom = authoredBloom.allowsBloom && (bloomPostProcess != nil || authoredBloom.enabled
-            || dynamicValues[.scene(.bloomEnabled)] != nil) ? authoredBloom.resolving(dynamicValues) : authoredBloom
         let emptyHDRPyramid = bloom.hdr.map { (0..<2).contains($0.iterations) } == true
         let linearSDRSource = bloom.enabled && emptyHDRPyramid && displayHDRRequest != .enabled
         var drewBloom = false
@@ -501,10 +533,11 @@ extension SceneMetalRenderer {
         let bloomUse: ScenePostProcessingUse.Bloom
         if drewBloom {
             bloomUse = bloom.hdr == nil ? .standard : .hdr
-        } else if !authoredBloom.allowsBloom {
+        } else if !bloom.allowsBloom {
             bloomUse = .disabled
         } else if !bloom.enabled || emptyHDRPyramid
-                    || (bloom.hdr.map { $0.strength <= 0 } ?? (bloom.strength == 0)) {
+                    || (bloom.hdr.map { $0.strength <= 0 || (bloom.hdrTintIsBlack && $0.canBuildPyramid) }
+                        ?? !bloom.standardContributes(to: sceneColor?.display?.pixelFormat ?? target.pixelFormat)) {
             bloomUse = .inactive
         } else if let hdr = bloom.hdr, hdr.iterations < 2 {
             bloomUse = .unsupported
@@ -529,11 +562,13 @@ extension SceneMetalRenderer {
     /// Optional capture shares the original completion owner. A failed copy
     /// keeps the ordinary terminal output and cannot promote this candidate.
     func encodeReflectionSnapshot(_ reflection: ReflectionFrame?, source: MTLTexture,
-                                  commandBuffer: MTLCommandBuffer) -> FrameOutcome? {
+                                  commandBuffer: MTLCommandBuffer,
+                                  onPublished: (() -> Void)?) -> FrameOutcome? {
         guard let reflection, let snapshot = reflection.snapshot else { return nil }
         let copied = reflection.mainSourceCompleted
             && copySceneColor(source, to: snapshot.raw, commandBuffer: commandBuffer, generatesMipmaps: true)
-        if copied, imageCompositor.resolvedMaterialRuntime?.markSceneColorSnapshot(on: commandBuffer) == true {
+        if copied, imageCompositor.resolvedMaterialRuntime?.markSceneColorSnapshot(
+            on: commandBuffer, onPublished: reflection.use == .waitingForHistory ? onPublished : nil) == true {
             return nil
         }
         guard imageCompositor.resolvedMaterialRuntime?.detachPreparedSceneColorSnapshot(on: commandBuffer) == true else {

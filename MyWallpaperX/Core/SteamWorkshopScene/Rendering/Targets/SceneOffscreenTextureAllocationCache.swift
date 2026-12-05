@@ -97,7 +97,8 @@ final class SceneOffscreenTextureAllocationCache {
 
     func stageCandidates(
         _ candidates: [Candidate],
-        protectedKeys: Set<Key> = []
+        protectedKeys: Set<Key> = [],
+        mayEvict: Bool = true
     ) -> Staged? {
         guard !candidates.isEmpty,
               Set(candidates.map(\.key)).count == candidates.count,
@@ -126,19 +127,21 @@ final class SceneOffscreenTextureAllocationCache {
                 lastAccess: access
             )
         }
-        guard evictToFit(&next, incomingCost: 0, protected: protected) else { return nil }
+        guard evictToFit(&next, incomingCost: 0, protected: protected, mayEvict: mayEvict) else { return nil }
         return (next, access)
     }
 
     func evictToFit(
         _ values: inout [ResidentKey: Entry],
         incomingCost: Int,
-        protected: Set<Key> = []
+        protected: Set<Key> = [],
+        mayEvict: Bool = true
     ) -> Bool {
         guard let base = cost(values) else { return false }
         let (initial, overflow) = base.addingReportingOverflow(incomingCost)
         guard !overflow else { return false }
         if initial <= byteBudget { return true }
+        guard mayEvict else { return false }
         var total = initial
         let victims = evictionVictims(in: values, protectedKeys: protected,
                                      protectedGenerations: [])
@@ -182,7 +185,11 @@ final class SceneOffscreenTextureAllocationCache {
             case .history, .pending: return nil
             }
             return (key, entry.lastAccess)
-        }.sorted { $0.1 < $1.1 }.map { $0.0 }
+        }.sorted { lhs, rhs in
+            let leftOptional = lhs.0 == .current(.terminalResolve) || lhs.0 == .current(.colorSuffix)
+            let rightOptional = rhs.0 == .current(.terminalResolve) || rhs.0 == .current(.colorSuffix)
+            return leftOptional != rightOptional ? leftOptional : lhs.1 < rhs.1
+        }.map { $0.0 }
     }
 
     /// Both logical eviction and allocation recovery preserve the same history
@@ -264,7 +271,7 @@ extension SceneOffscreenTextureAllocationCache {
             case .current(.layerGraph), .current(.sharedGraphPair), .current(.sceneColor),
                  .current(.composition), .current(.compositionGroup), .current(.environment),
                  .current(.modelShadow), .current(.modelCameraDepth), .current(.puppetClipping),
-                 .current(.sourceMaterial), .current(.terminalInput):
+                 .current(.sourceMaterial), .current(.terminalInput), .current(.terminalResolve), .current(.colorSuffix):
                 values[key] = entry
             case .history(let graphKey, _):
                 if let history = entry.historyOnlyEntry() {
@@ -284,6 +291,25 @@ extension SceneOffscreenTextureAllocationCache {
             case .current, .pending:
                 break
             }
+    }
+
+    @discardableResult
+    func retireCurrent(where shouldRetire: (Key) -> Bool) -> Bool {
+        locked {
+            let keys = residents.keys.filter {
+                guard case let .current(key) = $0 else { return false }
+                return shouldRetire(key)
+            }
+            var hasPendingPins = false
+            for key in keys {
+                if let entry = residents.removeValue(forKey: key), entry.isPinned {
+                    residents[.retired(entry.allocation.generation)] = entry
+                    hasPendingPins = true
+                }
+            }
+            if !keys.isEmpty { revision = UUID() }
+            return hasPendingPins
+        }
     }
 
     func reset() {
@@ -315,15 +341,19 @@ extension SceneOffscreenTextureAllocationCache {
         case composition(width: Int, height: Int)
         case sourceMaterial(layerID: Int, width: Int, height: Int)
         case terminalInput(layerID: Int, slot: Int, width: Int, height: Int)
+        case terminalResolve
+        case colorSuffix
         case environment(width: Int, height: Int, cleared: Bool = false)
         case modelShadow(slot: Int, width: Int, height: Int)
         case modelCameraDepth(width: Int, height: Int)
         case puppetClipping(layerID: Int, clipID: Int, domain: UUID, width: Int, height: Int)
 
+        var isOptionalResolve: Bool { self == .terminalResolve || self == .colorSuffix }
+
         var retainsReplacedSubmission: Bool {
             switch self {
             case .composition, .compositionGroup, .environment, .modelShadow, .modelCameraDepth,
-                 .puppetClipping, .sourceMaterial, .terminalInput: true
+                 .puppetClipping, .sourceMaterial, .terminalInput, .terminalResolve, .colorSuffix: true
             default: false
             }
         }

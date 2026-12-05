@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CryptoKit
 import Foundation
 
 // This storage gate does not accept a playback Pending. Actual sequence/ticket
@@ -65,8 +66,11 @@ nonisolated enum WallpaperPlaybackSequence {
                                   admission: nil, resourceLifetime: nil,
                                   presentsSummary: true, completion: nil)
     }
-    func existingThumbnailPath(for url: URL) -> String? { nil }
-    func existingStaticFramePath(for url: URL) -> String? { nil }
+    private var previewRoot: URL {
+        URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!, isDirectory: true)
+    }
+    var thumbnailCacheDirectory: URL { previewRoot.appendingPathComponent("thumbnails", isDirectory: true) }
+    var staticFrameCacheDirectory: URL { previewRoot.appendingPathComponent("frames", isDirectory: true) }
     func sampleFactoryForAudit(_ path: String) -> VideoWallpaper { makeImportedWallpaper(from: URL(fileURLWithPath: path), title: "sample") }
     func mergeForAudit(_ incoming: VideoWallpaper, into existing: inout VideoWallpaper) { mergeWallpaper(incoming, into: &existing) }
     func saveSettings() {}
@@ -439,7 +443,7 @@ nonisolated enum WallpaperPlaybackSequence {
 
         case "startup-global":
             var old = a; old.tags = ["old", "z"]; old.thumbnailPath = "/old/thumb"
-            var unseen = c; unseen.tags = ["old"]; unseen.staticFramePath = "/old/frame"
+            var unseen = c; unseen.tags = ["old"]; unseen.staticFramePath = "/old/frame"; unseen.thumbnailPath = "/unseen/cover"
             try store.saveWallpapers([old, unseen])
             manager.startInitialLoad(); _ = try store.loadWallpapers()
             manager.wallpapers = [old]
@@ -451,11 +455,13 @@ nonisolated enum WallpaperPlaybackSequence {
             manager.withInitialIndexGlobalMutation(.renameTag("old", "new")) { manager.wallpapers[0].tags = ["new", "z"] }
             manager.wallpapers[0].tags.append("old")
             manager.withInitialIndexGlobalMutation(.removeTag("z")) { manager.wallpapers[0].tags.removeAll { $0 == "z" } }
-            manager.withInitialIndexGlobalMutation(.clearPreviews) { manager.wallpapers[0].thumbnailPath = nil }
+            manager.withInitialIndexGlobalMutation(.clearPreviews) { manager.wallpapers[0].staticFramePath = nil }
             wait("ordered global merge did not finish") { manager.didFinishInitialIndexLoad && manager.idle }
             let merged = manager.wallpapers
             checks["globalActionsReachUnseenRowsAndKeepLaterTagAddition"] = merged[0].tags == ["new", "old"]
-                && merged[1].tags == ["new"] && merged.allSatisfy { $0.thumbnailPath == nil && $0.staticFramePath == nil }
+                && merged[1].tags == ["new"] && merged.allSatisfy { $0.staticFramePath == nil }
+            checks["startupClearKeepsTheTwoConfiguredThumbnails"] =
+                merged.map(\.thumbnailPath) == ["/old/thumb", "/unseen/cover"]
             checks["retiredRecentBytesSurviveCompleteSourceMerge"] = manager.defaults.data(forKey: manager.recentWallpapersKey) == recentBytes
             let deleting = WallpaperManager()
             deleting.startInitialLoad(); _ = try store.loadWallpapers()

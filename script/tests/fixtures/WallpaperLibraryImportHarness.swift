@@ -318,7 +318,12 @@ extension WallpaperLibraryImportHarness {
             let target = phase == "queuedAliasRetarget" ? b : a
             let canonical = target.resolvingSymlinksInPath().standardizedFileURL.path
             let key = manager.cacheKey(forNormalizedPath: canonical)
-            let thumbnail = manager.thumbnailOutputURL(forKey: key), frame = manager.staticFrameOutputURL(forKey: key)
+            let revision = VideoStillFrame.sourceRevision(at: canonical)!
+            let thumbnail = manager.thumbnailOutputURL(forKey: key, revision: revision)
+            let slot = manager.staticFrameCacheSlot(forKey: key)
+            try FileManager.default.createDirectory(at: thumbnail.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            let frame = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
             let hasThumbnail = phase == "bothHits" || phase == "thumbnailOnly"
             let hasFrame = phase == "bothHits" || phase == "staticOnly"
             if hasThumbnail { try Data("owned thumbnail locator".utf8).write(to: thumbnail) }
@@ -392,6 +397,12 @@ extension WallpaperLibraryImportHarness {
                 value["id"] = "row:" + row.path
                 value["lastUsed"] = "generated-in-request"
                 value["firstIndexedAt"] = "generated-in-request"
+                // Full locators were checked above. The child filename's inode is per run.
+                for field in ["thumbnailPath", "staticFramePath"] {
+                    if let path = value[field] as? String {
+                        value[field] = URL(fileURLWithPath: path).deletingLastPathComponent().path
+                    }
+                }
                 return value
             }
             let normalizedItems = try items.map { item -> [String: Any] in

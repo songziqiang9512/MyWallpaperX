@@ -1,11 +1,34 @@
 import Metal
 import simd
 
+nonisolated struct SceneParticleAutomaticColor {
+    let texture: MTLTexture
+    let uvScale: SIMD2<Float>
+    let sampling: SceneParticleTextureSampling
+    let ordinaryTextureUse: SceneTextureUse.Binding
+    let originalAspect: Float
+    let authoredAspect: Float
+
+    init?(candidate: SceneTextureCandidate, originalAspect: Float) {
+        guard !candidate.isSpriteSheet, originalAspect.isFinite, originalAspect > 0,
+              let mappedUV = candidate.axisAlignedMappedUVScale(expectedPurpose: .straightAlbedo),
+              let texture = SceneParticleColorTextureAdapter.adapt(candidate.texture) else { return nil }
+        let physicalUV = SIMD2<Float>(repeating: 1)
+        self.texture = texture
+        self.uvScale = physicalUV
+        sampling = candidate.sampling
+        ordinaryTextureUse = candidate.ordinaryTextureUse ?? .init(width: texture.width, height: texture.height,
+            baseMip: candidate.authoredBaseMip, mipCount: texture.mipmapLevelCount, reason: .projection)
+        self.originalAspect = originalAspect
+        authoredAspect = mappedUV == physicalUV ? originalAspect : Float(texture.width) / Float(texture.height)
+    }
+}
+
 struct SceneParticleDrawBatch {
     let layerID: Int
     let particlePath: String
-    let texture: MTLTexture
-    let colorUVScale: SIMD2<Float>
+    var texture: MTLTexture
+    var colorUVScale: SIMD2<Float>
     let colorSampling: SceneParticleTextureSampling
     let refraction: SceneParticleRefractionBinding?
     var renderState: SceneParticlePipelineRenderState
@@ -23,6 +46,8 @@ struct SceneParticleDrawBatch {
     var sizeIsWorldSpace: Bool = false
     var spriteYScale: Float = 1
     var ignoresNativeSceneDepthWrite = false
+    var ordinaryTextureUse: SceneTextureUse.Binding? = nil
+    var usesAutomaticColor = false
 
     var readsSceneDepth: Bool {
         childTemplateIndex == nil
@@ -33,6 +58,23 @@ struct SceneParticleDrawBatch {
     var debugRendererComponentIndex: Int? = nil
     var debugRendererKind: String? = nil
 #endif
+}
+
+extension Array where Element == SceneParticleDrawBatch {
+    @discardableResult
+    mutating func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !updates.isEmpty else { return false }
+        var changed = false
+        for index in indices where self[index].usesAutomaticColor {
+            guard let color = updates[self[index].layerID], self[index].texture !== color.texture
+                    || self[index].ordinaryTextureUse != color.ordinaryTextureUse else { continue }
+            self[index].texture = color.texture
+            self[index].colorUVScale = color.uvScale
+            self[index].ordinaryTextureUse = color.ordinaryTextureUse
+            changed = true
+        }
+        return changed
+    }
 }
 
 private struct SceneParticleQuadVertex {

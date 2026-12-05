@@ -94,22 +94,30 @@ final class SceneOffscreenTexturePool {
         )
     }
 
+    enum CompositionUse { case shared, terminalResolve, colorSuffix }
+
     func compositionTarget(
         width requestedWidth: Int,
         height requestedHeight: Int,
         commandBuffer: MTLCommandBuffer?,
         extentPolicy: SceneFullFrameExtentPolicy = .standard,
-        textureFactory: ((MTLTextureDescriptor) -> MTLTexture?)? = nil
+        textureFactory: ((MTLTextureDescriptor) -> MTLTexture?)? = nil,
+        use: CompositionUse = .shared
     ) -> CompositionTarget? {
         guard let (width, height) = SceneOffscreenResolutionPolicy.resolvedDimensions(
             width: requestedWidth, height: requestedHeight,
             hardLimit: maxDimension, policy: extentPolicy) else { return nil }
-        let key = CacheKey.composition(width: width, height: height)
+        let key: CacheKey = switch use {
+        case .shared: .composition(width: width, height: height)
+        case .terminalResolve: .terminalResolve
+        case .colorSuffix: .colorSuffix
+        }
         func pinCurrent() -> CompositionTarget? {
             allocationCache.locked {
                 guard var entry = allocationCache.residents[.current(key)],
                       entry.permitsFrameTextureReuse(on: commandBuffer),
-                      case .composition(let texture, let identity) = entry.allocation else { return nil }
+                      case .composition(let texture, let identity) = entry.allocation,
+                      texture.width == width, texture.height == height else { return nil }
                 var pin: SceneGraphRenderTargetResidencyPin?
                 if let commandBuffer {
                     let pinID = UUID()
@@ -202,6 +210,15 @@ final class SceneOffscreenTexturePool {
     ) -> PinnedTexture? {
         reserveFrameTextures(requests: [(.sourceMaterial(layerID), width, height)],
             commandBuffer: commandBuffer, textureFactory: nil)?.values.first
+    }
+
+    func colorTargetCharges(width: Int, height: Int) -> (pool: Int, device: Int)? {
+        guard let pooled = byteCost(width: width, height: height) else { return nil }
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixelFormat,
+            width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .private
+        descriptor.usage = [.shaderRead, .renderTarget]
+        return (pooled, device.heapTextureSizeAndAlign(descriptor: descriptor).size)
     }
 
     func reserveTerminalInput(
@@ -395,6 +412,7 @@ final class SceneOffscreenTexturePool {
     ) -> MTLTexture? {
         guard let byteCost = byteCost(width: width, height: height, textureCount: 1),
               byteCost <= residentByteBudget else { return nil }
+        let mayEvict = !key.isOptionalResolve
         let protected: Set<CacheKey> = [key]
         guard let original = allocationCache.locked({
             () -> (revision: UUID, epoch: UUID, generation: UInt64?)? in
@@ -403,7 +421,7 @@ final class SceneOffscreenTexturePool {
                 proposed[.retired(previous.allocation.generation)] = previous
             }
             guard allocationCache.evictToFit(&proposed, incomingCost: byteCost,
-                                            protected: protected) else { return nil }
+                protected: protected, mayEvict: mayEvict) else { return nil }
             return (allocationCache.revision, allocationCache.resetEpoch,
                     allocationCache.residents[.current(key)]?.allocation.generation)
         }) else { return nil }
@@ -417,7 +435,7 @@ final class SceneOffscreenTexturePool {
         }
         var texture = allocate(descriptor)
         if texture == nil {
-            guard let revision = allocationCache.reclaimIdleAllocations(
+            guard mayEvict, let revision = allocationCache.reclaimIdleAllocations(
                 expectedRevision: expectedRevision, protectedKeys: protected)
             else { return nil }
             expectedRevision = revision
@@ -432,7 +450,7 @@ final class SceneOffscreenTexturePool {
             guard allocationCache.resetEpoch == original.epoch,
                   allocationCache.residents[.current(key)]?.allocation.generation
                     == original.generation,
-                  let staged = allocationCache.stageCandidates([candidate], protectedKeys: protected)
+                  let staged = allocationCache.stageCandidates([candidate], protectedKeys: protected, mayEvict: mayEvict)
             else { return nil }
             allocationCache.apply(staged)
             return texture
@@ -695,6 +713,20 @@ final class SceneOffscreenTexturePool {
             width: size.width,
             height: size.height
         ))
+    }
+
+    func retireOversizedModelShadows(faceLimit: Int, pointAtlasWidthLimit: Int) {
+        allocationCache.retireCurrent {
+            guard case let .modelShadow(_, width, height) = $0 else { return false }
+            return width > (width == height ? faceLimit : pointAtlasWidthLimit)
+        }
+    }
+
+    func retirePointVolumeDepth() -> Bool {
+        allocationCache.retireCurrent {
+            if case .modelCameraDepth = $0 { return true }
+            return false
+        }
     }
 
     func reset() {

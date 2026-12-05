@@ -12,6 +12,7 @@ struct SceneImageLayerQuadVertex {
     float2 position;
     float2 texcoord;
     float vertexCoverage;
+    float modelZ;
 };
 
 struct SceneImageLayerVaryings {
@@ -19,6 +20,7 @@ struct SceneImageLayerVaryings {
     float2 texcoord;
     float vertexCoverage;
     float2 modelPosition;
+    float modelZ;
 };
 
 struct SceneImageLayerFragmentUniforms {
@@ -166,14 +168,16 @@ vertex SceneImageLayerVaryings sceneImageLayerVert(
     result.texcoord = vertices[vertexID].texcoord;
     result.vertexCoverage = vertices[vertexID].vertexCoverage;
     result.modelPosition = vertices[vertexID].position;
+    result.modelZ = 0.0;
     return result;
 }
 
 fragment float4 sceneMainColorSeed(
     float4 position [[position]],
-    texture2d<float, access::read> prefix [[texture(0)]]
+    texture2d<float, access::read> prefix [[texture(0)]],
+    constant uint2 &origin [[buffer(0)]]
 ) {
-    return prefix.read(uint2(position.xy));
+    return prefix.read(uint2(position.xy) + origin);
 }
 
 fragment float4 sceneImageLayerFrag(

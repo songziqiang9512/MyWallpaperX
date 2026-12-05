@@ -25,11 +25,13 @@ final class PixabayService {
     @Published var downloadingIDs = Set<Int>()
     var downloadRequests: [Int] = []
     var selectedDownloadTiers: [PixabayDownloadTier] = []
+    var replacementRequests: [PixabayDownloadTier] = []
     var downloadedIDs: Set<Int> { Set(downloadedContent.entries.filter(\.isAvailable).map(\.id)) }
     func setLocalFileAsWallpaper(id: Int) { writes += 1 }
-    func download(item: PixabayVideoItem, tier: PixabayDownloadTier? = nil) {
+    func download(item: PixabayVideoItem, tier: PixabayDownloadTier? = nil, replacingLocal: Bool = false) {
         downloadRequests.append(item.id)
         if let tier { selectedDownloadTiers.append(tier) }
+        if replacingLocal, let tier { replacementRequests.append(tier) }
         downloadingIDs.insert(item.id)
     }
 }
@@ -154,6 +156,19 @@ func appModalHostWindow() -> NSWindow? { nil }
         precondition(knownFields.contains(label) && knownFields.contains("24 FPS") && knownFields.contains("8×8")
             && knownFields.contains("\(localSize)  ·  2s  ·  MP4") && !knownFields.contains("1280×720"))
         precondition(!labels(in: unknown).contains(label))
+        pixabay.downloadingIDs.remove(71)
+        observeInspectorAlert = { alert, _, respond in
+            precondition(alert.buttons.first?.title == String(localized: "Replace Download"))
+            respond(.alertSecondButtonReturn)
+        }
+        presentPixabayDownload(defaultItem, service: pixabay, in: window)
+        precondition(pixabay.replacementRequests.isEmpty)
+        observeInspectorAlert = { alert, _, respond in
+            (alert.accessoryView as? NSPopUpButton)?.selectItem(at: 1)
+            respond(.alertFirstButtonReturn)
+        }
+        presentPixabayDownload(defaultItem, service: pixabay, in: window)
+        precondition(pixabay.replacementRequests == [.small])
         precondition(mismatches.isEmpty, mismatches.joined(separator: "\n"))
         print("pixabay-remote-download-quality-pass")
     }

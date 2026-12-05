@@ -87,6 +87,8 @@ extension SceneParticleMetalPipeline {
                 observeBindings = { color, normal, background, count in
                     var details = batchDetails
                     details["instanceCount"] = String(count)
+                    details["colorAllocatedBytes"] = String(color.allocatedSize)
+                    details["colorMipCount"] = String(color.mipmapLevelCount)
                     var source = SceneCompositionTextureObservation(color, role: "particle-color")
                     source.uv = colorUV
                     source.sampling = sampling
@@ -190,6 +192,7 @@ extension SceneParticleMetalPipeline {
             }
 #endif
             if didEncode {
+                mainPass.recordOrdinaryTextureUse(batch.ordinaryTextureUse)
                 clearsDepth = false
 #if DEBUG
                 performanceObservations?.append(SceneParticlePerformanceObservation(

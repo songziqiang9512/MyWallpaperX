@@ -31,15 +31,49 @@ nonisolated extension SceneTextureLoader {
     /// until the source snapshot and all requested candidates are complete.
     func loadDirectImageCandidates(
         from input: Input, purposes: Set<SceneTextureLoadPurpose>, device: MTLDevice,
+        colorSelection: SceneOrdinaryImageMipSelection? = nil,
+        replacingGeneration: SceneTextureResourceGeneration? = nil,
         isCancelled: () -> Bool = { false },
         checkCancellation: (() throws -> Void)? = nil
     ) throws -> [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] {
         try checkCancellation?()
         guard !isCancelled(), let source = try sourceKey(for: input, checkCancellation: checkCancellation),
+              replacingGeneration.map({ $0 == Self.textureIdentity(for: source).generation }) != false,
               let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation) else {
             return Dictionary(uniqueKeysWithValues: purposes.map {
                 ($0, .failed(.decodeFailed("image source unavailable")))
             })
+        }
+        func upload(_ image: CGImage, purpose: SceneTextureLoadPurpose,
+                    maxDimension: Int = SceneTextureLoader.maxTextureDimension) throws -> SceneTextureCandidateLoadOutcome {
+            let outcome = SceneImageTextureUploader.upload(
+                image: image, purpose: purpose, maxDimension: maxDimension,
+                uploadCommandQueue: uploadCommandQueue, device: device
+            )
+            guard case let .loaded(texture) = outcome else { return .failed(outcome) }
+            return try makeCandidate(texture: texture, resource: nil, source: source,
+                purpose: purpose, decodedSourceImage: image, checkCancellation: checkCancellation)
+        }
+        let budget: (longEdge: Int?, extent: SIMD2<Int>?)?
+        switch purposes == [.premultipliedColor] ? colorSelection : nil {
+        case let .maximumLongEdge(limit): budget = (limit, nil)
+        case let .minimumExtent(extent): budget = (nil, extent)
+        case .modelAlbedo, nil: budget = nil
+        }
+        let png = budget != nil && snapshot.data.starts(with: SceneImageTextureUploader.pngSignature)
+        if let budget, !png,
+           let image = SceneImageTextureUploader.decodeBoundedOpaqueColor(snapshot.data,
+            maxDimension: budget.longEdge, minimumExtent: budget.extent,
+            maximumUploadDimension: Self.maxTextureDimension) {
+            try checkCancellation?()
+            if isCancelled() { return [:] }
+            recordDirectImageDecodeAttempt()
+            if case var .loaded(candidate) = try upload(image, purpose: .premultipliedColor) {
+                candidate.ordinaryMipReason = .resampledColor
+                return [.premultipliedColor: .loaded(candidate)]
+            }
+            try checkCancellation?()
+            if isCancelled() { return [:] }
         }
         let image = SceneImageTextureUploader.decodeSourceImage(snapshot.data)
         try checkCancellation?()
@@ -49,21 +83,25 @@ nonisolated extension SceneTextureLoader {
             })
         }
         recordDirectImageDecodeAttempt()
+        if png, let budget, image.bitsPerComponent == 8,
+           let space = image.colorSpace, space.model == .rgb, !space.isWideGamutRGB,
+           let limit = SceneImageTextureUploader.boundedColorLongEdge(
+               CGSize(width: image.width, height: image.height), maxDimension: budget.longEdge,
+               minimumExtent: budget.extent, maximumUploadDimension: Self.maxTextureDimension) {
+            let extent = SceneImageTextureUploader.uploadExtent(image, maxDimension: limit)
+            if budget.extent.map({ extent.x >= $0.x && extent.y >= $0.y }) != false {
+                if isCancelled() { return [:] }
+                if case var .loaded(candidate) = try upload(image, purpose: .premultipliedColor, maxDimension: limit) {
+                    candidate.ordinaryMipReason = .resampledColor
+                    return [.premultipliedColor: .loaded(candidate)]
+                }
+            }
+        }
         var results: [SceneTextureLoadPurpose: SceneTextureCandidateLoadOutcome] = [:]
         for purpose in purposes.sorted(by: { $0.reportToken < $1.reportToken }) {
             try checkCancellation?()
             guard !isCancelled() else { break }
-            let outcome = SceneImageTextureUploader.upload(
-                image: image, purpose: purpose, maxDimension: Self.maxTextureDimension,
-                uploadCommandQueue: uploadCommandQueue, device: device
-            )
-            if case let .loaded(texture) = outcome {
-                results[purpose] = try makeCandidate(
-                    texture: texture, resource: nil, source: source,
-                    purpose: purpose, decodedSourceImage: image,
-                    checkCancellation: checkCancellation
-                )
-            } else { results[purpose] = .failed(outcome) }
+            results[purpose] = try upload(image, purpose: purpose)
         }
         try checkCancellation?()
         return results
@@ -330,28 +368,11 @@ nonisolated extension SceneTextureLoader {
              .depth, .lookupTable:
             content = .data
         }
-        let identity: SceneTextureResourceIdentity
-        let generation: SceneTextureResourceGeneration
-        switch source {
-        case let .file(file):
-            identity = .file(path: file.path)
-            generation = .file(byteCount: file.size, modifiedAtBits: file.modifiedAtBits,
-                revision: .init(fileSystemID: file.fileSystemID, fileID: file.fileID,
-                    statusChangedAtSeconds: file.statusChangedAtSeconds,
-                    statusChangedAtNanoseconds: file.statusChangedAtNanoseconds))
-        case let .package(entry):
-            identity = .package(.init(packagePath: entry.packagePath, rawEntryPath: entry.rawEntryPath))
-            let file = entry.fileRevision
-            generation = .package(.init(fileSystemID: file.fileSystemID, fileID: file.fileID,
-                fileByteCount: file.byteCount, modifiedSeconds: file.modifiedSeconds,
-                modifiedNanoseconds: file.modifiedNanoseconds, changedSeconds: file.changedSeconds,
-                changedNanoseconds: file.changedNanoseconds, dataStartOffset: entry.dataStartOffset,
-                offset: entry.offset, byteCount: entry.byteCount))
-        }
+        let sourceIdentity = Self.textureIdentity(for: source)
         return .loaded(SceneTextureCandidate(
             texture: texture,
-            identity: identity,
-            generation: generation,
+            identity: sourceIdentity.identity,
+            generation: sourceIdentity.generation,
             purpose: purpose,
             content: content,
             physicalSize: physicalSize,
@@ -369,6 +390,26 @@ nonisolated extension SceneTextureLoader {
             authoredFormat: (preparedLayout?.format ?? container?.format).flatMap(SceneShaderTextureFormat.init(rawValue:)),
             authoredBaseMip: authoredBaseMip
         ))
+    }
+
+    private static func textureIdentity(for source: SourceKey)
+        -> (identity: SceneTextureResourceIdentity, generation: SceneTextureResourceGeneration) {
+        switch source {
+        case let .file(file):
+            let revision = SceneTextureFileRevision(fileSystemID: file.fileSystemID, fileID: file.fileID,
+                statusChangedAtSeconds: file.statusChangedAtSeconds,
+                statusChangedAtNanoseconds: file.statusChangedAtNanoseconds)
+            return (.file(path: file.path),
+                    .file(byteCount: file.size, modifiedAtBits: file.modifiedAtBits, revision: revision))
+        case let .package(entry):
+            let file = entry.fileRevision
+            let revision = SceneTexturePackageRevision(fileSystemID: file.fileSystemID, fileID: file.fileID,
+                fileByteCount: file.byteCount, modifiedSeconds: file.modifiedSeconds,
+                modifiedNanoseconds: file.modifiedNanoseconds, changedSeconds: file.changedSeconds,
+                changedNanoseconds: file.changedNanoseconds, dataStartOffset: entry.dataStartOffset,
+                offset: entry.offset, byteCount: entry.byteCount)
+            return (.package(.init(packagePath: entry.packagePath, rawEntryPath: entry.rawEntryPath)), .package(revision))
+        }
     }
 
     private func sourceIsProvenOpaque(
@@ -488,13 +529,18 @@ nonisolated extension SceneTextureLoader {
 
     private typealias OrdinaryUploadMip = (index: Int, reason: SceneTextureUse.Reason?, mappedSize: CGSize?)
 
+    func canSelectOrdinaryMip(from prepared: PreparedTexSource, selection: SceneOrdinaryImageMipSelection,
+                              device: MTLDevice) -> Bool {
+        ordinaryUploadMip(prepared.resource, selection: selection, device: device).index > 0
+    }
+
     private func ordinaryUploadMip(
         _ resource: TexResource, selection: SceneOrdinaryImageMipSelection, device: MTLDevice
     ) -> OrdinaryUploadMip {
         if let index = resource.indexedColor?.index {
             return selectOrdinaryMip(dimensions: index.mips.map { ($0.width, $0.height) },
                 mappedWidth: index.imageWidth, mappedHeight: index.imageHeight,
-                usesNativeBC: index.format != 0, selection: selection)
+                usesNativeBC: index.format != 0, usesRawRGBA: index.format == 0, selection: selection)
         }
         guard let container = resource.container, container.conditionalVariants.isEmpty,
               !container.isVolume, let base = container.mips.first, container.mips.count > 1
@@ -510,23 +556,23 @@ nonisolated extension SceneTextureLoader {
         else { return (0, .preservedPixels, nil) }
         return selectOrdinaryMip(dimensions: container.mips.map { ($0.width, $0.height) },
             mappedWidth: container.imageWidth, mappedHeight: container.imageHeight,
-            usesNativeBC: usesNativeBC, selection: selection)
+            usesNativeBC: usesNativeBC, usesRawRGBA: usesRawRGBA, selection: selection)
     }
 
     private func selectOrdinaryMip(
         dimensions: [(width: Int, height: Int)], mappedWidth: Int, mappedHeight: Int,
-        usesNativeBC: Bool, selection: SceneOrdinaryImageMipSelection
+        usesNativeBC: Bool, usesRawRGBA: Bool, selection: SceneOrdinaryImageMipSelection
     ) -> OrdinaryUploadMip {
         let base = dimensions[0]
         var mappedMipSize: CGSize?
         if base.width != mappedWidth || base.height != mappedHeight {
             if case .modelAlbedo = selection { return (0, .preservedPixels, nil) }
-            let firstTail = dimensions[1]
-            guard usesNativeBC,
-                  mappedWidth > 0, mappedWidth <= base.width, mappedHeight > 0, mappedHeight <= base.height,
-                  base.width == firstTail.width * 2, base.height == firstTail.height * 2
+            let projectsRawPadding = if case .minimumExtent = selection { usesRawRGBA } else { false }
+            guard usesNativeBC || projectsRawPadding,
+                  let mappedTail = SceneTexContainer.halvedMappedSize(
+                      CGSize(width: CGFloat(mappedWidth), height: CGFloat(mappedHeight)),
+                      physical: base, next: dimensions[1])
             else { return (0, .preservedPixels, nil) }
-            let mappedTail = CGSize(width: CGFloat(mappedWidth) / 2, height: CGFloat(mappedHeight) / 2)
             mappedMipSize = mappedTail
             if case let .minimumExtent(minimum) = selection,
                mappedTail.width < CGFloat(minimum.x) || mappedTail.height < CGFloat(minimum.y) {
@@ -536,7 +582,16 @@ nonisolated extension SceneTextureLoader {
         let index = selection.baseIndex(in: dimensions,
             maximumSingleLevelDimension: Self.maxTextureDimension)
         if index > 0 {
-            if let mappedMipSize { return (1, .authoredMip, mappedMipSize) }
+            if let mappedMipSize {
+                if index >= 2, case let .minimumExtent(minimum) = selection {
+                    if let mappedSecond = SceneTexContainer.halvedMappedSize(
+                        mappedMipSize, physical: dimensions[1], next: dimensions[2]),
+                       mappedSecond.width >= CGFloat(minimum.x), mappedSecond.height >= CGFloat(minimum.y) {
+                        return (2, .authoredMip, mappedSecond)
+                    }
+                }
+                return (1, .authoredMip, mappedMipSize)
+            }
             if usesNativeBC, case .maximumLongEdge = selection { return (1, .authoredMip, nil) }
             return (index, .authoredMip, nil)
         }

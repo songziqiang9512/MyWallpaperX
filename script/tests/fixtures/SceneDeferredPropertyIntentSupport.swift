@@ -149,6 +149,9 @@ final class SceneDesktopWallpaperSession {
     func commitSceneDynamicEvaluation(_ pending: SceneEvaluationTransaction.PendingEvaluation) {
         evaluationTransaction.commit(pending)
     }
+    func promoteAutomaticTextures() {}
+    func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
+                            in context: SceneDesktopWallpaperLaunchContext) {}
     func refreshPausedSoundProperties(in context: SceneDesktopWallpaperLaunchContext,
         candidate: ScenePropertyLiveUpdateState, changedPropertyKeys: Set<String>) -> Bool { true }
 

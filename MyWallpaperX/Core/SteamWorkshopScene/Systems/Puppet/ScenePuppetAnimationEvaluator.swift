@@ -414,6 +414,20 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         guard output.count >= preparedVertices.count else {
             throw ScenePuppetAnimationEvaluationFailure.boneCountMismatch
         }
+        try writeDeformedVertices(selection: selection, frameSamples: frameSamples,
+            localMatricesScratch: &localMatricesScratch, skinMatricesScratch: &skinMatricesScratch,
+            worldMatricesScratch: &worldMatricesScratch, boneOverrides: boneOverrides, blends: blends,
+            morphCoverage: morphCoverage, combinesBoneCoverage: combinesBoneCoverage,
+            poseAlreadyWritten: poseAlreadyWritten) { output[$0] = SIMD2($1.x, $1.y) }
+    }
+
+    func writeDeformedVertices(selection: ScenePuppetAnimationSelection, frameSamples: [FrameSample?],
+        localMatricesScratch: inout [simd_float4x4], skinMatricesScratch: inout [simd_float4x4],
+        worldMatricesScratch: inout [simd_float4x4], boneOverrides: [Int: simd_float4x4],
+        blends: [Double]?, morphCoverage: UnsafeMutableBufferPointer<Float>?,
+        combinesBoneCoverage: Bool, poseAlreadyWritten: Bool,
+        write: (Int, SIMD3<Float>) -> Void
+    ) throws {
         try writeSkinMatrices(selection: selection, frameSamples: frameSamples,
             localMatricesScratch: &localMatricesScratch,
             skinMatricesScratch: &skinMatricesScratch,
@@ -421,22 +435,22 @@ nonisolated struct ScenePuppetAnimationEvaluator {
             boneOverrides: boneOverrides, blends: blends, poseAlreadyWritten: poseAlreadyWritten)
         if let addresses = morphVertexAddresses,
            try writeMorphedPositions(selection: selection, frameSamples: frameSamples, blends: blends,
-                addresses: addresses, skinMatrices: skinMatricesScratch, into: output,
-                coverage: morphCoverage, combinesBoneCoverage: combinesBoneCoverage) {
+                addresses: addresses, skinMatrices: skinMatricesScratch,
+                coverage: morphCoverage, combinesBoneCoverage: combinesBoneCoverage, write: write) {
             return
         }
         if !combinesBoneCoverage { morphCoverage?.update(repeating: 1) }
         for vertexIndex in preparedVertices.indices {
             let point = try skinnedVertex(at: vertexIndex, skinMatrices: skinMatricesScratch).position
-            output[vertexIndex] = SIMD2(point.x, point.y)
+            write(vertexIndex, point)
         }
     }
 
     private func writeMorphedPositions(
         selection: ScenePuppetAnimationSelection, frameSamples: [FrameSample?], blends: [Double]?,
         addresses: [Int], skinMatrices: [simd_float4x4],
-        into output: UnsafeMutableBufferPointer<SIMD2<Float>>,
-        coverage: UnsafeMutableBufferPointer<Float>?, combinesBoneCoverage: Bool
+        coverage: UnsafeMutableBufferPointer<Float>?, combinesBoneCoverage: Bool,
+        write: (Int, SIMD3<Float>) -> Void
     ) throws -> Bool {
         try withUnsafeTemporaryAllocation(of: (ordinal: Int, weight: Float).self,
                                           capacity: morphTargetCapacity) { sampled in
@@ -493,7 +507,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
                     coverage[index] = (combinesBoneCoverage ? coverage[index] : 1)
                         * (shapeCoverage.isFinite ? shapeCoverage : 1)
                 }
-                output[index] = SIMD2(point.x, point.y)
+                write(index, point)
             }
             return true
         }

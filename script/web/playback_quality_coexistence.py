@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Signed Scene/Web/Video handoff, cold restoration, quality import or Scene reapply."""
+"""Signed Scene/Web/Video handoff, cold restoration, quality import or Scene quality changes."""
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 import pwd
@@ -12,7 +13,7 @@ import time
 import uuid
 
 from wallpaper_startup_benchmark import (
-    child_processes, defaults_values, finish_selection_process, isolated_path,
+    attach_cleanup_diagnostic, child_processes, defaults_values, finish_selection_process, isolated_path,
     production_preferences_identity, tree_identity,
 )
 from web_benchmark_capture import (
@@ -22,7 +23,7 @@ from web_benchmark_capture import (
 from web_debug_defaults import delete_debug_defaults_suite, make_debug_defaults_suite
 
 
-BUNDLE_ID = "com.songziqiang.MyWallpaperX.Debug.Coexistence"
+BUNDLE_ID_PREFIX = "com.songziqiang.MyWallpaperX.Debug.Coexistence."
 WEB_ID = "9000000002"
 WEB = """<!doctype html><meta charset=utf-8><style>
 html,body{margin:0;height:100%;background:rgb(185,15,38)}
@@ -57,6 +58,7 @@ def run_phase(command, environment, directory, phase, timeout):
     with (directory / "app.log").open("w") as log:
         process = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT,
                                    env=environment, start_new_session=True)
+        phase_error = None
         try:
             while process.poll() is None and time.monotonic() < deadline:
                 children.update(child_processes(process.pid))
@@ -91,38 +93,48 @@ def run_phase(command, environment, directory, phase, timeout):
             result = json.loads(report.read_text())
             if result.get("passed") is not True:
                 raise RuntimeError(result.get("failure", f"{phase} failed"))
+        except BaseException as error:
+            phase_error = error
+            raise
         finally:
             cleanup = finish_selection_process(process, children)
+            if phase_error is not None:
+                attach_cleanup_diagnostic(phase_error, cleanup)
             (directory / "processes.json").write_text(json.dumps(cleanup, indent=2) + "\n")
         if cleanup["errors"] or cleanup["remainingOwnedChildren"] or not cleanup["ownedProcessesExited"]:
-            raise RuntimeError("normal exit did not drain precisely owned child processes")
-        if phase in ("quality-import", "scene-selection-edit"):
-            return result
-        prepared = {}
-        marker = "phase=session-candidate "
-        for line in (directory / "app.log").read_text().splitlines():
-            if marker in line:
-                values = dict(word.split("=", 1) for word in line.split(marker, 1)[1].split() if "=" in word)
-                prepared[values["session"]] = values
-        if phase == "scene-reapply":
-            observations = result["sceneReapply"]
-            sessions = {key: prepared.get(observations[key]["sessionID"], {})
-                        for key in ("before", "after", "reverted")}
-            applied = {key: values.get("postProcessing") for key, values in sessions.items()}
-            textures = {key: values.get("textureQuality") for key, values in sessions.items()}
-            if (applied != {"before": "enabled", "after": "disabled", "reverted": "disabled"}
-                    or textures != {"before": "quality", "after": "performance", "reverted": "performance"}):
-                raise RuntimeError(f"Scene did not prepare the chosen modes and textures: {applied}, {textures}")
-            result["preparedSceneTextures"] = textures
-        else:
-            keys, expected = (("scene-in", "scene-back"), "enabled") if phase == "switch" else (("scene",), "disabled")
-            applied = {key: prepared.get(result[key]["resumed"]["sessionID"], {}).get("postProcessing")
-                       for key in keys}
-            if any(mode != expected for mode in applied.values()):
-                raise RuntimeError(f"{phase} Scene did not prepare the saved post-processing mode: {applied}")
-        result["preparedScenePostProcessing"] = applied
-        (directory / "native.json").write_text(json.dumps(result, indent=2) + "\n")
-        return result
+            error = RuntimeError("normal exit did not drain precisely owned child processes")
+            attach_cleanup_diagnostic(error, cleanup)
+            raise error
+    return result
+
+
+def verify_scene_preparation(directory, phase, result):
+    if phase in ("quality-import", "scene-selection-edit", "scene-reflection-in-place"):
+        return
+    prepared = {}
+    marker = "phase=session-candidate "
+    for line in (directory / "app.log").read_text().splitlines():
+        if marker in line:
+            values = dict(word.split("=", 1) for word in line.split(marker, 1)[1].split() if "=" in word)
+            prepared[values["session"]] = values
+    if phase == "scene-reapply":
+        observations = result["sceneReapply"]
+        sessions = {key: prepared.get(observations[key]["sessionID"], {})
+                    for key in ("before", "after", "reverted")}
+        applied = {key: values.get("postProcessing") for key, values in sessions.items()}
+        textures = {key: values.get("textureQuality") for key, values in sessions.items()}
+        if (applied != {"before": "enabled", "after": "disabled", "reverted": "disabled"}
+                or textures != {"before": "quality", "after": "performance", "reverted": "performance"}):
+            raise RuntimeError(f"Scene did not prepare the chosen modes and textures: {applied}, {textures}")
+        result["preparedSceneTextures"] = textures
+    else:
+        keys, expected = (("scene-in", "scene-back"), "enabled") if phase == "switch" else (("scene",), "disabled")
+        applied = {key: prepared.get(result[key]["resumed"]["sessionID"], {}).get("postProcessing")
+                   for key in keys}
+        if any(mode != expected for mode in applied.values()):
+            raise RuntimeError(f"{phase} Scene did not prepare the saved post-processing mode: {applied}")
+    result["preparedScenePostProcessing"] = applied
+    (directory / "native.json").write_text(json.dumps(result, indent=2) + "\n")
 
 
 def verify_pixels(root):
@@ -173,6 +185,59 @@ def verify_reapply_pixels(root):
     return {"automaticallyReapplied": changed, "stillPaused": frozen, "returnedToApplied": returned}
 
 
+def verify_scene_reflection(result, enabled_use, language, hdr=False):
+    observation = result["sceneReflectionInPlace"]
+    rows = observation["observations"]
+    names = ("cold-disabled", "playing-enabled", "playing-disabled", "playing-restored",
+             "paused-after-disable", "paused-enabled", "paused-disabled", "paused-restored")
+    modes = ("disabled", "enabled", "disabled", "enabled", "disabled", "enabled", "disabled", "enabled")
+    if (tuple(row["name"] for row in rows) != names or not observation["clearedOnWeb"]
+            or language and observation["language"] != language):
+        raise RuntimeError(f"unexpected native reflection sequence or UI language: {observation}")
+    for row, mode in zip(rows, modes):
+        allowed_uses = {enabled_use} if mode == "enabled" else {"disabled", "cleared"}
+        if row["selected"] != mode or any(display["reflection"] not in allowed_uses for display in row["displays"]):
+            raise RuntimeError(f"unexpected completed reflection use: {row}")
+        if [(display["postProcessing"]["hdrWorkingSpace"], display["postProcessing"]["display"])
+            for display in row["displays"]] != [(hdr, "sdr")]:
+            raise RuntimeError(f"unexpected reflection working space or display mapping: {row}")
+        capture = row["capture"]
+        execution = row["execution"]
+        paused = row["name"].startswith("paused-")
+        if (len(capture["windowNumbers"]) != 1 or not set(capture["windowNumbers"]).issubset(execution["windows"])
+                or capture["isPlaybackPaused"] is not paused or capture["isFrameDriverActive"] is paused):
+            raise RuntimeError(f"Scene capture did not match its window and pause state: {row}")
+
+    cold, first_warm, *warm = rows
+    cold_request, warm_request = [row["execution"]["request"] for row in (cold, first_warm)]
+    if cold_request == warm_request or cold["capture"]["sessionID"] == first_warm["capture"]["sessionID"]:
+        raise RuntimeError("enabling a cold-disabled Scene did not replace its request and session")
+    initial_execution = {key: value for key, value in first_warm["execution"].items() if key != "windows"}
+    for row in warm:
+        execution = {key: value for key, value in row["execution"].items() if key != "windows"}
+        if (execution != initial_execution or row["generation"] != first_warm["generation"]
+                or row["capture"]["windowNumbers"] != first_warm["capture"]["windowNumbers"]
+                or row["capture"]["sessionID"] != first_warm["capture"]["sessionID"]):
+            raise RuntimeError(f"warm reflection {row['name']} replaced the active execution: {row}")
+    if observation["sceneLoads"] != [cold_request, warm_request]:
+        raise RuntimeError(f"unexpected Scene loads during reflection changes: {observation['sceneLoads']}")
+
+    playing = [row["capture"]["sceneTime"] for row in rows[1:4]]
+    paused = [row["capture"]["sceneTime"] for row in rows[4:]]
+    if (not all(math.isfinite(clock) for clock in playing + paused) or len(set(paused)) != 1
+            or not (playing[0] < playing[1] < playing[2] <= paused[0])):
+        raise RuntimeError(f"SceneClock did not advance and freeze: playing {playing}, paused {paused}")
+    latency = {row["name"]: row["appliedMilliseconds"] for row in rows[1:]}
+    if any(not math.isfinite(value) or value < 0 for value in latency.values()):
+        raise RuntimeError(f"invalid Scene reflection completion latency: {latency}")
+    frame_stats = {row["name"]: row["frameStats"] for row in rows[:4]}
+    for name, (first, second) in frame_stats.items():
+        if not (first["uptimeMicros"] < second["uptimeMicros"] and first["rendered"] < second["rendered"]):
+            raise RuntimeError(f"Scene did not render between {name} counter samples: {first}, {second}")
+    return {"appliedMilliseconds": latency, "playingSceneTime": playing, "pausedSceneTime": paused[0],
+            "frameStats": frame_stats}
+
+
 def verify_restore(first, second):
     rows = first["switches"]
     restored = second["restored"]
@@ -187,7 +252,8 @@ def verify_restore(first, second):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--app", type=Path, required=True, help="team-signed dedicated .Debug.Coexistence executable")
+    parser.add_argument("--app", type=Path, required=True,
+                        help="executable in a team-signed .Debug.Coexistence.<run-id> App")
     parser.add_argument("--scene-root", type=Path, required=True, help="isolated small dynamic numeric Workshop item copy")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=120, help="per native phase")
@@ -199,6 +265,12 @@ def main():
                        help="supersede a manual Scene retry started after portable quality import")
     phase.add_argument("--scene-selection-edit", nargs="?", const="cold", choices=("cold", "fps", "portable"),
                        help="change native Scene quality during an ordinary library selection")
+    phase.add_argument("--scene-reflection-in-place", nargs="?", const="live", choices=("live", "inactive"),
+                       help="enable cold Scene reflection, then toggle it in place during playback and pause")
+    parser.add_argument("--reflection-hdr", action="store_true",
+                        help="use ordinary Ultra and verify the completed HDR working space in the reflection run")
+    parser.add_argument("--reflection-auto-msaa2", action="store_true",
+                        help="request Auto textures and 2× MSAA in the reflection run")
     parser.add_argument("--ui-language", choices=("en", "zh-Hans", "ru", "de", "fr"),
                         help="language of the isolated Settings window")
     args = parser.parse_args()
@@ -236,13 +308,15 @@ def main():
                    if not key.startswith(("MWX_", "MYWALLPAPERX_"))}
     environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temporary))
     claimed = False
+    owned_processes_exited = True
+    bundle_id = identity["bundle_identifier"]
     production_before = production_preferences_identity()
     try:
-        if identity["bundle_identifier"] != BUNDLE_ID or not identity["team_identifier"]:
-            raise RuntimeError(f"requires a dedicated team-signed {BUNDLE_ID}")
-        if defaults_values(BUNDLE_ID):
+        if not bundle_id.startswith(BUNDLE_ID_PREFIX) or bundle_id == BUNDLE_ID_PREFIX or not identity["team_identifier"]:
+            raise RuntimeError(f"requires a dedicated team-signed {BUNDLE_ID_PREFIX}<run-id>")
+        if defaults_values(bundle_id):
             raise RuntimeError("dedicated standard defaults domain already exists")
-        subprocess.run(["/usr/bin/defaults", "write", BUNDLE_ID, "MWXStartupDefaultsToken", "-string", token],
+        subprocess.run(["/usr/bin/defaults", "write", bundle_id, "MWXStartupDefaultsToken", "-string", token],
                        check=True, capture_output=True)
         claimed = True
         common = [str(binary), "--mwx-debug-user-defaults-suite", suite, "--mwx-debug-suppress-main-window",
@@ -252,10 +326,17 @@ def main():
             common.append("--mwx-debug-scene-reapply-manual")
         if args.scene_selection_edit:
             common += ["--mwx-debug-scene-selection-edit", args.scene_selection_edit]
+        if args.scene_reflection_in_place:
+            common += ["--mwx-debug-scene-reflection-use", args.scene_reflection_in_place]
+            if args.reflection_hdr:
+                common.append("--mwx-debug-scene-reflection-hdr")
+            if args.reflection_auto_msaa2:
+                common.append("--mwx-debug-scene-reflection-auto-msaa2")
         if args.ui_language:
             common += ["-AppleLanguages", f"({args.ui_language})"]
         negative_report = output / "rejected.json"
         negative = subprocess.run([*common, "--mwx-debug-startup-defaults-token", "wrong",
+                                   "-MWXStartupDefaultsToken", "wrong",
                                    "--mwx-debug-coexistence-report", str(negative_report),
                                    "--mwx-debug-coexistence-phase", "switch"],
                                   env=environment, capture_output=True, text=True, timeout=10)
@@ -268,6 +349,8 @@ def main():
             phase_order = ("scene-reapply",)
         elif args.scene_selection_edit:
             phase_order = ("scene-selection-edit",)
+        elif args.scene_reflection_in_place:
+            phase_order = ("scene-reflection-in-place",)
         elif args.quality_import:
             phase_order = ("quality-import",)
         else:
@@ -275,8 +358,15 @@ def main():
         for name in phase_order:
             directory = output / name
             directory.mkdir()
-            phases[name] = run_phase([*common, "--mwx-debug-startup-defaults-token", token],
-                                     environment, directory, name, args.timeout)
+            owned_processes_exited = False
+            try:
+                phases[name] = run_phase([*common, "--mwx-debug-startup-defaults-token", token],
+                                         environment, directory, name, args.timeout)
+            except BaseException as error:
+                owned_processes_exited = getattr(error, "startup_cleanup", {}).get("ownedProcessesExited", False)
+                raise
+            owned_processes_exited = True
+            verify_scene_preparation(directory, name, phases[name])
         if args.scene_reapply:
             observation = phases["scene-reapply"]["sceneReapply"]
             if observation.get("manualRetryAfterImport") is not (args.scene_reapply == "manual"):
@@ -305,6 +395,10 @@ def main():
                 raise RuntimeError("ordinary Scene selection did not settle with the expected quality edit")
         elif args.quality_import:
             metadata["pixels"] = verify_import_pixels(output / "quality-import")
+        elif args.scene_reflection_in_place:
+            metadata["sceneReflectionInPlace"] = verify_scene_reflection(
+                phases["scene-reflection-in-place"], args.scene_reflection_in_place, args.ui_language,
+                hdr=args.reflection_hdr)
         else:
             verify_restore(phases["switch"], phases["restore"])
             metadata["pixels"] = verify_pixels(output / "switch")
@@ -318,15 +412,19 @@ def main():
     except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
         metadata["failure"] = str(error)
     finally:
+        metadata["testDefaultsRetained"] = claimed
         try:
-            verify_staged_app(identity)
-            if claimed:
-                current = defaults_values(BUNDLE_ID)
+            metadata["productionPreferencesUnchanged"] = production_before == production_preferences_identity()
+            if claimed and owned_processes_exited:
+                current = defaults_values(bundle_id)
                 if (current or {}).get("MWXStartupDefaultsToken") != token:
                     raise RuntimeError("dedicated defaults changed owner before cleanup")
-                subprocess.run(["/usr/bin/defaults", "delete", BUNDLE_ID], check=True, capture_output=True)
+                subprocess.run(["/usr/bin/defaults", "delete", bundle_id], check=True, capture_output=True)
                 delete_debug_defaults_suite(suite, environment)
-            metadata["productionPreferencesUnchanged"] = production_before == production_preferences_identity()
+                if defaults_values(bundle_id) or defaults_values(suite):
+                    raise RuntimeError("isolated test defaults were not cleared")
+                metadata["testDefaultsRetained"] = False
+            verify_staged_app(identity)
             if not metadata["productionPreferencesUnchanged"]:
                 raise RuntimeError("production preferences changed during the isolated run")
             if metadata["passed"]:

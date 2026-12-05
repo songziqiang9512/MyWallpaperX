@@ -11,7 +11,8 @@ extension AppKitSettingsContainerView {
     func refreshSceneRenderReadouts(_ requested: SceneRenderQuality = PlaybackQualityPreference.current.scene) {
         let daemon = SceneDaemonClient.shared
         let displays = daemon.activeRasterDisplayStatuses
-        let prepared = daemon.activePreparedRenderQuality
+        let preparation = daemon.activeRenderPreparation
+        let prepared = preparation?.quality
         let screens = displays.isEmpty ? [] : AppKit.NSScreen.screens
         let displayScreens = displays.map { display in
             screens.first {
@@ -23,18 +24,25 @@ extension AppKitSettingsContainerView {
         }
         let waiting = String(localized: "Awaiting render result", table: "SceneQuality")
         refreshSceneRasterSampleReadout(displays, names: names, waiting: waiting,
-            pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false)
+            pending: prepared.map { $0.antiAliasing != requested.antiAliasing } ?? false,
+            requestedSamples: requested.antiAliasing.sampleCount)
         let hidden = displays.isEmpty && prepared == nil
-        let postColdPending = prepared.map {
-            $0.postProcessing.preparationMode != requested.postProcessing.preparationMode
-        } == true
+        let postColdPending = preparation?.satisfiesPostProcessing(requested.postProcessing) == false
+        let requestsDisabledBloom = requested.postProcessing == .disabled
         let requestsDisplayHDR = requested.postProcessing.requestsDisplayHDR
+        let bloomWithoutProducer: ScenePostProcessingUse.Bloom? =
+            !postColdPending && preparation?.inPlacePostProcessingSupport == .noBloom
+            ? (requestsDisabledBloom ? .disabled : .inactive) : nil
         let postReadouts = zip(displays, displayScreens).map { display, screen -> (detail: String, previous: Bool) in
-            guard let use = display.postProcessing else { return (waiting, false) }
+            guard var use = display.postProcessing else { return (waiting, false) }
+            if let bloomWithoutProducer {
+                use.bloom = bloomWithoutProducer
+            }
             let targetSupportsHDR = screen.map { $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1 }
             let canChangeOutput = use.hdrWorkingSpace && use.display != .unmapped
                 && (targetSupportsHDR == true || use.display == .edr)
-            let previous = postColdPending || (canChangeOutput && use.display.requestedHDR != requestsDisplayHDR)
+            let previous = postColdPending || (use.bloom == .disabled) != requestsDisabledBloom
+                || (canChangeOutput && use.display.requestedHDR != requestsDisplayHDR)
             let detail = postProcessingUseDescription(use, requestsDisplayHDR: previous ? use.display.requestedHDR : requestsDisplayHDR,
                                                      targetSupportsHDR: targetSupportsHDR)
             return (detail, previous)
@@ -46,27 +54,67 @@ extension AppKitSettingsContainerView {
         }
         refreshSceneEffectReadout(scenePostProcessingUseLabel, details: postDetails, names: names,
                                   waiting: waiting, previous: allPostPrevious, hidden: hidden)
-        let textureDetails = displays.map { $0.textures.map(textureUseDescription) ?? waiting }
-        let previousTextures = prepared.map { $0.textures != requested.textures } == true
+        let keepsTextureSampling = preparation?.hasNoTierSensitiveTextures == true
+        let textureDetails = displays.map { display in
+            display.textures.map { textureUseDescription($0, keepsSampling: keepsTextureSampling) } ?? waiting
+        }
+        let previousTextures = !keepsTextureSampling && prepared.map { $0.textures != requested.textures } == true
             && displays.contains { $0.textures != nil }
         refreshSceneEffectReadout(sceneTextureUseLabel, details: textureDetails, names: names,
                                   waiting: waiting, previous: previousTextures, hidden: hidden)
-        let shadowDetails = displays.map { $0.shadow.map(shadowUseDescription) ?? waiting }
-        let previousShadow = prepared.map { $0.shadows != requested.shadows } == true && displays.contains { $0.shadow != nil }
-        refreshSceneEffectReadout(sceneShadowUseLabel, details: shadowDetails, names: names,
-                                  waiting: waiting, previous: previousShadow, hidden: hidden)
-        let volumeDetails = displays.map { display in
-            display.volume.map { volumeUseDescription($0, prepared: prepared?.volumeLighting) } ?? waiting
+        let shadowWithoutMaps: SceneShadowUse? = preparation?.hasNoPotentialShadowMaps == true
+            ? (requested.shadows == .disabled ? .disabled : .noReceiver) : nil
+        let shadowReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let use = display.shadow else { return (waiting, false) }
+            let completedTier = display.shadowTier ?? prepared?.shadows
+            return (shadowUseDescription(shadowWithoutMaps ?? use),
+                    shadowWithoutMaps == nil && completedTier.map { $0 != requested.shadows } == true)
         }
-        let previousVolume = prepared.map { $0.volumeLighting != requested.volumeLighting } == true
-            && displays.contains { $0.volume != nil }
+        let allShadowPrevious = !shadowReadouts.isEmpty && shadowReadouts.allSatisfy(\.previous)
+        let shadowDetails = shadowReadouts.map { readout in
+            readout.previous && !allShadowPrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
+        refreshSceneEffectReadout(sceneShadowUseLabel, details: shadowDetails, names: names,
+                                  waiting: waiting, previous: allShadowPrevious, hidden: hidden)
+        let volumeColdPending = preparation?.satisfiesVolumeLighting(requested.volumeLighting) == false
+        let requestsDisabledVolume = requested.volumeLighting == .disabled
+        let canSwitchVolumeOrder = preparation?.inPlaceVolumeSupport == .pointBothOrders
+        let volumeWithoutProducer: SceneVolumeUse? = preparation?.inPlaceVolumeSupport == .noProducer
+            ? (requestsDisabledVolume ? .disabled : .rendered(.init())) : nil
+        let volumeReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let use = display.volume else { return (waiting, false) }
+            let previousVolumeOrder: Bool
+            if canSwitchVolumeOrder, case let .rendered(rendered) = use {
+                previousVolumeOrder = (rendered.point == .fourPoint && requested.volumeLighting == .ultra)
+                    || (rendered.point == .sixPoint && requested.volumeLighting == .enabled)
+            } else { previousVolumeOrder = false }
+            return (volumeUseDescription(volumeWithoutProducer ?? use, reduced: !canSwitchVolumeOrder && prepared?.volumeLighting == .ultra),
+                volumeColdPending || previousVolumeOrder
+                    || (volumeWithoutProducer == nil && (use == .disabled) != requestsDisabledVolume))
+        }
+        let allVolumePrevious = !volumeReadouts.isEmpty && volumeReadouts.allSatisfy(\.previous)
+        let volumeDetails = volumeReadouts.map { readout in
+            readout.previous && !allVolumePrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
         refreshSceneEffectReadout(sceneVolumeUseLabel, details: volumeDetails, names: names,
-                                  waiting: waiting, previous: previousVolume, hidden: hidden)
-        let reflectionDetails = displays.map { $0.reflection.map(reflectionUseDescription) ?? waiting }
-        let previousReflection = prepared.map { $0.reflections != requested.reflections } == true
-            && displays.contains { $0.reflection != nil }
+                                  waiting: waiting, previous: allVolumePrevious, hidden: hidden)
+        let wantsReflection = requested.reflections == .enabled
+        let reflectionWithoutReceiver: SceneReflectionUse? = preparation?.inPlaceReflectionSupport == .noReceiver
+            ? (wantsReflection ? .inactive : .disabled) : nil
+        let reflectionReadouts = displays.map { display -> (detail: String, previous: Bool) in
+            guard let completed = display.reflection else { return (waiting, false) }
+            let use = reflectionWithoutReceiver ?? completed
+            return (reflectionUseDescription(use), use.isEnabled != wantsReflection)
+        }
+        let allReflectionPrevious = !reflectionReadouts.isEmpty && reflectionReadouts.allSatisfy(\.previous)
+        let reflectionDetails = reflectionReadouts.map { readout in
+            readout.previous && !allReflectionPrevious
+                ? sceneRenderReadoutTitle(readout.detail, previous: true) : readout.detail
+        }
         refreshSceneEffectReadout(sceneReflectionUseLabel, details: reflectionDetails, names: names,
-                                  waiting: waiting, previous: previousReflection, hidden: hidden)
+                                  waiting: waiting, previous: allReflectionPrevious, hidden: hidden)
     }
 
     private func reflectionUseDescription(_ use: SceneReflectionUse) -> String {
@@ -93,19 +141,31 @@ extension AppKitSettingsContainerView {
     }
 
     private func refreshSceneRasterSampleReadout(_ displays: [SceneRasterDisplayStatus], names: [String],
-                                                waiting: String, pending: Bool) {
+                                                waiting: String, pending: Bool, requestedSamples: Int? = nil) {
         sceneRasterSamplesLabel.isHidden = displays.isEmpty
         sceneRasterSamplesLabel.toolTip = nil
         guard !displays.isEmpty else { return }
 
-        let counts = Set(displays.compactMap(\.samples)).sorted()
-        let values = counts.map { "\($0.formatted())×" }
+        func sampleDescription(_ display: SceneRasterDisplayStatus) -> String? {
+            guard let root = display.samples else { return nil }
+            if let local = display.localSamples {
+                return String(localized: "Main \(root.formatted())× · Local \(local.formatted())×",
+                              table: "SceneQuality")
+            }
+            return "\(root.formatted())×"
+        }
+        let values = Set(displays.compactMap(sampleDescription)).sorted()
         let awaitingResult = displays.contains { $0.samples == nil }
         let summary = (values + (awaitingResult ? [waiting] : [])).joined(separator: " / ")
-        sceneRasterSamplesLabel.stringValue = values.isEmpty ? waiting : sceneRenderReadoutTitle(summary, previous: pending)
+        let preceding = displays.map { display in
+            display.samples != nil && (display.requestedSamples == nil ? pending : display.requestedSamples != requestedSamples)
+        }
+        let allPrevious = !preceding.isEmpty && preceding.allSatisfy { $0 }
+        sceneRasterSamplesLabel.stringValue = values.isEmpty ? waiting : sceneRenderReadoutTitle(summary, previous: allPrevious)
 
-        let details = zip(displays, names).map { display, name in
-            let detail = display.samples.map { "\($0.formatted())×" } ?? waiting
+        let details = zip(zip(displays, names), preceding).map { pair, previous in
+            let (display, name) = pair
+            let detail = sampleDescription(display) ?? waiting
             let reason: String? = switch display.fallback {
             case .deviceUnsupported: String(localized: "Device limit for requested MSAA", table: "SceneQuality")
             case .compatiblePathUnavailable: String(localized: "Single-sample render path", table: "SceneQuality")
@@ -113,9 +173,10 @@ extension AppKitSettingsContainerView {
             case nil: nil
             }
             let value = [detail, reason].compactMap { $0 }.joined(separator: " – ")
-            return (reason, "\(name): \(value)")
+            let description = previous && !allPrevious ? sceneRenderReadoutTitle(value, previous: true) : value
+            return (previous ? nil : reason, "\(name): \(description)")
         }
-        if !pending {
+        if !allPrevious {
             if displays.count == 1, let reason = details[0].0 {
                 sceneRasterSamplesLabel.stringValue += " – \(reason)"
             } else if details.contains(where: { $0.0 != nil }) {
@@ -164,7 +225,7 @@ extension AppKitSettingsContainerView {
         return [domain, bloom, output].joined(separator: " · ")
     }
 
-    private func textureUseDescription(_ use: SceneTextureUse) -> String {
+    private func textureUseDescription(_ use: SceneTextureUse, keepsSampling: Bool) -> String {
         let bindings = [use.reduced, use.retained].compactMap { $0 }
         guard !bindings.isEmpty else { return String(localized: "No ordinary texture observed", table: "SceneQuality") }
         return bindings.map { binding in
@@ -174,19 +235,21 @@ extension AppKitSettingsContainerView {
             let levels = binding.mipCount.formatted()
             let dimensions = String(localized: "\(width) × \(height) · Base mip \(mip) · Mip levels \(levels)", table: "SceneQuality")
             let reason = switch binding.reason {
-            case .highQuality: String(localized: "High Quality")
+            case .highQuality: keepsSampling
+                ? String(localized: "Original sampling kept", table: "SceneQuality") : String(localized: "High Quality")
             case .authoredMip: String(localized: "Smaller authored mip", table: "SceneQuality")
             case .projection: String(localized: "Original size for projection", table: "SceneQuality")
             case .alreadyFits: String(localized: "Already within size limit", table: "SceneQuality")
             case .preservedPixels: String(localized: "Original sampling kept", table: "SceneQuality")
             case .noEligibleMip: String(localized: "No eligible smaller mip", table: "SceneQuality")
             case .smallerMipUnavailable: String(localized: "Smaller mip unavailable", table: "SceneQuality")
+            case .resampledColor: String(localized: "Smaller replacement image", table: "SceneQuality")
             }
             return "\(dimensions) – \(reason)"
         }.joined(separator: " / ")
     }
 
-    private func volumeUseDescription(_ use: SceneVolumeUse, prepared: SceneVolumeLightingQuality?) -> String {
+    private func volumeUseDescription(_ use: SceneVolumeUse, reduced: Bool) -> String {
         guard case .rendered(let rendered) = use else { return String(localized: "Disabled") }
         if rendered.spot, rendered.point == nil {
             return String(localized: "Spotlight cone (same at High and Ultra)", table: "SceneQuality")
@@ -194,7 +257,7 @@ extension AppKitSettingsContainerView {
         let point: String? = switch rendered.point {
         case .analytic: String(localized: "Analytic point volume", table: "SceneQuality")
         case .fourPoint:
-            prepared == .ultra
+            reduced
                 ? String(localized: "Four-point volume (reduced order)", table: "SceneQuality")
                 : String(localized: "Four-point volume", table: "SceneQuality")
         case .sixPoint: String(localized: "Six-point volume", table: "SceneQuality")

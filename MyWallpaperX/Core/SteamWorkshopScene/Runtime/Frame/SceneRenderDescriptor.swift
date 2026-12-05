@@ -59,6 +59,7 @@ struct SceneRenderDescriptor: Codable {
         hdrEnabled ? .rgba16f : .rgbaBackbuffer
     }
     var persistsSceneColor: Bool { hdrEnabled || camera.preservesSceneColorInSDR == true }
+    var keepsSceneColorHistory: Bool { persistsSceneColor && !camera.clearEnabled }
     var layers: [Layer]
     let rootLayerIDs: [Int]
     let renderOrderLayerIDs: [Int]
@@ -333,7 +334,7 @@ nonisolated struct SceneRenderDescriptorBuilder {
                         } else if layer.effects.isEmpty {
                             layer.colorMipSource = ordinaryMipSource(forParentsOf: object)
                         }
-                    case .litCapture:
+                    case .litCapture, .userPropertyFallback:
                         if layer.parentID == nil && layer.effects.isEmpty {
                             layer.colorMipSource = source
                         }
@@ -444,9 +445,10 @@ nonisolated struct SceneRenderDescriptorBuilder {
             }
             let staticImageInput = !model.isSolidLayer && model.passthrough != true
                 && input.map { !$0.isEmpty && !$0.hasPrefix("_rt_") && !$0.hasPrefix("$") } == true
-                && pass.userTextureInputs.allSatisfy { $0 == nil }
-            let plainImageInput = staticImageInput && pass.textureSlots.count == 1
+            let hasNoUserInput = pass.userTextureInputs.allSatisfy { $0 == nil }
+            let singleImageInput = staticImageInput && pass.textureSlots.count == 1
                 && pass.constantShaderValues.isEmpty && pass.userShaderValues.isEmpty
+            let plainImageInput = singleImageInput && hasNoUserInput
             let normalDepth = shader == "genericimage3" && stockSource && plainImageInput
                 && pass.combos["FOG"] == 0 && pass.combos["LIGHTING"] == 0
                 && pass.combos.allSatisfy { key, value in
@@ -460,12 +462,15 @@ nonisolated struct SceneRenderDescriptorBuilder {
                         || ($0.key == "LIGHTING" && $0.value == 0)
                 }
             var colorMipSource: SceneRenderDescriptor.ColorMipSource?
-            if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment {
-                if state.alphaWriting == .unspecified, plainImageInput,
-                   pass.combos.allSatisfy({ $0.key == "VERSION" || $0.value == 0 }) {
-                    colorMipSource = .ordinary
-                } else if state.alphaWriting == .default || state.alphaWriting == .unspecified,
-                          pass.combos["LIGHTING"] == 1 || pass.combos["REFLECTION"] == 1,
+            if builtinImage, staticImageInput, let state, state.blending == .translucent, !state.requiresDepthAttachment,
+               state.alphaWriting == .unspecified || state.alphaWriting == .default {
+                let versionKey = SceneBuiltinShaderIdentity.imageVersionComboKey(in: pass.combos)
+                if singleImageInput, pass.combos.allSatisfy({ $0.key == versionKey || $0.value == 0 }) {
+                    if hasNoUserInput { colorMipSource = .ordinary }
+                    else if pass.userTextureInputs.first.flatMap({ $0 })?.kind == .property {
+                        colorMipSource = .userPropertyFallback
+                    }
+                } else if hasNoUserInput, pass.combos["LIGHTING"] == 1 || pass.combos["REFLECTION"] == 1,
                           pass.textureSlots.dropFirst().enumerated().allSatisfy({ index, path in
                               guard let path, !path.isEmpty else { return true }
                               let identity = SceneModelResourceIdentity(path).value

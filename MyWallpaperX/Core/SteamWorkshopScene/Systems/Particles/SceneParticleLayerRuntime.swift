@@ -27,9 +27,11 @@ struct SceneParticlePreparedRenderer {
     let rope: SceneParticleRopePlan?
     let ropeTrail: SceneParticleRopeTrailPlan?
     let snapshotPolicy: SceneParticleStepSnapshotPolicy?
-    let texture: MTLTexture
-    let colorUVScale: SIMD2<Float>
+    var texture: MTLTexture
+    var colorUVScale: SIMD2<Float>
     let colorSampling: SceneParticleTextureSampling
+    var ordinaryTextureUse: SceneTextureUse.Binding?
+    let usesAutomaticColor: Bool
     let refraction: SceneParticleRefractionBinding?
     var renderState: SceneParticlePipelineRenderState
     let spriteAnimation: SceneSpriteAnimation?
@@ -51,6 +53,7 @@ struct SceneParticlePreparedRenderer {
         let uvScale: SIMD2<Float>
         let sampling: SceneParticleTextureSampling
         let refraction: SceneParticleRefractionBinding?
+        let ordinaryTextureUse: SceneTextureUse.Binding?
     }
 
     static func prepare(
@@ -60,12 +63,27 @@ struct SceneParticlePreparedRenderer {
         textureLoader: SceneTextureLoader,
         builtInTextureRegistry: SceneParticleBuiltInTextureRegistry,
         device: MTLDevice,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
+        automaticColor: SceneParticleAutomaticColor? = nil,
         onFailure: (Int, String) -> Void = { _, _ in }
     ) -> [SceneParticlePreparedRenderer] {
         guard let source = asset.textureSource, let state = asset.pipelineState else { return [] }
         var views: [Bool: TextureView] = [:]
+        let ordinarySprite = (colorMipSelection != nil || automaticColor != nil)
+            && asset.refraction == nil && !state.depthWriteEnabled
+            && (state.blendMode == .translucent || state.blendMode == .additive)
+            && plans.allSatisfy({ $0.renderer.kind == .sprite })
+            && SceneParticlePipelineRenderStateCompiler.supportsOrdinaryMaterialProfile(asset.materialPass)
+        let spriteColorSelection = ordinarySprite ? colorMipSelection : nil
+        let automaticColor = ordinarySprite ? automaticColor : nil
+        if let automaticColor, case .file = source {
+            views[false] = TextureView(texture: automaticColor.texture, animation: nil,
+                staticAspect: automaticColor.authoredAspect, uvScale: automaticColor.uvScale,
+                sampling: automaticColor.sampling, refraction: nil, ordinaryTextureUse: automaticColor.ordinaryTextureUse)
+        }
+        let usesAutomaticColor = views[false] != nil
         let modes = Set(plans.map { $0.rope != nil && asset.refraction == nil })
-        for whole in [false, true] where modes.contains(whole) {
+        for whole in [false, true] where modes.contains(whole) && views[whole] == nil {
             do {
                 if let declaration = asset.refraction {
                     guard let loaded = try SceneParticleRefractionTextureLoader.load(
@@ -78,17 +96,17 @@ struct SceneParticlePreparedRenderer {
                     views[whole] = TextureView(
                         texture: loaded.color, animation: loaded.colorAnimation,
                         staticAspect: loaded.staticSpriteAspect, uvScale: loaded.colorUVScale,
-                        sampling: loaded.colorSampling, refraction: loaded.binding
+                        sampling: loaded.colorSampling, refraction: loaded.binding, ordinaryTextureUse: nil
                     )
                 } else if let loaded = try SceneParticleChildTemplateSupport.loadTexture(
                     source, textureLoader: textureLoader,
                     builtInTextureRegistry: builtInTextureRegistry,
-                    device: device, usesWholeImage: whole
+                    device: device, usesWholeImage: whole, colorMipSelection: spriteColorSelection
                 ) {
                     views[whole] = TextureView(
                         texture: loaded.texture, animation: loaded.animation,
                         staticAspect: loaded.staticAspect, uvScale: loaded.uvScale,
-                        sampling: loaded.sampling, refraction: nil
+                        sampling: loaded.sampling, refraction: nil, ordinaryTextureUse: loaded.ordinaryTextureUse
                     )
                 } else {
                     for plan in plans where (plan.rope != nil) == whole {
@@ -120,7 +138,8 @@ struct SceneParticlePreparedRenderer {
                 index: plan.index, trail: plan.trail, rope: plan.rope,
                 ropeTrail: plan.ropeTrail, snapshotPolicy: plan.snapshotPolicy,
                 texture: view.texture, colorUVScale: usesPhysicalSprite ? physicalUVScale : view.uvScale,
-                colorSampling: view.sampling, refraction: view.refraction,
+                colorSampling: view.sampling, ordinaryTextureUse: view.ordinaryTextureUse,
+                usesAutomaticColor: usesAutomaticColor, refraction: view.refraction,
                 renderState: state, spriteAnimation: view.animation,
                 staticSpriteAspect: usesPhysicalSprite
                     ? Float(view.texture.width) / Float(view.texture.height) : view.staticAspect,
@@ -161,7 +180,8 @@ struct SceneParticlePreparedRenderer {
                 && orientation == .screen && !sizeIsWorldSpace && childTemplateIndex == nil,
             inheritsNativeSceneCamera: ropeTrail != nil,
             referenceWorldFrame: referenceWorldFrame, sizeIsWorldSpace: sizeIsWorldSpace,
-            spriteYScale: spriteYScale, ignoresNativeSceneDepthWrite: ignoresNativeSceneDepthWrite
+            spriteYScale: spriteYScale, ignoresNativeSceneDepthWrite: ignoresNativeSceneDepthWrite,
+            ordinaryTextureUse: ordinaryTextureUse, usesAutomaticColor: usesAutomaticColor
         )
 #if DEBUG
         batch.debugRendererComponentIndex = debugRendererComponentIndex
@@ -172,7 +192,7 @@ struct SceneParticlePreparedRenderer {
 }
 
 struct SceneParticleRootRendererOutput {
-    let renderer: SceneParticlePreparedRenderer
+    var renderer: SceneParticlePreparedRenderer
     var instances: [SceneParticleGPUInstance] = []
     var ropeTrailHistory: SceneParticleRopeTrailHistory?
 }
@@ -187,6 +207,19 @@ struct SceneParticleRootRenderRuntime {
     let pointerControlPointIdentities: [Int]
     var simulator: SceneParticleSimulator
     var outputs: [SceneParticleRootRendererOutput]
+
+    mutating func replaceAutomaticColor(_ color: SceneParticleAutomaticColor) -> Bool {
+        var changed = false
+        for index in outputs.indices where outputs[index].renderer.usesAutomaticColor {
+            guard outputs[index].renderer.texture !== color.texture
+                    || outputs[index].renderer.ordinaryTextureUse != color.ordinaryTextureUse else { continue }
+            outputs[index].renderer.texture = color.texture
+            outputs[index].renderer.colorUVScale = color.uvScale
+            outputs[index].renderer.ordinaryTextureUse = color.ordinaryTextureUse
+            changed = true
+        }
+        return changed
+    }
 
     mutating func clearOutputs(keepingCapacity: Bool = true) {
         for index in outputs.indices {

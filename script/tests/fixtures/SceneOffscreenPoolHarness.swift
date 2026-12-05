@@ -937,7 +937,7 @@ enum Harness {
             print("{\"metalUnavailable\":true}")
             return
         }
-        var result: [String: Any] = [:]
+        var result: [String: Any] = ["metalUnavailable": false]
         func append(_ checks: [String: Any]) {
             result.merge(checks) { _, _ in fatalError("duplicate pool result key") }
         }
@@ -982,11 +982,11 @@ enum Harness {
             directGraphs: chain.directGraphs, historyFixture: history.historyFixture,
             historyLease1: history.historyLease1))
         append(composeMappingChecks(device))
-        append([
-            "metalUnavailable": false,
+        append(["pointVolumeDepthRetirement": pointVolumeDepthRetirementChecks(device),
             "formatAccounting": formatAccounting(device),
             "reflectionResidency": reflectionResidency(device),
             "frameScratchOrdering": try frameScratchOrderingChecks(device),
+            "terminalResolveResidency": terminalResolveResidencyChecks(device),
             "standardMaximumDimension": SceneOffscreenResolutionPolicy.maximumDimension(
                 hardLimit: 4096, includesAuthoredShader: false
             ),

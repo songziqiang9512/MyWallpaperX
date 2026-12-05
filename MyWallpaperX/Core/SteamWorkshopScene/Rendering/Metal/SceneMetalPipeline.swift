@@ -8,6 +8,7 @@ struct SceneQuadVertex {
     var position: SIMD2<Float>
     var texcoord: SIMD2<Float>
     var vertexCoverage: Float = 1
+    var modelZ: Float = 0
 }
 
 enum SceneLayerBlendMode {
@@ -57,6 +58,14 @@ struct ScenePuppetReflectionBinding {
         let sampling: SIMD4<UInt32>
     }
 
+    struct Material {
+        let pipeline: MTLRenderPipelineState
+        let normal: MTLTexture
+        let map: MTLTexture?
+        let uniforms: Uniforms
+
+    }
+
     let pipeline: MTLRenderPipelineState
     let normal: MTLTexture
     let materialMap: MTLTexture?
@@ -90,6 +99,7 @@ struct SceneImageLayerPipeline {
     let pixelFormat: MTLPixelFormat
     let state: MTLRenderPipelineState
     private let multisampleState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
+    private let multisampleColorOnlyState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
     private let multisampleSeedState: MTLRenderPipelineState?
     private enum DepthMode: Hashable {
         case readOnly, readWrite, writeOnly
@@ -128,7 +138,8 @@ struct SceneImageLayerPipeline {
         preparesAdditive: Bool = false,
         preparesNormalDepth: Bool = false,
         rasterSampleCount: Int = 1,
-        preparesMultisampleSeed: Bool = true
+        preparesMultisampleSeed: Bool = true,
+        preparesMultisampleColorOnly: Bool = false
     ) {
         guard let library = injectedLibrary ?? device.makeDefaultLibrary(),
               let vertFn = library.makeFunction(name: "sceneImageLayerVert") else { return nil }
@@ -177,11 +188,15 @@ struct SceneImageLayerPipeline {
                 descriptor.fragmentFunction = fragFn
                 descriptor.colorAttachments[0].isBlendingEnabled = true
             } else { multisampleSeedState = nil }
-            descriptor.rasterSampleCount = 1
             descriptor.depthAttachmentPixelFormat = .invalid
+            multisampleColorOnlyState = preparesMultisampleColorOnly
+                ? (try? device.makeRenderPipelineState(descriptor: descriptor)).map { (rasterSampleCount, $0) }
+                : nil
+            descriptor.rasterSampleCount = 1
         } else {
             multisampleState = nil
             multisampleSeedState = nil
+            multisampleColorOnlyState = nil
         }
         if preparesAdditive && blendMode == .sourceOver {
             // This uses the ordinary fragment: straight input is associated
@@ -285,6 +300,11 @@ struct SceneImageLayerPipeline {
         return true
     }
 
+    var multisampleColorOnlyBinding: (samples: Int, bind: (MTLRenderCommandEncoder) -> Void)? {
+        guard let multisampleColorOnlyState else { return nil }
+        return (multisampleColorOnlyState.sampleCount, { bind(multisampleColorOnlyState.pipeline, encoder: $0) })
+    }
+
     private func bind(_ pipelineState: MTLRenderPipelineState, encoder: MTLRenderCommandEncoder) {
 #if DEBUG
         ScenePerformanceCounterHub.shared.bump(.pipelineStateBinds)
@@ -296,12 +316,15 @@ struct SceneImageLayerPipeline {
         Self.bindQuad(encoder: encoder)
     }
 
-    func seedMultisampleColor(from source: MTLTexture, encoder: MTLRenderCommandEncoder) {
+    func seedMultisampleColor(from source: MTLTexture, origin: MTLOrigin = .init(),
+                              encoder: MTLRenderCommandEncoder) {
         guard let multisampleSeedState else { return }
         bind(multisampleSeedState, encoder: encoder)
         var clipQuad = simd_float4x4(diagonal: SIMD4<Float>(2, 2, 1, 1))
         encoder.setVertexBytes(&clipQuad, length: MemoryLayout<simd_float4x4>.size, index: 1)
         encoder.setFragmentTexture(source, index: 0)
+        var pixelOffset = SIMD2(UInt32(origin.x), UInt32(origin.y))
+        encoder.setFragmentBytes(&pixelOffset, length: MemoryLayout<SIMD2<UInt32>>.stride, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
 #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)
@@ -313,20 +336,31 @@ struct SceneImageLayerPipeline {
         return bindDepth(encoder: encoder, mode: .readOnly, cullMode: .none)
     }
 
-    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat) -> MTLRenderPipelineState? {
+    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat,
+                                        atlas: Bool = false) -> MTLRenderPipelineState? {
         guard pixelFormat == .bgra8Unorm, let library = device.makeDefaultLibrary(),
-              let vertex = library.makeFunction(name: "sceneImageLayerVert") else { return nil }
-        guard let fragment = try? library.makeFunction(name: "scenePuppetReflectionFrag",
-            constantValues: MTLFunctionConstantValues()) else { return nil }
+              let vertex = library.makeFunction(name: atlas
+                ? "scenePuppetAtlasReflectionVert" : "sceneImageLayerVert") else { return nil }
+        let fragment = if atlas {
+            library.makeFunction(name: "scenePuppetAtlasReflectionFrag")
+        } else {
+            try? library.makeFunction(name: "scenePuppetReflectionFrag", constantValues: MTLFunctionConstantValues())
+        }
+        guard let fragment else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = vertex
         descriptor.fragmentFunction = fragment
         descriptor.colorAttachments[0].pixelFormat = pixelFormat
         descriptor.colorAttachments[0].isBlendingEnabled = true
         descriptor.colorAttachments[0].sourceRGBBlendFactor = .one
-        descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
-        descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
-        descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        if atlas {
+            descriptor.colorAttachments[0].destinationRGBBlendFactor = .one
+            descriptor.colorAttachments[0].writeMask = [.red, .green, .blue]
+        } else {
+            descriptor.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+            descriptor.colorAttachments[0].sourceAlphaBlendFactor = .one
+            descriptor.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
+        }
         return try? device.makeRenderPipelineState(descriptor: descriptor)
     }
 

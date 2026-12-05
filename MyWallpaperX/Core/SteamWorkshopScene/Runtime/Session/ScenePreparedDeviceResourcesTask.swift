@@ -10,7 +10,7 @@ final class ScenePreparedDeviceResourcesTask {
         let dynamicImageModelPaths: Set<String>
         var retainsModelDefaultAliases = false
         var automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints?
-        var scalableEffectColorLayerIDs: Set<Int> = []
+        var scalablePlannedColorLayerIDs: Set<Int> = []
         let modelMaterialPlan: ScenePreparedStaticModelResources.MaterialPlan
         let modelAlbedoStates: [SceneAssetTextureIdentity: SceneAssetTextureLaunchState]
     }
@@ -22,7 +22,7 @@ final class ScenePreparedDeviceResourcesTask {
 
     private let condition = NSCondition()
     private let descriptor: SceneRenderDescriptor
-    private let directionalShadowDimensionLimit: Int?
+    private let shadowsEnabled: Bool
     private let pointVolumeQuality: SceneVolumeLightingQuality
     private let modelReflectionsEnabled: Bool
     private let rasterSampleCount: Int
@@ -46,7 +46,7 @@ final class ScenePreparedDeviceResourcesTask {
 
     init(
         descriptor: SceneRenderDescriptor,
-        directionalShadowDimensionLimit: Int?,
+        shadowsEnabled: Bool,
         pointVolumeQuality: SceneVolumeLightingQuality,
         modelReflectionsEnabled: Bool,
         rasterSampleCount: Int = 1,
@@ -67,7 +67,7 @@ final class ScenePreparedDeviceResourcesTask {
         cancellationCheck: @escaping () throws -> Void
     ) {
         self.descriptor = descriptor
-        self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
+        self.shadowsEnabled = shadowsEnabled
         self.pointVolumeQuality = pointVolumeQuality
         self.modelReflectionsEnabled = modelReflectionsEnabled
         self.rasterSampleCount = rasterSampleCount
@@ -114,7 +114,10 @@ final class ScenePreparedDeviceResourcesTask {
                     preparesAdditive: descriptor.requiresImageAdditiveRGB,
                     preparesNormalDepth: descriptor.requiresImageNormalDepth,
                     rasterSampleCount: imageRasterSampleCount,
-                    preparesMultisampleSeed: preparesColorSeed
+                    preparesMultisampleSeed: preparesColorSeed,
+                    preparesMultisampleColorOnly: preparesColorSeed && !descriptor.persistsSceneColor
+                        && descriptor.colorTargetFormat.metalPixelFormat == .bgra8Unorm
+                        && descriptor.layers.contains { $0.contentKind == "solid" }
                 ) else {
                     throw SceneDesktopWallpaperHostLaunchError
                         .requiredImagePipelineUnavailable
@@ -168,7 +171,7 @@ final class ScenePreparedDeviceResourcesTask {
                 let planning = resourcePlanningResult!
                 let staticModels = try ScenePreparedStaticModelResources.prepare(
                     descriptor: descriptor,
-                    directionalShadowDimensionLimit: directionalShadowDimensionLimit,
+                    shadowsEnabled: shadowsEnabled,
                     pointVolumeEnabled: pointVolumeQuality.isEnabled,
                     modelReflectionsEnabled: modelReflectionsEnabled,
                     rasterSampleCount: rasterSampleCount,
@@ -186,7 +189,8 @@ final class ScenePreparedDeviceResourcesTask {
                     imageLayerPipeline: imageLayerPipeline,
                     spriteTextureLoader: spriteTextureLoader,
                     baseImages: baseImages,
-                    staticModels: staticModels
+                    staticModels: staticModels,
+                    particleColorMipSelection: ordinaryColorMipLongEdge.map(SceneOrdinaryImageMipSelection.maximumLongEdge)
                 )
             }
             condition.lock()
@@ -218,7 +222,7 @@ final class ScenePreparedDeviceResourcesTask {
         return .init(models: planning!.dynamicImageModelPaths,
             retainsModelDefaultAliases: planning!.retainsModelDefaultAliases,
             automaticMipConstraints: planning!.automaticMipConstraints,
-            scalableEffectColorLayerIDs: planning!.scalableEffectColorLayerIDs)
+            scalablePlannedColorLayerIDs: planning!.scalablePlannedColorLayerIDs)
     }
 
     func preparedImageGeometry() throws -> [Int: [Float]] {
@@ -272,6 +276,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
     private let capabilities: SceneResolvedMaterialExecutionCapabilityCatalog
     private let assets: SceneMaterialAssetTextureCatalog
     private let device: MTLDevice
+    private let terminalSamples: Int
     private let visibleExecutionRootLayerIDs: Set<Int>
     private let capturesExecutionObservations: Bool
     private let externalCancellationCheck: () throws -> Void
@@ -283,6 +288,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
         capabilities: SceneResolvedMaterialExecutionCapabilityCatalog,
         assets: SceneMaterialAssetTextureCatalog,
         device: MTLDevice,
+        terminalSamples: Int,
         visibleExecutionRootLayerIDs: Set<Int>,
         capturesExecutionObservations: Bool,
         cancellationCheck: @escaping () throws -> Void
@@ -291,6 +297,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
         self.capabilities = capabilities
         self.assets = assets
         self.device = device
+        self.terminalSamples = terminalSamples
         self.visibleExecutionRootLayerIDs = visibleExecutionRootLayerIDs
         self.capturesExecutionObservations = capturesExecutionObservations
         externalCancellationCheck = cancellationCheck
@@ -305,6 +312,7 @@ final class ScenePreparedFirstSurfaceRuntimeTask {
                     capabilities: capabilities,
                     assets: assets,
                     device: device,
+                    terminalSamples: terminalSamples,
                     visibleExecutionRootLayerIDs:
                         visibleExecutionRootLayerIDs,
                     capturesExecutionObservations:

@@ -32,31 +32,43 @@ import CoreGraphics
             a.count == b.count && zip(a, b).allSatisfy { pair in pair.0.bitPattern == pair.1.bitPattern }
         }
         func mode(_ pass: Mapping, _ target: MTLTexture, clear: Bool = true,
-                  persistence: Bool = false, shadow: Bool = false, source: Bool = false,
-                  reflection: () -> Bool = { false }) -> Mapping.Input {
+                  persistence: Bool = false, competing: () -> Bool = { false }) -> Mapping.Input {
             pass.input(for: target, clearEnabled: clear, hasPersistentSceneColor: persistence,
-                hasShadowReceiver: shadow, hasSourceMaterials: source, requiresReflection: reflection)
+                hasCompetingColorLeases: competing())
+        }
+        func keepsSampledInputWithoutCheckingCompetition(
+            _ pass: Mapping, _ target: MTLTexture, clear: Bool = true, persistence: Bool = false
+        ) -> Bool {
+            var checked = false
+            let input = mode(pass, target, clear: clear, persistence: persistence) {
+                checked = true
+                return false
+            }
+            return input == .textureSource && !checked
         }
         let probe = texture(5, 8)
-        let supported = mode(mapping, probe) == .colorAttachment
+        let supported = mapping.attachmentDraw(for: probe, output: .sRGB) != nil
         var admission: [String: Bool] = [:], pixels: [String: Bool] = [:], faults: [String: Bool] = [:]
-        for axis in ["clear", "persistence", "shadow", "source"] {
-            var scans = 0
-            let input = mode(mapping, probe, clear: axis != "clear",
-                persistence: axis == "persistence", shadow: axis == "shadow", source: axis == "source",
-                reflection: { scans += 1; return false })
-            admission["\(axis)-keepsLegacyWithoutReflectionScan"] = input == .textureSource && scans == 0
+        admission["unclearedInputSkipsCompetitionCheck"] =
+            keepsSampledInputWithoutCheckingCompetition(mapping, probe, clear: false)
+        admission["persistentInputSkipsCompetitionCheck"] =
+            keepsSampledInputWithoutCheckingCompetition(mapping, probe, persistence: true)
+        for competing in [false, true] {
+            var checks = 0
+            let input = mode(mapping, probe) {
+                checks += 1
+                return competing
+            }
+            let expected: Mapping.Input = supported && !competing ? .colorAttachment : .textureSource
+            admission["competition-\(competing)-choosesInput"] = input == expected
+                && checks == (supported ? 1 : 0)
         }
-        var scans = 0
-        admission["reflectionDemandKeepsLegacy"] = mode(mapping, probe,
-            reflection: { scans += 1; return true }) == .textureSource
-            && scans == (supported ? 1 : 0)
-        admission["nonRenderTargetKeepsLegacy"] = mode(mapping,
-            texture(5, 8, usage: .shaderRead)) == .textureSource
+        admission["nonRenderTargetSkipsCompetitionCheck"] =
+            keepsSampledInputWithoutCheckingCompetition(mapping, texture(5, 8, usage: .shaderRead))
         for format: MTLPixelFormat in [.bgra8Unorm, .rgba8Unorm_srgb] {
             let pass = Mapping(device: device, pixelFormat: format, hdrEnabled: true)!
-            admission["format-\(format.rawValue)-keepsLegacy"] = mode(pass,
-                texture(5, 8, format: format)) == .textureSource
+            admission["format-\(format.rawValue)-skipsCompetitionCheck"] =
+                keepsSampledInputWithoutCheckingCompetition(pass, texture(5, 8, format: format))
         }
         MWXArmPipelineFault(device, 0)
         admission["nonHDRPreparesNoPipeline"] = Mapping(device: device,
@@ -67,7 +79,7 @@ import CoreGraphics
         let budgetPool = SceneOffscreenTexturePool(device: device, pixelFormat: .rgba16Float,
             maxDimension: 64, residentByteBudget: 800)
         let budgetBuffer = queue.makeCommandBuffer()!
-        let coupledMode = mode(mapping, probe, shadow: true, source: true)
+        let coupledMode = mode(mapping, probe, competing: { true })
         let protected = budgetPool.reserveCompositionTargets(
             dimensions: [(8, 5), (5, 8)], commandBuffer: budgetBuffer)!
         let declinedShadow = budgetPool.reserveModelShadow(slot: 0,
@@ -77,7 +89,53 @@ import CoreGraphics
         admission["realBudgetKeepsOldSourceAndShadowQualification"] = coupledMode == .textureSource
             && declinedShadow == nil && admittedSource != nil && budgetPool.residentByteCost == 800
         protected.forEach { $0.pin.release() }; admittedSource?.pin.release(); budgetPool.reset()
+
+        let unprotectedBuffer = queue.makeCommandBuffer()!
+        let graph = budgetPool.reserveCompositionTargets(dimensions: [(8, 5)], commandBuffer: unprotectedBuffer)!
+        let earlyShadow = budgetPool.reserveModelShadow(slot: 0,
+            width: 10, height: 10, commandBuffer: unprotectedBuffer)
+        let starvedSource = budgetPool.reserveSourceMaterial(layerID: 91,
+            width: 4, height: 5, commandBuffer: unprotectedBuffer)
+        admission["droppingSampledScratchAloneLetsShadowStarveSource"] =
+            earlyShadow != nil && starvedSource == nil && budgetPool.residentByteCost == 720
+        graph.forEach { $0.pin.release() }; earlyShadow?.pin.release(); starvedSource?.pin.release()
+        budgetPool.reset()
         admission["budgetCancellationReleasesAllResidency"] = budgetPool.residentByteCost == 0
+
+        // At 960 bytes the graph (320) and snapshot pair (640) could fill the
+        // pool. Holding the source (160) first keeps it resident in both arms.
+        for (name, budget, admitsSnapshot) in [("tight", 960, false), ("ample", 1120, true)] {
+            let pool = SceneOffscreenTexturePool(device: device, pixelFormat: .rgba16Float,
+                maxDimension: 64, residentByteBudget: budget)
+            let buffer = queue.makeCommandBuffer()!
+            let graph = pool.reserveCompositionTargets(dimensions: [(8, 5)], commandBuffer: buffer)!
+            let source = pool.reserveSourceMaterial(layerID: 91, width: 4, height: 5, commandBuffer: buffer)!
+            let snapshot = pool.reserveSceneColor(width: 5, height: 8, intent: .snapshot)
+            let residentCost = admitsSnapshot ? 1120 : 480
+            admission["\(name)-sourceKeepsPriorityOverSnapshot"] = (snapshot != nil) == admitsSnapshot
+                && pool.residentByteCost == residentCost
+
+            let target = texture(5, 8)
+            let inputMode = mode(mapping, target)
+            admission["\(name)-budgetDoesNotChangeAttachmentAdmission"] =
+                inputMode == (supported ? .colorAttachment : .textureSource)
+            if supported {
+                fill(target, Array(repeating: [Float16(0.5), 1, 4, 0.5], count: 40).flatMap { $0 })
+                MWXArmBlitFault(buffer, 0)
+                let encoded = mapping.attachmentDraw(for: target, output: .sRGB)!
+                    .encodePass(target: target, commandBuffer: buffer)
+                buffer.commit(); buffer.waitUntilCompleted()
+                let expected: [Float16] = Array(repeating: [Float16(0.5), 1, 1, 0.5], count: 40).flatMap { $0 }
+                pixels["\(name)-sourcePriorityStillAllowsNoCopyDisplay"] = encoded
+                    && buffer.status == .completed && MWXBlitAttempts() == 0
+                    && pool.residentByteCost == residentCost && sameBits(read(target), expected)
+                MWXArmBlitFault(buffer, 0)
+            }
+            pool.reset()
+            admission["\(name)-resetRetainsPinnedResources"] = pool.residentByteCost == residentCost
+            graph.forEach { $0.pin.release() }; source.pin.release(); snapshot?.release()
+            admission["\(name)-releaseRetiresAllResources"] = pool.residentByteCost == 0
+        }
 
         var comparedPixels = 0
         if supported {
@@ -177,7 +235,7 @@ import CoreGraphics
                 MWXArmEncoderFault(cb, faultIndex)
                 var terminalUse: ScenePostProcessingUse?
                 precondition(hdrRenderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nil,
-                    target: target, offscreenTexturePool: nil, dynamicValues: snapshot, commandBuffer: cb,
+                    target: target, offscreenTexturePool: nil, bloom: configuration.resolving(snapshot), commandBuffer: cb,
                     output: output, input: mode(mapping, target), displayHDRRequest: request,
                     observePostProcessing: { terminalUse = $0 }) == nil)
                 let attempts = MWXEncoderAttempts()
@@ -275,13 +333,13 @@ import CoreGraphics
             let noOptionalPipeline = Mapping(device: device, pixelFormat: .rgba16Float, hdrEnabled: true)
             let attempts = MWXPipelineAttempts(); MWXArmPipelineFault(device, 0)
             faults["optionalPipelineFailureKeepsRequiredOwner"] = noOptionalPipeline != nil
-                && attempts == 2 && mode(noOptionalPipeline!, probe) == .textureSource
+                && attempts == 2 && keepsSampledInputWithoutCheckingCompetition(noOptionalPipeline!, probe)
             MWXArmMissingAttachmentFunction(device.makeDefaultLibrary()!, true)
             let noOptionalFunction = Mapping(device: device, pixelFormat: .rgba16Float, hdrEnabled: true)
             let missing = MWXMissingFunctionAttempts()
             MWXArmMissingAttachmentFunction(device.makeDefaultLibrary()!, false)
             faults["missingOptionalFunctionKeepsRequiredOwner"] = noOptionalFunction != nil
-                && missing == 1 && mode(noOptionalFunction!, probe) == .textureSource
+                && missing == 1 && keepsSampledInputWithoutCheckingCompetition(noOptionalFunction!, probe)
             for (index, pass) in [noOptionalPipeline!, noOptionalFunction!].enumerated() {
                 let cb = queue.makeCommandBuffer()!, src = texture(5, 8), dst = texture(5, 8)
                 fill(src, Array(repeating: [Float16(0.5), 1, 4, 1], count: 40).flatMap { $0 })
@@ -319,7 +377,7 @@ import CoreGraphics
                 MWXArmBlitFault(cb, 0)
                 MWXArmEncoderFault(cb, index < 2 ? 1 : 0)
                 let outcome = renderer.encodeTerminalColor(sourceCompleted: true, sceneColor: nil, target: target,
-                    offscreenTexturePool: pool, dynamicValues: snapshot, commandBuffer: cb,
+                    offscreenTexturePool: pool, bloom: renderer.renderDescriptor.camera.bloom, commandBuffer: cb,
                     output: output, input: mode(mapping, target))
                 let encoderAttempts = MWXEncoderAttempts(); MWXArmEncoderFault(cb, 0)
                 faults["terminal-\(index)-usesNoCopyOrExtraCapacity"] =
@@ -362,7 +420,7 @@ import CoreGraphics
                     let ready = main.finishEnsuringClear(), attempts = MWXEncoderAttempts()
                     let outcome = renderer.encodeTerminalColor(sourceCompleted: ready,
                         sceneColor: nil, target: target, offscreenTexturePool: storage,
-                        dynamicValues: snapshot, commandBuffer: cb,
+                        bloom: renderer.renderDescriptor.camera.bloom, commandBuffer: cb,
                         output: .extendedLinearSRGB(headroom: 4), input: inputMode)
                     let finalAttempts = MWXEncoderAttempts(); MWXArmEncoderFault(cb, 0)
                     if fails {

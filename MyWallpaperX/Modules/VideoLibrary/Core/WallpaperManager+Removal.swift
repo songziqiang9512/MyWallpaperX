@@ -48,9 +48,10 @@ extension WallpaperManager {
             var outcomes: [Data: WallpaperSourceFileDeletion.Outcome] = [:]
             for (reference, request) in requests {
                 let key = Data(request.url.path.utf8), prior = outcomes[key]
+                let normalized = self.normalizedPath(request.url.path)
                 let unlinked = DispatchQueue.main.sync {
                     guard self.wallpaperIndexSaveEpoch == epoch
-                        && self.wallpapers.contains(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) && self.normalizedPath($0.path) == self.normalizedPath(request.url.path) })
+                        && self.wallpapers.contains(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) && self.normalizedPath($0.path) == normalized })
                         && !self.isLocalSourceFileInUse(request.url.path) else {
                         return WallpaperSourceFileDeletion.Outcome(sourceFileDeleted: false,
                             failureMessage: String(localized: "The library or playback state changed; the source file was not deleted"))
@@ -85,21 +86,27 @@ extension WallpaperManager {
 
     @discardableResult
     func removeDerivedAssets(for record: RemovalRecord) -> [WallpaperDeletionFailure] {
-        // 这里只清理缩略图/静帧等派生资源，绝不删除 record.path 对应的源视频文件。
+        let normalized = normalizedPath(record.path)
+        let cacheKey = cacheKey(forNormalizedPath: normalized)
         var failures: [WallpaperDeletionFailure] = []
         removeFileIfExists(atPath: record.thumbnailPath, title: record.title, failures: &failures)
+        failures += removeThumbnailCache(for: normalized, key: cacheKey, title: record.title)
         removeFileIfExists(atPath: record.staticFramePath, title: record.title, failures: &failures)
 
-        let fileURL = URL(fileURLWithPath: record.path)
-        let normalized = normalizedPath(fileURL.path)
-        let cacheKey = cacheKey(forNormalizedPath: normalized)
-        removeFileIfExists(atPath: thumbnailOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-        removeFileIfExists(atPath: staticFrameOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-
-        clearThumbnailGenerationFailure(for: normalized)
-        removeThumbnailInFlight(for: normalized)
+        removeFileIfExists(atPath: staticFrameCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
+        removeFileIfExists(atPath: legacyStaticFrameURL(forKey: cacheKey).path, title: record.title, failures: &failures)
         finishStaticFrameSchedule(for: normalized)
         return failures
+    }
+
+    private func removeThumbnailCache(for normalizedPath: String, key: String, title: String) -> [WallpaperDeletionFailure] {
+        cacheGenerationLock.withLock {
+            removeThumbnailInFlight(for: normalizedPath)
+            var failures: [WallpaperDeletionFailure] = []
+            removeFileIfExists(atPath: thumbnailOutputURL(forKey: key).path, title: title, failures: &failures)
+            removeFileIfExists(atPath: thumbnailCacheSlot(forKey: key).path, title: title, failures: &failures)
+            return failures
+        }
     }
 
     func purgeMissingIndexedWallpapersFromLibrary(

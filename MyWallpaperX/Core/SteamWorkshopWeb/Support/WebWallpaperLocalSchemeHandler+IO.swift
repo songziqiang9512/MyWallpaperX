@@ -10,18 +10,49 @@ extension WebWallpaperLocalSchemeHandler {
 
         /// 取消发生在交付之前时，已打开的句柄必须显式关闭。
         func closeStreamedHandle() {
-            guard case let .ready(prepared) = self, let streamedHandle = prepared.streamedHandle else { return }
-            try? streamedHandle.close()
+            guard case let .ready(prepared) = self else { return }
+            try? prepared.body.continuation?.handle.close()
+        }
+    }
+
+    private enum ResponseBody {
+        case empty
+        case chunk(ResponseChunk)
+        case stream(ResponseStream)
+
+        var continuation: ResponseStream? {
+            switch self {
+            case .empty: nil
+            case let .chunk(chunk): chunk.continuation
+            case let .stream(stream): stream
+            }
+        }
+    }
+
+    private struct ResponseChunk {
+        let bytes: Data?
+        let continuation: ResponseStream?
+    }
+
+    private struct ResponseStream {
+        let handle: FileHandle
+        let remaining: Int64
+
+        func readChunk() -> ResponseChunk {
+            let count = Int(min(Int64(WebWallpaperLocalSchemeHandler.deliveryChunkSize), remaining))
+            guard let bytes = try? handle.read(upToCount: count), !bytes.isEmpty else {
+                return ResponseChunk(bytes: nil, continuation: nil)
+            }
+            let unread = remaining - Int64(bytes.count)
+            return ResponseChunk(bytes: bytes,
+                continuation: unread > 0 ? ResponseStream(handle: handle, remaining: unread) : nil)
         }
     }
 
     private struct PreparedResponse {
         let response: HTTPURLResponse
         var resource: ResolvedResource
-        let body: Data?
-        /// 分块交付的已打开句柄；打开失败在 prepare 阶段就转为失败，不会先回 200。
-        let streamedHandle: FileHandle?
-        let streamedLength: Int64
+        let body: ResponseBody
         let cssServedDiagnostic: String?
     }
 
@@ -109,7 +140,7 @@ self.recordDeny(denied)
                 if !isHeadRequest, Self.isNotModified(request: request, validators: validators) {
                     return .ready(PreparedResponse(
                         response: try Self.makeNotModifiedResponse(for: requestURL, validators: validators),
-                        resource: resource, body: nil, streamedHandle: nil, streamedLength: 0, cssServedDiagnostic: nil))
+                        resource: resource, body: .empty, cssServedDiagnostic: nil))
                 }
                 if isHeadRequest && !WebWallpaperResponseTransformer.supportsTransformation(for: resource.fileURL) {
                     let range = try Self.byteRange(for: request, totalSize: stat.fileSize)
@@ -117,7 +148,7 @@ self.recordDeny(denied)
                     return .ready(PreparedResponse(response: try Self.makeResponse(for: requestURL,
                         mimeType: Self.mimeType(for: resource.fileURL), totalSize: stat.fileSize,
                         range: range, deliveredLength: Int(length), validators: validators),
-                        resource: resource, body: nil, streamedHandle: nil, streamedLength: 0, cssServedDiagnostic: nil))
+                        resource: resource, body: .empty, cssServedDiagnostic: nil))
                 }
             }
             let opened = try openResponseStream(from: resolved, request: request)
@@ -132,18 +163,24 @@ self.recordDeny(denied)
             if !isHeadRequest, Self.isNotModified(request: request, validators: validators) {
                 return .ready(PreparedResponse(
                     response: try Self.makeNotModifiedResponse(for: requestURL, validators: validators),
-                    resource: resource, body: nil, streamedHandle: nil, streamedLength: 0, cssServedDiagnostic: nil))
+                    resource: resource, body: .empty, cssServedDiagnostic: nil))
             }
-            let body: Data?
+            let body: ResponseBody
             let responseSize: Int64
             let deliveredLength: Int
             if !transformsOpenedResponse {
-                body = nil
                 responseSize = stat.fileSize
                 deliveredLength = Int(opened.length)
+                if isHeadRequest || opened.length == 0 {
+                    body = .empty
+                } else {
+                    let stream = ResponseStream(handle: opened.handle, remaining: opened.length)
+                    body = range == nil && opened.length <= Self.inlineBodyLimit && request.httpMethod == "GET"
+                        ? .chunk(stream.readChunk()) : .stream(stream)
+                }
             } else {
                 let data = try Self.readResponseData(from: opened.handle, fileURL: resource.fileURL, range: nil)
-                body = isHeadRequest ? nil : data
+                body = isHeadRequest || data.isEmpty ? .empty : .chunk(ResponseChunk(bytes: data, continuation: nil))
                 responseSize = Int64(data.count)
                 deliveredLength = data.count
             }
@@ -151,11 +188,9 @@ self.recordDeny(denied)
                 mimeType: mimeType, totalSize: responseSize,
                 range: range, deliveredLength: deliveredLength, acceptsRanges: !transformsOpenedResponse,
                 validators: validators), resource: resource, body: body,
-                streamedHandle: transformsOpenedResponse || isHeadRequest ? nil : opened.handle,
-                streamedLength: transformsOpenedResponse || isHeadRequest ? 0 : opened.length,
                 cssServedDiagnostic: Self.cssServedDiagnostic(fileURL: resource.fileURL, fileSize: stat.fileSize,
                     mimeType: mimeType, deliveredLength: deliveredLength, range: range))
-            transferredHandle = prepared.streamedHandle != nil
+            transferredHandle = body.continuation != nil
 #if DEBUG
             if resource.didTraverseSymlink {
                 diagnosticHandler?("local-resource-symlink", .warning,
@@ -239,59 +274,42 @@ recordDeny(denied)
             }
 #endif
             urlSchemeTask.didReceive(prepared.response)
-            guard !cancellation.isCancelled else {
-                delivery.closeStreamedHandle()
+            switch prepared.body {
+            case .empty:
                 finishRequest(urlSchemeTask)
-                return
+                if !cancellation.isCancelled { urlSchemeTask.didFinish() }
+            case let .stream(stream):
+                streamNextChunk(from: stream, to: urlSchemeTask,
+                    cancellation: cancellation, resource: prepared.resource)
+            case let .chunk(chunk):
+                deliverChunk(chunk, to: urlSchemeTask, cancellation: cancellation, resource: prepared.resource)
             }
-            if let streamedHandle = prepared.streamedHandle {
-                streamNextChunk(
-                    from: streamedHandle,
-                    remaining: prepared.streamedLength,
-                    to: urlSchemeTask,
-                    cancellation: cancellation, resource: prepared.resource
-                )
-                return
-            }
-            if let body = prepared.body, body.isEmpty == false {
-                urlSchemeTask.didReceive(body)
-            }
-            guard !cancellation.isCancelled else { finishRequest(urlSchemeTask); return }
-            finishRequest(urlSchemeTask)
-            urlSchemeTask.didFinish()
         }
     }
 
     /// Read on IO, publish on main. A changed grant set revalidates only this
     /// pinned resource; unrelated property resources do not interrupt its stream.
     private func streamNextChunk(
-        from fileHandle: FileHandle,
-        remaining: Int64,
+        from stream: ResponseStream,
         to urlSchemeTask: any WKURLSchemeTask,
         cancellation: RequestCancellation, resource: ResolvedResource
     ) {
         guard !cancellation.isCancelled else {
-            try? fileHandle.close()
+            try? stream.handle.close()
             finishRequest(urlSchemeTask)
-            return
-        }
-        guard remaining > 0 else {
-            try? fileHandle.close()
-            finishRequest(urlSchemeTask)
-            urlSchemeTask.didFinish()
             return
         }
         ioQueue.async { [weak self] in
-            guard let self else { try? fileHandle.close(); return }
+            guard let self else { try? stream.handle.close(); return }
             guard !cancellation.isCancelled else {
-                try? fileHandle.close()
+                try? stream.handle.close()
                 DispatchQueue.main.async { self.finishRequest(urlSchemeTask) }
                 return
             }
             let current = self.readableRootsSnapshot().generation == resource.authorizationGeneration
                 ? resource : self.revalidatedResource(resource)
             guard let current else {
-                try? fileHandle.close()
+                try? stream.handle.close()
                 DispatchQueue.main.async {
                     self.finishRequest(urlSchemeTask)
                     if !cancellation.isCancelled {
@@ -302,21 +320,22 @@ recordDeny(denied)
                 }
                 return
             }
-            let chunk = try? fileHandle.read(upToCount: Int(min(Int64(Self.deliveryChunkSize), remaining)))
+            let chunk = stream.readChunk()
+            if chunk.continuation == nil { try? stream.handle.close() }
             DispatchQueue.main.async {
-                self.deliverStreamChunk(chunk, from: fileHandle, remaining: remaining, to: urlSchemeTask,
+                self.deliverChunk(chunk, to: urlSchemeTask,
                     cancellation: cancellation, resource: current)
             }
         }
     }
 
-    private func deliverStreamChunk(
-        _ chunk: Data?, from fileHandle: FileHandle, remaining: Int64,
+    private func deliverChunk(
+        _ chunk: ResponseChunk,
         to urlSchemeTask: any WKURLSchemeTask, cancellation: RequestCancellation,
         resource: ResolvedResource
     ) {
         guard !cancellation.isCancelled else {
-            try? fileHandle.close()
+            try? chunk.continuation?.handle.close()
             finishRequest(urlSchemeTask)
             return
         }
@@ -325,7 +344,7 @@ recordDeny(denied)
                 let current = self.revalidatedResource(resource)
                 DispatchQueue.main.async {
                     guard let current else {
-                        try? fileHandle.close()
+                        try? chunk.continuation?.handle.close()
                         self.finishRequest(urlSchemeTask)
                         if !cancellation.isCancelled {
                             urlSchemeTask.didFailWithError(AccessDenied(reason: .outsideAllowedRoots,
@@ -334,34 +353,25 @@ recordDeny(denied)
                         }
                         return
                     }
-                    self.deliverStreamChunk(chunk, from: fileHandle, remaining: remaining, to: urlSchemeTask,
+                    self.deliverChunk(chunk, to: urlSchemeTask,
                         cancellation: cancellation, resource: current)
                 }
             }
             return
         }
-        guard let chunk, !chunk.isEmpty else {
-            try? fileHandle.close()
+        guard let bytes = chunk.bytes else {
             finishRequest(urlSchemeTask)
             urlSchemeTask.didFailWithError(LocalSchemeError.truncatedDuringDelivery)
             return
         }
-        urlSchemeTask.didReceive(chunk)
+        urlSchemeTask.didReceive(bytes)
+        if let next = chunk.continuation {
+            streamNextChunk(from: next, to: urlSchemeTask, cancellation: cancellation, resource: resource)
+            return
+        }
         // didReceive 可同步触发 WebKit stop；末块也不能再回调 didFinish。
-        guard !cancellation.isCancelled else {
-            try? fileHandle.close()
-            finishRequest(urlSchemeTask)
-            return
-        }
-        let nextRemaining = remaining - Int64(chunk.count)
-        guard nextRemaining > 0 else {
-            try? fileHandle.close()
-            finishRequest(urlSchemeTask)
-            urlSchemeTask.didFinish()
-            return
-        }
-        streamNextChunk(from: fileHandle, remaining: nextRemaining, to: urlSchemeTask,
-            cancellation: cancellation, resource: resource)
+        finishRequest(urlSchemeTask)
+        if !cancellation.isCancelled { urlSchemeTask.didFinish() }
     }
 
     /// Bind the actual opened file once, then keep this handle through body

@@ -79,7 +79,7 @@ extension WallpaperDaemon {
 
         switch currentItem.status {
         case .readyToPlay:
-            activatePreparedPlayer(requestID: requestID, videoPath: videoPath)
+            prepareIncomingVideoDisplay(requestID: requestID)
         case .failed:
             daemonLog("current item failed token=\(token) error=\(currentItem.error?.localizedDescription ?? "unknown")")
             failVideoPreparation(token: token, requestID: requestID, message: "item_failed")
@@ -91,7 +91,7 @@ extension WallpaperDaemon {
                     switch item.status {
                     case .readyToPlay:
                         self.pendingStatusObservation = nil
-                        self.activatePreparedPlayer(requestID: requestID, videoPath: videoPath)
+                        self.prepareIncomingVideoDisplay(requestID: requestID)
                     case .failed:
                         self.pendingStatusObservation = nil
                         daemonLog("observed item failed token=\(token) error=\(item.error?.localizedDescription ?? "unknown")")
@@ -167,6 +167,24 @@ extension WallpaperDaemon {
     static var desktopWindowLevel: NSWindow.Level {
         NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
     }
+    func applyVideoOutputVolume(to slot: Slot) {
+        let player = slot == .primary ? primaryPlayer : secondaryPlayer
+        let endObservation = slot == .primary ? primaryEndObservation : secondaryEndObservation
+        let item = player.currentItem
+        let suppressesAudio = outputActivityAllowed && currentVolume == 0 && endObservation != nil
+        if let muted = audioTrackMutedByVolume, !suppressesAudio || muted.item !== item {
+            muted.track.isEnabled = true
+            audioTrackMutedByVolume = nil
+        }
+        player.volume = outputActivityAllowed ? currentVolume : 0
+        guard suppressesAudio, audioTrackMutedByVolume == nil, let item, item.status == .readyToPlay else { return }
+        // Disabling one of several audio tracks can change AVFoundation's selection.
+        let audioTracks = item.tracks.filter { $0.assetTrack?.mediaType == .audio }
+        guard audioTracks.count == 1, let track = audioTracks.first, track.isEnabled else { return }
+        track.isEnabled = false
+        audioTrackMutedByVolume = (item, track)
+    }
+
     /// Policy changes apply to both the candidate and the retained slot. A
     /// rollback must keep the latest user policy, rather than its load snapshot.
     func updateVideoLoopPolicy(_ shouldLoop: Bool) {
@@ -208,6 +226,7 @@ extension WallpaperDaemon {
                 else { secondaryLoopEndObservation = observation }
             }
         }
+        applyVideoOutputVolume(to: activeSlot)
     }
 
 }

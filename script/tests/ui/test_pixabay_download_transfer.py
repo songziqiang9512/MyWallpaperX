@@ -96,6 +96,9 @@ class PixabayDownloadTransferTests(unittest.TestCase):
         transport_path = ROOT / 'MyWallpaperX/Shared/WallpaperFileTransfer.swift'
         reference_path = ROOT / 'MyWallpaperX/Models/WallpaperReference.swift'
         task_path = ROOT / 'MyWallpaperX/Models/DownloadTask.swift'
+        content_path = CORE / 'PixabayDownloadedContent.swift'
+        track_path = ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift'
+        status_path = ROOT / 'MyWallpaperX/Models/WallpaperContent.swift'
         service = service_path.read_text()
         delegate = declaration(transport_path.read_text(), 'nonisolated final class WallpaperFileTransfer:')
         move = '            try FileManager.default.moveItem(at: location, to: stagingURL)'
@@ -107,19 +110,21 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             '    func download(item:', '    func downloadAndSet(item:',
             '    private func postReadyToPlay(',
             '    private func startDownload(id:', '    func retryDownload(', '    func cancelDownload(',
-            '    private func resolveDownloadItem(', '    private func downloadFailure(',
+            '    private func resolveDownloadItem(', '    private func downloadFailure(', '    private func replacementSourceChanged(',
             '    private func fetchAndMove(', '    private func downloadFile(',
             '    private func existingDownloadedURL(', '    static var downloadDirectory:',
         ])
         state = '\n'.join(declaration(service, signature) for signature in (
-            '    struct DownloadActivity {', '    private struct DownloadSlot {'))
+            '    struct DownloadActivity {', '    private struct DownloadSlot {', '    private enum DownloadReplacement {'))
+        state = state.replace('private enum DownloadReplacement', 'enum DownloadReplacement')
         state += '\n' + method(service, '    var downloadActivities:') + '\n' + method(service, '    func downloadActivity(')
         responses = service[service.index("private struct PixabayResponse:"):service.index("// MARK: - 服务")]
         adoption = 'rename(tmp.path, dest.path)'
         self.assertEqual(methods.count(adoption), 1)
         methods = methods.replace(adoption, 'TransferProbe.shared.renameStaged(tmp, to: dest)')
         source = FIXTURE.read_text().replace('// DOWNLOAD_DELEGATE', delegate).replace('// SERVICE_METHODS', methods)
-        source = source.replace('// DOWNLOAD_STATE', state).replace('// API_RESPONSES', responses)
+        source = source.replace('// DOWNLOAD_STATE', state).replace('// API_RESPONSES',
+            responses + declaration(status_path.read_text(), 'nonisolated struct WallpaperSourceScanStatus:'))
         with tempfile.TemporaryDirectory(prefix='mwx-online-transfer-',
                 dir=os.environ.get('MWX_ONLINE_DOWNLOAD_WORK_ROOT', '/private/tmp')) as raw:
             work = Path(raw)
@@ -128,10 +133,12 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             environment = dict(os.environ, HOME=str(work / 'home'), CFFIXED_USER_HOME=str(work / 'home'),
                                TMPDIR=str(work / 'tmp') + '/')
             harness = work / 'Harness.swift'; harness.write_text(source)
-            inputs = [service_path, model_path, transport_path, reference_path, task_path, FIXTURE, Path(__file__)]
+            inputs = [service_path, model_path, transport_path, reference_path, task_path,
+                      content_path, track_path, status_path, FIXTURE, Path(__file__)]
             identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
             command = ['xcrun', 'swiftc', '-swift-version', '5', '-default-isolation', 'MainActor',
-                       '-parse-as-library', str(model_path), str(reference_path), str(task_path), str(harness),
+                       '-parse-as-library', str(model_path), str(reference_path), str(task_path),
+                       str(content_path), str(track_path), str(harness),
                        '-module-cache-path', str(work / 'modules'), '-o', str(work / 'transfer')]
             compiled = subprocess.run(command, env=environment, capture_output=True, text=True, timeout=150)
             self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
@@ -140,7 +147,8 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             self.assertEqual(generated.returncode, 0, generated.stdout + generated.stderr)
             large = (work / 'large.mp4').read_bytes()
             small = (work / 'small.mp4').read_bytes()
-            quality_payloads.update({'/quality-large': large, '/quality-small': small,
+            quality_payloads.update({'/quality-large': large, '/quality-small': small, '/quality-replace-large': large,
+                                     '/quality-replace-conflict': small, '/quality-replace-removed': large,
                                      '/quality-small-refreshed': small, '/quality-only-medium': large})
             server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
             thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
@@ -172,7 +180,7 @@ class PixabayDownloadTransferTests(unittest.TestCase):
             for path in ['/known', '/redirect', '/unknown', '/error', '/disconnect', '/cancel']:
                 self.assertGreater(counts['GET', path], 0, (path, requests))
             for path in quality_payloads:
-                self.assertEqual(counts['GET', path], 1, (path, requests))
+                self.assertEqual(counts['GET', path], 4 if path == '/quality-small-refreshed' else 1, (path, requests))
             self.assertEqual(counts['GET', '/quality-missing-fallback'], 0, requests)
             self.assertTrue(any(path == '/cancel' and 0 < sent < total for path, sent, total in transfers),
                 ('Task.cancel must stop the actual GET before its complete body', transfers))

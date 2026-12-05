@@ -56,6 +56,7 @@ final class ProfileDefaults: UserDefaults {
     var selectedWallpaperIds = Set<String>()
     var missingAlerts = 0
     var recentWrites = 0, timerRefreshes = 0, loginChanges = 0
+    var deferredQualityDiscards = 0
     var subscription: AnyCancellable?
     init() {
         defaults = ProfileDefaults(suiteName: ProcessInfo.processInfo.environment["MWX_PROFILE_TEST_DOMAIN"]!)!
@@ -70,6 +71,7 @@ final class ProfileDefaults: UserDefaults {
     func saveRecentWallpapers() { recentWrites += 1 }
     func refreshAutoSwitchTimerIfNeeded() { timerRefreshes += 1 }
     func updateLoginItemStatus() { loginChanges += 1 }
+    func discardDeferredSceneQualityEdit() { deferredQualityDiscards += 1 }
     nonisolated func normalizedSourcePathExists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
     func removeDerivedAssets(for record: RemovalRecord) {}
     func resolveNextSelectionID(removedIDs: Set<String>) -> String? { nil }
@@ -457,6 +459,7 @@ extension Notification.Name {
         completePreferences.playbackPerformanceProfile = frameRateBefore == .standard ? 30 : 60
         completePreferences.webFrameRateMode = WebFrameRateMode.followAnimationFrameRate.rawValue
         let completeProfile = root.appendingPathComponent("all-portable-preferences.json")
+        let discardsBefore = manager.deferredQualityDiscards
         try write(.init(exportedAt: originalDate, preferences: completePreferences, sources: [], collections: .init()), to: completeProfile)
         _ = try await coordinator.importPersonalSettings(from: completeProfile)
         checks["ExternalPortablePreferencesApplyThroughTheirOriginalOwnersWithoutPlayback"] = PlaybackQualityPreference.current.scene.postProcessing == importedMode
@@ -469,7 +472,7 @@ extension Notification.Name {
             && PlaybackQualityPreference.current.animationFrameRate.rawValue == completePreferences.playbackPerformanceProfile
             && Array(sceneQuality.commands.suffix(2)) == [.setAnimationFrameRate(PlaybackQualityPreference.current.animationFrameRate), .setSceneRenderQuality(.init(postProcessing: importedMode, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing))]
             && webQuality.commands.last == .setWebFrameRateSuggestion(PlaybackQualityPreference.current.animationFrameRate.rawValue)
-            && manager.recentWrites == 0
+            && manager.recentWrites == 0 && manager.deferredQualityDiscards == discardsBefore + 1
         let portableBackup = root.appendingPathComponent("all-portable-backup.json")
         _ = try await coordinator.exportPersonalSettings(to: portableBackup)
         let portableExport = try LibraryPersonalSettings.decode(Data(contentsOf: portableBackup)).preferences
@@ -493,6 +496,9 @@ extension Notification.Name {
             == .init(animationFrameRate: customFPS, webFrameRateMode: .followAnimationFrameRate, scene: .init(postProcessing: modeBefore, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing), keepsLegacySceneDecodeLimit: keepsLegacyCache)
             && Array(sceneQuality.commands.suffix(2)) == [.setAnimationFrameRate(customFPS), .setSceneRenderQuality(.init(postProcessing: modeBefore, shadows: importedShadows, volumeLighting: importedPointVolume, reflections: importedReflections, textures: importedTextureQuality, antiAliasing: importedAntiAliasing))]
             && webQuality.commands.last == .setWebFrameRateSuggestion(customFPS.rawValue)
+        checks["NewFrameRateWinsLegacyAndAnOmittedWebModeIsPreserved"] =
+            checks["NewFrameRateWinsLegacyAndAnOmittedWebModeIsPreserved"] == true
+                && manager.deferredQualityDiscards == discardsBefore + 1
         let sceneCount = sceneQuality.commands.count, webCount = webQuality.commands.count
         precedence.animationFramesPerSecond = 9
         precedence.webFrameRateMode = "futureMode"
@@ -528,6 +534,24 @@ extension Notification.Name {
             && sceneQuality.commands.count == sceneCountBeforeLegacyVolume + 1
             && sceneQuality.commands.last == .setSceneRenderQuality(expectedLegacyVolume.scene)
             && webQuality.commands.count == webCountBeforeLegacyVolume
+        let sceneCountBeforeFixedWeb = sceneQuality.commands.count
+        let webCountBeforeFixedWeb = webQuality.commands.count
+        var fixedWeb = PersonalSettingsPreferences(from: manager.settings)
+        fixedWeb.webFrameRateMode = "fixed:17"
+        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
+        _ = try await coordinator.importPersonalSettings(from: completeProfile)
+        _ = try await coordinator.exportPersonalSettings(to: portableBackup)
+        let fixedWebExport = try LibraryPersonalSettings.decode(Data(contentsOf: portableBackup)).preferences
+        checks["FixedWebFPSRoundTripsThroughTheOriginalPortableOwner"] = fixedWebExport.webFrameRateMode == "fixed:17"
+            && PlaybackQualityPreference.current.webFrameRateSuggestion == 17
+            && PlaybackQualityPreference.current.animationFrameRate == customFPS
+            && sceneQuality.commands.count == sceneCountBeforeFixedWeb
+            && Array(webQuality.commands.dropFirst(webCountBeforeFixedWeb)) == [.setWebFrameRateSuggestion(17)]
+        fixedWeb.webFrameRateMode = "fixed:121"
+        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
+        _ = try await coordinator.importPersonalSettings(from: completeProfile)
+        checks["AnOutOfRangeImportedWebFPSKeepsTheCurrentValue"] = PlaybackQualityPreference.current.webFrameRateSuggestion == 17
+            && webQuality.commands.count == webCountBeforeFixedWeb + 1
         checks["SameNameDifferentUUIDAndMixedOfflineMembersSurvive"] = controller.snapshot.playlists.count == 2
             && controller.snapshot.members.filter { $0.playlistID == second.id }.map(\.reference) == [ref("video:offline-scene", .steamWorkshop), ref("77", .pixabay)]
         checks["ExplicitFalseOnlyClearsItsCanonicalFavorite"] = !controller.snapshot.favorites.contains { $0.reference == ref("A") }

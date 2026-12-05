@@ -119,6 +119,7 @@ nonisolated struct SteamWorkshopWebPropertyDefinition: Identifiable, Codable, Eq
     let fileType: String?
     let defaultValue: SteamWorkshopWebPropertyValue
     let options: [SteamWorkshopWebPropertyOption]
+    var stepValue: Double? = nil
     var displayTitle: String? = nil
     var displayTitleMarkup: String? = nil
 

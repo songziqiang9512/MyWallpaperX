@@ -202,6 +202,31 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
             let oddFullEdge = try readback.sample(oddFull.texture, uv: oddEdge, mip: 1, linear: true)
             let oddTailEdge = try readback.sample(oddAuto.texture, uv: oddEdge, linear: true)
             let oddHiddenEdge = try readback.sample(oddAuto.texture, uv: logicalEdge, linear: true)
+
+            let quarterSource = try open("padded-quarter", fixture(mappedWidth: 4093, mappedHeight: 15,
+                mipSizes: [(4112, 16), (2056, 8), (1028, 4), (514, 2)]))
+            let quarterSelection = SceneOrdinaryImageMipSelection.minimumExtent(SIMD2(1023, 3))
+            let quarterFull = try candidate(quarterSource, nil)
+            let quarterAuto = try candidate(quarterSource, quarterSelection)
+            let quarterPerformance = try candidate(quarterSource, performanceSelection)
+            let quarterTooWide = try candidate(quarterSource, .minimumExtent(SIMD2(1024, 3)))
+            let quarterTooTall = try candidate(quarterSource, .minimumExtent(SIMD2(1023, 4)))
+            let unevenWidth = try candidate(open("padded-uneven-quarter-width", fixture(
+                mappedWidth: 4093, mappedHeight: 15,
+                mipSizes: [(4102, 16), (2051, 8), (1025, 4), (512, 2)])), quarterSelection)
+            let unevenHeight = try candidate(open("padded-uneven-quarter-height", fixture(
+                mappedWidth: 4093, mappedHeight: 15,
+                mipSizes: [(4112, 18), (2056, 9), (1028, 4), (514, 2)])), quarterSelection)
+            guard let quarterBinding = SceneTextureSlotBinding(slotIndex: 0, candidate: quarterAuto) else {
+                throw HarnessError.load
+            }
+            let resolution = quarterBinding.physicalMappedResolution
+            let mappedUV = SIMD2<Float>(quarterBinding.uvTransform.xAxis.x / 2,
+                quarterBinding.uvTransform.yAxis.y / 2)
+            let quarterPixel = try readback.sample(quarterBinding.texture, uv: mappedUV)
+            let originalQuarterPixel = try readback.sample(quarterFull.texture, uv: mappedUV, mip: 2)
+            let performancePixel = try readback.sample(quarterPerformance.texture, uv: mappedUV)
+
             let renamed = try candidate(open("renamed", fixture()), autoSelection)
             let malformed = try open("malformed", fixture(corruptPrefix: true))
             let rejected = try loader.loadCandidate(from: malformed, purpose: .straightAlbedo,
@@ -262,6 +287,22 @@ HARNESS = HARNESS_SUPPORT_SOURCE + r'''
                     && oversizedTail.authoredBaseMip == 0 && oversizedTail.ordinaryMipReason == .noEligibleMip
                     && exactTail.texture !== exactFull.texture
                     && exactWarmTail.texture === exactTail.texture,
+                "paddedQuarter": [
+                    "base": quarterAuto.authoredBaseMip,
+                    "size": [quarterBinding.texture.width, quarterBinding.texture.height],
+                    "levels": quarterBinding.mipmapLevelCount,
+                    "resolution": [resolution.x, resolution.y, resolution.z, resolution.w],
+                    "originalMapping": quarterBinding.pixelFormat == native
+                        && quarterBinding.uvTransform == quarterFull.uvTransform
+                        && quarterAuto.originalMappedSize == quarterFull.mappedSize,
+                    "sampledAuthorLevel": quarterPixel == originalQuarterPixel && quarterPixel != performancePixel,
+                    "performanceBase": quarterPerformance.authoredBaseMip,
+                    "performanceSize": [quarterPerformance.texture.width, quarterPerformance.texture.height],
+                    "insufficientMappedExtentKeepsL1": quarterTooWide.texture === quarterPerformance.texture
+                        && quarterTooTall.texture === quarterPerformance.texture,
+                    "unevenRatioBases": [unevenWidth, unevenHeight].map(\.authoredBaseMip),
+                    "unevenRatioSizes": [unevenWidth, unevenHeight].map { [$0.texture.width, $0.texture.height] },
+                ],
             ]
         }
         return results
@@ -685,6 +726,23 @@ class SceneBCPreservedUploadTests(unittest.TestCase):
                             "paddedKeepsMapping", "paddedPhysicalSavings", "paddedKeepsMappedEdge",
                             "paddedCacheKeepsBase", "fractionalCrop"):
                     self.assertTrue(result[key], result)
+
+    def test_auto_padded_bc_selects_l2_only_when_both_mapped_axes_fit(self) -> None:
+        for fmt, result in self.result["authoredTails"].items():
+            with self.subTest(format=fmt):
+                self.assertEqual(result["paddedQuarter"], {
+                    "base": 2,
+                    "size": [1028, 4],
+                    "levels": 2,
+                    "resolution": [1028, 4, 1023.25, 3.75],
+                    "originalMapping": True,
+                    "sampledAuthorLevel": True,
+                    "performanceBase": 1,
+                    "performanceSize": [2056, 8],
+                    "insufficientMappedExtentKeepsL1": True,
+                    "unevenRatioBases": [1, 1],
+                    "unevenRatioSizes": [[2051, 8], [2056, 9]],
+                })
 
     def test_cropped_color_decodes_only_used_levels_and_preserves_data_chains(self) -> None:
         for code, alpha in (("7", 255), ("6", 68), ("4", 64)):

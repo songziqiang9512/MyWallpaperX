@@ -2,7 +2,7 @@ import Foundation
 
 extension WebDaemonHostAdapter {
     struct DeferredWebSwitchPreparation {
-        let request: WallpaperEngine.WebWallpaperLaunchRequest
+        var request: WallpaperEngine.WebWallpaperLaunchRequest
         var state: WallpaperEngine.WebWallpaperRuntimeState
         let recoveryAttempt: Int
         let ticket: PlaybackSwitchTicket
@@ -26,7 +26,7 @@ extension WebDaemonHostAdapter {
             guard let session, self.pendingRecovery?.session === session,
                   self.active == nil, self.candidate == nil, self.deferredPreparation == nil else { return }
             self.pendingRecovery = nil
-            self.launch(session.executionRequest, state: session.state,
+            self.launch(session.request, state: session.state,
                 recoveryAttempt: recovery.attempt, ticket: session.ticket)
         }
         recoveryWorkItem = work
@@ -43,7 +43,7 @@ extension WebDaemonHostAdapter {
             guard let self, let session, self.displayRebuildSource === session else { return }
             self.displayRebuildSource = nil
             guard self.candidate == nil, self.deferredPreparation == nil else { return }
-            self.launch(session.executionRequest, state: session.state,
+            self.launch(session.request, state: session.state,
                 recoveryAttempt: session.recoveryAttempt, ticket: session.ticket)
         }
     }
@@ -113,10 +113,14 @@ extension WebDaemonHostAdapter {
         active = session; candidate = nil
         session.committedAt = ProcessInfo.processInfo.systemUptime
         session.timeout?.cancel(); session.timeout = nil
+        let displayScope = session.displayScopeAfterHandoff
+        session.displayScopeAfterHandoff = nil
+        if let displayScope { session.request.multiDisplayEnabled = displayScope }
         send(.finalize(identity), to: session)
-        eventHandler?(.ready(requestID: session.request.id))
+        if let displayScope, !session.isRetiring { send(.displays(displayScope), to: session) }
+        if active === session, !session.isRetiring { eventHandler?(.ready(requestID: session.request.id)) }
         if switchPrepared == nil, let previous { retireEndpoint(previous, completion: {}) }
-        if active === session { scheduleIdlePreparation() }
+        if active === session, !session.isRetiring { scheduleIdlePreparation() }
         publishAudioDemand(force: true)
         runDeferredPreparationIfPossible()
     }

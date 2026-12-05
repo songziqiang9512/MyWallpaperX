@@ -283,6 +283,20 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     ? Object.getOwnPropertyDescriptor(window.HTMLMediaElement.prototype, 'volume') : null;
   // Native conversion keeps WebIDL errors without first unmuting the actual source.
   const mediaVolumeInput = mediaVolumeDescriptor ? document.createElement('audio') : null;
+  const applyWallpaperMediaRate = (node, rate) => {
+    node.playbackRate = rate;
+    const record = node.__mwxMediaVolume;
+    if (record) record.hostRate = rate;
+  };
+  const refreshWallpaperMediaRate = (node, record, loadingResource = false) => {
+    const rate = node.ownerDocument.defaultView?.__myWallpaperLastHostPlaybackRate;
+    const actual = node.playbackRate;
+    if (rate == null || rate === actual) return;
+    const followsHostRate = record.hostRate !== undefined
+      ? actual === record.hostRate
+      : rate !== 1 && (loadingResource || actual === 1) && actual === node.defaultPlaybackRate;
+    if (followsHostRate) applyWallpaperMediaRate(node, rate);
+  };
   const wallpaperMediaVolumeRecord = (node) => {
     if (!mediaVolumeDescriptor) return null;
     if (node.__mwxMediaVolume) return node.__mwxMediaVolume;
@@ -298,9 +312,10 @@ let webCompatibilityScriptBootstrapFoundation = #"""
         mediaVolumeDescriptor.set.call(media, effective);
         record.lastAppliedNative = effective;
       },
-      activate() {
+      activate({ currentTarget: media }) {
         activeWallpaperMedia.add(reference);
         record.apply(wallpaperHostVolume());
+        refreshWallpaperMediaRate(media, record);
       }
     };
     node.__mwxMediaVolume = record;
@@ -314,6 +329,11 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     });
     node.addEventListener('play', record.activate);
     node.addEventListener('playing', record.activate);
+    node.addEventListener('loadstart', ({ currentTarget: media }) => {
+      // Loading a resource restores the element's native default rate.
+      record.hostRate = undefined;
+      refreshWallpaperMediaRate(media, record, true);
+    });
     const deactivate = () => activeWallpaperMedia.delete(reference);
     node.addEventListener('pause', deactivate);
     node.addEventListener('ended', deactivate);

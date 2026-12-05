@@ -298,7 +298,11 @@ struct HotkeySettingsSnapshot: Equatable { init(settings: WallpaperSettings) {} 
     func setPlaybackRate(_ value: Float) { targetPlaybackRate = value }
     func setFillMode(_ value: String) { fillModeCommands.append(value) }
     func setLoopCurrentItem(_ value: Bool) {}
-    func updateWebDisplayConfiguration(multiDisplayEnabled: Bool) {}
+    var webDisplayUpdates: [Bool] = []
+    var preparedVideoDisplayUpdates: [Bool] = []
+    func updatePreparedVideoDisplayScope(_ enabled: Bool) { preparedVideoDisplayUpdates.append(enabled) }
+    func applyActiveVideoDisplayScope(_ enabled: Bool, executionID: UUID) {}
+    func updateWebDisplayConfiguration(multiDisplayEnabled: Bool) { webDisplayUpdates.append(multiDisplayEnabled) }
     // Native process/IPC is a recording leaf; the play payload below is real.
     func prepareVideoSwitch(_ wallpaper: VideoWallpaper, ticket: PlaybackSwitchTicket,
         multiDisplayEnabled: Bool, videoFillMode: String, shouldLoopCurrentItem: Bool) {
@@ -309,6 +313,7 @@ struct HotkeySettingsSnapshot: Equatable { init(settings: WallpaperSettings) {} 
     }
     func playCommand(_ wallpaper: VideoWallpaper, request: Int) -> DaemonCommand {
         let path = wallpaper.path, videoFillMode = "aspectFill", shouldLoopCurrentItem = true
+        let framePath: String? = nil
         struct Execution { let path: String }
         let execution = Execution(path: path)
         // PLAY_COMMAND
@@ -325,6 +330,7 @@ extension Notification.Name {
     var lastAppliedHotkeySettings: HotkeySettingsSnapshot?
     var runtimeSwitchingConfigured = false
     var activeWallpaperRuntime = Runtime.other
+    var requestedRuntime: WallpaperRuntimeKind? { playbackSwitch.requestedRuntime }
     var currentWallpaper: VideoWallpaper?, pendingWallpaper: VideoWallpaper?
     var playbackSourceContext = 0, currentSelectionContext = 0
     var libraryPlaybackSequence = WallpaperPlaybackSequence()
@@ -350,7 +356,6 @@ extension Notification.Name {
     func runSwitchEffects(_ effects: [PlaybackSwitchTransaction.Effect]) {}
     func scheduleSwitchDeadline(_ ticket: PlaybackSwitchTicket) {}
     func stopCurrentPlayback() {}
-    func admitsDeferredVideoEnd() -> Bool { true }
     func normalizedPath(_ value: String) -> String { value }
     func pathExists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
     func handleMissingWallpaperDuringSwitch(_ wallpaper: VideoWallpaper, userInitiated: Bool) { preconditionFailure() }
@@ -492,6 +497,25 @@ extension Notification.Name {
         PlaybackCommandMultiplexer.shared.isPlaybackPaused = true
         engine.refreshSystemAudioSpectrumCapture()
         precondition(engine.systemAudioSpectrumService.captureRequests.last == [false, false, false])
+        manager.activeWallpaperRuntime = .video
+        manager.currentWallpaper = movie
+        var oldVideoReloads = 0
+        manager.libraryPlaybackSnapshotProvider = { reference, source, _ in
+            oldVideoReloads += 1
+            return try! WallpaperPlaybackSequence.Snapshot(source: source, revision: 1,
+                entries: [.init(reference: reference!, runtime: .video, isPlayable: true)])
+        }
+        manager.libraryPlaybackDispatcher = { [weak manager] pending in
+            guard let manager else { return false }
+            manager.setAsWallpaper(movie, libraryPending: pending)
+            return true
+        }
+        let (pendingWeb, _) = manager.playbackSwitch.begin(.web)
+        manager.settings.multiDisplayEnabled = true
+        manager.applyEngineSettings(reloadWallpaper: true)
+        precondition(manager.playbackSwitch.pending?.selection.ticket == pendingWeb && engine.webDisplayUpdates == [true]
+            && engine.preparedVideoDisplayUpdates == [true] && oldVideoReloads == 0,
+            "display settings displaced the pending Web choice or did not reach its adapter")
         print("manager-spectrum-projection-pass")
     }
 }
@@ -499,9 +523,9 @@ extension Notification.Name {
         methods = '\n'.join(method(settings, signature) for signature in [
             '    func applyPlaybackRateToEngine(', '    func applySystemAudioSpectrumToEngine(',
             '    func seedEngineProjectionFromPersistedSettings(', '    func projectEngineSettingsIfChanged(',
-            '    func projectLoopPolicyToEngine(', '    func applyEngineSettings(', '    private func reloadLibrarySession(',
+            '    func projectLoopPolicyToEngine(', '    func applyEngineSettings(', '    func settleVideoDisplayScope(', '    private func reloadLibrarySession(',
         ]) + '\n' + '\n'.join(method(switching, signature) for signature in [
-            '    func configureRuntimeSwitching(', '    enum RuntimeSwitchSelection',
+            '    func configureRuntimeSwitching(', '    func hasSettledVideoSelection(', '    enum RuntimeSwitchSelection',
             '    func requestLibraryPlayback(reference: WallpaperReference, from snapshot:',
             '    func requestLibraryPlayback(reference: WallpaperReference, source:',
             '    func dispatchLibraryPlayback(', '    func acceptsLibraryPlayback(',

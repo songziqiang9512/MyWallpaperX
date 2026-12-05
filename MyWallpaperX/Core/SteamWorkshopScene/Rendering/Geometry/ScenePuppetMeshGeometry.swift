@@ -57,6 +57,16 @@ final class ScenePuppetMeshGeometry {
             submissions = animated ? SceneSourceUpdateStateFIFO(initial: ImageSubmission()) : nil
             preparedVertexBufferIndex = animated ? nil : 0
         }
+
+        func drawMesh(_ encoder: MTLRenderCommandEncoder, bufferIndex: Int) {
+            encoder.setVertexBuffer(vertexBuffers[bufferIndex], offset: 0, index: 0)
+            encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.indices.count,
+                indexType: .uint16, indexBuffer: indexBuffer, indexBufferOffset: 0)
+#if DEBUG
+            SceneGPUStageTimestampHook.drew(encoder)
+            ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: true)
+#endif
+        }
     }
 
     private final class DirectModelGeometry {
@@ -132,7 +142,7 @@ final class ScenePuppetMeshGeometry {
                     minimum = simd_min(minimum, position)
                     maximum = simd_max(maximum, position)
                 }
-                return SceneQuadVertex(position: position, texcoord: SIMD2(vertex.u, vertex.v))
+                return SceneQuadVertex(position: position, texcoord: SIMD2(vertex.u, vertex.v), modelZ: vertex.z)
             }
             if tracksBackgroundBounds {
                 backgroundBounds = SIMD4(minimum.x, minimum.y, maximum.x, maximum.y)
@@ -245,6 +255,11 @@ final class ScenePuppetMeshGeometry {
                 image.submissions == nil || image.publicationCommandBuffer === commandBuffer
             },
             backgroundBounds: tracksBackgroundBounds ? { image.backgroundBounds } : nil,
+            encodeAtlasMesh: image.clipping == nil ? { encoder in
+                guard let index = image.preparedVertexBufferIndex else { return false }
+                image.drawMesh(encoder, bufferIndex: index)
+                return true
+            } : nil,
             encode: { [self, image] encoder, sourceTexture, dependencyTexture, mvp, uniforms, bindColorBlend in
                 guard let index = image.preparedVertexBufferIndex else { return false }
 #if DEBUG
@@ -264,17 +279,12 @@ final class ScenePuppetMeshGeometry {
                     encoder.setFragmentTexture(sourceTexture, index: 0)
                     encoder.setFragmentTexture(dependencyTexture ?? sourceTexture, index: 1)
                 }
-                encoder.setVertexBuffer(image.vertexBuffers[index], offset: 0, index: 0)
                 if let clipping = image.clipping {
+                    encoder.setVertexBuffer(image.vertexBuffers[index], offset: 0, index: 0)
                     clipping.draw(encoder: encoder, sourceTexture: sourceTexture, indexBuffer: image.indexBuffer)
                 } else {
                     SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: sourceTexture)
-                    encoder.drawIndexedPrimitives(type: .triangle, indexCount: image.mesh.indices.count,
-                        indexType: .uint16, indexBuffer: image.indexBuffer, indexBufferOffset: 0)
-#if DEBUG
-                    SceneGPUStageTimestampHook.drew(encoder)
-                    ScenePerformanceCounterHub.shared.recordDraw(usesGeometry: true)
-#endif
+                    image.drawMesh(encoder, bufferIndex: index)
                 }
                 return true
             },

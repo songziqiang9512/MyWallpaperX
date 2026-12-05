@@ -80,10 +80,7 @@ extension SceneMetalView {
         if sizeChanged { invalidateFramingOutput() }
     }
 
-    var keepsSceneColorHistory: Bool {
-        let descriptor = renderer.renderDescriptor
-        return descriptor.persistsSceneColor && !descriptor.camera.clearEnabled
-    }
+    var keepsSceneColorHistory: Bool { renderer.renderDescriptor.keepsSceneColorHistory }
 
     func invalidateFramingOutput() {
         if keepsSceneColorHistory || renderer.hasPreparedReflectionConsumers {

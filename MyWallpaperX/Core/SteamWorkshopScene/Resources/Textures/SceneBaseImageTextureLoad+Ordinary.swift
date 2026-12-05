@@ -2,6 +2,16 @@ import Foundation
 import Metal
 
 extension SceneBaseImageTextureLoad {
+    static func colorMipPreparation(for selection: SceneOrdinaryImageMipSelection, nativeBC: Bool)
+        -> SceneTexContainerReader.ColorMipPreparation {
+        let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = switch selection {
+        case let .maximumLongEdge(limit): .maximumLongEdge(limit)
+        case let .minimumExtent(extent): .projection(minimumExtent: extent)
+        case .modelAlbedo: nil
+        }
+        return .init(nativeBC: nativeBC, rawRGBA: rawRGBA)
+    }
+
     static func loadOrdinaryCandidate(
         from url: SceneResourceView.FileInput,
         loader: SceneTextureLoader,

@@ -202,7 +202,8 @@ nonisolated final class SceneTextureLoader {
             var total = frameBytes
             for image in container.images {
                 for mip in image.mips {
-                    let (next, overflow) = total.addingReportingOverflow(mip.data.count)
+                    // An MP4 slice through EOF also retains its small TEX prefix.
+                    let (next, overflow) = total.addingReportingOverflow(mip.data.endIndex)
                     guard !overflow else { return nil }
                     total = next
                 }
@@ -436,20 +437,14 @@ nonisolated final class SceneTextureLoader {
         decodeCacheLease.releaseAll()
     }
 
-    /// Removes GPU-cached textures whose identity matches, so a texture
-    /// whose deferred publication could not be proven is never served again
-    /// by a later load: affected sources re-decode and re-upload on their
-    /// next load — the pre-batch single-texture fail-soft recovery. The
-    /// prepare pass invokes this with the identities a batch flush reported
-    /// as failed.
+    /// Retires published or failed uploads by texture identity, including shared representations.
     @discardableResult
-    func evictTextures(containedIn failedTextures: [MTLTexture]) -> Int {
-        guard !failedTextures.isEmpty else { return 0 }
-        let evictedKeys = textures.keys.filter { key in
-            guard let texture = textures[key]?.texture else { return false }
-            return failedTextures.contains { $0 === texture }
+    func evictTextures(containedIn retiredTextures: [MTLTexture]) -> Int {
+        guard !retiredTextures.isEmpty else { return 0 }
+        let identities = Set(retiredTextures.map(ObjectIdentifier.init))
+        let evictedKeys = textures.compactMap { key, cached in
+            identities.contains(ObjectIdentifier(cached.texture)) ? key : nil
         }
-        guard !evictedKeys.isEmpty else { return 0 }
         for key in evictedKeys {
             textures.removeValue(forKey: key)
         }
@@ -699,7 +694,9 @@ nonisolated final class SceneTextureLoader {
         } else {
             guard let snapshot = try sourceSnapshot(input, source: source, checkCancellation: checkCancellation)
             else { return nil }
-            resource = prepareTexResource(snapshot.data, colorMipPreparation: colorMipPreparation)
+            let ownsSnapshot = if case .resource = input { true } else { false }
+            resource = prepareTexResource(snapshot.data, colorMipPreparation: colorMipPreparation,
+                retainsOwnedMP4Snapshot: ownsSnapshot)
         }
         try checkCancellation?()
         if resource.indexedColor != nil || resource.decodedByteCost.map(decodeCacheLease.reserve) == true {
@@ -708,9 +705,11 @@ nonisolated final class SceneTextureLoader {
         return resource
     }
 
-    private func prepareTexResource(_ data: Data, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation) -> TexResource {
+    private func prepareTexResource(_ data: Data, colorMipPreparation: SceneTexContainerReader.ColorMipPreparation,
+                                    retainsOwnedMP4Snapshot: Bool) -> TexResource {
         do {
-            switch try SceneTexContainerReader().readPrepared(data: data, colorMipPreparation: colorMipPreparation) {
+            switch try SceneTexContainerReader().readPrepared(data: data, colorMipPreparation: colorMipPreparation,
+                retainsOwnedMP4Snapshot: retainsOwnedMP4Snapshot) {
             case let .full(container):
                 return .init(container: container, parseError: nil)
             case let .indexedColor(index):

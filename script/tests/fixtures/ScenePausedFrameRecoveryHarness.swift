@@ -84,9 +84,6 @@ final class MTLCommandBuffer {
 }
 
 struct SceneMetalRenderer {}
-enum SceneDesktopWallpaperHost { static let usesDebugEvidenceWindow = false }
-enum SceneFramePerformanceTelemetry { static let debugEvidence: Int? = nil }
-enum SceneGraphExecutionResetReason { case testTeardown }
 final class WorkItem { func cancel() {} }
 struct Screen {
     var maximumPotentialExtendedDynamicRangeColorComponentValue: CGFloat = 1
@@ -156,6 +153,17 @@ final class SceneMetalView {
     }
     let submissions = AdmissionTransport()
     var renderer: SceneMetalView { self }
+    let commandQueue = QualityQueueTransport()
+
+    final class QualityQueueTransport {
+        var barriers: [MTLCommandBuffer] = []
+        func makeCommandBuffer() -> MTLCommandBuffer? {
+            let buffer = MTLCommandBuffer()
+            barriers.append(buffer)
+            return buffer
+        }
+    }
+    var bloomPostProcess: BloomAttachmentTransport?
     var imageCompositor: SceneMetalView { self }
     var resolvedMaterialRuntime: SceneMetalView? { self }
     var shouldDeferResolvedMaterialFrame: Bool { submissions.blocked }
@@ -173,8 +181,11 @@ final class SceneMetalView {
     var submittedTextSnapshot: SceneDynamicTextTextureStore.Snapshot?
     var onRender: (() -> Void)?
     struct SimulationFrame {
+        var propertyRevision: UInt64?
         struct Timing { var frameIndex: UInt64 = 7 }
         var timing = Timing()
+        struct Context { let dynamicValues = 0 }
+        let context = Context()
         var mediaInputGeneration: UInt64 = 0
         var mediaThumbnail = SceneMediaThumbnailTextureStore.Snapshot()
     }
@@ -195,36 +206,17 @@ final class SceneMetalView {
     var drawnTextGenerations: [Int] = []
     var drawnFrameIndices: [UInt64] = []
     var drawnMediaGenerations: [UInt64] = []
+    var qualityInputs: [RenderQualityInput] = []
+    let reflection = ReflectionHistoryTransport()
+    var retiredShadowFaceLimits: [Int] = []
+    func retireOversizedModelShadows(faceLimit: Int) { retiredShadowFaceLimits.append(faceLimit) }
+    var retiredVolumeDepth = false
+    var volumeDepthPinned = false
+    func retirePointVolumeDepth() -> Bool { retiredVolumeDepth = true; return volumeDepthPinned }
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
     var candidates: [SceneMetalRenderer.PreparedFrame] = []
-    func renderFrame(simulationFrame: SimulationFrame?, dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot?,
-                     collectsInitialVideoReadiness: Bool,
-                     textureUseRevision: UInt64?,
-                     performanceTelemetry: Int?) -> SceneMetalRenderer.FrameOutcome {
-        draws += 1
-        requestedTextureUseRevisions.append(textureUseRevision)
-        drawnFrameIndices.append(simulationFrame!.timing.frameIndex)
-        drawnMediaGenerations.append(simulationFrame!.mediaThumbnail.generation)
-        preparedTextSnapshot = dynamicTextSnapshot
-        drawnTextGenerations.append(dynamicTextSnapshot?.generation ?? -1)
-        onRender?()
-        if plan == .synchronousDrop { return .dropped(reasonCode: "controlled-sync-failure") }
-        if plan == .deferred || submissions.blocked { return .deferred(reasonCode: "controlled-in-flight") }
-        let buffer = MTLCommandBuffer()
-        let candidate = SceneMetalRenderer.PreparedFrame(commandBuffer: buffer,
-            initialVideoPresentation: collectsInitialVideoReadiness ? (videoPresentation ?? .init()) : nil,
-            renderUse: .init(rasterSampleCount: renderQuality.samples,
-                didFailMultisamplePreparation: false, shadow: renderQuality.shadow,
-                volume: renderVolumeUse, textures: renderTextureUse),
-            submit: { [self] present in commits += 1; presentationFlags.append(present); buffer.commit() },
-            cancel: { [self] in cancels += 1 })
-        buffers.append(buffer)
-        candidates.append(candidate)
-        if plan == .cancelled { candidate.cancel() }
-        return .prepared(candidate)
-    }
     func commitPreparedMaterialAssetFrame() { publicationCommits += 1 }
     func commitPreparedFrameTexturePublication() {}
     func discardPreparedMaterialAssetFrame() { publicationDiscards += 1 }
@@ -244,9 +236,13 @@ final class SceneDesktopWallpaperSession {
         let metalView = SceneMetalView()
         // The frozen scheduler only observes owner retirement, not pose work.
         var puppetPlaybackStates: [Int: Int] = [17: 1]
+        struct ParticlePlayback { let hasPreparedOrdinaryColor = false; let hasPreparedReducedColor = false }
+        var particlePlayback: ParticlePlayback?
         var simulationFrame: SceneMetalView.SimulationFrame? = .init()
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var waitsForQualityQueue = false
+        var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
         var qualityStatus = SurfaceQualityStatus()
@@ -255,7 +251,16 @@ final class SceneDesktopWallpaperSession {
     var sceneClock = SceneClock(hostTime: 0)
     var activeSimulationProbe: (() -> SceneFrameDriverAttempt)?
     var observingTiming: ((SceneFrameTiming, TimeInterval) -> Void)?
-    var launchContext: Int? = 1
+    struct LaunchContext {
+        let rasterSamples = (requested: 4, device: 4)
+        struct Camera { let bloom = SceneBloomConfiguration.disabled }
+        struct Descriptor { let camera = Camera() }
+        struct RuntimeInput { let renderDescriptor = Descriptor() }
+        struct LiveState { let userValues: [Int: Int] = [:] }
+        let runtimeInput = RuntimeInput()
+        let liveState = LiveState()
+    }
+    var launchContext: LaunchContext? = .init()
     var dynamicTextTextures: SceneDynamicTextTextureStore? = .init()
     var mediaThumbnailTextures: SceneMediaThumbnailTextureStore? = .init()
     var pendingProviderUpdate: (dynamicValues: Int, dynamicLayers: [Int],
@@ -275,11 +280,16 @@ final class SceneDesktopWallpaperSession {
     var initialPresentationCohort = SceneInitialPresentationCohort()
     var frameTimer: Timer?
     var frameDriverDeadline: CFTimeInterval?
+    var waitingForScriptMip = false
+    var hasHeldScriptMipFrame = false
     var pendingParticleFrameInterval: TimeInterval = 0
     var pausedFrameRetryDeadline: CFTimeInterval?
     var onFirstFrameCompletion: ((CGDirectDisplayID, Bool) -> Void)?
-    var shadowsDisabled = false
-    var allowsProjectedSpotVolume = true
+    var sceneShadowQuality: SceneShadowQuality = .adaptive
+    var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
+    var requestedRasterSamples = 1
+    var canSwitchPreparedMSAA = false
+    var sceneVolumeLighting: SceneVolumeLightingQuality = .enabled
     var onDisplayQualityChanged: (() -> Void)?
     var videoTextureSourceRegistry: VideoProviders?
     var soundPlaybackRegistry: SoundProviders?
@@ -290,6 +300,11 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit: Double = 60
     var scenePostProcessing: ScenePostProcessingMode = .ultra
+    var inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none
+    var inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none
+    var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    var preparedVolumeLighting: SceneVolumeLightingQuality = .enabled
+    var sceneReflectionEnabled = false
     var screenReconciliationWorkItem: WorkItem?
     var screenTopology: [Int] = []
     var drainStarted = false
@@ -324,8 +339,9 @@ final class SceneDesktopWallpaperSession {
     static func fixture() -> (SceneDesktopWallpaperSession,
                               SceneDesktopWallpaperSession.Surface, SceneClock.State) {
         let owner = SceneDesktopWallpaperSession()
-        let surface = owner.attach()
         owner.setPlaybackPaused(true)
+        let surface = owner.attach()
+        precondition(surface.metalView.draws == 0 && owner.frameTimer == nil)
         return (owner, surface, owner.sceneClock.snapshot())
     }
     static func frozen(_ owner: SceneDesktopWallpaperSession, _ before: SceneClock.State) {
@@ -563,7 +579,7 @@ final class SceneDesktopWallpaperSession {
         TransportTime.now += 0.1
         owner.setPlaybackPaused(true)
         let before = owner.sceneClock.snapshot()
-        owner.launchContext = 1
+        owner.launchContext = .init()
         surface.metalView.onRenderInvalidated?()
         DispatchQueue.main.drain()
         precondition(surface.pendingPausedFrame !== old)
@@ -957,6 +973,14 @@ final class SceneDesktopWallpaperSession {
         case "heldTextTwoSurfaces": heldPublications(2)
         case "realInvalidation": realInvalidation()
         case "displayOutput": displayOutputChanges()
+        case "standardBloomOutput":
+            standardBloomOutputChanges()
+            absentBloomChangesKeepFrozenOutput()
+            standardBloomChangesBeforeNextPlayingTick()
+        case "standardVolumeOutput": volumeQualityChanges()
+        case "combinedQualityOutput":
+            combinedQualityOutputChanges()
+            displayHDRAndVolumeChangeTogether()
         case "candidateGPUFailure": candidateGPUFailure(false)
         case "staleGPUFailureAfterDelivery": candidateGPUFailure(true)
         case "activePausedText": activePausedText()

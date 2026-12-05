@@ -325,17 +325,6 @@ struct SceneBaseMaterialLitCapturePayload {
 '''
 
 
-def typecheck_dependency_support():
-    parent=os.environ.get('MWX_NAMED_MODEL_SHADOW_EVIDENCE')
-    work=Path(tempfile.mkdtemp(prefix='named-dependency-typecheck-',dir=parent))
-    source=work/'Harness.swift';source.write_text(dependency_support()+'\n@main enum Probe {static func main(){}}\n')
-    result=subprocess.run(['xcrun','swiftc','-typecheck','-module-cache-path',str(work/'cache'),
-                           *map(str,DEPENDENCY_SOURCES),str(source)],capture_output=True,text=True)
-    (work/'compile.log').write_text(result.stdout+result.stderr)
-    print(work,flush=True)
-    print(result.stderr)
-    return result.returncode
-
 from script.tests.scene import test_scene_directional_shadow_frame_owner as frame_fixture
 from script.tests.scene import test_scene_offscreen_texture_pool as pool_fixture
 from script.tests.scene.test_scene_resolved_material_runtime_bridge import RESOURCE_PHASE_UNAVAILABLE_HANDLE_SUPPORT
@@ -369,7 +358,7 @@ def ordered_support():
     group=('struct SceneCompositionGroupFrameRuntime'+group).replace('struct SceneBaseImageTextureSnapshot {}','struct SceneBaseImageTextureSnapshot {let sources:[Int:FixtureSource]}')
     group=group.replace('struct FixtureImageSelection {let source:MTLTexture?}',
                         'struct FixtureImageSelection {let source:FixtureSource?}')
-    stage=pool_fixture.HARNESS.split('struct SceneEffectStageExecutionPlan',1)[1].split('nonisolated enum SceneFrameTextureIdentity',1)[0]
+    stage=pool_fixture.SUPPORT.split('struct SceneEffectStageExecutionPlan',1)[1].split('nonisolated enum SceneFrameTextureIdentity',1)[0]
     return dep+prepared+group+'struct SceneEffectStageExecutionPlan'+stage+ORDERED_RENDERER
 
 
@@ -377,29 +366,6 @@ _ORDERED_HARNESS=(Path(__file__).resolve().parents[1] / 'fixtures'/'SceneNamedMo
 _ORDERED_MAIN_OFFSET=_ORDERED_HARNESS.index('\n@main enum OrderedProbe {')
 ORDERED_RENDERER=_ORDERED_HARNESS[:_ORDERED_MAIN_OFFSET]
 ORDERED_MAIN=_ORDERED_HARNESS[_ORDERED_MAIN_OFFSET:]
-
-
-def typecheck_ordered_support():
-    parent=os.environ.get('MWX_NAMED_MODEL_SHADOW_EVIDENCE')
-    work=Path(tempfile.mkdtemp(prefix='named-ordered-typecheck-',dir=parent))
-    source=work/'Harness.swift';source.write_text(ordered_support()+'\n@main enum Probe {static func main(){}}\n')
-    result=subprocess.run(['xcrun','swiftc','-typecheck','-module-cache-path',str(work/'cache'),
-                           *map(str,ORDERED_SOURCES),str(source)],capture_output=True,text=True)
-    (work/'compile.log').write_text(result.stdout+result.stderr)
-    print(work,flush=True);print(result.stderr)
-    return result.returncode
-
-
-
-def typecheck_ordered_probe():
-    parent=os.environ.get('MWX_NAMED_MODEL_SHADOW_EVIDENCE')
-    work=Path(tempfile.mkdtemp(prefix='named-ordered-probe-typecheck-',dir=parent))
-    source=work/'Harness.swift';source.write_text(ordered_support()+ORDERED_MAIN)
-    result=subprocess.run(['xcrun','swiftc','-DDEBUG','-typecheck','-module-cache-path',str(work/'cache'),
-                           *map(str,ORDERED_SOURCES),str(source)],capture_output=True,text=True)
-    (work/'compile.log').write_text(result.stdout+result.stderr)
-    print(work,flush=True);print(result.stderr)
-    return result.returncode
 
 
 class SceneNamedModelShadowOrderedOwnerTests(unittest.TestCase):
@@ -483,17 +449,6 @@ def admission_support():
 ADMISSION_EXTRA=(Path(__file__).resolve().parents[1] / 'fixtures'/'SceneNamedModelShadowAdmissionSupport.swift').read_text(encoding='utf-8')
 
 
-def typecheck_admission_support():
-    parent=os.environ.get('MWX_NAMED_MODEL_SHADOW_EVIDENCE')
-    work=Path(tempfile.mkdtemp(prefix='named-admission-typecheck-',dir=parent))
-    source=work/'Harness.swift';source.write_text(admission_support()+'\n@main enum Probe {static func main(){}}\n')
-    result=subprocess.run(['xcrun','swiftc','-DDEBUG','-typecheck','-module-cache-path',str(work/'cache'),
-                           *map(str,ADMISSION_SOURCES),str(source)],capture_output=True,text=True)
-    (work/'compile.log').write_text(result.stdout+result.stderr)
-    print(work,flush=True);print(result.stderr)
-    return result.returncode
-
-
 def admission_main():
     """Same authored resource sequence as G1, with an earlier plain receiver."""
     s=ORDERED_MAIN.replace('["cold-full","cold-prefix-quota","resize-prefix-quota","partial-mesh"]',
@@ -507,13 +462,13 @@ def admission_main():
   let pool=SceneOffscreenTexturePool''')
     s=s.replace('let sources=SceneBaseImageTextureSnapshot(sources:partial ? [:]:[11:source(green)])',
         'let blue=texture(d,size,[0,0,64,255])\n   let sources=SceneBaseImageTextureSnapshot(sources:[8:source(blue),11:source(green)])')
-    s=s.replace('let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb);var leases:', '''var plainRequest=SceneImageLayerDrawRequest(layer:plain,dynamicValues:frame.dynamicValues)
+    s=s.replace('let state=SceneMetalRenderer.StaticModelFrame(', '''var plainRequest=SceneImageLayerDrawRequest(layer:plain,dynamicValues:frame.dynamicValues)
    var environmentCalls=0
    renderer.preparePlainSourceLighting(request:&plainRequest,snapshot:lighting,model:matrix_identity_float4x4,
     worldFrame:matrix_identity_float4x4,cameraFrame:camera,usesPerspective:false,
     environmentSource:{_ in environmentCalls += 1;return nil})
    let payloadMiss=plainRequest.sourceLighting == nil
-   let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb);var leases:''')
+   let state=SceneMetalRenderer.StaticModelFrame(''',1)
     s=s.replace('// Replay only the original consumer calls.', '''var screen=matrix_identity_float4x4;screen.columns.0.x=2;screen.columns.1.y=2
    let plainDrawn=SceneLayerColorBlendRenderer.draw(texture:blue,mvp:screen,uniforms:.neutral(),dependencyTexture:nil,layer:plain,pipeline:image,colorBlendPipeline:nil,mainPass:pass)
    // Replay only the original consumer calls.''')
@@ -743,7 +698,8 @@ def mixed_main():
     s=s.replace('let utility=mode=="utility-trigger"', 'let utility=mode=="utility-trigger" || mode=="utility-prefix-failure"')
     s=s.replace('depthTestEnabled:false,depthWriteEnabled:false','depthTestEnabled:true,depthWriteEnabled:true')
     s=s.replace('SceneParticleMetalPipeline(device:d)!','SceneParticleMetalPipeline(device:d,requiredVariants:[.init(isRefraction:true,blendMode:.translucent,usesDepthAttachment:true)])!')
-    s=s.replace('if mode=="optional-quota" {','if mode=="optional-quota" || mode.hasSuffix("failure") {')
+    s=s.replace('if mode=="optional-quota" {',
+        'if mode=="optional-quota" || (mode.hasSuffix("failure") && mode != "terminal-bloom-failure") {')
     s=s.replace('let mandatory=d.heapTextureSizeAndAlign(descriptor:td).size+2*d.heapTextureSizeAndAlign(descriptor:sd).size',
         '''let depthCost=d.heapTextureSizeAndAlign(descriptor:td).size,snapshotCost=d.heapTextureSizeAndAlign(descriptor:sd).size
    let mandatory:Int
@@ -753,15 +709,26 @@ def mixed_main():
    default: mandatory=2*depthCost+2*snapshotCost
    }''')
     s=s.replace('var terminalCalled=false','''let bloom=SceneBloomPostProcess(device:d,pixelFormat:.bgra8Unorm)!
-  let bloomConfig=SceneBloomConfiguration(enabled:true,strength:0.5,threshold:2,tint:SIMD3(repeating:1))
-  var terminalCalled=false,terminalReady=true''')
+  let bloomConfig=SceneBloomConfiguration(enabled:true,strength:0.5,threshold:0.999,tint:SIMD3(repeating:1))
+  var terminalCalled=false,terminalReady=true,terminalRejected=false''')
     s=s.replace('terminalCapacity:{terminalCalled=true;return true}',
-        'terminalCapacity:{terminalCalled=true;if mode=="terminal-bloom-failure" {terminalReady=bloom.prepareCapacity(configuration:bloomConfig,source:target)};return terminalReady}')
+        '''terminalCapacity:{
+      terminalCalled=true
+      guard mode=="terminal-bloom-failure" else {return true}
+      let budget=SceneResourceBudget.shared
+      let remaining=budget.maximumBytes-budget.snapshot.residentBytes
+      precondition(budget.reserve(remaining,kind:.gpu))
+      defer {budget.release(remaining,kind:.gpu)}
+      let previousRejections=budget.snapshot.rejectionCount
+      terminalReady=bloom.prepareCapacity(configuration:bloomConfig,source:target)
+      terminalRejected=budget.snapshot.rejectionCount>previousRejections
+      return terminalReady
+    }''')
     s=s.replace('let published = !state.shadows.isEmpty','let published = !state.shadows.isEmpty\n  let prefixLeases=leases.count\n  if held>0 && mode != "optional-quota" {SceneResourceBudget.shared.release(held,kind:.gpu);held=0}')
     s=s.replace('commandBuffer:cb,performanceObservations:&observed)', 'commandBuffer:cb,preparedDepth:state.particleDepth[42]?.acquisition,performanceObservations:&observed)')
     s=s.replace('precondition(pass.finishEnsuringClear());leases.forEach',
         'precondition(pass.finishEnsuringClear());var bloomEncoded=false;if mode=="terminal-bloom-failure" {bloomEncoded=bloom.encode(configuration:bloomConfig,source:target,commandBuffer:cb)};leases.forEach')
-    s=s.replace('"mode":mode,"capacity":capacity,','"mode":mode,"capacity":capacity,"terminalReady":terminalReady,"bloomEncoded":bloomEncoded,"prefixLeases":prefixLeases,')
+    s=s.replace('"mode":mode,"capacity":capacity,','"mode":mode,"capacity":capacity,"terminalReady":terminalReady,"terminalRejected":terminalRejected,"bloomEncoded":bloomEncoded,"prefixLeases":prefixLeases,')
     return s
 
 
@@ -810,6 +777,7 @@ class SceneNamedModelShadowMixedOwnerTests(unittest.TestCase):
     def test_terminal_bloom_failure_preserves_mandatory_consumers_and_later_original_encode(self):
         row=self.rows['terminal-bloom-failure']
         self.assertTrue(row['capacity']);self.assertFalse(row['terminalReady']);self.assertFalse(row['shadow'])
+        self.assertTrue(row['terminalRejected'],row)
         self.assertTrue(row['bloomEncoded'] and row['noEarlyCopy'] and row['modelDraw'])
         self.assertEqual(row['prefixLeases'],2);self.assertEqual(row['refractionDraws'],1)
         self.assertEqual(row['copies'],2);self.assertEqual(row['pixels'],self.rows['normal']['pixels'])
@@ -850,7 +818,9 @@ NAMED_RECEIVER_FUNCTIONS=r'''
   let cb=q.makeCommandBuffer()!,event=d.makeSharedEvent()!
   if mode=="flight" {cb.encodeWaitForEvent(event,value:1)}
   let pass=SceneMainPassEncoder(commandBuffer:cb,target:output,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
-  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb);var leases:[SceneParticleDepthTargetLease]=[]
+  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,
+   shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
+  var leases:[SceneParticleDepthTargetLease]=[]
   let before=captures()
   let invalid=renderer.prepareOrderedModelShadow(state:state,lights:[.directional(light)],lighting:lighting,orderedLayers:layers,
    visible:[1,2,3],activeNamedModels:[2,3],forwardGraphProviders:[],framePlans:[:],imageTextures:sources,imagePipeline:image,
@@ -895,7 +865,9 @@ NAMED_RECEIVER_FUNCTIONS=r'''
    let cancelledPass=SceneMainPassEncoder(commandBuffer:cancelledCB,target:newOutput,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
    let nextEpoch=renderer.textureRegistry.beginFrame(frameIndex:2,layerSources:[:],assetStates:renderer.fixtureAssetStates())
    let nextFrame=SceneFrameContext(dynamicValues:.empty(frameIndex:2,generation:1))
-   let nextState=SceneMetalRenderer.StaticModelFrame(commandBuffer:cancelledCB);var nextLeases:[SceneParticleDepthTargetLease]=[]
+   let nextState=SceneMetalRenderer.StaticModelFrame(commandBuffer:cancelledCB,
+    shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
+   var nextLeases:[SceneParticleDepthTargetLease]=[]
    let nextSources=SceneBaseImageTextureSnapshot(sources:[11:source(blue)])
    let nextInvalid=renderer.prepareOrderedModelShadow(state:nextState,lights:[.directional(light)],lighting:lighting,orderedLayers:layers,
     visible:[1,2,3],activeNamedModels:[2,3],forwardGraphProviders:[],framePlans:[:],imageTextures:nextSources,imagePipeline:image,

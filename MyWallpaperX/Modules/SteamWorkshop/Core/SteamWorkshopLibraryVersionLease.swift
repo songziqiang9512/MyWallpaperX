@@ -35,6 +35,13 @@ final class SteamWorkshopLibraryVersionLeaseRegistry {
         return lease
     }
 
+    static func coversResourceEdit(_ storageIdentities: Set<String>, lifetime: PlaybackResourceLifetime?) -> Bool {
+        if let lease = lifetime as? SteamWorkshopLibraryVersionLease {
+            return !storageIdentities.isEmpty && storageIdentities.isSubset(of: lease.storageIdentities)
+        }
+        return storageIdentities.isEmpty
+    }
+
     func beginReclamation(_ storageIdentity: String) -> Bool {
         let identity = storageIdentity.lowercased()
         guard SteamWorkshopLibraryTransaction.isValidStorageIdentity(identity),

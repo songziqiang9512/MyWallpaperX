@@ -5,6 +5,7 @@ nonisolated extension SceneRenderDescriptor {
         case ordinary
         case projectedOrdinary
         case litCapture
+        case userPropertyFallback
     }
 
     struct Layer: Identifiable, Codable {

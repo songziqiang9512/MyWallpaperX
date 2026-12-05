@@ -17,6 +17,13 @@ extension SceneOffscreenTexturePool {
 
     var sceneColorResetEpoch: UUID { allocationCache.locked { allocationCache.resetEpoch } }
 
+    func retireReflectionSnapshots() {
+        allocationCache.retireCurrent {
+            if case .sceneColor(_, _, _, .snapshot) = $0 { return true }
+            return false
+        }
+    }
+
     /// Surface-local storage in the existing residency domain. Only the
     /// submission coordinator decides which raw member is completed/current.
     struct SceneColorTargets {
@@ -44,11 +51,12 @@ extension SceneOffscreenTexturePool {
 
     /// Cleared scenes need one exact scratch surface, held through the same
     /// completion pin domain. This reuses composition storage, not raw history.
-    func reserveDisplayScratch(width: Int, height: Int, commandBuffer: MTLCommandBuffer)
+    func reserveDisplayScratch(width: Int, height: Int, commandBuffer: MTLCommandBuffer,
+                               use: CompositionUse = .shared)
         -> (texture: MTLTexture, pin: SceneGraphRenderTargetResidencyPin)? {
         guard let target = compositionTarget(width: width, height: height, commandBuffer: commandBuffer,
             extentPolicy: .init(maximumDimensionClass: .poolLimit,
-                                requiresExactInputExtent: true)) else { return nil }
+                                requiresExactInputExtent: true), use: use) else { return nil }
         guard let pin = target.pin else { return nil }
         return (target.texture, pin)
     }

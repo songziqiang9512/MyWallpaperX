@@ -25,10 +25,11 @@ struct ScenePreparedStaticModelResources {
         let materialsByPath: [SceneVFSAssetPath: Item]
         let assetDemands: Set<SceneAssetTextureIdentity>
         let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
+        let shadowConstrainedAlbedoAssets: Set<SceneAssetTextureIdentity>
         let hasPotentialShadowLights: Bool
 
         static let empty = MaterialPlan(materialsByPath: [:], assetDemands: [],
-            colorOnlyAlbedoAssets: [], hasPotentialShadowLights: false)
+            colorOnlyAlbedoAssets: [], shadowConstrainedAlbedoAssets: [], hasPotentialShadowLights: false)
     }
 
     enum FutureVisibilityFailure: Equatable {
@@ -102,7 +103,9 @@ struct ScenePreparedStaticModelResources {
     }
 
     let pipeline: SceneStaticModelPipeline?
-    let directionalShadowDimensionLimit: Int?
+    let requestsPointVolumeDepth: Bool
+    let preparesShadows: Bool
+    let hasNoPotentialShadowMaps: Bool
     let failedShadowReceiverLayerIDs: Set<Int>
     private let entriesByLayerID: [Int: [Entry]]
     private let animationsByLayerID: [Int: Animation]
@@ -110,12 +113,15 @@ struct ScenePreparedStaticModelResources {
     let reflectiveLayerIDs: Set<Int>
     let videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>]
 
-    private init(pipeline: SceneStaticModelPipeline?, directionalShadowDimensionLimit: Int?, entriesByLayerID: [Int: [Entry]],
+    private init(pipeline: SceneStaticModelPipeline?, preparesShadows: Bool, entriesByLayerID: [Int: [Entry]],
+                 requestsPointVolumeDepth: Bool = false, hasNoPotentialShadowMaps: Bool = false,
                  animationsByLayerID: [Int: Animation] = [:], reflectiveLayerIDs: Set<Int> = [],
                  videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>] = [:],
                  failedShadowReceiverLayerIDs: Set<Int> = []) {
         self.pipeline = pipeline
-        self.directionalShadowDimensionLimit = directionalShadowDimensionLimit
+        self.preparesShadows = preparesShadows
+        self.requestsPointVolumeDepth = requestsPointVolumeDepth
+        self.hasNoPotentialShadowMaps = hasNoPotentialShadowMaps
         self.failedShadowReceiverLayerIDs = failedShadowReceiverLayerIDs
         self.entriesByLayerID = entriesByLayerID
         self.animationsByLayerID = animationsByLayerID
@@ -129,7 +135,7 @@ struct ScenePreparedStaticModelResources {
 
     static let empty = ScenePreparedStaticModelResources(
         pipeline: nil,
-        directionalShadowDimensionLimit: nil,
+        preparesShadows: false,
         entriesByLayerID: [:]
     )
 
@@ -161,7 +167,6 @@ struct ScenePreparedStaticModelResources {
     static func compileMaterialPlan(
         descriptor: SceneRenderDescriptor,
         resourceView: SceneResourceView,
-        preparesAlbedoMips: Bool = false,
         shadowsEnabled: Bool = true,
         cancellationCheck: () throws -> Void
     ) throws -> MaterialPlan {
@@ -205,37 +210,38 @@ struct ScenePreparedStaticModelResources {
             layer.directionalLight?.shadowCastIntent == .enabled || layer.spotLight?.castsShadow == true
                 || layer.pointLight.map { $0.illuminatesStaticModels && $0.castsShadow == true } == true
         }
-        let colorOnlyAlbedoAssets: Set<SceneAssetTextureIdentity>
-        if preparesAlbedoMips {
-            var casterMaterials: Set<SceneVFSAssetPath> = []
-            if shadowsEnabled && hasPotentialShadowLights {
-                let castingModels = Set(descriptor.layers.lazy.compactMap { layer in
-                    layer.modelShadowCastIntent?.modelCastsShadow != false
-                        ? layer.staticModelPath.flatMap(SceneVFSAssetPath.init) : nil
-                })
-                casterMaterials = Set(descriptor.modelMaterialLinks.lazy.compactMap { link in
-                    guard let path = SceneVFSAssetPath(link.modelPath), castingModels.contains(path)
-                    else { return nil }
-                    return link.materialPath.flatMap(SceneVFSAssetPath.init)
-                })
-            }
-            colorOnlyAlbedoAssets = demands.subtracting(materials.compactMap { path, item in
-                guard case let .asset(asset) = item.albedoSource,
-                      item.materialBlending != .normal || item.material.textureAlphaIsTintMask
-                        || (item.material.textureAlphaIsOpacity && casterMaterials.contains(path))
-                else { return nil }
-                return asset
+        var casterMaterials: Set<SceneVFSAssetPath> = []
+        if shadowsEnabled && hasPotentialShadowLights {
+            let castingModels = Set(descriptor.layers.lazy.compactMap { layer in
+                layer.modelShadowCastIntent?.modelCastsShadow != false
+                    ? layer.staticModelPath.flatMap(SceneVFSAssetPath.init) : nil
             })
-        } else {
-            colorOnlyAlbedoAssets = []
+            casterMaterials = Set(descriptor.modelMaterialLinks.lazy.compactMap { link in
+                guard let path = SceneVFSAssetPath(link.modelPath), castingModels.contains(path)
+                else { return nil }
+                return link.materialPath.flatMap(SceneVFSAssetPath.init)
+            })
         }
+        var colorOnlyAlbedoAssets = demands
+        var shadowConstrainedAlbedoAssets: Set<SceneAssetTextureIdentity> = []
+        for (path, item) in materials {
+            guard case let .asset(asset) = item.albedoSource else { continue }
+            if item.materialBlending != .normal || item.material.textureAlphaIsTintMask {
+                colorOnlyAlbedoAssets.remove(asset)
+            } else if item.material.textureAlphaIsOpacity && casterMaterials.contains(path) {
+                shadowConstrainedAlbedoAssets.insert(asset)
+            }
+        }
+        shadowConstrainedAlbedoAssets.formIntersection(colorOnlyAlbedoAssets)
+        colorOnlyAlbedoAssets.subtract(shadowConstrainedAlbedoAssets)
         return .init(materialsByPath: materials, assetDemands: demands,
-            colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, hasPotentialShadowLights: hasPotentialShadowLights)
+            colorOnlyAlbedoAssets: colorOnlyAlbedoAssets, shadowConstrainedAlbedoAssets: shadowConstrainedAlbedoAssets,
+            hasPotentialShadowLights: hasPotentialShadowLights)
     }
 
     static func prepare(
         descriptor: SceneRenderDescriptor,
-        directionalShadowDimensionLimit: Int? = 4096,
+        shadowsEnabled: Bool = true,
         pointVolumeEnabled: Bool = true,
         modelReflectionsEnabled: Bool = true,
         rasterSampleCount: Int = 1,
@@ -249,7 +255,9 @@ struct ScenePreparedStaticModelResources {
     ) throws -> ScenePreparedStaticModelResources {
         try withoutActuallyEscaping(cancellationCheck) { cancellationCheck in
             let layers = descriptor.layers.filter { $0.staticModelPath != nil }
-            guard !layers.isEmpty else { return .empty }
+            guard !layers.isEmpty else {
+                return .init(pipeline: nil, preparesShadows: false, entriesByLayerID: [:], hasNoPotentialShadowMaps: true)
+            }
 
             struct PreparedGeometry {
                 let materialPath: String
@@ -404,27 +412,29 @@ struct ScenePreparedStaticModelResources {
                 }
                 return reflects ? id : nil
             }) : []
-            let shadowDimensionLimit = materialPlan.hasPotentialShadowLights ? directionalShadowDimensionLimit : nil
+            let preparesShadows = materialPlan.hasPotentialShadowLights && shadowsEnabled
+            let requestsPointVolumeDepth = pointVolumeEnabled && descriptor.camera.clearEnabled
+                && descriptor.layers.contains { $0.pointLight?.volumeContribution() != nil }
             guard let pipeline = SceneStaticModelPipeline(
                 device: device, colorPixelFormat: descriptor.colorTargetFormat.metalPixelFormat,
                 preparesReflection: preparesReflection,
                 preparesAdditive: entries.values.contains { $0.contains { $0.materialBlending == .additive } },
                 preparesAdditiveReflection: preparesAdditiveReflection,
-                preparesCameraDepth: pointVolumeEnabled && descriptor.camera.clearEnabled && descriptor.layers.contains {
-                    $0.pointLight?.unshadowedVolume != nil
-                }, preparesShadows: shadowDimensionLimit != nil,
+                preparesCameraDepth: requestsPointVolumeDepth, preparesShadows: preparesShadows,
                 rasterSampleCount: rasterSampleCount) else {
-                guard shadowDimensionLimit != nil else { return .empty }
+                guard preparesShadows else { return .empty }
                 let failedReceivers = Set(entries.compactMap { layerID, parts in
                     parts.contains { $0.material.receivesLighting && $0.material.legacyLighting == nil } ? layerID : nil
                 })
-                return .init(pipeline: nil, directionalShadowDimensionLimit: nil, entriesByLayerID: [:],
+                return .init(pipeline: nil, preparesShadows: false, entriesByLayerID: [:],
                     failedShadowReceiverLayerIDs: failedReceivers)
             }
             return ScenePreparedStaticModelResources(
                 pipeline: pipeline,
-                directionalShadowDimensionLimit: shadowDimensionLimit,
+                preparesShadows: preparesShadows,
                 entriesByLayerID: entries,
+                requestsPointVolumeDepth: requestsPointVolumeDepth,
+                hasNoPotentialShadowMaps: !materialPlan.hasPotentialShadowLights,
                 animationsByLayerID: animations.filter { entries[$0.key]?.count == 1 },
                 reflectiveLayerIDs: pipeline.supportsReflection ? reflectiveLayerIDs : [],
                 videoAlbedoAssetsByLayerID: videoAlbedos

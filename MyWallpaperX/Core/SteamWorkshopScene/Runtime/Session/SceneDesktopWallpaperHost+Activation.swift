@@ -31,11 +31,15 @@ extension SceneDesktopWallpaperHost {
         firstPresentation: SceneFirstFramePresentationRegistration,
         completion: @escaping (Result<Void, Error>) -> Void
     ) throws {
+        let allowsSceneReflection = sceneRenderQuality.reflections == .enabled
+        let inPlaceReflectionSupport: SceneReflectionInPlaceSupport = allowsSceneReflection
+            && !context.runtimeInput.renderDescriptor.keepsSceneColorHistory ? .prepared : .none
         let session = SceneDesktopWallpaperSession(textureDecodeCacheBudget: textureDecodeCacheBudget,
             surfacePreparationQueue: launchPreparationQueue, scenePostProcessing: sceneRenderQuality.postProcessing,
-            shadowsDisabled: sceneRenderQuality.shadows == .disabled,
-            allowsProjectedSpotVolume: sceneRenderQuality.volumeLighting.isEnabled,
-            allowsSceneReflection: sceneRenderQuality.reflections == .enabled)
+            sceneShadowQuality: sceneRenderQuality.shadows,
+            preparedVolumeLighting: sceneRenderQuality.volumeLighting,
+            allowsSceneReflection: allowsSceneReflection,
+            inPlaceReflectionSupport: inPlaceReflectionSupport)
         session.launchRequestID = firstPresentation.requestID
         session.presentation = pendingPresentation
         configure(session)
@@ -87,8 +91,9 @@ extension SceneDesktopWallpaperHost {
                 session.promote(firstPresentation: firstPresentation)
                 if self.candidatePreparedHandler != nil { previous?.suspendPresentationForHandoff() }
 #if DEBUG
-                NSLog("MWX Scene: phase=session-activated session=%@ previous=%@ surfaces=%d",
-                    session.lifecycleID.uuidString, previous?.lifecycleID.uuidString ?? "none", session.surfaces.count)
+                NSLog("MWX Scene: phase=session-activated session=%@ previous=%@ surfaces=%d inPlaceVolumeSupport=%@",
+                    session.lifecycleID.uuidString, previous?.lifecycleID.uuidString ?? "none", session.surfaces.count,
+                    session.inPlaceVolumeSupport.rawValue)
 #endif
                 if self.candidatePreparedHandler == nil {
                     session.presentation = self.pendingPresentation
@@ -98,7 +103,14 @@ extension SceneDesktopWallpaperHost {
             }
             if let handler = self.candidatePreparedHandler {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
-                handler(firstPresentation.requestID, sceneRenderQuality)
+                handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
+                    inPlaceReflectionSupport: session.inPlaceReflectionSupport,
+                    inPlacePostProcessingSupport: session.inPlacePostProcessingSupport,
+                    inPlaceVolumeSupport: session.inPlaceVolumeSupport,
+                    hasNoPotentialShadowMaps: session.hasNoPotentialShadowMaps,
+                    inPlaceShadowSupport: session.inPlaceShadowSupport,
+                    hasNoTierSensitiveTextures: context.hasNoTierSensitiveTextures,
+                    canSwitchPreparedMSAA: session.canSwitchPreparedMSAA))
             } else { promote() }
         }
         do {
@@ -109,6 +121,7 @@ extension SceneDesktopWallpaperHost {
             throw error
         }
         pendingScreens = Set(session.surfaces.keys)
+        session.applySceneRenderQuality(self.sceneRenderQuality)
         let deadline = DispatchWorkItem { [weak self, weak session] in
             guard let self, let session, self.candidateSession === session else { return }
             self.finishCandidate(.failure(SceneDesktopWallpaperHostLaunchError.firstFrameTimeout))

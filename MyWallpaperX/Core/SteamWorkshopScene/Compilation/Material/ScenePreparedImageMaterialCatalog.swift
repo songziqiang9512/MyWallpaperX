@@ -50,8 +50,7 @@ nonisolated struct ScenePreparedImageMaterialCatalog {
         // lit built-in consumer, not a generic render-state/write-mask mapping.
         let supportsDefaultAlpha = pass.shaderPath?.lowercased() == "genericimage2"
             && pass.combos["LIGHTING"] == 1
-        // Stock material data uses either spelling; author shader macros keep their original names.
-        let versionKey = pass.combos["VERSION"] == nil ? "version" : "VERSION"
+        let versionKey = SceneBuiltinShaderIdentity.imageVersionComboKey(in: pass.combos)
         guard pass.passIndex == 0,
               pass.shaderPath.map(SceneBuiltinShaderIdentity.isImage) == true,
               pass.textureSlots.count == 1, let texture = pass.textureSlots[0],

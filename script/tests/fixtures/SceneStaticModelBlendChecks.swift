@@ -1,5 +1,5 @@
 // Inputs and readbacks only: all material, world, depth and draw logic is production.
-@main enum SceneStaticModelBlendChecks {
+@main enum Harness {
     static func main() throws {
         guard let device = MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue() else { fatalError("Metal unavailable") }
@@ -111,7 +111,7 @@
         let output = device.makeTexture(descriptor: td)!, cb = queue.makeCommandBuffer()!
         let pass = SceneMainPassEncoder(commandBuffer: cb, target: output,
             clearColor: MTLClearColorMake(0,0,0,0), clearEnabled: true)
-        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb, collectsVolumeOccluders: hasCameraDepth)
+        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb, volumeOcclusion: hasCameraDepth ? .replay : .inactive)
         var leases: [SceneParticleDepthTargetLease] = []
         var selected = [(0, input["near"] as! Bool), (1, input["far"] as! Bool)]
         if farFirst { selected.reverse() }

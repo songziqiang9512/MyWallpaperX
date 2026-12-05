@@ -933,6 +933,7 @@ extension SceneDesktopWallpaperSession {
             surface.didSubmitSimulationFrame = false
             surface.updateSimulation(
                 timing: timing, renderFrameInterval: renderFrameInterval, dynamicValues: dynamicValues,
+                propertyRevision: launchContext.liveState.revision,
                 puppetAnimationFrame: puppetAnimationFrame,
                 spriteTimes: spriteTimes,
                 layerTopology: layerTopology,

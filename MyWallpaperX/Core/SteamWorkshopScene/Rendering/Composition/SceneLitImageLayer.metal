@@ -2,12 +2,16 @@
 #include "SceneSurfaceResponse.metalh"
 using namespace metal;
 
+constant bool litPuppetAtlas [[function_constant(4)]];
+
 // Project-owned bounded direct material response in world space.
 // The source fragment preserves premultiplied coverage; this is not PBR parity.
 
 struct SceneImageLayerVaryings {
     float4 position [[position]];
     float2 texcoord;
+    float2 modelPosition;
+    float modelZ;
 };
 
 struct SceneImageLayerFragmentUniforms {
@@ -234,14 +238,31 @@ fragment float4 sceneLitImageLayerFrag(
         break;
     }
 
-    // Lighting retains its associated output contract for either source storage.
+    const bool atlas = litPuppetAtlas;
+    const bool straightAtlas = atlas && (uniforms.sourceSampling.y & 2u) != 0u;
+    const float opacity = straightAtlas ? 1.0 : uniforms.alpha;
+    const float4 local = atlas ? float4(input.modelPosition, input.modelZ, 1.0)
+        : float4(input.texcoord.x - 0.5, 0.5 - input.texcoord.y, 0.0, 1.0);
+    const float3 world = (payload.modelMatrix * local).xyz;
+    float3 atlasTangent, atlasBitangent, atlasNormal;
+    if (atlas) {
+        const float2 dx = dfdx(input.texcoord), dy = dfdy(input.texcoord);
+        const float3 px = dfdx(world), py = dfdy(world);
+        const float area = dx.x * dy.y - dx.y * dy.x;
+        const float orientation = area < 0.0 ? -1.0 : 1.0;
+        const float3 tangent = orientation * (px * dy.y - py * dx.y);
+        const float3 up = orientation * (px * dy.x - py * dx.x);
+        atlasTangent = sceneLitDirection(tangent);
+        atlasNormal = sceneLitDirection(cross(atlasTangent, sceneLitDirection(up)));
+        atlasNormal *= dot(atlasNormal, payload.normalBasis[2].xyz) < 0.0 ? -1.0 : 1.0;
+        atlasBitangent = cross(atlasNormal, atlasTangent);
+        atlasBitangent *= dot(atlasBitangent, up) < 0.0 ? -1.0 : 1.0;
+        if (!(color.a > 0.0 && abs(area) > 0.0 && dot(atlasNormal, atlasNormal) > 0.0)) discard_fragment();
+    }
     if ((uniforms.sourceSampling.y & 1u) != 0u) color.rgb *= color.a;
     if (color.a <= 0.0) return float4(0.0);
-    const float coverage = color.a * uniforms.tint.a * uniforms.alpha;
+    const float coverage = color.a * uniforms.tint.a * opacity;
 
-    // Shared quad convention: +Y up and texture v=0 at the top.
-    const float4 local = float4(input.texcoord.x - 0.5, 0.5 - input.texcoord.y, 0, 1);
-    const float3 world = (payload.modelMatrix * local).xyz;
     const bool hasNormal = payload.ambientHasNormal.w != 0.0;
     float4 material = payload.material;
     float4 mapped = float4(0.0);
@@ -285,7 +306,8 @@ fragment float4 sceneLitImageLayerFrag(
         }
     }
     const float2 normalXY = normal.xy;
-    normal = (payload.normalBasis * float4(normal, 0)).xyz;
+    normal = atlas ? atlasTangent * normal.x + atlasBitangent * normal.y + atlasNormal * normal.z
+        : (payload.normalBasis * float4(normal, 0)).xyz;
     normal /= max(length(normal), 1e-6);
 
     float4 pointPositionRadius[4] = {
@@ -336,12 +358,12 @@ fragment float4 sceneLitImageLayerFrag(
     float3 radiance;
     for (uint channel = 0; channel < 3; ++channel) {
         radiance[channel] = sceneLitStoredTerm(1.0, payload.ambientHasNormal[channel],
-            1.0, 1.0, color[channel], uniforms.tint[channel], uniforms.alpha);
+            1.0, 1.0, color[channel], uniforms.tint[channel], opacity);
     }
     if (payload.reflection.w == 0.0) {
         for (uint channel = 0; channel < 3; ++channel) {
             radiance[channel] = sceneLitStoredTerm(1.0, 1.0, 1.0, 1.0,
-                color[channel], uniforms.tint[channel], uniforms.alpha);
+                color[channel], uniforms.tint[channel], opacity);
         }
     }
     // Legacy image materials amplify authored point intensity by ~1.85 and
@@ -373,7 +395,7 @@ fragment float4 sceneLitImageLayerFrag(
         radiance = min(float3(65504.0), radiance + sceneLitDirect(normal, view,
             towardLight, color, material, pointColor[index].rgb,
             pointColor[index].w * (usesLightingV1 ? 1.0 : sceneLitImagePointEnergyScale), falloff,
-            uniforms.tint.rgb, uniforms.alpha, usesLightingV1));
+            uniforms.tint.rgb, opacity, usesLightingV1));
     }
     for (int index = 0; index < 4; index++) {
         if (float(index) >= payload.lightCounts.y) {
@@ -401,14 +423,14 @@ fragment float4 sceneLitImageLayerFrag(
         const float3 towardLight = sceneLitDirection(delta);
         radiance = min(float3(65504.0), radiance + sceneLitDirect(normal, view,
             towardLight, color, material, spotColorIntensity[index].rgb,
-            spotColorIntensity[index].w, falloff * cone, uniforms.tint.rgb, uniforms.alpha, false));
+            spotColorIntensity[index].w, falloff * cone, uniforms.tint.rgb, opacity, false));
     }
     for (int index = 0; usesLightingV1 && index < 4; index++) {
         if (float(index) >= payload.lightCounts.z) break;
         radiance = min(float3(65504.0), radiance + sceneLitDirect(normal, view,
             directionalDirectionIntensity[index].xyz, color, material,
             directionalColor[index].rgb, directionalDirectionIntensity[index].w,
-            1.0, uniforms.tint.rgb, uniforms.alpha, true));
+            1.0, uniforms.tint.rgb, opacity, true));
     }
 
     if (payload.reflection.z != 0.0) {
@@ -423,7 +445,7 @@ fragment float4 sceneLitImageLayerFrag(
                 material.y, color.rgb / color.a, material.x);
             for (uint channel = 0; channel < 3; ++channel) {
                 const float contribution = sceneLitStoredTerm(response.fresnel[channel] * weight, payload.reflection.x,
-                    response.color[channel], 1.0, color.a, uniforms.tint[channel], uniforms.alpha);
+                    response.color[channel], 1.0, color.a, uniforms.tint[channel], opacity);
                 radiance[channel] = min(65504.0, radiance[channel] + contribution);
             }
         }
@@ -434,11 +456,11 @@ fragment float4 sceneLitImageLayerFrag(
             // Emission preserves the authored base color. RGB already carries
             // coverage, including straight sources associated at entry.
             const float emission = sceneLitStoredTerm(mapped.a, payload.emission.w,
-                payload.emission[channel], 1.0, color[channel], uniforms.tint[channel], uniforms.alpha);
+                payload.emission[channel], 1.0, color[channel], uniforms.tint[channel], opacity);
             radiance[channel] = min(65504.0, radiance[channel] + emission);
         }
     }
 
     // Emission and lighting share coverage; neither changes alpha.
-    return float4(radiance, coverage);
+    return float4(straightAtlas ? radiance / color.a : radiance, coverage);
 }

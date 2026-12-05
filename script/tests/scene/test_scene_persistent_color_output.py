@@ -39,9 +39,8 @@ struct SceneDocumentLoader {}
 struct TerminalRenderDescriptor {
     struct Camera { let clearColor: [Float]; let bloom: SceneBloomConfiguration }
     let hdrEnabled: Bool
-    var preservesSceneColorInSDR = false
+    var keepsSceneColorHistory = false
     let camera: Camera
-    var persistsSceneColor: Bool { hdrEnabled || preservesSceneColorInSDR }
 }
 struct TerminalCompositor {
     let resolvedMaterialRuntime: SceneResolvedMaterialSubmissionCoordinator?
@@ -90,13 +89,22 @@ final class SceneCompositionGroupFrameRuntime {
         fatalError("terminal fixture must not borrow composition groups")
     }
 }
-struct TerminalSpotLightRuntime { let plansByLayerID: [Int: Bool] }
+extension SceneImageLayerPipeline {
+    var multisampleRasterSampleCount: Int { fatalError("terminal fixture must not prepare a canvas") }
+    var supportsReadOnlyDepth: Bool { fatalError("terminal fixture must not prepare a canvas") }
+    func bindReadOnlyDepth(encoder: MTLRenderCommandEncoder) -> Bool {
+        fatalError("terminal fixture must not draw a canvas")
+    }
+    func bind(encoder: MTLRenderCommandEncoder, rasterSampleCount: Int) -> Bool {
+        fatalError("terminal fixture must not draw a canvas")
+    }
+}
+struct SceneSpotLightRuntime { let plansByLayerID: [Int: Bool] }
 struct SceneMetalRenderer {
     let renderDescriptor: TerminalRenderDescriptor
     let imageCompositor: TerminalCompositor
     let bloomPostProcess: SceneBloomPostProcess?
     let displayMappingPostProcess: SceneDisplayMappingPostProcess?
-    var spotLightRuntime: TerminalSpotLightRuntime? { nil }
     static func executesUtilityPlan(_ plan: SceneUtilityLayerRuntimePlan,
                                     framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
                                     layers: [Int: SceneRenderDescriptor.Layer]) -> Bool {
@@ -104,30 +112,6 @@ struct SceneMetalRenderer {
     }
 }
 '''
-BLIT_FAULT_HEADER = """
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask);
-NSUInteger MWXBlitAttempts(void);
-"""
-BLIT_FAULT_SOURCE = r'''
-static id blitBuffer;
-static NSUInteger blitMask, blitAttempts;
-static IMP blitOriginal;
-static id faultBlit(id receiver, SEL selector) {
-    if (receiver == blitBuffer && (blitMask & (1UL << blitAttempts++))) return nil;
-    return ((id (*)(id, SEL))blitOriginal)(receiver, selector);
-}
-void MWXArmBlitFault(id<MTLCommandBuffer> buffer, NSUInteger mask) {
-    if (!blitOriginal) {
-        Method method = class_getInstanceMethod(object_getClass(buffer), @selector(blitCommandEncoder));
-        blitOriginal = method_setImplementation(method, (IMP)faultBlit);
-    }
-    blitBuffer = buffer;
-    blitMask = mask;
-    blitAttempts = 0;
-}
-NSUInteger MWXBlitAttempts(void) { return blitAttempts; }
-'''
-
 
 def _run(command: list[str], *, cwd: Path, timeout: int = 120) -> str:
     result = subprocess.run(command, cwd=cwd, capture_output=True, text=True,
@@ -145,8 +129,8 @@ def _compile_and_run(name: str, *, source: str | None = None) -> dict:
              cwd=folder)
         _run(["xcrun", "-sdk", "macosx", "metal", "-c",
               str(MAPPING.with_name("SceneBloomPostProcess.metal")), "-o", str(folder / "bloom.air")], cwd=folder)
-        (folder / "Fault.h").write_text(FAULT_HEADER + BLIT_FAULT_HEADER)
-        (folder / "Fault.m").write_text(FAULT_SOURCE + BLIT_FAULT_SOURCE)
+        (folder / "Fault.h").write_text(FAULT_HEADER)
+        (folder / "Fault.m").write_text(FAULT_SOURCE)
         _run(["xcrun", "clang", "-fobjc-arc", "-c", str(folder / "Fault.m"),
               "-o", str(folder / "fault.o")], cwd=folder)
         _run(["xcrun", "-sdk", "macosx", "metallib", str(folder / "mapping.air"), str(folder / "bloom.air"),
@@ -301,13 +285,14 @@ import Metal
             return Frame(reflection: reflection, pass: pass, commandBuffer: cb,
                 reservation: reservation, main: main, dynamic: dynamic)
         }
-        func capture(_ value: Frame, failingBlit: Bool = false) -> SceneMetalRenderer.FrameOutcome? {
+        func capture(_ value: Frame, failingBlit: Bool = false,
+                     onPublished: (() -> Void)? = nil) -> SceneMetalRenderer.FrameOutcome? {
             // Only the actual main owner determines whether its raw source
             // has finished. The carrier does not assert fake drawing success.
             value.reflection.mainSourceCompleted = value.pass.finishEnsuringClear()
             if failingBlit { MWXArmBlitFault(value.commandBuffer, 1) }
             let outcome = renderer.encodeReflectionSnapshot(value.reflection,
-                source: value.main, commandBuffer: value.commandBuffer)
+                source: value.main, commandBuffer: value.commandBuffer, onPublished: onPublished)
             if failingBlit { MWXArmBlitFault(value.commandBuffer, 0) }
             return outcome
         }
@@ -315,7 +300,7 @@ import Metal
             let persistent = value.reservation.intent == .persistence ? value.reservation : nil
             return renderer.encodeTerminalColor(sourceCompleted: value.reflection.mainSourceCompleted,
                 sceneColor: persistent, target: value.main, offscreenTexturePool: pool,
-                dynamicValues: value.dynamic, commandBuffer: value.commandBuffer) == nil
+                bloom: .disabled, commandBuffer: value.commandBuffer) == nil
         }
         func complete(_ value: Frame, status: SceneGraphExecutionGPUCompletionStatus = .completed,
                       alreadyArmed: Bool = false) -> Bool {
@@ -400,14 +385,15 @@ import Metal
             && firstReceipt.commandBufferObservationID == owner.commandBufferRecords[ObjectIdentifier(first.commandBuffer)]!.sourceObservationID
             && firstReceipt.allocationGeneration == first.reservation.lease.targets.identity.generation
             && firstReceipt.resetEpoch == pool.sceneColorResetEpoch
-        checks["terminalCapturesRaw"] = capture(first) == nil
+        var firstPublications = 0
+        checks["terminalCapturesRaw"] = capture(first, onPublished: { firstPublications += 1 }) == nil
             && first.reflection.mainSourceCompleted && owner.preparedSceneColor?.snapshotCopied == true
             && owner.preparedSceneColor?.displayMapped == nil
         checks["pendingCannotPublishHistory"] = seal(first) && owner.completedSceneColor == nil
-            && owner.pendingSubmissions.count == 1 && !owner.shouldDeferFrame
+            && owner.pendingSubmissions.count == 1 && !owner.shouldDeferFrame && firstPublications == 0
         checks["firstGPUCompleted"] = complete(first)
         checks["completedSnapshotStoresOnlyMetadata"] = owner.completedSceneColor?.producerReceipt == firstReceipt
-            && owner.completedSceneColor?.persistenceReservation == nil
+            && owner.completedSceneColor?.persistenceReservation == nil && firstPublications == 1
         checks["armClearsFrameHistory"] = first.reflection.snapshot == nil
             && !first.reflection.scratchReady && first.reflection.resolve(first.commandBuffer) == nil
 
@@ -613,11 +599,12 @@ import Metal
         let nextWrite = prepare(14, 117, main: texture(color: [0, 6, 0, 1]))
         let nextEnvironment = nextWrite.reflection.resolve(nextWrite.commandBuffer)!
         let nextPixels = sample(nextEnvironment, on: nextWrite.commandBuffer)
+        var redrawsWithLiveHistory = 0
         checks["trackedPairCanBeReusedAfterAnEnqueuedRead"] = nextWrite.reservation.requiresDraw
             && nextWrite.reservation.raw === original.reservation.raw
             && nextWrite.reservation.raw.hazardTrackingMode == .tracked
             && nextWrite.reservation.previousReceipt == newReceipt
-            && capture(nextWrite) == nil && seal(nextWrite)
+            && capture(nextWrite, onPublished: { redrawsWithLiveHistory += 1 }) == nil && seal(nextWrite)
             && owner.pendingSubmissions.count == 2
         let nextID = ObjectIdentifier(nextWrite.commandBuffer)
         let nextObservation = owner.commandBufferRecords[nextID]!.observationID
@@ -634,7 +621,7 @@ import Metal
             && sampled(nextPixels) == [0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1, 0, 0, 7, 1]
             && readMip(nextWrite.reservation.raw, 2) == [0, 6, 0, 1]
             && owner.completedSceneColor?.producerReceipt == nextWrite.reservation.producerReceipt
-            && owner.pendingSubmissions.isEmpty
+            && owner.pendingSubmissions.isEmpty && redrawsWithLiveHistory == 0
         let result: [String: Any] = ["checks": checks, "firstBase": firstBase,
             "firstLastMip": firstLast, "nextLastMip": nextLast,
             "firstConsumerSlots": sampled(beforeSuffix), "afterSuffixConsumerSlots": sampled(afterSuffix),

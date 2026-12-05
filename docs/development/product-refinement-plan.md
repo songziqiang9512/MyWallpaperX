@@ -22,7 +22,7 @@
 
 16. **可见画面。** 3846577366 归第 6 项。3847276426 的二维深度退化已修复，3847242475 原包视频已实呈，3453144799 原包在优化签名构建冷启动 4.59 秒出图。复用原验证。 [零深度与独立视频](../scene/capabilities/runtime-evidence-current.md#flat-depth-scene-playback) · [优化构建冷启动](../scene/capabilities/runtime-evidence-current.md#scene-3453144799-optimized-start)
 
-17. **四件作者内容。** 3848480845 的[Web 毛玻璃](../web/current-state.md#canvas-2d-filters)已接入原生 Canvas 2D 滤镜。3025906564 的[尾焰](../scene/capabilities/runtime-evidence-current.md#static-sprite-physical-extent)已修正静态 Sprite 的物理尺寸。3244900931 的[作者拖动回弹](../scene/capabilities/model-runtime-evidence.md#puppet-translation-with-rotation)已恢复混合约束下的平移。3815236471 已恢复[悬停缩放](../scene/capabilities/runtime-evidence-current.md#numeric-layer-scale)，会话内容和隐藏层的命中待按[开放队列](../scene/roadmap/scene-open-breakpoint-queue.md#user-feedback)复核。
+17. **四件作者内容。** 3848480845 的[毛玻璃](../web/current-state.md#canvas-2d-filters)已走原生 Canvas 2D。3025906564 的[尾焰](../scene/capabilities/runtime-evidence-current.md#static-sprite-physical-extent)已修正静态 Sprite 物理尺寸。3244900931 的[作者拖动回弹](../scene/capabilities/model-runtime-evidence.md#puppet-translation-with-rotation)已恢复混合约束下的平移。3815236471 已恢复[悬停缩放](../scene/capabilities/runtime-evidence-current.md#numeric-layer-scale)，会话内容和隐藏层的命中待按[开放队列](../scene/roadmap/scene-open-breakpoint-queue.md#user-feedback)复核。
 
 ## 播放控件、关于和资源
 

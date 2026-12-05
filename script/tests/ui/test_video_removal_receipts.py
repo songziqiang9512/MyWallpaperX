@@ -31,9 +31,11 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
             "Models/WallpaperReference.swift", "Models/WallpaperSourceImportResult.swift",
             "Shared/WallpaperSourceFileDeletion.swift", "Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "Core/PlaybackControl/PlaybackSwitchTransaction.swift")]
+        static = removal.with_name("WallpaperManager+StaticFramePipeline.swift").read_text()
+        cache = removal.with_name("WallpaperManager+CachePipeline.swift").read_text()
         source = removal.read_text()
         methods = "\n".join(declaration(source, signature) for signature in (
-            "    struct RemovalRecord", "    func enqueueDeletionTask(",
+            "    struct RemovalRecord", "    func enqueueDeletionTask(", "    private func removeThumbnailCache(",
             "    @discardableResult\n    func removeDerivedAssets(", "    func purgeMissingIndexedWallpapersFromLibrary(", "    func applyLibraryRemoval(",
             "    func clearCurrentWallpaperReference(", "    func stopCurrentPlayback(",
             "    func removalRecord(", "    private func removeFileIfExists(",
@@ -48,6 +50,9 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         methods += "\n" + normalizer
         value_types = declaration(support.read_text(), "struct WallpaperDeletionFailure")
         body = fixture.read_text().replace("// ACTUAL_REMOVAL_METHODS", methods).replace("// ACTUAL_RESULT_TYPES", value_types)
+        body = body.replace("// ACTUAL_STATIC_SLOT_METHODS", "\n".join(declaration(static, signature) for signature in (
+            "    func staticFrameCacheSlot(", "    func legacyStaticFrameURL(")) + "\n"
+            + declaration(cache, "    func thumbnailCacheSlot("))
         image_delete = declaration(images.read_text(), "    func deleteSourceFiles(")
         if image_delete.count(boundary) != 1: raise AssertionError("Image final admission boundary must be unique")
         image_delete = image_delete.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)

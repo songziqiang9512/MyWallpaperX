@@ -478,6 +478,59 @@ enum SceneHDRBloomAttachmentChecks {
             evidence["rejectedGrowth\(path)"] = checkQueuedLevels(two, odd, sampled: sampled, limitGrowth: true)
         }
 
+        let zero = Fixture("zero-scatter", odd.size, Array(odd.levels.prefix(1)), scatter: 0, phase: 1)
+        let zeroCases: [(Fixture, [[Int]])] = [
+            (Fixture("physical-one", SIMD2(3, 3), [[1, 1]], scatter: 0), [[1, 1]]),
+            (Fixture("physical-two", SIMD2(7, 5), [[3, 2]], scatter: 0), [[3, 2], [1, 1]]),
+            (Fixture("authored-two", odd.size, zero.levels, iterations: 2.9, scatter: 0, phase: 1),
+             Array(odd.levels.prefix(2))),
+            (Fixture("authored-three", odd.size, zero.levels, iterations: 3, scatter: 0, phase: 1),
+             Array(odd.levels.prefix(3))),
+            (zero, odd.levels),
+            (Fixture("logical-eight", SIMD2(257, 3), [[128, 1]], scatter: 0),
+             [[128, 1], [64, 1], [32, 1], [16, 1], [8, 1], [4, 1], [2, 1], [1, 1]]),
+            (Fixture("negative-scatter", odd.size, zero.levels, scatter: -0.25, phase: 1), odd.levels),
+        ]
+        var zeroBits: [String: [UInt16]] = [:]
+        for (fixture, sampledLevels) in zeroCases {
+            let rgba = fixture.rgba
+            let actual = render(fixture, rgba: rgba, sampled: false)
+            let fallback = Fixture(fixture.name, fixture.size, sampledLevels, iterations: fixture.hdr.iterations,
+                                   scatter: fixture.hdr.scatter, phase: fixture.phase)
+            let sampled = render(fallback, rgba: rgba, sampled: true)
+            check(actual.prepared && actual.encoded && actual.completed && actual.output != rgba,
+                  "\(fixture.name) still adds Bloom")
+            check(actual.bytes == capacity(fixture.levels), "\(fixture.name) reserves one attachment")
+            checkAttachments(actual, fixture, sampled: false)
+            checkAttachments(sampled, fallback, sampled: true)
+            evidence[fixture.name] = compareOutputs(actual, sampled, name: fixture.name)
+            zeroBits[fixture.name] = actual.output.map(\.bitPattern)
+        }
+        let inactive = Fixture("below-two-iterations", odd.size, [], iterations: 1.99, scatter: 0)
+        let skipped = render(inactive, rgba: inactive.rgba, sampled: false)
+        check(skipped.prepared && !skipped.encoded && skipped.completed && skipped.bytes == 0
+            && skipped.attachments.isEmpty && skipped.output == inactive.rgba,
+            "author iterations below two still skip spatial Bloom")
+        var special = zero.rgba
+        special.replaceSubrange(0..<8, with: [.nan, .infinity, -.infinity, 0.375,
+                                               .greatestFiniteMagnitude, Float16(Float(0.000002)), -1, 0.625])
+        let specialOutput = render(zero, rgba: special, sampled: false)
+        for scatter: Float in [.nan, .infinity, -.infinity] {
+            let invalid = Fixture("nonfinite-scatter", odd.size, [], scatter: scatter)
+            let output = render(invalid, rgba: invalid.rgba, sampled: false)
+            check(output.prepared && !output.encoded && output.attachments.isEmpty
+                && output.output == output.original, "nonfinite scatter still disables Bloom")
+        }
+        let tinyPositive = Fixture("positive-small-scatter", odd.size, odd.levels, scatter: 0.000001)
+        let tinyOutput = render(tinyPositive, rgba: tinyPositive.rgba, sampled: false)
+        checkAttachments(tinyOutput, tinyPositive, sampled: false)
+        check(specialOutput.completed && specialOutput.encoded, "special values do not disable HDR extraction")
+        zeroBits["nonfinite-source"] = specialOutput.output.map(\.bitPattern)
+        evidence["zeroScatterHalfBits"] = zeroBits
+        evidence["zeroScatterGrow"] = checkQueuedLevels(zero, odd, sampled: false, limitGrowth: false)
+        evidence["zeroScatterShrink"] = checkQueuedLevels(odd, zero, sampled: false, limitGrowth: false)
+        evidence["zeroScatterRejectedGrowth"] = checkQueuedLevels(zero, odd, sampled: false, limitGrowth: true)
+
         MWXArmNamedMissingAttachmentFunction(library, entry)
         let ordinary = SceneBloomPostProcess(device: device)
         check(ordinary != nil && MWXMissingFunctionAttempts() == 0, "ordinary Bloom must not look up HDR attachment")

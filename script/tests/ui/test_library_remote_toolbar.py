@@ -11,6 +11,7 @@ import unittest
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 from script.tests.steam.test_steam_library_interactions import method
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
+from script.tests.ui.test_main_menu_commands import CATALOG, compile_menu_catalog
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -136,7 +137,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             'Shared/Components/ActionMenuItem.swift', 'Shared/UI/WallpaperInspectorActions.swift', 'Shared/UI/WallpaperOpenWithMenu.swift', 'Models/WallpaperReference.swift',
             'Models/WallpaperContent.swift', 'Models/WallpaperLibraryPage.swift', 'Core/OnlineImages/OnlineImageModels.swift',
             'Core/OnlineImages/OnlineImageContentProjection.swift']]
-        observed = [app, commands, recovery, fixture, *sources, Path(__file__),
+        observed = [app, commands, recovery, fixture, *sources, CATALOG, Path(__file__),
                     ROOT / 'script/tests/steam/test_steam_library_interactions.py',
                     ROOT / 'script/tests/ui/test_ui_library_algorithms.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
@@ -167,12 +168,14 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
                 target = work / path.name; shutil.copy2(path, target); frozen.append(str(target))
             harness = work / 'Checks.swift'
             harness.write_text(template.replace('// ACTUAL_IMAGE_MENU', actual))
-            binary = work / 'checks'
+            binary = prepare_native_app(work, 'OnlineImageMenu')
+            compile_menu_catalog(binary)
             built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 *frozen, str(harness), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
-            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=15)
+            run = subprocess.run([str(binary), '-AppleLanguages', '(zh-Hans)'],
+                capture_output=True, text=True, timeout=15)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertTrue(run.stdout.strip(), run.stderr)
             checks = json.loads(run.stdout)
@@ -224,7 +227,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         service = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift'
         fixture = ROOT / 'script/tests/fixtures/LibraryToolbarSignoutHarness.swift'
         parser = ROOT / 'script/tests/steam/test_steam_library_interactions.py'
-        paths = [service, fixture, parser, Path(__file__)]
+        paths = [service, fixture, parser, CATALOG, Path(__file__)]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         actual = method(service.read_text(), '    func signOutEverywhere(')
         template = fixture.read_text()
@@ -233,12 +236,14 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
             work = Path(directory)
             source = work / 'Signout.swift'
             source.write_text(template.replace('// PRODUCTION_SIGNOUT', actual))
-            binary = work / 'checks'
+            binary = prepare_native_app(work, 'LibraryToolbarSignout')
+            compile_menu_catalog(binary)
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',
                 str(source), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=10)
+            run = subprocess.run([str(binary), '-AppleLanguages', '(zh-Hans)'],
+                capture_output=True, text=True, timeout=10)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             self.assertTrue(run.stdout.strip(), run.stderr)
             checks = json.loads(run.stdout)
@@ -277,6 +282,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         paths.append(ROOT / 'script/tests/fixtures/NativeAppHarness.swift')
         paths.append(ROOT / 'script/tests/fixtures/NativeFilterPanelSnapshot.swift')
         paths.append(ROOT / 'script/tests/fixtures/ToolbarMenuAnchorChecks.swift')
+        paths.append(ROOT / 'script/tests/fixtures/SteamKeywordToolbarChecks.swift')
         fixture = ROOT / 'script/tests/fixtures/LibraryRemoteToolbarHarness.swift'
         tasks = ROOT / 'MyWallpaperX/App/DownloadTasksController.swift'
         models = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopJobStore.swift'

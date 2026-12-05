@@ -45,6 +45,12 @@ enum SceneUtilityLayerRuntimePlanner {
         let backgroundSourcesByRootID: [Int: BackgroundSource]
         var localSourceRootIDs: Set<Int> = []
         var perspectiveReplayRootIDs: Set<Int> = []
+
+        func hasProjectColorCapture(visibleLayerIDs: Set<Int>) -> Bool {
+            plansByTriggerLayerID.values.contains { plans in
+                plans.contains { $0.disposition == .projectColorBlend && visibleLayerIDs.contains($0.layerID) }
+            }
+        }
     }
 
     /// Prepared once per descriptor/topology revision. Members execute at

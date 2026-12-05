@@ -23,13 +23,15 @@ extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
             uniforms?.sourceSampling = sampling
         }
         uniforms?.consumeCompletedMaterialSource(candidate.identity)
+        var inputs = frameInputs
+        inputs.puppetAtlasSurface = nil
         return .init(claim: claim, targetPlan: targetPlan,
             materialFunctionInvocations: materialFunctionInvocations,
             sceneBackgroundResource: sceneBackgroundResource, sourceTexture: texture,
             sourceUniforms: uniforms, sourcePipeline: sourcePipeline,
             terminalReplayTarget: terminalReplayTarget, terminalReplayBlendMode: terminalReplayBlendMode,
             terminalReplayIsOptional: terminalReplayIsOptional,
-            frameInputs: frameInputs)
+            frameInputs: inputs)
     }
 }
 
@@ -96,7 +98,7 @@ extension SceneResolvedMaterialRuntimeBridge {
         pool: SceneOffscreenTexturePool?,
         mainPass: SceneMainPassEncoder,
         commandBuffer: MTLCommandBuffer,
-        prepareOptionalEnvironment: (() -> Bool)?,
+        prepareOptionalEnvironment: (() -> Bool)?, earlySourceByteAllowance: Int?,
         sourceDrawColor4: (Int) -> SIMD4<Float>?,
         sourceTransforms: @escaping (Int, SceneTextureUVTransform, CGSize) -> SceneAuthoredShaderSourceTransforms?
     ) -> SceneBaseImageTextureSnapshot? {
@@ -114,15 +116,25 @@ extension SceneResolvedMaterialRuntimeBridge {
             return prepareOptionalEnvironment?() == false ? nil : imageTextures
         }
         var sources: [Int: SceneLayerSourcePublication] = [:]
-        func encodeSource(layerID: Int, consumers: [SourceMaterialConsumer],
-                          material: PreparedSourceMaterial, frame: SceneResolvedMaterialFrameSnapshot) {
+        struct SourceDraw {
+            let layerID: Int
+            let layerIDs: [Int]
+            let material: PreparedSourceMaterial
+            let sourceCandidate: SceneTextureCandidate
+            let sourceUV: SceneTextureUVTransform
+            let target: SceneOffscreenTexturePool.PinnedTexture
+            let earlyCharge: Int
+        }
+        func prepareSource(layerID: Int, consumers: [SourceMaterialConsumer],
+                           material: PreparedSourceMaterial, frame: SceneResolvedMaterialFrameSnapshot,
+                           earlyAllowance: Int? = nil) -> SourceDraw? {
             let layerIDs = consumers.compactMap { consumer -> Int? in
                 let id = consumer.layerID
                 guard let base = imageTextures[id],
                       imageTextures.candidate(for: id, matching: base) != nil else { return nil }
                 return id
             }
-            guard !layerIDs.isEmpty else { return }
+            guard !layerIDs.isEmpty else { return nil }
             let sourceCandidate: SceneTextureCandidate?
             switch material.outputDomain {
             case let .sampledAsset(identity):
@@ -133,14 +145,31 @@ extension SceneResolvedMaterialRuntimeBridge {
                     imageTextures.candidate(for: layerID, matching: $0)
                 }
             case .capturedMain:
-                return // Its source exists only at the authored layer-loop boundary.
+                return nil // Its source exists only at the authored layer-loop boundary.
             }
             guard let sourceCandidate,
                   let sourceUV = sourceCandidate.axisAlignedSourceUVTransform(),
-                  !sourceCandidate.isSpriteSheet,
-                  let target = pool.reserveSourceMaterial(layerID: layerID,
-                    width: sourceCandidate.texture.width, height: sourceCandidate.texture.height,
-                    commandBuffer: commandBuffer) else { return }
+                  !sourceCandidate.isSpriteSheet else { return nil }
+            let width = sourceCandidate.texture.width, height = sourceCandidate.texture.height
+            let charge: Int
+            if let earlyAllowance {
+                guard let bytes = pool.colorTargetCharges(width: width, height: height) else { return nil }
+                charge = max(bytes.pool, bytes.device)
+                guard charge <= earlyAllowance else { return nil }
+            } else {
+                charge = 0
+            }
+            guard let target = pool.reserveSourceMaterial(layerID: layerID,
+                width: width, height: height, commandBuffer: commandBuffer) else { return nil }
+            return .init(layerID: layerID, layerIDs: layerIDs, material: material,
+                         sourceCandidate: sourceCandidate, sourceUV: sourceUV, target: target, earlyCharge: charge)
+        }
+        func encodeSource(_ draw: SourceDraw, frame: SceneResolvedMaterialFrameSnapshot) {
+            let layerID = draw.layerID
+            let material = draw.material
+            let sourceCandidate = draw.sourceCandidate
+            let sourceUV = draw.sourceUV
+            let target = draw.target
             let size = CGSize(width: target.texture.width, height: target.texture.height)
             let input = frame.finalizationInput(layerID: layerID,
                 renderSize: size,
@@ -169,7 +198,7 @@ extension SceneResolvedMaterialRuntimeBridge {
             // validation fails; only submission completion/cancellation releases it.
             mainPass.retainCompositionPin(target.pin)
             guard encoder.encode(pass, commandBuffer: commandBuffer) else { return }
-            for consumerID in layerIDs {
+            for consumerID in draw.layerIDs {
                 let candidate = SceneTextureCandidate(texture: target.texture,
                     identity: .provider(.materialSource(layerID: consumerID,
                         frameEpoch: registry.frameEpoch, allocationGeneration: target.pin.generation)),
@@ -189,7 +218,7 @@ extension SceneResolvedMaterialRuntimeBridge {
             }
             if frame.frameIndex <= 2 {
 #if DEBUG
-                submissions.logSink("source material encoded: layer=\(layerID) frame=\(frame.frameIndex) consumers=\(layerIDs.count) target=\(target.texture.width)x\(target.texture.height)")
+                submissions.logSink("source material encoded: layer=\(layerID) frame=\(frame.frameIndex) consumers=\(draw.layerIDs.count) target=\(target.texture.width)x\(target.texture.height)")
 #endif
             }
         }
@@ -200,12 +229,23 @@ extension SceneResolvedMaterialRuntimeBridge {
                   material.pixelFormat == pool.pixelFormat else { continue }
             if prepareOptionalEnvironment != nil, material.requiresSceneEnvironment {
                 environmentGroups.append((layerID, consumers, material))
-            } else {
-                encodeSource(layerID: layerID, consumers: consumers, material: material, frame: original)
+            } else if let draw = prepareSource(layerID: layerID, consumers: consumers,
+                                              material: material, frame: original) {
+                encodeSource(draw, frame: original)
             }
         }
         let publicationFrame: SceneResolvedMaterialFrameSnapshot
         if let prepareOptionalEnvironment {
+            var earlyDraws: [Int: SourceDraw] = [:]
+            if var remaining = earlySourceByteAllowance {
+                for group in environmentGroups {
+                    if let draw = prepareSource(layerID: group.layerID, consumers: group.consumers,
+                        material: group.material, frame: original, earlyAllowance: remaining) {
+                        earlyDraws[group.layerID] = draw
+                        remaining -= draw.earlyCharge
+                    }
+                }
+            }
             guard prepareOptionalEnvironment() else { return nil }
             guard !sources.isEmpty || !environmentGroups.isEmpty else { return imageTextures }
             submissions.lock.lock()
@@ -215,7 +255,10 @@ extension SceneResolvedMaterialRuntimeBridge {
                   overlaid.textureRegistrySnapshot.frameEpoch == original.textureRegistrySnapshot.frameEpoch
             else { return imageTextures }
             for group in environmentGroups {
-                encodeSource(layerID: group.layerID, consumers: group.consumers, material: group.material, frame: overlaid)
+                if let draw = earlyDraws[group.layerID] ?? prepareSource(layerID: group.layerID,
+                    consumers: group.consumers, material: group.material, frame: overlaid) {
+                    encodeSource(draw, frame: overlaid)
+                }
             }
             publicationFrame = overlaid
         } else {

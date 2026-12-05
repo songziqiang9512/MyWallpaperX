@@ -40,6 +40,12 @@ class DesignGateEvidenceTests(unittest.TestCase):
         ], registry)
         self.assertEqual(violations, [])
         self.assertTrue(any(entry.startswith("wallpaper-quality-settings:") for entry in advisory))
+        violations, advisory = gate.evaluate([
+            "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopWebPropertyEditorView.swift",
+            "MyWallpaperX/Modules/SteamWorkshop/UI/WorkshopPropertySlider.swift",
+        ], registry)
+        self.assertEqual(violations, [])
+        self.assertTrue(any(entry.startswith("wallpaper-quality-settings:") for entry in advisory))
         violations, _ = gate.evaluate(["MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopBrowserView.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
         violations, _ = gate.evaluate(["MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift"], registry)

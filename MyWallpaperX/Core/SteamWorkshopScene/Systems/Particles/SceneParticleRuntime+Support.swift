@@ -1,6 +1,114 @@
 import Foundation
 import simd
 
+nonisolated struct SceneParticleColorProjection {
+    let width: Double
+    let ancestors: Set<Int>
+}
+
+extension SceneParticleAssetGraph {
+    nonisolated func automaticColorProjections(
+        in descriptor: SceneRenderDescriptor, preserving layerIDs: Set<Int>,
+        changingTransforms: Set<Int>
+    ) -> [Int: SceneParticleColorProjection] {
+        let camera = descriptor.camera
+        guard camera.authoredOrthographicProjectionActive == true,
+              let width = camera.orthoWidth, let height = camera.orthoHeight,
+              width.isFinite, height.isFinite, width > 0, height > 0 else { return [:] }
+        let byID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
+        return descriptor.layers.reduce(into: [:]) { projections, layer in
+            guard layer.contentKind == "particle", !layerIDs.contains(layer.id),
+                  layer.childLayerIDs.isEmpty, layer.utilityLayer == nil,
+                  layer.effects.isEmpty, layer.effectFiles.isEmpty,
+                  layer.dependencyLayerIDs.isEmpty, layer.authoredDependencies.isEmpty,
+                  !layer.particleTimelines.contains(where: { $0.field == .size }),
+                  layer.particleTimelineDiagnostics.isEmpty,
+                  let path = layer.particlePath,
+                  let asset = assetsByPath[SceneParticleAssetGraphLoader.normalizedPath(path)],
+                  asset.supportsBuiltInShaderExecution, asset.refraction == nil,
+                  case let .file(input)? = asset.textureSource, input.pathExtension.lowercased() == "tex",
+                  let state = asset.pipelineState, !state.depthTestEnabled, !state.depthWriteEnabled,
+                  state.blendMode == .translucent || state.blendMode == .additive,
+                  asset.definition.renderers.count == 1, let sprite = asset.definition.renderers.first,
+                  SceneParticlePipelineRenderStateCompiler.usesSceneCamera(
+                    renderer: sprite, materialPass: asset.materialPass),
+                  let size = asset.definition.automaticSpriteSizeUpperBound(instance: layer.particleInstanceOverride)
+            else { return }
+
+            var width = size
+            var chain: Set<Int> = []
+            var member = layer
+            while true {
+                guard chain.insert(member.id).inserted, !changingTransforms.contains(member.id),
+                      member.attachmentName == nil, member.parentAttachmentBindFrame == nil,
+                      member.usesPerspective != true, member.utilityLayer?.kind != .composition,
+                      !member.hasTransformWriter(.scale), !member.hasTransformWriter(.angles)
+                else { return }
+                if !asset.definition.flags.isWorldSpace {
+                    // Each TRS rotation preserves length. The product bounds shear from the composed basis.
+                    let scale = SIMD3<Float>(member.scaleXYZ ?? [], fill: 1)
+                    width *= max(abs(Double(scale.x)), abs(Double(scale.y)), abs(Double(scale.z)))
+                }
+                guard let parentID = member.parentID else { break }
+                guard let parent = byID[parentID] else { return }
+                member = parent
+            }
+            if width.isFinite, width > 0 {
+                chain.remove(layer.id)
+                projections[layer.id] = .init(width: width, ancestors: chain)
+            }
+        }
+    }
+}
+
+private extension SceneParticleDefinition {
+    nonisolated func automaticSpriteSizeUpperBound(instance: SceneParticleInstanceOverride?) -> Double? {
+        guard !flags.usesPerspective, flags.rawValue & ~0xFF == 0, children.isEmpty,
+              !emitters.isEmpty, emitters.allSatisfy({ $0.kind == .sphereRandom || $0.kind == .boxRandom })
+        else { return nil }
+        var size = 1.0
+        for initializer in initializers {
+            switch SceneParticleInitializerExecutionPlan(initializer, definition: self) {
+            case let .size(range):
+                guard range.minimum.isFinite, range.maximum.isFinite else { return nil }
+                size *= max(abs(range.minimum), abs(range.maximum))
+            case .positionBetweenControlPoints, .inheritEventValue, .unsupported:
+                return nil
+            default: break
+            }
+        }
+        var instanceSize = 1.0
+        if !flags.disablesSizeOverrides, let override = instance?.size {
+            guard override.userPropertyKey == nil, !override.hasScript, !override.hasAnimation,
+                  let value = override.value?.scalarValue else { return nil }
+            instanceSize = abs(value)
+            size *= instanceSize
+        }
+        for operation in operators {
+            switch operation.kind {
+            case .movement, .alphaFade, .alphaChange, .colorChange, .angularMovement,
+                 .oscillatePosition, .oscillateAlpha, .controlPointAttract, .turbulence:
+                break
+            case .oscillateSize:
+                let plan = SceneParticleScalarOscillationPlan(operation, sizeDefaults: true)
+                // The life blend interpolates between 1 and the sampled scale.
+                size *= max(1, abs(plan.scaleMinimum), abs(plan.scaleMinimum + plan.scaleSpan))
+            case .sizeChange:
+                let plan = SceneParticleScalarChangePlan(operation)
+                let start = plan.value(at: 0), end = plan.value(at: 1)
+                guard start.isFinite, end.isFinite else { return nil }
+                // SizeChange consumes the instance multiplier again, after birth.
+                size *= max(1, instanceSize * max(abs(start), abs(end)))
+            default: return nil
+            }
+        }
+        // The instance ABI supplies Float sizes to the Sprite vertex function.
+        let vertexSize = Float(size)
+        guard vertexSize.isFinite, vertexSize > 0 else { return nil }
+        return Double(vertexSize)
+    }
+}
+
 extension SceneParticleRuntime {
     var playbackSimulators: [(Int, SceneParticleSimulator)] {
         layers.compactMap { layer in layer.rootRender.map { (layer.layerID, $0.simulator) } }

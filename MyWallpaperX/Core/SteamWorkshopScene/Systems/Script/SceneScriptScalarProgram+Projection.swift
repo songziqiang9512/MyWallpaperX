@@ -89,6 +89,10 @@ nonisolated extension SceneScriptScalarProgram {
         })
     }
 
+    static func targetsSceneBloomStrength(_ binding: SceneScriptBindingIR) -> Bool {
+        binding.owner.kind == .scene && binding.targetPath == [.key("general"), .key("bloomstrength")]
+    }
+
     static func projection(
         _ binding: SceneScriptBindingIR,
         descriptor: SceneRenderDescriptor,
@@ -103,7 +107,7 @@ nonisolated extension SceneScriptScalarProgram {
                   let authored = binding.authoredValue?.numberValue,
                   binding.userPropertyKey == nil else { return nil }
             let target: SceneDynamicTarget
-            if binding.targetPath == [.key("general"), .key("bloomstrength")] {
+            if targetsSceneBloomStrength(binding) {
                 guard binding.wrapperKeys == ["script", "value"],
                       binding.properties.isEmpty, descriptor.camera.bloom.consumes(.bloomStrength) else { return nil }
                 target = .scene(.bloomStrength)

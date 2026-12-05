@@ -10,13 +10,15 @@ extension WallpaperEngine {
         let ticket: PlaybackSwitchTicket
         let wallpaper: VideoWallpaper
         let path: String
-        let multiDisplayEnabled: Bool
+        var multiDisplayEnabled: Bool
         var fillMode: String
         var shouldLoop: Bool
         var sessions: [UInt32: DisplayDaemonSession] = [:]
         var requests: [UInt32: Int] = [:]
         var generations: [UInt32: UInt64] = [:]
         var visibleDisplays: Set<UInt32> = []
+        var hasCompleteVisibility: Bool { !sessions.isEmpty && visibleDisplays.count == sessions.count }
+        var lostDisplayDuringHandoff = false
         var cancellationDisplays: Set<UInt32> = []
         var cancellationCompletions: [() -> Void] = []
         var retirementDisplays: Set<UInt32> = []
@@ -39,7 +41,7 @@ extension WallpaperEngine {
     struct DeferredVideoSwitchPreparation {
         let wallpaper: VideoWallpaper
         let ticket: PlaybackSwitchTicket
-        let multiDisplayEnabled: Bool
+        var multiDisplayEnabled: Bool
         let fillMode: String
         let shouldLoop: Bool
     }
@@ -67,6 +69,23 @@ extension WallpaperEngine {
         }
     }
 
+    func updatePreparedVideoDisplayScope(_ enabled: Bool) {
+        videoCandidate?.multiDisplayEnabled = enabled
+        deferredVideoPreparation?.multiDisplayEnabled = enabled
+    }
+
+    func applyActiveVideoDisplayScope(_ enabled: Bool, executionID: UUID) {
+        guard let active = activeVideoExecution, active.id == executionID, !active.retired,
+              videoCandidate == nil, deferredVideoPreparation == nil,
+              active.multiDisplayEnabled != enabled else { return }
+        active.multiDisplayEnabled = enabled
+        currentMultiDisplayEnabled = enabled
+        let targets = videoTargetDisplayIDs(multiDisplayEnabled: enabled)
+        guard !targets.isEmpty, Set(active.sessions.keys) != Set(targets) else { return }
+        prepareVideoSwitch(active.wallpaper, ticket: active.ticket,
+            multiDisplayEnabled: enabled, videoFillMode: active.fillMode, shouldLoopCurrentItem: active.shouldLoop)
+    }
+
     func videoTargetDisplayIDs(multiDisplayEnabled: Bool) -> [CGDirectDisplayID] {
         multiDisplayEnabled ? displayIDs : Array(displayIDs.prefix(1))
     }
@@ -80,7 +99,7 @@ extension WallpaperEngine {
         if let pending = videoCandidate, pending.ticket.epoch > ticket.epoch { return }
         if let active = activeVideoExecution, active.ticket.epoch > ticket.epoch { return }
         if let visible = videoCandidate, visible.activated, !visible.cancelling,
-           !visible.sessions.isEmpty, visible.visibleDisplays.count == visible.sessions.count {
+           visible.hasCompleteVisibility {
             deferredVideoPreparation = .init(wallpaper: wallpaper, ticket: ticket,
                 multiDisplayEnabled: multiDisplayEnabled, fillMode: videoFillMode,
                 shouldLoop: shouldLoopCurrentItem)
@@ -96,6 +115,7 @@ extension WallpaperEngine {
         videoExecutions[execution.id] = execution
         videoCandidate = execution
         guard !displays.isEmpty else { failVideoExecution(execution, message: "No target display"); return }
+        let framePath = VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: execution.path)
         for display in displays {
             guard let session = ensureSession(for: display) else {
                 failVideoExecution(execution, message: String(localized: "Couldn’t start the video playback process")); return
@@ -109,7 +129,7 @@ extension WallpaperEngine {
             session.latestReadyPlayRequestID = nil
 #endif
             var command = DaemonCommand(action: "play", videoPath: execution.path,
-                framePath: wallpaper.staticFramePath, propertiesJSON: nil,
+                framePath: framePath, propertiesJSON: nil,
                 fillMode: videoFillMode, shouldLoopCurrentItem: shouldLoopCurrentItem,
                 volume: effectiveVolumeNormalized, playbackRate: targetPlaybackRate,
                 spectrumEnabled: currentSystemAudioSpectrumEnabled,
@@ -207,7 +227,7 @@ extension WallpaperEngine {
 #if DEBUG
         session.latestReadyPlayRequestID = event.requestID
 #endif
-        guard execution.visibleDisplays.count == execution.sessions.count else { return }
+        guard execution.hasCompleteVisibility else { return }
         execution.timeout?.cancel(); execution.timeout = nil
         if let switchVisible { switchVisible(execution.ticket, execution.id) }
         else { finalizeVideoExecution(execution) }
@@ -215,13 +235,18 @@ extension WallpaperEngine {
 
     private func finalizeVideoExecution(_ execution: VideoSwitchExecution) {
         guard videoCandidate === execution, !execution.cancelling, !execution.finalized,
-              execution.visibleDisplays.count == execution.sessions.count else { return }
+              execution.hasCompleteVisibility else { return }
         let previous = activeVideoExecution
         pendingVideoRecovery = nil
         execution.finalized = true
         videoCandidate = nil
         activeVideoExecution = execution
+        var needsDisplayRecovery = execution.lostDisplayDuringHandoff
         for (display, session) in execution.sessions {
+            guard session.process.isRunning else {
+                needsDisplayRecovery = true
+                continue
+            }
             session.latestFinalizedPlayRequestID = execution.requests[display]
             sendVideoExecutionControl("finalizeVideo", execution: execution, session: session)
             displayCrashCounts[display] = 0
@@ -242,6 +267,14 @@ extension WallpaperEngine {
             object: self, userInfo: ["videoPath": execution.path])
         replayDeferredVideoEndIfNeeded()
         runDeferredVideoPreparationIfPossible()
+
+        guard activeVideoExecution === execution, !execution.retired, videoCandidate == nil else { return }
+        let targets = videoTargetDisplayIDs(multiDisplayEnabled: execution.multiDisplayEnabled)
+        guard !targets.isEmpty,
+              needsDisplayRecovery || Set(execution.sessions.keys) != Set(targets) else { return }
+        prepareVideoSwitch(execution.wallpaper, ticket: execution.ticket,
+            multiDisplayEnabled: execution.multiDisplayEnabled, videoFillMode: execution.fillMode,
+            shouldLoopCurrentItem: execution.shouldLoop)
     }
 
     private func runDeferredVideoPreparationIfPossible() {
@@ -442,7 +475,7 @@ extension WallpaperEngine {
             } else if execution.cancelling {
                 execution.cancellationDisplays.remove(session.displayID)
                 finishVideoCancellationIfPossible(execution)
-            } else if !execution.finalized {
+            } else if !execution.finalized, !execution.hasCompleteVisibility {
                 failVideoExecution(execution, message: "Video playback process exited during preparation")
             }
         }

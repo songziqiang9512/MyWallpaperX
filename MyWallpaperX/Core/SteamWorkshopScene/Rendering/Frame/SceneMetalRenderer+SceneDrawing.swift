@@ -15,12 +15,14 @@ extension SceneMetalRenderer {
         specializedBaseTextureSamplings: [Int: SceneTextureSampling],
         imagePipeline: SceneImageLayerPipeline?,
         frameProjection: SceneMetalRendererFrameWorldProjection,
-        frameVisibleLayerIDs: Set<Int>,
-        frameLightSnapshot: SceneLightSnapshot,
+        frameVisibleLayerIDs: Set<Int>, frameLightSnapshot: SceneLightSnapshot,
+        pointVolumePipeline: ScenePointVolumePipeline?, drawsCanvasPointVolume: Bool, activeSpotLight: SceneSpotLightRuntime?,
         preparedParticleBatches: [SceneParticleDrawBatch],
         particlePipeline: SceneParticleMetalPipeline?,
         offscreenTexturePool: SceneOffscreenTexturePool?,
         frameContext: SceneFrameContext,
+        bloom: SceneBloomConfiguration,
+        allowsSceneReflection: Bool,
         cameraFrame: SceneParticleCameraFrame,
         freeBackdrop: (rgb: UInt32, texture: MTLTexture)?,
         encodeSourceUpdates: ((MTLCommandBuffer, SceneSourceUpdateTransaction, StaticModelFrame) -> Void)?,
@@ -30,7 +32,7 @@ extension SceneMetalRenderer {
         sourceUpdateTransaction: SceneSourceUpdateTransaction,
         modelFrame: StaticModelFrame,
         effectExecutionTrace: SceneEffectExecutionFrameTrace?,
-        mainTarget: MTLTexture,
+        mainTarget: MTLTexture, multisampleTargets: MainMultisampleTargets?,
         sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
         displayMappingInput: inout SceneDisplayMappingPostProcess.Input,
         volumeUse: inout SceneVolumeUse.Rendered,
@@ -155,7 +157,9 @@ extension SceneMetalRenderer {
             groupRuntime: compositionGroupRuntime, commandBuffer: commandBuffer,
             frameEpoch: textureRegistry.frameEpoch)
         reflectionFrame = reflection
-        let environmentSource: (MTLCommandBuffer) -> SceneFrameTextureResource? = reflection.resolve
+        let environmentSource: ((MTLCommandBuffer) -> SceneFrameTextureResource?)?
+        if allowsSceneReflection { environmentSource = { reflection.resolve($0) } }
+        else { environmentSource = nil }
 #if DEBUG
         performanceTelemetry?.beginStage("prepass-particles")
 #endif
@@ -251,7 +255,7 @@ extension SceneMetalRenderer {
                 sorting: sortsTransparency, mayOrderText: mayOrderText, modelFrame: modelFrame,
                 visible: frameVisibleLayerIDs, cameraFrame: cameraFrame, snapshot: frameContext.dynamicValues,
                 worldFrames: frameWorldFrames, utility: utilityExecution,
-                backgroundCuts: backgroundCuts, particleBatches: particleBatchesByID) : nil
+                backgroundCuts: backgroundCuts, particleBatches: particleBatchesByID, activeSpotLight: activeSpotLight) : nil
         let orderedLayers = reorderedLayers ?? frameProjection.orderedLayers
         let runtime = imageCompositor.resolvedMaterialRuntime
         let executionLayerIDs = runtime?.executionLayerIDs ?? []
@@ -269,38 +273,17 @@ extension SceneMetalRenderer {
             guard imagePipeline?.multisampleRasterSampleCount == samples,
                   layer.utilityLayer == nil, (layer.colorBlendMode ?? 0) == 0,
                   imageTextures.geometryProducts[layer.id] == nil,
-                  baseMaterialProviderBindings.lightingProfile(for: layer)?.surfaceEnabled != true
+                  baseMaterialProviderBindings.lightingProfile(for: layer)?
+                    .drawsSurface(allowsSceneReflection: allowsSceneReflection) != true
             else { return false }
             return modelFrame.imageMaterialStates[layer.id].map {
                 imagePipeline?.supports($0, rasterSampleCount: samples) == true
             } ?? true
         }
         func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]? = nil) -> Int? {
-            guard let pipeline = staticModelResources.pipeline,
-                  let draws = modelFrame.prepared ?? precomputed ?? shadowDrawCandidates(orderedLayers: orderedLayers,
-                visible: frameVisibleLayerIDs, worldFrames: frameWorldFrames,
-                snapshot: frameContext.dynamicValues, groups: nil, state: modelFrame),
-                  let first = orderedLayers.firstIndex(where: {
-                      draws[$0.id]?.isEmpty == false
-                  }) else { return nil }
-            modelFrame.prepared = draws
-            let missingAdditive = pipeline.hasMissingMultisampleAdditive
-            let missingReflection = pipeline.hasMissingMultisampleReflection
-            if missingAdditive || missingReflection {
-                let incompatible = draws.contains { id, parts in
-                    let checksReflection = missingReflection
-                        && staticModelResources.reflectiveLayerIDs.contains(id)
-                        && frameLayersByID[id].map { cameraFrame.resolvesPerspective(for: $0) } == true
-                    return parts.contains { draw in
-                        let additive = draw.entry.materialBlending == .additive
-                        return additive && missingAdditive
-                            || checksReflection && (draw.material.surfaceProfile?.reflectivity ?? 0) > 0
-                                && !pipeline.preservesReflectionInMultisample(additiveRGB: additive)
-                    }
-                }
-                if incompatible { return nil }
-            }
-            return first
+            self.firstNativeModelLayer(precomputed, orderedLayers: orderedLayers, visible: frameVisibleLayerIDs,
+                worldFrames: frameWorldFrames, snapshot: frameContext.dynamicValues, layerByID: frameLayersByID,
+                cameraFrame: cameraFrame, modelFrame: modelFrame, allowsSceneReflection: allowsSceneReflection)
         }
         var rootMultisample: RootMultisamplePlan?
         if let targets = nativeRootTargets, !staticModelResources.isEmpty,
@@ -312,7 +295,7 @@ extension SceneMetalRenderer {
            runtime?.hasSourceMaterialSceneEnvironmentConsumer != true,
            let plan = clearRootMultisamplePlan(orderedLayers: orderedLayers, visible: frameVisibleLayerIDs,
                graphLayers: executionLayerIDs.intersection(frameVisibleLayerIDs),
-               utility: utilityExecution, layersByID: frameLayersByID,
+               utility: utilityExecution, layersByID: frameLayersByID, activeSpotLight: activeSpotLight,
                allowsOrdinaryLayer: { allowsNativeOrdinaryLayer($0, samples: targets.sampleCount) },
                canPrepareLocalOutput: { layer in
                    guard layer.contentKind == "image", ordinaryDepthLayerIDs.contains(layer.id),
@@ -388,31 +371,9 @@ extension SceneMetalRenderer {
             activeStaticModelConsumerLayerIDs: activeStaticModelNamedAlbedoLayerIDs,
             topologyRevision: layerTopology?.topologyRevision ?? 0,
             sourceAfterLayerIDByLayerID: {
-                var points: [Int: Int] = [:]
-                var previousEligible = Set<Int>()
-                for layer in orderedLayers {
-                    guard let utility = layer.utilityLayer else { continue }
-                    if utility.copyBackground || utility.kind == .fullscreen
-                        || availableExecutionLayerIDs.contains(layer.id)
-                        || dependencyRuntime.requiresGraphOutputCapture(for: layer.id) {
-                        points[layer.id] = layer.id
-                    }
-                }
-                for plans in frameProjection.utilityExecution.plansByTriggerLayerID.values {
-                    for plan in plans where availableExecutionLayerIDs.contains(plan.layerID) {
-                        points[plan.layerID] = plan.triggerLayerID
-                        if plan.kind == .composition,
-                           dependencyRuntime.requiresGraphOutputCapture(for: plan.layerID),
-                           !frameVisibleLayerIDs.contains(plan.layerID),
-                           let layer = frameLayersByID[plan.layerID],
-                           layer.parentID == nil, layer.childLayerIDs.isEmpty,
-                           layer.utilityLayer?.framebufferSource == nil {
-                            previousEligible.insert(plan.layerID)
-                        }
-                    }
-                }
-                return (points, previousEligible, previousEligible.isEmpty ? []
-                    : Set(frameProjection.utilityExecution.memberRootsByLayerID.keys))
+                resolvedMaterialUtilitySourceCuts(orderedLayers: orderedLayers,
+                    availableExecutionLayerIDs: availableExecutionLayerIDs, visibleLayerIDs: frameVisibleLayerIDs,
+                    layersByID: frameLayersByID, utilityExecution: utilityExecution)
             }
         ) else {
             imageCompositor.recordResolvedMaterialFramePreflightFailure(
@@ -482,7 +443,7 @@ extension SceneMetalRenderer {
 #if DEBUG
         let hubPrepassStart = ProcessInfo.processInfo.systemUptime
 #endif
-        let shadowLights = staticModelResources.directionalShadowDimensionLimit == nil ? [] : frameLightSnapshot.shadowLights
+        let shadowLights = modelFrame.shadowDimensionLimit == nil ? [] : frameLightSnapshot.shadowLights
         modelFrame.shadowLights = shadowLights
         if !staticModelResources.failedShadowReceiverLayerIDs.isDisjoint(with: frameVisibleLayerIDs),
            !frameLightSnapshot.shadowLights.isEmpty {
@@ -499,7 +460,7 @@ extension SceneMetalRenderer {
                 groups: compositionGroupRuntime, state: modelFrame)) : nil
         // All callers inspect the same pre-source image/plan facts. Preserve
         // their short cuts while avoiding duplicate reflection-demand scans.
-        let hasReadyReflectiveModel = staticModelResources.reflectiveLayerIDs.contains { id in
+        let hasReadyReflectiveModel = allowsSceneReflection && staticModelResources.reflectiveLayerIDs.contains { id in
             guard let pipeline = staticModelResources.pipeline, frameVisibleLayerIDs.contains(id),
                   frameProjection.utilityExecution.memberRootsByLayerID[id] == nil,
                   !activeStaticModelNamedAlbedoLayerIDs.contains(id),
@@ -529,12 +490,16 @@ extension SceneMetalRenderer {
             sourceConsumers = demanded
             return demanded
         }
-        var reflectionDemand: ImageReflectionDemand?
+        var reflectionDemand: ImageReflectionDemand? = hasNoReflectionReceivers ? .init() : nil
         func reflectionConsumers() -> ImageReflectionDemand {
             if let reflectionDemand { return reflectionDemand }
             var demand = imageReflectionDemand(imageTextures: imageTextures,
                 framePlans: resolvedMaterialFrameTargetPlans, visibleLayerIDs: frameVisibleLayerIDs,
-                orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers)
+                orderedLayers: orderedLayers, cameraFrame: cameraFrame, groupMembers: groupMembers,
+                includesBuiltin: allowsSceneReflection)
+            if allowsSceneReflection, !demand.puppet {
+                demand.puppet = preparationRequests.contains { $0.frameInputs.puppetAtlasSurface?.needsEnvironment == true }
+            }
             if !demand.material, let runtime, runtime.hasSourceMaterialSceneEnvironmentConsumer {
                 demand.material = demandedSourceMaterials(in: runtime).contains { consumer in
                     runtime.sourceMaterials[consumer.prototypeLayerID]?.requiresSceneEnvironment == true
@@ -542,9 +507,6 @@ extension SceneMetalRenderer {
             }
             reflectionDemand = demand
             return demand
-        }
-        func requiresLiveImageReflection() -> Bool {
-            allowsSceneReflection && reflectionConsumers().hasConsumers
         }
         // The Puppet terminal only binds the environment already prepared before
         // ordered drawing. It is a 1× boundary without an offscreen source pass.
@@ -614,11 +576,11 @@ extension SceneMetalRenderer {
                 }
                 func canContinueOrdinaryRaster(_ layer: SceneRenderDescriptor.Layer) -> Bool {
                     hasNoSuffixDependencies(layer) && mainLayerAllowsMultisampling(layer,
-                        visible: frameVisibleLayerIDs, allowsOrdinaryLayer: allowsOrdinaryLayer)
+                        visible: frameVisibleLayerIDs, activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer)
                 }
                 if startsAtClear, !requiresMaterialReflection(),
                    mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
-                       allowsOrdinaryLayer: allowsClearOrdinaryLayer),
+                       activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsClearOrdinaryLayer),
                    let witness, mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
                     ordinaryRasterProjection = witness.image
@@ -640,7 +602,7 @@ extension SceneMetalRenderer {
                 }
             } else if startsAtClear
                 && mainLayersAllowMultisampling(orderedLayers, visible: frameVisibleLayerIDs,
-                    allowsOrdinaryLayer: allowsOrdinaryLayer) {
+                    activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer) {
                 if !requiresMaterialReflection(), firstNativeModelLayer(shadowCandidates) != nil,
                    mainPass.prepareMultisampling(multisampleTargets.forTarget(mainTarget)) {
                     rootMultisample = .clear(localOutput: nil, resolvesBeforeUtility: nil)
@@ -650,7 +612,7 @@ extension SceneMetalRenderer {
                 let suffix = orderedLayers[start...]
                 if suffix.allSatisfy(hasNoSuffixDependencies)
                     && mainLayersAllowMultisampling(suffix, visible: frameVisibleLayerIDs,
-                    allowsOrdinaryLayer: allowsOrdinaryLayer) {
+                    activeSpotLight: activeSpotLight, allowsOrdinaryLayer: allowsOrdinaryLayer) {
                     rootMultisample = .afterColor(layerID: orderedLayers[start].id, targets: multisampleTargets)
                 }
             }
@@ -658,34 +620,34 @@ extension SceneMetalRenderer {
         let hasSourceMaterials = runtime?.sourceMaterials.isEmpty == false
         displayMappingInput = displayMappingPostProcess?.input(for: drawable.texture,
             clearEnabled: frameDescriptor.camera.clearEnabled,
-            hasPersistentSceneColor: sceneColor != nil, hasShadowReceiver: hasShadowReceiver,
-            hasSourceMaterials: hasSourceMaterials,
-            requiresReflection: requiresLiveImageReflection) ?? .textureSource
+            hasPersistentSceneColor: sceneColor != nil,
+            hasCompetingColorLeases: shadowCandidates != nil && (hasReadyReflectiveModel
+                || (allowsSceneReflection ? reflectionConsumers().hasConsumers : reflectionConsumers().material)
+                || runtime.map { hasSourceMaterials && !demandedSourceMaterials(in: $0).isEmpty } == true)) ?? .textureSource
         let terminalExtent: (width: Int, height: Int)? = sceneColor == nil && displayMappingPostProcess != nil
             && displayMappingInput == .textureSource ? (drawable.texture.width, drawable.texture.height) : nil
         // The late named-shadow owner prepares its own ordered depth set.
-        let hasLiveReflectionDemand = !preparesNamedModelShadow
-            && (hasReadyReflectiveModel || requiresLiveImageReflection())
+        let hasLiveReflectionDemand = allowsSceneReflection && !preparesNamedModelShadow
+            && (hasReadyReflectiveModel || reflectionConsumers().hasConsumers)
         var optionalScratch: [SceneOffscreenTexturePool.PinnedTexture]?
-        if let pool = offscreenTexturePool,
-           let targets = reserveOptionalEffectScratch(requiresShadow: shadowCandidates != nil,
-            requiresReflection: { hasLiveReflectionDemand },
+        if shadowCandidates != nil || hasLiveReflectionDemand, let pool = offscreenTexturePool,
+           let targets = reserveCompositionScratch(
             pool: pool, imageTextures: imageTextures,
             frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
             visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
             worldFrames: frameWorldFrames, cameraFrame: cameraFrame, parallax: parallaxConfiguration,
-            terminalExtent: terminalExtent,
+            terminalExtent: terminalExtent, allowsSceneReflection: allowsSceneReflection,
             commandBuffer: commandBuffer) {
             optionalScratch = targets
         }
         func prepareTerminalAndFramebufferCapacity() -> Bool {
             prepareTerminalCapacity(sceneColor: sceneColor,
-                target: drawable.texture, dynamicValues: frameContext.dynamicValues)
+                target: drawable.texture, bloom: bloom)
                 && prepareFramebufferSnapshotCapacity(orderedLayers: orderedLayers,
                     visible: frameVisibleLayerIDs, framePlans: resolvedMaterialFrameTargetPlans,
                     imageTextures: imageTextures, frameContext: frameContext,
                     batches: particleBatchesByID, particlePipeline: particlePipeline,
-                    mainPass: mainPass, groups: compositionGroupRuntime,
+                    mainPass: mainPass, groups: groups,
                     utilityExecution: frameProjection.utilityExecution)
         }
         if optionalScratch != nil, let shadowCandidates, let pool = offscreenTexturePool {
@@ -789,6 +751,10 @@ extension SceneMetalRenderer {
                 consumers: demanded, registry: textureRegistry, pool: offscreenTexturePool,
                 mainPass: mainPass, commandBuffer: commandBuffer,
                 prepareOptionalEnvironment: defersEnvironment ? prepareEnvironment : nil,
+                earlySourceByteAllowance: displayMappingInput == .colorAttachment && preparesReflection
+                    && !clearsAuthoredEnvironment ? removableDisplayScratchBytes(pool: offscreenTexturePool,
+                        target: mainTarget, composition: optionalScratch, rootRaster: rootMultisample,
+                        knownLateCapture: utilityExecution.hasProjectColorCapture(visibleLayerIDs: frameVisibleLayerIDs)) : nil,
                 sourceDrawColor4: { id in
                     guard let layer = frameLayersByID[id] else { return nil }
                     let values = frameContext.dynamicValues
@@ -921,12 +887,12 @@ extension SceneMetalRenderer {
                 commandBuffer: commandBuffer, leases: &frameDepthLeases,
                 terminalCapacity: {
                     guard prepareTerminalCapacity(sceneColor: sceneColor, target: drawable.texture,
-                        dynamicValues: frameContext.dynamicValues) else { return false }
-                    if sceneColor == nil, displayMappingPostProcess != nil {
+                        bloom: bloom) else { return false }
+                    if let terminalExtent {
                         // Only capacity/pin here. The coordinator's one-shot
                         // display reservation still belongs to terminal encode.
                         guard let targets = pool.reserveCompositionTargets(
-                            dimensions: [(drawable.texture.width, drawable.texture.height)],
+                            dimensions: [terminalExtent],
                             commandBuffer: commandBuffer) else { return false }
                         targets.forEach { mainPass.retainCompositionPin($0.pin) }
                     }
@@ -950,6 +916,43 @@ extension SceneMetalRenderer {
             mainPass.closeForOffscreen()
             return .deferred(reasonCode: reason)
         }
+        let boundedSuffix = boundedColorSuffix(afterColorPlan: rootMultisample, witness: ordinaryRasterProjection,
+            orderedLayers: orderedLayers, visible: frameVisibleLayerIDs, imageTextures: imageTextures,
+            cameraFrame: cameraFrame, didPrepareOutput: preparedGraphOutputLayerIDs,
+            utility: utilityExecution, target: mainTarget, hasSharedTerminalScratch: terminalExtent != nil) { layer in
+            let model = ordinaryImageModelMatrix(for: layer, imageTextures: imageTextures,
+                worldFrames: frameWorldFrames, parallax: parallaxMouseNormalized,
+                configuration: parallaxConfiguration, camera: cameraFrame, usesPerspective: false,
+                dynamicValues: frameContext.dynamicValues)
+            return (layer.id, model, cameraFrame.viewProjection(for: layer) * model)
+        }
+        if let multisampleTargets, groups == nil, !resolvedMaterialFrameTargetPlans.isEmpty,
+           let pool = offscreenTexturePool, let imagePipeline,
+           modelFrame.hasSceneDepthDecision(for: mainPass)
+            || !frameVisibleLayerIDs.contains(where: { staticModelResources[$0] != nil }),
+           !particleBatches.contains(where: { $0.draw.renderState.depthWriteEnabled }) {
+            prepareLocalTerminalRaster(on: mainPass, targets: multisampleTargets, pool: pool, pipeline: imagePipeline,
+                commandBuffer: commandBuffer) {
+                guard !utilityExecution.hasProjectColorCapture(visibleLayerIDs: frameVisibleLayerIDs) else { return false }
+                if optionalScratch == nil {
+                    guard let required = reserveCompositionScratch(pool: pool, imageTextures: imageTextures,
+                        frameContext: frameContext, framePlans: resolvedMaterialFrameTargetPlans,
+                        visibleLayerIDs: frameVisibleLayerIDs, orderedLayers: orderedLayers,
+                        worldFrames: frameWorldFrames, cameraFrame: cameraFrame, parallax: parallaxConfiguration,
+                        terminalExtent: terminalExtent, allowsSceneReflection: allowsSceneReflection,
+                        commandBuffer: commandBuffer) else { return false }
+                    required.forEach { mainPass.retainCompositionPin($0.pin) }
+                }
+                guard hasRequiredCapacity || prepareTerminalAndFramebufferCapacity() else { return false }
+                if let extent = boundedSuffix?.attachment {
+                    _ = mainPass.reserveColorSuffix(width: extent.width, height: extent.height, {
+                        pool.reserveDisplayScratch(width: $0, height: $1, commandBuffer: $2, use: .colorSuffix)
+                    })
+                }
+                return true
+            }
+        }
+        defer { mainPass.prepareLocalTerminal = nil }
         return encodeOrderedLayers(
             orderedLayers: orderedLayers,
             initiallyStopped: stopsAfterClaimedFailure,
@@ -975,10 +978,11 @@ extension SceneMetalRenderer {
             reflection: reflection,
             environmentSource: environmentSource,
             modelFrame: modelFrame,
-            volumeUse: &volumeUse,
+            pointVolumePipeline: pointVolumePipeline, drawsCanvasPointVolume: drawsCanvasPointVolume,
+            activeSpotLight: activeSpotLight, volumeUse: &volumeUse,
             mainPass: mainPass,
             rootMultisample: rootMultisample,
-            ordinaryRasterProjection: ordinaryRasterProjection,
+            ordinaryRasterProjection: ordinaryRasterProjection, boundedSuffix: boundedSuffix,
             compositionGroupRuntime: compositionGroupRuntime,
             commandBuffer: commandBuffer,
             effectExecutionTrace: effectExecutionTrace,

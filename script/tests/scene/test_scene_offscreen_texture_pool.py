@@ -55,10 +55,11 @@ SWIFT_SOURCES = [
 ]
 
 
-HARNESS = "".join(
-    ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+SUPPORT = (FIXTURES / "SceneOffscreenPoolSupport.swift").read_text(encoding="utf-8")
+HARNESS = SUPPORT + "".join(
+    (FIXTURES / name).read_text(encoding="utf-8")
     for name in (
-        "SceneOffscreenPoolSupport.swift",
         "SceneOffscreenPoolHarness.swift",
         "SceneOffscreenPoolPlanningChecks.swift",
         "SceneOffscreenPoolSharedBatchChecks.swift",
@@ -69,6 +70,10 @@ HARNESS = "".join(
 
 
 class SceneOffscreenTexturePoolTests(unittest.TestCase):
+    def test_point_volume_depth_waits_for_gpu_without_evicting_color(self) -> None:
+        for name, passed in self.result["pointVolumeDepthRetirement"].items():
+            self.assertIs(passed, True, name)
+
     @classmethod
     def setUpClass(cls) -> None:
         if shutil.which("swiftc") is None:
@@ -121,6 +126,11 @@ class SceneOffscreenTexturePoolTests(unittest.TestCase):
     def test_reflection_resources_are_atomic_budgeted_and_submission_pinned(self) -> None:
         for key, passed in self.result["reflectionResidency"].items():
             self.assertTrue(passed, key)
+
+    def test_terminal_resolve_replaces_scratch_and_yields_to_required_targets(self) -> None:
+        for name, passed in self.result["terminalResolveResidency"].items():
+            with self.subTest(check=name):
+                self.assertTrue(passed)
 
     def test_automatic_budget_admits_302_shape_without_weakening_explicit_cap(self) -> None:
         self.assertTrue(self.result["automaticBudgetBoundsAreStable"])

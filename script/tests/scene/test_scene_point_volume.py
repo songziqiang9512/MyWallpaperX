@@ -105,6 +105,19 @@ class ScenePointVolumeTests(unittest.TestCase):
                 self.assertEqual(row["encoded"], bool(rect), row)
                 self.assertEqual(row["rect"], rect, row)
 
+    def test_canvas_affine_projection_draws_without_a_depth_attachment(self):
+        canvas = self.pixels["canvas"]
+        self.assertTrue(canvas["sameRGBA"])
+        self.assertEqual(canvas["depthBytes"], 0)
+        self.assertTrue(canvas["rect"])
+        self.assertAlmostEqual(canvas["lightCenter"][0] - canvas["background"][0], 2, delta=0.01)
+        for cut in canvas["cuts"]:
+            self.assertAlmostEqual(cut[0] - canvas["background"][0], 1, delta=0.01)
+            self.assertEqual(cut[1:], canvas["background"][1:])
+        self.assertFalse(canvas["outsideEncoded"])
+        self.assertEqual(canvas["edge"], canvas["background"])
+        self.assertEqual(canvas["lightCenter"][1:], canvas["background"][1:])
+
     def test_depth_footprint_preserves_hdr_and_occluder_pixels(self):
         for name in ("tilted", "near-clip", "edge", "inside", "native-extent"):
             with self.subTest(name=name):
@@ -129,6 +142,13 @@ class ScenePointVolumeTests(unittest.TestCase):
         self.assertTrue(mixed["encoded"])
         self.assertFalse(mixed["analyticOnly"])
         self.assertGreater(mixed["center"][0], analytic["center"][0])
+
+    def test_zero_radiance_neither_draws_nor_expands_a_visible_light(self):
+        for color in ("sdr", "hdr"):
+            with self.subTest(color=color):
+                result = self.pixels[f"zeroRadiance-{color}"]
+                self.assertEqual(result, {"noDraw": True, "sameBackground": True,
+                    "sameMixedRGBA": True, "sameDepthExtent": True, "hasNarrowDraw": True})
 
     def test_high_exponent_center_crossing_matches_analytic_integral(self):
         uniform = self.pixels["hdrUniformDensity"]

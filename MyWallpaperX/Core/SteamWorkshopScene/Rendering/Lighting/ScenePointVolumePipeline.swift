@@ -10,6 +10,19 @@ final class ScenePointVolumePipeline {
         let vertical: SIMD4<Float>
         var depthOrigin = SIMD2<UInt32>.zero
 
+        var isOrthographic: Bool { horizontal.w != 0 }
+
+        init(orthographicViewProjection: simd_float4x4) {
+            let world = simd_inverse(orthographicViewProjection)
+            let start = world.columns.3
+            let depth = world.columns.2
+            let length = simd_length(SIMD3(depth.x, depth.y, depth.z))
+            originAndNear = SIMD4(start.x, start.y, start.z, 0)
+            forwardAndFar = SIMD4(depth.x / length, depth.y / length, depth.z / length, length)
+            horizontal = SIMD4(world.columns.0.x, world.columns.0.y, world.columns.0.z, 1)
+            vertical = world.columns.1
+        }
+
         init(origin: SIMD3<Float>, near: Float, forward: SIMD3<Float>, far: Float,
              horizontal: SIMD3<Float>, vertical: SIMD3<Float>) {
             originAndNear = SIMD4(origin, near)
@@ -74,6 +87,7 @@ final class ScenePointVolumePipeline {
         let near: Double
         let far: Double
         let rayMagnitude: Double
+        let isOrthographic: Bool
 
         init?(_ camera: Camera) {
             origin = Self.xyz(camera.originAndNear)
@@ -91,8 +105,9 @@ final class ScenePointVolumePipeline {
             depthScale = simd_length(depthAxis)
             near = Double(camera.originAndNear.w)
             far = Double(camera.forwardAndFar.w)
+            isOrthographic = camera.isOrthographic
             rayMagnitude = max(Self.magnitude(origin),
-                near * (simd_length(horizontal) + simd_length(vertical) + simd_length(front)))
+                (isOrthographic ? 1 : near) * (simd_length(horizontal) + simd_length(vertical) + simd_length(front)))
         }
 
         func bounds(of light: Light, in frame: SIMD4<Int>) -> SIMD4<Int>? {
@@ -104,19 +119,23 @@ final class ScenePointVolumePipeline {
             let z = simd_dot(delta, forward)
             let depthRadius = radius * depthScale
             if z + depthRadius < near || z - depthRadius > far { return nil }
-            guard z - depthRadius > near else { return frame }
+            guard isOrthographic || z - depthRadius > near else { return frame }
 
-            let radiusSquared = radius * radius
-            let a = (z - depthRadius) * (z + depthRadius)
-            func slopes(_ axis: SIMD3<Double>) -> SIMD2<Double> {
-                let u = simd_dot(delta, axis)
-                let b = u * z - radiusSquared * simd_dot(axis, forward)
-                let c = u * u - radiusSquared * simd_dot(axis, axis)
+            func limits(_ axis: SIMD3<Double>) -> SIMD2<Double> {
+                let center = simd_dot(delta, axis)
+                if isOrthographic {
+                    let extent = radius * simd_length(axis)
+                    return SIMD2(center - extent, center + extent)
+                }
+                let radiusSquared = radius * radius
+                let a = (z - depthRadius) * (z + depthRadius)
+                let b = center * z - radiusSquared * simd_dot(axis, forward)
+                let c = center * center - radiusSquared * simd_dot(axis, axis)
                 let root = sqrt(b * b - a * c)
                 return SIMD2((b - root) / a, (b + root) / a)
             }
-            let x = slopes(right)
-            let y = slopes(up)
+            let x = limits(right)
+            let y = limits(up)
             guard x.x.isFinite, x.y.isFinite, y.x.isFinite, y.y.isFinite else { return frame }
             let halfWidth = Double(frame.z) * 0.5
             let halfHeight = Double(frame.w) * 0.5
@@ -144,10 +163,12 @@ final class ScenePointVolumePipeline {
     let quadraturePointCount: Int
 
     init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat,
-          usesSixPointQuadrature: Bool = false) {
+          usesSixPointQuadrature: Bool = false, usesDepth: Bool = true) {
         let constants = MTLFunctionConstantValues()
         var sixPoint = usesSixPointQuadrature
+        var cameraDepth = usesDepth
         constants.setConstantValue(&sixPoint, type: .bool, index: 0)
+        constants.setConstantValue(&cameraDepth, type: .bool, index: 1)
         guard let vertex = library.makeFunction(name: "scenePointVolumeVertex"),
               let fragment = try? library.makeFunction(name: "scenePointVolumeFragment", constantValues: constants)
         else { return nil }
@@ -171,7 +192,7 @@ final class ScenePointVolumePipeline {
         self.state = state
     }
 
-    func prepare(
+    static func prepare(
         lights: [SceneLightSnapshot.Point],
         camera: Camera,
         viewport: (width: Int, height: Int),
@@ -185,7 +206,8 @@ final class ScenePointVolumePipeline {
             guard let volume = light.volume else { return nil }
             let power = Double(light.intensity) * Double(volume.density) * 0.05
             let radiance = SIMD3<Float>(SIMD3<Double>(light.color) * power)
-            guard radiance.x.isFinite, radiance.y.isFinite, radiance.z.isFinite else { return nil }
+            guard radiance.x.isFinite, radiance.y.isFinite, radiance.z.isFinite, radiance != .zero
+            else { return nil }
             let packed = Light(centerAndRadius: SIMD4(light.position, light.radius),
                          radianceAndExponent: SIMD4(radiance, volume.exponent))
             if let projection {
@@ -212,7 +234,7 @@ final class ScenePointVolumePipeline {
                      usesOnlyAnalyticIntegration: usesOnlyAnalyticIntegration)
     }
 
-    func draw(_ prepared: PreparedDraw, depth: MTLTexture, depthOrigin: SIMD2<UInt32>,
+    func draw(_ prepared: PreparedDraw, depth: MTLTexture? = nil, depthOrigin: SIMD2<UInt32> = .zero,
               encoder: MTLRenderCommandEncoder) {
         var camera = prepared.camera
         camera.depthOrigin = depthOrigin
@@ -223,7 +245,7 @@ final class ScenePointVolumePipeline {
         encoder.setFragmentBytes(prepared.lights, length: prepared.lights.count * MemoryLayout<Light>.stride, index: 0)
         encoder.setFragmentBytes(&camera, length: MemoryLayout<Camera>.stride, index: 1)
         encoder.setFragmentBytes(&count, length: MemoryLayout<UInt32>.stride, index: 2)
-        encoder.setFragmentTexture(depth, index: 0)
+        if let depth { encoder.setFragmentTexture(depth, index: 0) }
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)

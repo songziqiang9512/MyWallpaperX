@@ -15,6 +15,7 @@ REPOSITORY_SOURCE = (
 )
 
 POINT_VOLUME_SHADER = REPOSITORY_SOURCE.parent.parent / "Lighting/ScenePointVolume.metal"
+PLAYBACK_QUALITY_SOURCE = REPOSITORY_ROOT / "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift"
 
 HARNESS = r'''
 import Foundation
@@ -48,12 +49,14 @@ final class SceneSpotLightPipeline {
 }
 
 final class ScenePointVolumePipeline {
-    static var attempts: [Bool] = []
+    static var attempts: [[Bool]] = []
+    static var failsSixPoint = true
+    static var failsFourPoint = false
 
     init?(device: MTLDevice, library: MTLLibrary, pixelFormat: MTLPixelFormat,
-          usesSixPointQuadrature: Bool = false) {
-        Self.attempts.append(usesSixPointQuadrature)
-        if usesSixPointQuadrature { return nil }
+          usesSixPointQuadrature: Bool = false, usesDepth: Bool = true) {
+        Self.attempts.append([usesDepth, usesSixPointQuadrature])
+        if usesSixPointQuadrature ? Self.failsSixPoint : Self.failsFourPoint { return nil }
     }
 }
 
@@ -71,7 +74,7 @@ final class SceneLitImageLayerPipeline {
     static let attempts = Counter()
     let deviceRegistryID: UInt64
 
-    init?(device: MTLDevice, pixelFormat: MTLPixelFormat) {
+    init?(device: MTLDevice, pixelFormat: MTLPixelFormat, puppetAtlas: Bool = false) {
         Self.attempts.increment()
         deviceRegistryID = device.registryID
     }
@@ -88,6 +91,8 @@ enum ScenePuppetClipping {
 struct SceneImageLayerPipeline {
     enum BlendMode { case additive, alphaWeightedAdditive }
     init?(device: MTLDevice, pixelFormat: MTLPixelFormat, blendMode: BlendMode) {}
+    static func preparePuppetReflection(device: MTLDevice, pixelFormat: MTLPixelFormat,
+                                        atlas: Bool = false) -> MTLRenderPipelineState? { nil }
 }
 
 @main
@@ -158,12 +163,31 @@ enum Harness {
 
         let ultra = SceneImageEffectPipelineRepository(device: device, usesSixPointQuadrature: true)
         let pointWasUnprepared = ScenePointVolumePipeline.attempts.isEmpty
-        let fallback = ultra.pointVolume()
-        let fallbackWasReused = fallback != nil && ultra.pointVolume() === fallback
+        let fallback = ultra.pointVolume()?.pipeline(for: .ultra)
+        let canvasFallback = ultra.pointVolume(usesDepth: false)?.pipeline(for: .ultra)
+        let fallbackWasReused = fallback != nil && ultra.pointVolume()?.pipeline(for: .ultra) === fallback
+            && canvasFallback != nil && canvasFallback !== fallback
+            && ultra.pointVolume(usesDepth: false)?.pipeline(for: .ultra) === canvasFallback
+            && ultra.pointVolume()?.supportsBothOrders == false
+
+        ScenePointVolumePipeline.failsSixPoint = false
+        let high = SceneImageEffectPipelineRepository(device: device)
+        let both = high.pointVolume(usesDepth: false)!
+        let highPipeline = both.pipeline(for: .enabled), ultraPipeline = both.pipeline(for: .ultra)
+        let preparedBothOrders = both.supportsBothOrders && highPipeline != nil
+            && ultraPipeline != nil && highPipeline !== ultraPipeline && both.pipeline(for: .disabled) == nil
+            && high.pointVolume(usesDepth: false)?.pipeline(for: .enabled) === highPipeline
+            && high.pointVolume(usesDepth: false)?.pipeline(for: .ultra) === ultraPipeline
+        ScenePointVolumePipeline.failsFourPoint = true
+        let onlySix = SceneImageEffectPipelineRepository(device: device, usesSixPointQuadrature: true).pointVolume()!
+        let preservesOnlySix = onlySix.pipeline(for: .ultra) != nil && !onlySix.supportsBothOrders
+            && onlySix.pipeline(for: .enabled) == nil
 
         let result: [String: Any] = [
             "pointWasUnprepared": pointWasUnprepared,
             "pointFallbackReused": fallbackWasReused,
+            "pointBothOrdersPreparedOnce": preparedBothOrders,
+            "pointFourFailureKeepsSix": preservesOnlySix,
             "pointAttempts": ScenePointVolumePipeline.attempts,
             "clippingPreparedOnce": clippingBeforePreparation && clippingFailureCached,
             "clippingRepositoriesIndependent": clippingRepositoriesIndependent,
@@ -198,12 +222,16 @@ class ScenePipelineRepositoryTests(unittest.TestCase):
     def test_slots_are_lazy_shared_thread_safe_and_cache_failures(self) -> None:
         if shutil.which("swiftc") is None:
             self.skipTest("swiftc is unavailable")
-        result = run_swift([REPOSITORY_SOURCE], HARNESS, label="point-volume-fallback",
+        result = run_swift([REPOSITORY_SOURCE, PLAYBACK_QUALITY_SOURCE], HARNESS, label="point-volume-fallback",
                            metal_sources=[POINT_VOLUME_SHADER])
 
         self.assertTrue(result["pointWasUnprepared"])
         self.assertTrue(result["pointFallbackReused"])
-        self.assertEqual(result["pointAttempts"], [True, False])
+        self.assertTrue(result["pointBothOrdersPreparedOnce"])
+        self.assertTrue(result["pointFourFailureKeepsSix"])
+        self.assertEqual(result["pointAttempts"],
+                         [[True, True], [True, False], [False, True], [False, False],
+                          [False, False], [False, True], [True, True], [True, False]])
         self.assertTrue(result["litPreparedOnce"])
         self.assertTrue(result["clippingPreparedOnce"])
         self.assertTrue(result["clippingRepositoriesIndependent"])

@@ -3,6 +3,7 @@
 //  MyWallpaperX
 //
 
+import Darwin
 import Foundation
 
 nonisolated enum StaticFramePreparation: Sendable {
@@ -11,60 +12,42 @@ nonisolated enum StaticFramePreparation: Sendable {
 }
 
 extension WallpaperManager {
-    func staticFrameOutputURL(forKey key: String) -> URL {
-        // 静帧路径和缩略图路径分开，避免不同派生资产互相覆盖。
+    func staticFrameCacheSlot(forKey key: String) -> URL {
+        staticFrameCacheDirectory.appendingPathComponent(key, isDirectory: true)
+    }
+
+    func legacyStaticFrameURL(forKey key: String) -> URL {
         staticFrameCacheDirectory.appendingPathComponent("\(key)_frame.jpg")
     }
 
     func existingStaticFramePath(for url: URL) -> String? {
-        // 先命中磁盘缓存再决定是否进入后台提取，减少重复解码。
-        let key = cacheKey(forNormalizedPath: normalizedPath(url.path))
-        let path = staticFrameOutputURL(forKey: key).path
-        return pathExists(path) ? path : nil
+        let normalized = normalizedPath(url.path)
+        guard let revision = VideoStillFrame.sourceRevision(at: normalized) else { return nil }
+        return existingStaticFramePath(forKey: cacheKey(forNormalizedPath: normalized), sourceRevision: revision)
+    }
+
+    func existingStaticFramePath(forKey key: String, sourceRevision revision: String) -> String? {
+        let output = staticFrameCacheSlot(forKey: key).appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
+        return pathExists(output.path) ? output.path : nil
     }
 
     func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full) {
-        // 静帧生成走延迟调度，优先让缩略图先出来，避免导入后卡住主线程感知。
-        guard pathExists(url.path) else { return }
         let capturedGeneration = currentCacheGeneration()
         let normalized = normalizedPath(url.path)
-        let outputPath = staticFrameOutputURL(forKey: cacheKey(forNormalizedPath: normalized)).path
-
-        if pathExists(outputPath) {
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
-                self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: outputPath)
-            }
-            return
-        }
-
         guard beginStaticFrameSchedule(for: normalized) else { return }
 
         staticFrameQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
-            guard let self else { return }
-            let outputPath: String?
-            if self.currentCacheGeneration() != capturedGeneration {
-                outputPath = nil
-            } else if case .thumbnailFallback(let request) = preparation,
-                      let thumbnailPath = self.existingThumbnailPath(for: url),
-                      let pixels = self.thumbnailPixelSize(at: thumbnailPath),
-                      request?.isCovered(by: pixels) ?? true {
-                outputPath = nil
-            } else {
-                outputPath = self.generateStaticFrame(for: url)
-            }
+            guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
+            let outputPath = self.generateStaticFrame(for: url, generation: capturedGeneration, preparation: preparation)
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
+                guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
                 self.finishStaticFrameSchedule(for: normalized)
-                guard self.currentCacheGeneration() == capturedGeneration,
-                      let outputPath else { return }
-                self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: outputPath)
+                if let outputPath { self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: outputPath) }
             }
         }
     }
 
     func generateStaticFrameIfNeeded(for url: URL, completion: @escaping (String?) -> Void) {
-        // 按需生成接口用于补齐单个条目，不会阻塞完整队列。
         let capturedGeneration = currentCacheGeneration()
         if let cachedPath = existingStaticFramePath(for: url) {
             updateWallpaperAssetPaths(forPath: url.path, staticFramePath: cachedPath)
@@ -78,37 +61,50 @@ extension WallpaperManager {
                 DispatchQueue.main.async { completion(nil) }
                 return
             }
-            let outputPath = self.generateStaticFrame(for: url)
+            let outputPath = self.generateStaticFrame(for: url, generation: capturedGeneration)
             DispatchQueue.main.async {
-                guard self.currentCacheGeneration() == capturedGeneration else {
+                guard self.currentCacheGeneration() == capturedGeneration,
+                      let currentPath = VideoStillFrame.currentCachedPath(outputPath, forSource: url.path) else {
                     completion(nil)
                     return
                 }
-                if let outputPath {
-                    self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: outputPath)
-                }
-                completion(outputPath)
+                self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: currentPath)
+                completion(currentPath)
             }
         }
     }
 
-    func generateStaticFrame(for url: URL) -> String? {
-        // 真正的帧抽取只在后台队列执行，并且只生成首帧，目的是同步系统壁纸和列表预览。
-        guard pathExists(url.path) else {
-            return nil
-        }
+    func generateStaticFrame(for url: URL, generation: UInt64? = nil,
+                             preparation: StaticFramePreparation = .full) -> String? {
+        let generation = generation ?? currentCacheGeneration()
+        let normalized = normalizedPath(url.path)
+        guard let revision = VideoStillFrame.sourceRevision(at: normalized) else { return nil }
+        let key = cacheKey(forNormalizedPath: normalized)
+        let slot = staticFrameCacheSlot(forKey: key)
+        let output = slot.appendingPathComponent(VideoStillFrame.cacheFileName(for: revision))
+        if pathExists(output.path) { return output.path }
+        if case .thumbnailFallback(let request) = preparation,
+           let thumbnailPath = existingThumbnailPath(forKey: key, sourceRevision: revision),
+           let pixels = thumbnailPixelSize(at: thumbnailPath),
+           request?.isCovered(by: pixels) ?? true { return nil }
 
-        let key = cacheKey(forNormalizedPath: normalizedPath(url.path))
-        let outputURL = staticFrameOutputURL(forKey: key)
-        if pathExists(outputURL.path) {
-            return outputURL.path
-        }
+        let staged = staticFrameCacheDirectory.appendingPathComponent(".frame-\(UUID().uuidString).jpg")
+        let files = FileManager.default
+        defer { try? files.removeItem(at: staged) }
+        do { try VideoStillFrame.writeJPEG(from: URL(fileURLWithPath: normalized), to: staged) }
+        catch { return nil }
 
-        do {
-            try VideoStillFrame.writeJPEG(from: url, to: outputURL)
-            return outputURL.path
-        } catch {
-            return nil
+        // A decode can outlive both the source inode and the cache generation.
+        cacheGenerationLock.lock()
+        defer { cacheGenerationLock.unlock() }
+        guard cacheGeneration == generation, VideoStillFrame.sourceRevision(at: url.path) == revision else { return nil }
+        if pathExists(output.path) { return output.path }
+        do { try files.createDirectory(at: slot, withIntermediateDirectories: true) }
+        catch { return nil }
+        guard rename(staged.path, output.path) == 0 else { return nil }
+        if let previous = try? files.contentsOfDirectory(at: slot, includingPropertiesForKeys: nil) {
+            for old in previous where old.lastPathComponent != output.lastPathComponent { try? files.removeItem(at: old) }
         }
+        return output.path
     }
 }

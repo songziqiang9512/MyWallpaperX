@@ -32,7 +32,8 @@ class PixabayDownloadedContentTests(unittest.TestCase):
         source_owner = service[start:end].replace("private init()", "init()")
         for signature in ("    func download(item:", "    func downloadAndSet(", "    private func postReadyToPlay(",
                           "    private func startDownload(id:",
-                          "    private func downloadFailure(", "    private struct DownloadSlot {",
+                          "    private func downloadFailure(", "    private func replacementSourceChanged(",
+                          "    private struct DownloadSlot {", "    private enum DownloadReplacement {",
                           "    func deleteLocalFiles(", "    func setLocalFileAsWallpaper("):
             source_owner += "\n" + declaration(service, signature)
         source_owner += "\n" + next(line for line in service.splitlines() if line.startswith("    private var downloadSlots:"))
@@ -63,7 +64,7 @@ nonisolated private func observedDownloadedDirectoryContents(at directory: URL,
     return try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys, options: options)
 }
 """
-        metadata = "    static func load(from url: URL) async -> Self {"
+        metadata = "    static func load(from asset: AVURLAsset) async -> Self {"
         self.assertEqual(content.count(metadata), 1)
         content = content.replace(metadata, metadata + "\n        await DownloadedSourceProbe.shared.metadataRead()")
         ending = "        return entries"

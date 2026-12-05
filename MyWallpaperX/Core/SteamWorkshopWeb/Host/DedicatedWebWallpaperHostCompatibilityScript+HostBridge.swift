@@ -3,11 +3,10 @@ private let webPropertySkippedDiagnostic = #"""
   const myWallpaperReportSkippedProperty = function(signature, key, error) {
     try {
       const message = myWallpaperPropertyErrorMessage(error) || 'unknown error';
-      const skipKey = [signature || '', key || '', message].join('|');
-      const reported = myWallpaperPropertyReplayState.reportedSkips || {};
-      if (reported[skipKey] === true) return;
-      reported[skipKey] = true;
-      myWallpaperPropertyReplayState.reportedSkips = reported;
+      const diagnostic = [signature, message].join('|');
+      const reported = myWallpaperPropertyReplayState.reportedSkips ||= new Map();
+      if (reported.get(key) === diagnostic) return;
+      reported.set(key, diagnostic);
       hostLogger?.post('properties.skipped', `${key}: ${message}`);
     } catch (_) {}
   };
@@ -53,7 +52,7 @@ private let webAudioSpectrumErrorDiagnostic = #"""
 """#
 private let webPropertyCountDiagnostic = "let appliedCount = 0; let skippedCount = 0;"
 private let webPropertyAppliedDiagnostic = "appliedCount += 1;"
-private let webPropertySkipDiagnostic = "skippedCount += 1; myWallpaperReportSkippedProperty(signature, key, error);"
+private let webPropertySkipDiagnostic = "skippedCount += 1; myWallpaperReportSkippedProperty(signatures.get(key), key, error);"
 private let webPropertyResultDiagnostic = "return { appliedCount, skippedCount };"
 private let webPropertyResultBindingDiagnostic = "const isolatedResult = "
 private let webPropertyPartialDiagnostic = #"""
@@ -201,8 +200,8 @@ let webCompatibilityScriptHostBridge = #"""
     }
   };
   const myWallpaperPropertyReplayState = window.__myWallpaperPropertyReplayState = window.__myWallpaperPropertyReplayState || {
-    pendingProperties: null,
-    pendingSignature: '',
+    pending: null,
+    applied: null,
     attempt: 0,
     timer: null,
     loadScheduled: false
@@ -295,7 +294,7 @@ let webCompatibilityScriptHostBridge = #"""
     try {
       if (myWallpaperPropertyReplayState.timer !== null) return;
       myWallpaperPropertyReplayState.timer = window.setTimeout(() => {
-        if (myWallpaperPropertyReplayState.pendingProperties === null && !myWallpaperPropertyReplayState.pendingSignature) {
+        if (!myWallpaperPropertyReplayState.pending) {
           myWallpaperPropertyReplayState.timer = null;
           return;
         }
@@ -319,7 +318,7 @@ let webCompatibilityScriptHostBridge = #"""
     } catch (_) {}
   };
   \#(webPropertySkippedDiagnostic)
-  const myWallpaperApplyPropertiesIndividually = function(properties, listener, callback, signature) {
+  const myWallpaperApplyPropertiesIndividually = function(properties, listener, callback, signatures) {
     \#(webPropertyCountDiagnostic)
     for (const [key, value] of Object.entries(properties || {})) {
       const singleProperty = {};
@@ -348,11 +347,8 @@ let webCompatibilityScriptHostBridge = #"""
   };
   window.__myWallpaperDrainPendingProperties = function() {
     const state = myWallpaperPropertyReplayState;
-    if (state.pendingProperties === null && !state.pendingSignature) {
-      return;
-    }
-    const safeProperties = state.pendingProperties || {};
-    const signature = state.pendingSignature || window.__myWallpaperStablePropertySignature(safeProperties);
+    const snapshot = state.pending;
+    if (!snapshot) return;
     try {
       // 与 replayWallpaperPropertyListenerState 同一应用门：DOMContentLoaded
       // 即放行，window.load 只作为二次重放兜底（`load` 可能因子资源挂起永不触发）。
@@ -375,132 +371,93 @@ let webCompatibilityScriptHostBridge = #"""
       return;
     }
     const listener = window.wallpaperPropertyListener;
-    const userPropertyCallback = listener.applyUserProperties;
-    if (
-      signature &&
-      signature === window.__myWallpaperLastAppliedUserPropertySignature &&
-      userPropertyCallback === window.__myWallpaperLastAppliedUserPropertyCallback
-    ) {
-      state.pendingProperties = null;
-      state.pendingSignature = '';
-      state.attempt = 0;
+    const callback = listener.applyUserProperties;
+    const { signatures, properties } = snapshot;
+    const previous = state.applied?.listener === listener && state.applied.callback === callback
+      ? state.applied.signatures : null;
+    const changed = Array.from(signatures).filter(([key, value]) => previous?.get(key) !== value);
+    const consume = function(notify) {
+      state.applied = { listener, callback, signatures };
+      if (state.pending === snapshot) {
+        state.pending = null;
+        state.attempt = 0;
+      }
+      if (notify) {
+        const detail = window.__myWallpaperNormalizePropertyBag(properties);
+        window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', { detail }));
+      }
+    };
+    if (previous && changed.length === 0) {
+      consume(false);
+      return;
+    }
+    // The prepared comparison values also isolate nested data from author mutations.
+    const authorProperties = window.__myWallpaperNormalizePropertyBag(Object.fromEntries(
+      changed.map(([key, value]) => [key, JSON.parse(value)[0]])
+    ));
+    const applyResult = myWallpaperInvokeUserPropertyCallback(listener, callback, authorProperties);
+    if (applyResult.completed === true) {
+      consume(true);
+      hostLogger?.post('properties.applied', `count=${changed.length}`);
       return;
     }
 
-    const applyResult = myWallpaperInvokeUserPropertyCallback(listener, userPropertyCallback, safeProperties);
-    if (applyResult.completed === true) {
-      window.__myWallpaperLastAppliedUserPropertySignature = signature;
-      window.__myWallpaperLastAppliedUserPropertyCallback = userPropertyCallback;
-      state.pendingProperties = null;
-      state.pendingSignature = '';
-      state.attempt = 0;
-      hostLogger?.post('properties.applied', `count=${Object.keys(safeProperties).length}`);
-      window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', { detail: safeProperties }));
-    } else {
-      const error = applyResult.error;
-      const isInitializationError = myWallpaperIsPropertyInitializationError(error);
-      if (state.attempt === 0 && isInitializationError && applyResult.scheduledAsyncWork === true) {
-        window.__myWallpaperLastAppliedUserPropertySignature = signature;
-        window.__myWallpaperLastAppliedUserPropertyCallback = userPropertyCallback;
-        state.pendingProperties = null;
-        state.pendingSignature = '';
-        state.attempt = 0;
-        try {
-          window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', {
-            detail: safeProperties
-          }));
-        } catch (_) {}
-        hostLogger?.post('properties.deferred-side-effect', myWallpaperPropertyErrorMessage(error) || 'initialization error');
-        return;
-      }
-      if (isInitializationError && state.attempt < myWallpaperPropertyRetryDelays.length) {
-        const delay = myWallpaperPropertyRetryDelays[state.attempt] || 3000;
-        state.attempt += 1;
-        myWallpaperSchedulePendingPropertyApply(delay);
-        return;
-      }
-      if (!isInitializationError) {
-        if (myWallpaperIsColorArrayCompatibilityError(error)) {
-          const compatibleBag = myWallpaperColorArrayCompatibleBag(safeProperties);
-          const compatibleResult = myWallpaperInvokeUserPropertyCallback(
-            listener,
-            userPropertyCallback,
-            compatibleBag.properties
-          );
-          for (const key of compatibleBag.convertedKeys) {
-            hostLogger?.post('properties.compat.color-array', key);
-          }
-          window.__myWallpaperLastAppliedUserPropertySignature = signature;
-          window.__myWallpaperLastAppliedUserPropertyCallback = userPropertyCallback;
-          state.pendingProperties = null;
-          state.pendingSignature = '';
-          state.attempt = 0;
-          try {
-            window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', {
-              detail: safeProperties
-            }));
-          } catch (_) {}
-          if (compatibleResult.completed === true) {
-            hostLogger?.post('properties.applied.compatible', `colors=${compatibleBag.convertedKeys.length}`);
-          } else {
-            const compatibleError = compatibleResult.error;
-            const message = myWallpaperPropertyErrorMessage(compatibleError) || compatibleError;
-            hostLogger?.post('properties.error', message);
-            myWallpaperDispatchResizeAfterPropertyError(message);
-          }
-          return;
-        }
-        window.__myWallpaperLastAppliedUserPropertySignature = signature;
-        window.__myWallpaperLastAppliedUserPropertyCallback = userPropertyCallback;
-        state.pendingProperties = null;
-        state.pendingSignature = '';
-        state.attempt = 0;
-        try {
-          window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', {
-            detail: safeProperties
-          }));
-        } catch (_) {}
-        const message = myWallpaperPropertyErrorMessage(error) || error;
-        hostLogger?.post('properties.error', message);
-        myWallpaperDispatchResizeAfterPropertyError(message);
-        return;
-      }
-
-      \#(webPropertyResultBindingDiagnostic)myWallpaperApplyPropertiesIndividually(
-        safeProperties,
-        listener,
-        userPropertyCallback,
-        signature
-      );
-      window.__myWallpaperLastAppliedUserPropertySignature = signature;
-      window.__myWallpaperLastAppliedUserPropertyCallback = userPropertyCallback;
-      state.pendingProperties = null;
-      state.pendingSignature = '';
-      state.attempt = 0;
-      try {
-        window.dispatchEvent(new CustomEvent('wallpaper-properties-applied', {
-          detail: safeProperties
-        }));
-      } catch (_) {}
-      \#(webPropertyPartialDiagnostic)
+    const error = applyResult.error;
+    const isInitializationError = myWallpaperIsPropertyInitializationError(error);
+    if (state.attempt === 0 && isInitializationError && applyResult.scheduledAsyncWork === true) {
+      consume(true);
+      hostLogger?.post('properties.deferred-side-effect', myWallpaperPropertyErrorMessage(error) || 'initialization error');
+      return;
     }
+    if (isInitializationError && state.attempt < myWallpaperPropertyRetryDelays.length) {
+      const delay = myWallpaperPropertyRetryDelays[state.attempt] || 3000;
+      state.attempt += 1;
+      myWallpaperSchedulePendingPropertyApply(delay);
+      return;
+    }
+    if (isInitializationError) {
+      \#(webPropertyResultBindingDiagnostic)myWallpaperApplyPropertiesIndividually(
+        authorProperties, listener, callback, signatures
+      );
+      consume(true);
+      \#(webPropertyPartialDiagnostic)
+      return;
+    }
+
+    let terminalError = error;
+    if (myWallpaperIsColorArrayCompatibilityError(error)) {
+      const compatibleBag = myWallpaperColorArrayCompatibleBag(authorProperties);
+      const compatibleResult = myWallpaperInvokeUserPropertyCallback(listener, callback, compatibleBag.properties);
+      for (const key of compatibleBag.convertedKeys) {
+        hostLogger?.post('properties.compat.color-array', key);
+      }
+      consume(true);
+      if (compatibleResult.completed === true) {
+        hostLogger?.post('properties.applied.compatible', `colors=${compatibleBag.convertedKeys.length}`);
+        return;
+      }
+      terminalError = compatibleResult.error;
+    } else {
+      consume(true);
+    }
+    const message = myWallpaperPropertyErrorMessage(terminalError) || terminalError;
+    hostLogger?.post('properties.error', message);
+    myWallpaperDispatchResizeAfterPropertyError(message);
   };
   window.__myWallpaperApplyProperties = function(properties) {
-    const safeProperties = window.__myWallpaperNormalizePropertyBag(properties || {});
-    window.__myWallpaperLastUserProperties = safeProperties;
-    const signature = window.__myWallpaperStablePropertySignature(safeProperties);
-    if (
-      signature &&
-      signature === window.__myWallpaperLastAppliedUserPropertySignature &&
-      window.wallpaperPropertyListener &&
-      typeof window.wallpaperPropertyListener.applyUserProperties === 'function' &&
-      window.wallpaperPropertyListener.applyUserProperties === window.__myWallpaperLastAppliedUserPropertyCallback
-    ) {
-      return;
-    }
-    myWallpaperPropertyReplayState.pendingProperties = safeProperties;
-    myWallpaperPropertyReplayState.pendingSignature = signature;
-    myWallpaperPropertyReplayState.attempt = 0;
+    const snapshot = properties || {};
+    window.__myWallpaperLastUserProperties = snapshot;
+    const signatures = new Map(Object.entries(snapshot).map(([key, value]) =>
+      [key, window.__myWallpaperStablePropertySignature([value])]));
+    const state = myWallpaperPropertyReplayState;
+    const last = state.applied;
+    const listener = window.wallpaperPropertyListener;
+    // A return to the applied value must still replace an unconsumed preview.
+    if (!state.pending && last && last.listener === listener && last.callback === listener.applyUserProperties &&
+        signatures.size === last.signatures.size &&
+        Array.from(signatures).every(([key, value]) => last.signatures.get(key) === value)) return;
+    state.pending = { properties: snapshot, signatures };
+    state.attempt = 0;
     myWallpaperSchedulePendingPropertyApply(0);
   };
   let lastGeneralPropertiesDelivery;
@@ -666,13 +623,20 @@ let webCompatibilityScriptHostBridge = #"""
       try { listener(volume); } catch (_) {}
     }
   };
-  window.__myWallpaperSetPlaybackRate = function(value) {
+  window.__myWallpaperSetPlaybackRate = function(value, overridesUnregisteredMedia = false) {
     const playbackRate = Math.max(0.25, Math.min(2, Number(value) || 1));
     window.__myWallpaperLastHostPlaybackRate = playbackRate;
-    // 同 __myWallpaperSetGlobalVolume：穿透 shadow 边界的全量遍历。
-    for (const node of new Set(wallpaperMediaNodes().concat(audioStreams))) {
+    const registeredMedia = new Set(wallpaperMediaNodes().concat(audioStreams));
+    for (const node of registeredMedia) {
       if (!node) continue;
-      try { node.playbackRate = playbackRate; } catch (_) {}
+      try { applyWallpaperMediaRate(node, playbackRate); } catch (_) {}
+    }
+    for (const node of wallpaperActiveMediaNodes()) {
+      if (registeredMedia.has(node)) continue;
+      try {
+        if (overridesUnregisteredMedia) applyWallpaperMediaRate(node, playbackRate);
+        else refreshWallpaperMediaRate(node, node.__mwxMediaVolume);
+      } catch (_) {}
     }
     try {
       window.dispatchEvent(new CustomEvent('wallpaper-playback-rate-changed', { detail: playbackRate }));

@@ -651,7 +651,9 @@ FRAME_FLIGHT=r'''
    resizedDescriptor.usage=[.renderTarget,.shaderRead];resizedDescriptor.storageMode = .shared
    let resized=device.makeTexture(descriptor:resizedDescriptor)!,nextCB=queue.makeCommandBuffer()!
    let nextPass=SceneMainPassEncoder(commandBuffer:nextCB,target:resized,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
-   let nextLayers=[layers[0]],nextState=SceneMetalRenderer.StaticModelFrame(commandBuffer:nextCB)
+   let nextLayers=[layers[0]]
+   let nextState=SceneMetalRenderer.StaticModelFrame(commandBuffer:nextCB,
+    shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
    var nextLeases:[SceneParticleDepthTargetLease]=[],nextMandatory=0
    let nextCandidates=renderer.shadowDrawCandidates(orderedLayers:nextLayers,visible:[1],worldFrames:world,snapshot:dynamic,groups:nil)!
    renderer.prepareModelShadow(state:nextState,candidates:nextCandidates,lights:lighting.shadowLights,
@@ -685,7 +687,9 @@ FRAME_FLIGHT=r'''
    recoveryDescriptor.usage=[.renderTarget,.shaderRead];recoveryDescriptor.storageMode = .shared
    let recoveryOutput=device.makeTexture(descriptor:recoveryDescriptor)!
    let recoveryPass=SceneMainPassEncoder(commandBuffer:recoveryCB,target:recoveryOutput,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
-   let recoveryState=SceneMetalRenderer.StaticModelFrame(commandBuffer:recoveryCB),recoveryLayers=[layers[0]]
+   let recoveryState=SceneMetalRenderer.StaticModelFrame(commandBuffer:recoveryCB,
+    shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
+   let recoveryLayers=[layers[0]]
    var recoveryLeases:[SceneParticleDepthTargetLease]=[],recoveryMandatory=0
    let recoveryCandidates=renderer.shadowDrawCandidates(orderedLayers:recoveryLayers,visible:[1],worldFrames:world,snapshot:dynamic,groups:nil)!
    renderer.prepareModelShadow(state:recoveryState,candidates:recoveryCandidates,lights:lighting.shadowLights,
@@ -745,7 +749,7 @@ def frame_owner_main():
 
 
 def frame_owner_harness():
-    return f.pool_fixture.HARNESS.split('@main',1)[0]+f.SHELL+f.UNUSED_ORDERED_SUPPORT+frame_owner_main()
+    return f.pool_fixture.SUPPORT+f.SHELL+f.UNUSED_ORDERED_SUPPORT+frame_owner_main()
 
 
 def assert_frame_owner_rows(test, rows):
@@ -867,7 +871,7 @@ def partial_frame_harness():
    "model2":renderer.dependencyRuntime.encoded[2] ?? true,
    "secondUVIsValid":state.prepared?[2]?.first?.textureFrame.isFiniteAndNondegenerate ?? true]
 '''+s[end:]
-    return f.pool_fixture.HARNESS.split('@main',1)[0]+f.SHELL+f.UNUSED_ORDERED_SUPPORT+s
+    return f.pool_fixture.SUPPORT+f.SHELL+f.UNUSED_ORDERED_SUPPORT+s
 
 def assert_partial_frame_report(test,report):
     r=report['rows'][0]

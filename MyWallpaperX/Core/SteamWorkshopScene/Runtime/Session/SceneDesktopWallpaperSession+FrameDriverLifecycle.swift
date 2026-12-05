@@ -144,6 +144,7 @@ extension SceneDesktopWallpaperSession {
                     domain.committedDynamicWorldTransformLayerIDs.formUnion(detachedLayerIDs)
                 }
             }
+            context.preparedDeviceResources.baseImages.retireAutomaticParticleColors(layerIDs: newlyDestroyedLayerIDs)
             for surface in surfaces.values {
                 surface.particlePlayback?.retire(layerIDs: newlyDestroyedLayerIDs)
             }

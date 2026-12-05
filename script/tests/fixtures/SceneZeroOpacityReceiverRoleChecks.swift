@@ -50,7 +50,9 @@ extension SIMD4 where Scalar == Float {var xyz:SIMD3<Float> {SIMD3(x,y,z)}}
    let output=device.makeTexture(descriptor:d)!,cb=queue.makeCommandBuffer()!
    let pass=SceneMainPassEncoder(commandBuffer:cb,target:output,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
    let pool=SceneOffscreenTexturePool(device:device,pixelFormat:.bgra8Unorm,residentByteBudget:16*1024*1024)
-   let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb),visible=Set(layers.map(\.id))
+   let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,
+     shadowDimensionLimit:enabled ? SceneShadowQuality.high.directionalDimensionLimit : nil)
+   let visible=Set(layers.map(\.id))
    let candidates=renderer.shadowDrawCandidates(orderedLayers:layers,visible:visible,worldFrames:world,snapshot:dynamic,groups:nil)!
    var leases=[SceneParticleDepthTargetLease]()
    renderer.prepareModelShadow(state:state,candidates:candidates,lights:enabled ? [.directional(lamp)]:[],orderedLayers:layers,

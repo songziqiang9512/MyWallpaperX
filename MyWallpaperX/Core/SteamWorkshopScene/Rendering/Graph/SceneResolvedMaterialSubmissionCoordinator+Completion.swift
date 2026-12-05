@@ -190,6 +190,9 @@ extension SceneResolvedMaterialSubmissionCoordinator {
                 head.displayScratchPin?.release()
                 if let sceneColor = head.sceneColor {
                     let promoted = completeSceneColorLocked(sceneColor, succeeded: true)
+                    if promoted, let onPublished = sceneColor.onSnapshotPublished {
+                        emission.reflectionSnapshotPublications.append(onPublished)
+                    }
                     if promoted, capturesExecutionObservations {
 #if DEBUG
                         emission.diagnostics.append("scene-color-completed frame=\(sceneColor.producerReceipt.frameIndex) allocation=\(sceneColor.lease.targets.identity.generation) member=\(sceneColor.member) authoredDraw=\(sceneColor.requiresDraw) mapped=\(sceneColor.displayMapped == true) intent=\(sceneColor.intent) sourceSubmission=\(sceneColor.producerReceipt.commandBufferObservationID)")

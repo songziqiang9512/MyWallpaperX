@@ -33,19 +33,12 @@ extension WallpaperManager {
         PlaybackCommandMultiplexer.shared.dispatch(.setVolume(Float(settings.volume)))
     }
 
-    func syncSystemWallpaper(with wallpaper: VideoWallpaper) {
+    func updateCommittedVideoStill(with wallpaper: VideoWallpaper) {
+        let shouldSync = settings.syncSystemWallpaper
+        guard shouldSync || VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: wallpaper.path) == nil else { return }
         let committedExecution = playbackSwitch.committed
-        // 同步系统壁纸优先用已缓存静帧，只有缓存存在时才写系统桌面图。
-        if let staticFramePath = wallpaper.staticFramePath,
-           pathExists(staticFramePath) {
-            applySystemWallpaperSync(from: staticFramePath)
-            return
-        }
-
-        let url = URL(fileURLWithPath: wallpaper.path)
-        // 静帧 owner 统一查询缓存，未命中才异步生成。
-        generateStaticFrameIfNeeded(for: url) { [weak self] path in
-            guard let self, let path else { return }
+        generateStaticFrameIfNeeded(for: URL(fileURLWithPath: wallpaper.path)) { [weak self] path in
+            guard shouldSync, let self, let path else { return }
             // 确认用户当前壁纸未切走
             guard self.playbackSwitch.committed == committedExecution,
                   self.currentWallpaper?.path == wallpaper.path,
@@ -55,15 +48,14 @@ extension WallpaperManager {
     }
 
     private func applySystemWallpaperSync(from imagePath: String) {
-        setDesktopWallpaper(from: imagePath)
+        setDesktopWallpaper(from: imagePath, allowSourceFallback: false)
     }
 
-    private func setDesktopWallpaper(from imagePath: String) {
+    private func setDesktopWallpaper(from imagePath: String, allowSourceFallback: Bool = true) {
         let sourceURL = URL(fileURLWithPath: imagePath)
         // macOS 桌面服务以文件 URL 为缓存键：同 URL 重复 setDesktop
         // ImageURL 会被静默去重（文件内容覆盖也不刷新桌面）。同步帧的
-        // 源文件名是稳定的（<hash>_frame.jpg / runtime-sync-<kind>.jpg），
-        // 第二次同步同一路径就会"看起来没同步"。因此每次同步先拷贝到
+        // 同一同步源的 URL 可能不变，即便内容更新。因此同步先拷贝到
         // 唯一命名的副本，用新 URL 强制桌面刷新，写完清掉上一次的副本。
         let stamp = Int(Date().timeIntervalSince1970 * 1000)
         let desktopCopyURL = staticFrameCacheDirectory
@@ -72,14 +64,14 @@ extension WallpaperManager {
             try? FileManager.default.removeItem(at: desktopCopyURL)
             try FileManager.default.copyItem(at: sourceURL, to: desktopCopyURL)
         } catch {
-            // 拷贝失败退回直接引用源文件（同 URL 去重风险可接受，至少不倒退）。
+            // Video 的派生帧会随源版本回收，不能作为系统持有的 URL。
 #if DEBUG
             NSLog(
                 "MWX SystemWallpaperSync: desktop copy failed: %@",
                 String(describing: error)
             )
 #endif
-            applySourceImageDirectly(sourceURL)
+            if allowSourceFallback { applySourceImageDirectly(sourceURL) }
             return
         }
         if applySourceImageDirectly(desktopCopyURL) {

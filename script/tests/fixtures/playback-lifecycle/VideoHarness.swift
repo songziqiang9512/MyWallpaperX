@@ -32,7 +32,8 @@ import Foundation
               let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let daemon = WallpaperDaemon(displayID: display.uint32Value) else { fatalError("display unavailable") }
         defer { daemon.window.orderOut(nil); daemon.players.forEach { $0.pause(); $0.removeAllItems() } }
-        let selectedDownload = CommandLine.arguments.dropFirst(2).first
+        let checksAudio = CommandLine.arguments.dropFirst(2).first == "--audio"
+        let selectedDownload = checksAudio ? nil : CommandLine.arguments.dropFirst(2).first
         let fixture = URL(fileURLWithPath: selectedDownload ?? CommandLine.arguments[1])
         if selectedDownload == nil {
             do { try writeFixture(to: fixture) }
@@ -43,7 +44,7 @@ import Foundation
             while !predicate() && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
             precondition(predicate(), "bounded child state did not settle")
         }
-        func command(_ action: String, request: Int, cohort: UUID, generation: UInt64? = nil,
+        func command(_ action: String, request: Int, cohort: UUID?, generation: UInt64? = nil,
                      activation: UUID? = nil, active: Bool? = nil, activity: UUID? = nil) -> DaemonCommand {
             var value = DaemonCommand(action: action, videoPath: nil, framePath: nil, propertiesJSON: nil,
                 fillMode: nil, shouldLoopCurrentItem: nil, volume: nil, playbackRate: nil, spectrumEnabled: nil,
@@ -66,6 +67,75 @@ import Foundation
         precondition(daemon.videoPreparation != nil, "stale finalize retired state")
         daemon.handle(command("finalizeVideo", request: 1, cohort: cohortA, generation: generationA, activation: activationA))
         precondition(daemon.videoPreparation == nil && daemon.window.level == WallpaperDaemon.desktopWindowLevel)
+        if checksAudio {
+            func setVolume(_ value: Float) {
+                let data = Data("{\"action\":\"setVolume\",\"volume\":\(value)}".utf8)
+                daemon.handle(try! JSONDecoder().decode(DaemonCommand.self, from: data))
+            }
+            func audioTracks(_ player: AVQueuePlayer) -> [AVPlayerItemTrack] {
+                player.currentItem?.tracks.filter { $0.assetTrack?.mediaType == .audio } ?? []
+            }
+            func prepare(_ path: String, _ request: Int, loop: Bool) {
+                daemon.play(videoPath: path, framePath: nil, fillMode: "aspectFill",
+                            shouldLoopCurrentItem: loop, requestID: request)
+                until { daemon.videoPreparation?.isPrepared == true }
+            }
+            func commit(_ request: Int) {
+                daemon.commitVideoPreparation(requestID: request)
+                until { daemon.videoPreparation?.visibilityConfirmed == true }
+            }
+            daemon.updateVideoLoopPolicy(false)
+            setVolume(0)
+            precondition(audioTracks(daemon.activePlayer).isEmpty && daemon.activePlayer.volume == 0)
+
+            let single = CommandLine.arguments[3]
+            prepare(single, 2, loop: false)
+            let track = audioTracks(daemon.inactivePlayer).first!
+            precondition(track.isEnabled, "muted preroll changed the candidate's track")
+            commit(2)
+            daemon.finalizeVideoPreparation(requestID: 2)
+            let selected = daemon.activePlayer.currentItem
+            precondition(!track.isEnabled && daemon.activePlayer.volume == 0)
+            daemon.handle(command("setOutputActivity", request: 2, cohort: nil, active: false, activity: UUID()))
+            setVolume(0.4)
+            precondition(track.isEnabled && daemon.activePlayer.volume == 0)
+            daemon.handle(command("setOutputActivity", request: 2, cohort: nil, active: true, activity: UUID()))
+            precondition(track.isEnabled && daemon.activePlayer.volume == 0.4)
+            setVolume(0)
+            daemon.updateVideoLoopPolicy(true)
+            precondition(track.isEnabled && daemon.activePlayer.volume == 0, "manual loop changed audio selection")
+            daemon.updateVideoLoopPolicy(false)
+            precondition(!track.isEnabled && daemon.activePlayer.currentItem === selected)
+
+            prepare(single, 3, loop: true)
+            let replica = audioTracks(daemon.inactivePlayer).first!
+            commit(3)
+            precondition(replica.isEnabled && track.isEnabled && daemon.inactivePlayer.volume == 0)
+            daemon.cancelVideoPreparation(requestID: 3)
+            precondition(daemon.activePlayer.currentItem === selected && !track.isEnabled)
+
+            prepare(CommandLine.arguments[4], 4, loop: false)
+            let alternate = audioTracks(daemon.inactivePlayer)
+            let authoredSelection = alternate.map(\.isEnabled)
+            precondition(alternate.count == 2 && authoredSelection.contains(true))
+            commit(4)
+            precondition(alternate.map(\.isEnabled) == authoredSelection && daemon.activePlayer.volume == 0)
+            daemon.finalizeVideoPreparation(requestID: 4)
+
+            prepare(single, 5, loop: false)
+            let authoredDuration = daemon.inactivePlayer.currentItem!.duration.seconds
+            precondition(abs(authoredDuration - 2) < 0.05, "fixture needs the audio tail past video")
+            commit(5)
+            daemon.finalizeVideoPreparation(requestID: 5)
+            let ending = daemon.activePlayer.currentItem!
+            precondition(audioTracks(daemon.activePlayer).first?.isEnabled == false)
+            daemon.handle(command("resume", request: 5, cohort: nil))
+            until { daemon.primaryEndObservation == nil && daemon.secondaryEndObservation == nil }
+            precondition(daemon.activePlayer.currentItem === ending
+                && abs(daemon.activePlayer.currentTime().seconds - authoredDuration) < 0.05)
+            print("video-selected-audio-pass")
+            return
+        }
         if selectedDownload != nil {
             let item = daemon.activePlayer.currentItem!
             precondition((item.asset as? AVURLAsset)?.url.standardizedFileURL == fixture.standardizedFileURL)

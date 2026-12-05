@@ -17,9 +17,31 @@ nonisolated struct AnimationFrameRate: RawRepresentable, Equatable, Sendable {
     }
 }
 
-nonisolated enum WebFrameRateMode: String, Sendable {
+nonisolated enum WebFrameRateMode: RawRepresentable, Equatable, Sendable {
     case display
     case followAnimationFrameRate
+    case fixed(AnimationFrameRate)
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "display": self = .display
+        case "followAnimationFrameRate": self = .followAnimationFrameRate
+        default:
+            let prefix = "fixed:"
+            guard rawValue.hasPrefix(prefix),
+                  let value = Int(rawValue.dropFirst(prefix.count)),
+                  let fps = AnimationFrameRate(rawValue: value) else { return nil }
+            self = .fixed(fps)
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .display: "display"
+        case .followAnimationFrameRate: "followAnimationFrameRate"
+        case .fixed(let fps): "fixed:\(fps.rawValue)"
+        }
+    }
 }
 
 nonisolated enum ScenePostProcessingMode: String, Sendable {
@@ -51,7 +73,7 @@ nonisolated struct ScenePostProcessingUse: Hashable, Sendable {
     }
 
     let hdrWorkingSpace: Bool
-    let bloom: Bloom
+    var bloom: Bloom
     let display: Display
 }
 
@@ -61,6 +83,18 @@ nonisolated enum SceneShadowQuality: String, Sendable {
     case medium
     case high
     case adaptive = "ultra"
+
+    var isEnabled: Bool { self != .disabled }
+
+    var directionalDimensionLimit: Int? {
+        switch self {
+        case .disabled: nil
+        case .low: 512
+        case .medium: 1024
+        case .high: 2048
+        case .adaptive: 4096
+        }
+    }
 }
 
 nonisolated enum SceneShadowUse: Hashable, Sendable {
@@ -100,6 +134,7 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
         case preservedPixels
         case noEligibleMip
         case smallerMipUnavailable
+        case resampledColor
     }
 
     struct Binding: Hashable, Sendable {
@@ -108,6 +143,8 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
         let baseMip: Int
         let mipCount: Int
         let reason: Reason
+
+        var isReduced: Bool { baseMip > 0 || reason == .resampledColor }
     }
 
     var reduced: Binding?
@@ -116,6 +153,7 @@ nonisolated struct SceneTextureUse: Hashable, Sendable {
 
 nonisolated struct SceneTextureUseSample: Hashable, Sendable {
     let revision: UInt64
+    var propertyRevision: UInt64?
     var bindings = SceneTextureUse()
 }
 
@@ -127,6 +165,7 @@ nonisolated struct SceneFrameRenderUse: Equatable, Sendable {
     var textures: SceneTextureUseSample? = nil
     var postProcessing: ScenePostProcessingUse? = nil
     var reflection: SceneReflectionUse? = nil
+    var terminalRasterSampleCount: Int? = nil
 }
 
 nonisolated enum SceneVolumeLightingQuality: String, Sendable {
@@ -139,6 +178,8 @@ nonisolated enum SceneVolumeLightingQuality: String, Sendable {
 
 nonisolated enum SceneReflectionUse: String, Hashable, Sendable {
     case disabled, cleared, inactive, waitingForHistory, unavailable, live
+
+    var isEnabled: Bool { self != .disabled && self != .cleared }
 }
 
 nonisolated enum SceneReflectionQuality: String, Sendable {
@@ -180,6 +221,105 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
         var quality = self
         quality.postProcessing = postProcessing.preparationMode
         return quality
+    }
+}
+
+nonisolated enum SceneReflectionInPlaceSupport: String, Sendable {
+    case none
+    case prepared
+    case noReceiver
+}
+
+nonisolated enum ScenePostProcessingInPlaceSupport: String, Sendable {
+    case none
+    case standardBloom
+    case noBloom
+
+    func satisfies(_ requested: ScenePostProcessingMode, prepared: ScenePostProcessingMode) -> Bool {
+        requested.preparationMode == prepared.preparationMode
+            || (self != .none && !prepared.usesHDRWorkingDomain && !requested.usesHDRWorkingDomain)
+    }
+}
+
+nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
+    case none
+    case noProducer
+    case pointLight
+    case pointBothOrders
+    case spotlight
+
+    func satisfies(_ requested: SceneVolumeLightingQuality, prepared: SceneVolumeLightingQuality) -> Bool {
+        if requested == prepared { return true }
+        switch self {
+        case .none: return false
+        case .noProducer: return true
+        case .pointLight: return prepared.isEnabled && requested == .disabled
+        case .pointBothOrders, .spotlight: return prepared.isEnabled
+        }
+    }
+}
+
+nonisolated enum SceneShadowInPlaceSupport: String, Sendable {
+    case none
+    case enabledTiers
+    case allTiers
+
+    func permits(_ requested: SceneShadowQuality) -> Bool {
+        self == .allTiers || (self == .enabledTiers && requested.isEnabled)
+    }
+}
+
+nonisolated struct SceneRenderPreparation: Equatable, Sendable {
+    let quality: SceneRenderQuality
+    let inPlaceReflectionSupport: SceneReflectionInPlaceSupport
+    let inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport
+    let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
+    let hasNoPotentialShadowMaps: Bool
+    let inPlaceShadowSupport: SceneShadowInPlaceSupport
+    let hasNoTierSensitiveTextures: Bool
+    let canSwitchPreparedMSAA: Bool
+
+    init(quality: SceneRenderQuality, inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
+         inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none,
+         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowMaps: Bool = false,
+         inPlaceShadowSupport: SceneShadowInPlaceSupport = .none, hasNoTierSensitiveTextures: Bool = false,
+         canSwitchPreparedMSAA: Bool = false) {
+        self.quality = quality.preparationQuality
+        self.inPlaceReflectionSupport = inPlaceReflectionSupport
+        self.inPlacePostProcessingSupport = inPlacePostProcessingSupport
+        self.inPlaceVolumeSupport = inPlaceVolumeSupport
+        self.hasNoPotentialShadowMaps = hasNoPotentialShadowMaps
+        self.inPlaceShadowSupport = inPlaceShadowSupport
+        self.hasNoTierSensitiveTextures = hasNoTierSensitiveTextures
+        self.canSwitchPreparedMSAA = canSwitchPreparedMSAA
+    }
+
+    func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
+        inPlacePostProcessingSupport.satisfies(requested, prepared: quality.postProcessing)
+    }
+
+    func satisfiesVolumeLighting(_ requested: SceneVolumeLightingQuality) -> Bool {
+        inPlaceVolumeSupport.satisfies(requested, prepared: quality.volumeLighting)
+    }
+
+    func satisfiesShadows(_ requested: SceneShadowQuality) -> Bool {
+        hasNoPotentialShadowMaps || quality.shadows == requested || inPlaceShadowSupport.permits(requested)
+    }
+
+    func satisfies(_ requested: SceneRenderQuality) -> Bool {
+        guard satisfiesPostProcessing(requested.postProcessing),
+              satisfiesVolumeLighting(requested.volumeLighting),
+              satisfiesShadows(requested.shadows) else { return false }
+        var needed = requested
+        needed.postProcessing = quality.postProcessing
+        needed.volumeLighting = quality.volumeLighting
+        needed.shadows = quality.shadows
+        if hasNoTierSensitiveTextures { needed.textures = quality.textures }
+        if canSwitchPreparedMSAA && requested.antiAliasing == .none { needed.antiAliasing = quality.antiAliasing }
+        if inPlaceReflectionSupport != .none {
+            needed.reflections = quality.reflections
+        }
+        return quality == needed
     }
 }
 
@@ -229,7 +369,11 @@ nonisolated struct PlaybackQualityPreference: Equatable, Sendable {
     var keepsLegacySceneDecodeLimit = false
 
     var webFrameRateSuggestion: Int? {
-        webFrameRateMode == .followAnimationFrameRate ? animationFrameRate.rawValue : nil
+        switch webFrameRateMode {
+        case .display: nil
+        case .followAnimationFrameRate: animationFrameRate.rawValue
+        case .fixed(let fps): fps.rawValue
+        }
     }
 
     static var current: Self { read(from: .standard) }

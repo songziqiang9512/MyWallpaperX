@@ -372,7 +372,8 @@ class SceneLitImageLayerTests(unittest.TestCase):
             library=work/'fixture.metallib'
             subprocess.run(['xcrun','-sdk','macosx','metallib',*air,'-o',str(library)],check=True,capture_output=True,text=True)
             sources=['Rendering/Metal/SceneMetalPipeline.swift','Rendering/Metal/SceneLitImageLayerPipeline.swift',
-                     'Rendering/Composition/SceneOffscreenEffectRenderer+Capture.swift','Diagnostics/ScenePerformanceCounterHub.swift','Diagnostics/SceneGPUCensus.swift','Rendering/Graph/SceneGraphResourcePassEncoder.swift']
+                     'Rendering/Composition/SceneOffscreenEffectRenderer+Capture.swift','Diagnostics/ScenePerformanceCounterHub.swift','Diagnostics/SceneGPUCensus.swift','Diagnostics/SceneEffectExecutionFrameTrace.swift',
+                     'Rendering/Graph/SceneGraphResourcePassEncoder.swift']
             (work/'Support.swift').write_text(TEXTURE_SUPPORT+'struct SceneGraphRenderTargetPlan { struct ClearColor { let red:Double; let green:Double; let blue:Double; let alpha:Double } }\nimport simd\nenum SceneMatrix { static func scale(_ v:SIMD3<Float>)->simd_float4x4 { simd_float4x4(diagonal:SIMD4(v,1)) } }\n')
             (work/'ReflectionHarness.swift').write_text(REFLECTION_HARNESS);binary=work/'fixture'
             compiled=subprocess.run(['xcrun','swiftc','-D','SCENE_AUTHORED_NORMAL','-parse-as-library',

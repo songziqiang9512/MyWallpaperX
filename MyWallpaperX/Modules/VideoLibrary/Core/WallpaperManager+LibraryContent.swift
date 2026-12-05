@@ -29,7 +29,7 @@ extension WallpaperManager {
                     available = stat(path, &file) == 0 && file.st_mode & S_IFMT != S_IFDIR
                         && FileManager.default.isReadableFile(atPath: path)
                     revision = available
-                        ? "\(file.st_dev):\(file.st_ino):\(file.st_size):\(file.st_mtimespec.tv_sec):\(file.st_mtimespec.tv_nsec)"
+                        ? VideoStillFrame.sourceRevision(of: file)
                         : nil
                 }
                 facts[reference] = WallpaperContentLocalFacts(isPublishedLocally: true,

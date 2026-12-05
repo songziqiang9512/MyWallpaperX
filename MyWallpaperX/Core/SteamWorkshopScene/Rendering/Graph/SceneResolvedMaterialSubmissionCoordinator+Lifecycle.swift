@@ -500,6 +500,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
     }
 
     func emit(_ emission: Emission) {
+        emission.reflectionSnapshotPublications.forEach { $0() }
 #if DEBUG
         guard capturesExecutionObservations else { return }
         emission.observations.forEach { _ = telemetry?.record($0) }

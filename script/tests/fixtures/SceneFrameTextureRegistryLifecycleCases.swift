@@ -291,6 +291,38 @@ extension Harness {
         return checks
     }
 
+    static func maskedAuthorRetirementChecks(_ device: MTLDevice) -> [String: Bool] {
+        let registry = SceneFrameTextureRegistry()
+        let layer: SceneFrameTextureIdentity = .layerSource(8)
+        let graph: SceneFrameTextureIdentity = .graph(.init(
+            kind: .layerSource, layerID: 8, effect: nil, name: nil))
+        let userTexture = texture(device)
+        let property = SceneUserPropertyTextureIdentity(propertyKey: "replacement", purpose: .premultipliedColor)!
+        let user = SceneFrameTextureIdentity.materialUserProperty(property)
+        var wrongTexturePreservesSource = false
+        weak var previous: MTLTexture?
+        autoreleasepool {
+            let old = texture(device)
+            previous = old
+            registry.beginFrame(layerSources: [8: old],
+                explicitLayerSources: [8: publication(old, generation: 1)],
+                userPropertyStates: [property: .ready(publication(userTexture,
+                    generation: 2, requestIdentity: user))])
+            registry.commitFramePublication()
+            registry.retireLayerSource(8, matching: userTexture)
+            wrongTexturePreservesSource = registry.texture(for: layer) === old
+                && registry.texture(for: graph) === old
+            registry.retireLayerSource(8, matching: old)
+        }
+        return [
+            "wrongTexturePreservesSource": wrongTexturePreservesSource,
+            "maskedAuthorReleasesWithoutAnotherFrame": previous == nil,
+            "bothSourceIdentitiesRetire": registry.lookup(layer) == nil && registry.lookup(graph) == nil,
+            "replacementBindingRemains": registry.resource(for: user)?.publication.texture === userTexture
+                && registry.texture(for: .userProperty(property.propertyKey)) === userTexture,
+        ]
+    }
+
     static func propertyResetRetirementChecks(_ device: MTLDevice) -> [String: Bool] {
         let resetRegistry = SceneFrameTextureRegistry()
         let property = SceneUserPropertyTextureIdentity(

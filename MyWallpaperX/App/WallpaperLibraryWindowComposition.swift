@@ -689,10 +689,8 @@ import Combine
         let title: String, action: () -> Void
         switch workspace.presentation.page {
         case .workshop:
-            guard let primary = steamBrowserContent.selectedPrimaryAction, let reference = selectedBrowserReference else { return nil }
-            title = workspace.isPlaying(reference) ? String(localized: "Stop Playback") : steam.downloadProgressStore.snapshot(for: reference.sourceID)?.phase == .failed
-                ? String(localized: "Retry Download") : downloadedContent[reference]?.publishedAvailability.isPublishedLocally == true ? String(localized: "Set as Wallpaper") : String(localized: "Download Wallpaper")
-            action = primary
+            guard let primary = steamBrowserContent.selectedPrimaryCommand else { return nil }
+            title = primary.title; action = primary.action
         case .pixabay:
             guard let primary = pixabayBrowserContent.selectedPrimaryAction, let reference = selectedBrowserReference else { return nil }
             title = workspace.isPlaying(reference) ? String(localized: "Stop Playback") : downloadedContent[reference]?.publishedAvailability.isPublishedLocally == true ? String(localized: "Set as Wallpaper") : String(localized: "Download Video")

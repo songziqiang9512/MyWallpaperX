@@ -16,6 +16,21 @@ struct SceneRuntimeModel {
     var capabilityProfile: SceneCapabilityProfile? = nil
 #endif
 
+    var hasPotentialOrdinaryBloom: Bool {
+        let general = sceneDocument.general
+        if general.bloomEnabled
+            || general.timelines?.contains(where: { $0.host == .bloomStrength }) == true {
+            return true
+        }
+        return sceneDocument.scriptBindings.contains(where: SceneScriptScalarProgram.targetsSceneBloomStrength)
+            || sceneDocument.userPropertyResolution.bindingReport.bindings.contains { binding in
+                switch ScenePropertyBindingCompiler.map(binding.target)?.target {
+                case .scene(.bloomEnabled), .scene(.bloomStrength), .scene(.bloomThreshold), .scene(.bloomTint): true
+                default: false
+                }
+            }
+    }
+
     /// Compatibility inputs remain two independent provenance-bearing facts.
     /// No unverified rule is applied merely by exposing this context.
     nonisolated var compatibilityContext: SceneCompatibilityContext {

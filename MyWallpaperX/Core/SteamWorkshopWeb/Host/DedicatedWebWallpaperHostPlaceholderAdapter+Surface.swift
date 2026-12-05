@@ -150,7 +150,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
 #endif
         contentView.addSubview(webView)
         let surface = HostSurface(
-            displayInputs: displayInputs(for: screen),
+            displayInputs: displayInputs(for: screen, screenID: screenID),
             mediaPlaybackGate: mediaPlaybackGate,
             screenID: screenID,
             window: window,

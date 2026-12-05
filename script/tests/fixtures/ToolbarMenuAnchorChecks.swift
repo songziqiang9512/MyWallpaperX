@@ -27,3 +27,45 @@ import AppKit
     }
     return checks
 }
+
+@MainActor func nativeToolbarMenuMatches(_ button: NSButton, expected: NSMenu, copiedMenu: Bool) -> Bool {
+    let tracking = ToolbarMenuTrackingReceipt()
+    guard let native = tracking.perform(button) else { return false }
+    return native.autoenablesItems == expected.autoenablesItems && (native !== expected) == copiedMenu
+        && ToolbarMenuAnchorProbe.isBelow(button)
+        && native.items.map(\.title) == expected.items.map(\.title)
+        && native.items.map(\.state) == expected.items.map(\.state)
+        && native.items.map(\.isEnabled) == expected.items.map(\.isEnabled)
+}
+
+@MainActor private final class ToolbarMenuTrackingReceipt {
+    private var tracked: NSMenu?
+    private var ended = false
+    private var cancellation: Timer?
+
+    func perform(_ button: NSButton) -> NSMenu? {
+        let began = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                guard let self, self.tracked == nil, let native = note.object as? NSMenu else { return }
+                self.tracked = native
+                let timer = Timer(timeInterval: 0.03, repeats: false) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.tracked?.cancelTracking() }
+                }
+                self.cancellation = timer
+                RunLoop.main.add(timer, forMode: .eventTracking)
+            }
+        }
+        let finished = NotificationCenter.default.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] note in
+            MainActor.assumeIsolated {
+                if let self, let native = note.object as? NSMenu, native === self.tracked { self.ended = true }
+            }
+        }
+        defer {
+            cancellation?.invalidate()
+            NotificationCenter.default.removeObserver(began)
+            NotificationCenter.default.removeObserver(finished)
+        }
+        button.performClick(nil)
+        return ended ? tracked : nil
+    }
+}

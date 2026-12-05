@@ -7,6 +7,8 @@ final class SceneParticlePlaybackState {
 
     let lifecycleIdentity = UUID()
     var pipelineVariants: SceneParticlePipelineVariant.Preparation { runtime.pipelineVariants }
+    var hasPreparedOrdinaryColor: Bool { runtime.hasPreparedOrdinaryColor }
+    var hasPreparedReducedColor: Bool { runtime.hasPreparedReducedColor }
     private let runtime: SceneParticleRuntime
     private let hasTurbulence: Bool
     private var retainedLayerIDs: Set<Int>
@@ -41,12 +43,15 @@ final class SceneParticlePlaybackState {
         device: MTLDevice,
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
+        automaticColors: [Int: SceneParticleAutomaticColor] = [:],
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
         initialDynamicValues: SceneDynamicSnapshot = .empty(frameIndex: 0),
         initialPlayback: [Int: SceneParticlePlaybackSnapshot] = [:],
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
         destroyedAuthoredLayerIDs: Set<Int> = [],
+        rootPrewarmBatch: SceneParticleRuntime.RootPrewarmBatch? = nil,
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
@@ -60,6 +65,8 @@ final class SceneParticlePlaybackState {
             device: device,
             textureLoader: textureLoader,
             layerImage: layerImage,
+            colorMipSelection: colorMipSelection,
+            automaticColors: automaticColors,
             staticWorldSpaceFrames: descriptor.staticParticleWorldSpaceFrames,
             preparedParticleVisibilityLayerIDs:
                 preparedParticleVisibilityLayerIDs,
@@ -68,6 +75,7 @@ final class SceneParticlePlaybackState {
             initialPlayback: initialPlayback,
             initialAudioInput: initialAudioInput, initialSceneTime: initialSceneTime,
             destroyedAuthoredLayerIDs: destroyedAuthoredLayerIDs,
+            rootPrewarmBatch: rootPrewarmBatch,
             shouldCancelPrewarm: shouldCancelPrewarm
         )
         self.runtime = runtime
@@ -82,6 +90,12 @@ final class SceneParticlePlaybackState {
 #if DEBUG
         stickyBatchLayerIDs.formUnion(self.batches.map(\.layerID))
 #endif
+    }
+
+    func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !didTeardown, runtime.replaceAutomaticColors(updates) else { return false }
+        _ = batches.replaceAutomaticColors(updates)
+        return true
     }
 
     func playbackLiveCount(charging: (UInt64) throws -> Void) throws -> Int {

@@ -55,4 +55,5 @@ nonisolated struct DownloadTerminalReceipt: Codable, Equatable, Sendable, Identi
     let recordedAt: Date?
     var failureMessage: String? = nil
     var pixabayTier: String? = nil
+    var pixabayReplacedRevision: String? = nil
 }

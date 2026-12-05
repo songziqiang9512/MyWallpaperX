@@ -6,11 +6,25 @@ import simd
 /// Positions remain local for legacy systems, or in one immutable reference
 /// for admitted root translations. The renderer applies that chosen frame once.
 final class SceneParticleRuntime {
+    /// Cold-preparation values for one frozen input shared by its requested displays.
+    final class RootPrewarmBatch {
+        fileprivate struct Key: Hashable, Sendable {
+            let layerID: Int
+            let snapshotPolicies: [SceneParticleStepSnapshotPolicy]
+        }
+
+        fileprivate var frames: [Key: SceneParticleSimulator.FrameSnapshot] = [:]
+    }
+
     let descriptor: SceneRenderDescriptor
     let visibilityLayersByID: [Int: SceneRenderDescriptor.Layer]
 
     private let device: MTLDevice
     private(set) var layers: [SceneParticleLayerRuntime] = []
+    private var retainedColorMipLayerIDs: Set<Int> = []
+    private var reducedColorMipLayerIDs: Set<Int> = []
+    var hasPreparedOrdinaryColor: Bool { !retainedColorMipLayerIDs.isEmpty || hasPreparedReducedColor }
+    var hasPreparedReducedColor: Bool { !reducedColorMipLayerIDs.isEmpty }
 #if DEBUG
     private(set) var diagnostics: [SceneParticleRuntimeDiagnostic] = []
 #endif
@@ -191,6 +205,8 @@ final class SceneParticleRuntime {
         device: MTLDevice,
         textureLoader: SceneTextureLoader = SceneTextureLoader(),
         layerImage: SceneParticleLayerImageEmitterCompilation = .empty,
+        colorMipSelection: SceneOrdinaryImageMipSelection? = nil,
+        automaticColors: [Int: SceneParticleAutomaticColor] = [:],
         staticWorldSpaceFrames: [Int: SceneParticleWorldSpaceFrame]? = nil,
         staticWorldSpaceChains: [Int: Set<Int>]? = nil,
         preparedParticleVisibilityLayerIDs: Set<Int> = [],
@@ -200,6 +216,7 @@ final class SceneParticleRuntime {
         initialAudioInput: SceneParticleAudioInput = .silent,
         initialSceneTime: Double = 0,
         destroyedAuthoredLayerIDs: Set<Int> = [],
+        rootPrewarmBatch: RootPrewarmBatch? = nil,
         shouldCancelPrewarm: (@Sendable () -> Bool)? = nil
     ) {
         self.device = device
@@ -267,7 +284,8 @@ final class SceneParticleRuntime {
         let builtInTextureRegistry = SceneParticleBuiltInTextureRegistry(device: device)
         var pointerDemands: Set<Int> = []
         var worldSpaceDemandLayerIDs = Set<Int>()
-        var rootPrewarms: [(simulator: SceneParticleSimulator, bounds: SceneParticleCollisionBoundsFrame?)] = []
+        var rootPrewarms: [(simulator: SceneParticleSimulator, bounds: SceneParticleCollisionBoundsFrame?,
+                            key: RootPrewarmBatch.Key?)] = []
 #if DEBUG
         var rootDiagnosticLayers: [(index: Int, handlesAllChildren: Bool)] = []
 #endif
@@ -410,6 +428,8 @@ final class SceneParticleRuntime {
                 layer: layer,
                 path: path,
                 hasChildSystems: retainedChildRuntime != nil,
+                colorMipSelection: layer.parentID == nil ? colorMipSelection : nil,
+                automaticColor: automaticColors[layer.id],
                 layerImageMap: layerImageMap,
                 worldSpaceFrame: worldSpaceFrame,
                 rootWorldTranslation: translation?.plan,
@@ -426,7 +446,11 @@ final class SceneParticleRuntime {
                 builtInTextureRegistry: builtInTextureRegistry
             ) else { continue }
             if defersInitialWarmup {
-                rootPrewarms.append((rootRender.simulator, initialBoundsFrame))
+                let key = rootPrewarmBatch.map { _ in
+                    RootPrewarmBatch.Key(layerID: layer.id,
+                        snapshotPolicies: rootRender.outputs.compactMap(\.renderer.snapshotPolicy))
+                }
+                rootPrewarms.append((rootRender.simulator, initialBoundsFrame, key))
             }
 #if DEBUG
             rootDiagnosticLayers.append((layers.count, childRuntime.handlesAllChildren))
@@ -449,6 +473,13 @@ final class SceneParticleRuntime {
                 worldSpaceDemandLayerIDs.insert(layer.id)
             }
         }
+        if let rootPrewarmBatch {
+            rootPrewarms.removeAll { work in
+                guard let key = work.key, let frame = rootPrewarmBatch.frames[key] else { return false }
+                work.simulator.restoreFrame(frame)
+                return true
+            }
+        }
         let prewarms = rootPrewarms
         let workerCount = min(prewarms.count, 2)
         let timing = SceneParticleFrameTiming(sceneTime: initialSceneTime)
@@ -463,6 +494,11 @@ final class SceneParticleRuntime {
             prewarm(0)
         } else if workerCount > 1 {
             DispatchQueue.concurrentPerform(iterations: workerCount, execute: prewarm)
+        }
+        if let rootPrewarmBatch, !prewarms.isEmpty, shouldCancelPrewarm?() != true {
+            for work in prewarms {
+                if let key = work.key { rootPrewarmBatch.frames[key] = work.simulator.frameSnapshot() }
+            }
         }
 #if DEBUG
         for entry in rootDiagnosticLayers {
@@ -791,11 +827,26 @@ final class SceneParticleRuntime {
         }
         worldSpaceRequiringLayerIDs.subtract(layerIDs)
         frozenWorldSpaceLayerIDs.subtract(layerIDs)
+        retainedColorMipLayerIDs.subtract(layerIDs)
+        reducedColorMipLayerIDs.subtract(layerIDs)
 #if DEBUG
         liveWorldSpaceAdoptedLayerIDs.subtract(layerIDs)
         pendingAudioEvaluationObservations.removeAll { layerIDs.contains($0.layerID) }
         pendingComponentObservations?.removeAll { layerIDs.contains($0.layerID) }
 #endif
+    }
+
+    func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
+        guard !updates.isEmpty else { return false }
+        var changed = false
+        for index in layers.indices {
+            let layerID = layers[index].layerID
+            guard let color = updates[layerID],
+                  layers[index].rootRender?.replaceAutomaticColor(color) == true else { continue }
+            recordOrdinaryColor(color.ordinaryTextureUse, layerID: layerID)
+            changed = true
+        }
+        return changed
     }
 
     func teardown() {
@@ -826,6 +877,8 @@ final class SceneParticleRuntime {
     private func makeRootRenderRuntime(
         asset: SceneParticleAsset, plans: [SceneParticleRendererPlan],
         layer: SceneRenderDescriptor.Layer, path: String, hasChildSystems: Bool,
+        colorMipSelection: SceneOrdinaryImageMipSelection?,
+        automaticColor: SceneParticleAutomaticColor?,
         layerImageMap: SceneParticleLayerImageEmissionMap?,
         worldSpaceFrame: SceneParticleWorldSpaceFrame?,
         rootWorldTranslation: SceneParticleRootWorldTranslationPlan?,
@@ -842,7 +895,8 @@ final class SceneParticleRuntime {
         var prepared = SceneParticlePreparedRenderer.prepare(
             plans: plans, asset: asset, rootUsesWorldSpace: asset.definition.flags.isWorldSpace,
             textureLoader: textureLoader,
-            builtInTextureRegistry: builtInTextureRegistry, device: device
+            builtInTextureRegistry: builtInTextureRegistry, device: device,
+            colorMipSelection: colorMipSelection, automaticColor: automaticColor
         ) { _, reason in
 #if DEBUG
             let kind: SceneParticleRuntimeDiagnosticKind
@@ -854,6 +908,9 @@ final class SceneParticleRuntime {
 #endif
         }
         guard !prepared.isEmpty else { return nil }
+        if let binding = prepared.first?.ordinaryTextureUse {
+            recordOrdinaryColor(binding, layerID: layer.id)
+        }
         let sceneIsOrthographic = descriptor.camera.authoredOrthographicProjectionActive == true
         if !hasChildSystems, layer.parentID == nil, let state = asset.pipelineState,
            state.depthWriteEnabled, state.blendMode == .translucent || state.blendMode == .additive,
@@ -909,6 +966,16 @@ final class SceneParticleRuntime {
                 )
             }
         )
+    }
+
+    private func recordOrdinaryColor(_ binding: SceneTextureUse.Binding, layerID: Int) {
+        if binding.baseMip > 0 {
+            retainedColorMipLayerIDs.remove(layerID)
+            reducedColorMipLayerIDs.insert(layerID)
+        } else {
+            reducedColorMipLayerIDs.remove(layerID)
+            retainedColorMipLayerIDs.insert(layerID)
+        }
     }
 
     private var collisionBoundsExtent: SIMD2<Float>? {

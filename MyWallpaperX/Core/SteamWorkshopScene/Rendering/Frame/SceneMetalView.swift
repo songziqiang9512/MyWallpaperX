@@ -8,6 +8,7 @@ class SceneMetalView: NSView {
     private let presentationStreamID: UInt64
     let renderer: SceneMetalRenderer
     let metalLayer: CAMetalLayer
+    let requiresReadableDrawableWithoutBloomOrReflection: Bool
     let usesLinearDisplayOutput: Bool
     private(set) var hdrDisplayRequested: Bool
     var fitsCanvas: Bool { cameraAdjustment.layout == .fit }
@@ -68,6 +69,7 @@ class SceneMetalView: NSView {
     ) {
         userPropertyTextureLoad = snapshot
         userPropertyVideoSources = videoSources
+        refreshOrdinaryTextureObservations()
         ordinaryTextureRevision &+= 1
     }
 
@@ -114,7 +116,8 @@ class SceneMetalView: NSView {
         staticModelResources: ScenePreparedStaticModelResources = .empty,
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
-        hasDynamicBloom: Bool = false,
+        hasNoReflectionReceivers: Bool,
+        bloomPreparation: SceneBloomConfiguration.Preparation,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
         pipelineRepository: SceneImageEffectPipelineRepository,
@@ -142,7 +145,8 @@ class SceneMetalView: NSView {
             ordinaryRasterSampleCount: imageLayerPipeline.multisampleRasterSampleCount,
             allowsProjectedSpotVolume: allowsProjectedSpotVolume,
             allowsSceneReflection: allowsSceneReflection,
-            hasDynamicBloom: hasDynamicBloom,
+            hasNoReflectionReceivers: hasNoReflectionReceivers,
+            preparesBloom: bloomPreparation == .pipeline,
             instantiatedSceneScriptTargets: instantiatedSceneScriptTargets,
             scriptSourceEvidence: scriptSourceEvidence,
             pipelineRepository: pipelineRepository, resolvedMaterialRuntime: resolvedMaterialRuntime
@@ -171,15 +175,19 @@ class SceneMetalView: NSView {
             ? CGColorSpace.extendedLinearSRGB : CGColorSpace.sRGB)
         // HDR terminal export needs blits even when optional mapping pipeline
         // preparation fails: accumulating scenes safely export retained raw.
-        layer.framebufferOnly = !renderDescriptor.persistsSceneColor
+        requiresReadableDrawableWithoutBloomOrReflection = renderDescriptor.persistsSceneColor
+            || renderer.displayMappingPostProcess != nil
+            || renderDescriptor.requiresReadableFramebuffer(
+                sceneBackgroundLayerIDs: resolvedMaterialRuntime.sceneBackgroundLayerIDs,
+                utilityCaptureLayerIDs: renderer.utilityCaptureLayerIDs,
+                dependencyPlan: renderer.dependencyRuntime.plan
+            )
+        // Removing Bloom's PSOs must preserve readability for an existing MSAA color continuation.
+        let rootMaySeedFromBloomDrawable = bloomPreparation == .zeroContribution && renderer.multisampleTargets != nil
+        layer.framebufferOnly = !requiresReadableDrawableWithoutBloomOrReflection
             && !renderer.hasPreparedReflectionConsumers
             && renderer.bloomPostProcess == nil
-            && renderer.displayMappingPostProcess == nil
-            && !renderDescriptor.requiresReadableFramebuffer(
-            sceneBackgroundLayerIDs: resolvedMaterialRuntime.sceneBackgroundLayerIDs,
-            utilityCaptureLayerIDs: renderer.utilityCaptureLayerIDs,
-            dependencyPlan: renderer.dependencyRuntime.plan
-        )
+            && !rootMaySeedFromBloomDrawable
         #if DEBUG
             debugFrameCapture.configure(layer)
         #endif
@@ -488,8 +496,7 @@ class SceneMetalView: NSView {
             }
         }
         imageTextures = loaded
-        hasPreparedOrdinaryTexture = loaded.candidates.values.contains { $0.ordinaryMipReason != nil }
-        hasPreparedSmallerTexture = loaded.candidates.values.contains { $0.authoredBaseMip > 0 }
+        refreshOrdinaryTextureObservations()
         spriteAnimations = loadedSpriteAnimations
         specializedBaseTextureSamplings = loadedSpecializedBaseTextureSamplings
 #if DEBUG
@@ -518,7 +525,7 @@ class SceneMetalView: NSView {
         report.append(
             "prepared static model layers: \(renderer.staticModelResources.preparedLayerIDs)"
         )
-        report.append("prepared model shadow limit: \(renderer.staticModelResources.directionalShadowDimensionLimit ?? 0)")
+        report.append("prepared model shadows: \(renderer.staticModelResources.preparesShadows)")
 #endif
 
 #if DEBUG
@@ -593,20 +600,28 @@ class SceneMetalView: NSView {
             guard adoptedDeferredBaseImageURLs.removeValue(forKey: layerID) != nil,
                   let candidate = imageTextures.candidates[layerID], candidate.ordinaryMipReason != nil else { continue }
             installed = true
-            if candidate.authoredBaseMip > 0 { hasPreparedSmallerTexture = true }
         }
         if installed {
-            hasPreparedOrdinaryTexture = true
+            refreshOrdinaryTextureObservations()
             ordinaryTextureRevision &+= 1
         }
     }
 
+    /// A masked author fallback is replaced for the next reset without invalidating the current output.
     @discardableResult
-    func replacePreparedBaseImages(_ updates: [Int: SceneBaseImageTextureLoad.Loaded]) -> Bool {
-        var changed = false
+    func replacePreparedBaseImages(
+        _ updates: [Int: SceneBaseImageTextureLoad.Loaded], ignoresMaskedChanges: Bool = false
+    ) -> Bool {
+        var affectsOutput = false
         for (layerID, loaded) in updates {
             guard let previous = imageTextures[layerID] else { continue }
-            if previous !== loaded.texture { changed = true }
+            if previous !== loaded.texture {
+                if ignoresMaskedChanges && hasReadyUserTexture(for: layerID) {
+                    renderer.textureRegistry.retireLayerSource(layerID, matching: previous)
+                } else {
+                    affectsOutput = true
+                }
+            }
             if let product = imageTextures.geometryProducts[layerID] {
                 imageTextures.setPuppetGeometry(product, samplingAtlas: loaded.texture,
                     samplingCandidate: loaded.candidate, layerID: layerID)
@@ -615,11 +630,40 @@ class SceneMetalView: NSView {
             }
             specializedBaseTextureSamplings[layerID] = loaded.baseTextureSampling
         }
-        if changed {
-            hasPreparedSmallerTexture = imageTextures.candidates.values.contains { $0.authoredBaseMip > 0 }
+        if affectsOutput {
+            refreshOrdinaryTextureObservations()
             ordinaryTextureRevision &+= 1
         }
-        return changed
+        return affectsOutput
+    }
+
+    private func hasReadyUserTexture(for layerID: Int) -> Bool {
+        guard let property = renderer.baseMaterialProviderBindings.baseMaterialBindings[layerID]?.provider
+            .userPropertyIdentity else { return false }
+        if case .ready? = userPropertyTextureLoad.providerStates[property] { return true }
+        return userPropertyVideoSources[property] != nil
+    }
+
+    private func refreshOrdinaryTextureObservations() {
+        hasPreparedOrdinaryTexture = false
+        hasPreparedSmallerTexture = false
+        for candidate in userPropertyTextureLoad.textureCandidates.values {
+            guard let use = candidate.ordinaryTextureUse else { continue }
+            hasPreparedOrdinaryTexture = true
+            hasPreparedSmallerTexture = hasPreparedSmallerTexture || use.isReduced
+        }
+        for (layerID, candidate) in imageTextures.candidates {
+            guard let use = candidate.ordinaryTextureUse, !hasReadyUserTexture(for: layerID) else { continue }
+            hasPreparedOrdinaryTexture = true
+            if use.isReduced {
+                hasPreparedSmallerTexture = true
+                break
+            }
+        }
+    }
+
+    func didReplacePreparedParticleColors() {
+        ordinaryTextureRevision &+= 1
     }
 
     func registerFirstPresentation(_ registration: @escaping (CAMetalDrawable) -> Bool) {
@@ -629,9 +673,10 @@ class SceneMetalView: NSView {
     struct SimulationFrame {
         let timing: SceneFrameTiming
         let context: SceneFrameContext
+        let propertyRevision: UInt64?
         let camera: SceneParticleCameraFrame
         let projection: SceneMetalRendererFrameWorldProjection
-        let particles: [SceneParticleDrawBatch]
+        var particles: [SceneParticleDrawBatch]
         let topology: SceneScriptLayerTopologySnapshot
         var mediaThumbnail: SceneMediaThumbnailTextureStore.Snapshot
         let mediaInputGeneration: UInt64
@@ -643,8 +688,25 @@ class SceneMetalView: NSView {
     var onRenderInvalidated: (() -> Void)?
     var onDisplayOutputChanged: (() -> Void)?
 
+    func retireOversizedModelShadows(faceLimit: Int) {
+        offscreenTexturePool.retireOversizedModelShadows(faceLimit: faceLimit,
+            pointAtlasWidthLimit: faceLimit * SceneStaticModelShadowProjection.pointAtlasColumns)
+    }
+
+    func retireReflectionSnapshots() {
+        renderer.imageCompositor.resolvedMaterialRuntime?.submissions.retireReflectionSnapshots(in: offscreenTexturePool)
+    }
+
+    func retirePointVolumeDepth() -> Bool {
+        offscreenTexturePool.retirePointVolumeDepth()
+    }
+
     func renderFrame(
         simulationFrame: SimulationFrame?,
+        bloom: SceneBloomConfiguration,
+        shadowTier: SceneShadowQuality, volumeLighting: SceneVolumeLightingQuality = .enabled, usesPreparedMSAA: Bool = true,
+        sceneReflectionEnabled: Bool? = nil,
+        onReflectionSnapshotPublished: (() -> Void)? = nil,
         dynamicTextSnapshot: SceneDynamicTextTextureStore.Snapshot? = nil,
         collectsInitialVideoReadiness: Bool = false,
         textureUseRevision: UInt64? = nil,
@@ -807,7 +869,10 @@ performanceTelemetry?.recordPreparation(
             particleBatches: particleBatches,
             particlePipeline: particlePipeline,
             offscreenTexturePool: offscreenTexturePool,
-            frameContext: frameContext,
+            frameContext: frameContext, bloom: bloom,
+            shadowDimensionLimit: shadowTier.directionalDimensionLimit, volumeLighting: volumeLighting, usesPreparedMSAA: usesPreparedMSAA,
+            sceneReflectionEnabled: sceneReflectionEnabled,
+            onReflectionSnapshotPublished: onReflectionSnapshotPublished,
             cameraFrame: cameraFrame,
             freeBackdrop: freeBackdropRGB.flatMap { rgb in solidLayerTexture.map { (rgb, $0) } },
             encodeSourceUpdates: { [puppetGeometries, puppetRenderFrames, puppetAnimationFrame, spriteAnimations, spriteAnimationPlaybackTimes] commandBuffer, transaction, modelFrame in

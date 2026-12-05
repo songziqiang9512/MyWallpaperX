@@ -71,7 +71,8 @@ enum SceneStandardBloomResizeChecks {
             if !condition { failures.append(why) }
         }
 
-        func encode(_ input: Input, bloom: SceneBloomPostProcess, command: MTLCommandBuffer) -> Encoded {
+        func encode(_ input: Input, bloom: SceneBloomPostProcess, command: MTLCommandBuffer,
+                    configuration: SceneBloomConfiguration? = nil) -> Encoded {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm,
                 width: input.width, height: input.height, mipmapped: false)
             descriptor.usage = [.renderTarget, .shaderRead]
@@ -81,9 +82,10 @@ enum SceneStandardBloomResizeChecks {
                 source.replace(region: MTLRegionMake2D(0, 0, input.width, input.height), mipmapLevel: 0,
                     withBytes: $0.baseAddress!, bytesPerRow: input.width * 4)
             }
-            let prepared = bloom.prepareCapacity(configuration: cfg, source: source)
+            let configuration = configuration ?? cfg
+            let prepared = bloom.prepareCapacity(configuration: configuration, source: source)
             MWXArmEncoderFault(command, 0)
-            let encoded = bloom.encode(configuration: cfg, source: source, commandBuffer: command)
+            let encoded = bloom.encode(configuration: configuration, source: source, commandBuffer: command)
             return .init(source: source, prepared: prepared, encoded: encoded,
                          attachments: MWXEncoderAttachmentTrace())
         }
@@ -99,10 +101,11 @@ enum SceneStandardBloomResizeChecks {
             return .init(work: work, completed: command.status == .completed && command.error == nil, output: bytes)
         }
 
-        func draw(_ input: Input, bloom: SceneBloomPostProcess) -> Drawn {
+        func draw(_ input: Input, bloom: SceneBloomPostProcess,
+                  configuration: SceneBloomConfiguration? = nil) -> Drawn {
             autoreleasepool {
                 let command = queue.makeCommandBuffer()!
-                let work = encode(input, bloom: bloom, command: command)
+                let work = encode(input, bloom: bloom, command: command, configuration: configuration)
                 command.commit()
                 return readback(work, command: command)
             }
@@ -122,6 +125,86 @@ enum SceneStandardBloomResizeChecks {
 
         func fresh(_ input: Input) -> Drawn {
             autoreleasepool { draw(input, bloom: SceneBloomPostProcess(device: device)!) }
+        }
+
+        let enabledTarget = SceneDynamicTarget.scene(.bloomEnabled)
+        let thresholdTarget = SceneDynamicTarget.scene(.bloomThreshold)
+        let strengthTarget = SceneDynamicTarget.scene(.bloomStrength)
+        let tintTarget = SceneDynamicTarget.scene(.bloomTint)
+        let hdrTarget = SceneDynamicTarget.scene(.bloomHDRThreshold)
+        let frozen = SceneDynamicSnapshotResolver().resolve(frameIndex: 7, generation: 2,
+            definitions: [
+                .init(target: enabledTarget, valueType: .bool, authoredValue: .bool(true)),
+                .init(target: thresholdTarget, valueType: .scalar, authoredValue: .scalar(0.1)),
+                .init(target: strengthTarget, valueType: .scalar, authoredValue: .scalar(1)),
+                .init(target: tintTarget, valueType: .vector3, authoredValue: .vector3(1, 1, 1)),
+                .init(target: hdrTarget, valueType: .scalar, authoredValue: .scalar(0.3)),
+            ],
+            userValues: [thresholdTarget: .scalar(1), hdrTarget: .scalar(1)],
+            timelineValues: [strengthTarget: .scalar(0.5)],
+            sceneScriptValues: [tintTarget: .vector3(1, 0.7, 0.5)]).snapshot
+        let pausedBloom = cfg.resolving(frozen, frozenUserValues: [
+            thresholdTarget: .scalar(0.2), strengthTarget: .scalar(2), tintTarget: .vector3(0, 0, 0),
+        ])
+        check(cfg.resolving(frozen).threshold == 1 && pausedBloom.threshold == 0.2
+            && pausedBloom.strength == 0.5 && pausedBloom.tint == SIMD3(1, 0.7, 0.5),
+            "frozen user edit preserves higher priority producers")
+        check(cfg.resolving(frozen, frozenUserValues: [:]).threshold == 0.1
+            && !cfg.resolving(frozen, frozenUserValues: [enabledTarget: .bool(false)]).enabled,
+            "frozen user reset and disable use the prepared binding")
+        var hdr = cfg
+        hdr.hdr = .init(strength: 1, threshold: 0.3, scatter: 0.7, feather: 0.5, iterations: 4)
+        check(hdr.resolving(frozen, frozenUserValues: [hdrTarget: .scalar(0.5)]).hdr?.threshold == 0.5,
+              "frozen HDR edit uses the current HDR field")
+        var suppressed = cfg
+        suppressed.suppressedByQuality = true
+        check(suppressed.resolving(frozen, frozenUserValues: [thresholdTarget: .scalar(0)]) == suppressed,
+              "disabled quality does not accept a frozen Bloom override")
+        autoreleasepool {
+            let owner = SceneBloomPostProcess(device: device)!
+            let before = draw(small, bloom: owner, configuration: cfg.resolving(frozen))
+            let after = draw(small, bloom: owner, configuration: pausedBloom)
+            check(!before.work.encoded && before.output == small.bgra, "frozen no-contribution input preserves source")
+            confirm(after, small, "frozen authored edit reaches the Metal halo")
+        }
+
+        for (label, config) in [
+            ("black tint", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 0.1, tint: .zero)),
+            ("brightness ceiling", SceneBloomConfiguration(enabled: true, strength: 2, threshold: 1, tint: SIMD3(1, 0.25, 0.5))),
+        ] {
+            let staticDefinitions = SceneDynamicSnapshotResolver.prepare(definitions: [])
+            check(config.preparation(for: .bgra8Unorm, definitions: staticDefinitions) == .zeroContribution,
+                  "cold \(label) needs no pipelines")
+            check(config.preparation(for: .rgba16Float, definitions: staticDefinitions) == .pipeline,
+                  "cold \(label) leaves float preparation unchanged")
+            let dynamicInputs: [SceneDynamicTargetDefinition] = [
+                .init(target: .scene(.bloomStrength), valueType: .scalar, authoredValue: .scalar(2)),
+                .init(target: .scene(.bloomThreshold), valueType: .scalar, authoredValue: .scalar(1)),
+                .init(target: .scene(.bloomTint), valueType: .vector3, authoredValue: .vector3(1, 1, 1)),
+            ]
+            for input in dynamicInputs {
+                let definitions = SceneDynamicSnapshotResolver.prepare(definitions: [input])
+                check(config.preparation(for: .bgra8Unorm, definitions: definitions) == .pipeline,
+                      "cold \(label) keeps planned writer \(input.target)")
+            }
+            let enableDefinitions = SceneDynamicSnapshotResolver.prepare(definitions: [
+                .init(target: .scene(.bloomEnabled), valueType: .bool, authoredValue: .bool(true)),
+            ])
+            check(config.preparation(for: .bgra8Unorm, definitions: enableDefinitions) == .zeroContribution,
+                  "an enable switch cannot restore cold \(label)")
+            autoreleasepool {
+                let owner = SceneBloomPostProcess(device: device)!
+                let initialBudget = budget.snapshot.residentBytes
+                let command = queue.makeCommandBuffer()!
+                let work = encode(small, bloom: owner, command: command, configuration: config)
+                command.commit()
+                let output = readback(work, command: command)
+                check(work.prepared && !work.encoded && output.completed && work.attachments.isEmpty,
+                      "cold \(label) reserves successfully with no encoded attachments")
+                check(output.output == small.bgra && budget.snapshot.residentBytes == initialBudget,
+                      "cold \(label) preserves BGRA and admits no intermediate leases")
+                confirm(draw(small, bloom: owner), small, "live color after cold \(label)")
+            }
         }
 
         let smallControl = fresh(small)
@@ -224,8 +307,89 @@ enum SceneStandardBloomResizeChecks {
                 as [String: Any]
         }
 
-        return ["failures": failures, "completedResize": resize, "sameTargets": reused,
-                "inFlight": inFlight, "smallControl": smallControl.facts(small),
+        let resizeFailures = failures
+        failures.removeAll(keepingCapacity: true)
+        let qualitySwitch = autoreleasepool {
+            let original = budget.snapshot
+            let held = budget.maximumBytes - original.residentBytes - expectedSmallCharge
+            precondition(budget.reserve(held, kind: .gpu))
+            defer { budget.release(held, kind: .gpu) }
+            let owner = SceneBloomPostProcess(device: device)!
+            let enabled = pausedBloom
+            let disabled = enabled.suppressed
+            let event = device.makeSharedEvent()!
+            let finalDisabledCommand = queue.makeCommandBuffer()!
+            let (first, skipped, resumed, retirement, finalWork) = autoreleasepool {
+                let oldCommand = queue.makeCommandBuffer()!
+                oldCommand.encodeWaitForEvent(event, value: 1)
+                let old = encode(small, bloom: owner, command: oldCommand, configuration: enabled)
+                oldCommand.commit()
+                check(oldCommand.status == .committed || oldCommand.status == .scheduled,
+                      "original enabled submission is blocked on the GPU event")
+                check(budget.snapshot.residentBytes == budget.maximumBytes, "budget admits exactly the original pair")
+
+                owner.setStandardTargetsRetiring(true)
+                let staleRetirement = owner.pendingStandardTargetRetirement
+                let disabledCommand = queue.makeCommandBuffer()!
+                let skipped = encode(small, bloom: owner, command: disabledCommand, configuration: disabled)
+                disabledCommand.commit()
+
+                owner.setStandardTargetsRetiring(false)
+                check(owner.pendingStandardTargetRetirement == nil, "reopening cancels disabled retirement")
+                let resumedCommand = queue.makeCommandBuffer()!
+                let resumed = encode(small, bloom: owner, command: resumedCommand, configuration: enabled)
+                resumedCommand.commit()
+                check(old.tokens.count == 4 && old.tokens.dropLast() == resumed.tokens.dropLast()
+                    && budget.snapshot.rejectionCount == original.rejectionCount,
+                    "first reopened submission reuses the old in-flight pair without a budget rejection")
+
+                owner.setStandardTargetsRetiring(true)
+                let latestRetirement = owner.pendingStandardTargetRetirement
+                check(staleRetirement != nil && latestRetirement != nil && staleRetirement != latestRetirement,
+                      "each disable has its own completion marker")
+                finalDisabledCommand.encodeWaitForEvent(event, value: 2)
+                let finalDisabled = encode(small, bloom: owner, command: finalDisabledCommand, configuration: disabled)
+                finalDisabledCommand.commit()
+                event.signaledValue = 1
+                let oldOutput = readback(old, command: oldCommand)
+                let skippedOutput = readback(skipped, command: disabledCommand)
+                if skippedOutput.completed, let staleRetirement {
+                    owner.completeStandardTargetRetirement(staleRetirement)
+                }
+                check(owner.pendingStandardTargetRetirement == latestRetirement,
+                      "the old disabled completion leaves the newer retirement pending")
+                return (oldOutput, skippedOutput, readback(resumed, command: resumedCommand),
+                        latestRetirement, finalDisabled)
+            }
+            let beforeCompletion = budget.snapshot.residentBytes - original.residentBytes - held
+            check(beforeCompletion == expectedSmallCharge, "the blocked disabled submission still holds the warm pair")
+            event.signaledValue = 2
+            let final = readback(finalWork, command: finalDisabledCommand)
+            if final.completed, let retirement { owner.completeStandardTargetRetirement(retirement) }
+            let afterCompletion = budget.snapshot.residentBytes - original.residentBytes - held
+            check(owner.pendingStandardTargetRetirement == nil && afterCompletion == 0,
+                  "the current disabled completion returns both intermediate leases")
+
+            owner.setStandardTargetsRetiring(false)
+            let restored = draw(small, bloom: owner, configuration: enabled)
+            for off in [skipped, final] {
+                check(off.work.prepared && !off.work.encoded && off.work.attachments.isEmpty
+                    && off.completed && off.output == small.bgra,
+                    "disabled GPU submission produces no Bloom pass and preserves original BGRA")
+            }
+            for (frame, label) in [(first, "warm enabled"), (resumed, "rapid reopened"), (restored, "reopened after release")] {
+                confirm(frame, small, label)
+                check(frame.output == first.output, "\(label) preserves the same frozen frame halo")
+            }
+            return ["failures": failures, "residentBeforeCompletion": beforeCompletion,
+                    "residentAfterCompletion": afterCompletion,
+                    "enabled": first.facts(small), "disabled": skipped.facts(small),
+                    "rapidReopen": resumed.facts(small), "disabledAfterReopen": final.facts(small),
+                    "reopenedAfterRelease": restored.facts(small)] as [String: Any]
+        }
+
+        return ["failures": resizeFailures, "completedResize": resize, "sameTargets": reused,
+                "inFlight": inFlight, "qualitySwitch": qualitySwitch, "smallControl": smallControl.facts(small),
                 "sameTargetsControl": sameTargetsControl.facts(sameTargets)]
     }
 }

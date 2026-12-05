@@ -65,7 +65,7 @@ final class SceneDesktopWallpaperHost {
     var candidateCompletion: ((Result<Void, Error>) -> Void)?
     /// The daemon requests admission after every candidate GPU surface is ready.
     /// Direct DEBUG hosts leave this nil and preserve their local transaction.
-    var candidatePreparedHandler: ((UUID, SceneRenderQuality) -> Void)?
+    var candidatePreparedHandler: ((UUID, SceneRenderPreparation) -> Void)?
     var requestResourcesReleasedHandler: ((UUID, Bool) -> Void)?
     var displayQualityChangedHandler: (() -> Void)?
     var candidatePromotion: (requestID: UUID, promote: () -> Void)?
@@ -106,11 +106,10 @@ final class SceneDesktopWallpaperHost {
     }
 
     func applySceneRenderQuality(_ quality: SceneRenderQuality) {
-        let previousPostProcessing = sceneRenderQuality.postProcessing
+        guard quality != sceneRenderQuality else { return }
         sceneRenderQuality = quality
-        guard quality.postProcessing != previousPostProcessing else { return }
-        activeSession?.applyScenePostProcessing(quality.postProcessing)
-        candidateSession?.applyScenePostProcessing(quality.postProcessing)
+        activeSession?.applySceneRenderQuality(quality)
+        candidateSession?.applySceneRenderQuality(quality)
     }
 
     func setCanvasFit(_ fits: Bool) {
@@ -248,7 +247,7 @@ final class SceneDesktopWallpaperHost {
 
     func configure(_ session: SceneDesktopWallpaperSession) {
         session.applyAnimationFrameRate(animationFrameRate, displayLimit: displayCadenceLimit)
-        session.applyScenePostProcessing(sceneRenderQuality.postProcessing)
+        session.applySceneRenderQuality(sceneRenderQuality)
         session.fitsCanvas = fitsCanvas
         session.screenTopology = screenTopology
         session.setPlaybackPaused(playbackPaused)

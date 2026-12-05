@@ -3,18 +3,6 @@ import Foundation
 import QuartzCore
 import Metal
 
-private nonisolated extension SceneShadowQuality {
-    var directionalDimensionLimit: Int? {
-        switch self {
-        case .disabled: nil
-        case .low: 512
-        case .medium: 1024
-        case .high: 2048
-        case .adaptive: 4096
-        }
-    }
-}
-
 extension SceneDesktopWallpaperHost {
     struct PreparedLaunch {
         let model: SceneRuntimeModel
@@ -40,7 +28,7 @@ extension SceneDesktopWallpaperHost {
         let sceneRenderQuality = self.sceneRenderQuality
         rollbackUnconfirmedPromotion()
         cancelPendingLaunch()
-        activeSession?.cancelPendingUserTextureUpdates()
+        activeSession?.cancelPendingUserTextureUpdates(includingPromotions: false)
         activeSession?.pendingSurfacePreparation?.cancellation.cancel()
         nextLaunchRequestGeneration &+= 1
         nextSceneScriptGeneration &+= 1
@@ -69,7 +57,7 @@ extension SceneDesktopWallpaperHost {
 #endif
         let surfaceScreens = SceneDesktopWallpaperSession.surfaceScreens(topology: screenTopology)
         let surfaceDisplayIDs = surfaceScreens.map(\.1)
-        let automaticWindows = sceneRenderQuality.textures == .automatic
+        let automaticWindows = sceneRenderQuality.textures != .full
             ? surfaceScreens.map { screen, _ in
                 (SceneDesktopWallpaperSession.initialSurfaceFrame(for: screen).size, screen.backingScaleFactor)
             } : nil
@@ -258,7 +246,7 @@ extension SceneDesktopWallpaperHost {
         var runtimeInput = model.runtimeInput
         let camera = runtimeInput.renderDescriptor.camera
         let timelineProgram = SceneTimelineTargetCompiler.compile(descriptor: runtimeInput.renderDescriptor)
-        let automaticMipZoomUpperBound = automaticWindows.flatMap { _ in
+        let automaticMipZoomUpperBound: Float? = automaticWindows.flatMap { _ in
             runtimeInput.automaticMipPathZoomUpperBound.map {
                 timelineProgram.automaticMipZoomUpperBound(path: $0, general: camera.generalZoom ?? 1)
             }
@@ -284,7 +272,7 @@ extension SceneDesktopWallpaperHost {
         let deviceSampleCount = requestedSampleCount > 1 && device.supportsFamily(.apple7) && device.supportsTextureSampleCount(requestedSampleCount) ? requestedSampleCount : 1
         let deviceResourcesPreparation = ScenePreparedDeviceResourcesTask(
             descriptor: runtimeInput.renderDescriptor,
-            directionalShadowDimensionLimit: sceneRenderQuality.shadows.directionalDimensionLimit,
+            shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             pointVolumeQuality: sceneRenderQuality.volumeLighting,
             modelReflectionsEnabled: sceneRenderQuality.reflections == .enabled,
             rasterSampleCount: deviceSampleCount,
@@ -530,22 +518,22 @@ extension SceneDesktopWallpaperHost {
             )
         let modelMaterialPlan = try ScenePreparedStaticModelResources.compileMaterialPlan(
             descriptor: runtimeInput.renderDescriptor, resourceView: model.resourceView,
-            preparesAlbedoMips: sceneRenderQuality.textures.ordinaryColorMipLongEdge != nil,
-            shadowsEnabled: sceneRenderQuality.shadows.directionalDimensionLimit != nil,
+            shadowsEnabled: sceneRenderQuality.shadows.isEnabled,
             cancellationCheck: { try cancellation?.check() })
         let lightingDemands = Set(baseMaterialProviderBindings.lightingProfileByLayerID.values
             .flatMap { [$0.normalAsset, $0.mapAsset].compactMap { $0 } })
         let materialAssetDemands = resolvedMaterialCatalog.assetDemands
         let otherDemands = materialAssetDemands.union(lightingDemands).union(baseMaterialProviderBindings.assetDemands)
-        let modelMipAssets = modelMaterialPlan.colorOnlyAlbedoAssets.subtracting(otherDemands)
+        let ordinaryModelAlbedo = modelMaterialPlan.colorOnlyAlbedoAssets.subtracting(otherDemands)
         let materialAssetCatalog = try SceneMaterialAssetTextureCatalog(
             demands: otherDemands.union(modelMaterialPlan.assetDemands),
             resourceView: model.resourceView,
             descriptor: runtimeInput.renderDescriptor,
             conditionalDemands: materialAssetDemands,
-            modelAlbedoMips: sceneRenderQuality.textures.ordinaryColorMipLongEdge.flatMap { minimum in
-                modelMipAssets.isEmpty ? nil : (modelMipAssets, .modelAlbedo(minimumBaseLongEdge: minimum))
-            },
+            modelAlbedo: (ordinaryModelAlbedo, modelMaterialPlan.shadowConstrainedAlbedoAssets.subtracting(otherDemands),
+                          sceneRenderQuality.textures.ordinaryColorMipLongEdge.map {
+                .modelAlbedo(minimumBaseLongEdge: $0)
+            }, sceneRenderQuality.textures == .full ? .highQuality : .preservedPixels),
             capturedSourceFormats: resolvedMaterialCatalog.capturedSourceFormats,
             matchesCondition: { $0.matches(runtimeInput.effectivePropertyValues) },
             textureUploadCommandQueue: textureUploadCommandQueue,
@@ -629,7 +617,7 @@ extension SceneDesktopWallpaperHost {
                 catalog: resolvedMaterialCatalog,
                 capabilities: resolvedMaterialExecutionCapabilities,
                 assets: materialAssetCatalog,
-                device: device,
+                device: device, terminalSamples: deviceSampleCount,
                 visibleExecutionRootLayerIDs:
                     resolvedMaterialVisibleExecutionRootLayerIDs,
                 capturesExecutionObservations: Self.usesExecutionObservationCapture,
@@ -700,17 +688,30 @@ extension SceneDesktopWallpaperHost {
                     "scenescript-family-candidate-publication"
                 )
         }
-        let scalableEffectColors: Set<Int> = sceneRenderQuality.textures == .full
-            ? [] : resolvedMaterialExecutionCapabilities.scalableEffectColorLayerIDs
+        var scalablePlannedColors: Set<Int> = []
+        if sceneRenderQuality.textures == .performance || automaticMipDensity != nil {
+            scalablePlannedColors = resolvedMaterialExecutionCapabilities.scalableEffectColorLayerIDs
+            for binding in baseMaterialProviderBindings.baseMaterialBindings.values
+            where binding.source == .materialPass && binding.slotIndex == 0
+                && binding.provider.userPropertyIdentity != nil && binding.fallbackAsset == nil {
+                scalablePlannedColors.insert(binding.layerID)
+            }
+        }
         let automaticMipConstraints: ScenePreparedBaseImageResources.AutomaticMipConstraints? = automaticMipDensity.flatMap { _ in
             var targets = propertyBindingTargets
             if camera.default2DInputLayerID != nil { targets.remove(.camera(.zoom)) }
             targets.formUnion(timelineProgram.bindings.lazy.filter { $0.cameraZoomUpperBound == nil }.map(\.target))
             targets.formUnion(committedPrograms.vectorProgram.definitions.map(\.target))
             targets.formUnion(committedPrograms.scalarProgram.definitions.map(\.target))
-            return ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
-                descriptor: runtimeInput.renderDescriptor, scalableEffects: scalableEffectColors,
-                exactSources: materialAssetCatalog.preparedSourceIdentities)
+            guard var constraints = ScenePreparedBaseImageResources.automaticMipConstraints(targets: targets,
+                descriptor: runtimeInput.renderDescriptor, scalablePlannedColors: scalablePlannedColors,
+                lightingProfiles: baseMaterialProviderBindings.lightingProfileByLayerID,
+                exactSources: materialAssetCatalog.preparedSourceIdentities) else { return nil }
+            constraints.particleColorUses = ScenePreparedBaseImageResources.automaticParticleColorUses(
+                preparedParticleAssets, descriptor: runtimeInput.renderDescriptor,
+                potentiallyVisible: preparedParticleVisibilityLayerIDs, preserving: constraints.preservedLayerIDs,
+                changingTransforms: constraints.animatedTransformIDs)
+            return constraints
         }
         let assetLaunchStates = materialAssetCatalog.launchStates
         let requestedImageModels = committedPrograms.domain?.dynamicImageRequestedModelPaths ?? []
@@ -719,7 +720,7 @@ extension SceneDesktopWallpaperHost {
             dynamicImageModelPaths: requestedImageModels,
             retainsModelDefaultAliases: retainsModelDefaultAliases,
             automaticMipConstraints: automaticMipConstraints,
-            scalableEffectColorLayerIDs: scalableEffectColors,
+            scalablePlannedColorLayerIDs: scalablePlannedColors,
             modelMaterialPlan: modelMaterialPlan,
             modelAlbedoStates: modelMaterialPlan.assetDemands.reduce(into: [:]) {
                 $0[$1] = assetLaunchStates[$1]
@@ -808,40 +809,14 @@ extension SceneDesktopWallpaperHost {
         )
         let preparedDeviceResources = try deviceResourcesPreparation.value()
         preparedDeviceResources.baseImages.addConditionalAssets(materialAssetCatalog.takeConditionalAssets())
-        let userTextureDemands = resolvedMaterialCatalog.userPropertyDemands
-            .union(baseMaterialProviderBindings.userPropertyDemands)
-            .union(preparedDeviceResources.staticModels.userPropertyDemands)
-            .union(runtimeInput.renderDescriptor.texturePropertyKeys.compactMap {
-                SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-            })
-        let userPropertyTextureLoad: SceneUserPropertyTextureLoadResult = {
-            let scopedURLs = userPropertyTextureURLs.values.filter {
-                $0.startAccessingSecurityScopedResource()
-            }
-            defer { scopedURLs.forEach { $0.stopAccessingSecurityScopedResource() } }
-            return SceneUserPropertyTextureLoader().load(
-                urlsByPropertyKey: userPropertyTextureURLs,
-                requestedIdentities: userTextureDemands.union(requiredUserTextureKeys.compactMap {
-                    SceneUserPropertyTextureIdentity(propertyKey: $0, purpose: .premultipliedColor)
-                }),
-                textureUploadCommandQueue: textureUploadCommandQueue,
-                textureDecodeCacheBudget: textureDecodeCacheBudget,
-                device: device,
-                videoCacheDirectory: privateMediaCacheDirectory,
-                isCancelled: {
-                    do { try cancellation?.check(); return false }
-                    catch { return true }
-                }
-            )
-        }()
-        try cancellation?.check()
-        guard userPropertyTextureLoad.satisfiesPreparedProperties(
-            requiredUserTextureKeys, selectedKeys: Set(userPropertyTextureURLs.keys),
-            demands: userTextureDemands
-        ), userPropertyTextureURLs.allSatisfy({ key, url in
-            !SceneUserPropertyTextureLoader.isVideo(url: url)
-                || userPropertyTextureLoad.videoDeclarations[key] != nil
-        }) else { throw SceneDesktopWallpaperHostLaunchError.requiredUserTextureUnavailable }
+        let userTextures = try Self.prepareUserTextures(
+            urls: userPropertyTextureURLs, requiredKeys: requiredUserTextureKeys,
+            runtimeDescriptor: runtimeInput.renderDescriptor, instances: model.sceneDocument.materialInstancesByLayerID,
+            bindings: baseMaterialProviderBindings, graphDemands: resolvedMaterialCatalog.userPropertyDemands,
+            resources: preparedDeviceResources, performanceLimit: sceneRenderQuality.textures.ordinaryColorMipLongEdge,
+            automaticConstraints: sceneRenderQuality.textures == .automatic ? automaticMipConstraints : nil,
+            videoCacheDirectory: privateMediaCacheDirectory, cancellation: cancellation
+        )
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=device-join elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
@@ -857,6 +832,12 @@ extension SceneDesktopWallpaperHost {
             sourceMaterialModelPaths: Set(firstSurfaceRuntime.sourceMaterialPrototypeByModel.keys)
                 .union(loweredMaterialModelPaths))
         let preparedResourceLayerTemplates = resourceCatalog.templates
+        let particleLayerIDs = Set(runtimeInput.renderDescriptor.layers.lazy.filter { $0.contentKind == "particle" }.map(\.id))
+        let hasNoTierSensitiveTextures = !preparedDeviceResources.baseImages.hasPotentialBaseImageMips
+            && ordinaryModelAlbedo.isEmpty && modelMaterialPlan.shadowConstrainedAlbedoAssets.isEmpty
+            && particleLayerIDs.isEmpty && userTextures.demands.isEmpty
+            && preparedResourceLayerTemplates.values.allSatisfy { $0.kind != .image || $0.isVideo }
+            && requestedImageModels.allSatisfy { preparedResourceLayerTemplates[$0.lowercased()] != nil }
         baseMaterialProviderBindings = baseMaterialProviderBindings
             .preparingDynamicImageMaterials(resourceCatalog.lightingProfiles)
         try propertyVectorScriptProgram.domain?.configurePreparedResourceLayerCatalog(preparedResourceLayerTemplates)
@@ -880,12 +861,23 @@ extension SceneDesktopWallpaperHost {
             timelineProgram: timelineProgram
         )
         try cancellation?.check()
+        let mayReadSourceSceneEnvironment =
+            resolvedMaterialCatalog.sourceMaterialEntries.values.contains(where: \.mayReadSceneEnvironment)
+        let hasNoReflectionReceivers = !mayReadSourceSceneEnvironment
+            && !baseMaterialProviderBindings.lightingProfileByLayerID.values
+                .contains(where: \.hasAuthoredDefaultSceneReflection)
+            && !modelMaterialPlan.materialsByPath.values.contains { ($0.material.surfaceProfile?.reflectivity ?? 0) > 0 }
+            && !resolvedMaterialExecutionCapabilities.hasPotentialSceneEnvironmentReaders
         let context = SceneDesktopWallpaperLaunchContext(
             runtimeInput: runtimeInput,
+            canKeepOrdinaryPostProcessingWithoutBloom: !sceneRenderQuality.postProcessing.usesHDRWorkingDomain
+                && !model.hasPotentialOrdinaryBloom,
+            hasNoReflectionReceivers: hasNoReflectionReceivers,
+            mayReadSourceSceneEnvironment: mayReadSourceSceneEnvironment,
             automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
-            particleLayerIDs: Set(runtimeInput.renderDescriptor.layers
-                .filter { $0.contentKind == "particle" }.map(\.id)),
+            particleLayerIDs: particleLayerIDs,
+            hasNoTierSensitiveTextures: hasNoTierSensitiveTextures,
             particleVisibilityRequirements: particleVisibilityRequirements,
             effectAdmissionCatalog: effectAdmissionCatalog,
             resolvedMaterialCatalog: resolvedMaterialCatalog,
@@ -948,7 +940,9 @@ extension SceneDesktopWallpaperHost {
             resourceView: model.resourceView,
             logURL: logURL,
             recordID: recordID,
-            capturesExecutionObservations: Self.usesExecutionObservationCapture
+            capturesExecutionObservations: Self.usesExecutionObservationCapture,
+            userTextureDemands: userTextures.demands, userTextureColorBudget: userTextures.budget,
+            userTextureProjection: userTextures.projection
         )
         try context.configurePreparedPuppetBones()
 #if DEBUG
@@ -964,7 +958,7 @@ extension SceneDesktopWallpaperHost {
         // Before the Session starts, the shared spectrum can belong to the outgoing work.
         let preparedSurfaces = try context.makeSurfacePreparationInput(
             dynamicValues: initialValues, topology: topology, audioInput: .silent
-        ).prepare(displayIDs: surfaceDisplayIDs, cancellation: cancellation)
+        ).prepare(displayIDs: surfaceDisplayIDs, cancellation: cancellation, reuseRootPrewarm: true)
 #if DEBUG
         let preparedFrameCount = (ScenePerformanceCounterHub.shared.snapshot()[.framesRendered] ?? 0)
             - framesBeforeParticlePreparation
@@ -977,7 +971,7 @@ extension SceneDesktopWallpaperHost {
         NSLog("MWX LAUNCH-STAGE: stage=prepare-end elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
         return PreparedLaunch(model: model, sceneRenderQuality: sceneRenderQuality, context: context,
-                              userPropertyTextureLoad: userPropertyTextureLoad,
+                              userPropertyTextureLoad: userTextures.load,
                               preparedSurfaces: preparedSurfaces)
     }
 

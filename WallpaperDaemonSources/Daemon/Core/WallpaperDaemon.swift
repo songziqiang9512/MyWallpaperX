@@ -27,7 +27,6 @@ final class WallpaperDaemon: NSObject {
         var previousFillMode: String
         var targetFrame: CGRect = .zero
         var isPrepared = false
-        var isSeekingToStart = false
         var isCommitted = false
         var transitionComplete = false
         var activationID: UUID? = nil
@@ -67,6 +66,7 @@ final class WallpaperDaemon: NSObject {
     var outputActivityAllowed = true
     var lastVideoCancellation: DaemonCommand?
     var currentVolume: Float = 0.5
+    var audioTrackMutedByVolume: (item: AVPlayerItem, track: AVPlayerItemTrack)?
     var playbackRate: Float = 1.0
     var paused = false
     var currentFillMode: String = "填充屏幕"

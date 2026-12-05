@@ -31,6 +31,7 @@ class SceneUserTextureUpdateTests(unittest.TestCase):
             SCENE / "Format/ScenePkgReader.swift",
             SCENE / "Resources/Assets/SceneResourceIdentity.swift",
             SCENE / "Resources/Assets/SceneResourceView+Backing.swift",
+            SCENE / "Resources/Textures/SceneOrdinaryImageMipSelection.swift",
             SCENE / "Systems/Properties/SceneUserPropertyTextureLoader.swift",
             SCENE / "Systems/Properties/SceneEvaluationTransaction.swift",
             SCENE / "Runtime/Session/SceneDesktopWallpaperSession+UserTextures.swift",

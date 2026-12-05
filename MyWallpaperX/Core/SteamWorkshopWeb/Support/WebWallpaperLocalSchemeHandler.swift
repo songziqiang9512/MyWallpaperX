@@ -81,6 +81,7 @@ final class WebWallpaperLocalSchemeHandler: NSObject, WKURLSchemeHandler {
 
     /// 单次 didReceive 的读块上限：不超过该值的文件与原先单次整读等价。
     static let deliveryChunkSize = 1 << 20
+    static let inlineBodyLimit = 64 << 10
     /// resolve 缓存 TTL（秒）与条目上限。TTL 只覆盖同一次页面装载的并发爆发，
     /// 让路径/符号链接判定与受控根判定的过期窗口保持在交付窗口量级。
     static let resolveCacheTTL: TimeInterval = 0.25

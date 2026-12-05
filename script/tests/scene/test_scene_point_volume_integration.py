@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from script.tests.scene import test_scene_multisample_integration as multisample
 from script.tests.scene import test_scene_native_world_composition as world
 from script.tests.scene import test_scene_reflection_history_integration as app_runner
 
@@ -28,6 +29,8 @@ def fixture(variant):
              "intensity": 2, "radius": 1, "exponent": 0, "density": 4,
              "volumetricsexponent": 0, "castvolumetrics": variant != "author-disabled",
              "castshadow": variant == "author-shadow"}
+    if variant == "black-radiance":
+        light["color"] = "0 0 0"
     objects = [
         {"id": FOREGROUND, "model": "models/foreground.mdl", "castshadow": False},
         {"id": RECEIVER, "model": "models/receiver.mdl", "castshadow": False},
@@ -98,6 +101,10 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
         for field, filename in (("package", "scene.pkg"), ("project", "project.json")):
             self.assertEqual(app_runner.sha256(work / "content" / filename), identity[field])
         self.assertRegex(log, rf"phase=session-candidate .*shadowQuality=disabled pointVolumeQuality={quality}\b")
+        if contributes:
+            self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=pointBothOrders\b")
+        elif quality == "disabled" and variant == "base":
+            self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=none\b")
         captures = {}
         for path, event in world.SceneNativeWorldCompositionTests.composition_captures(self, work, log):
             rows = event["rows"]
@@ -158,6 +165,14 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
                 for region in ("direct", "occluded", "outside"):
                     self.assertEqual(on[region]["mean"], off[region]["mean"], (region, on, off))
 
+    def test_zero_radiance_omits_depth_replay_and_integration(self):
+        enabled, enabled_package = self.run_volume_case(
+            "black-volume", quality="ultra", variant="black-radiance")
+        disabled, disabled_package = self.run_volume_case(
+            "black-volume-disabled", quality="disabled", variant="black-radiance")
+        self.assertEqual(enabled_package, disabled_package)
+        self.assertEqual(enabled, disabled)
+
     def test_multisample_resolves_before_independent_point_volume(self):
         two, two_package = self.run_volume_case("volume-2x", quality="enabled", contributes=True, samples=2)
         four, four_package = self.run_volume_case("volume-4x", quality="ultra", contributes=True, samples=4)
@@ -171,6 +186,43 @@ class ScenePointVolumeIntegrationTests(unittest.TestCase):
             self.assertGreater(on["halo"]["mean"][0], off[phase]["halo"]["mean"][0] + 30)
             for region in ("direct", "occluded", "outside"):
                 self.assertEqual(on[region]["mean"], off[phase][region]["mean"], (phase, region))
+
+    def test_canvas_volume_resolves_four_samples_without_a_depth_replay(self):
+        entries, _ = multisample.model_input("ordinary-clear-prefix")
+        scene = json.loads(entries["scene.json"])
+        scene["objects"] = [*scene["objects"][:2], {
+            "id": LIGHT, "light": "lpoint", "origin": "100 42 0", "color": "1 0 0",
+            "intensity": 4, "radius": 15, "density": 2, "volumetricsexponent": 2,
+            "castvolumetrics": True, "castshadow": True,
+        }]
+        scene["general"]["lightconfig"] = {"point": 1, "pointshadow": 1}
+        entries["scene.json"] = world.encoded(scene)
+        defaults = ("{ scenePostProcessingMode = enabled; sceneShadowQuality = disabled; "
+                    "scenePointVolumeQuality = ultra; sceneAntiAliasingMode = msaa4; }")
+        name = "unoccluded-canvas-4x"
+        app_runner.SceneReflectionHistoryIntegrationTests.run_case(
+            self, 0, capture=True, name=name, entries=entries, material_input_path="scene.json",
+            extra_arguments=("--mwx-debug-scene-start-paused", "-mwx.playback.quality", defaults))
+        work = self.evidence_root / name
+        log = (work / "app.log").read_text()
+        self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=pointBothOrders\b")
+        captures = list(world.SceneNativeWorldCompositionTests.composition_captures(self, work, log))
+        self.assertTrue(captures)
+        for _, frame in captures:
+            rows = frame["rows"]
+            root, tail = [row for row in rows if row["kind"] == "main-raster-open"]
+            self.assertEqual([root["details"]["sampleCount"], tail["details"]["sampleCount"]], ["4", "1"])
+            self.assertEqual(root["details"]["colorStore"], "2")
+            self.assertEqual(tail["details"]["colorLoad"], "1")
+            self.assertNotIn("depthSamples", tail["details"])
+            volume, = [row for row in rows if row["kind"] == "point-volume"]
+            self.assertEqual(volume["access"], "unoccluded-canvas")
+            self.assertEqual(volume["details"]["quadrature"], "6")
+            self.assertNotIn("source", volume)
+            self.assertFalse(any(row["kind"] == "volume-occluder-depth" for row in rows))
+            self.assertEqual(root["target"]["textureToken"], tail["target"]["textureToken"])
+            self.assertEqual(tail["target"]["textureToken"], volume["target"]["textureToken"])
+            self.assertLess(rows.index(tail), rows.index(volume))
 
     def test_user_enabled_does_not_change_author_or_camera_admission(self):
         for variant in ("author-disabled", "author-shadow", "no-writer", "accumulating", "orthographic"):

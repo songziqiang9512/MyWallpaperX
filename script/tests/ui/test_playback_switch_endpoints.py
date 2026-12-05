@@ -27,13 +27,18 @@ final class DaemonProcessTransport {
     let inputPipe = Pipe(), outputPipe = Pipe(), errorPipe = Pipe()
     var onOutput: ((Data)->Void)?, onError: ((String)->Void)?, onTermination: ((Int32)->Void)?
     var sent: [Data] = []; var stopRequested = false
+    var requiredWriteLimit = Int.max
     var isRunning: Bool { process.isRunning }
     init(executableURL: URL, arguments: [String], playbackRenderer: Bool = false) {
         self.arguments = arguments
         Self.nextPID += 1; process = FakeProcess(Self.nextPID)
     }
     func start() throws {}
-    @discardableResult func sendRequired(_ data: Data) -> Bool { sent.append(data); return isRunning }
+    @discardableResult func sendRequired(_ data: Data) -> Bool {
+        guard sent.count < requiredWriteLimit else { return false }
+        sent.append(data)
+        return isRunning
+    }
     @discardableResult func sendLatest(_ data: Data) -> Bool { sendRequired(data) }
     func requestGracefulStop(_ command: Data? = nil, gracePeriod: TimeInterval = 2) {
         if let command { sent.append(command) }; stopRequested = true
@@ -88,13 +93,21 @@ final class WebRuntimeDiagnosticsStore {
     let spectrumDelivery = PlaybackSpectrumDelivery()
     lazy var dedicatedWebHostAdapter: WebWallpaperHostAdapter = WebDaemonHostAdapter(spectrumDelivery: spectrumDelivery)
     var currentWebRequestID: UUID?
-    var currentWebPropertiesJSON: String?
     func dispatchWebRuntimeCommand(_ command: WebWallpaperRuntimeCommand) { dedicatedWebHostAdapter.handle(command) }
     // REAL_WEB_PROPERTIES
     var normalizedPathCalls = 0
     // REAL_NORMALIZED_PATH
     func adoptIntentEpoch(_ epoch: UInt64) {}
-    func scanDisplays() {}
+    // REAL_VIDEO_TOPOLOGY
+    var displayFrames = Array(repeating: CGRect(x: 0, y: 0, width: 200, height: 100), count: 2)
+    var nextDisplays: (ids: [UInt32], frames: [CGRect])?
+    @discardableResult func scanDisplays() -> Bool {
+        guard let nextDisplays else { return false }
+        self.nextDisplays = nil
+        let changed = displayIDs != nextDisplays.ids || displayFrames != nextDisplays.frames
+        (displayIDs, displayFrames) = (nextDisplays.ids, nextDisplays.frames)
+        return changed
+    }
     // REAL_VIDEO_PAUSE
     func refreshVideoSpectrumTargets() {}
     func refreshSystemAudioSpectrumCapture() {}
@@ -326,6 +339,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             compilation = subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-default-isolation", "MainActor",
                 *[str(ROOT / "MyWallpaperX/Core/PlaybackControl" / name) for name in sources],
                 str(ROOT / "MyWallpaperX/Models/WallpaperReference.swift"),
+                str(ROOT / "MyWallpaperX/Models/WallpaperContent.swift"),
                 str(ROOT / "MyWallpaperX/Models/WallpaperLibraryPage.swift"),
                 str(harness), "-module-cache-path", str(directory / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=60)
@@ -380,7 +394,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
         relative = [
             'Core/PlaybackControl/PlaybackIntentEpoch.swift', 'Models/WallpaperContent.swift',
             'Core/PlaybackControl/PlaybackSurfaceVisibility.swift', 'Core/Playback/DaemonProtocol.swift',
-            'Core/DaemonKit/DaemonNewlineJSON.swift', 'Core/Playback/WallpaperEngine+SwitchExecution.swift',
+            'Core/DaemonKit/DaemonNewlineJSON.swift', 'Core/Playback/WallpaperEngine+SwitchExecution.swift', 'Shared/VideoStillFrame.swift',
             'Core/Playback/SystemMedia/SystemMediaSnapshot.swift', 'Core/Playback/SystemMedia/SystemMediaSnapshotStore.swift',
             'Core/SteamWorkshopWeb/Process/WebDaemonProtocol.swift',
             'Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift',
@@ -430,14 +444,16 @@ protocol PlaybackResourceLifetime: AnyObject {}
             pause = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift").read_text()
             web = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift").read_text()
             properties = "\n".join(source_block(web, marker) for marker in (
-                "var currentWebResourceRootURL:", "var currentWebResourceGrants:",
-                "func updateCurrentWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
+                "func updateWebDisplayConfiguration(", "func webPropertyRequests(", "func updateWebWallpaperProperties(", "private func mergedWebPropertiesJSON(",
                 "private func jsonObjectDictionary("))
             shell = SUPPORT.replace("// REAL_VIDEO_PAUSE", source_block(pause, "func sendPlaybackPaused(")).replace("// REAL_WEB_PROPERTIES", properties)
             engine = (ROOT / "MyWallpaperX/Core/Playback/WallpaperEngine.swift").read_text()
-            controls = [source_block(pause, "func applyPlaybackPaused(")]
+            controls = [source_block(pause, "func applyPlaybackPaused("),
+                source_block(pause, "func handleScreenParametersChanged("),
+                source_block(engine, "func applyWallpaper(")]
             controls.extend(source_block(engine, marker) for marker in ("public func setVolume(", "public func setPlaybackRate("))
             shell += "\n" + source_block(ASSEMBLY_SUPPORT, "final class PlaybackMuteState")
+            shell = shell.replace("// REAL_VIDEO_TOPOLOGY", "var playbackIntentEpoch: UInt64 = 0")
             shell += "\nextension WallpaperEngine {\n" + "\n".join(controls) + "\n}\n"
             navigation = (ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+NavigationIdentity.swift").read_text()
             producers = "\n".join(source_block(navigation, marker) for marker in (
@@ -453,7 +469,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
                 "Core/PlaybackControl/PlaybackSurfaceVisibility.swift",
                 "Core/Playback/DaemonProtocol.swift",
                 "Core/DaemonKit/DaemonNewlineJSON.swift",
-                "Core/Playback/WallpaperEngine+SwitchExecution.swift",
+                "Core/Playback/WallpaperEngine+SwitchExecution.swift", "Shared/VideoStillFrame.swift",
                 "Core/Playback/SystemMedia/SystemMediaSnapshot.swift",
                 "Core/Playback/SystemMedia/SystemMediaSnapshotStore.swift",
                 "Core/SteamWorkshopWeb/Process/WebDaemonProtocol.swift",
@@ -492,7 +508,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
                 "Core/Playback/DaemonProtocol.swift", "Core/DaemonKit/DaemonNewlineJSON.swift",
                 "Core/DaemonKit/DaemonProcessTransport.swift",
                 "Core/PlaybackControl/PlaybackPerformanceProfile.swift",
-                "Core/Playback/WallpaperEngine.swift", "Core/Playback/WallpaperEngine+SwitchExecution.swift",
+                "Core/Playback/WallpaperEngine.swift", "Core/Playback/WallpaperEngine+SwitchExecution.swift", "Shared/VideoStillFrame.swift",
                 "Core/Playback/WallpaperEngine+DaemonEvents.swift",
                 "Core/Playback/WallpaperEngine+DaemonSessionLifecycle.swift",
                 "Core/Playback/WallpaperEngine+PlaybackControl.swift",

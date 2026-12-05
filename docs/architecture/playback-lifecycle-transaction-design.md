@@ -23,11 +23,16 @@ Scene进程保留服务于已提交Web/Video后的短时重入：只有真实han
 
 ## 二、可交接确认
 
+<a id="video-paused-first-frame"></a>
+**Video 的零点首帧。** 本地新片入原候选队列后保暂停，媒体项就绪时仅装配原显示几何。沿当前 `AVPlayerLayer.isReadyForDisplay` 等该项首帧实际可供显示，交由原票据确认。可见提交才按最新暂停意图启动播放和音量。比较过先隐身播放再精确归零、另调播放器预缓冲、让原原生显示层直接准备首帧。第三种沿原 item、图层和队列初始状态，退隐身推进、精确 seek 和专为 seek 保留的候选子状态。保原首帧超时、同窗旧片／空窗海报、错代撤销及图层可见确认。观察包含初值和变化，沿主线程检查当前票据及实际首帧状态。 [AVPlayerLayer 首帧](https://developer.apple.com/documentation/avfoundation/avplayerlayer/isreadyfordisplay) · [精确 seek 成本](https://developer.apple.com/documentation/avfoundation/avplayer/seek(to:tolerancebefore:toleranceafter:completionhandler:)) <a id="video-selected-item-mute"></a> **Video 单项静音。** 启动和活动项音量由 helper 的同一边界应用。用户的有效音量为零、项已就绪、目标仍获输出权，且现有观察器会在该项播毕后通知轮换时，关闭唯一且原本启用的音频轨。恢复非零增益前启用原轨。音轨索引只持有当前被收起的项和轨，提交或撤单交接，丢弃 slot 与关闭进程时释放。候选预热、暂失声权、无音轨、已有关闭的轨、多个音轨与两类循环各沿原音量和 AV 时间轴。播放请求、可见面、媒体位置和源文件继续由现役播放事务接管。 [源码](../../WallpaperDaemonSources/Daemon/Playback/WallpaperDaemon%2BVideoSupport.swift) · [实测](../development/wallpaper-quality-work-card.md#video-selected-item-mute-result)
+
+签名 M4 单内屏以 2974010050 与独立 3821981384 作两组 ABBA，同一窗口每次执行 A→B→A。两臂各 12 次冷暖准备均在媒体时间零点保持到提交，旧槽在待准备期间保留，首帧窗口 RGB 逐像素一致，恢复后实际出画。原候选速率均为 0→1→0，本次均保持 0。独立 AAC 原片 3768236556 同样通过。首个视频 PTS 为 200 ms、AAC 从零开始的变体在两臂暂停于零时都保原暗帧，恢复后采到视频内容。原生交接门另验短片、失效取消、损坏输入和票据撤销。减少的是准备时的播放、暂停和精确 seek；两部原作各臂另作 8 次冷准备，旧版／本次中位数分别为 105／108 ms、108／107 ms，复跑范围重叠。原交错组的暖准备中位数为 49／34 ms、43／40 ms，每臂 4 次。准备时长未形成稳定提速结论。实际出声、GPU 负载及整机能耗未测。签名与原始收据归 `.artifacts/wallpaper-quality-video-zero-point-20261204`。
+
 - 新 Web 保留每屏 snapshot preparation；新 Video 保留 AVPlayerItem/AVPlayerLayer readiness。激活后逐目标屏核对窗口身份、目标几何、alpha、层级和 WindowServer onscreen 状态；有界重试绑定 request、surface/preparation generation。不能把 onscreen 叫物理视频帧呈现。
 - Web/Video 激活临时使用 desktop + 2（仍低于桌面图标），确保新输出不会被旧 Web 窗口覆盖；旧端点退休后 finalize 恢复原层。当前不在活动 Space 的表面不冒充上屏成功：激活有界退出并保留旧壁纸，不持续轮询；用户重新选择可重试。
 - Web 原生媒体恢复 completion 也属于激活代际，失败、超时、拓扑改变或导航替换撤销该确认。只有所有目标窗口和媒体状态就绪才发可交接事件。
-- Video helper 仅为空窗口准备候选静帧。同一 helper 已有当前视频时，准备下一部期间保原 AVPlayerLayer、原几何与留黑区，候选静帧直接跳过读取。沿原当前视频身份作决定，海报在候选就绪或撤销时释放。空窗海报和解码画面共用等比填充布局，使用各自的呈现尺寸。热改时直接调整现有海报图层与已提交视频，海报沿原生命周期释放。同窗提交把新层放在全亮度旧层之上淡入，作者 alpha 以播放器层黑底合成。画幅变化时每槽沿自身宽高比移动。新片起点收在旧片内，旧片终点收在新片内。途中热改从各槽呈现位置续接，按剩余淡入时间收进新片目标，保原切换票据。过渡结束隐藏旧层，可见确认后收到 finalize 才释放旧媒体；确认前后的未提交取消仍可恢复上一部。频谱在两层上方。 [窗口采样](../development/wallpaper-quality-settings-plan.md#video-crossfade-luminance)
-- 候选准备期间静音且不拥有输入。统一事务在旧输出撤音频/输入与新输出启用之间安排有序交接；旧画面可继续保留。激活失败恢复旧策略，不覆盖用户暂停、音量、显示和属性的新值。
+- Video helper 仅为空窗口准备候选静帧。同一 helper 已有当前视频时，准备下一部期间保原 AVPlayerLayer、原几何与留黑区，候选静帧直接跳过读取。沿原当前视频身份作决定，海报在首次可见提交时与首帧换入同一事务释放，或随候选撤销释放。空窗海报和解码画面共用等比填充布局，使用各自的呈现尺寸。热改时直接调整现有海报图层与已提交视频，海报沿原生命周期释放。同窗提交把新层放在全亮度旧层之上淡入，作者 alpha 以播放器层黑底合成。画幅变化时每槽沿自身宽高比移动。新片起点收在旧片内，旧片终点收在新片内。途中热改从各槽呈现位置续接，按剩余淡入时间收进新片目标，保原切换票据。提交先查窗口和 Space，现有过渡完成后隐藏旧层并立即复查。此时确实未就绪才短周期等待，沿原确认截止。成功确认后收到 finalize 才释放旧媒体；确认前后的未提交取消仍可恢复上一部。频谱在两层上方。 [窗口采样](../development/wallpaper-quality-settings-plan.md#video-crossfade-luminance)
+- 候选准备期间静音且不拥有输入。统一事务在旧输出撤音频/输入与新输出启用之间安排有序交接；旧画面可继续保留。激活失败恢复旧策略，沿当前暂停、音量、显示和属性。Video 在同窗交接中先停止旧槽的媒体时钟，再按最新意图启动新槽，旧槽保最后画面供淡入。暂停期间的倍速修改保存至当前意图，正常恢复采用最新倍速。 [双向实测](../development/wallpaper-quality-work-card.md#video-playback-rate-transition-result)
 - Scene 保留真实 drawable presented，不降为一般窗口 ready；既有本地呈现截止期与父端 finalize、GPU drain/版本租约合同继续成立。
 
 ## 三、唯一产品事务
@@ -37,8 +42,8 @@ Scene进程保留服务于已提交Web/Video后的短时重入：只有真实han
 数据流：用户选择 → Manager 新意图/事务 → 引擎准备 → 同请求全部目标 prepared → 旧输出撤音频/输入 → 事务授权激活 → 引擎专属可见确认 → 事务提交产品投影 → 旧端点退休完成 → finalize 新端点。失败或新意图按精确身份撤候选、恢复旧输出；旧终态不能提交新选择。端点提供准备、激活、回滚、确认和退役事实，不能自行改变跨引擎产品真值。
 
 - Video 多屏 cohort、Web surface generation、Scene wire UUID/实际呈现保持各自权威，由事务绑定，不使用路径或 recordID 单独作为完成身份。
-- 已提交内容的崩溃恢复、同内容属性重建和拓扑重建沿同一用户选择权威更新执行代际，待准备的新意图仍由原事务管理。Video 保持健康且连续在场的同一目标集合时，原 helper 原位更新窗口和已解码图层。准备中的候选实际目标或确认几何变化、以及旧执行目标改变时，沿原撤单和恢复。目标断线重连沿既有 cohort，旧几何的回执继续失效。 [同一目标的布局](../development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity)
-- Settings 直接改变 Scene 的冷准备向量时复用同源重载。仅撤回同一次自动重载的精确 pending 票据，沿原取消确认和活动恢复，保已提交选择。后续编辑可在该确认后继续原快照。新的选择、停止或真实失败撤销自动意图。便携导入不另起重载。 [设置入口和回退](../development/wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)
+- 已提交内容的崩溃恢复、同内容属性重建和拓扑重建沿同一用户选择权威更新执行代际，待准备的新意图仍由原事务管理。Video 保持健康且连续在场的同一目标集合时，原 helper 原位更新窗口和已解码图层。全组首次可见确认前，候选目标或确认几何变化、旧执行目标变化仍沿原撤单和恢复。全组确认后，已经出画的新 Video 继续等旧端点退休与 finalize。交接期间仅记录该组目标离线，最后用当前目标核对该组，换目标、曾离线或 helper 实际退出才以同一票据启动一次恢复。退出的 helper 不发送 finalize。较新的候选优先，目标全失时等现有拓扑通知。连续在场的同一屏由 helper 原位重排。 [同一目标的布局](../development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity) <a id="shared-display-scope-settlement"></a> **切换期间的显示范围。**「所有显示器」分别投递到 Scene、实际运行或待接管的 Web 和 Video 候选。Video 候选与延迟启动保最新意图，实际显示集合继续取其 helper 成员。已实呈组先沿原屏障接管，随后用同票据按最终显示集合恢复。新选择失败或撤销后，原 Video 在既有事务排空并恢复输出后采用最后偏好。等效目标集合只改意图。用现有双屏端点门验证 Web 回滚、反向接管仍服从最新偏好、快速往返和无需重建的单屏，画面或传输失败保原已确认执行与失败处理。
+- Settings 直接改变 Scene 的冷准备向量时复用同源重载。仅撤回同一次自动重载的精确 pending 票据，沿原取消确认和活动恢复，保已提交选择。后续编辑可在该确认后继续原快照。普通 Scene 选片端点已登记时，最后一次有效直接冷编辑在该执行 finalize 后交给同一入口。新的选择、停止或真实失败撤销自动意图。改变冷向量的便携导入清除等待中的直接意图，保存到原导入偏好。 [设置入口和回退](../development/wallpaper-quality-settings-plan.md#scene-cold-auto-adoption)
 - 候选失败与已提交输出最终丢失分别报告。后者仅结算匹配的已提交票据，保留更新选择；退休屏障未完成时保留一次性可见证明，等待后再提交，不能丢证明或越过退出屏障。
 - 同内容健康复用也结算事务；已结束 Video 必须建立新播放身份。暂停、自动切换、ended、失败回退、删除/停止及启动恢复仍沿同一选择权威。
 - 静态图片应用纳入同一提交出口；先收集每屏实际成功结果。全部失败不退休动态输出，部分失败必须明确保留/恢复政策，不能用 try? 后无条件提交。

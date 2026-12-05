@@ -112,7 +112,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
     }
 
     private enum SuccessfulFilePurpose: Hashable {
-        case sourceSnapshot, webMRemux
+        case sourceSnapshot, authoredVideo
     }
 
     private struct SuccessfulFileKey: Hashable {
@@ -305,18 +305,39 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
 
     static func snapshot(
         payload: Data, cacheDirectory: URL, diskBudget: DiskBudget = .shared,
+        publishingPackageIdentity: SceneResourceView.PackageIdentity? = nil,
         checkCancellation: (() throws -> Void)? = nil
     ) throws -> SceneVideoOwnedFile {
         try checkCancellation?()
         let writer = try makeWriter(cacheDirectory: cacheDirectory,
             expectedBytes: UInt64(payload.count), diskBudget: diskBudget)
         try writer.append(payload, checkCancellation: { try checkCancellation?() })
-        return try writer.finish(checkCancellation: { try checkCancellation?() })
+        let file = try writer.finish(checkCancellation: { try checkCancellation?() })
+        if let publishingPackageIdentity {
+            try publishCompletedAuthorVideo(writer, identity: publishingPackageIdentity,
+                cacheDirectory: cacheDirectory, diskBudget: diskBudget, checkCancellation: checkCancellation)
+        }
+        return file
+    }
+
+    static func snapshotAuthoredMP4(
+        payload: Data, source: SceneResourceView.ContentIdentity, cacheDirectory: URL,
+        checkCancellation: (() throws -> Void)? = nil
+    ) throws -> SceneVideoOwnedFile {
+        guard case let .package(identity) = source else {
+            return try snapshot(payload: payload, cacheDirectory: cacheDirectory, checkCancellation: checkCancellation)
+        }
+        if let completed = try borrowCompletedAuthorVideo(identity: identity,
+            cacheDirectory: cacheDirectory, checkCancellation: checkCancellation) {
+            return completed
+        }
+        return try snapshot(payload: payload, cacheDirectory: cacheDirectory,
+            publishingPackageIdentity: identity, checkCancellation: checkCancellation)
     }
 
     /// The request entry supplies its current source identity. This table
     /// borrows only the completed private output, never the author source.
-    static func borrowCompletedWebM(
+    static func borrowCompletedAuthorVideo(
         identity: SceneResourceView.PackageIdentity,
         cacheDirectory: URL, diskBudget: DiskBudget = .shared,
         checkCancellation: (() throws -> Void)? = nil
@@ -324,7 +345,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
         try checkCancellation?()
         var result: SceneVideoOwnedFile?
         if let key = successfulKey(identity: identity, cacheDirectory: cacheDirectory,
-                                   fileExtension: "mp4", diskBudget: diskBudget, purpose: .webMRemux),
+                                   fileExtension: "mp4", diskBudget: diskBudget, purpose: .authoredVideo),
            let borrowed = successfulFiles.borrow(key) {
             if currentOutputRevision(borrowed.file.url) == borrowed.entry.revision,
                privateDomain(borrowed.file.url.deletingLastPathComponent()) == key.domain {
@@ -340,7 +361,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
     /// Registers only a closed immutable result, not a source authorization.
     /// The worker carries captured bytes and identity. No source grant is kept
     /// through media preparation; the next request selects its own identity.
-    static func publishCompletedWebM(
+    static func publishCompletedAuthorVideo(
         _ writer: Writer, identity: SceneResourceView.PackageIdentity,
         cacheDirectory: URL, diskBudget: DiskBudget = .shared,
         checkCancellation: (() throws -> Void)? = nil
@@ -352,7 +373,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
            let revision = writer.revisionAfterFinish(),
            currentOutputRevision(file.url) == revision,
            let key = successfulKey(identity: identity, cacheDirectory: cacheDirectory,
-                                   fileExtension: "mp4", diskBudget: diskBudget, purpose: .webMRemux),
+                                   fileExtension: "mp4", diskBudget: diskBudget, purpose: .authoredVideo),
            privateDomain(file.url.deletingLastPathComponent()) == key.domain {
             reusable = (key, revision)
         }

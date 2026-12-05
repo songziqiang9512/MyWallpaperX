@@ -161,6 +161,9 @@ import QuartzCore
             && daemon.window.level == PlaybackSurfaceVisibility.activationLevel(normal: WallpaperDaemon.desktopWindowLevel))
         precondition(daemon.videoPreparation?.transitionComplete == false,
             "an animated switch must retain its animation completion")
+        let visibilityDeadline = daemon.activationVisibilityDeadline
+        precondition(visibilityDeadline != nil && daemon.activationVisibilityWorkItem == nil,
+            "visibility must use its completion callback rather than poll an unfinished fade")
         daemon.window.setFrame(daemon.window.frame.insetBy(dx: 80, dy: 60), display: true)
         daemon.handleScreenParametersChanged()
         renderingFact("screenReflowRetainsBothSlotsDuringFade", daemon.switchToken == tokenB
@@ -169,10 +172,14 @@ import QuartzCore
             && candidateLayer.animation(forKey: "opacity") != nil
             && daemon.videoPreparation?.transitionComplete == false)
         daemon.completeVideoTransition(token: tokenB)
+        precondition(daemon.activationVisibilityDeadline === visibilityDeadline
+            && daemon.activationVisibilityWorkItem != nil,
+            "a finished fade without a decoded frame must retry within the original deadline")
         precondition(outgoingLayer.opacity == 0 && candidateLayer.opacity == 1,
             "transition completion must hide only the retained picture")
         precondition(daemon.primaryPlayer.currentItem === original, "old A released before finalize")
         daemon.cancelVideoPreparation(requestID: 2)
+        precondition(daemon.activationVisibilityDeadline == nil && daemon.activationVisibilityWorkItem == nil)
         precondition(daemon.currentVideoPath == "A" && daemon.activeSlot == .primary)
         precondition(daemon.primaryPlayer.currentItem === original && daemon.secondaryPlayer.currentItem == nil)
         precondition(daemon.primaryLayer.opacity == 1 && daemon.secondaryLayer.opacity == 0)
@@ -267,6 +274,7 @@ import QuartzCore
         }
         writePoster(poster, size: NSSize(width: 128, height: 64))
         writePoster(squarePoster, size: NSSize(width: 64, height: 64))
+        var coldPosterHeld = true
         var coldPosterReleased = true
         for paused in [true, false] {
             daemon.cancelVideoPreparation()
@@ -312,9 +320,17 @@ import QuartzCore
                 renderingFacts["coldCancellationReleasesPoster"] = stagedPoster
                     && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             }
+            let rateLock = NSLock()
+            var advancedBeforeCommit = false
+            let candidateRate = daemon.inactivePlayer.observe(\.rate, options: [.new]) { _, change in
+                if let rate = change.newValue, rate != 0 {
+                    rateLock.withLock { advancedBeforeCommit = true }
+                }
+            }
             daemon.play(videoPath: fixture.path, framePath: squarePoster.path, fillMode: paused ? "aspectFit" : "aspectFill",
                 shouldLoopCurrentItem: false, requestID: 8)
             let coldPosterFrame = daemon.fallbackLayer.frame
+            let coldPoster = daemon.fallbackLayer.contents as AnyObject?
             if paused {
                 let bounds = daemon.window.contentView!.bounds
                 let side = min(bounds.width, bounds.height)
@@ -330,14 +346,23 @@ import QuartzCore
             }
             precondition(daemon.videoPreparation?.isPrepared == true, "real layer readiness failed, paused=\(paused)")
             precondition(daemon.currentVideoPath == nil && daemon.inactivePlayer.volume == 0)
-            coldPosterReleased = coldPosterReleased
-                && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             let preparedTime = daemon.inactivePlayer.currentTime().seconds
             RunLoop.current.run(until: Date().addingTimeInterval(0.6))
             precondition(preparedTime < 0.03 && abs(daemon.inactivePlayer.currentTime().seconds - preparedTime) < 0.01,
                 "short candidate ran to its end before commit")
+            candidateRate.invalidate()
+            renderingFact(paused ? "pausedCandidateNeverAdvances" : "playingCandidateNeverAdvances",
+                !rateLock.withLock { advancedBeforeCommit } && daemon.inactivePlayer.rate == 0)
             setFillMode("aspectFit")
+            let pendingFrame = daemon.fallbackLayer.frame
+            let pendingBounds = daemon.window.contentView!.bounds
+            let posterSide = min(pendingBounds.width, pendingBounds.height)
+            coldPosterHeld = coldPosterHeld
+                && daemon.fallbackLayer.opacity == 1 && (daemon.fallbackLayer.contents as AnyObject?) === coldPoster
+                && abs(pendingFrame.width - posterSide) < 0.01 && abs(pendingFrame.height - posterSide) < 0.01
             daemon.commitVideoPreparation(requestID: 8)
+            coldPosterReleased = coldPosterReleased
+                && daemon.fallbackLayer.opacity == 0 && daemon.fallbackLayer.contents == nil
             if paused {
                 renderingFacts["coldPosterMatchesDecodedVideo"] = framesMatch(coldPosterFrame, daemon.activeLayer.frame)
             }
@@ -429,7 +454,8 @@ import QuartzCore
             daemon.videoPreparation?.requestID == 10 && daemon.activePlayer.currentItem === committedItem
                 && framesMatch(daemon.activeLayer.frame, committedFrame)
                 && daemon.activeLayer.opacity == 1 && daemon.inactiveLayer.opacity == 0)
-        renderingFact("readyReleasesColdPoster", coldPosterReleased)
+        renderingFact("preparedKeepsColdPosterAndLatestFit", coldPosterHeld)
+        renderingFact("firstVisibleCommitReleasesColdPoster", coldPosterReleased)
         let failureDeadline = Date().addingTimeInterval(9)
         while daemon.videoPreparation != nil && Date() < failureDeadline {
             RunLoop.current.run(until: Date().addingTimeInterval(0.01))
@@ -494,6 +520,12 @@ import QuartzCore
         handle(["action": "setOutputActivity", "requestID": 9, "outputActive": false,
                 "activityID": activityID.uuidString])
         precondition(!daemon.outputActivityAllowed && daemon.activePlayer.volume == 0)
+        let revokedTime = daemon.activePlayer.currentTime()
+        handle(["action": "resume", "playbackRate": 0.5])
+        RunLoop.current.run(until: Date().addingTimeInterval(0.10))
+        renderingFacts["rateEditKeepsRevokedSlotFrozen"] = daemon.playbackRate == 0.5
+            && !daemon.outputActivityAllowed && daemon.activePlayer.rate == 0
+            && CMTimeCompare(daemon.activePlayer.currentTime(), revokedTime) == 0
         print("helper-command-facts=" + String(data: try! JSONSerialization.data(withJSONObject: [
             "cohortID": commandCohort.uuidString, "activityID": activityID.uuidString,
             "videoPath": missingCommandPath], options: [.sortedKeys]), encoding: .utf8)!)
@@ -567,11 +599,14 @@ class VideoPreparationCancellationTests(unittest.TestCase):
                     "firstCommitPublishesCurrentOutput", "pausedFirstPlayKeepsFixedProperties",
                     "playingFirstPlayKeepsFixedProperties", "pausedResizePreservesFillGeometry",
                     "playingResizePreservesFillGeometry", "pausedColdPosterLoads", "playingColdPosterLoads",
+                    "pausedCandidateNeverAdvances", "playingCandidateNeverAdvances",
                     "screenReflowKeepsCommittedItemAndFit", "screenReflowKeepsRetainedFitDuringCandidatePreparation",
                     "screenReflowRetainsBothSlotsDuringFade",
-                    "warmCandidateKeepsOriginalBorder", "readyReleasesColdPoster", "coldCancellationReleasesPoster",
+                    "warmCandidateKeepsOriginalBorder", "preparedKeepsColdPosterAndLatestFit",
+                    "firstVisibleCommitReleasesColdPoster", "coldCancellationReleasesPoster",
                     "pendingWidePosterFollowsFit", "pendingPosterFitsAfterScreenResize", "pendingPosterFillsAgain",
-                    "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo"}.issubset(rendering))
+                    "coldPosterIsUnclipped", "coldPosterMatchesDecodedVideo",
+                    "rateEditKeepsRevokedSlotFrozen"}.issubset(rendering))
                 self.assertTrue(all(rendering.values()), rendering)
                 rendering_by_configuration[configuration] = rendering
                 (root / "result.json").write_text(json.dumps({"configuration": configuration, "command": command,

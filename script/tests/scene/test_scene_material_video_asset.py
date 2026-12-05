@@ -29,12 +29,14 @@ SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"
 def video_carrier_source(scene_root: Path) -> tuple[str, list[Path]]:
     script_input = scene_root / "Systems/Script/SceneScriptLayerHandleBridge.swift"
     prepared_input = scene_root / "Runtime/Session/ScenePreparedDeviceResources.swift"
+    lighting_input = scene_root / "Compilation/Material/SceneBaseMaterialLightingProfile.swift"
     script = script_input.read_text()
     carriers = "\n".join(readiness.declaration(script, f"nonisolated struct {name}:") for name in (
         "SceneScriptVideoPlaybackSnapshot", "SceneScriptVideoFrameSnapshot", "SceneScriptMediaPlaybackCommand"))
     product = readiness.declaration(prepared_input.read_text(), "    nonisolated enum Product {")
     carriers += "\nstruct ScenePreparedDynamicImageResource {\n" + product + "\n    let product: Product\n}\n"
-    return carriers, [script_input, prepared_input]
+    carriers += readiness.declaration(lighting_input.read_text(), "nonisolated struct SceneBaseMaterialLightingProfile:")
+    return carriers, [script_input, prepared_input, lighting_input]
 
 
 def video_tex(payload: bytes, *, flags: int = 2) -> bytes:
@@ -709,7 +711,7 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
         print(json.dumps(result, sort_keys=True), flush=True)
 
     def test_package_registry_hits_avoid_payload_io_after_eviction(self):
-        root = self.work / 'registry-input-io'
+        root = self.work / 'registry-input-io-webm'
         root.mkdir()
         external = os.environ.get('MWX_SCENE_VIDEO_IO_WEBM')
         webm = Path(external) if external else root / 'source.webm'
@@ -718,7 +720,15 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
                 'color=red:size=320x180:rate=30:duration=2', '-c:v', 'libvpx-vp9',
                 '-pix_fmt', 'yuv420p', '-g', '30', '-auto-alt-ref', '0', str(webm)],
                 check=True, capture_output=True, timeout=60)
-        media = webm.read_bytes()
+        self.assert_package_registry_input_io(root, webm, 'input-io')
+
+    def test_package_registry_reuses_completed_raw_mp4_after_eviction(self):
+        root = self.work / 'registry-input-io-mp4'
+        root.mkdir()
+        self.assert_package_registry_input_io(root, self.work / 'clip.mp4', 'input-io-mp4')
+
+    def assert_package_registry_input_io(self, root, media_path, receipt):
+        media = media_path.read_bytes()
         package = make_package([
             ('textures/first.tex', video_tex(media)),
             ('textures/not-tex.bin', video_tex(media)),
@@ -731,11 +741,11 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
         command = [str(self.work / 'probe'), str(root), str(self.shader), '--registry-input-io']
         run = subprocess.run(command, cwd=ROOT, env=environment, capture_output=True, text=True, timeout=90)
         if self.evidence:
-            (self.evidence / 'input-io.stdout.log').write_text(run.stdout)
-            (self.evidence / 'input-io.stderr.log').write_text(run.stderr)
-            (self.evidence / 'input-io-inputs.json').write_text(json.dumps({
+            (self.evidence / f'{receipt}.stdout.log').write_text(run.stdout)
+            (self.evidence / f'{receipt}.stderr.log').write_text(run.stderr)
+            (self.evidence / f'{receipt}-inputs.json').write_text(json.dumps({
                 'argv': command, 'productSourceRoot': str(self.product_root),
-                'sharedWebMInput': str(webm), 'webmSHA256': hashlib.sha256(media).hexdigest(),
+                'mediaInput': str(media_path), 'mediaSHA256': hashlib.sha256(media).hexdigest(),
                 'packageSHA256': hashlib.sha256(package).hexdigest(),
                 'observerSHA256': hashlib.sha256(self.io_fixture.read_bytes()).hexdigest(),
                 'sourceSHA256': self.before_hashes,
@@ -755,11 +765,13 @@ class SceneMaterialVideoAssetGPUTests(unittest.TestCase):
             'wrongLayerRejectedAtomically', 'knownNativeDurationRejectedAtomically', 'staleSourceCommandRejected', 'missingSourceCommandRejected', 'retireAndAddedViewKeepOnlyCurrentBinding',
             'layerIndexRetiredCommandsAreUnavailable', 'layerIndexStopClearsBindings',
             'catalogZeroCarrierReusesSourceAndFile'})
+        if media_path.suffix == '.mp4':
+            expected.add('dynamicPreparedMP4SharesFile')
         self.assertEqual(set(result['checks']), expected)
         for name in expected:
             with self.subTest(check=name):
                 self.assertIs(result['checks'][name], True, result)
         self.assertGreater(result['entryBytes'], 0)
         if self.evidence:
-            (self.evidence / 'input-io.json').write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
+            (self.evidence / f'{receipt}.json').write_text(json.dumps(result, indent=2, sort_keys=True) + '\n')
         print(json.dumps(result, sort_keys=True), flush=True)

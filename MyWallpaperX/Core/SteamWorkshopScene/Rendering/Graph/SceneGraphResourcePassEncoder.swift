@@ -2,6 +2,13 @@ import Foundation
 import Metal
 import simd
 
+struct ScenePuppetAtlasSurface {
+    typealias Draw = (MTLRenderCommandEncoder, MTLTexture, MTLTexture,
+                      SceneLayerFragmentUniforms, SceneEffectExecutionFrameTrace?) -> Void
+    let needsEnvironment: Bool
+    let prepare: (MTLCommandBuffer, MTLTexture) -> Draw?
+}
+
 /// Preflights graph-resource source capture, initialization and exact-copy
 /// operations before a transaction starts encoding. Capture remains a real
 /// full-target render draw; exact copy deliberately does not resize, scale or
@@ -38,6 +45,7 @@ final class SceneGraphResourcePassEncoder {
         fileprivate let ownerToken: UUID
         fileprivate let resetGeneration: UInt64
         fileprivate var operation: Operation
+        fileprivate var puppetAtlasSurface: ScenePuppetAtlasSurface? = nil
 
         func retargetingPlainSourceCapture(toEquivalentTarget target: MTLTexture) -> Self? {
             guard case let .sourceCapture(source, _, uniforms, pipeline, nil, nil) = operation,
@@ -85,6 +93,7 @@ final class SceneGraphResourcePassEncoder {
         uniforms: SceneLayerFragmentUniforms,
         pipeline: SceneImageLayerPipeline,
         sourceLighting: SceneBaseMaterialLitCapturePayload? = nil,
+        puppetAtlasSurface: ScenePuppetAtlasSurface? = nil,
         prefix: (texture: MTLTexture, modelViewProjection: simd_float4x4)? = nil
     ) -> PreparedCommand? {
         withLock {
@@ -119,7 +128,8 @@ final class SceneGraphResourcePassEncoder {
                     pipeline: pipeline,
                     sourceLighting: lighting,
                     prefixTexture: prefix?.texture
-                )
+                ),
+                puppetAtlasSurface: target.pixelFormat == .bgra8Unorm ? puppetAtlasSurface : nil
             )
         }
     }
@@ -194,25 +204,15 @@ final class SceneGraphResourcePassEncoder {
                     target: target,
                     pipeline: pipeline
                 ) else { return false }
-#if DEBUG
-                let tail = afterCapture.map { draw in
-                    { (encoder: MTLRenderCommandEncoder) in
-                        self.recordComposition(command, encoded: true)
-                        draw(encoder)
-                    }
-                }
-#else
-                let tail = afterCapture
-#endif
                 return encodeSourceCapture(
-                    source: source,
+                    command: command, source: source,
                     target: target,
                     uniforms: uniforms,
                     pipeline: pipeline,
                     sourceLighting: sourceLighting,
                     prefixTexture: prefixTexture,
                     commandBuffer: commandBuffer,
-                    afterCapture: tail
+                    afterCapture: afterCapture
                 )
             case .initialization(let target, let clear):
                 guard validTarget(target), valid(clear) else { return false }
@@ -233,7 +233,7 @@ final class SceneGraphResourcePassEncoder {
             }
         }
 #if DEBUG
-        if afterCapture == nil || !encoded {
+        if command.kind != .sourceCapture || !encoded {
             recordComposition(command, encoded: encoded)
         }
 #endif
@@ -271,6 +271,7 @@ final class SceneGraphResourcePassEncoder {
 #endif
 
     private func encodeSourceCapture(
+        command: PreparedCommand,
         source: MTLTexture,
         target: MTLTexture,
         uniforms: SceneLayerFragmentUniforms,
@@ -282,6 +283,7 @@ final class SceneGraphResourcePassEncoder {
     ) -> Bool {
         let sourceLighting = sourceLighting?.resolvingEnvironment(
             for: target, commandBuffer: commandBuffer)
+        let atlasSurface = command.puppetAtlasSurface?.prepare(commandBuffer, target)
         let descriptor = MTLRenderPassDescriptor()
         descriptor.colorAttachments[0].texture = target
         descriptor.colorAttachments[0].loadAction = .clear
@@ -323,6 +325,12 @@ final class SceneGraphResourcePassEncoder {
                 encoder: encoder
             )
         }
+#if DEBUG
+        recordComposition(command, encoded: true)
+        atlasSurface?(encoder, source, target, uniforms, command.compositionTrace)
+#else
+        atlasSurface?(encoder, source, target, uniforms, nil)
+#endif
         afterCapture?(encoder)
         encoder.endEncoding()
         return true

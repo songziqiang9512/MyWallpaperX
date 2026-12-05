@@ -80,7 +80,10 @@ extension AppKitSettingsContainerView {
         multiDisplaySwitch.toolTip = String(localized: "Show the wallpaper on all displays (Video, Web and Scene)")
         form.addGroup(String(localized: "Wallpaper"), controls: [multiDisplaySwitch], symbol: "display.2")
         let fillMode = SettingsFormView.controls([fillModeFitButton, fillModeFillButton], horizontal: true)
-        form.addGroup(String(localized: "Wallpaper Fill Mode"), controls: [fillMode], symbol: "aspectratio")
+        form.addGroup(String(localized: "Wallpaper Fill Mode"), controls: [
+            fillMode,
+            SettingsFormView.detail(String(localized: "Fit shows the whole video. Fill Screen can crop the edges. This setting also applies to Scene wallpapers that use the app’s fill mode."))
+        ], symbol: "aspectratio")
 
         setupWallpaperAudioSection(form)
     }
@@ -156,11 +159,12 @@ extension AppKitSettingsContainerView {
             spectrumOptions
         ], symbol: "waveform")
 
+        webAudioListeningSwitch.title = String(localized: "Listen to System Audio in Web Wallpapers")
+        webAudioListeningSwitch.symbolName = "waveform"
+        form.addGroup(webAudioListeningSwitch.title, controls: [webAudioListeningSwitch])
         sceneMediaInfoSwitch.title = String(localized: "Wallpaper Song Info")
         sceneMediaInfoSwitch.toolTip = String(localized: "Shows the current track and artwork on Scene wallpapers. macOS asks for permission the first time Apple Music is read. If you denied it, allow it in System Settings > Privacy & Security > Automation and turn this on again.")
-        webAudioListeningSwitch.title = String(localized: "Listen to System Audio in Web Wallpapers")
         sceneAudioListeningSwitch.title = String(localized: "Listen to System Audio in Scene Wallpapers")
-        form.addGroup(String(localized: "Web Wallpaper"), controls: [webAudioListeningSwitch], symbol: "globe")
         form.addGroup(String(localized: "Scene"), controls: [sceneAudioListeningSwitch], symbol: "cube")
         form.addGroup(String(localized: "Wallpaper"), controls: [
             sceneMediaInfoSwitch,
@@ -322,11 +326,8 @@ extension AppKitSettingsContainerView {
         form.addGroup(String(localized: "Scene Quality Preset"), controls: [sceneQualityPresetPopup])
 
         sceneFPSControls.spacing = 2
-        sceneFPSField.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        sceneFPSField.alignment = .right
-        sceneFPSField.delegate = self
-        sceneFPSField.widthAnchor.constraint(equalToConstant: 44).isActive = true
-        sceneFPSField.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
+        configureFrameRateInput(sceneFPSField, slider: sceneFPSControl, title: String(localized: "Animation Frame Rate"),
+                                action: #selector(handleSceneFrameRateSlider(_:)))
         sceneFPSStepper.controlSize = .small
         sceneFPSStepper.minValue = sceneFPSControl.minValue
         sceneFPSStepper.maxValue = sceneFPSControl.maxValue
@@ -337,13 +338,8 @@ extension AppKitSettingsContainerView {
         sceneFPSStepper.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
         sceneFPSEffectiveLabel.font = .systemFont(ofSize: 11)
         sceneFPSEffectiveLabel.textColor = .secondaryLabelColor
-        sceneFPSControl.isContinuous = true
-        sceneFPSControl.target = self
-        sceneFPSControl.action = #selector(handleSceneFrameRateSlider(_:))
-        sceneFPSControl.widthAnchor.constraint(equalToConstant: 120).isActive = true
-        sceneFPSControl.setAccessibilityLabel(String(localized: "Animation Frame Rate"))
         form.addGroup(String(localized: "Animation Frame Rate"), controls: [
-            sceneFPSControls, SettingsFormView.detail(String(localized: "Sets the frame rate cap for Scene wallpapers"))
+            sceneFPSControls, SettingsFormView.detail(String(localized: "Limits the Scene frame rate. Web can follow this value as a suggestion."))
         ])
         for mode in SceneAntiAliasingMode.allCases {
             let title = switch mode {
@@ -425,30 +421,54 @@ extension AppKitSettingsContainerView {
             reapplySceneQualityButton,
             SettingsFormView.detail(String(localized: "Some effect changes require reloading the wallpaper"))
         ])
-        form.addSection(String(localized: "Web Wallpaper"))
-        webFrameRatePopup.addItems(withTitles: [
-            String(localized: "Match Display (up to 60 FPS)"),
-            String(localized: "Follow Animation Frame Rate"),
-        ])
-        let webFrameRateTitle = String(localized: "Web Frame Rate Suggestion")
-        webFrameRatePopup.setAccessibilityLabel(webFrameRateTitle)
-        form.addGroup(webFrameRateTitle, controls: [
-            webFrameRatePopup,
-            SettingsFormView.detail(String(localized: "Applies when the Web wallpaper uses the suggested frame rate"))
-        ])
-        form.addSection(String(localized: "Video"))
-        form.addGroup(String(localized: "Video Quality"), controls: [
-            NSTextField(labelWithString: String(localized: "Original Video"))
-        ])
+        setupWebQualitySection(form)
         let controls: [NSControl] = [sceneQualityPresetPopup, sceneAntiAliasingPopup, scenePostProcessingPopup, sceneTextureQualityPopup,
-                                     sceneShadowsPopup, sceneVolumeLightingPopup, sceneReflectionsSwitch, webFrameRatePopup]
+                                     sceneShadowsPopup, sceneVolumeLightingPopup, sceneReflectionsSwitch]
         for control in controls {
             control.target = self
             control.action = #selector(handleQualityChange(_:))
         }
         resetQualityButton.target = self
         resetQualityButton.action = #selector(restoreDefaultQuality)
+        form.addDivider()
         form.addGroup(String(localized: "Wallpaper Quality"), controls: [resetQualityButton])
+    }
+
+    private func setupWebQualitySection(_ form: SettingsFormView) {
+        form.addSection(String(localized: "Web Wallpaper"))
+        webFrameRatePopup.addItems(withTitles: [
+            String(localized: "Match Display (up to 60 FPS)"),
+            String(localized: "Follow Animation Frame Rate"),
+            String(localized: "Custom"),
+        ])
+        let title = String(localized: "Web Frame Rate Suggestion")
+        webFrameRatePopup.setAccessibilityLabel(title)
+        webFrameRatePopup.target = self
+        webFrameRatePopup.action = #selector(handleWebFrameRateMode)
+        let fpsTitle = String(localized: "Frames per Second")
+        configureFrameRateInput(webFPSField, slider: webFPSControl, title: fpsTitle,
+                                action: #selector(handleWebFrameRateSlider(_:)))
+        let inputs = SettingsFormView.controls([webFPSField, webFPSControl], horizontal: true)
+        let row = SettingsFormView.subordinateRow(fpsTitle, control: inputs)
+        webFPSRow = row
+        form.addGroup(title, controls: [
+            webFrameRatePopup, row,
+            SettingsFormView.detail(String(localized: "Applies when the Web wallpaper uses the suggested frame rate"))
+        ])
+    }
+
+    private func configureFrameRateInput(_ field: NSTextField, slider: AnimationFrameRateSlider, title: String,
+                                         action: Selector) {
+        field.font = .monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        field.alignment = .right
+        field.delegate = self
+        field.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        field.setAccessibilityLabel(title)
+        slider.isContinuous = true
+        slider.target = self
+        slider.action = action
+        slider.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        slider.setAccessibilityLabel(title)
     }
 
     private func addQualityEffect(_ title: String, control: NSControl, readout: NSTextField,
@@ -469,7 +489,7 @@ extension AppKitSettingsContainerView {
             sceneFPSControl.integerValue = request
             updateSceneFrameRateLabels(request)
         }
-        webFrameRatePopup.selectItem(at: quality.webFrameRateMode == .display ? 0 : 1)
+        refreshWebFrameRateControls(quality.webFrameRateMode)
         sceneAntiAliasingPopup.selectItem(at: sceneAntiAliasingPopup.indexOfItem(withRepresentedObject: quality.scene.antiAliasing.rawValue))
         refreshSceneRenderReadouts(quality.scene)
         refreshScenePostProcessingMenu(quality.scene.postProcessing)
@@ -523,9 +543,65 @@ extension AppKitSettingsContainerView {
         refreshSceneQualityPreset(quality)
     }
 
+    private func refreshWebFrameRateControls(_ mode: WebFrameRateMode) {
+        let index: Int
+        switch mode {
+        case .display: index = 0
+        case .followAnimationFrameRate: index = 1
+        case .fixed(let fps):
+            index = 2
+            if !webFPSControl.isTracking, webFPSField.currentEditor() == nil {
+                webFPSControl.integerValue = fps.rawValue
+                webFPSField.stringValue = String(fps.rawValue)
+            }
+        }
+        webFrameRatePopup.selectItem(at: index)
+        if let row = webFPSRow, row.isHidden != (index != 2) {
+            if index != 2 { webFPSField.abortEditing() }
+            row.isHidden = index != 2
+            if visibleSection == .quality { scheduleDocumentFrameUpdate() }
+        }
+    }
+
+    @objc private func handleWebFrameRateMode() {
+        guard !isUpdatingUI else { return }
+        var quality = PlaybackQualityPreference.current
+        switch webFrameRatePopup.indexOfSelectedItem {
+        case 0: quality.webFrameRateMode = .display
+        case 1: quality.webFrameRateMode = .followAnimationFrameRate
+        case 2:
+            if case .fixed = quality.webFrameRateMode { return }
+            let fps = quality.webFrameRateMode == .followAnimationFrameRate ? quality.animationFrameRate : .standard
+            quality.webFrameRateMode = .fixed(fps)
+        default: return
+        }
+        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+        refreshWebFrameRateControls(quality.webFrameRateMode)
+    }
+
+    @objc private func handleWebFrameRateSlider(_ sender: AnimationFrameRateSlider) {
+        guard !isUpdatingUI else { return }
+        let fps = Int(sender.doubleValue.rounded())
+        if sender.isTracking {
+            webFPSField.stringValue = String(fps)
+        } else {
+            commitWebFrameRate(AnimationFrameRate(rawValue: fps))
+        }
+    }
+
+    func commitWebFrameRate(_ selection: AnimationFrameRate?) {
+        var quality = PlaybackQualityPreference.current
+        guard case .fixed(let current) = quality.webFrameRateMode else { return }
+        let fps = selection ?? current
+        webFPSControl.integerValue = fps.rawValue
+        webFPSField.stringValue = String(fps.rawValue)
+        guard fps != current else { return }
+        quality.webFrameRateMode = .fixed(fps)
+        PlaybackCommandMultiplexer.shared.applyQualityPreference(quality)
+    }
+
     func refreshSceneQualityReapplyTitle(_ requested: SceneRenderQuality) {
-        let pending = SceneDaemonClient.shared.activePreparedRenderQuality
-            .map { $0 != requested.preparationQuality } ?? false
+        let pending = SceneDaemonClient.shared.activeRenderPreparation?.satisfies(requested) == false
         let title = pending ? String(localized: "Reapply Current Scene (Pending Changes)")
                             : String(localized: "Reapply Current Scene")
         if let row = reapplySceneQualityRow, row.isHidden == pending {
@@ -535,7 +611,7 @@ extension AppKitSettingsContainerView {
         reapplySceneQualityButton.title = title
     }
 
-    @objc private func handleSceneFrameRateSlider(_ sender: SceneFrameRateSlider) {
+    @objc private func handleSceneFrameRateSlider(_ sender: AnimationFrameRateSlider) {
         guard !isUpdatingUI else { return }
         let fps = Int(sender.doubleValue.rounded())
         if sender.isTracking {
@@ -564,9 +640,7 @@ extension AppKitSettingsContainerView {
             refreshQualityControls()
             return
         }
-        if sender === webFrameRatePopup {
-            quality.webFrameRateMode = webFrameRatePopup.indexOfSelectedItem == 1 ? .followAnimationFrameRate : .display
-        } else if sender === sceneReflectionsSwitch {
+        if sender === sceneReflectionsSwitch {
             quality.scene.reflections = sceneReflectionsSwitch.state == .on ? .enabled : .disabled
         } else if let mode = (sender as? NSPopUpButton)?.selectedItem?.representedObject as? String {
             if sender === sceneAntiAliasingPopup, let selected = SceneAntiAliasingMode(rawValue: mode) {
@@ -597,6 +671,7 @@ extension AppKitSettingsContainerView {
 
     @objc private func restoreDefaultQuality() {
         sceneFPSField.abortEditing()
+        webFPSField.abortEditing()
         saveEditedQuality(.defaults, previousPreparation: PlaybackQualityPreference.current.scene.preparationQuality)
         refreshQualityControls()
     }
@@ -733,7 +808,12 @@ extension AppKitSettingsContainerView {
     }
 }
 
-final class SceneFrameRateSlider: NSSlider {
+final class AnimationFrameRateSlider: NSSlider {
+    convenience init() {
+        self.init(value: Double(AnimationFrameRate.standard.rawValue), minValue: Double(AnimationFrameRate.minimum),
+                  maxValue: Double(AnimationFrameRate.maximum), target: nil, action: nil)
+    }
+
     private(set) var isTracking = false
 
     override func mouseDown(with event: NSEvent) {

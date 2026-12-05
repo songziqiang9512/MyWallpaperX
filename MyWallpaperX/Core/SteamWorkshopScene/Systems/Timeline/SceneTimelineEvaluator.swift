@@ -140,6 +140,7 @@ nonisolated enum SceneTimelineEvaluator {
             return last.value
         }
         let start = lane[lower - 1]
+        if frame == start.frame { return start.value }
         let end = lane[lower]
         let span = end.frame - start.frame
         // IR 已保证帧号严格递增，这里只兜底除零。

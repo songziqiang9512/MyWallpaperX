@@ -632,10 +632,13 @@ class SceneStaticModelEmissionTests(unittest.TestCase):
             if vector.get("expectedByte") is None:
                 continue
             with self.subTest(case=vector["name"]):
+                gain = 1
                 if vector.get("finiteSurface"):
-                    self.assertTrue(all(math.isfinite(float(v)) and float(v) > 0 for v in row["pixel"][:3]))
+                    # Readback is scene-linear before the display conversion.
+                    gain = vector["materialBrightness"]
+                    self.assertTrue(all(0 < float(v) <= MAX_HALF for v in row["pixel"][:3]))
                 for actual in row["pixel"][:3]:
-                    self.assertLessEqual(abs(float(actual)*255-vector["expectedByte"]), 1)
+                    self.assertLessEqual(abs(float(actual) / gain * 255 - vector["expectedByte"]), 1)
 
     def test_directional_profile_matches_incident_energy_and_preserves_legacy(self):
         by_name = {row["name"]: row for row in self.report["rows"]}

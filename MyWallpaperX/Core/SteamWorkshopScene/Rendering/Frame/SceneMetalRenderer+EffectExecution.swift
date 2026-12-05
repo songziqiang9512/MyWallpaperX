@@ -75,6 +75,173 @@ extension SceneMetalRenderer {
         return encoded
     }
 
+    func resolvedMaterialUtilitySourceCuts(
+        orderedLayers: [SceneRenderDescriptor.Layer], availableExecutionLayerIDs: Set<Int>,
+        visibleLayerIDs: Set<Int>, layersByID: [Int: SceneRenderDescriptor.Layer],
+        utilityExecution: SceneUtilityLayerRuntimePlanner.Execution
+    ) -> (points: [Int: Int], previousEligible: Set<Int>, enclosed: Set<Int>) {
+        var points: [Int: Int] = [:]
+        var previousEligible = Set<Int>()
+        for layer in orderedLayers {
+            guard let utility = layer.utilityLayer else { continue }
+            if utility.copyBackground || utility.kind == .fullscreen
+                || availableExecutionLayerIDs.contains(layer.id)
+                || dependencyRuntime.requiresGraphOutputCapture(for: layer.id) {
+                points[layer.id] = layer.id
+            }
+        }
+        for plans in utilityExecution.plansByTriggerLayerID.values {
+            for plan in plans where availableExecutionLayerIDs.contains(plan.layerID) {
+                points[plan.layerID] = plan.triggerLayerID
+                if plan.kind == .composition,
+                   !visibleLayerIDs.contains(plan.layerID),
+                   let layer = layersByID[plan.layerID], supportsPreviousNamedUtilityOutput(layer) {
+                    previousEligible.insert(plan.layerID)
+                }
+            }
+        }
+        return (points, previousEligible, previousEligible.isEmpty ? []
+            : Set(utilityExecution.memberRootsByLayerID.keys))
+    }
+
+    var hasPreparedSpotlight: Bool {
+        spotLightRuntime?.plansByLayerID.isEmpty == false
+    }
+
+    var mayKeepRenderedColorHistory: Bool {
+        imageCompositor.resolvedMaterialRuntime?.mayKeepCapturedSceneColorHistory == true
+            || renderDescriptor.layers.contains {
+                $0.utilityLayer?.kind == .composition && supportsPreviousNamedUtilityOutput($0)
+            }
+    }
+
+    private func supportsPreviousNamedUtilityOutput(_ layer: SceneRenderDescriptor.Layer) -> Bool {
+        layer.parentID == nil && layer.childLayerIDs.isEmpty && layer.utilityLayer?.framebufferSource == nil
+            && dependencyRuntime.requiresGraphOutputCapture(for: layer.id)
+    }
+
+    func prepareLocalTerminalRaster(on mainPass: SceneMainPassEncoder, targets: MainMultisampleTargets, pool: SceneOffscreenTexturePool,
+        pipeline: SceneImageLayerPipeline, commandBuffer: MTLCommandBuffer,
+        reservesRequiredCapacity: @escaping () -> Bool) {
+        let target = mainPass.colorTarget
+        var scratch: MTLTexture?
+        var pixelsRemaining = target.width * target.height / 4
+        var hasCapacity: Bool?
+        mainPass.prepareLocalTerminal = { [unowned mainPass] projection, samples, layerID, draw in
+            Self.prepareTerminalRaster(mainPass: mainPass, target: target, targets: targets,
+                pool: pool, pipeline: pipeline, commandBuffer: commandBuffer,
+                projection: projection, samples: samples, layerID: layerID,
+                scratch: &scratch, pixelsRemaining: &pixelsRemaining, reserveCapacity: {
+                    if let hasCapacity { return hasCapacity }
+                    let admitted = reservesRequiredCapacity()
+                    hasCapacity = admitted
+                    return admitted
+                }, draw: draw)
+        }
+    }
+
+    /// Resolve only the current author terminal, then consume it before the
+    /// next graph can overwrite its input or reuse this scratch.
+    private static func prepareTerminalRaster(mainPass: SceneMainPassEncoder, target: MTLTexture,
+        targets: MainMultisampleTargets, pool: SceneOffscreenTexturePool, pipeline: SceneImageLayerPipeline,
+        commandBuffer: MTLCommandBuffer, projection: simd_float4x4, samples: Int, layerID: Int?,
+        scratch: inout MTLTexture?, pixelsRemaining: inout Int, reserveCapacity: () -> Bool,
+        draw: SceneMainPassEncoder.DrawLocalTerminal) -> ((MTLRenderCommandEncoder) -> Void)? {
+        guard pixelsRemaining > 0, mainPass.rasterSampleCount == 1,
+              targets.sampleCount == samples, pipeline.pixelFormat == target.pixelFormat,
+              let shape = SceneLayerSourcePassthroughPlan.projectedGeometry(for: projection),
+              shape.cutsPixelCoverage(width: target.width, height: target.height),
+              let region = shape.pixelRegion(width: target.width, height: target.height) else { return nil }
+        let pixels = region.size.width * region.size.height
+        guard pixels <= pixelsRemaining,
+              let (width, height) = targets.terminalExtent(for: region, on: target),
+              reserveCapacity() else { return nil }
+        let resolved: MTLTexture
+        let pin: SceneGraphRenderTargetResidencyPin?
+        if let scratch, scratch.width == width, scratch.height == height {
+            resolved = scratch
+            pin = nil
+        } else {
+            guard let reserved = pool.compositionTarget(width: width, height: height, commandBuffer: commandBuffer,
+                extentPolicy: .init(maximumDimensionClass: .poolLimit, requiresExactInputExtent: true),
+                use: .terminalResolve) else { return nil }
+            resolved = reserved.texture
+            pin = reserved.pin
+        }
+        guard let color = targets.colorForTerminal(resolved) else { return nil }
+        let descriptor = MTLRenderPassDescriptor()
+        let attachment = descriptor.colorAttachments[0]!
+        attachment.texture = color
+        attachment.resolveTexture = resolved
+        attachment.loadAction = .clear
+        attachment.storeAction = .multisampleResolve
+        attachment.clearColor = MTLClearColorMake(0, 0, 0, 0)
+        descriptor.renderTargetWidth = region.size.width
+        descriptor.renderTargetHeight = region.size.height
+        mainPass.closeForOffscreen()
+#if DEBUG
+        let solidID = layerID == mainPass.localSolidMultisampleLayerID ? layerID : nil
+        let local = SceneGPUStageTimestampHook.render(commandBuffer, descriptor,
+            role: solidID == nil ? "terminal-msaa" : "local-solid-msaa", layerID: solidID)
+#else
+        let local = commandBuffer.makeRenderCommandEncoder(descriptor: descriptor)
+#endif
+        guard let local else { return nil }
+        pixelsRemaining -= pixels
+        scratch = resolved
+        mainPass.retainCompositionPin(pin)
+#if DEBUG
+        SceneGPUCensus.recordOffscreenRender(solidID == nil ? .resolvedMaterial : .offscreenEffectCapture)
+#endif
+        local.setViewport(.init(originX: -Double(region.origin.x), originY: -Double(region.origin.y),
+            width: Double(target.width), height: Double(target.height), znear: 0, zfar: 1))
+        local.setScissorRect(.init(x: 0, y: 0, width: region.size.width, height: region.size.height))
+        draw(local, color)
+        local.endEncoding()
+
+        let size = SIMD2(Float(target.width), Float(target.height))
+        let extent = SIMD2(Float(width), Float(height))
+        let origin = SIMD2(Float(region.origin.x), Float(region.origin.y))
+        let scale = 2 * extent / size
+        let center = (2 * origin + extent) / size - 1
+        let mvp = simd_float4x4(columns: (
+            SIMD4(scale.x, 0, 0, 0), SIMD4(0, scale.y, 0, 0),
+            SIMD4(0, 0, 1, 0), SIMD4(center.x, -center.y, 0, 1)))
+        let clipWidth = region.size.width
+        let clipHeight = region.size.height
+        return { [unowned mainPass] root in
+            root.setScissorRect(.init(x: region.origin.x, y: region.origin.y, width: clipWidth, height: clipHeight))
+            pipeline.bind(encoder: root)
+            let uv = SceneTextureUVTransform.identity
+            pipeline.drawLayer(texture: resolved, mvp: mvp,
+                uniforms: .init(time: 0, alpha: 1, dependencyBlendMode: 0, usesDependencyBlend: 0,
+                    cursorUV: .zero, sourceSampling: SIMD2(2, 0), tint: .init(repeating: 1),
+                    textureFrame0: uv.uniform0, textureFrame1: uv.uniform1), encoder: root)
+            root.setScissorRect(.init(x: 0, y: 0, width: target.width, height: target.height))
+            mainPass.localTerminalSampleCount = samples
+#if DEBUG
+            if let trace = mainPass.compositionTrace, trace.isCompositionSelected {
+                trace.recordComposition(.init(kind: "terminal-msaa-composite", layerID: layerID,
+                    source: .init(resolved, role: "terminal-msaa-resolve"), target: mainPass.compositionTarget,
+                    access: "texture-bind", outcome: "draw-encoded",
+                    details: ["sampleCount": String(samples), "x": String(region.origin.x), "y": String(region.origin.y),
+                              "width": String(clipWidth), "height": String(clipHeight)]))
+            }
+#endif
+        }
+    }
+
+    func removableDisplayScratchBytes(pool: SceneOffscreenTexturePool?, target: MTLTexture,
+        composition: [SceneOffscreenTexturePool.PinnedTexture]?, rootRaster: RootMultisamplePlan?,
+        knownLateCapture: @autoclosure () -> Bool) -> Int? {
+        if case .afterColor = rootRaster { return nil }
+        guard !knownLateCapture(), composition?.contains(where: {
+            $0.texture.width == target.width && $0.texture.height == target.height
+        }) == false,
+              let charge = pool?.colorTargetCharges(width: target.width, height: target.height) else { return nil }
+        return min(charge.pool, charge.device)
+    }
+
     static func effectExecutionOrigin(
         for contentKind: String
     ) -> SceneEffectExecutionOrigin {

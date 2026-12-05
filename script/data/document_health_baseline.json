@@ -5,20 +5,20 @@
   "maxReviewAgeDays": 60,
   "bodies": {
     "docs/architecture/appkit-migration.md": {
-      "lines": 227,
-      "bytes": 29005
+      "lines": 230,
+      "bytes": 30496
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
-      "lines": 52,
-      "bytes": 10079
+      "lines": 57,
+      "bytes": 14543
     },
     "docs/architecture/repository-map.md": {
-      "lines": 70,
-      "bytes": 31525
+      "lines": 76,
+      "bytes": 45935
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
-      "bytes": 22328
+      "bytes": 22251
     },
     "docs/architecture/system-audio-spectrum-design.md": {
       "lines": 53,
@@ -29,8 +29,8 @@
       "bytes": 22304
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
-      "lines": 177,
-      "bytes": 41828
+      "lines": 181,
+      "bytes": 54263
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -41,8 +41,8 @@
       "bytes": 63364
     },
     "docs/development/immersive-ui-design.md": {
-      "lines": 247,
-      "bytes": 33199
+      "lines": 267,
+      "bytes": 39686
     },
     "docs/development/immersive-ui-execution-plan.md": {
       "lines": 107,
@@ -65,16 +65,16 @@
       "bytes": 22460
     },
     "docs/development/main-window-playlists-redesign.md": {
-      "lines": 556,
-      "bytes": 103625
+      "lines": 559,
+      "bytes": 103172
     },
     "docs/development/pixiv-online-browser-design.md": {
       "lines": 166,
       "bytes": 23241
     },
     "docs/development/product-refinement-plan.md": {
-      "lines": 51,
-      "bytes": 10735
+      "lines": 65,
+      "bytes": 15518
     },
     "docs/development/repository-workflow.md": {
       "lines": 110,
@@ -85,12 +85,12 @@
       "bytes": 18582
     },
     "docs/development/thumbnail-delivery-design.md": {
-      "lines": 180,
-      "bytes": 43570
+      "lines": 191,
+      "bytes": 46018
     },
     "docs/development/ui-quality-audit.md": {
-      "lines": 178,
-      "bytes": 37435
+      "lines": 176,
+      "bytes": 36139
     },
     "docs/development/validation-simplification-plan.md": {
       "lines": 102,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 232596
+      "bytes": 341916
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 218782
+      "bytes": 342931
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -121,20 +121,20 @@
       "bytes": 5047
     },
     "docs/scene/architecture/runtime-architecture.md": {
-      "lines": 337,
-      "bytes": 80457
+      "lines": 349,
+      "bytes": 97064
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
       "bytes": 2319
     },
     "docs/scene/architecture/scene-launch-responsiveness-contract.md": {
-      "lines": 78,
-      "bytes": 9092
+      "lines": 85,
+      "bytes": 10579
     },
     "docs/scene/architecture/scene-resource-admission.md": {
-      "lines": 103,
-      "bytes": 16095
+      "lines": 107,
+      "bytes": 17719
     },
     "docs/scene/architecture/scene-runtime-daemon-contract.md": {
       "lines": 74,
@@ -145,8 +145,8 @@
       "bytes": 3634
     },
     "docs/scene/capabilities/advanced-object-coverage.md": {
-      "lines": 553,
-      "bytes": 126804
+      "lines": 560,
+      "bytes": 128297
     },
     "docs/scene/capabilities/effect-execution-coverage.md": {
       "lines": 110,
@@ -154,15 +154,15 @@
     },
     "docs/scene/capabilities/material-video-assets.md": {
       "lines": 71,
-      "bytes": 8282
+      "bytes": 8645
     },
     "docs/scene/capabilities/model-runtime-evidence.md": {
-      "lines": 598,
-      "bytes": 172229
+      "lines": 600,
+      "bytes": 173649
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
-      "lines": 451,
-      "bytes": 90495
+      "lines": 458,
+      "bytes": 91937
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
@@ -170,11 +170,11 @@
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
-      "bytes": 451340
+      "bytes": 458328
     },
     "docs/scene/capabilities/runtime-input-property-coverage.md": {
-      "lines": 222,
-      "bytes": 39931
+      "lines": 223,
+      "bytes": 40550
     },
     "docs/scene/capabilities/runtime-systems-reference.md": {
       "lines": 65,
@@ -185,12 +185,12 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 255,
-      "bytes": 48709
+      "lines": 262,
+      "bytes": 49559
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
-      "bytes": 18315
+      "bytes": 19169
     },
     "docs/scene/development/official-client-behavior-research-workflow.md": {
       "lines": 70,
@@ -202,7 +202,7 @@
     },
     "docs/scene/roadmap/scene-open-breakpoint-queue.md": {
       "lines": 65,
-      "bytes": 11117
+      "bytes": 11076
     },
     "docs/web/cold-descriptor-parse-offload-design.md": {
       "lines": 30,
@@ -213,16 +213,16 @@
       "bytes": 6445
     },
     "docs/web/css-animation-freeze-redesign.md": {
-      "lines": 46,
-      "bytes": 6677
+      "lines": 55,
+      "bytes": 9115
     },
     "docs/web/current-state.md": {
-      "lines": 141,
-      "bytes": 53668
+      "lines": 150,
+      "bytes": 63963
     },
     "docs/web/dedicated-host-process-design.md": {
-      "lines": 92,
-      "bytes": 19894
+      "lines": 118,
+      "bytes": 30582
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -242,11 +242,11 @@
     },
     "docs/web/web-project-json-runtime-model.md": {
       "lines": 178,
-      "bytes": 6125
+      "bytes": 6404
     },
     "docs/web/web-wallpaper-benchmark-standard.md": {
-      "lines": 86,
-      "bytes": 8380
+      "lines": 87,
+      "bytes": 8941
     }
   },
   "archives": [
@@ -376,39 +376,12 @@
   "adjustments": [
     {
       "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "a82eb04deb4d9e33d81767258216ab623d873ed56bc5eb0eca2b894909e2097c",
-      "after": "5797d76fe9cbc9d50055266d25cdb0176a92668036ec96fff4704e2cd416224a",
-      "owner": "AppKit About and Sparkle settings",
-      "reason": "确立项目支持入口、原生赞助 sheet 与更新操作的设置职责。",
-      "decision": "docs/architecture/appkit-migration.md"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
-      "before": "e56b8e4ce789db2bda9ecaa41fcbd46ee093bd19dad70317e488289216b74d8c",
-      "after": "d8d3658510b6aa32cee87fb431fb9968f43df8fa5f1f199f1c1060677d344aae",
-      "owner": "video-playback",
-      "reason": "记录原目标屏内等比布局、暂停时间和播放身份的实际延续。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#video-display-geometry-continuity"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/system-audio-spectrum-design.md",
       "before": "813d81425506a46e9a87619cb6d80fb420999b8a17da83ad09aff0ed1f1f28ba",
       "after": "b11b599db8bb18ae11fef06a649fa794979b399e180ef65849689030c1ae4bf9",
       "owner": "SystemAudioSpectrum",
       "reason": "登记 Web 与 Scene 独立监听偏好在现有采集链的消费与清零行为。",
       "decision": "docs/architecture/system-audio-spectrum-design.md"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/immersive-ui-design.md",
-      "before": "dc82c296fa06f08ccfe64b7facf57e674f7fe10ea1551ae46fad70906baa205f",
-      "after": "29dee8e41edd8cf1ddbd96efc02727d79057224d6d6f4515f423a3030a7f0efb",
-      "owner": "播放偏好和对应执行端",
-      "reason": "在原能力清单记录质量设置及其迁移入口。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#execution"
     },
     {
       "section": "bodies",
@@ -454,15 +427,6 @@
       "owner": "屏保发布",
       "reason": "明确可变文件的当前取证与纯选项复用",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#video-inspector-source-recovery"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/main-window-playlists-redesign.md",
-      "before": "5faaabce0e3682e8b2e4106326450920a2d0a57dd771c3497c862ce45f9f51e3",
-      "after": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
-      "owner": "App/Shell immersive UI design",
-      "reason": "User-requested complete P0 visual specification, function map and execution/retirement plan plus reviewed generated proposals. Replace old visual authority; product UI implementation remains blocked until user approval.",
-      "decision": "docs/development/immersive-ui-execution-plan.md#entry"
     },
     {
       "section": "bodies",
@@ -520,57 +484,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/scene-launch-responsiveness-contract.md",
-      "before": "8bd91d0f2502e710022de98d16ce24348bd291494c2a41918fe3a6e6e4141493",
-      "after": "8696d439829492cbc3ad93780b0c6e33296d9b114e45a472d676ead4b7072324",
-      "owner": "Scene static model material preparation",
-      "reason": "Specify batch-local interface proof reuse and retain the measured launch and visual evidence.",
-      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md#preparation"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/scene-resource-admission.md",
-      "before": "57bcb10271115e94630022a7ac74f49298c98234a36b96c3603fbbaea68befc9",
-      "after": "5c2fb0e183d8d2ecf04e70366787fec4669b9a42d545635af3f87b0e63f97c7d",
-      "owner": "Scene resource admission",
-      "reason": "统一压缩输入与解码内存边界，接纳两个合法的作者纹理。",
-      "decision": "docs/scene/architecture/scene-resource-admission.md"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/effect-execution-coverage.md",
       "before": "84fbef00fe1369c449bad164149085f97301e4b73bb0bd57d09d37501b211e29",
       "after": "bec870c8ef191c5c0e3419b4eaaf287d088741ef53c869042e9a96ca1ae8adc5",
       "owner": "Scene 聚光照明与排序",
       "reason": "记录可绘聚光计划的排序和绘制边界、保持作者依赖及实测条件。",
       "decision": "docs/scene/capabilities/advanced-object-coverage.md#spot-light-frame"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/material-video-assets.md",
-      "before": "39571f9da1381399868fd44063a69cb0d568aad13e600334bc231d34b767ef9c",
-      "after": "2519fbf3e9e39d903d588bd3b9cfc0bd31aa81baa223d94b044c8ae886295d59",
-      "owner": "Scene presentation and resource preparation",
-      "reason": "保留并行主线视频供货事实与现役分层消费说明。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-work-presentation"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/model-runtime-evidence.md",
-      "before": "d68b57ad4ea2b3481fc0736d18c3c2f157b72f83c846741a0ccfea6f66ade46c",
-      "after": "5601a91ca514ef21a5e0123c21f2274a6eb1f12481995cbe3b7a320a4530ca6f",
-      "owner": "Scene model rendering",
-      "reason": "Keep the fixed-color official and native model lighting qualification with the current model evidence.",
-      "decision": "docs/scene/capabilities/model-runtime-evidence.md#legacy-generic2-model-lighting"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "50b7a7719fb4d7ca5b0550e43d721be97ba2e7ee71b662dd31f7d8597357f71a",
-      "after": "07f8b1ca9a055a9e309d2b9ac253d17a712e9bf470c33e0fd7066f9178becf1b",
-      "owner": "SceneScript API",
-      "reason": "记录效果显隐脚本的图层写入事务和实机行为对照。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#effect-visibility-layer-effects"
     },
     {
       "section": "bodies",
@@ -592,24 +511,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/web/current-state.md",
-      "before": "cb60df2ed56c9eb7aacadf600e1afed7a0a5dae2d834a913993a2d9b5c972279",
-      "after": "8cf22deb4e6ab0d74ee4bf4c4e55beb492772ca29f518859d9ccb19b8a27308e",
-      "owner": "web-playback-host",
-      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/web/dedicated-host-process-design.md",
-      "before": "0deb8ade3de8344685f03798e3dcc1166013e78e175760e889770ed9fde3f721",
-      "after": "63e0a2ab6e6b4f5c3e131abb05acd79324ea8f97bcd4bd9cb72c9d09e6c7fdfe",
-      "owner": "web-playback-host",
-      "reason": "同步已交付的 Web 屏幕差分、作者建议及实际接管证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-display-input-reconcile"
-    },
-    {
-      "section": "bodies",
       "path": "docs/web/mediaremote-nowplaying-design.md",
       "before": "dfde33030a243053bc732aaf6d8aeb4b2946185098b536409d39d95b0f3662bf",
       "after": "3ef727f95c0086706ca1574543c1b3f8a07f37eb3c8a1fd09fbfb5f9f72b7223",
@@ -620,20 +521,20 @@
     {
       "section": "bodies",
       "path": "docs/web/web-wallpaper-benchmark-standard.md",
-      "before": "4a6342b0d7cc82163bb072487a1200708438523fa1c1636afa46f5ec9e8cce23",
-      "after": "f7787e87ae620589aa418402ede996add07bd4512d2a2d14f75763886da1a765",
-      "owner": "repository governance",
-      "reason": "Use the current test collection paths and repair the navigation after the script move.",
-      "decision": "docs/development/repository-workflow.md#并行与验证"
+      "before": "f7787e87ae620589aa418402ede996add07bd4512d2a2d14f75763886da1a765",
+      "after": "7976788292b26a12a0812732c603be75e176b4d25efc4981d45fb53ce2a6b4ca",
+      "owner": "wallpaper-quality",
+      "reason": "复核真实 Web 作者的帧率建议、固定窗口、进程 CPU 与忽略建议对照。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-fps-steady-resource-trial"
     },
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/runtime-input-property-coverage.md",
-      "before": "d5c5352052fc802eeb6a682fbf97f13025112a7b6189a83c2da75440ec5ffe16",
-      "after": "3dec1f918277dcc2dfbf33be5f22c0152cece4a763135f6c79aafb169e4140ee",
-      "owner": "Scene property presentation",
-      "reason": "保留实际入口重复打开的有效验证及未覆盖范围。",
-      "decision": "docs/scene/capabilities/runtime-input-property-coverage.md#author-property-editor-refresh"
+      "before": "3dec1f918277dcc2dfbf33be5f22c0152cece4a763135f6c79aafb169e4140ee",
+      "after": "96fd67cc5b53f293a0dc245ebea993e8def51e12aba0062e231e79470d486e93",
+      "owner": "Scene Timeline / 画质",
+      "reason": "补记录作者灯强度从轨道到实绘及零贡献裁区，保持源地图和签名证据一致。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-light-intensity-timeline"
     },
     {
       "section": "bodies",
@@ -646,30 +547,21 @@
     },
     {
       "section": "bodies",
+      "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
+      "before": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
+      "after": "e0386f31433fb6d405288e3b85b63ab4d97b3961a431ce1922c3179f50bda028",
+      "owner": "Scene prepared effect projection",
+      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#effect-texture-plane-projection"
+    },
+    {
+      "section": "bodies",
       "path": "docs/scene/architecture/scene-runtime-daemon-contract.md",
       "before": "5667574dda7f7bf6dbd8521ea577103c4667ce44250df691aa51fc8ab8bcd994",
       "after": "bdc6b924eb3f81ec8f9c1738def66354b29970852f1cfcef4ea9d25400c0452b",
       "owner": "Scene quality feedback",
       "reason": "更新反射的已完成采样回执，保原帧与逐屏请求边界。",
       "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-feedback"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/capabilities/advanced-object-coverage.md",
-      "before": "ce7fdab78d9d3c5c50f20ba44200f2e885880047eb42a3ed00fd57a92d1e845a",
-      "after": "e3ab648b7c6735ee2e159ab784ca8684fc1584881f37015ff818aadab63dd2ad",
-      "owner": "Scene 根域体积与资源池",
-      "reason": "记录原像素深度裁剪、在途保留及签名原作分配验证。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-volume-depth-footprint"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/development/development-workflow.md",
-      "before": "a248eccbea40dabe105e3a7e312f31f5d686740b58ebc2628907a1cc45941c85",
-      "after": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
-      "owner": "Scene runtime diagnostics",
-      "reason": "记录实际请求验收规则与作者场景正反证据。",
-      "decision": "docs/scene/development/development-workflow.md#声明扫描与运行诊断"
     },
     {
       "section": "bodies",
@@ -682,102 +574,237 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/particle-component-coverage.md",
-      "before": "c0b7841a37d6dcfad47e82c9869a6d81fc84630e6777f98aba2bcf303ddb91ac",
-      "after": "1d53bdd8c220ef5b84236ed9011003b6779913f729817f01969771be835858be",
-      "owner": "Scene particle coverage",
-      "reason": "记录作者 A2C 粒子实际随根段使用硬件采样、终图收益和保留的层序合同。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-particle-alpha-coverage"
+      "path": "docs/development/main-window-playlists-redesign.md",
+      "before": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
+      "after": "b01c27027695cf7ef1a3577b7611a42fd881c4b1dd1320e21ba37bf0bdc7ec00",
+      "owner": "AppKit 壁纸资料库",
+      "reason": "同步本地筛选分面和各页面偏好。",
+      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "bb498ca0ed8e22fea4f322647eebbe3f300dbd4ccc54fce06ff4b6e2e8e5e0f0",
-      "after": "74102e6ab4271d576b350bdedbe363f1f9d00273ec16f481835c6c8055826444",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e401f27b1ce2007c8bc8312d38e22f9870bdc13ab9f2a6ca0f7753398d50be1b",
-      "after": "80b32594346759bd5232d70ee2169745b23560ea404b2b0fc81b8dbfe41fe212",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "0fcef5157414d1d0ed0ec6da8cb598a21d3bfd6392482104fac66828d55dd41b",
-      "after": "92ddef141ee5e155f737a538106c9ee430dcc9f4b73cbbf6a76bd769d1fbc619",
-      "owner": "Scene Timeline and Auto texture preparation",
-      "reason": "两部独立原作验证已定型缩放曲线在 Auto 的实际资源收益和同相位画面。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-timeline-camera"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "636c541536ee40dbd408d7f50782a40976c40d89e73927405746548027aa7918",
-      "after": "cc702b24f24a37cafc9400fc3d3866bee380ed49e96ad4eac97c3796f426138d",
-      "owner": "Scene panel disclosure and reset",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-work-presentation",
-      "reason": "合并原生分组、键盘焦点边界、复位与最小实测结果。"
+      "path": "docs/web/web-project-json-runtime-model.md",
+      "before": "a71f1e4d757c36478e7021002f0a4606a2c8cceacbadd2a160fa326fd4d41c33",
+      "after": "2124f866b0c60b03ba47f07d19f4d34611a1176ecc5147ff24a34a43dca61f35",
+      "owner": "Web 作者属性编辑",
+      "reason": "核对步长只进作者描述、派生缓存及原编辑路径。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step"
     },
     {
       "section": "bodies",
       "path": "docs/development/product-refinement-plan.md",
-      "before": "073620366601e6b85a5ac789fa1516b348a2753cd94857ebf36a95fddad70f66",
-      "after": "6a228c5b3fb783f0f1f0fec446d518ab6795664972b22e3e4632d485490d9ae1",
-      "owner": "Menu bar panel title",
-      "decision": "docs/development/product-refinement-plan.md",
-      "reason": "记录签名 App 的标题编辑、关窗、持久化和清空行为。"
+      "before": "16eab04a578159c019440348937243d6cf8f9461bf1fa47d47439e6047970b94",
+      "after": "50d299bfd20d15a698b743b1d8be6b6fffee7fe9019cbce3be2922d28814ab08",
+      "owner": "主界面后续改造",
+      "reason": "同步主仓播放条的最新实施状态与路由。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
-      "after": "e0386f31433fb6d405288e3b85b63ab4d97b3961a431ce1922c3179f50bda028",
-      "owner": "Scene prepared effect projection",
-      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#effect-texture-plane-projection"
+      "path": "docs/scene/architecture/scene-launch-responsiveness-contract.md",
+      "before": "8696d439829492cbc3ad93780b0c6e33296d9b114e45a472d676ead4b7072324",
+      "after": "5c70689206e9a00f146010652257006b3f92cbd52f83193214b9d4d434bd0f3b",
+      "owner": "Scene 脚本存储",
+      "reason": "同步 Scene 作者本地存储的生命周期事务。",
+      "decision": "docs/scene/architecture/scene-launch-responsiveness-contract.md"
     },
     {
       "section": "bodies",
-      "path": "docs/scene/capabilities/runtime-evidence-current.md",
-      "before": "ae10b01462b5bcc169bbc2915a24ed6661c21e09ce2bf4665173ac46db475200",
-      "after": "b4aec21bc4306bc3e3dd78a194e8b8d6487adb17554bb9468a7f0fd02c80893e",
-      "owner": "Scene inspector slide ablation",
-      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-presentation",
-      "reason": "补同内容下真实滑入与即时入场的实呈复验，以有无重现限制归因。"
+      "path": "docs/development/thumbnail-delivery-design.md",
+      "before": "af6609f3e0b876bbde5fb2fbe918d8af146627c2339575c4080580e0bb2f3edf",
+      "after": "73bbc61d25d41f6b5d4589a1b05d63897d2b618f991c2711f095c795e4f444fb",
+      "owner": "thumbnail-delivery",
+      "reason": "补齐本地 Video 的实际源换版缩略图及实片验证。",
+      "decision": "docs/development/thumbnail-delivery-design.md#video-thumbnail-source-revision"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/scenescript-api-coverage.md",
+      "before": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
+      "after": "df5a06010a9ce264798a88bc6ca5452508defff8ea642cf615a89b0f7ee9239f",
+      "owner": "scene-script",
+      "reason": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
+      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/advanced-object-coverage.md",
+      "before": "91fded2c993adb8562b038115f5e382da4ffc39435fe284a5e30e2d3eba47965",
+      "after": "705699c5fa9b2ed11c8b1d9d1a5576d709d27a48278c82258d51a74f3c4cbc7b",
+      "owner": "wallpaper-quality",
+      "reason": "同步 LightingV1 图集及独立投影边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-puppet-atlas-direct-lighting"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/model-runtime-evidence.md",
+      "before": "479185a0e161551c9c216f570f99095f238584d1658620914e105ad869fc0fa9",
+      "after": "c294462112325be3562773c3319e73c1f03fe6f11cdc171099687531bf592bc7",
+      "owner": "scene-runtime",
+      "reason": "同步主仓骨骼旋转与平移的独立约束，以及主仓实际回弹证据。",
+      "decision": "docs/scene/capabilities/advanced-object-coverage.md#puppet-translation-with-rotation"
     },
     {
       "section": "bodies",
       "path": "docs/scene/roadmap/scene-open-breakpoint-queue.md",
-      "before": "60aefd3b1b116d65b2043159762303b10a8b46ceffadf7239709014b50db20d3",
-      "after": "b22734a7a3e579263232bd91d53136bd12863467e69635bdeffc014f9503c8f2",
-      "owner": "Scene authored component drag",
-      "reason": "记录已复现的作品位置复位断点和实际播放超时，回收修复后开放行。",
-      "decision": "docs/scene/roadmap/scene-open-breakpoint-queue.md#author-drag-reset"
+      "before": "c95dc5639ba394b531a16a5ea1fefaa82dc3916a36b360f25c1d34b03b1d0328",
+      "after": "4252c421e596096d921185dd36eb1d9a727c5c7b2e2489a9593eb13913f87055",
+      "owner": "scene-runtime",
+      "reason": "合入主仓重型 Scene 的详情实呈及无打开对照。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/runtime-evidence-current.md",
+      "before": "e51e3661ccb4593dd56d9ea616d6107d5aeae588a677236b5341cdb24510163b",
+      "after": "bb4c8aaa36c7705b85363e2345cee87cea591e9449fa0e6112f4207f24c71374",
+      "owner": "wallpaper-quality",
+      "reason": "登记两部原作真实绑定、切档、终图和纹理实配。",
+      "decision": "docs/scene/capabilities/runtime-evidence-current.md#scene-auto-root-rotation-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/particle-component-coverage.md",
+      "before": "aad8a9e225988ea8925dc5ff5219a751304737a0ee7b47dc0607ae0421f01af9",
+      "after": "07aaa14ff7c9e353cc58da43b3e227641ca6859c632d91efc147bfa5558cac83",
+      "owner": "scene-runtime",
+      "reason": "同步根预热复用的实际策略匹配、生命周期及首次写时复制。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-cold-quality-root-prewarm"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/immersive-ui-design.md",
+      "before": "6916f91992a2eb2e1d33af30c528033de0d8497991cd6e0dcb7d5899b6bdfa3a",
+      "after": "646488ba88a163fed9378605f41b3e96609ab135f6d434bca7887496998e6d80",
+      "owner": "immersive-ui",
+      "reason": "合入主仓播放条与队列产品设计，保留真实视图行为门的启动入口。",
+      "decision": "docs/development/immersive-ui-design.md#focus-and-playback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/css-animation-freeze-redesign.md",
+      "before": "5bbf0cd3c998c680452477614f8302310b4de6d6d681713b28520cddac9c9639",
+      "after": "ad132dfa20a71f246cf8d7eb403313c8db488beae0775cf608023bb2743bb82d",
+      "owner": "wallpaper-quality",
+      "reason": "记录暂停 Web 文档遍历与动态开放根的隔离筛查。",
+      "decision": "docs/web/css-animation-freeze-redesign.md#paused-shadow-discovery"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/current-state.md",
+      "before": "4a153bcaf6ed1f44e5415ee3f5aadabb36f8e67f1c16b7902452daeca0734209",
+      "after": "ea4a495f4fa4eb1986e014008bced8443d0da0cb3d18658dc307c64fcb961a03",
+      "owner": "wallpaper-quality",
+      "reason": "记录三部原作同窗口的回调先后与两部暂停及恢复画面。",
+      "decision": "docs/web/current-state.md#web-paused-display-fps-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/web/dedicated-host-process-design.md",
+      "before": "472b8dfe49bd2be3b22457a8c05fa4a161cd052a3d9511cd36840f8fa98d2b76",
+      "after": "68585c00f14599598d460e7a34a3655a26e572830408e485f888c02e6e4c5a7f",
+      "owner": "wallpaper-quality",
+      "reason": "登记暂停屏参数、Surface 值与属性包的唯一 owner。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-display-fps-paused"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/development/development-workflow.md",
+      "before": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
+      "after": "15f478a3a3501c5ef7f0935de9c96feb03d83c97ed28d43dd74d0c6cdfc31978",
+      "owner": "wallpaper-quality",
+      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/scene-resource-admission.md",
+      "before": "825c285b3175d1588c438e849255330128a337c784d8e282200e20ac9e8a6298",
+      "after": "f130f574181b8017ecade96fb7202b0c21e1b063ffef1d4c54f8802e04fb47d6",
+      "owner": "wallpaper-quality",
+      "reason": "登记复用已完成的包媒体文件与原 TEX 数据快照的资源边界。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/capabilities/material-video-assets.md",
+      "before": "a2965195198c733b642c32d7c5fd53580991f03542cf3e4cf910e466c98fef27",
+      "after": "b25dedb531908fe6655d7f4bebc8ca6ea36f6e31c4ecb3ea342150f051538f37",
+      "owner": "wallpaper-quality",
+      "reason": "定位普通、材质和动态作者视频的已完成文件入口。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-owned-file-overlap"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
+      "after": "1b061b9ca8986f21d120e80b8eb80f982b49c035085eb7d2ff586a628245d8a0",
+      "owner": "wallpaper-quality",
+      "reason": "同步准备与脚本帧的普通根图投影职责。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#scene-texture-quality-policy"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "c9ae3ec28c3bc765df640922ca1c81d0fb26c8552a112beb9323fb3edbea7695",
-      "after": "fe1ca769f482de4832763f140b2a1fc56bfe90acb09b1e33fc13b80c23150f50",
-      "owner": "Published Scene playback entry",
-      "reason": "标出工坊入库识别、播放分发与 Scene 来源租约的各自入口。",
-      "decision": "docs/architecture/repository-map.md"
+      "before": "51c547076ee63d73e1b5510d86815b1962a58c2ae0f714f6df13955df4153bc9",
+      "after": "5336be426b09b3d94eb908fa7142ac127bc74221f7537ace4cac6413afb81d47",
+      "owner": "wallpaper-quality",
+      "reason": "接到 Web 自定与 Video 构图／频谱的现役设置及消费入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "5248f3047a07042879ccba76bf67fa686048760ce6d261fe893660ceec71e831",
+      "after": "cbadc380ef89f2566e20fc7a6045c043e7c94f051eabfc8c1d382d11ba57c083",
+      "owner": "wallpaper-quality",
+      "reason": "同步 Web 自定 FPS、系统声音与 Video 构图／频谱的真实消费。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "c744619531e96afe80adcd9706fddd78dd74f65f4ab458a58fbb25f021c09bdd",
+      "after": "0bbbb0ab60d7be411abd76a2d3179f0a5935132a5e22ca94271a134c1468c7b7",
+      "owner": "wallpaper-quality",
+      "reason": "登记 Web 独立帧率和现有 Web／Video 可用控件的设计与验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/playback-lifecycle-transaction-design.md",
+      "before": "698d1c56c03f9d50057f84682ec576483c169eb423eeffc53fb9f1c9426b08e3",
+      "after": "9da137d0881171cbca3d4e5bcd8dcdb333bcead84b68fd24d27aedc941def5b0",
+      "owner": "wallpaper-quality",
+      "reason": "明确定义多屏设置在跨引擎接管或回滚时的恢复边界。",
+      "decision": "docs/architecture/playback-lifecycle-transaction-design.md#shared-display-scope-settlement"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/steam-workshop-acquisition-contract.md",
-      "before": "a4dfb7585323d32546e2c4c80c8266b28f0517c7703a43c82dc50f0ddad20aac",
-      "after": "372b034d2f7d8588e91123e20f9ecda506a6ab3fa4f1d236180fd4f9d6dc0425",
-      "owner": "Workshop direct playback entries",
-      "reason": "补齐由实际文件决定 Web、Video 入口和所租版本的边界及独立正反实机。",
+      "before": "9d5442baac1ca402b4c1cde847ab1847f93406c64bb93930ddd7975c3bb51968",
+      "after": "eafc1a7da7c985376c371968a3d8b6d98b32aeb073c684ea88b38794fbe4f497",
+      "owner": "wallpaper-quality",
+      "reason": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
       "decision": "docs/architecture/steam-workshop-acquisition-contract.md#storage-class-and-playback"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "5307a3da0b0021efa70f934276d62913e0a10f7d8d015ac8397c089db4ca6d53",
+      "after": "4fc3e48341ce937bf9c56acc67465db6bd05314ed61810edd8eb256df6298e6a",
+      "owner": "wallpaper-quality",
+      "reason": "明确 Scene 公共取景控件与主菜单语义的现役所有权。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#post-release-quality-audit"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "8d5b454365d07dec4993182f5e491336e3dc88477938cfcd972e6ccb72cc01ef",
+      "after": "63a2c552900366e5bcce3a2482c5fc73c42f9e3d278512612a348bce6d18c3e0",
+      "owner": "wallpaper-quality",
+      "reason": "记录 2.13.0 正式发布后的审查范围、实际修复及回归门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#post-release-quality-audit"
     }
   ]
 }

@@ -1,7 +1,55 @@
+import Metal
 import simd
 
 extension SceneMetalRenderer {
     typealias OrdinaryRasterProjection = (layerID: Int, model: simd_float4x4, mvp: simd_float4x4)
+    typealias BoundedColorSuffix = (region: MTLRegion, attachment: MTLSize,
+                                   projections: [Int: OrdinaryRasterProjection])
+
+    func boundedColorSuffix(
+        afterColorPlan: RootMultisamplePlan?, witness: OrdinaryRasterProjection?,
+        orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
+        imageTextures: SceneBaseImageTextureSnapshot, cameraFrame: SceneParticleCameraFrame,
+        didPrepareOutput: Set<Int>, utility: SceneUtilityLayerRuntimePlanner.Execution,
+        target: MTLTexture, hasSharedTerminalScratch: Bool,
+        project: (SceneRenderDescriptor.Layer) -> OrdinaryRasterProjection
+    ) -> BoundedColorSuffix? {
+        guard case let .afterColor(start, _) = afterColorPlan, let witness, witness.layerID == start,
+              target.usage.contains(.shaderRead),
+              let first = orderedLayers.firstIndex(where: { $0.id == start }) else { return nil }
+        var projections: [Int: OrdinaryRasterProjection] = [:]
+        var left = target.width, top = target.height, right = 0, bottom = 0
+        for layer in orderedLayers[first...] {
+            guard visible.contains(layer.id) else { continue }
+            switch layer.contentKind {
+            case "sound", "container", "pointLight", "directionalLight", "tubeLight": continue
+            case "image", "solid", "text": break
+            default: return nil
+            }
+            guard !cameraFrame.resolvesPerspective(for: layer),
+                  !didPrepareOutput.contains(layer.id), !hasWorldOrderDependency(layer.id, utility: utility),
+                  baseMaterialProviderBindings.baseMaterialBindings[layer.id] == nil else { return nil }
+            guard imageTextures[layer.id] != nil else { continue }
+            let projection = layer.id == start ? witness : project(layer)
+            guard let bounds = SceneLayerSourcePassthroughPlan.projectedRegion(
+                bounds: SIMD4(-0.5, -0.5, 0.5, 0.5), mvp: projection.mvp,
+                width: target.width, height: target.height) else { return nil }
+            projections[layer.id] = projection
+            left = min(left, bounds.origin.x)
+            top = min(top, bounds.origin.y)
+            right = max(right, bounds.origin.x + bounds.size.width)
+            bottom = max(bottom, bounds.origin.y + bounds.size.height)
+        }
+        guard projections[start] != nil else { return nil }
+        let region = MTLRegionMake2D(left, top, right - left, bottom - top)
+        let width = min(target.width, (region.size.width + 31) / 32 * 32)
+        let height = min(target.height, (region.size.height + 31) / 32 * 32)
+        // A texture-source terminal already needs full-sized scratch, so limit additional crop storage.
+        guard width < target.width || height < target.height,
+              !hasSharedTerminalScratch || width * height <= target.width * target.height / 4
+        else { return nil }
+        return (region, MTLSizeMake(width, height, 1), projections)
+    }
 
     func ordinaryImageModelMatrix(
         for layer: SceneRenderDescriptor.Layer, imageTextures: SceneBaseImageTextureSnapshot,

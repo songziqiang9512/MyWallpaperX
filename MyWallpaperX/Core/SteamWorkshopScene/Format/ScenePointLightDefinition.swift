@@ -23,8 +23,8 @@ struct ScenePointLightDefinition: Codable, Equatable {
 
     nonisolated var illuminatesStaticModels: Bool { kind != "point" }
 
-    nonisolated var unshadowedVolume: Volume? {
-        guard kind == "lpoint", castsVolumetrics == true, castsShadow != true,
+    nonisolated func volumeContribution(withoutOccluders: Bool = false) -> Volume? {
+        guard kind == "lpoint", castsVolumetrics == true, withoutOccluders || castsShadow != true,
               let volume, volume.density > 0 else { return nil }
         return volume
     }

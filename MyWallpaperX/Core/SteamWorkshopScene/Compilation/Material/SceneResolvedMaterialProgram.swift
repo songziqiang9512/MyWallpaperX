@@ -298,6 +298,11 @@ nonisolated struct SceneResolvedMaterialTemplate {
 
     /// Always eight entries; authored holes remain nil.
     let textureSlots: [TextureSlot?]
+    var hasAuthoredSceneEnvironmentCandidate: Bool {
+        textureSlots.contains { slot in
+            slot?.candidates.contains { $0.reference == .provider(.sceneEnvironment) } == true
+        }
+    }
     let combos: [Combo]
     let inheritedInactiveCombos: [String]
     let uniformDeclarations: [UniformDeclaration]
@@ -550,6 +555,7 @@ nonisolated struct SceneResolvedMaterialProgram {
     var preparedShader: SceneShaderPreparedProgram { preparedAssembly.preparedShader }
     let routeDecision: SceneGenericShaderRouteDecision?
     var frontendProgram: SceneAuthoredShaderProgram { preparedAssembly.frontendProgram }
+    let supportsLocalTerminalRaster: Bool
     let textureSlots: [TextureSlot?]
     let resolvedUniforms: [ResolvedUniform]
     let uniformBytes: Data
@@ -564,12 +570,14 @@ nonisolated struct SceneResolvedMaterialProgram {
     static func assemblePrepared(
         _ frame: FrameAssemblyInput,
         prepared: PreparedAssembly,
-        routeDecision: SceneGenericShaderRouteDecision
+        routeDecision: SceneGenericShaderRouteDecision,
+        supportsLocalTerminalRaster: Bool = false
     ) -> Self? {
         guard let derived = SceneResolvedMaterialProgramDerivation.derive(
             frame, prepared: prepared
         ) else { return nil }
-        return Self(frame: frame, derived: derived, routeDecision: routeDecision)
+        return Self(frame: frame, derived: derived, routeDecision: routeDecision,
+                    supportsLocalTerminalRaster: supportsLocalTerminalRaster)
     }
 
     /// Replays the same finalized values at terminal raster density. Logical
@@ -624,6 +632,7 @@ nonisolated struct SceneResolvedMaterialProgram {
     private init(replaying program: Self, uniforms: [ResolvedUniform], bytes: Data) {
         preparedAssembly = program.preparedAssembly
         routeDecision = program.routeDecision
+        supportsLocalTerminalRaster = program.supportsLocalTerminalRaster
         textureSlots = program.textureSlots
         resolvedUniforms = uniforms
         uniformBytes = bytes
@@ -640,10 +649,12 @@ nonisolated struct SceneResolvedMaterialProgram {
     private init(
         frame: FrameAssemblyInput,
         derived: Derived,
-        routeDecision: SceneGenericShaderRouteDecision? = nil
+        routeDecision: SceneGenericShaderRouteDecision? = nil,
+        supportsLocalTerminalRaster: Bool
     ) {
         preparedAssembly = derived.preparedAssembly
         self.routeDecision = routeDecision
+        self.supportsLocalTerminalRaster = supportsLocalTerminalRaster
         textureSlots = frame.textureSlots
         resolvedUniforms = frame.resolvedUniforms
         uniformBytes = derived.uniformBytes

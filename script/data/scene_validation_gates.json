@@ -994,6 +994,7 @@
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneBloomPostProcess.*",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneDisplayMappingPostProcess.*",
+        "script/tests/fixtures/SceneBloomPostProcessHarness.swift",
         "script/tests/scene/test_scene_bloom_post_process.py"
       ],
       "modules": [

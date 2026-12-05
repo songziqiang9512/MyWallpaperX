@@ -58,7 +58,7 @@ enum DebugWebPlaybackRunner {
         }
         guard Bundle.main.bundleIdentifier == bundleID,
               let token = value(after: "--mwx-debug-startup-defaults-token"), !token.isEmpty,
-              UserDefaults.standard.string(forKey: "MWXStartupDefaultsToken") == token,
+              UserDefaults.standard.persistentDomain(forName: bundleID)?["MWXStartupDefaultsToken"] as? String == token,
               let userHome = DebugSceneProductEntryPolicy.protectedUserHomeURL(),
               let workshopPath = value(after: "--mwx-debug-workshop-root"),
               let reportPath = value(after: reportFlag),
@@ -414,10 +414,11 @@ enum DebugWebPlaybackRunner {
             NSLog("MWX DEBUG PLAY: workshop item %@ precondition=not-launchable", itemID)
             return
         }
-        guard let playbackContext = await service.resolvedWebPlaybackContext(for: record) else {
+        guard let preparation = await service.prepareWebPlaybackContext(for: record) else {
             NSLog("MWX DEBUG PLAY: workshop item %@ precondition=missing-playback-context", itemID)
             return
         }
+        let playbackContext = preparation.context
         NSLog(
             "MWX DEBUG PLAY: launching workshop item %@ type=%@ isolatedRoot=%@",
             itemID,
@@ -434,8 +435,9 @@ enum DebugWebPlaybackRunner {
             propertiesJSON: debugWebPropertiesJSON(overriding: playbackContext.propertyPayloadJSON),
             recordID: record.id,
             language: playbackContext.language,
-            runtimeProfile: service.recommendedWebRuntimeProfile(for: record),
+            runtimeProfile: service.recommendedWebRuntimeProfile(for: preparation.descriptor),
             multiDisplayEnabled: true,
+            resourceLifetime: preparation.resourceLifetime,
             resourceGrants: playbackContext.resourceGrants,
             allowedNetworkHosts: playbackContext.allowedNetworkHosts
         )

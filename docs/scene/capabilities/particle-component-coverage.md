@@ -24,7 +24,7 @@ LayerImage 继续使用原 compiler：原 base-image owner 将 provider 缺 outc
 
 预热沿原固定步进、RNG、出生/死亡和 SnapshotRecorder，预热期不再记录 birth/death 事件（原每步排空成空操作；显式发射候选预算按实际 capacity 起算），保部分末步和后续 live 随机序列；作者 starttime 以模拟秒推进；实时入口只把固定墙钟步长乘一次实例 rate，预热直接提交原模拟 slice。同一 step 消费已投影的时间，保粒龄、出生、积分和历史同域，不暂换实例字段或另建时钟。所有 root 沿 worker 完整准备，退役3,600步、四百万加权关卡及专属工作计数；static/frame-created child 仍保240步及截断诊断。入口无效时长、容量与资源边界不变。
 
-初始 root 预热的并行边界限定在彼此独占的 CPU Simulator。Runtime 保原序解析世界矩阵、纹理、renderer 和 child；构造完成后，多个有正 starttime 的 root 只在冷准备内使用最多两个工作单元，各消费已冻结的时钟和碰撞帧。零项直接通过，单项留原 worker。每个 root 仍沿同一预热实现检查取消并保持自身顺序，所有工作汇合后才提交诊断和零步首帧。外层取消沿原队列撤销整份 Surface。该方案无需跨根合并状态、删减预热步骤或共享资源；对照须核多根首屏与完整状态、单根反例、旧场景呈现、取消排空及峰值内存。
+初始 root 预热的并行边界限定在彼此独占的 CPU Simulator。Runtime 保原序解析世界矩阵、纹理、renderer 和 child；构造完成后，多个有正 starttime 的 root 只在冷准备内使用最多两个工作单元，各消费已冻结的时钟和碰撞帧。零项直接通过，单项留原 worker。每个 root 仍沿同一预热实现检查取消并保持自身顺序，所有工作汇合后才提交诊断和零步首帧。初始多 Surface 冷准备在同一批内保留完成的根模拟值。实际轨迹快照策略一致的同层新模拟器恢复整个值，缺失或策略变化仍按原并行路径预热。批次随准备结束或取消释放，子模拟器、轨迹输出及后续推进归各屏。首个实写可发生一次写时复制。外层取消沿原队列撤销整份 Surface。该方案无需跨根合并状态、删减预热步骤或共享资源；对照须核多根首屏与完整状态、单根反例、旧场景呈现、取消排空及峰值内存。
 
 存量基线、Movement、AlphaFade 和 Turbulence 各一次同步借用原粒子数组，保算子及逐粒顺序、半衰积分、Vortex 半径和局部失败。AlphaFade 复用当步归一寿命，保淡入后淡出两次乘法的原次序及边界。Turbulence 的空间场、时钟及随机采样见[持续力合同](#continuous-turbulence)。指针不逃逸。见[基线](runtime-evidence-current.md#particle-baseline-borrow)与[Movement](runtime-evidence-current.md#particle-movement-borrow)。同一 Simulator 按原序收集死亡事件并清振荡缓存。粒子存储的连续 live 区间是死亡前缀之后的后缀：队首死亡只前移区间起点（O(1)），累计前缀达到 64 时做一次摊销压缩；遇到首个非队首死亡仍按原 read/write 压紧已读存活段。reset、operator、事件与快照只观察连续 live 区间；renderer 和 child 的 live-range 交接直接共享 ArraySlice，保留视图时由原 Array COW 隔离后续写入；Sprite 当前回调仅在合并 transient births 时物化并排序样本。Rope/RopeTrail 的既有几何准备保持，顺序、payload 与 rollback 不变。死亡扫描仅为 live 事件或振荡缓存复制死亡 payload；预热不生成事件，见[死亡移除证据](runtime-evidence-current.md#particle-death-compaction)、[前缀存储证据](runtime-evidence-current.md#particle-lead-death-buffer)与[预热证据](runtime-evidence-current.md#particle-prewarm-hotpath)。reset 仅写实际算子改变的 alpha/size/color，其余属性自出生保持初值。步进内 GPU 有限性接受与拒绝边界不变，仅把逐 lane 转换合为一次 `SIMD3<Float>` 转换。两者都不改算子次序、固定步进、RNG、出生/死亡、快照与 live handoff；实测与限制见[预热热路径](runtime-evidence-current.md#particle-prewarm-hotpath)。
 
@@ -125,7 +125,7 @@ Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插
 
 出生将有效 `instanceoverride.size` 纳入尺寸基值。模拟步从该基值重置，再按作者顺序执行各尺寸算子。每条 `sizechange` 将按寿命进度插值的原曲线值与当前有效尺寸倍率相乘，再乘入粒子尺寸。缺省倍率及禁用位128为1。单条和多条沿同一规则。热倍率随原 typed 输入进入模拟步，存量曲线读取当前值，出生基值继续保留；新生同时取得当时的出生倍率。无 SizeChange 的普通卡和其它尺寸算子沿各自既有规则。
 
-原模拟器统一取得有效倍率，每条 SizeChange 在粒子循环外取值一次。现有曲线、预热、实例载体、GPU 几何和混合路径继续使用。验收覆盖单位值、放大和缩小、禁用位、等价端点、多条顺序、其它 writer、重复步、热重绑，以及原包与独立作者的实际 GPU 帧。脚本 `instance.size` 沿[原句柄事务](scenescript-api-coverage.md#particle-instance-scalars)供同一倍率，显式出生使用已发布快照。
+原模拟器统一取得有效倍率，每条 SizeChange 在粒子循环外取值一次。现有曲线、预热、实例载体、GPU 几何和混合路径继续使用。验收覆盖单位值、放大和缩小、禁用位、等价端点、多条顺序、其它 writer、重复步、热重绑，以及原包与独立作者的实际 GPU 帧。脚本 `instance.size` 沿[原句柄事务](scenescript-api-coverage.md#particle-instance-scalars)供同一倍率，显式出生使用已发布快照。普通 Sprite 的[纹理选级](../../architecture/wallpaper-quality-execution-contract.md#quality-textures)同样使用该算子计划和出生倍率，合格静态父链按粒子的局部／世界尺寸语义准备。
 
 <a id="control-point-position"></a>
 ### 控制点位置的取值职责
@@ -396,7 +396,7 @@ RopeTrail复用[公共renderer Worldspace选项](https://docs.wallpaperengine.io
 <a id="static-sprite-physical-extent"></a>
 ### 静态 Sprite 的物理贴图尺寸
 
-普通静态 Sprite 读取已上传的整张物理贴图，宽高比来自该贴图，UV 覆盖整张图。TEX 声明的有效尺寸不能把实际透明补边从 Sprite 的采样与几何中移除。冷准备复用同一纹理，在现有 Renderer 选择处替换 UV 和比例。已只有有效像素的上传、SpriteFrame、折射、Trail 与 Rope 继续消费各自的准备结果。无新纹理、帧计算或资源缓存。
+普通静态 Sprite 读取已上传的整张物理贴图，宽高比来自该贴图，UV 覆盖整张图。TEX 声明的有效尺寸不能把实际透明补边从 Sprite 的采样与几何中移除。冷准备复用同一纹理，在现有 Renderer 选择处替换 UV 和比例。已只有有效像素的上传、SpriteFrame、折射、Trail 与 Rope 继续消费各自的准备结果。无新纹理、帧计算或资源缓存。 自动缩级及升档传递同一全物理 UV；无补边的选级沿原作者宽高比。
 
 [尾焰运行证据](runtime-evidence-current.md#static-sprite-physical-extent)覆盖只修改有效宽度的 TEX、作者的非均匀缩放和独立原包。验收复用真实根／子 Sprite 的 GPU 轮廓，核改名、有效尺寸等于物理尺寸、单帧图集与相邻 Renderer。
 

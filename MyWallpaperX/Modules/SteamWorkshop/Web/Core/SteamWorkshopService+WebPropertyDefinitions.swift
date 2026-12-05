@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 extension SteamWorkshopService {
@@ -48,6 +49,7 @@ extension SteamWorkshopService {
 
             let value = Self.webPropertyValue(from: propertyObject["value"]) ?? .string("")
             let rawTitle = Self.trimmedNonEmptyString(propertyObject["text"] as? String)
+            let allowsFractional = Self.webPropertyBool(from: propertyObject["fraction"]) ?? true
 
             var definition = SteamWorkshopWebPropertyDefinition(
                     key: key,
@@ -60,7 +62,7 @@ extension SteamWorkshopService {
                     order: propertyObject["order"] as? Int ?? propertyObject["index"] as? Int ?? 0,
                     minimumValue: Self.webPropertyNumber(from: propertyObject["min"]),
                     maximumValue: Self.webPropertyNumber(from: propertyObject["max"]),
-                    allowsFractionalValues: Self.webPropertyBool(from: propertyObject["fraction"]) ?? true,
+                    allowsFractionalValues: allowsFractional,
                     fractionalPrecision: Self.webPropertyPrecision(from: propertyObject["precision"]),
                     displayCondition: Self.trimmedNonEmptyString(propertyObject["condition"] as? String),
                     directoryMode: Self.normalizedWebDirectoryMode(from: propertyObject),
@@ -75,7 +77,9 @@ extension SteamWorkshopService {
                     options: Self.webPropertyOptions(
                         from: propertyObject["options"] ?? propertyObject["values"],
                         localization: localization, displayResolver: displayResolver
-                    )
+                    ),
+                    stepValue: rawType == "slider"
+                        ? Self.authoredWebSliderStep(propertyObject["step"], allowsFractional: allowsFractional) : nil
             )
             let displayTitle = propertyObject["text"] as? String
                 ?? ((kind == .label || kind == .group) ? "" : definition.title)
@@ -90,6 +94,13 @@ extension SteamWorkshopService {
             }
             return $0.order < $1.order
         }
+    }
+
+    private nonisolated static func authoredWebSliderStep(_ raw: Any?, allowsFractional: Bool) -> Double? {
+        if let number = raw as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() { return nil }
+        guard let step = webPropertyNumber(from: raw), step.isFinite, step > 0,
+              allowsFractional || step.rounded() == step else { return nil }
+        return step
     }
 
     nonisolated func webShellResourcePathLikePresetValues(for record: SteamWorkshopDownloadRecord) -> [String: SteamWorkshopWebPropertyValue] {

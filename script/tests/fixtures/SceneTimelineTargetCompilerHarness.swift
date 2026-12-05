@@ -193,8 +193,28 @@ enum Harness {
             "secondGeneration": second.snapshot.generation,
             "secondDiagnostics": secondDiagnostics,
         ]
+        let lightTargets = program.bindings.filter { binding in
+            if case .layer(_, .intensity) = binding.target { return true }
+            return false
+        }
+        let script = transaction.evaluate(frameIndex: 3, definitions: definitions,
+            timelineValues: SceneTimelineRuntime.values(program: program, sceneTime: 1),
+            sceneScriptValues: Dictionary(uniqueKeysWithValues: lightTargets.map { ($0.target, .scalar(11)) }))
+        let unrepresentable = transaction.evaluate(frameIndex: 4, definitions: definitions,
+            userValues: Dictionary(uniqueKeysWithValues: lightTargets.map { ($0.target, .scalar(7)) }),
+            timelineValues: Dictionary(uniqueKeysWithValues: lightTargets.map { ($0.target, .scalar(1e40)) }))
+        let lightRuntime = Dictionary(uniqueKeysWithValues: lightTargets.compactMap { binding -> (String, [Float])? in
+            guard case let .layer(layerID, _) = binding.target,
+                  let layer = descriptor.layers.first(where: { $0.id == layerID }) else { return nil }
+            let samples = [first.snapshot, second.snapshot, script.snapshot, unrepresentable.snapshot].compactMap {
+                SceneDynamicLayerValues.lightIntensity(
+                    layerID: layerID, authoredValue: layer.authoredLightIntensity, snapshot: $0)
+            }
+            return (describe(binding.target), samples)
+        })
         let payload: [String: Any] = [
             "diagnostics": program.diagnostics,
+            "lightRuntime": lightRuntime,
             "cameraPathFOV": cameraPathFOV,
             "cameraMipZoom": Double(program.automaticMipZoomUpperBound(
                 path: 1, general: descriptor.camera.generalZoom ?? 1)),

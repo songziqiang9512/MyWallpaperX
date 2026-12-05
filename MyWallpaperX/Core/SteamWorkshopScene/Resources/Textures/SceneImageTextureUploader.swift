@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -230,10 +231,13 @@ nonisolated final class SceneTextureUploadCommandQueue: @unchecked Sendable {
 }
 
 nonisolated enum SceneImageTextureUploader {
+    static let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
+
     private struct SourceImageLayout {
         let width: Int
         let height: Int
         let orientation: Int
+        let isRGB: Bool
 
         var displaySize: CGSize {
             let swapsAxes = orientation >= 5
@@ -256,7 +260,8 @@ nonisolated enum SceneImageTextureUploader {
         } else {
             orientation = 1
         }
-        return SourceImageLayout(width: width, height: height, orientation: orientation)
+        return SourceImageLayout(width: width, height: height, orientation: orientation,
+            isRGB: (properties[kCGImagePropertyColorModel] as? String) == (kCGImagePropertyColorModelRGB as String))
     }
 
     /// Read the source pixel extent without creating a decoded image or GPU resource.
@@ -272,12 +277,54 @@ nonisolated enum SceneImageTextureUploader {
         return sourceImageLayout(source, requiringSupported2DExtent: requiringSupported2DExtent)?.displaySize
     }
 
+    /// Create the smaller opaque base directly from the encoded snapshot.
+    static func decodeBoundedOpaqueColor(
+        _ data: Data, maxDimension: Int? = nil, minimumExtent: SIMD2<Int>? = nil,
+        maximumUploadDimension: Int
+    ) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData,
+                [kCGImageSourceShouldCache: false] as CFDictionary),
+              (CGImageSourceGetType(source) as String?) == "public.jpeg",
+              CGImageSourceGetCount(source) == 1,
+              let layout = sourceImageLayout(source), layout.isRGB else { return nil }
+        guard let dimension = boundedColorLongEdge(layout.displaySize, maxDimension: maxDimension,
+            minimumExtent: minimumExtent, maximumUploadDimension: maximumUploadDimension) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: dimension,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              imageHasNoAlpha(image), let space = image.colorSpace,
+              space.model == .rgb, !space.isWideGamutRGB,
+              max(image.width, image.height) <= dimension else { return nil }
+        if let extent = minimumExtent,
+           image.width < extent.x || image.height < extent.y { return nil }
+        return image
+    }
+
+    static func boundedColorLongEdge(
+        _ size: CGSize, maxDimension: Int?, minimumExtent: SIMD2<Int>?, maximumUploadDimension: Int
+    ) -> Int? {
+        let longEdge = max(size.width, size.height)
+        let dimension: Int
+        if let extent = minimumExtent {
+            let scale = max(CGFloat(extent.x) / size.width, CGFloat(extent.y) / size.height)
+            guard scale < 1, let limit = Int(exactly: (scale * longEdge).rounded(.up)) else { return nil }
+            dimension = limit
+        } else if let maxDimension {
+            dimension = maxDimension
+        } else {
+            return nil
+        }
+        return CGFloat(dimension) < longEdge && dimension < maximumUploadDimension ? dimension : nil
+    }
+
     /// ImageIO may erase RGB at zero alpha even when it reports straight RGBA.
     /// Keep the PNG source bytes for data consumers and the original color space
     /// for color consumers; both continue through the existing uploader/cache.
     static func decodeSourceImage(_ data: Data, requiringSupported2DExtent: Bool = false) -> CGImage? {
-        let signature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
-        let rgbaPNG = data.starts(with: signature) && data.count >= 33
+        let rgbaPNG = data.starts(with: pngSignature) && data.count >= 33
             && data[data.startIndex + 24] == 8 && data[data.startIndex + 25] == 6
         let rgba: Data?
         if rgbaPNG {
@@ -638,12 +685,8 @@ nonisolated enum SceneImageTextureUploader {
             return .decodeFailed("zero-sized image")
         }
 
-        let scale = min(
-            1,
-            Double(maxDimension) / Double(max(image.width, image.height))
-        )
-        let width = max(1, Int(Double(image.width) * scale))
-        let height = max(1, Int(Double(image.height) * scale))
+        let extent = uploadExtent(image, maxDimension: maxDimension)
+        let width = extent.x, height = extent.y
         guard let rgba = rgbaData(
             image: image,
             width: width,
@@ -668,6 +711,11 @@ nonisolated enum SceneImageTextureUploader {
         case let .failure(.mipmapGeneration(reason)):
             return .decodeFailed("GPU mipmap generation failed: \(reason)")
         }
+    }
+
+    static func uploadExtent(_ image: CGImage, maxDimension: Int) -> SIMD2<Int> {
+        let scale = min(1, Double(maxDimension) / Double(max(image.width, image.height)))
+        return SIMD2(max(1, Int(Double(image.width) * scale)), max(1, Int(Double(image.height) * scale)))
     }
 
     private static func exactPositiveInteger(_ value: Any?) -> Int? {
@@ -840,12 +888,24 @@ nonisolated enum SceneImageTextureUploader {
               CFDataGetLength(provider) >= sourceBytes.partialValue,
               let bytes = CFDataGetBytePtr(provider) else { return nil }
         let data = withExtendedLifetime(provider) {
-            // Canonical, tightly packed straight RGBA at the requested extent
-            // already is the output. Preserve its bytes without identity filtering.
-            if rgb, bits == 8, alpha == .last, !little,
-               outputWidth == image.width, outputHeight == image.height,
-               image.bytesPerRow == rowBytes.partialValue {
-                return Data(bytes: bytes, count: sourceBytes.partialValue)
+            if rgb, bits == 8, !little, outputWidth == image.width, outputHeight == image.height {
+                if alpha == .last, image.bytesPerRow == rowBytes.partialValue {
+                    return Data(bytes: bytes, count: sourceBytes.partialValue)
+                }
+                if alpha == .noneSkipLast {
+                    var rgba = Data(count: outputPixels.partialValue * 4)
+                    let status = rgba.withUnsafeMutableBytes { output in
+                        let height = vImagePixelCount(outputHeight), width = vImagePixelCount(outputWidth)
+                        var source = vImage_Buffer(data: UnsafeMutableRawPointer(mutating: bytes),
+                            height: height, width: width, rowBytes: image.bytesPerRow)
+                        var target = vImage_Buffer(data: output.baseAddress,
+                            height: height, width: width, rowBytes: outputWidth * 4)
+                        // RGBX uses the physical last byte for opaque alpha.
+                        return vImageOverwriteChannelsWithScalar_ARGB8888(
+                            255, &source, &target, 0x1, vImage_Flags(kvImageDoNotTile))
+                    }
+                    if status == kvImageNoError { return rgba }
+                }
             }
             return premultipliedBoxResampledRGBA(
                 sourceWidth: image.width, sourceHeight: image.height,

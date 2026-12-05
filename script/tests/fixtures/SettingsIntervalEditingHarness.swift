@@ -47,7 +47,11 @@ extension Notification.Name {
     static let shared = SceneDaemonClient()
     var configuredAnimationCadenceLimit: Double = 60
     var activeAnimationCadence: ActiveAnimationCadence?
-    var activePreparedRenderQuality: SceneRenderQuality?
+    var activeRenderPreparation: SceneRenderPreparation?
+    var activePreparedRenderQuality: SceneRenderQuality? {
+        get { activeRenderPreparation?.quality }
+        set { activeRenderPreparation = newValue.map { .init(quality: $0, inPlaceReflectionSupport: .none) } }
+    }
     var activeRasterDisplayStatuses: [SceneRasterDisplayStatus] = []
     var multiDisplayEnabled = true
     // ACTUAL_CONFIGURED_WALLPAPER_SCREENS
@@ -72,6 +76,10 @@ extension Notification.Name {
         return form
     }()
     let sceneReflectionsSwitch = NSSwitch(), webFrameRatePopup = NSPopUpButton()
+    let webFPSControl = AnimationFrameRateSlider()
+    let webFPSField = NSTextField(string: "")
+    let webAudioListeningSwitch = SettingsToggle()
+    var webFPSRow: NSView?
     let reapplySceneQualityButton = NSButton(title: "Reapply Current Scene", target: nil, action: nil)
     let qualitySection = SettingsFormView()
     var reapplySceneQualityRow: NSView?
@@ -81,7 +89,7 @@ extension Notification.Name {
     let sceneFPSField = NSTextField(frame: .init(x: 198, y: 70, width: 40, height: 28))
     let sceneFPSStepper = NSStepper()
     let sceneFPSEffectiveLabel = NSTextField(labelWithString: "")
-    let sceneFPSControl = SceneFrameRateSlider(value: 60, minValue: 10, maxValue: 120, target: nil, action: nil)
+    let sceneFPSControl = AnimationFrameRateSlider()
     let timeUnitPopup = NSPopUpButton()
     let volumeSlider = NSSlider(), volumeValueLabel = NSTextField(), muteSwitch = NSSwitch()
     let playbackRateSlider = NSSlider(value: 1, minValue: 0.25, maxValue: 2, target: nil, action: nil)
@@ -124,7 +132,7 @@ extension Notification.Name {
             sceneVolumeLightingPopup.addItem(withTitle: tier.rawValue)
             sceneVolumeLightingPopup.lastItem?.representedObject = tier.rawValue
         }
-        webFrameRatePopup.addItems(withTitles: ["Display", "Follow"])
+        setupWebQualitySection(qualitySection)
         sceneQualityPresetPopup.autoenablesItems = false
         sceneQualityPresetPopup.addItem(withTitle: "Custom")
         sceneQualityPresetPopup.lastItem?.isEnabled = false
@@ -136,8 +144,9 @@ extension Notification.Name {
             sceneShadowsPopup.addItem(withTitle: shadow.rawValue)
             sceneShadowsPopup.lastItem?.representedObject = shadow.rawValue
         }
-        for control in [sceneQualityPresetPopup, sceneAntiAliasingPopup, sceneTextureQualityPopup,
-                        sceneVolumeLightingPopup, scenePostProcessingPopup, sceneShadowsPopup] {
+        let qualityControls: [NSControl] = [sceneQualityPresetPopup, sceneAntiAliasingPopup, sceneTextureQualityPopup,
+            sceneVolumeLightingPopup, scenePostProcessingPopup, sceneShadowsPopup, sceneReflectionsSwitch]
+        for control in qualityControls {
             control.target = self
             control.action = #selector(handleQualityChange(_:))
         }
@@ -179,6 +188,12 @@ extension Notification.Name {
     // ACTUAL_FRAME_RATE_READOUT
     // ACTUAL_FRAME_RATE_COMMIT
     // ACTUAL_FRAME_RATE_ACTION
+    // ACTUAL_WEB_QUALITY_SECTION
+    // ACTUAL_FRAME_RATE_INPUT
+    // ACTUAL_WEB_FPS_REFRESH
+    // ACTUAL_WEB_MODE_CHANGE
+    // ACTUAL_WEB_FPS_ACTION
+    // ACTUAL_WEB_FPS_COMMIT
     // ACTUAL_INTERVAL_COMMIT
     // ACTUAL_TIME_UNIT_SELECTION
     // ACTUAL_PLAYBACK_RATE_ACTION
@@ -418,6 +433,33 @@ extension Notification.Name {
             PlaybackQualityPreference.current == .defaults && post.indexOfSelectedItem == ordinaryUltraIndex
             && hdrItem.isHidden && !hdrItem.isEnabled && requests.requests.count == 12
 
+        let webMode = view.webFrameRatePopup
+        checks["web-default-hides-fixed-input"] = webMode.indexOfSelectedItem == 0 && view.webFPSRow?.isHidden == true
+        let originalScene = PlaybackQualityPreference.current.scene
+        webMode.selectItem(at: 2)
+        _ = webMode.sendAction(webMode.action, to: view)
+        checks["web-custom-reveals-real-input-without-changing-scene"] = view.webFPSRow?.isHidden == false
+            && view.webFPSField.stringValue == "60" && PlaybackQualityPreference.current.scene == originalScene
+        view.webFPSField.stringValue = "17"
+        view.controlTextDidEndEditing(.init(name: NSControl.textDidEndEditingNotification, object: view.webFPSField))
+        view.webFPSField.stringValue = "121"
+        view.controlTextDidEndEditing(.init(name: NSControl.textDidEndEditingNotification, object: view.webFPSField))
+        checks["web-valid-entry-is-saved-and-out-of-range-entry-restores-the-live-value"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 17 && view.webFPSField.stringValue == "17"
+        view.webFPSControl.integerValue = 120
+        _ = view.webFPSControl.sendAction(view.webFPSControl.action, to: view)
+        view.commitSceneFrameRate(AnimationFrameRate(rawValue: 25))
+        checks["web-slider-and-scene-changes-have-independent-values"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 120 && view.webFPSField.stringValue == "120"
+            && view.sceneFPSField.stringValue == "25"
+        webMode.selectItem(at: 1)
+        _ = webMode.sendAction(webMode.action, to: view)
+        checks["web-follow-uses-scene-rate-and-hides-fixed-input"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 25 && view.webFPSRow?.isHidden == true
+        _ = NSApp.sendAction(NSSelectorFromString("restoreDefaultQuality"), to: view, from: nil)
+        checks["web-restore-uses-display-and-hides-fixed-input"] = PlaybackQualityPreference.current == .defaults
+            && webMode.indexOfSelectedItem == 0 && view.webFPSRow?.isHidden == true
+
         let button = view.reapplySceneQualityButton
         let standardTitle = button.title
         let daemon = SceneDaemonClient.shared
@@ -495,6 +537,21 @@ extension Notification.Name {
         NotificationCenter.default.post(name: .sceneDaemonRasterSamplesDidChange, object: daemon)
         pump()
         checks["native-raster-readout-clears-on-empty-active-state"] = view.sceneRasterSamplesLabel.isHidden
+        var asksNoMSAA = previous
+        asksNoMSAA.antiAliasing = .none
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 1, fallback: .compatiblePathUnavailable, requestedSamples: 4),
+            .init(displayID: testDisplays[1], samples: 1, requestedSamples: 1),
+            .init(displayID: testDisplays[2], samples: nil),
+        ]
+        view.refreshSceneRenderReadouts(asksNoMSAA)
+        let warmMixed = view.sceneRasterSamplesLabel.toolTip ?? ""
+        checks["native-raster-completion-distinguishes-previous-fallback-from-current-single-sample"] =
+            warmMixed.contains("Display \(testDisplays[0].formatted()): Previous setting in use: 1× – Single-sample render path")
+            && warmMixed.contains("Display \(testDisplays[1].formatted()): 1×")
+            && warmMixed.contains("Display \(testDisplays[2].formatted()): Awaiting render result")
+            && !view.sceneRasterSamplesLabel.stringValue.contains("Fallback")
+
 
         shadows.selectItem(at: shadows.indexOfItem(withRepresentedObject: SceneShadowQuality.adaptive.rawValue))
         _ = shadows.sendAction(shadows.action, to: view)
@@ -635,14 +692,37 @@ extension Notification.Name {
         ]
         for (use, title) in volumes {
             daemon.activeRasterDisplayStatuses = [.init(displayID: testDisplays[0], samples: 4, volume: use)]
-            view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+            let tier: SceneVolumeLightingQuality = use == .disabled ? .disabled : .ultra
+            daemon.activePreparedRenderQuality = .init(volumeLighting: tier)
+            view.refreshSceneRenderReadouts(.init(volumeLighting: tier))
             checks["native-rendered-volume-\(title)"] = volumeLabel.stringValue == title && !volumeLabel.isHidden
+            if use == .disabled {
+                view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+                checks["native-ultra-keeps-previous-disabled-volume"] =
+                    volumeLabel.stringValue == "Previous setting in use: Disabled"
+            }
         }
         volumePopup.selectItem(at: volumePopup.indexOfItem(withRepresentedObject: SceneVolumeLightingQuality.disabled.rawValue))
         _ = volumePopup.sendAction(volumePopup.action, to: view)
         checks["native-volume-pending-keeps-the-actual-previous-result"] =
             PlaybackQualityPreference.current.scene.volumeLighting == .disabled
             && volumeLabel.stringValue == "Previous setting in use: Point volume unavailable / Spotlight cone"
+        daemon.activeRenderPreparation = .init(quality: .init(volumeLighting: .ultra),
+            inPlaceVolumeSupport: .pointBothOrders)
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 4, volume: .rendered(.init(point: .sixPoint)))
+        ]
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .enabled))
+        checks["native-warm-high-marks-old-six-point-as-previous"] =
+            volumeLabel.stringValue == "Previous setting in use: Six-point volume"
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 4, volume: .rendered(.init(point: .fourPoint)))
+        ]
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .enabled))
+        checks["native-warm-high-reports-own-four-point"] = volumeLabel.stringValue == "Four-point volume"
+        view.refreshSceneRenderReadouts(.init(volumeLighting: .ultra))
+        checks["native-warm-ultra-marks-old-four-point-as-previous"] =
+            volumeLabel.stringValue == "Previous setting in use: Four-point volume"
         daemon.activePreparedRenderQuality = nil
         daemon.activeRasterDisplayStatuses = []
         view.refreshSceneRenderReadouts()
@@ -674,6 +754,62 @@ extension Notification.Name {
         checks["native-reflection-per-display"] = reflectionLabel.stringValue == "Varies by display"
             && reflectionLabel.toolTip?.contains("cleared environment") == true
             && reflectionLabel.toolTip?.contains("Disabled") == true
+        let preparedReflection = PlaybackQualityPreference.current.scene
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
+        let reflections = view.sceneReflectionsSwitch
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .live),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .waitingForHistory),
+        ]
+        reflections.state = .off
+        _ = reflections.sendAction(reflections.action, to: view)
+        checks["native-hot-reflection-change-keeps-previous-results-until-new-frames"] =
+            PlaybackQualityPreference.current.scene.reflections == .disabled
+            && button.title == standardTitle && button.isHiddenOrHasHiddenAncestor
+            && reflectionLabel.stringValue == "Previous setting in use: Varies by display"
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .cleared),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .live),
+            .init(displayID: testDisplays[2], samples: 2),
+        ]
+        NotificationCenter.default.post(name: .sceneDaemonRasterSamplesDidChange, object: daemon)
+        pump()
+        let mixedReflectionDetails = reflectionLabel.toolTip ?? ""
+        checks["native-hot-reflection-only-marks-stale-displays"] =
+            reflectionLabel.stringValue == "Varies by display"
+            && mixedReflectionDetails.contains("Display \(testDisplays[0].formatted()): Reflection disabled · cleared environment")
+            && mixedReflectionDetails.contains("Display \(testDisplays[1].formatted()): Previous setting in use: Live scene reflection")
+            && mixedReflectionDetails.contains("Display \(testDisplays[2].formatted()): Awaiting render result")
+        daemon.activePreparedRenderQuality = preparedReflection
+        view.refreshSceneQualityReapplyTitle(PlaybackQualityPreference.current.scene)
+        checks["native-legacy-reflection-change-is-pending-cold"] =
+            button.title != standardTitle && !button.isHiddenOrHasHiddenAncestor
+        daemon.activeRenderPreparation = .init(quality: preparedReflection, inPlaceReflectionSupport: .prepared)
+        reflections.state = .on
+        _ = reflections.sendAction(reflections.action, to: view)
+        checks["native-hot-reflection-reenable-marks-the-old-disabled-display"] =
+            button.title == standardTitle && button.isHiddenOrHasHiddenAncestor
+            && reflectionLabel.toolTip?.contains("Display \(testDisplays[0].formatted()): Previous setting in use:") == true
+            && reflectionLabel.toolTip?.contains("Display \(testDisplays[1].formatted()): Live scene reflection") == true
+        daemon.activeRasterDisplayStatuses = [
+            .init(displayID: testDisplays[0], samples: 2, reflection: .waitingForHistory),
+            .init(displayID: testDisplays[1], samples: 2, reflection: .live),
+        ]
+        view.refreshSceneRenderReadouts()
+        checks["native-hot-reflection-reenable-shows-new-results-with-the-same-preparation"] =
+            reflectionLabel.toolTip?.contains("Previous setting in use:") == false
+            && reflectionLabel.toolTip?.contains("Waiting for reflection history") == true
+            && daemon.activeRenderPreparation?.quality == preparedReflection.preparationQuality
+        daemon.activeRenderPreparation = .init(quality: .init(reflections: .disabled),
+            inPlaceReflectionSupport: .noReceiver)
+        daemon.activeRasterDisplayStatuses = [.init(displayID: testDisplays[0], samples: 2, reflection: .disabled)]
+        let absentReflectionModes: [(SceneReflectionQuality, String)] =
+            [(.enabled, "No scene reflection sampled"), (.disabled, "Disabled")]
+        for (requested, title) in absentReflectionModes {
+            view.refreshSceneRenderReadouts(.init(reflections: requested))
+            checks["native-absent-reflection-\(requested.rawValue)-keeps-frame"] =
+                reflectionLabel.stringValue == title && daemon.activeRasterDisplayStatuses.first?.reflection == .disabled
+        }
         daemon.activePreparedRenderQuality = nil
         daemon.activeRasterDisplayStatuses = []
         view.refreshSceneRenderReadouts()

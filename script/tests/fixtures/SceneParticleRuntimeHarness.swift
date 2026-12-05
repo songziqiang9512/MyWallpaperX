@@ -47,7 +47,14 @@ struct SceneRenderDescriptor: Codable {
         var timelineDiagnostics: [String] = []
         var parallaxDepthXY: [Float]? = nil
         var disablesParallaxPropagation = false
-        var utilityLayer: Bool? = nil
+        var utilityLayer: SceneUtilityLayer? = nil
+        var effects: [String] { [] }
+        var effectFiles: [String] { [] }
+        var dependencyLayerIDs: [Int] { [] }
+        var authoredDependencies: [Int] { [] }
+        struct ParticleTimeline { enum Field { case size }; let field: Field }
+        var particleTimelines: [ParticleTimeline] { [] }
+        var particleTimelineDiagnostics: [String] { [] }
         var hasPerspectiveGeometryConsumer: Bool { false }
         var hasFramebufferMaterialSource: Bool { false }
         var cameraPath: CameraPath? = nil
@@ -264,6 +271,8 @@ enum Harness {
             try printJSON(playbackControl())
         case "prepared-surface-handoff":
             try printJSON(preparedSurfaceHandoff())
+        case "shared-root-prewarm":
+            try printJSON(sharedRootPrewarm())
         case "authored-retirement":
             try printJSON(authoredRetirement())
         case "delayed-children":

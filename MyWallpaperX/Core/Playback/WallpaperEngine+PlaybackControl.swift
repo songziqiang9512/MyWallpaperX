@@ -30,6 +30,12 @@ extension WallpaperEngine {
         let previousIDs = displayIDs
         let previousFrames = displayFrames
         guard scanDisplays() else { return }
+        if let candidate = videoCandidate, candidate.hasCompleteVisibility {
+            if !candidate.lostDisplayDuringHandoff {
+                candidate.lostDisplayDuringHandoff = candidate.sessions.keys.contains { !displayIDs.contains($0) }
+            }
+            return
+        }
         let activeTargetsChanged = activeVideoExecution.map { active in
             let owned = Set(active.sessions.keys)
             return owned != Set(videoTargetDisplayIDs(multiDisplayEnabled: active.multiDisplayEnabled))

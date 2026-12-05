@@ -3,9 +3,13 @@ import Metal
 
 struct SceneDesktopWallpaperLaunchContext {
     let runtimeInput: SceneRuntimeInput
+    let canKeepOrdinaryPostProcessingWithoutBloom: Bool
+    let hasNoReflectionReceivers: Bool
+    let mayReadSourceSceneEnvironment: Bool
     let automaticMipZoomUpperBound: Float?
     let preparedParticleAssets: SceneParticleAssetGraph
     let particleLayerIDs: Set<Int>
+    let hasNoTierSensitiveTextures: Bool
     let particleVisibilityRequirements: [Int: Set<Int>]
     var preparedParticleVisibilityLayerIDs: Set<Int> {
         Set(particleVisibilityRequirements.values.joined())
@@ -56,6 +60,9 @@ struct SceneDesktopWallpaperLaunchContext {
     let capturesExecutionObservations: Bool
     var userShortcuts: ScenePlaybackShortcutConfiguration = .empty
     var userShortcutKeys: Set<String> = []
+    var userTextureDemands: Set<SceneUserPropertyTextureIdentity> = []
+    var userTextureColorBudget: SceneUserPropertyTextureLoader.ColorBudget = [:]
+    var userTextureProjection: [String: SceneAutomaticTextureProjection.Source] = [:]
 
     func requiresSystemMedia(excludingLayerIDs: Set<Int>) -> Bool {
         !propertyVectorScriptProgram.mediaOwnerRegistrations.isEmpty
@@ -89,6 +96,8 @@ struct SceneDesktopWallpaperLaunchContext {
             materialCapabilities: resolvedMaterialExecutionCapabilities,
             materialAssets: materialAssetCatalog,
             firstMaterialRuntime: preparedFirstSurfaceRuntime.take(),
+            terminalSamples: rasterSamples.device,
+            particleColorMipSelection: preparedDeviceResources.particleColorMipSelection,
             capturesExecutionObservations: capturesExecutionObservations
         )
     }
@@ -109,15 +118,20 @@ struct SceneSurfacePreparationInput {
     let materialCapabilities: SceneResolvedMaterialExecutionCapabilityCatalog
     let materialAssets: SceneMaterialAssetTextureCatalog
     let firstMaterialRuntime: SceneResolvedMaterialRuntimeBridge?
+    let terminalSamples: Int
+    let particleColorMipSelection: SceneOrdinaryImageMipSelection?
     let capturesExecutionObservations: Bool
 
-    func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?)
-        throws -> [SceneDesktopWallpaperSession.PreparedSurface] {
+    func prepare(displayIDs: [CGDirectDisplayID], cancellation: SceneWallpaperLaunchCancellation?,
+                 reuseRootPrewarm: Bool = false) throws -> [SceneDesktopWallpaperSession.PreparedSurface] {
         try cancellation?.check()
         let destroyedLayerIDs = topology.destroyedAuthoredLayerIDs
         let particleDescriptor = destroyedLayerIDs.isEmpty ? descriptor : descriptor.applying(topology)
         let layerImage = baseImages.particleLayerImageCompilation(
             descriptor: particleDescriptor, destroyedIDs: destroyedLayerIDs)
+        let automaticColors = baseImages.automaticParticleColorBindings()
+        let rootPrewarmBatch = reuseRootPrewarm && displayIDs.count > 1
+            ? SceneParticleRuntime.RootPrewarmBatch() : nil
         var prepared: [SceneDesktopWallpaperSession.PreparedSurface] = []
         do {
             for displayID in displayIDs {
@@ -126,17 +140,19 @@ struct SceneSurfacePreparationInput {
                     descriptor: particleDescriptor, preparedAssets: particleAssets,
                     device: device, textureLoader: baseImages.textureLoader,
                     layerImage: layerImage,
+                    colorMipSelection: particleColorMipSelection, automaticColors: automaticColors,
                     preparedParticleVisibilityLayerIDs: visibilityLayerIDs,
                     initialDynamicValues: dynamicValues, initialPlayback: topology.particlePlayback,
                     initialAudioInput: audioInput,
                     initialSceneTime: sceneTime,
                     destroyedAuthoredLayerIDs: destroyedLayerIDs,
+                    rootPrewarmBatch: rootPrewarmBatch,
                     shouldCancelPrewarm: { cancellation?.isCancelled == true })
                 let material = prepared.isEmpty ? firstMaterialRuntime : nil
                 prepared.append(.init(displayID: displayID, playback: playback,
                     materialRuntime: material ?? ScenePreparedDeviceResources.makeMaterialRuntime(
                         catalog: materialCatalog, capabilities: materialCapabilities,
-                        assets: materialAssets, device: device,
+                        assets: materialAssets, device: device, terminalSamples: terminalSamples,
                         capturesExecutionObservations: capturesExecutionObservations)))
                 try cancellation?.check()
             }
@@ -166,5 +182,39 @@ final class ScenePreparedFirstSurfaceRuntime {
         let value = runtime
         runtime = nil
         return value
+    }
+}
+
+extension ScenePreparedBaseImageResources {
+    static func automaticParticleColorUses(
+        _ assets: SceneParticleAssetGraph, descriptor: SceneRenderDescriptor,
+        potentiallyVisible: Set<Int>, preserving: Set<Int>, changingTransforms: Set<Int>
+    ) -> [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] {
+        let projections = assets.automaticColorProjections(in: descriptor, preserving: preserving,
+            changingTransforms: changingTransforms)
+        let visible = SceneLayerVisibility.visibleLayerIDs(in: descriptor).union(potentiallyVisible)
+        let children = Set(assets.assetsByPath.values.flatMap(\.childPaths))
+        var uses: [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] = [:]
+        var exact: Set<SceneResourceView.FileInput> = []
+        for asset in assets.assetsByPath.values {
+            if children.contains(asset.relativePath), case let .file(input)? = asset.textureSource { exact.insert(input) }
+            if case let .file(input)? = asset.refraction?.normalTextureSource { exact.insert(input) }
+        }
+        for layer in descriptor.layers where visible.contains(layer.id) {
+            guard let path = layer.particlePath.map(SceneParticleAssetGraphLoader.normalizedPath),
+                  case let .file(input)? = assets.assetsByPath[path]?.textureSource else { continue }
+            if let projection = projections[layer.id] {
+                uses[input, default: [:]][layer.id] = projection
+            } else {
+                exact.insert(input)
+            }
+        }
+        // Empty use identifies a consumer whose source must keep its existing representation.
+        for input in exact { uses[input] = [:] }
+        return uses
+    }
+
+    func automaticParticleColorBindings() -> [Int: SceneParticleAutomaticColor] {
+        deferredLock.withLock { automaticParticleColors }
     }
 }

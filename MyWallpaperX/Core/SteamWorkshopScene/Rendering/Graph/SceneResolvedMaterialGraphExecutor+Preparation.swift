@@ -425,7 +425,9 @@ extension SceneResolvedMaterialGraphExecutor {
                             frameInputs.terminalReplayModelViewProjection
                                 ?? frameInputs.effectOutputModelViewProjection,
                         blendMode: terminalReplayBlendMode,
-                        readsCurrentAttachment: capability.terminalReadsCurrentAttachment
+                        readsCurrentAttachment: capability.terminalReadsCurrentAttachment,
+                        terminalSamples: capability.sourceRoute == .capturedLayerTexture
+                            && authoredGeometry == nil ? terminalSamples : 1
                     ) {
                     case let .success(replay):
 #if DEBUG

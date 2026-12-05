@@ -14,6 +14,7 @@ import tempfile
 import unittest
 
 from script.tests.scene.test_scene_sound_resource_input import CARRIERS
+from script.tests.support.scene_pkg_fixture import make_package
 from script.tests.support.scene_video_segment_delegate_fixture import compile_segment_delegate
 
 
@@ -76,7 +77,7 @@ enum Harness {
             "lastAssetUnlinksAndReleases": !fm.fileExists(atPath: path) && budget.reservedBytes == 0]
     }
 
-    static func failedWrites(_ base: URL) throws -> [String: Bool] {
+    static func failedWrites(_ base: URL, package: URL) throws -> [String: Bool] {
         let budget = SceneVideoOwnedFile.DiskBudget(maximumBytes: 262_144)
         let writer = try SceneVideoOwnedFile.makeWriter(cacheDirectory: base,
             expectedBytes: 196_608, diskBudget: budget)
@@ -96,9 +97,29 @@ enum Harness {
         var escaped = false
         do { try writer.append(Data([17])) }
         catch SceneVideoOwnedFile.Failure.io { escaped = true }
+        let opened = try ScenePkgReader().openPackage(packageURL: package)
+        let view = try SceneResourceView.Root.package(openedPackage: opened)
+        let entry = view.handle(relativePath: "textures/video.tex")!
+        guard case let .package(identity) = try entry.currentIdentity() else { fatalError("selected package missing") }
+        let payload = try entry.readBytes()
+        var authoredCancelled = false
+        checks = 0
+        do {
+            _ = try SceneVideoOwnedFile.snapshot(payload: payload, cacheDirectory: base,
+                diskBudget: budget, publishingPackageIdentity: identity, checkCancellation: {
+                    checks += 1
+                    if checks == 4 { throw CancellationError() }
+                })
+        } catch is CancellationError { authoredCancelled = true }
+        let completed = try SceneVideoOwnedFile.borrowCompletedAuthorVideo(identity: identity, cacheDirectory: base,
+            diskBudget: budget)
         return ["cancelErrorPreserved": cancelled,
             "partialKeepsReservationUntilWriterTerminal": chargedUntilWorkerAbort,
-            "abortUnlinksAndReleases": released, "lateAppendCannotReopenOutput": escaped]
+            "abortUnlinksAndReleases": released, "lateAppendCannotReopenOutput": escaped,
+            "cancelledAuthoredMP4NeverPublishes": authoredCancelled && completed == nil,
+            "cancelledAuthoredMP4CleansPartial": try fm.contentsOfDirectory(
+                atPath: writer.file.url.deletingLastPathComponent().path).isEmpty
+                && budget.reservedBytes == 0]
     }
 
     static func handleQuota(_ base: URL) throws -> [String: Bool] {
@@ -245,7 +266,7 @@ enum Harness {
         let facts: [String: Bool]
         switch mode {
         case "ledger": facts = try ledger(base)
-        case "partial": facts = try failedWrites(base)
+        case "partial": facts = try failedWrites(base, package: URL(fileURLWithPath: CommandLine.arguments[3]))
         case "handle": facts = try handleQuota(base)
         case "sound": facts = try soundQuota(base)
         default:
@@ -295,8 +316,8 @@ class SceneVideoSegmentMaterializationTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.temporary.cleanup()
 
-    def run_mode(self, mode):
-        command = [str(self.binary), mode, str(self.work / mode), str(self.webm)]
+    def run_mode(self, mode, source=None):
+        command = [str(self.binary), mode, str(self.work / mode), str(source or self.webm)]
         result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=20)
         if self.proof:
             (self.proof / f"{mode}.json").write_text(json.dumps({"argv": command, "exit": result.returncode,
@@ -310,7 +331,9 @@ class SceneVideoSegmentMaterializationTests(unittest.TestCase):
         self.run_mode("ledger")
 
     def test_partial_cancellation_cleans_only_after_writer_terminal(self):
-        self.run_mode("partial")
+        package = self.work / "scene.pkg"
+        package.write_bytes(make_package([("textures/video.tex", bytes(196_608))]))
+        self.run_mode("partial", package)
 
     def test_handle_and_mp4_known_length_reserve_before_output(self):
         self.run_mode("handle")

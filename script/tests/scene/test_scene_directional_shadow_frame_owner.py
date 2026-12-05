@@ -74,6 +74,9 @@ struct SceneRenderDescriptor {
   let id:Int;var visible:Bool? = true;var pointLight:ScenePointLightDefinition? = nil
   var tubeLight:SceneTubeLightDefinition? = nil
   var spotLight:SceneSpotLightDefinition? = nil;var directionalLight:SceneDirectionalLightDefinition? = nil
+  var authoredLightIntensity:Float? {
+   pointLight?.intensity ?? spotLight?.intensity ?? directionalLight?.intensity ?? tubeLight?.intensity
+  }
   var dependencyLayerIDs:[Int]=[];var childLayerIDs:[Int]=[]
   var parentID:Int? = nil;var displayScriptOwnership:SceneLayerDisplayScriptOwnership? = nil
   var utilityLayer:Bool? = false;var usesPerspective:Bool? = false
@@ -152,7 +155,7 @@ struct ScenePreparedStaticModelResources {
   }
  }
  let pipeline:SceneStaticModelPipeline?;let entries:[Int:[Entry]]
- var directionalShadowDimensionLimit:Int?=4096
+ var reflectiveLayerIDs:Set<Int>=[]
  subscript(_ id:Int)->[Entry]? { entries[id] }
 }
 struct NamedAlbedo {
@@ -263,7 +266,10 @@ enum SceneLitCapturePayloadResolution {
  enum Miss { case profileMissing }
  case miss(Miss)
 }
-struct FixtureLightingProfile { let surfaceEnabled:Bool }
+struct FixtureLightingProfile {
+ let surfaceEnabled:Bool
+ func drawsSurface(allowsSceneReflection:Bool)->Bool { surfaceEnabled }
+}
 struct FixtureProviderBindings {
  let lightingProfileByLayerID:[Int:FixtureLightingProfile]
  func lightingProfile(for layer:SceneRenderDescriptor.Layer)->FixtureLightingProfile? {lightingProfileByLayerID[layer.id]}
@@ -308,7 +314,7 @@ extension SceneMetalRenderer {
  func compositionScratchDimensions(for layer:SceneRenderDescriptor.Layer,pool:SceneOffscreenTexturePool,
   imageTextures:SceneBaseImageTextureSnapshot,frameContext:SceneFrameContext,
   worldFrames:[Int:simd_float4x4],cameraFrame:SceneParticleCameraFrame,
-  parallax:SceneLayerParallax.Configuration,lightingResolution:SceneLitCapturePayloadResolution)->[(width:Int,height:Int)]? {
+  parallax:SceneLayerParallax.Configuration,allowsSceneReflection:Bool,lightingResolution:SceneLitCapturePayloadResolution)->[(width:Int,height:Int)]? {
   fatalError("unused RF13 ordered preparation shell")
  }
 }
@@ -374,7 +380,7 @@ MAIN = r'''
   let cb=queue.makeCommandBuffer()!
   let pass=SceneMainPassEncoder(commandBuffer:cb,target:output,clearColor:MTLClearColorMake(0.05,0.1,0.15,1),clearEnabled:true)
   let pool=SceneOffscreenTexturePool(device:device,pixelFormat:.bgra8Unorm,residentByteBudget:8*1024*1024)
-  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb)
+  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,shadowDimensionLimit:4096)
   var leases:[SceneParticleDepthTargetLease]=[]
   var held=0
   let depthDescriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:64,height:64,mipmapped:false)
@@ -445,7 +451,8 @@ MAIN = r'''
  }
 }
 '''
-HARNESS = pool_fixture.HARNESS.split('@main', 1)[0] + SHELL + UNUSED_ORDERED_SUPPORT + MAIN
+POOL_SUPPORT = pool_fixture.SUPPORT
+HARNESS = POOL_SUPPORT + SHELL + UNUSED_ORDERED_SUPPORT + MAIN
 
 
 def model_shadow_coverage_cases():
@@ -557,7 +564,7 @@ def model_material_coverage_cases():
 class SceneModelShadowCameraFamilyTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        support = pool_fixture.HARNESS.split('@main', 1)[0] + SHELL + UNUSED_ORDERED_SUPPORT + CULL_MAIN
+        support = POOL_SUPPORT + SHELL + UNUSED_ORDERED_SUPPORT + CULL_MAIN
         cls.coverageCases = model_shadow_coverage_cases()
         cls.normalCases = model_normal_consumer_cases()
         cls.alphaCases = model_alpha_sampling_cases()
@@ -823,7 +830,7 @@ class SceneZeroOpacityReceiverRoleTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         main = (Path(__file__).resolve().parents[1] / 'fixtures' / 'SceneZeroOpacityReceiverRoleChecks.swift').read_text()
-        support = pool_fixture.HARNESS.split('@main', 1)[0] + SHELL + UNUSED_ORDERED_SUPPORT + main
+        support = POOL_SUPPORT + SHELL + UNUSED_ORDERED_SUPPORT + main
         cls.report = shadow_fixture.run_swift(SOURCES, support, label='zero-opacity-receiver-role',
                          metal_sources=[SCENE/'Rendering/Composition/SceneStaticModel.metal'])
         if cls.report.get('metalUnavailable'):

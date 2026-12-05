@@ -13,7 +13,7 @@
 
 | 样本 | 本轮反馈 | 复验起点 |
 |---|---|---|
-| 3768724269 | 指针视差与角度 | [本机隔离](../capabilities/runtime-evidence-current.md#background-parallax-376)已拆出背景整层移动和局部深度变形。官方预览无合格指针输入。待取得原生来宾输入正控后测同轨迹和摇晃热切，再判断方向、幅度或时序差异。 |
+| 3768724269 | 指针视差与角度 | [本机](../capabilities/runtime-evidence-current.md#background-parallax-376)已分离整层和局部深度。官版待有效指针后核同轨迹与摇晃热切。 |
 | 3766387484 | 自然运动时的光束粗细和形态 | [完整官版双窗](../capabilities/runtime-evidence-current.md#lightshaft-fixed-376)与本机的固定相位形态已核。自然运动阶段还缺同相位的时间对照及独立图层的 `DIRECTDRAW=0` 邻例，取得可归因差异后再改算法。 |
 | 3815236471 | 会话内容及隐藏控件的点击资格 | [数值缩放](../capabilities/runtime-evidence-current.md#numeric-layer-scale)恢复按钮悬停和回调。原包 1142 在首次点击前已经可见，3126 的会话内容未更新，5298、5306 与 7428 在有效隐藏时仍收到指针事件。待建立官方预览有效点击正控，分离作者首次会话与隐藏层命中。 |
 | 主窗口打开其他壁纸详情 | 正在播放的 Scene 偶发长帧 | [优化构建交替对照](../capabilities/runtime-evidence-current.md#workshop-inspector-heavy-scene)已去除同内容缓存触发的整库重读。开关空面板与真实详情仍有 GPU 负载漂移。待稳定复现并同时观察解码、WindowServer 与 Scene 呈现，定位剩余波动。 |
@@ -49,7 +49,7 @@
 | 3337494481 | [同包预热对照](../capabilities/runtime-evidence-current.md#particle-life-buffer-evidence)一对首帧20.86→18.23秒，候选预热13.48秒。梯度查表试验保状态，两个原始根的 CPU 中位结果方向相反，未纳入。证据归 `.artifacts/tmp/scene-particle-gradient-20261202/verification.json`。 |
 | 3749463715 | [可比 60fps 运行](../capabilities/runtime-evidence-current.md#gpu-admission-wake-374)实呈从 29.96 提升到 34.80fps，尚低于目标。仅跟进当前路径的新显著成本。 |
 | 3420215721 | [同包实测](../capabilities/runtime-evidence-current.md#scene-playback-triage-342)仍有 GPU 超预算。固定 scene-time 和实际历史源做消融。 |
-| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益。层17散景截点会被后续捕获覆盖，跨帧留存待独立同类作者与收益证据。两级历史保留。 |
+| 3673609113 | [现役 GPU](../capabilities/runtime-evidence-current.md#current-gpu-prefix-367)仍超预算。末段消融无稳定实呈收益，双原作散景复用未建立净收益。留两级历史，追踪其余整帧成本。 |
 | 3808922316 | [预热对照](../capabilities/runtime-evidence-current.md#prewarm-tail-fade-tradeoff)排除了重复清空、末尾淡出及寿命数组别名。[算子分派](../capabilities/runtime-evidence-current.md#particle-prewarm-operator-dispatch)已去整值复制。整包首帧仍慢，分开测剩余预热与准备成本。 |
 
 测量与退出条件归[性能方法](performance-convergence-card.md)。

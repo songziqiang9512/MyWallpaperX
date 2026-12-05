@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Metal
+import os
 import simd
 
 extension Harness {
@@ -274,7 +275,9 @@ extension Harness {
 
     static func playbackCadence(directory: URL, device: MTLDevice) throws -> [String: Bool] {
         let path = "particles/cadence.json"
-        try writeParticle(path, material: "materials/shared.json", velocityX: 100,
+        // A real trail recorder keeps this emitter on the fixed-step route.
+        try writeParticle(path, material: "materials/shared.json", renderer: "ropetrail",
+            rendererLength: 0.5, velocityX: 100,
             moves: true, rate: 60, under: directory)
         let descriptor = SceneRenderDescriptor(layers: [layer(42, path)],
             renderOrderLayerIDs: [42], materialPasses: [.init(
@@ -332,6 +335,142 @@ extension Harness {
             "transitionPreservesFixedStepStateAndFastStallBound": transitionContinues
                 && matches(transition, dense: transitionReference, steps: 8),
             "unspecifiedCadenceKeepsTwoStepBound": matches(unspecified, dense: twoSteps, steps: 2),
+        ]
+    }
+
+    static func sharedRootPrewarm() throws -> [String: Bool] {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mwx-shared-prewarm-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try writePNG(directory.appendingPathComponent("materials/shared.png"), opaque: true)
+        try writeAnimatedTEX(directory.appendingPathComponent("materials/animated.tex"))
+        let rootPath = "particles/warm-root.json", coldPath = "particles/no-prewarm.json"
+        let childPath = "particles/static-child.json", childMaterial = "materials/child.json"
+        try writeParticle(childPath, material: childMaterial, startTime: 0.25,
+            rate: 0, instantaneous: 1, under: directory)
+        try writeParticle(coldPath, material: childMaterial, under: directory)
+        try writeJSON([
+            "material": "materials/root.json", "maxcount": 48, "starttime": 0.45,
+            "controlpoint": [["id": 1, "flags": 0, "offset": "0 8 0"]],
+            "emitter": [["name": "sphererandom", "rate": 30, "instantaneous": 1,
+                         "distancemin": 0, "distancemax": 0, "controlpoint": 1]],
+            "initializer": [
+                ["name": "lifetimerandom", "min": 2, "max": 3],
+                ["name": "sizerandom", "min": 6, "max": 8],
+                ["name": "velocityrandom", "min": "40 -30 0", "max": "100 -25 0"],
+            ],
+            "operator": [["name": "movement"],
+                         ["name": "collisionplane", "plane": "0 1 0", "distance": 0, "bouncefactor": 1]],
+            "renderer": [["name": "ropetrail", "length": 0.5], ["name": "sprite"]],
+            "children": [["name": childPath, "type": "static"]],
+        ], to: directory.appendingPathComponent(rootPath))
+        let warmIDs = [42, 61], coldID = 83
+        let targets = warmIDs.map { SceneDynamicTarget.particle(layerID: $0, field: .controlPoint(1)) }
+        let initial = SceneDynamicSnapshotResolver().resolve(frameIndex: 0, generation: 1,
+            definitions: targets.map { .init(target: $0, valueType: .vector3, authoredValue: .vector3(4, 8, 0)) }).snapshot
+        let resourceView = SceneResourceView(projectRootURL: directory, packageRootURL: nil)
+        guard let device = MTLCreateSystemDefaultDevice() else { throw HarnessError.noMetal }
+        func prepare(rootTexture: String) throws -> (SceneRenderDescriptor, SceneParticleAssetGraph) {
+            let descriptor = SceneRenderDescriptor(layers: warmIDs.map { layer($0, rootPath) } + [layer(coldID, coldPath)],
+                renderOrderLayerIDs: warmIDs + [coldID], materialPasses: [
+                    .init(materialPath: "materials/root.json", shaderPath: "genericparticle",
+                          texturePaths: [rootTexture], blending: "additive"),
+                    .init(materialPath: childMaterial, shaderPath: "genericparticle",
+                          texturePaths: ["shared.png"], blending: "additive"),
+                ])
+            return (descriptor, try SceneParticleRuntime.prepareAssets(descriptor: descriptor, resourceView: resourceView))
+        }
+        let staticAssets = try prepare(rootTexture: "shared.png")
+        let animatedAssets = try prepare(rootTexture: "animated.tex")
+        func make(_ configuration: (SceneRenderDescriptor, SceneParticleAssetGraph),
+                  sharing batch: SceneParticleRuntime.RootPrewarmBatch? = nil,
+                  checks: OSAllocatedUnfairLock<Int> = .init(initialState: 0)) -> SceneParticleRuntime {
+            SceneParticleRuntime(descriptor: configuration.0, preparedAssets: configuration.1, device: device,
+                initialDynamicValues: initial, rootPrewarmBatch: batch, shouldCancelPrewarm: {
+                    checks.withLock { $0 += 1 }
+                    return false
+                })
+        }
+        func roots(_ runtime: SceneParticleRuntime) -> [SceneParticleRuntime.FrameSnapshot.LayerSnapshot.RootSnapshot] {
+            runtime.frameSnapshot().layers.compactMap(\.root)
+        }
+        func history(_ frame: SceneParticleSimulator.FrameSnapshot) -> [SceneParticleStepSnapshotPolicy: [SceneParticleStepSnapshot]] {
+            var recorder = frame.stepSnapshotRecorder
+            return recorder?.consume(particles: frame.particles) ?? [:]
+        }
+        func matches(_ lhs: SceneParticleSimulator.FrameSnapshot, _ rhs: SceneParticleSimulator.FrameSnapshot) -> Bool {
+            lhs.playback == rhs.playback && lhs.simulationTime == rhs.simulationTime && lhs.accumulator == rhs.accumulator
+                && lhs.random.state == rhs.random.state && lhs.nextParticleID == rhs.nextParticleID
+                && lhs.particles == rhs.particles && lhs.normalizedLives == rhs.normalizedLives
+                && lhs.birthEvents == rhs.birthEvents && lhs.deathEvents == rhs.deathEvents
+                && lhs.emitters.map(\.elapsed) == rhs.emitters.map(\.elapsed)
+                && lhs.emitters.map(\.remainder) == rhs.emitters.map(\.remainder)
+                && lhs.emitters.map(\.emittedInstantaneous) == rhs.emitters.map(\.emittedInstantaneous)
+                && lhs.dynamicControlPoints == rhs.dynamicControlPoints && lhs.controlPointFrame == rhs.controlPointFrame
+                && history(lhs) == history(rhs)
+        }
+        func drawMatches(_ lhs: [SceneParticleDrawBatch], _ rhs: [SceneParticleDrawBatch]) -> Bool {
+            func instances(_ batch: SceneParticleDrawBatch) -> [[SIMD4<Float>]] {
+                batch.instances.map { [$0.positionAndSize, $0.rotationAndAlpha, $0.colorAndFrameMix,
+                    $0.frame0A, $0.frame0B, $0.frame1A, $0.frame1B, $0.velocityAndTrail, $0.trailHeadJoin, $0.trailTailJoin] }
+            }
+            return lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { a, b in
+                a.layerID == b.layerID && a.rendererIndex == b.rendererIndex && a.childTemplateIndex == b.childTemplateIndex
+                    && a.renderState == b.renderState && a.orientation == b.orientation && instances(a) == instances(b)
+            }
+        }
+
+        let coldChecks = OSAllocatedUnfairLock(initialState: 0), peerChecks = OSAllocatedUnfairLock(initialState: 0)
+        let fallbackChecks = OSAllocatedUnfairLock(initialState: 0)
+        let batch = SceneParticleRuntime.RootPrewarmBatch()
+        let baseline = make(staticAssets, checks: coldChecks), first = make(staticAssets, sharing: batch)
+        let baselineInitial = roots(baseline)
+        let firstDraw = baseline.advance(by: 0, dynamicValues: initial)
+        _ = first.advance(by: 0, dynamicValues: initial)
+        let nextDraw = baseline.advance(by: 1.0 / 60, dynamicValues: initial)
+        let firstNext = first.advance(by: 1.0 / 60, dynamicValues: initial)
+        let peer = make(staticAssets, sharing: batch, checks: peerChecks)
+        let peerInitial = roots(peer)
+        let baselineChildren = baseline.frameSnapshot().layers.compactMap { $0.child?.systems.first?.simulator }
+        let peerChildren = peer.frameSnapshot().layers.compactMap { $0.child?.systems.first?.simulator }
+        let extra = SceneParticlePlaybackState(descriptor: staticAssets.0, preparedAssets: staticAssets.1,
+            device: device, initialDynamicValues: initial, rootPrewarmBatch: batch)
+        let peerDraw = peer.advance(by: 0, dynamicValues: initial)
+        let peerNext = peer.advance(by: 1.0 / 60, dynamicValues: initial)
+        let nextRoots = roots(peer)
+        _ = first.advance(by: 1.0 / 60, dynamicValues: initial)
+
+        // The same authored trail loses its recorder when the real renderer admits an animated sprite texture.
+        let fallback = make(animatedAssets, sharing: batch, checks: fallbackChecks)
+        let fallbackReference = make(animatedAssets)
+        let fallbackRoots = roots(fallback)
+        let coldSteps = coldChecks.withLock { $0 }
+        return [
+            "fixtureHasWarmRootsWithLiveTrailAndCollision": baselineInitial.count == 3 && coldSteps > 0
+                && baselineInitial.prefix(2).allSatisfy { value in
+                    let frame = value.simulatorFrame
+                    return frame.simulationTime > 0 && frame.particles.contains { $0.velocity.y > 0 }
+                        && frame.dynamicControlPoints[1] == SIMD3(4, 8, 0) && !history(frame).isEmpty
+                } && firstDraw.contains { $0.inheritsNativeSceneCamera && !$0.instances.isEmpty },
+            "sharedSurfaceSkipsRepeatedWarmSteps": peerChecks.withLock { $0 } * 2 < coldSteps,
+            "eachRootRecoversItsOwnCompleteWarmValue": peerInitial.count == baselineInitial.count
+                && zip(peerInitial, baselineInitial).allSatisfy { matches($0.simulatorFrame, $1.simulatorFrame) }
+                && peerInitial.last?.simulatorFrame.simulationTime == 0,
+            "firstAndNextDrawsMatchIndependentPreparation": drawMatches(peerDraw, firstDraw)
+                && drawMatches(extra.batches, firstDraw) && drawMatches(peerNext, nextDraw) && drawMatches(firstNext, nextDraw),
+            "independentRootChildAndTextureOwners": baselineChildren.count == 2 && baselineChildren.count == peerChildren.count
+                && zip(baselineChildren, peerChildren).allSatisfy { $0 !== $1 }
+                && zip(roots(first), peerInitial).allSatisfy { $0.simulator !== $1.simulator }
+                && zip(firstDraw, peerDraw).allSatisfy { $0.texture !== $1.texture },
+            "nextStepRecoversRandomEmissionAndPeerIsolated": zip(roots(baseline), nextRoots)
+                .allSatisfy { matches($0.simulatorFrame, $1.simulatorFrame) }
+                && zip(roots(peer), nextRoots).allSatisfy { matches($0.simulatorFrame, $1.simulatorFrame) }
+                && zip(roots(first).prefix(2), nextRoots).allSatisfy { $0.simulatorFrame.simulationTime > $1.simulatorFrame.simulationTime },
+            "rendererWithDifferentSnapshotPolicyWarmsLocally": fallbackChecks.withLock { $0 } > 0
+                && fallbackRoots.count == baselineInitial.count && fallbackRoots.prefix(2).allSatisfy {
+                    $0.outputs.map(\.renderer.index) == [1] && $0.simulatorFrame.stepSnapshotRecorder == nil
+                } && zip(fallbackRoots, roots(fallbackReference)).allSatisfy { matches($0.simulatorFrame, $1.simulatorFrame) }
+                && drawMatches(fallback.advance(by: 0, dynamicValues: initial), fallbackReference.advance(by: 0, dynamicValues: initial)),
         ]
     }
 

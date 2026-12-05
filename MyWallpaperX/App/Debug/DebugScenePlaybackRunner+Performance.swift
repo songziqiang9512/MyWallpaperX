@@ -198,7 +198,9 @@ extension DebugScenePlaybackRunner {
         duration: TimeInterval,
         afterSnapshotDelay: TimeInterval
     ) {
-        guard let targetFPS = runtimeHost.activeSession?.effectiveAnimationFPS else { return }
+        guard let session = runtimeHost.activeSession else { return }
+        let targetFPS = session.effectiveAnimationFPS
+        let sessionID = session.lifecycleID
         let latestEnd = duration - 1.5
         let candidates: [(start: TimeInterval, end: TimeInterval)]
         if ProcessInfo.processInfo.arguments.contains(
@@ -230,6 +232,10 @@ extension DebugScenePlaybackRunner {
         )
         let resourceCollector = PerformanceResourceCollector(recordsDrawablePresentation: recordsDrawablePresentation)
         DispatchQueue.main.asyncAfter(deadline: .now() + window.start) {
+            if recordsDrawablePresentation, !SceneDesktopWallpaperHost.usesDebugEvidenceWindow,
+               runtimeHost.activeSession?.lifecycleID == sessionID {
+                SceneFramePerformanceTelemetry.productSessionID = sessionID
+            }
             SceneFramePerformanceTelemetry.debugEvidence.reset(
                 targetFPS: targetFPS,
                 recordsDrawablePresentation: recordsDrawablePresentation
@@ -237,6 +243,9 @@ extension DebugScenePlaybackRunner {
             resourceCollector.start()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + window.end) {
+            if SceneFramePerformanceTelemetry.productSessionID == sessionID {
+                SceneFramePerformanceTelemetry.productSessionID = nil
+            }
             let resources = resourceCollector.finish()
             let value = SceneFramePerformanceTelemetry.debugEvidence.snapshot()
             NSLog(

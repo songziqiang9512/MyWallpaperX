@@ -264,7 +264,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         let frame = targetScreen?.frame ?? .zero
         let displayName = screenID.map { "Monitor\($0)" } ?? "Monitor0"
         return [
-            "fps": resolvedGeneralFPSValue(for: targetScreen),
+            "fps": appliedFrameRateSuggestion ?? adoptedDisplayFPS(for: targetScreen, screenID: screenID),
             "language": currentRequest?.language ?? "en-us",
             "paused": ["value": paused],
             "volume": ["value": effectiveVolume],
@@ -277,8 +277,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         ]
     }
 
-    func resolvedGeneralFPSValue(for screen: NSScreen?) -> Int {
-        appliedFrameRateSuggestion ?? displayFrameRate(for: screen)
+    func adoptedDisplayFPS(for screen: NSScreen?, screenID: CGDirectDisplayID?) -> Int {
+        screenID.flatMap { surfaces[$0]?.displayInputs.defaultFPS } ?? displayFrameRate(for: screen)
     }
 
     func displayFrameRate(for screen: NSScreen?) -> Int {
@@ -478,7 +478,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     ) {
         let screenID = screenID(for: webView)
         let screen = targetScreen ?? screenForGeneralProperties(screenID)
-        if let skipIfDisplayFPS, skipIfDisplayFPS == displayFrameRate(for: screen) { return }
+        if let skipIfDisplayFPS, skipIfDisplayFPS == adoptedDisplayFPS(for: screen, screenID: screenID) { return }
         let body = generalPropertiesPushBody(for: screen, screenID: screenID)
         deliverStatePush(to: webView) { endpoint in
             sequencedPushScript(body, sequence: endpoint.advancePushSequence(),
@@ -510,13 +510,13 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         applyGeneralProperties(to: webView)
     }
 
-    func applyPlaybackRate(_ playbackRate: Float, to webView: WKWebView) {
+    func applyPlaybackRate(_ playbackRate: Float, to webView: WKWebView, overridesUnregisteredMedia: Bool = true) {
         let playbackRateLiteral = String(format: "%.6f", playbackRate)
         deliverStatePush(to: webView) { endpoint in
             sequencedPushScript(
                 """
                 if (typeof window.__myWallpaperSetPlaybackRate === 'function') {
-                  window.__myWallpaperSetPlaybackRate(\(playbackRateLiteral));
+                  window.__myWallpaperSetPlaybackRate(\(playbackRateLiteral), \(overridesUnregisteredMedia));
                 }
                 """,
                 sequence: endpoint.advancePushSequence()

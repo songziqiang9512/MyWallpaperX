@@ -144,7 +144,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         // objectWillChange precedes mutation, including transaction finalize.
         // Coalesce and read only on the next main turn, after commit completes.
         wallpaperManager.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &cancellables)
-        wallpaperManager.thumbnailReadyPublisher.receive(on: DispatchQueue.main)
+        wallpaperManager.thumbnailReadyPublisher
             .sink { [weak self] path in
                 guard let self, self.observing else { return }
                 self.panelController.thumbnailBecameReady(at: path)
@@ -216,9 +216,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     private func refreshPanel() {
         let state = capturePresentation()
         presentation = state
-        panelController.panel.playback.stopTarget = state.canTogglePlayback && !state.isSwitching
-            ? wallpaperManager.playbackSwitch.committed?.ticket.id : nil
-        panelController.apply(state, refreshToken: SteamWorkshopService.shared.previewReloadToken)
+        let ticketID = wallpaperManager.playbackSwitch.committed?.ticket.id
+        panelController.panel.playback.stopTarget = state.canTogglePlayback && !state.isSwitching ? ticketID : nil
+        panelController.apply(state, refreshToken: SteamWorkshopService.shared.previewReloadToken, playbackTicketID: ticketID)
         panelController.panel.applyMetrics(SystemMonitor.shared.stats)
         let availableHeight = statusItem?.button?.window?.screen.map { $0.visibleFrame.height - 40 } ?? state.preferredHeight
         let size = NSSize(width: StatusBarPanelPresentation.preferredWidth,

@@ -365,6 +365,7 @@ enum Harness {
         }.sorted()
         let jpegLayout = try jpegDisplayLayoutChecks(directory: directory, device: device)
         let payload: [String: Any] = [
+            "pngColorBudget": try pngColorBudgetChecks(directory: directory, device: device),
             "jpegLayout": jpegLayout,
             "loadedKeys": result.textures.keys.sorted(),
             "candidateKeys": result.textureCandidates.keys.sorted(),
@@ -447,6 +448,73 @@ enum Harness {
         print(String(decoding: data, as: UTF8.self))
     }
 
+    private static func pngColorBudgetChecks(directory: URL, device: MTLDevice) throws -> [String: Any] {
+        let width = 48, height = 32
+        let hidden: [UInt8] = [255, 0, 255, 0]
+        let translucent: [UInt8] = [0, 220, 80, 128]
+        let pixels = Data((0..<(width * height)).flatMap {
+            $0 % width < width / 2 ? translucent : hidden
+        })
+        let provider = CGDataProvider(data: pixels as CFData)!
+        let rgb = CGColorSpace(name: CGColorSpace.sRGB)!
+        let gamut = CGColorSpace(name: CGColorSpace.displayP3)!
+        func encode(_ colorSpace: CGColorSpace, _ alpha: CGImageAlphaInfo) throws -> Data {
+            let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: width * 4, space: colorSpace,
+                bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+            return try encodedImage(orientation: 6, sourceImage: image)
+        }
+        let loader = SceneUserPropertyTextureLoader()
+        let url = directory.appendingPathComponent("renamed-color.jpeg")
+        let oriented = try encode(rgb, .last)
+        try oriented.write(to: url)
+        let orientation = CGImageSourceCreateWithData(oriented as CFData, nil)
+            .flatMap { CGImageSourceCopyPropertiesAtIndex($0, 0, nil) as? [CFString: Any] }?[kCGImagePropertyOrientation] as? NSNumber
+        let key = "cover"
+        let bounds: SceneUserPropertyTextureLoader.ColorBudget = [key: .maximumLongEdge(25)]
+        let reduced = loader.load(urlsByPropertyKey: [key: url], device: device, colorBudget: bounds)
+        let automatic = loader.load(urlsByPropertyKey: [key: url], device: device,
+            colorBudget: [key: .minimumExtent(SIMD2(30, 18))])
+        let exact = loader.load(urlsByPropertyKey: [key: url],
+            requestedIdentities: [.init(propertyKey: key, purpose: .preservedChannels)!],
+            device: device, colorBudget: bounds)
+        let retained = loader.load(urlsByPropertyKey: [key: url], device: device,
+            colorBudget: [key: .minimumExtent(SIMD2(1, height))])
+        guard let texture = reduced.textures[key], let projected = automatic.textures[key]
+        else { throw HarnessError.textureRead }
+        let rendered = try self.pixels(texture)
+        let opaqueURL = directory.appendingPathComponent("user-rgb.png")
+        try encode(rgb, .noneSkipLast).write(to: opaqueURL)
+        let opaque = loader.load(urlsByPropertyKey: [key: opaqueURL], device: device, colorBudget: bounds)
+        let gamutURL = directory.appendingPathComponent("user-p3.png")
+        try encode(gamut, .last).write(to: gamutURL)
+        let wide = loader.load(urlsByPropertyKey: [key: gamutURL], device: device, colorBudget: bounds)
+        let brokenURL = directory.appendingPathComponent("broken-color.png")
+        var broken = try encode(rgb, .last)
+        broken[broken.count - 1] ^= 1
+        try broken.write(to: brokenURL)
+        let failure = loader.load(urlsByPropertyKey: [key: brokenURL], device: device, colorBudget: bounds)
+        let edge = (texture.height / 2 * texture.width + texture.width / 2) * 4
+        return [
+            "actualBounded": [texture.width, texture.height],
+            "actualProjected": [projected.width, projected.height],
+            "resampledBase": reduced.textureCandidates[key]?.ordinaryTextureUse?.reason == .resampledColor
+                && reduced.textureCandidates[key]?.ordinaryTextureUse?.baseMip == 0,
+            "reloadsOriginal": automatic.projectionReloadURLs[key] == url,
+            "decodedDirection": orientation?.intValue == 6
+                && SceneImageTextureUploader.sourceImageSize(from: url) == CGSize(width: width, height: height),
+            "hiddenColor": Array(rendered.suffix(4)),
+            "interpolatedAlpha": Int(rendered[edge + 3]),
+            "interpolatedRed": Int(rendered[edge]),
+            "exactKeepsOriginal": exact.textures[key]?.width == width && exact.preservedTextures[key]?.width == width,
+            "fullAxisKeepsOriginal": retained.textures[key]?.height == height,
+            "opaqueUsesSameBudget": opaque.textures[key]?.width == 25,
+            "wideGamutKeepsOriginal": wide.textures[key]?.width == width,
+            "damagedRemainsUnavailable": failure.textures.isEmpty
+        ]
+    }
+
     private static func jpegDisplayLayoutChecks(directory: URL, device: MTLDevice) throws -> [String: Any] {
         // Same asymmetric source and corner classes as the embedded all-eight gate.
         let width = 48, height = 32
@@ -489,9 +557,25 @@ enum Harness {
                 .init(propertyKey: key, purpose: .straightAlbedo)!]
             let loaded = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
                 requestedIdentities: identities, device: device)
+            let budget: SceneUserPropertyTextureLoader.ColorBudget = [key: .maximumLongEdge(24)]
+            let bounded = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                device: device, colorBudget: budget)
+            let projectedExtent = orientation >= 5 ? SIMD2(13, 21) : SIMD2(21, 13)
+            let projected = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                device: device, colorBudget: [key: .minimumExtent(projectedExtent)])
+            let fullWidth = orientation >= 5 ? height : width
+            let fullAxis = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                device: device, colorBudget: [key: .minimumExtent(SIMD2(fullWidth, 1))])
+            let sharedExact = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: [key: url],
+                requestedIdentities: identities, device: device, colorBudget: budget)
             let headerLoader = SceneTextureLoader()
             guard let color = loaded.textures[key], let straight = loaded.straightAlbedoTextures[key],
                   let candidate = loaded.textureCandidates[key], let identity = try headerLoader.sourceKey(for: url),
+                  let reduced = bounded.textureCandidates[key], let use = reduced.ordinaryTextureUse,
+                  let projectedCandidate = projected.textureCandidates[key],
+                  let projectedUse = projectedCandidate.ordinaryTextureUse,
+                  let fullAxisCandidate = fullAxis.textureCandidates[key],
+                  let kept = sharedExact.textureCandidates[key],
                   let natural = try headerLoader.preparedNaturalImageSize(from: url, source: identity),
                   let dataExtent = SceneImageTextureUploader.sourceImageSize(data),
                   let embeddedExtent = SceneTextureMipUploader.embeddedImagePixelSize(data),
@@ -514,6 +598,17 @@ enum Harness {
                     candidate.mappedSize.width, candidate.mappedSize.height],
                 "colorCorners": try corners(color), "straightCorners": try corners(straight),
                 "embeddedCorners": try corners(embedded), "complete": loaded.hasCompletePublications(for: identities),
+                "budgetedSize": [use.width, use.height], "budgetedCorners": try corners(reduced.texture),
+                "budgetedGeometry": [reduced.mappedSize.width, reduced.mappedSize.height],
+                "projectedSize": [projectedUse.width, projectedUse.height],
+                "projectedCorners": try corners(projectedCandidate.texture),
+                "projectedActualResample": projectedUse.isReduced && projectedUse.baseMip == 0
+                    && projectedUse.reason == .resampledColor,
+                "fullAxisUnchanged": fullAxisCandidate.ordinaryTextureUse == nil
+                    && fullAxisCandidate.mappedSize == candidate.mappedSize,
+                "budgetedRealBase": use.baseMip == 0 && use.mipCount == 5
+                    && use.reason == .resampledColor && use.isReduced,
+                "sharedExactUnchanged": kept.ordinaryTextureUse == nil && kept.mappedSize == candidate.mappedSize,
                 "strictRejectsNonidentity": strictRejectsNonidentity])
         }
         // Truncated EXIF APP1, with no pixel extent/header. Qualify the actual
@@ -526,6 +621,27 @@ enum Harness {
         let invalidURL = directory.appendingPathComponent("invalid-header.jpg")
         try invalid.write(to: invalidURL)
         let rejected = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["invalid": invalidURL], device: device)
+        let wideURL = directory.appendingPathComponent("wide-gamut.jpg")
+        let wide = CGImage(width: width, height: height, bitsPerComponent: 8,
+            bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.displayP3)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+            provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
+            shouldInterpolate: false, intent: .defaultIntent)!
+        let wideData = try encodedImage(orientation: nil, type: "public.jpeg", sourceImage: wide)
+        try wideData.write(to: wideURL)
+        let wideLoad = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["wide": wideURL], device: device,
+            colorBudget: ["wide": .maximumLongEdge(24)])
+        let replacementURL = directory.appendingPathComponent("replacement-revision.jpg")
+        try encodedImage(orientation: 1, type: "public.jpeg", sourceImage: image).write(to: replacementURL)
+        let selection = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["image": replacementURL],
+            device: device, colorBudget: ["image": .minimumExtent(SIMD2(21, 13))])
+        guard let generation = selection.textureCandidates["image"]?.generation else { throw HarnessError.textureRead }
+        let promoted = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["image": replacementURL],
+            device: device, contentGeneration: 2, replacingGeneration: generation)
+        try encodedImage(orientation: 6, type: "public.jpeg", sourceImage: image)
+            .write(to: replacementURL, options: .atomic)
+        let stale = SceneUserPropertyTextureLoader().load(urlsByPropertyKey: ["image": replacementURL],
+            device: device, contentGeneration: 3, replacingGeneration: generation)
         let truncated = Data([0xFF, 0xD8, 0xFF])
         return ["rows": rows, "invalidMetadataRejected": rejected.textures.isEmpty && rejected.textureCandidates.isEmpty
             && SceneImageTextureUploader.sourceImageSize(from: invalidURL) == nil
@@ -533,6 +649,13 @@ enum Harness {
             && SceneImageTextureUploader.decodeSourceImage(invalid) == nil
             && SceneTextureMipUploader.embeddedImagePixelSize(invalid) == nil
             && SceneTextureMipUploader.decodeEmbeddedImages([invalid]) == nil,
+            "wideGamutKeepsOriginal": SceneImageTextureUploader.decodeSourceImage(wideData)?.colorSpace?.isWideGamutRGB == true
+                && wideLoad.textures["wide"]?.width == width
+                && wideLoad.textureCandidates["wide"]?.ordinaryTextureUse == nil,
+            "matchingRevisionPromotes": selection.projectionReloadURLs["image"] == replacementURL
+                && promoted.textureCandidates["image"]?.generation == generation
+                && promoted.textures["image"]?.width == width && promoted.projectionReloadURLs.isEmpty,
+            "replacementRevisionRejected": stale.textures.isEmpty,
             "truncatedMetadataRejected": SceneImageTextureUploader.sourceImageSize(truncated) == nil
                 && SceneImageTextureUploader.decodeSourceImage(truncated) == nil]
     }

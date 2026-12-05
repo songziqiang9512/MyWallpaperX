@@ -63,8 +63,7 @@
             entries[casterID] = [entry]
         }
         let renderer = SceneMetalRenderer(device: device,
-            resources: .init(pipeline: pipeline, entries: entries,
-                directionalShadowDimensionLimit: directionalLimit))
+            resources: .init(pipeline: pipeline, entries: entries))
         let cameraDescriptor = SceneRenderDescriptor.CameraDescriptor(
             eye: [0, 0, 0], center: [0, 0, -1], up: [0, 1, 0],
             orthoWidth: 64, orthoHeight: 64, fovDegrees: nil,
@@ -121,7 +120,7 @@
             clearColor: MTLClearColorMake(0, 0, 0, 1), clearEnabled: true)
         let pool = SceneOffscreenTexturePool(device: device, pixelFormat: .bgra8Unorm,
             residentByteBudget: item["budgetBytes"] as! Int)
-        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb)
+        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb, shadowDimensionLimit: directionalLimit)
         state.shadowLights = directionalLimit == nil ? [] : lights
         let dynamic = SceneDynamicSnapshot.empty(frameIndex: 1, generation: 1)
         let visible = Set(layers.map(\.id))
@@ -196,6 +195,12 @@
         case .disabled: ["state": "disabled"]
         case nil: ["state": "unknown"]
         }
+        let shadowBytesBeforeRetirement = pool.residentByteCost
+        if let nextLimit = item["retireAboveFaceLimit"] as? Int {
+            pool.retireOversizedModelShadows(faceLimit: nextLimit,
+                pointAtlasWidthLimit: nextLimit * SceneStaticModelShadowProjection.pointAtlasColumns)
+        }
+        let shadowBytesBeforeCompletion = pool.residentByteCost
         leases.forEach { $0.arm(on: cb) }
         state.arm(on: cb)
         cb.commit()
@@ -209,6 +214,8 @@
             "maps": maps, "shadowUse": observed, "colorRGBA": [pixel[2], pixel[1], pixel[0], pixel[3]],
             "colorEncodedLit": colorEncodedLit, "finished": finished,
             "completed": cb.status == .completed && cb.error == nil,
-            "shadowResidentBytes": pool.residentByteCost, "shadowPipelinesSkipped": shadowPipelinesSkipped]
+            "shadowResidentBytes": pool.residentByteCost, "shadowPipelinesSkipped": shadowPipelinesSkipped,
+            "shadowBytesBeforeRetirement": shadowBytesBeforeRetirement,
+            "shadowBytesBeforeCompletion": shadowBytesBeforeCompletion]
     }
 }

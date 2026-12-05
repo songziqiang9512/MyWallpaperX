@@ -84,7 +84,7 @@ extension WallpaperManager {
         runtimeSwitchingConfigured = true
         let engine = WallpaperEngine.shared
         engine.videoEndDeliveryAdmission = { [weak self] in
-            self?.admitsDeferredVideoEnd() ?? false
+            self?.hasSettledVideoSelection() ?? false
         }
         engine.switchPrepared = { [weak self] ticket, endpoint in self?.switchPrepared(ticket, endpoint: endpoint) }
         engine.switchVisible = { [weak self] ticket, id in self?.switchVisible(ticket, executionID: id) }
@@ -155,8 +155,8 @@ extension WallpaperManager {
             shouldLoopCurrentItem: shouldLoopCurrentItemInEngine())
     }
 
-    func admitsDeferredVideoEnd() -> Bool {
-        playbackSwitch.pending == nil && playbackSwitch.activity == nil
+    func hasSettledVideoSelection() -> Bool {
+        playbackSwitch.pending == nil && playbackSwitch.activity == nil && playbackSwitch.committedOutputActive
             && playbackSwitch.cancellations.isEmpty && playbackSwitch.retirements.isEmpty
             && playbackSwitch.committed?.ticket.runtime == .video
     }
@@ -305,6 +305,7 @@ extension WallpaperManager {
         drainingSwitchEffects = true
         defer {
             drainingSwitchEffects = false
+            settleVideoDisplayScope()
             WallpaperEngine.shared.replayDeferredVideoEndIfNeeded()
         }
         while !switchEffectQueue.isEmpty {
@@ -346,6 +347,7 @@ extension WallpaperManager {
                     // 还读取引擎的执行事实。finalize 同步采纳这些事实后再
                     // 统一通知现有观察者，不能让它们停在上一张的播放状态。
                     objectWillChange.send()
+                    finishSceneQualitySelection(selection)
                 }
             case let .retire(barrier, selection):
                 let done = { [weak self] in
@@ -414,6 +416,7 @@ extension WallpaperManager {
                 }
                 WallpaperEngine.shared.replayDeferredVideoEndIfNeeded()
             case let .lost(ticket, reason):
+                if sceneQualityReload?.candidate == ticket { sceneQualityReload = nil }
                 let hasSource = libraryPlaybackSequence.committed?.ticket == ticket
                 if playbackSwitch.pending == nil { switchDeadline?.cancel() }
                 pendingSystemWallpaperSyncWorkItem?.cancel()
@@ -440,7 +443,8 @@ extension WallpaperManager {
               selection.executionID?.uuidString ?? "none", recovery)
 #endif
         guard let value = switchSelections[selection.ticket.id] else { return }
-        if sceneQualityReload?.candidate == selection.ticket { sceneQualityReload = nil }
+        if let reload = sceneQualityReload, case .replacement = reload.source,
+           reload.candidate == selection.ticket { sceneQualityReload = nil }
         let libraryCommit = libraryPlaybackSequence.commit(selection.ticket, recovery: recovery)
         if let libraryCommit, libraryCommit.cause == .userSelection, case let .video(wallpaper) = value {
             // Retain the initial-index merge protection, after real success.
@@ -474,7 +478,7 @@ extension WallpaperManager {
             refreshAutoSwitchTimerIfNeeded()
         } else { stopAutoSwitchTimer() }
         switch value {
-        case let .video(wallpaper): if settings.syncSystemWallpaper { syncSystemWallpaper(with: wallpaper) }
+        case let .video(wallpaper): updateCommittedVideoStill(with: wallpaper)
         case let .web(recordID): if let recordID { scheduleRuntimeFrameSystemWallpaperSync(kind: .web, recordID: recordID) }
         case let .scene(recordID): if let recordID { scheduleRuntimeFrameSystemWallpaperSync(kind: .scene, recordID: recordID) }
         case .systemStill: break

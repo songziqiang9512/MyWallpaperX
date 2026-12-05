@@ -14,12 +14,15 @@ extension SceneDesktopWallpaperSession {
     struct SurfaceQualityStatus {
         struct Use: Hashable {
             let samples: Int?
+            let requestedSamples: Int?
             let didFailPreparation: Bool
             let shadow: SceneShadowUse?
+            let shadowTier: SceneShadowQuality?
             let volume: SceneVolumeUse?
             var textures: SceneTextureUseSample?
             let postProcessing: ScenePostProcessingUse?
             let reflection: SceneReflectionUse?
+            let localSamples: Int?
         }
 
         struct Observation {
@@ -28,20 +31,24 @@ extension SceneDesktopWallpaperSession {
         }
 
         private(set) var completed: Use?
+        // A completed hide can clear the visible sample without restarting warmup.
+        private(set) var witnessedOrdinaryTexture = false
+        private(set) var witnessedReducedTexture = false
         private var inFlight: [Use: Int] = [:]
         private var latestSubmission: UInt64 = 0
         private var latestCompletion: UInt64 = 0
 
         mutating func observe(
             _ samples: Int?, didFailPreparation: Bool = false, shadow: SceneShadowUse? = nil,
-            volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
-            postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil
+            shadowTier: SceneShadowQuality? = nil, volume: SceneVolumeUse? = nil, textures: SceneTextureUseSample? = nil,
+            postProcessing: ScenePostProcessingUse? = nil, reflection: SceneReflectionUse? = nil,
+            localSamples: Int? = nil, requestedSamples: Int? = nil
         ) -> Observation? {
             guard samples != nil || shadow != nil || volume != nil || textures != nil
                     || postProcessing != nil || reflection != nil else { return nil }
-            let use = Use(samples: samples, didFailPreparation: samples == 1 && didFailPreparation,
-                          shadow: shadow, volume: volume, textures: textures, postProcessing: postProcessing,
-                          reflection: reflection)
+            let use = Use(samples: samples, requestedSamples: requestedSamples, didFailPreparation: samples == 1 && didFailPreparation,
+                          shadow: shadow, shadowTier: shadowTier, volume: volume, textures: textures, postProcessing: postProcessing,
+                          reflection: reflection, localSamples: localSamples)
             var comparison = use
             comparison.textures = textures ?? completed?.textures
             if comparison == completed, inFlight.isEmpty || (inFlight.count == 1 && inFlight[use] != nil) { return nil }
@@ -56,6 +63,15 @@ extension SceneDesktopWallpaperSession {
             guard succeeded, observation.revision > latestCompletion else { return false }
             latestCompletion = observation.revision
             var use = observation.use
+            if let textures = use.textures {
+                if textures.revision != completed?.textures?.revision {
+                    witnessedOrdinaryTexture = false
+                    witnessedReducedTexture = false
+                }
+                witnessedOrdinaryTexture = witnessedOrdinaryTexture
+                    || textures.bindings.reduced != nil || textures.bindings.retained != nil
+                witnessedReducedTexture = witnessedReducedTexture || textures.bindings.reduced != nil
+            }
             use.textures = use.textures ?? completed?.textures
             guard completed != use else { return false }
             completed = use
@@ -64,12 +80,13 @@ extension SceneDesktopWallpaperSession {
     }
 
     var rasterDisplayStatuses: [SceneRasterDisplayStatus] {
-        let rasterRequest = launchContext?.rasterSamples
+        let deviceSamples = launchContext?.rasterSamples.device
         return surfaces.sorted { $0.key < $1.key }.map { displayID, surface in
             let use = surface.qualityStatus.completed
             let fallback: SceneRasterDisplayStatus.Fallback?
-            if let use, let samples = use.samples, let rasterRequest, samples < rasterRequest.requested {
-                if rasterRequest.device < rasterRequest.requested { fallback = .deviceUnsupported }
+            if let use, let samples = use.samples, let requested = use.requestedSamples,
+               max(samples, use.localSamples ?? 1) < requested {
+                if let deviceSamples, deviceSamples < requested { fallback = .deviceUnsupported }
                 else if use.didFailPreparation { fallback = .preparationFailed }
                 else { fallback = .compatiblePathUnavailable }
             } else {
@@ -77,7 +94,8 @@ extension SceneDesktopWallpaperSession {
             }
             return .init(displayID: displayID, samples: use?.samples, fallback: fallback,
                          shadow: use?.shadow, volume: use?.volume, textures: use?.textures?.bindings,
-                         postProcessing: use?.postProcessing, reflection: use?.reflection)
+                         postProcessing: use?.postProcessing, reflection: use?.reflection,
+                         localSamples: use?.localSamples, shadowTier: use?.shadowTier, requestedSamples: use?.requestedSamples)
         }
     }
 
@@ -104,22 +122,40 @@ extension SceneDesktopWallpaperSession {
 #else
         let performanceTelemetry = SceneFramePerformanceTelemetry.debugEvidence
 #endif
+        let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
+        let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed
+        let shadowTier = sceneShadowQuality
+        let rasterSamples = requestedRasterSamples
+        let volumeLighting = sceneVolumeLighting
+        let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
+            if surface.waitsForQualityQueue {
+                frameOutcomes.append(.deferred(reasonCode: "previous-quality-attachments"))
+                continue
+            }
 #if DEBUG
             let simulationFrameIndex = surface.simulationFrame?.timing.frameIndex ?? 0
             let mainFrameStart = ProcessInfo.processInfo.systemUptime
 #endif
             let textureRevision = surface.metalView.ordinaryTextureRevision
+            let propertyRevision = surface.simulationFrame?.propertyRevision
             let confirmedTextures = surface.qualityStatus.completed?.textures
-            let needsFirstBinding = surface.metalView.hasPreparedOrdinaryTexture
-                && confirmedTextures?.bindings.reduced == nil && confirmedTextures?.bindings.retained == nil
-            let needsFirstReducedBinding = surface.metalView.hasPreparedSmallerTexture
-                && confirmedTextures?.bindings.reduced == nil
+            let needsFirstBinding = !surface.qualityStatus.witnessedOrdinaryTexture
+                && (surface.metalView.hasPreparedOrdinaryTexture || surface.particlePlayback?.hasPreparedOrdinaryColor == true)
+            let needsFirstReducedBinding = !surface.qualityStatus.witnessedReducedTexture
+                && (surface.metalView.hasPreparedSmallerTexture || surface.particlePlayback?.hasPreparedReducedColor == true)
             let observesTextures = onDisplayQualityChanged != nil
-                && (confirmedTextures?.revision != textureRevision || needsFirstBinding || needsFirstReducedBinding)
+                && (confirmedTextures?.revision != textureRevision || confirmedTextures?.propertyRevision != propertyRevision
+                    || needsFirstBinding || needsFirstReducedBinding)
+            let bloom = surface.simulationFrame.map {
+                outputBloom.resolving($0.context.dynamicValues, frozenUserValues: frozenUserValues)
+            } ?? outputBloom
             let frameOutcome = surface.metalView.renderFrame(
-                simulationFrame: surface.simulationFrame,
+                simulationFrame: surface.simulationFrame, bloom: bloom,
+                shadowTier: shadowTier, volumeLighting: volumeLighting, usesPreparedMSAA: rasterSamples > 1,
+                sceneReflectionEnabled: sceneReflectionEnabled,
+                onReflectionSnapshotPublished: surface.onReflectionSnapshotPublished,
                 dynamicTextSnapshot: dynamicTextSnapshot,
                 collectsInitialVideoReadiness: true,
                 textureUseRevision: observesTextures ? textureRevision : nil,
@@ -158,8 +194,11 @@ extension SceneDesktopWallpaperSession {
             let outcomeIndex = frameOutcomes.count - 1
             var presentsFrame = true
             var hasPendingVideo = false
+            var awaitsRunningReflectionSnapshot = false
             var readySources: Set<UUID> = []
             if case let .prepared(candidate) = frameOutcomes[outcomeIndex], candidate.isReady {
+                awaitsRunningReflectionSnapshot = surface.onReflectionSnapshotPublished != nil && !sceneClock.isPaused
+                    && candidate.renderUse?.reflection == .waitingForHistory
                 readySources = videoTextureSourceRegistry?.sourceIncarnations(
                     for: candidate.initialVideoPresentation?.readyLayerIDs ?? [],
                     deviceRegistryID: surface.metalView.metalDevice.registryID
@@ -188,7 +227,8 @@ extension SceneDesktopWallpaperSession {
                 }
 #endif
                 observeSurfaceCompletion(
-                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame
+                    candidate, surface: surface, displayID: displayID, attempt: attempt, presentsFrame: presentsFrame,
+                    shadowTier: shadowTier, requestedSamples: rasterSamples
                 )
             }
             let submitted = SceneMetalRenderer.submitPreparedFrame(
@@ -206,6 +246,7 @@ extension SceneDesktopWallpaperSession {
                 }
                 // Pending video needs paused retries even after presentation times out.
                 surface.didSubmitSimulationFrame = presentsFrame && !hasPendingVideo
+                    && !awaitsRunningReflectionSnapshot
                 surface.metalView.commitPreparedMaterialAssetFrame()
                 surface.metalView.commitPreparedFrameTexturePublication()
                 surface.metalView.commitPreparedDynamicTextFrame()
@@ -261,23 +302,33 @@ extension SceneDesktopWallpaperSession {
     private func observeSurfaceCompletion(
         _ candidate: SceneMetalRenderer.PreparedFrame,
         surface: Surface, displayID: CGDirectDisplayID,
-        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool
+        attempt: SceneInitialPresentationCohort.AttemptToken?, presentsFrame: Bool, shadowTier: SceneShadowQuality,
+        requestedSamples: Int
     ) {
+        let bloomRetirement = presentsFrame && candidate.renderUse?.postProcessing?.bloom == .disabled
+            ? surface.metalView.renderer.bloomPostProcess?.pendingStandardTargetRetirement : nil
         let qualityAttempt = onDisplayQualityChanged != nil && presentsFrame
             ? candidate.renderUse.flatMap { use in
-                surface.qualityStatus.observe(use.rasterSampleCount,
+                var textures = use.textures
+                textures?.propertyRevision = surface.simulationFrame?.propertyRevision
+                return surface.qualityStatus.observe(use.rasterSampleCount,
                     didFailPreparation: use.didFailMultisamplePreparation,
-                    shadow: use.shadow.map { shadowsDisabled ? .disabled : $0 },
-                    volume: use.volume.map { allowsProjectedSpotVolume ? $0 : .disabled }, textures: use.textures,
-                    postProcessing: use.postProcessing, reflection: use.reflection)
+                    shadow: use.shadow.map { shadowTier == .disabled ? .disabled : $0 },
+                    shadowTier: use.shadow.map { _ in shadowTier },
+                    volume: use.volume, textures: textures,
+                    postProcessing: use.postProcessing, reflection: use.reflection,
+                    localSamples: use.terminalRasterSampleCount, requestedSamples: use.rasterSampleCount.map { _ in requestedSamples })
             }
             : nil
         guard awaitsInitialPresentation || sceneClock.isPaused
-            || surface.videoSwitchDeadline != nil || qualityAttempt != nil else { return }
+            || surface.videoSwitchDeadline != nil || qualityAttempt != nil || bloomRetirement != nil else { return }
         if sceneClock.isPaused { surface.pendingPausedFrame = candidate }
         candidate.whenCompleted { [weak self, weak surface, weak candidate] succeeded in
             DispatchQueue.main.async {
                 guard let self, let surface, self.surfaces[displayID] === surface else { return }
+                if succeeded, let bloomRetirement {
+                    surface.metalView.renderer.bloomPostProcess?.completeStandardTargetRetirement(bloomRetirement)
+                }
                 if let qualityAttempt, surface.qualityStatus.complete(qualityAttempt, succeeded: succeeded) {
                     self.onDisplayQualityChanged?()
                 }

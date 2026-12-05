@@ -35,6 +35,8 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame?
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
+        var waitsForQualityQueue = false
+        var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
         var qualityStatus = SurfaceQualityStatus()
@@ -147,9 +149,19 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit = SceneScreenTopology.conservativeCadenceLimit
     private(set) var scenePostProcessing: ScenePostProcessingMode
-    let allowsProjectedSpotVolume: Bool
-    let shadowsDisabled: Bool
-    let allowsSceneReflection: Bool
+    private(set) var inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none
+    let preparedVolumeLighting: SceneVolumeLightingQuality
+    private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
+    private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
+    private(set) var sceneShadowQuality: SceneShadowQuality
+    private(set) var requestedRasterSamples = 1
+    private(set) var canSwitchPreparedMSAA = false
+    private(set) var inPlaceShadowSupport: SceneShadowInPlaceSupport = .none
+    var hasNoPotentialShadowMaps: Bool {
+        surfaces.values.allSatisfy { $0.metalView.renderer.staticModelResources.hasNoPotentialShadowMaps }
+    }
+    private(set) var inPlaceReflectionSupport: SceneReflectionInPlaceSupport
+    private(set) var sceneReflectionEnabled: Bool
     var fitsCanvas = false {
         didSet {
             guard presentation.fitsCanvas(systemFit: oldValue) != presentation.fitsCanvas(systemFit: fitsCanvas) else { return }
@@ -171,19 +183,108 @@ final class SceneDesktopWallpaperSession {
         retuneFrameDriver()
     }
 
-    func applyScenePostProcessing(_ mode: ScenePostProcessingMode) {
-        guard mode != scenePostProcessing,
-              mode.preparationMode == scenePostProcessing.preparationMode else { return }
-        scenePostProcessing = mode
-        let requestsDisplayHDR = mode.requestsDisplayHDR
+    func applySceneRenderQuality(_ quality: SceneRenderQuality) {
+        let postProcessing = quality.postProcessing
+        let changesPostProcessing = postProcessing != scenePostProcessing
+            && inPlacePostProcessingSupport.satisfies(postProcessing, prepared: scenePostProcessing)
+        let changesBloom = changesPostProcessing && inPlacePostProcessingSupport == .standardBloom
+        let changesDisplayHDR = changesPostProcessing && postProcessing.usesHDRWorkingDomain
+        if changesPostProcessing { scenePostProcessing = postProcessing }
+        let changesVolume = quality.volumeLighting != sceneVolumeLighting
+            && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
+        let switchesVolumeOrder = inPlaceVolumeSupport == .pointBothOrders
+        let changesVolumeOutput = changesVolume && inPlaceVolumeSupport != .noProducer
+            && (switchesVolumeOrder || quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled)
+        let retiresPointVolumeDepth = changesVolumeOutput && !quality.volumeLighting.isEnabled
+            && (switchesVolumeOrder || inPlaceVolumeSupport == .pointLight)
+        if changesVolume { sceneVolumeLighting = quality.volumeLighting }
+        let reflectionEnabled = quality.reflections == .enabled
+        let changesReflectionIntent = inPlaceReflectionSupport != .none && reflectionEnabled != sceneReflectionEnabled
+        let changesReflection = changesReflectionIntent && inPlaceReflectionSupport == .prepared
+        if changesReflectionIntent { sceneReflectionEnabled = reflectionEnabled }
+        let changesShadowTier = quality.shadows != sceneShadowQuality && inPlaceShadowSupport.permits(quality.shadows)
+        let reducedShadowLimit: Int?
+        if changesShadowTier {
+            let previousLimit = sceneShadowQuality.directionalDimensionLimit ?? 0
+            sceneShadowQuality = quality.shadows
+            let limit = sceneShadowQuality.directionalDimensionLimit ?? 0
+            reducedShadowLimit = limit < previousLimit ? limit : nil
+        } else { reducedShadowLimit = nil }
+        let nextRasterSamples = quality.antiAliasing.sampleCount
+        let changesRaster = canSwitchPreparedMSAA && nextRasterSamples != requestedRasterSamples
+            && (nextRasterSamples == 1 || nextRasterSamples == launchContext?.rasterSamples.requested)
+        if changesRaster { requestedRasterSamples = nextRasterSamples }
+        let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier || changesRaster
+        guard changesRenderedEffects || changesDisplayHDR else { return }
+
+
+        let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
+        var redraw = false
+        for (displayID, surface) in surfaces {
+            if let reducedShadowLimit {
+                surface.metalView.retireOversizedModelShadows(faceLimit: reducedShadowLimit)
+            }
+            let hasRetiredVolumePins = retiresPointVolumeDepth && surface.metalView.retirePointVolumeDepth()
+            if (hasRetiredVolumePins || (changesShadowTier && canRedrawEffects)), !surface.waitsForQualityQueue,
+               let barrier = surface.metalView.renderer.commandQueue.makeCommandBuffer() {
+                // Finish prior GPU leases before a paused reopen can allocate again.
+                surface.waitsForQualityQueue = true
+                barrier.addCompletedHandler { [weak self, weak surface] _ in
+                    DispatchQueue.main.async {
+                        guard let self, let surface, self.surfaces[displayID] === surface else { return }
+                        surface.waitsForQualityQueue = false
+                        if self.sceneClock.isPaused, self.isVisible, self.isOutputActive { self.startFrameDriver() }
+                    }
+                }
+                barrier.commit()
+            }
+            if changesBloom {
+                surface.metalView.renderer.bloomPostProcess?.setStandardTargetsRetiring(postProcessing == .disabled)
+            }
+            if changesReflection {
+                if reflectionEnabled {
+                    surface.onReflectionSnapshotPublished = { [weak self, weak surface] in
+                        guard let self, let surface, surface.onReflectionSnapshotPublished != nil,
+                              self.surfaces[displayID] === surface else { return }
+                        surface.onReflectionSnapshotPublished = nil
+                        surface.didSubmitSimulationFrame = false
+                        if self.sceneClock.isPaused, self.isVisible, self.isOutputActive {
+                            self.startFrameDriver()
+                        }
+                    }
+                } else {
+                    surface.onReflectionSnapshotPublished = nil
+                    surface.metalView.retireReflectionSnapshots()
+                }
+            }
+            if changesDisplayHDR, surface.metalView.setDisplayHDRRequested(postProcessing.requestsDisplayHDR),
+               invalidatePausedDisplayOutput(for: surface) {
+                redraw = redraw || !surface.waitsForQualityQueue
+            } else if changesRenderedEffects, surface.simulationFrame != nil {
+                // Pausing may stop the timer before it submits these modes.
+                surface.didSubmitSimulationFrame = false
+                if canRedrawEffects && !surface.waitsForQualityQueue { redraw = true }
+            }
+        }
+        if redraw { startFrameDriver() }
+    }
+
+    func refreshPausedBloom(previousUserValues: [SceneDynamicTarget: SceneDynamicValue],
+                                    in context: SceneDesktopWallpaperLaunchContext) {
+        guard scenePostProcessing.appliesBloom, sceneClock.isPaused, isVisible else { return }
+        let authored = context.runtimeInput.renderDescriptor.camera.bloom
+        guard authored.allowsBloom else { return }
         var redraw = false
         for surface in surfaces.values {
-            if surface.metalView.setDisplayHDRRequested(requestsDisplayHDR),
+            guard let snapshot = surface.simulationFrame?.context.dynamicValues else { continue }
+            let previous = authored.resolving(snapshot, frozenUserValues: previousUserValues)
+            let current = authored.resolving(snapshot, frozenUserValues: context.liveState.userValues)
+            if (previous.enabled || current.enabled), previous != current,
                invalidatePausedDisplayOutput(for: surface) {
                 redraw = true
             }
         }
-        if redraw { startFrameDriver() }
+        if redraw, isOutputActive { startFrameDriver() }
     }
 
     func invalidatePausedDisplayOutput(for surface: Surface) -> Bool {
@@ -226,16 +327,20 @@ final class SceneDesktopWallpaperSession {
     init(textureDecodeCacheBudget: SceneTextureDecodeCacheBudget,
          surfacePreparationQueue: DispatchQueue,
          scenePostProcessing: ScenePostProcessingMode,
-         shadowsDisabled: Bool = false, allowsProjectedSpotVolume: Bool = true,
+         sceneShadowQuality: SceneShadowQuality = .adaptive,
+         preparedVolumeLighting: SceneVolumeLightingQuality = .enabled,
          allowsSceneReflection: Bool = true,
+         inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
          userShortcutOpener: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) }) {
         self.userShortcutOpener = userShortcutOpener
         self.textureDecodeCacheBudget = textureDecodeCacheBudget
         self.surfacePreparationQueue = surfacePreparationQueue
         self.scenePostProcessing = scenePostProcessing
-        self.allowsProjectedSpotVolume = allowsProjectedSpotVolume
-        self.shadowsDisabled = shadowsDisabled
-        self.allowsSceneReflection = allowsSceneReflection
+        self.preparedVolumeLighting = preparedVolumeLighting
+        self.sceneVolumeLighting = preparedVolumeLighting
+        self.sceneShadowQuality = sceneShadowQuality
+        self.inPlaceReflectionSupport = inPlaceReflectionSupport
+        self.sceneReflectionEnabled = allowsSceneReflection
         installObservers()
     }
 
@@ -266,6 +371,7 @@ final class SceneDesktopWallpaperSession {
         )
         sceneScriptPuppetPoseSurface = nil
         launchContext = context
+        requestedRasterSamples = context.rasterSamples.requested
         mediaThumbnailTextures = SceneMediaThumbnailTextureStore(
             device: context.preparedDeviceResources.device,
             textureUploadCommandQueue: context.preparedDeviceResources.baseImages.textureLoader.uploadCommandQueue,
@@ -299,6 +405,70 @@ final class SceneDesktopWallpaperSession {
         guard installInitialSurfaces(preparedSurfaces) else {
             stop()
             throw SceneDesktopWallpaperHostLaunchError.noSurface
+        }
+        let descriptor = context.runtimeInput.renderDescriptor
+        inPlacePostProcessingSupport = if context.canKeepOrdinaryPostProcessingWithoutBloom {
+            .noBloom
+        } else if scenePostProcessing == .enabled, descriptor.camera.clearEnabled, !descriptor.hdrEnabled,
+                  !context.sceneScriptScalarProgram.hasBloomOwner,
+                  surfaces.values.allSatisfy({ surface in
+                      surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
+                          && surface.metalView.renderer.bloomPostProcess != nil
+                  }) {
+            .standardBloom
+        } else {
+            .none
+        }
+        if context.hasNoReflectionReceivers {
+            inPlaceReflectionSupport = .noReceiver
+        }
+        let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
+        canSwitchPreparedMSAA = requestedRasterSamples > 1 && requestedRasterSamples == context.rasterSamples.device
+            && descriptor.camera.clearEnabled && !context.mayReadSourceSceneEnvironment
+            && renderers.allSatisfy { $0.multisampleTargets != nil
+                && !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }
+        inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
+           context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,
+           !context.mayReadSourceSceneEnvironment,
+           renderers.allSatisfy({ !$0.hasPreparedReflectionConsumers && !$0.mayKeepRenderedColorHistory }) {
+            context.materialAssetCatalog.modelAlbedoSurvivesShadowToggle ? .allTiers : .enabledTiers
+        } else {
+            .none
+        }
+        var hasPotentialPointVolume = false
+        var hasPotentialSpotVolume = false
+        for layer in descriptor.layers {
+            hasPotentialPointVolume = hasPotentialPointVolume
+                || layer.pointLight?.volumeContribution(withoutOccluders: true) != nil
+            hasPotentialSpotVolume = hasPotentialSpotVolume || layer.spotLight?.castsVolumetrics == true
+            if hasPotentialPointVolume && hasPotentialSpotVolume { break }
+        }
+        if !hasPotentialPointVolume && !hasPotentialSpotVolume {
+            inPlaceVolumeSupport = .noProducer
+        } else if preparedVolumeLighting.isEnabled {
+            let pointCount = preparedVolumeLighting == .ultra ? 6 : 4
+            let volumeSupport: SceneVolumeInPlaceSupport
+            if renderers.allSatisfy({ $0.pointVolumePipelines?.supportsBothOrders == true }) {
+                volumeSupport = .pointBothOrders
+            } else if renderers.allSatisfy({
+                $0.pointVolumePipelines?.pipeline(for: preparedVolumeLighting)?.quadraturePointCount == pointCount
+            }) {
+                volumeSupport = .pointLight
+            } else if descriptor.camera.clearEnabled,
+                      renderers.allSatisfy(\.hasPreparedSpotlight),
+                      !hasPotentialPointVolume {
+                volumeSupport = .spotlight
+            } else {
+                volumeSupport = .none
+            }
+            // Mixed point and cone preparation keeps its single-sample boundary.
+            let allowsSpotlightEdit = volumeSupport == .spotlight || context.rasterSamples.requested == 1
+            if volumeSupport != .none, renderers.allSatisfy({
+                !$0.hasPreparedReflectionConsumers
+                    && (!$0.hasPreparedSpotlight || (allowsSpotlightEdit && !$0.mayKeepRenderedColorHistory))
+            }) {
+                inPlaceVolumeSupport = volumeSupport
+            }
         }
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=activate-surfaces elapsedMs=%.0f", (CACurrentMediaTime() - activateStageStart) * 1000)
@@ -366,6 +536,7 @@ final class SceneDesktopWallpaperSession {
     }
 
     func setOutputActive(_ active: Bool, playbackPaused: Bool) {
+        let reactivatesOutput = active && !isOutputActive
         isOutputActive = active
         setPlaybackPaused(playbackPaused || !active)
         soundPlaybackRegistry?.setMuted(!active || !isVisible || PlaybackMuteState.shared.isMuted)
@@ -375,6 +546,10 @@ final class SceneDesktopWallpaperSession {
             removePointerEventMonitors()
         }
         reconcileSystemMediaDemand()
+        if reactivatesOutput, isVisible, sceneClock.isPaused,
+           surfaces.values.contains(where: { $0.simulationFrame != nil && !$0.didSubmitSimulationFrame }) {
+            startFrameDriver()
+        }
     }
 
 

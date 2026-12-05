@@ -215,6 +215,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         // single-provider dependency is reserved, empty otherwise.
         let dependencyEffects: [SceneDependencyEffectInput]
         let dependencyUnavailability: DependencyUnavailability?
+        var puppetAtlasSurface: ScenePuppetAtlasSurface?
         var stageActivationDecisions: [SceneAuthoredEffectRenderPlan.EffectKey:
             SceneResolvedMaterialStageActivationPolicy.Decision] = [:]
 

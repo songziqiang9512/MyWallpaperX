@@ -474,6 +474,7 @@ extension SceneMetalRenderer {
             let capturesMainTarget: Bool
             let capturedGeometry = claim.sourceRoute == .capturedLayerTexture ? imageTextures.geometryProducts[layerID] : nil
             var sourceUniforms: SceneLayerFragmentUniforms? = nil
+            var atlasPlacement: (geometry: SceneGeometryProduct, model: simd_float4x4)?
             switch claim.sourceRoute {
             case .capturedLayerTexture:
                 guard let source = capturedLayerSource else {
@@ -485,6 +486,7 @@ extension SceneMetalRenderer {
                     // uniforms; the final mesh draw still consumes raw vertex
                     // positions with the unscaled geometry MVP exactly once.
                     let model = geometryModel(layer, geometry)
+                    atlasPlacement = (geometry, model)
                     let size = SceneMatrix.scale(SIMD3(
                             geometry.authoredSize.x,
                             geometry.authoredSize.y,
@@ -656,7 +658,7 @@ extension SceneMetalRenderer {
             } else {
                 sceneBackgroundResource = nil
             }
-            let frameInputs = SceneResolvedMaterialRuntimeBridge.FrameInputs(
+            var frameInputs = SceneResolvedMaterialRuntimeBridge.FrameInputs(
                 dynamicValues: frameContext.dynamicValues,
                 cursorUV: cursor ?? .zero,
                 previousCursorUV: previousCursor ?? cursor ?? .zero,
@@ -702,9 +704,17 @@ extension SceneMetalRenderer {
                 sourceRouteCapturesTexture = false
             }
             let lightingProfile = baseMaterialProviderBindings.lightingProfile(for: layer)
-            if lightingProfile?.surfaceEnabled == true,
-               sourceRouteCapturesTexture,
-               sourceTexture != nil {
+            let drawsLitSurface = lightingProfile?.drawsSurface(allowsSceneReflection: environmentSource != nil) == true
+            if let lightingProfile, lightingProfile.lightsFromPuppetAtlas
+                || environmentSource != nil && lightingProfile.reflectsFromPuppetGeometry,
+               let atlasPlacement, atlasPlacement.geometry.samplingTexture === sourceTexture,
+               utilityExecution.memberRootsByLayerID[layerID] == nil,
+               !cameraFrame.resolvesPerspective(for: layer), !dependencyRuntime.requiresEffect(for: layerID) {
+                frameInputs.puppetAtlasSurface = preparePuppetAtlasSurface(profile: lightingProfile,
+                    geometry: atlasPlacement.geometry, model: atlasPlacement.model, camera: cameraFrame,
+                    layer: layer, lighting: frameLightSnapshot, dynamicValues: frameContext.dynamicValues,
+                    environmentSource: environmentSource)
+            } else if drawsLitSurface, sourceRouteCapturesTexture, sourceTexture != nil {
                 switch makeLitCapturePayload(
                     profile: lightingProfile,
                     snapshot: frameLightSnapshot,
@@ -740,7 +750,7 @@ SceneBaseMaterialLitCaptureMissLog.record(
                effectSourceExtentContract == .scalableStandard,
                (layer.colorBlendMode ?? 0) == 0,
                terminalReplayTarget === mainTarget, mainTarget.pixelFormat == .bgra8Unorm,
-               lightingProfile?.surfaceEnabled != true,
+               !drawsLitSurface,
                !cameraFrame.resolvesPerspective(for: layer),
                !dependencyRuntime.requiresGraphOutputCapture(for: layerID),
                let sourceCandidate,

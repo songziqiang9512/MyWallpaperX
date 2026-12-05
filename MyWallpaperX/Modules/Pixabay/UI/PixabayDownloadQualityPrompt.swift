@@ -2,11 +2,13 @@ import AppKit
 
 @MainActor func presentPixabayDownload(_ item: PixabayVideoItem, service: PixabayService, in window: NSWindow?) {
     guard !service.downloadingIDs.contains(item.id) else { return }
-    let options = service.downloadedIDs.contains(item.id) ? [] : item.videoDownloadOptions
-    guard options.count > 1 else {
+    let replacingLocal = service.downloadedIDs.contains(item.id)
+    let options = item.videoDownloadOptions
+    if !replacingLocal, options.count <= 1 {
         service.download(item: item, tier: options.first?.tier)
         return
     }
+    guard !options.isEmpty else { return }
 
     let title = String(localized: "Video Quality")
     let popup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -24,10 +26,14 @@ import AppKit
     })
     popup.selectItem(at: 0)
     popup.sizeToFit()
-    let alert = makeAppAlert(title: title, message: item.displayTitle,
-        buttons: [String(localized: "Download Video"), String(localized: "Cancel")], accessoryView: popup)
+    let action = replacingLocal ? String(localized: "Replace Download") : String(localized: "Download Video")
+    let message = replacingLocal
+        ? item.displayTitle + "\n" + String(localized: "The selected video will replace the current download.")
+        : item.displayTitle
+    let alert = makeAppAlert(title: title, message: message,
+        buttons: [action, String(localized: "Cancel")], accessoryView: popup)
     presentAppAlert(alert, in: window) { response in
         guard response == .alertFirstButtonReturn, options.indices.contains(popup.indexOfSelectedItem) else { return }
-        service.download(item: item, tier: options[popup.indexOfSelectedItem].tier)
+        service.download(item: item, tier: options[popup.indexOfSelectedItem].tier, replacingLocal: replacingLocal)
     }
 }

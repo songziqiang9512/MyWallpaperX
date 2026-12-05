@@ -27,7 +27,8 @@ extension SceneMetalRenderer {
         ordinaryRasterSampleCount: Int = 1,
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
-        hasDynamicBloom: Bool = false,
+        hasNoReflectionReceivers: Bool,
+        preparesBloom: Bool,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
         pipelineRepository: SceneImageEffectPipelineRepository,
@@ -43,7 +44,7 @@ extension SceneMetalRenderer {
         self.commandQueue = commandQueue
         self.renderDescriptor = renderDescriptor
         let bloom = renderDescriptor.camera.bloom
-        self.bloomPostProcess = bloom.allowsBloom && (bloom.enabled || hasDynamicBloom)
+        self.bloomPostProcess = preparesBloom
             ? SceneBloomPostProcess(
                 device: device,
                 pixelFormat: renderDescriptor.colorTargetFormat.metalPixelFormat,
@@ -60,6 +61,7 @@ extension SceneMetalRenderer {
         self.stockNoiseTextures = stockNoiseTextures
         self.staticModelResources = staticModelResources
         self.allowsSceneReflection = allowsSceneReflection
+        self.hasNoReflectionReceivers = hasNoReflectionReceivers
         let rasterSampleCount = staticModelResources.isEmpty
             ? ordinaryRasterSampleCount : (staticModelResources.pipeline?.rasterSampleCount ?? 1)
         self.multisampleTargets = rasterSampleCount > 1 ? MainMultisampleTargets(sampleCount: rasterSampleCount) : nil
@@ -67,8 +69,19 @@ extension SceneMetalRenderer {
         if baseMaterialProviderBindings.hasLitImageConsumers {
             _ = pipelineRepository.prepareLitImageLayer()
         }
+        if baseMaterialProviderBindings.hasPuppetAtlasLightingConsumers {
+            pipelineRepository.preparePuppetAtlasLighting()
+        }
         if baseMaterialProviderBindings.hasPuppetReflectionConsumers {
-            pipelineRepository.preparePuppetReflection()
+            let receivers = renderDescriptor.layers.lazy.filter {
+                baseMaterialProviderBindings.lightingProfile(for: $0)?.reflectsFromPuppetGeometry == true
+            }
+            if receivers.contains(where: { $0.effects.isEmpty }) {
+                pipelineRepository.preparePuppetReflection()
+            }
+            if receivers.contains(where: { !$0.effects.isEmpty }) {
+                pipelineRepository.preparePuppetAtlasReflection()
+            }
         }
         self.imageCompositor = SceneImageLayerCompositor(
             pipelineRepository: pipelineRepository,
@@ -82,8 +95,23 @@ extension SceneMetalRenderer {
             scriptSourceEvidence: scriptSourceEvidence,
             pipeline: pipelineRepository.spotLight()
         ) : nil
-        self.pointVolumePipeline = staticModelResources.pipeline?.supportsCameraDepth == true
-            ? pipelineRepository.pointVolume() : nil
+        let camera = renderDescriptor.camera
+        let canvasWidth = camera.orthoWidth ?? 0
+        let canvasHeight = camera.orthoHeight ?? 0
+        let drawsCanvasPointVolume = allowsProjectedSpotVolume && camera.clearEnabled
+            && canvasWidth.isFinite && canvasWidth > 0 && canvasHeight.isFinite && canvasHeight > 0
+            && camera.nearZ.isFinite && camera.farZ.isFinite && camera.farZ > camera.nearZ
+            && staticModelResources.isEmpty && !renderDescriptor.requiresImageDepthAttachment
+            && renderDescriptor.lighting?.distanceFog == nil
+            && !renderDescriptor.layers.contains { $0.staticModelPath != nil || $0.usesPerspective == true }
+            && renderDescriptor.layers.contains { $0.pointLight?.volumeContribution(withoutOccluders: true) != nil }
+        self.drawsCanvasPointVolume = drawsCanvasPointVolume
+        if drawsCanvasPointVolume {
+            self.pointVolumePipelines = pipelineRepository.pointVolume(usesDepth: false)
+        } else {
+            self.pointVolumePipelines = staticModelResources.pipeline?.supportsCameraDepth == true
+                ? pipelineRepository.pointVolume() : nil
+        }
         let resolvedMaterialLayerIDs = resolvedMaterialRuntime?.executionLayerIDs ?? []
         let resolvedMaterialVisibleRootLayerIDs =
             resolvedMaterialRuntime?.visibleExecutionRootLayerIDs ?? []

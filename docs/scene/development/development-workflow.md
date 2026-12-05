@@ -16,7 +16,7 @@ python3.12 -B script/verify_scene_change.py --phase inner --base HEAD --path <�
 
 先检查选择结果，再加 `--run` 执行。Swift 产品修改做 Debug build；GPU、VM、生命周期和可见变化补隔离真实运行。纯文档修改检查索引、链接与内容，不自动构建 App。构建使用 `script/build/run_checkpoint_build.sh`；`script/build/build_and_run.sh` 会停止正在运行的 App。
 
-自有 fixture 测实际输入、输出、顺序和失败半径，保留健康相邻 consumer。兼容规则用变量或资源改名、等价表达式及相邻反例验证；另外选择未参与调参的真实内容核画面。实际过程只证明被执行的条件，编译、ready、非黑画面与日志无错都不能单独证明正确兼容。
+自有 fixture 测实际输入、输出、顺序和失败半径，保留健康相邻 consumer。兼容规则用变量或资源改名、等价表达式及相邻反例验证；另外选择未参与调参的真实内容核画面。实际过程只证明被执行的条件，编译、ready、非黑画面与日志无错都不能单独证明正确兼容。<br>**影图与终端容量门。** 池支持源码供各实际帧夹具直接复用，专属终端驻留断言与其它池用例保同一入口。影图正例在模型准备前声明投影光，再从本帧显式提供实际档位。Bloom 容量反例选择该目标格式会实际预约中间纹理的配置，在已备必需附件、尚未预约可选影图时让 Bloom 真实遇到额度不足，再解除额度限制重跑原编码。核已接纳深度、颜色与折射继续各自正确消费，以及失败不抢同一预算。归一目标的零贡献属于 fast path 正例，沿自己的无需分配断言。
 
 ## 隔离运行与配置
 
@@ -71,7 +71,7 @@ python3.12 -B script/scene/scene_sample_debug_archive.py \
 
 具体参数以脚本 `--help` 为准。单独 `--log-only` 保留执行观察与停止；加 `--terminal-snapshot` 在 after 点取一张 Metal PNG，缺省最长1280。活动 pointer 轨迹需要普通模式的各相位捕获；普通模式缺省保全分辨率，也可显式 `--snapshot-max-edge` 缩导出。细线或弱信号须回看原尺寸，缩图消失不能判原始像素缺失。执行观测开启的轨迹请求复用组件事实接口；粒子 bind 行同时记录传给 draw 的 blend/cull/depth、相机选择与实际 depth attachment。导出缩放不改变渲染或完整读回尺寸，编码事实不增加逐输入可见贡献或性能资格。筛查模式允许 `--jobs > 1`；增加并发前核资源/进程隔离、每图 request 与 Surface/GPU 回执及排空。正式性能和真实系统输入仍串行。`--startup-timeout-allowance` 是 supervisor 总期限中额外的准备余量，不改变 Ready 后观察时长。短窗未触发的定时、随机、条件或输入分支只对对应子集延长。
 
-分别判断 `declared / prepared / executed / failed / not-triggered / unknown`。图层隐藏、alpha 为零、离屏、延迟或缺输入不能直接判缺图；先确认目标 consumer、作者过渡和实际 scene time。并发超时、OOM、缺 drawable 等现象先用同输入串行复核。首事实跨帧采样，GPU回执可异步到达；同一日志/runtime及完整subject按实际frame归并，不按日志行序或整个窗口的成功/失败交集判同帧冲突。原失败保留；局部回退全部早于首次成功时，CPU可记已观测恢复，Graph仍须同subject/reason的回退GPU、恢复Program GPU及同Program后继。中间effect只拥有阶段输出，最终层的compositor消费仍由原整体门验证，不要求每个effect成为最终owner。同帧冲突、成功后再次失败、错身份或缺证保持失败/未知，不用重试覆盖。
+分别判断 `declared / prepared / executed / failed / not-triggered / unknown`。图层隐藏、alpha 为零、离屏、延迟或缺输入不能直接判缺图；先确认目标 consumer、作者过渡和实际 scene time。作者模块初始化可能以真实 `Date.now()` 保存起点；固定过去的诊断壁钟会在帧更新产生负时差。怀疑镜头或动画被这种输入改变时，用自然壁钟复核，并读取实际相机和合成回执。并发超时、OOM、缺 drawable 等现象先用同输入串行复核。首事实跨帧采样，GPU回执可异步到达；同一日志/runtime及完整subject按实际frame归并，不按日志行序或整个窗口的成功/失败交集判同帧冲突。原失败保留；局部回退全部早于首次成功时，CPU可记已观测恢复，Graph仍须同subject/reason的回退GPU、恢复Program GPU及同Program后继。中间effect只拥有阶段输出，最终层的compositor消费仍由原整体门验证，不要求每个effect成为最终owner。同帧冲突、成功后再次失败、错身份或缺证保持失败/未知，不用重试覆盖。
 
 <a id="corpus-runtime-measurement"></a>
 ### 全量运行测量

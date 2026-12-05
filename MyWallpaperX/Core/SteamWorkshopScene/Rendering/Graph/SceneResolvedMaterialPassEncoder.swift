@@ -11,6 +11,7 @@ final class SceneResolvedMaterialPassEncoder {
         let storedContent: SceneTextureContent
         let role: SceneResolvedMaterialProgram.PassRole
         let attachmentReadSlot: Int?
+        var localRaster: (pipeline: MTLRenderPipelineState, projection: simd_float4x4, samples: Int)?
 #if DEBUG
         var programCacheKey = ""
         var placementEffectGeneration: UInt64?
@@ -291,7 +292,8 @@ final class SceneResolvedMaterialPassEncoder {
         target: MTLTexture,
         unitModelViewProjection: simd_float4x4,
         blendMode: Int = 0,
-        readsCurrentAttachment: Bool = false
+        readsCurrentAttachment: Bool = false,
+        terminalSamples: Int = 1
     ) -> Result<PreparedPass, PreparationFailure> {
         guard (blendMode == 0 || blendMode == 31),
               !readsCurrentAttachment || blendMode == 0 else {
@@ -313,8 +315,16 @@ final class SceneResolvedMaterialPassEncoder {
             role = output?.colorRepresentation == .straightAlpha
                 ? .terminalStraightSourceOver : .terminalSourceOver
         }
-        return prepareAuthorizedResult(program: replay, target: target,
+        let original = prepareAuthorizedResult(program: replay, target: target,
             attachmentStorage: .color, role: role)
+        guard terminalSamples > 1, program.supportsLocalTerminalRaster,
+              (role == .terminalSourceOver || role == .terminalStraightSourceOver),
+              case var .success(pass) = original,
+              let key = replay.metalCompileStateKey(attachmentPixelFormat: target.pixelFormat,
+                  sampleCount: terminalSamples, colorWriteMask: .all, passRole: role, device: device),
+              case let .success((pipeline, _)) = pipeline(for: key) else { return original }
+        pass.localRaster = (pipeline, unitModelViewProjection, terminalSamples)
+        return .success(pass)
     }
 
     /// Exact-copy snapshots change storage only; the prepared Program's
@@ -349,6 +359,21 @@ final class SceneResolvedMaterialPassEncoder {
             return nil
         }
         return { [self] encoder in encodeDraw(pass, encoder: encoder) }
+    }
+
+    func preparedTerminalDraw(_ pass: PreparedPass, mainPass: SceneMainPassEncoder,
+                              commandBuffer: MTLCommandBuffer) -> ((MTLRenderCommandEncoder) -> Void)? {
+        guard let original = drawInsideExistingEncoder(pass, target: mainPass.colorTarget,
+                                                       commandBuffer: commandBuffer) else { return nil }
+        guard let raster = pass.localRaster else { return original }
+#if DEBUG
+        let layerID = pass.compositionRows.first?.layerID
+#else
+        let layerID: Int? = nil
+#endif
+        return mainPass.prepareLocalTerminal?(raster.projection, raster.samples, layerID, { encoder, target in
+            self.encodeDraw(pass, encoder: encoder, pipeline: raster.pipeline, physicalTarget: target)
+        }) ?? original
     }
 
     #if SCENE_GRAPH_TESTING
@@ -428,11 +453,12 @@ final class SceneResolvedMaterialPassEncoder {
             }
     }
 
-    private func encodeDraw(_ pass: PreparedPass, encoder: MTLRenderCommandEncoder) {
+    private func encodeDraw(_ pass: PreparedPass, encoder: MTLRenderCommandEncoder,
+                            pipeline: MTLRenderPipelineState? = nil, physicalTarget: MTLTexture? = nil) {
 #if DEBUG
         ScenePerformanceCounterHub.shared.bump(.pipelineStateBinds)
 #endif
-        encoder.setRenderPipelineState(pass.pipeline)
+        encoder.setRenderPipelineState(pipeline ?? pass.pipeline)
         encoder.setCullMode(.none)
         if pass.role == .offscreenAttachmentOverwrite {
             encoder.setFrontFacing(.clockwise)
@@ -463,7 +489,7 @@ final class SceneResolvedMaterialPassEncoder {
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         pass.recordEnvironmentSample?()
 #if DEBUG
-        recordComposition(pass, encoded: true)
+        recordComposition(pass, encoded: true, physicalTarget: physicalTarget)
 #endif
         #if DEBUG
         SceneGPUStageTimestampHook.drew(encoder)
@@ -472,11 +498,13 @@ final class SceneResolvedMaterialPassEncoder {
     }
 
 #if DEBUG
-    private func recordComposition(_ pass: PreparedPass, encoded: Bool, reason: String? = nil) {
+    private func recordComposition(_ pass: PreparedPass, encoded: Bool, reason: String? = nil,
+                                   physicalTarget: MTLTexture? = nil) {
         if let trace = pass.compositionTrace {
             for var row in pass.compositionRows {
                 row.kind = pass.role.isOffscreen ? "material" : "terminal-material-replay"
-                row.target = .init(pass.target, role: pass.role.isOffscreen ? "graph-material-target" : "terminal-replay-target")
+                row.target = .init(physicalTarget ?? pass.target, role: physicalTarget != nil
+                    ? "terminal-msaa-color" : (pass.role.isOffscreen ? "graph-material-target" : "terminal-replay-target"))
                 if let slot = row.slot, let binding = pass.bindings.first(where: { $0.slot == slot }) {
                     let readsAttachment = slot == pass.attachmentReadSlot
                     let actual = readsAttachment ? pass.target : binding.texture

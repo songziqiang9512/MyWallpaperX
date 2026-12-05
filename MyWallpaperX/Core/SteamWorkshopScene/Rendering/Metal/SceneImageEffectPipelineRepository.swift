@@ -42,15 +42,33 @@ final class ScenePipelineSlot<Value>: @unchecked Sendable {
 /// surface. Required direct-draw state is prepared before activation; optional
 /// effect states are resolved on demand.
 final class SceneImageEffectPipelineRepository {
+    struct PointVolume {
+        let fourPoint: ScenePointVolumePipeline?
+        let sixPoint: ScenePointVolumePipeline?
+
+        var supportsBothOrders: Bool { fourPoint != nil && sixPoint != nil }
+
+        func pipeline(for quality: SceneVolumeLightingQuality) -> ScenePointVolumePipeline? {
+            switch quality {
+            case .disabled: nil
+            case .enabled: fourPoint
+            case .ultra: sixPoint ?? fourPoint
+            }
+        }
+    }
+
     let device: MTLDevice
 
     private let layerColorBlendStateSlot:
         ScenePipelineSlot<SceneLayerColorBlendPipelineState>
     private let spotLightSlot: ScenePipelineSlot<SceneSpotLightPipeline>
-    private let pointVolumeSlot: ScenePipelineSlot<ScenePointVolumePipeline>
+    private let pointVolumeSlot: ScenePipelineSlot<PointVolume>
+    private let canvasPointVolumeSlot: ScenePipelineSlot<PointVolume>
     private let directDrawSlot: ScenePipelineSlot<SceneImageLayerPipeline>
     private let litImageLayerSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
+    private let puppetAtlasLightingSlot: ScenePipelineSlot<SceneLitImageLayerPipeline>
     private let puppetReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
+    private let puppetAtlasReflectionSlot: ScenePipelineSlot<MTLRenderPipelineState>
     private let puppetClippingSlot: ScenePipelineSlot<MTLRenderPipelineState>
 
     init(device: MTLDevice, pixelFormat: MTLPixelFormat = .bgra8Unorm, usesSixPointQuadrature: Bool = false) {
@@ -59,22 +77,37 @@ final class SceneImageEffectPipelineRepository {
             SceneLayerColorBlendPipelineState(device: device, pixelFormat: pixelFormat)
         }
         spotLightSlot = .init { SceneSpotLightPipeline(device: device, pixelFormat: pixelFormat) }
-        pointVolumeSlot = .init {
-            guard let library = device.makeDefaultLibrary() else { return nil }
-            if usesSixPointQuadrature, let pipeline = ScenePointVolumePipeline(device: device, library: library,
-                    pixelFormat: pixelFormat, usesSixPointQuadrature: true) {
-                return pipeline
+        func makePointVolumeSlot(usesDepth: Bool) -> ScenePipelineSlot<PointVolume> {
+            .init {
+                guard let library = device.makeDefaultLibrary() else { return nil }
+                func makePipeline(sixPoint: Bool) -> ScenePointVolumePipeline? {
+                    ScenePointVolumePipeline(device: device, library: library, pixelFormat: pixelFormat,
+                        usesSixPointQuadrature: sixPoint, usesDepth: usesDepth)
+                }
+                let preferred = makePipeline(sixPoint: usesSixPointQuadrature)
+                if usesSixPointQuadrature {
+                    return PointVolume(fourPoint: makePipeline(sixPoint: false), sixPoint: preferred)
+                }
+                guard let preferred else { return nil }
+                return PointVolume(fourPoint: preferred, sixPoint: makePipeline(sixPoint: true))
             }
-            return ScenePointVolumePipeline(device: device, library: library, pixelFormat: pixelFormat)
         }
+        pointVolumeSlot = makePointVolumeSlot(usesDepth: true)
+        canvasPointVolumeSlot = makePointVolumeSlot(usesDepth: false)
         directDrawSlot = .init {
             SceneImageLayerPipeline(device: device, pixelFormat: pixelFormat, blendMode: .alphaWeightedAdditive)
         }
         litImageLayerSlot = .init {
             SceneLitImageLayerPipeline(device: device, pixelFormat: pixelFormat)
         }
+        puppetAtlasLightingSlot = .init {
+            SceneLitImageLayerPipeline(device: device, pixelFormat: pixelFormat, puppetAtlas: true)
+        }
         puppetReflectionSlot = .init {
             SceneImageLayerPipeline.preparePuppetReflection(device: device, pixelFormat: pixelFormat)
+        }
+        puppetAtlasReflectionSlot = .init {
+            SceneImageLayerPipeline.preparePuppetReflection(device: device, pixelFormat: pixelFormat, atlas: true)
         }
         puppetClippingSlot = .init { ScenePuppetClipping.makePipeline(device: device) }
     }
@@ -84,14 +117,22 @@ final class SceneImageEffectPipelineRepository {
     }
 
     func spotLight() -> SceneSpotLightPipeline? { spotLightSlot.resolve() }
-    func pointVolume() -> ScenePointVolumePipeline? { pointVolumeSlot.resolve() }
+    func pointVolume(usesDepth: Bool = true) -> PointVolume? {
+        (usesDepth ? pointVolumeSlot : canvasPointVolumeSlot).resolve()
+    }
 
     /// Preparation is launch-only. Frame consumers never invoke a PSO factory.
     func prepareLitImageLayer() -> Bool { litImageLayerSlot.resolve() != nil }
     var litImageLayer: SceneLitImageLayerPipeline? { litImageLayerSlot.resolvedValue() }
 
+    func preparePuppetAtlasLighting() { _ = puppetAtlasLightingSlot.resolve() }
+    var puppetAtlasLighting: SceneLitImageLayerPipeline? { puppetAtlasLightingSlot.resolvedValue() }
+
     func preparePuppetReflection() { _ = puppetReflectionSlot.resolve() }
     var puppetReflection: MTLRenderPipelineState? { puppetReflectionSlot.resolvedValue() }
+
+    func preparePuppetAtlasReflection() { _ = puppetAtlasReflectionSlot.resolve() }
+    var puppetAtlasReflection: MTLRenderPipelineState? { puppetAtlasReflectionSlot.resolvedValue() }
 
     func preparePuppetClipping() -> Bool { puppetClippingSlot.resolve() != nil }
     var puppetClipping: MTLRenderPipelineState? { puppetClippingSlot.resolvedValue() }

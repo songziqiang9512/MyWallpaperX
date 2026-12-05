@@ -13,7 +13,7 @@ class SceneAllocationRecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.report = run_swift(pool_fixture.SWIFT_SOURCES,
-            pool_fixture.HARNESS.split('@main', 1)[0] + FIXTURE.read_text(),
+            pool_fixture.SUPPORT + FIXTURE.read_text(),
             label='allocation-recovery')
 
     def test_real_native_quota_recovers_all_non_graph_callers(self):

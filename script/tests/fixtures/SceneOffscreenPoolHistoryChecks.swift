@@ -4,6 +4,48 @@ import Foundation
 import Metal
 
 extension Harness {
+    static func pointVolumeDepthRetirementChecks(_ device: MTLDevice) -> [String: Bool] {
+        let cost = 64 * 64 * 4
+        let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: 2 * cost)
+        guard let queue = device.makeCommandQueue(),
+              let oldBuffer = queue.makeCommandBuffer(), let nextBuffer = queue.makeCommandBuffer(),
+              let color = pool.reserveCompositionTargets(dimensions: [(64, 64)], commandBuffer: oldBuffer)?.first,
+              let depth = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: oldBuffer) else {
+            return ["initialResources": false]
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.depthAttachment.texture = depth.texture
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 0.75
+        pass.depthAttachment.storeAction = .store
+        guard let encoder = oldBuffer.makeRenderCommandEncoder(descriptor: pass) else { return ["encodesDepth": false] }
+        encoder.endEncoding()
+        oldBuffer.addCompletedHandler { _ in
+            color.pin.release()
+            depth.pin.release()
+        }
+        let retainsInFlight = pool.retirePointVolumeDepth() && pool.residentByteCost == 2 * cost
+        let early = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: nextBuffer)
+        early?.pin.release()
+        oldBuffer.commit()
+        oldBuffer.waitUntilCompleted()
+        let restoresHeadroom = oldBuffer.status == .completed && pool.residentByteCost == cost
+        let reopens = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: nextBuffer)
+        reopens?.pin.release()
+        let restoresNewDepth = reopens.map {
+            $0.texture !== depth.texture && $0.texture.pixelFormat == .depth32Float
+        } == true && pool.residentByteCost == 2 * cost
+        let dropsIdle = !pool.retirePointVolumeDepth() && pool.residentByteCost == cost
+        return [
+            "retainsInFlight": retainsInFlight,
+            "blocksDuplicateUnderBudget": early == nil,
+            "restoresHeadroom": restoresHeadroom,
+            "restoresNewDepth": restoresNewDepth,
+            "dropsIdle": dropsIdle,
+            "keepsColor": pool.compositionTarget(width: 64, height: 64, commandBuffer: nil)?.texture === color.texture,
+        ]
+    }
+
     static func inFlightHistoryChecks(
         _ device: MTLDevice
     ) -> (
@@ -741,5 +783,101 @@ extension Harness {
             "changedHistorySemanticsDoNotSeed": changedHistorySemanticsDoNotSeed,
         ]
         return checks
+    }
+}
+
+extension Harness {
+    static func terminalResolveResidencyChecks(_ device: MTLDevice) -> [String: Bool] {
+        guard let buffer = device.makeCommandQueue()?.makeCommandBuffer() else {
+            return ["createsCommandBuffer": false]
+        }
+
+        func residency(_ pool: SceneOffscreenTexturePool) -> [Int] {
+            [pool.residentAllocationCount, pool.residentTextureCount, pool.residentByteCost]
+        }
+
+        let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: 2048)
+        func scratch(
+            _ width: Int, commandBuffer: MTLCommandBuffer? = nil
+        ) -> SceneOffscreenTexturePool.CompositionTarget? {
+            pool.compositionTarget(width: width, height: 8, commandBuffer: commandBuffer,
+                                   use: .terminalResolve)
+        }
+
+        guard let initial = scratch(8), let reused = scratch(8) else {
+            return ["allocatesInitialScratch": false]
+        }
+        let reusesMatchingExtent = reused.texture === initial.texture && residency(pool) == [1, 1, 256]
+        guard let resized = scratch(16, commandBuffer: buffer), let firstPin = resized.pin,
+              let pinnedReuse = scratch(16, commandBuffer: buffer), let secondPin = pinnedReuse.pin else {
+            return ["allocatesResizedScratch": false]
+        }
+        let replacesIdleExtent = resized.texture !== initial.texture
+            && resized.texture.width == 16 && resized.texture.height == 8
+            && pinnedReuse.texture === resized.texture && residency(pool) == [1, 1, 512]
+        guard let replacement = scratch(24, commandBuffer: buffer), let replacementPin = replacement.pin else {
+            return ["replacesPinnedScratch": false]
+        }
+        let retainsPinnedExtent = replacement.texture !== resized.texture
+            && replacement.texture.width == 24 && replacement.texture.height == 8
+            && residency(pool) == [2, 2, 1280]
+        firstPin.release()
+        let retainsUntilLastPin = residency(pool) == [2, 2, 1280]
+        secondPin.release()
+        let removesRetiredExtent = residency(pool) == [1, 1, 768]
+        replacementPin.release()
+        let currentExtentSurvivesRelease = residency(pool) == [1, 1, 768]
+            && scratch(24)?.texture === replacement.texture
+        let suffix = pool.compositionTarget(width: 24, height: 8, commandBuffer: nil, use: .colorSuffix)
+        let smallerSuffix = pool.compositionTarget(width: 12, height: 8, commandBuffer: nil, use: .colorSuffix)
+        let suffixKeepsIndependentSlot = suffix != nil && smallerSuffix != nil
+            && suffix?.texture !== replacement.texture && suffix?.texture !== smallerSuffix?.texture
+            && scratch(24)?.texture === replacement.texture && residency(pool) == [2, 2, 1152]
+
+        let constrained = SceneOffscreenTexturePool(device: device, residentByteBudget: 768)
+        guard let ordinary = constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil),
+              let optional = constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
+                                                            use: .terminalResolve) else {
+            return ["allocatesOrdinaryAndOptionalScratch": false]
+        }
+        var factoryCalls = 0
+        let overBudget = constrained.compositionTarget(width: 16, height: 8, commandBuffer: nil,
+            textureFactory: { descriptor in
+                factoryCalls += 1
+                return device.makeTexture(descriptor: descriptor)
+            }, use: .terminalResolve)
+        let optionalCannotEvictOrdinary = overBudget == nil && factoryCalls == 0
+            && residency(constrained) == [2, 2, 768]
+        let suffixCannotEvictRequired = constrained.compositionTarget(width: 8, height: 8,
+            commandBuffer: nil, use: .colorSuffix) == nil && residency(constrained) == [2, 2, 768]
+        let failed = constrained.compositionTarget(width: 4, height: 8, commandBuffer: nil,
+            textureFactory: { _ in
+                factoryCalls += 1
+                return nil
+            }, use: .terminalResolve)
+        let failedAllocationDoesNotReclaim = failed == nil && factoryCalls == 1
+            && residency(constrained) == [2, 2, 768]
+            && constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil)?.texture === ordinary.texture
+            && constrained.compositionTarget(width: 8, height: 8, commandBuffer: nil,
+                                             use: .terminalResolve)?.texture === optional.texture
+
+        let required = constrained.reserveCompositionTargets(dimensions: [(width: 16, height: 4)],
+                                                              commandBuffer: buffer)
+        let requiredEvictsOptionalFirst = required?.count == 1
+            && residency(constrained) == [2, 2, 768]
+            && constrained.compositionTarget(width: 8, height: 16, commandBuffer: nil)?.texture === ordinary.texture
+        return [
+            "reusesMatchingExtent": reusesMatchingExtent,
+            "replacesIdleExtent": replacesIdleExtent,
+            "retainsPinnedExtent": retainsPinnedExtent,
+            "retainsUntilLastPin": retainsUntilLastPin,
+            "removesRetiredExtent": removesRetiredExtent,
+            "currentExtentSurvivesRelease": currentExtentSurvivesRelease,
+            "suffixKeepsIndependentSlot": suffixKeepsIndependentSlot,
+            "suffixCannotEvictRequired": suffixCannotEvictRequired,
+            "optionalCannotEvictOrdinary": optionalCannotEvictOrdinary,
+            "failedAllocationDoesNotReclaim": failedAllocationDoesNotReclaim,
+            "requiredEvictsOptionalFirst": requiredEvictsOptionalFirst,
+        ]
     }
 }
