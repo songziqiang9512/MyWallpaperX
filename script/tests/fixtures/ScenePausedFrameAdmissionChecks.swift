@@ -192,6 +192,7 @@ extension Harness {
 
         view.renderVolumeUse = .disabled
         owner.applySceneRenderQuality(.init(volumeLighting: .disabled))
+        precondition(view.retiredVolumeDepth && view.commandQueue.barriers.isEmpty)
         precondition(view.draws == 1 && owner.frameTimer === playingTimer)
         owner.setPlaybackPaused(true)
         let paused = owner.sceneClock.snapshot()
@@ -210,6 +211,41 @@ extension Harness {
         stopped(owner)
     }
 
+    static func volumeReopensAfterDepthRetirement() {
+        for startsPaused in [true, false] {
+            let owner = SceneDesktopWallpaperSession()
+            if startsPaused { owner.setPlaybackPaused(true) }
+            let surface = owner.attach(), view = surface.metalView
+            owner.inPlaceVolumeSupport = .pointLight
+            owner.preparedVolumeLighting = .ultra
+            owner.sceneVolumeLighting = .ultra
+            owner.inPlaceShadowSupport = .allTiers
+            owner.sceneShadowQuality = .high
+            owner.onDisplayQualityChanged = {}
+            owner.activeSimulationProbe = { [unowned owner] in owner.renderSurfaces() }
+            let volume = SceneVolumeUse.rendered(.init(point: .sixPoint))
+            view.renderVolumeUse = volume
+            owner.startFrameDriver()
+            view.volumeDepthPinned = true
+            owner.applySceneRenderQuality(.init(shadows: .high, volumeLighting: .disabled))
+            precondition(view.retiredVolumeDepth && surface.waitsForQualityQueue)
+            owner.applySceneRenderQuality(.init(shadows: .high, volumeLighting: .ultra))
+            if !startsPaused { owner.setPlaybackPaused(true) }
+            let before = owner.sceneClock.snapshot()
+            owner.applySceneRenderQuality(.init(shadows: .medium, volumeLighting: .ultra))
+            precondition(view.commandQueue.barriers.count == 1 && view.draws == 1)
+            precondition(view.retiredShadowFaceLimits == [1024] && owner.renderSurfaces() == .busy)
+            complete(view, 0, true)
+            view.commandQueue.barriers[0].complete(true)
+            DispatchQueue.main.drain()
+            precondition(!surface.waitsForQualityQueue && view.qualityInputs.map(\.volume) == [true, true])
+            complete(view, 1, true)
+            precondition(surface.qualityStatus.completed?.volume == volume && owner.sceneShadowQuality == .medium)
+            frozen(owner, before)
+            stopped(owner)
+        }
+    }
+
     static func sharedSpotlightVolumeOutputChanges() {
         let owner = SceneDesktopWallpaperSession()
         owner.inPlaceVolumeSupport = .spotlight
@@ -225,6 +261,7 @@ extension Harness {
         precondition(owner.sceneVolumeLighting == .ultra && view.commits == 1)
         view.renderVolumeUse = .disabled
         owner.applySceneRenderQuality(.init(volumeLighting: .disabled))
+        precondition(!view.retiredVolumeDepth && view.commandQueue.barriers.isEmpty)
         complete(view, 1, true)
         view.renderVolumeUse = .rendered(.init(spot: true))
         owner.applySceneRenderQuality(.init(volumeLighting: .enabled))

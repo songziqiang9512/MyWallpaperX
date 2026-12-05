@@ -697,6 +697,10 @@ class SceneMetalView: NSView {
         renderer.imageCompositor.resolvedMaterialRuntime?.submissions.retireReflectionSnapshots(in: offscreenTexturePool)
     }
 
+    func retirePointVolumeDepth() -> Bool {
+        offscreenTexturePool.retirePointVolumeDepth()
+    }
+
     func renderFrame(
         simulationFrame: SimulationFrame?,
         bloom: SceneBloomConfiguration,

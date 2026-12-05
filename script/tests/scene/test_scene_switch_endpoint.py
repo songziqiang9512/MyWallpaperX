@@ -734,11 +734,12 @@ final class MetalView {
     let commandQueue = UnusedQueue()
     var retired = 0
     func retireReflectionSnapshots() { retired += 1 }
+    func retirePointVolumeDepth() -> Bool { preconditionFailure("no point volume edit was requested") }
     func setDisplayHDRRequested(_ requested: Bool) -> Bool { preconditionFailure("no HDR edit was requested") }
 }
 final class Surface {
     let metalView = MetalView()
-    var waitsForShadowQueue = false
+    var waitsForQualityQueue = false
     var pendingPausedFrame: Int?
     var onReflectionSnapshotPublished: (() -> Void)?
     var simulationFrame: Int? = 1

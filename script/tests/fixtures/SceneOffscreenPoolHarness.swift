@@ -982,7 +982,7 @@ enum Harness {
             directGraphs: chain.directGraphs, historyFixture: history.historyFixture,
             historyLease1: history.historyLease1))
         append(composeMappingChecks(device))
-        append([
+        append(["pointVolumeDepthRetirement": pointVolumeDepthRetirementChecks(device),
             "formatAccounting": formatAccounting(device),
             "reflectionResidency": reflectionResidency(device),
             "frameScratchOrdering": try frameScratchOrderingChecks(device),

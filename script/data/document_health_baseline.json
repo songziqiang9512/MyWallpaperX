@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52032
+      "bytes": 52053
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 330984
+      "bytes": 331899
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 329740
+      "bytes": 330895
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 95589
+      "bytes": 95994
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -745,48 +745,12 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "7302be60766c848261d5cebe4e36f8fad1c809d4073de95ebf81f3e4e1cdb4ea",
-      "after": "87f5dee2286d78436e357e2b7966a8def7b7dc8f96d56328e0b6ff89046eeb0c",
-      "owner": "wallpaper-quality",
-      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "575cdd0b4e3ddab9e05630dbdbc53e6ca512925594ab1e8dc8db465ee8b669aa",
-      "after": "1e8752187733489b71fbf051c7093084e0d02eb4e0f3fed39fb20563918c1111",
-      "owner": "wallpaper-quality",
-      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "ae649158cc5b374fe13fccf3b4a30168be7fe7989fc2b6688234357930987916",
-      "after": "8be9f25d850a179cb9c6dda9759ae3b06c435b30325efe02e2c5bffa23c7ced9",
-      "owner": "wallpaper-quality",
-      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/development/development-workflow.md",
       "before": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
       "after": "15f478a3a3501c5ef7f0935de9c96feb03d83c97ed28d43dd74d0c6cdfc31978",
       "owner": "wallpaper-quality",
       "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
       "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "e37572e42bc8e2b365542f3572c60a9b68f97f836c3fe89bcd007ba889f470a3",
-      "after": "3aa3fe5d7c418b2a279da63af847545369e1fa438e4f67ae5160f29fec5a15d3",
-      "owner": "wallpaper-quality",
-      "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
     },
     {
       "section": "bodies",
@@ -805,6 +769,42 @@
       "owner": "wallpaper-quality",
       "reason": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
       "decision": "docs/development/wallpaper-quality-work-card.md#scene-mp4-tex-snapshot-trial"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "87f5dee2286d78436e357e2b7966a8def7b7dc8f96d56328e0b6ff89046eeb0c",
+      "after": "ec35d504ba482151f9e5141c279fbff1eb8e6ad626b42df192c8bd5452e58a9b",
+      "owner": "wallpaper-quality",
+      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "1e8752187733489b71fbf051c7093084e0d02eb4e0f3fed39fb20563918c1111",
+      "after": "f12ddd6f839b883a029aa2b3ab42577f1292fc43f4676f7803f51d9315cb935b",
+      "owner": "wallpaper-quality",
+      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "3aa3fe5d7c418b2a279da63af847545369e1fa438e4f67ae5160f29fec5a15d3",
+      "after": "ed0e774a30f16e2592a1e1c0a485ec0e6e323e5e4af7b9b85303c7aa7e497eef",
+      "owner": "wallpaper-quality",
+      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "8be9f25d850a179cb9c6dda9759ae3b06c435b30325efe02e2c5bffa23c7ced9",
+      "after": "2f7f72ee971d9bdc37d0f70fa607757253c1be2ede38de1102d621791fc251eb",
+      "owner": "wallpaper-quality",
+      "reason": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-depth-retirement"
     }
   ]
 }

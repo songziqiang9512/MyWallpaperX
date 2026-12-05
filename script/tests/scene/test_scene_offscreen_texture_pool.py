@@ -70,6 +70,10 @@ HARNESS = SUPPORT + "".join(
 
 
 class SceneOffscreenTexturePoolTests(unittest.TestCase):
+    def test_point_volume_depth_waits_for_gpu_without_evicting_color(self) -> None:
+        for name, passed in self.result["pointVolumeDepthRetirement"].items():
+            self.assertIs(passed, True, name)
+
     @classmethod
     def setUpClass(cls) -> None:
         if shutil.which("swiftc") is None:

@@ -4,6 +4,48 @@ import Foundation
 import Metal
 
 extension Harness {
+    static func pointVolumeDepthRetirementChecks(_ device: MTLDevice) -> [String: Bool] {
+        let cost = 64 * 64 * 4
+        let pool = SceneOffscreenTexturePool(device: device, residentByteBudget: 2 * cost)
+        guard let queue = device.makeCommandQueue(),
+              let oldBuffer = queue.makeCommandBuffer(), let nextBuffer = queue.makeCommandBuffer(),
+              let color = pool.reserveCompositionTargets(dimensions: [(64, 64)], commandBuffer: oldBuffer)?.first,
+              let depth = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: oldBuffer) else {
+            return ["initialResources": false]
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.depthAttachment.texture = depth.texture
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.clearDepth = 0.75
+        pass.depthAttachment.storeAction = .store
+        guard let encoder = oldBuffer.makeRenderCommandEncoder(descriptor: pass) else { return ["encodesDepth": false] }
+        encoder.endEncoding()
+        oldBuffer.addCompletedHandler { _ in
+            color.pin.release()
+            depth.pin.release()
+        }
+        let retainsInFlight = pool.retirePointVolumeDepth() && pool.residentByteCost == 2 * cost
+        let early = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: nextBuffer)
+        early?.pin.release()
+        oldBuffer.commit()
+        oldBuffer.waitUntilCompleted()
+        let restoresHeadroom = oldBuffer.status == .completed && pool.residentByteCost == cost
+        let reopens = pool.reserveModelCameraDepth(width: 64, height: 64, commandBuffer: nextBuffer)
+        reopens?.pin.release()
+        let restoresNewDepth = reopens.map {
+            $0.texture !== depth.texture && $0.texture.pixelFormat == .depth32Float
+        } == true && pool.residentByteCost == 2 * cost
+        let dropsIdle = !pool.retirePointVolumeDepth() && pool.residentByteCost == cost
+        return [
+            "retainsInFlight": retainsInFlight,
+            "blocksDuplicateUnderBudget": early == nil,
+            "restoresHeadroom": restoresHeadroom,
+            "restoresNewDepth": restoresNewDepth,
+            "dropsIdle": dropsIdle,
+            "keepsColor": pool.compositionTarget(width: 64, height: 64, commandBuffer: nil)?.texture === color.texture,
+        ]
+    }
+
     static func inFlightHistoryChecks(
         _ device: MTLDevice
     ) -> (

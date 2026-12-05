@@ -128,8 +128,8 @@ extension SceneDesktopWallpaperSession {
         let frozenUserValues = sceneClock.isPaused ? launchContext?.liveState.userValues : nil
         for (displayID, surface) in surfaces {
             if sceneClock.isPaused && surface.didSubmitSimulationFrame && !awaitsInitialPresentation { continue }
-            if surface.waitsForShadowQueue {
-                frameOutcomes.append(.deferred(reasonCode: "previous-shadow-tier"))
+            if surface.waitsForQualityQueue {
+                frameOutcomes.append(.deferred(reasonCode: "previous-quality-attachments"))
                 continue
             }
 #if DEBUG

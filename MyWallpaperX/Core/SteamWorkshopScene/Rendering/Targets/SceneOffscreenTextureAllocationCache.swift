@@ -293,18 +293,22 @@ extension SceneOffscreenTextureAllocationCache {
             }
     }
 
-    func retireCurrent(where shouldRetire: (Key) -> Bool) {
+    @discardableResult
+    func retireCurrent(where shouldRetire: (Key) -> Bool) -> Bool {
         locked {
             let keys = residents.keys.filter {
                 guard case let .current(key) = $0 else { return false }
                 return shouldRetire(key)
             }
+            var hasPendingPins = false
             for key in keys {
                 if let entry = residents.removeValue(forKey: key), entry.isPinned {
                     residents[.retired(entry.allocation.generation)] = entry
+                    hasPendingPins = true
                 }
             }
             if !keys.isEmpty { revision = UUID() }
+            return hasPendingPins
         }
     }
 

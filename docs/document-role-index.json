@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b78412ce7d7e5243e25728e4e4a18f3da16613ade5f8dc7f78845212d074a7e1",
+        "sourceSHA256": "09ebf1ea93fe575055fc75527ea1d8888737c1d22a62a28582014e87570a03c9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
-        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
+        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "748b4cb74463ab4c7e00b97397c81ef1dd84713eacd593819e4b5222432e1dc0",
+        "sourceSHA256": "dbb619766dcd628b044cc2a757c5b03bb1de168f10c41ac905b5b6e786b605cb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
+        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1fa019178ac6ba979667cdfebbf4aa4fc9ea65e17945270449227de82ae42b1f",
+        "sourceSHA256": "99dd605459f73a6b1896b3c59981d2c2a691db8f3614f0a480ae12ea1d392bd6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记受管普通 MP4 TEX 的已验快照复用、计费和实际播放。",
-        "limitations": "M4 两部独立原作。CPU 对照限已读入的 TEX 解析，不外推端到端首帧或功耗。"
+        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "263a193c40bc9efba7fb9ae8c98084515c52ebab1d8620720317488f2cd3a239",
+        "sourceSHA256": "65f3e51807807e24b1b145098ce302e8ca7e7b68d9c4a4fd099003a1924397e6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
-        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
+        "scope": "同步点光体积关闭后专用 D32 的退役归属、在途屏障与原作验证。",
+        "limitations": "M4 两部同作者透视原作和独立正交原作。只计当前池逻辑驻留；在途租约走独立 Metal 门。"
       }
     },
     {

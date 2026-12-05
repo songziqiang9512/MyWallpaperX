@@ -153,9 +153,9 @@ final class SceneMetalView {
     }
     let submissions = AdmissionTransport()
     var renderer: SceneMetalView { self }
-    let commandQueue = ShadowQueueTransport()
+    let commandQueue = QualityQueueTransport()
 
-    final class ShadowQueueTransport {
+    final class QualityQueueTransport {
         var barriers: [MTLCommandBuffer] = []
         func makeCommandBuffer() -> MTLCommandBuffer? {
             let buffer = MTLCommandBuffer()
@@ -210,6 +210,9 @@ final class SceneMetalView {
     let reflection = ReflectionHistoryTransport()
     var retiredShadowFaceLimits: [Int] = []
     func retireOversizedModelShadows(faceLimit: Int) { retiredShadowFaceLimits.append(faceLimit) }
+    var retiredVolumeDepth = false
+    var volumeDepthPinned = false
+    func retirePointVolumeDepth() -> Bool { retiredVolumeDepth = true; return volumeDepthPinned }
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.
@@ -238,7 +241,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame? = .init()
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
-        var waitsForShadowQueue = false
+        var waitsForQualityQueue = false
         var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
@@ -974,6 +977,7 @@ final class SceneDesktopWallpaperSession {
         case "standardVolumeOutput":
             canvasVolumeOutputChanges(.enabled, rendered: .init(point: .fourPoint, spot: true))
             canvasVolumeOutputChanges(.ultra, rendered: .init(point: .sixPoint))
+            volumeReopensAfterDepthRetirement()
             sharedSpotlightVolumeOutputChanges()
         case "combinedQualityOutput":
             combinedQualityOutputChanges()

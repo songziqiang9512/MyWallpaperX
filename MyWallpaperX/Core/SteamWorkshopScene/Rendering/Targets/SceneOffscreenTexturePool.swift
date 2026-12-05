@@ -722,6 +722,13 @@ final class SceneOffscreenTexturePool {
         }
     }
 
+    func retirePointVolumeDepth() -> Bool {
+        allocationCache.retireCurrent {
+            if case .modelCameraDepth = $0 { return true }
+            return false
+        }
+    }
+
     func reset() {
         allocationCache.reset()
         persistentPlansMemo.removeAll(keepingCapacity: true)

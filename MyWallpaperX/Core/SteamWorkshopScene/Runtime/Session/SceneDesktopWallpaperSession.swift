@@ -35,7 +35,7 @@ final class SceneDesktopWallpaperSession {
         var simulationFrame: SceneMetalView.SimulationFrame?
         var didSubmitSimulationFrame = false
         var pendingPausedFrame: SceneMetalRenderer.PreparedFrame?
-        var waitsForShadowQueue = false
+        var waitsForQualityQueue = false
         var onReflectionSnapshotPublished: (() -> Void)?
         var lastSubmittedPresentationSources: Set<UUID> = []
         var videoSwitchDeadline: TimeInterval?
@@ -192,6 +192,8 @@ final class SceneDesktopWallpaperSession {
             && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
         let changesVolumeOutput = changesVolume && inPlaceVolumeSupport != .noProducer
             && quality.volumeLighting.isEnabled != sceneVolumeLighting.isEnabled
+        let retiresPointVolumeDepth = changesVolumeOutput && !quality.volumeLighting.isEnabled
+            && inPlaceVolumeSupport == .pointLight
         if changesVolume { sceneVolumeLighting = quality.volumeLighting }
         let reflectionEnabled = quality.reflections == .enabled
         let changesReflectionIntent = inPlaceReflectionSupport != .none && reflectionEnabled != sceneReflectionEnabled
@@ -215,14 +217,15 @@ final class SceneDesktopWallpaperSession {
             if let reducedShadowLimit {
                 surface.metalView.retireOversizedModelShadows(faceLimit: reducedShadowLimit)
             }
-            if changesShadowTier && canRedrawEffects && !surface.waitsForShadowQueue,
+            let hasRetiredVolumePins = retiresPointVolumeDepth && surface.metalView.retirePointVolumeDepth()
+            if (hasRetiredVolumePins || (changesShadowTier && canRedrawEffects)), !surface.waitsForQualityQueue,
                let barrier = surface.metalView.renderer.commandQueue.makeCommandBuffer() {
-                // Prior drawable submissions can still pin the outgoing maps.
-                surface.waitsForShadowQueue = true
+                // Finish prior GPU leases before a paused reopen can allocate again.
+                surface.waitsForQualityQueue = true
                 barrier.addCompletedHandler { [weak self, weak surface] _ in
                     DispatchQueue.main.async {
                         guard let self, let surface, self.surfaces[displayID] === surface else { return }
-                        surface.waitsForShadowQueue = false
+                        surface.waitsForQualityQueue = false
                         if self.sceneClock.isPaused, self.isVisible, self.isOutputActive { self.startFrameDriver() }
                     }
                 }
@@ -249,11 +252,11 @@ final class SceneDesktopWallpaperSession {
             }
             if changesDisplayHDR, surface.metalView.setDisplayHDRRequested(postProcessing.requestsDisplayHDR),
                invalidatePausedDisplayOutput(for: surface) {
-                redraw = redraw || !surface.waitsForShadowQueue
+                redraw = redraw || !surface.waitsForQualityQueue
             } else if changesRenderedEffects, surface.simulationFrame != nil {
                 // Pausing may stop the timer before it submits these modes.
                 surface.didSubmitSimulationFrame = false
-                if canRedrawEffects && !surface.waitsForShadowQueue { redraw = true }
+                if canRedrawEffects && !surface.waitsForQualityQueue { redraw = true }
             }
         }
         if redraw { startFrameDriver() }
