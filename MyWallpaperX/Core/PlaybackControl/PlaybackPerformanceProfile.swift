@@ -51,7 +51,7 @@ nonisolated struct ScenePostProcessingUse: Hashable, Sendable {
     }
 
     let hdrWorkingSpace: Bool
-    let bloom: Bloom
+    var bloom: Bloom
     let display: Display
 }
 
@@ -202,6 +202,17 @@ nonisolated struct SceneRenderQuality: Equatable, Sendable {
     }
 }
 
+nonisolated enum ScenePostProcessingInPlaceSupport: String, Sendable {
+    case none
+    case standardBloom
+    case noBloom
+
+    func satisfies(_ requested: ScenePostProcessingMode, prepared: ScenePostProcessingMode) -> Bool {
+        requested.preparationMode == prepared.preparationMode
+            || (self != .none && !prepared.usesHDRWorkingDomain && !requested.usesHDRWorkingDomain)
+    }
+}
+
 nonisolated enum SceneVolumeInPlaceSupport: String, Sendable {
     case none
     case noProducer
@@ -232,27 +243,25 @@ nonisolated enum SceneShadowInPlaceSupport: String, Sendable {
 nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let quality: SceneRenderQuality
     let supportsInPlaceReflectionChange: Bool
-    let supportsInPlaceStandardBloomChange: Bool
+    let inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
     let hasNoPotentialShadowLights: Bool
     let inPlaceShadowSupport: SceneShadowInPlaceSupport
 
     init(quality: SceneRenderQuality, supportsInPlaceReflectionChange: Bool,
-         supportsInPlaceStandardBloomChange: Bool = false,
+         inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none,
          inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false,
          inPlaceShadowSupport: SceneShadowInPlaceSupport = .none) {
         self.quality = quality.preparationQuality
         self.supportsInPlaceReflectionChange = supportsInPlaceReflectionChange
-        self.supportsInPlaceStandardBloomChange = supportsInPlaceStandardBloomChange
+        self.inPlacePostProcessingSupport = inPlacePostProcessingSupport
         self.inPlaceVolumeSupport = inPlaceVolumeSupport
         self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
         self.inPlaceShadowSupport = inPlaceShadowSupport
     }
 
     func satisfiesPostProcessing(_ requested: ScenePostProcessingMode) -> Bool {
-        let needed = requested.preparationMode
-        return quality.postProcessing == needed
-            || (supportsInPlaceStandardBloomChange && quality.postProcessing == .enabled && needed == .disabled)
+        inPlacePostProcessingSupport.satisfies(requested, prepared: quality.postProcessing)
     }
 
     func satisfiesVolumeLighting(_ requested: SceneVolumeLightingQuality) -> Bool {

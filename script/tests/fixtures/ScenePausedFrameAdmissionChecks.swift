@@ -75,6 +75,35 @@ extension SceneMetalView {
 }
 
 extension Harness {
+    static func absentBloomChangesKeepFrozenOutput() {
+        for initial: ScenePostProcessingMode in [.enabled, .disabled] {
+            let owner = SceneDesktopWallpaperSession()
+            owner.scenePostProcessing = initial
+            owner.inPlacePostProcessingSupport = .noBloom
+            owner.setPlaybackPaused(true)
+            let surface = owner.attach(), view = surface.metalView
+            let paused = owner.sceneClock.snapshot()
+            owner.startFrameDriver()
+            complete(view, 0, true)
+
+            let other: ScenePostProcessingMode = initial == .enabled ? .disabled : .enabled
+            for mode in [other, .ultra, .ultraDisplayHDR, initial] {
+                owner.applySceneRenderQuality(.init(postProcessing: mode))
+                precondition(owner.scenePostProcessing == (mode.usesHDRWorkingDomain ? other : mode))
+                precondition(view.commits == 1 && view.draws == 1)
+                stopped(owner)
+            }
+
+            owner.inPlaceVolumeSupport = .canvas
+            owner.applySceneRenderQuality(.init(postProcessing: other, volumeLighting: .disabled))
+            precondition(owner.scenePostProcessing == other && view.commits == 2
+                && view.qualityInputs.map(\.volume) == [true, false])
+            complete(view, 1, true)
+            stopped(owner)
+            frozen(owner, paused)
+        }
+    }
+
     static func standardBloomOutputChanges() {
         let owner = SceneDesktopWallpaperSession()
         owner.setPlaybackPaused(true)
@@ -83,7 +112,7 @@ extension Harness {
         let bloom = BloomAttachmentTransport()
         view.bloomPostProcess = bloom
         owner.scenePostProcessing = .enabled
-        owner.supportsInPlaceStandardBloomChange = true
+        owner.inPlacePostProcessingSupport = .standardBloom
         owner.startFrameDriver()
         complete(view, 0, true)
 
@@ -111,7 +140,7 @@ extension Harness {
         let bloom = BloomAttachmentTransport()
         view.bloomPostProcess = bloom
         owner.scenePostProcessing = .enabled
-        owner.supportsInPlaceStandardBloomChange = true
+        owner.inPlacePostProcessingSupport = .standardBloom
         var simulatedFrames = 0
         owner.activeSimulationProbe = { [unowned owner] in
             simulatedFrames += 1
@@ -214,11 +243,11 @@ extension Harness {
             host.activeSession = owner
             owner.scenePostProcessing = .enabled
             owner.sceneReflectionEnabled = hasReflectionHistory
-            owner.supportsInPlaceStandardBloomChange = true
+            owner.inPlacePostProcessingSupport = .standardBloom
             owner.inPlaceVolumeSupport = hasReflectionHistory ? .none : .canvas
             owner.supportsInPlaceReflectionChange = hasReflectionHistory
             let prepared = SceneRenderPreparation(quality: on,
-                supportsInPlaceReflectionChange: hasReflectionHistory, supportsInPlaceStandardBloomChange: true,
+                supportsInPlaceReflectionChange: hasReflectionHistory, inPlacePostProcessingSupport: .standardBloom,
                 inPlaceVolumeSupport: owner.inPlaceVolumeSupport)
             precondition(prepared.satisfies(off) == !hasReflectionHistory,
                          "volume-off remains a cold requirement when the prepared scene owns reflection history")

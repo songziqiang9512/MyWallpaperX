@@ -3,6 +3,7 @@ import Metal
 
 struct SceneDesktopWallpaperLaunchContext {
     let runtimeInput: SceneRuntimeInput
+    let canKeepOrdinaryPostProcessingWithoutBloom: Bool
     let automaticMipZoomUpperBound: Float?
     let preparedParticleAssets: SceneParticleAssetGraph
     let particleLayerIDs: Set<Int>

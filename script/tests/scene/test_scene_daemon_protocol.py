@@ -199,7 +199,7 @@ import Foundation
         let capable = SceneRenderPreparation(quality: preparedReflection, supportsInPlaceReflectionChange: true)
         SceneDaemonProtocol.writeRenderPreparation(capable, to: &preparedPayload)
         let warm = SceneRenderPreparation(quality: .init(postProcessing: .enabled, antiAliasing: .msaa4),
-            supportsInPlaceReflectionChange: false, supportsInPlaceStandardBloomChange: true)
+            supportsInPlaceReflectionChange: false, inPlacePostProcessingSupport: .standardBloom)
         var warmPayload = preparedPayload
         SceneDaemonProtocol.writeRenderPreparation(warm, to: &warmPayload)
         let ordinaryOff = SceneRenderQuality(postProcessing: .disabled, antiAliasing: .msaa4)
@@ -217,12 +217,12 @@ import Foundation
             var unsupported = preparedPayload
             unsupported["supportsInPlaceReflectionChange"] = value
             var unsupportedBloom = warmPayload
-            unsupportedBloom["supportsInPlaceStandardBloomChange"] = value
+            unsupportedBloom["inPlacePostProcessingSupport"] = value
             guard let decoded = SceneDaemonProtocol.renderPreparation(unsupported),
                   let bloom = SceneDaemonProtocol.renderPreparation(unsupportedBloom) else { return false }
             return !decoded.supportsInPlaceReflectionChange && decoded.satisfies(preparedReflection)
                 && !decoded.satisfies(antiAliasQuality)
-                && !bloom.supportsInPlaceStandardBloomChange && bloom.satisfies(warm.quality) && !bloom.satisfies(ordinaryOff)
+                && bloom.inPlacePostProcessingSupport == .none && bloom.satisfies(warm.quality) && !bloom.satisfies(ordinaryOff)
         }
         let allPreparedQualityFieldsRequired = allQualityKeys.allSatisfy { key in
             var incomplete = preparedPayload

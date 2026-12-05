@@ -212,6 +212,29 @@ HARNESS = r'''
             && !noProducer.satisfies(anotherPreparation))
     }
 
+    static func postProcessingPreparation() throws {
+        let on = SceneRenderQuality(postProcessing: .enabled, antiAliasing: .msaa4)
+        var off = on
+        off.postProcessing = .disabled
+        var ultra = on
+        ultra.postProcessing = .ultraDisplayHDR
+        var otherAA = on
+        otherAA.antiAliasing = .msaa2
+        for quality in [on, off] {
+            let noBloom = SceneRenderPreparation(quality: quality, supportsInPlaceReflectionChange: false,
+                inPlacePostProcessingSupport: .noBloom)
+            var payload: [String: Any] = [:]
+            SceneDaemonProtocol.writeRenderPreparation(noBloom, to: &payload)
+            let bytes = try JSONSerialization.data(withJSONObject: payload)
+            let wire = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+            precondition(SceneDaemonProtocol.renderPreparation(wire) == noBloom)
+            precondition(noBloom.satisfies(on) && noBloom.satisfies(off)
+                && !noBloom.satisfies(ultra) && !noBloom.satisfies(otherAA))
+        }
+        let coldOff = SceneRenderPreparation(quality: off, supportsInPlaceReflectionChange: false)
+        precondition(coldOff.satisfies(off) && !coldOff.satisfies(on))
+    }
+
     static func shadowPreparation() throws {
         let enabled = SceneRenderQuality(shadows: .high)
         let disabled = SceneRenderQuality(shadows: .disabled)
@@ -258,6 +281,7 @@ HARNESS = r'''
 
     @MainActor static func main() throws {
         try volumePreparation()
+        try postProcessingPreparation()
         try shadowPreparation()
         let ticket=PlaybackSwitchTicket(epoch:1,id:UUID(),runtime:.scene)
         let next=PlaybackSwitchTicket(epoch:2,id:UUID(),runtime:.scene)
@@ -707,7 +731,7 @@ final class Surface {
     let lifecycleID=UUID();var launchRequestID:UUID?=UUID()
     var launchContext:Context?=Context();var isVisible=true;var isOutputActive=true
     let supportsInPlaceReflectionChange = true
-    let supportsInPlaceStandardBloomChange = false
+    let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
     let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
     var sceneShadowQuality: SceneShadowQuality = .adaptive
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none

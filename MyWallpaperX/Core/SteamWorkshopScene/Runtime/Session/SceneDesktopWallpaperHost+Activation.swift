@@ -104,7 +104,7 @@ extension SceneDesktopWallpaperHost {
                 self.candidatePromotion = (firstPresentation.requestID, promote)
                 handler(firstPresentation.requestID, .init(quality: sceneRenderQuality,
                     supportsInPlaceReflectionChange: supportsInPlaceReflectionChange,
-                    supportsInPlaceStandardBloomChange: session.supportsInPlaceStandardBloomChange,
+                    inPlacePostProcessingSupport: session.inPlacePostProcessingSupport,
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
                     hasNoPotentialShadowLights: session.hasNoPotentialShadowLights,
                     inPlaceShadowSupport: session.inPlaceShadowSupport))

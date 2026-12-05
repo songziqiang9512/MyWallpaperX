@@ -149,7 +149,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var animationFrameRate: AnimationFrameRate = .standard
     private var displayCadenceLimit = SceneScreenTopology.conservativeCadenceLimit
     private(set) var scenePostProcessing: ScenePostProcessingMode
-    private(set) var supportsInPlaceStandardBloomChange = false
+    private(set) var inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none
     let preparedVolumeLighting: SceneVolumeLightingQuality
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     private(set) var inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
@@ -183,10 +183,11 @@ final class SceneDesktopWallpaperSession {
 
     func applySceneRenderQuality(_ quality: SceneRenderQuality) {
         let postProcessing = quality.postProcessing
-        let changesPreparation = postProcessing.preparationMode != scenePostProcessing.preparationMode
-        let changesBloom = changesPreparation && supportsInPlaceStandardBloomChange
-            && (postProcessing == .enabled || postProcessing == .disabled)
-        let changesDisplayHDR = !changesPreparation && postProcessing != scenePostProcessing
+        let changesPostProcessing = postProcessing != scenePostProcessing
+            && inPlacePostProcessingSupport.satisfies(postProcessing, prepared: scenePostProcessing)
+        let changesBloom = changesPostProcessing && inPlacePostProcessingSupport == .standardBloom
+        let changesDisplayHDR = changesPostProcessing && postProcessing.usesHDRWorkingDomain
+        if changesPostProcessing { scenePostProcessing = postProcessing }
         let changesVolume = quality.volumeLighting != sceneVolumeLighting
             && inPlaceVolumeSupport.satisfies(quality.volumeLighting, prepared: preparedVolumeLighting)
         let changesVolumeOutput = changesVolume && inPlaceVolumeSupport != .noProducer
@@ -205,7 +206,6 @@ final class SceneDesktopWallpaperSession {
         let changesRenderedEffects = changesBloom || changesVolumeOutput || changesReflection || changesShadowTier
         guard changesRenderedEffects || changesDisplayHDR else { return }
 
-        if changesBloom || changesDisplayHDR { scenePostProcessing = postProcessing }
         if changesReflection { sceneReflectionEnabled = reflectionEnabled }
 
         let canRedrawEffects = sceneClock.isPaused && isVisible && isOutputActive
@@ -395,12 +395,18 @@ final class SceneDesktopWallpaperSession {
             throw SceneDesktopWallpaperHostLaunchError.noSurface
         }
         let descriptor = context.runtimeInput.renderDescriptor
-        supportsInPlaceStandardBloomChange = scenePostProcessing == .enabled
-            && descriptor.camera.clearEnabled && !descriptor.hdrEnabled && !context.sceneScriptScalarProgram.hasBloomOwner
-            && surfaces.values.allSatisfy { surface in
-                surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
-                    && surface.metalView.renderer.bloomPostProcess != nil
-            }
+        inPlacePostProcessingSupport = if context.canKeepOrdinaryPostProcessingWithoutBloom {
+            .noBloom
+        } else if scenePostProcessing == .enabled, descriptor.camera.clearEnabled, !descriptor.hdrEnabled,
+                  !context.sceneScriptScalarProgram.hasBloomOwner,
+                  surfaces.values.allSatisfy({ surface in
+                      surface.metalView.requiresReadableDrawableWithoutBloomOrReflection
+                          && surface.metalView.renderer.bloomPostProcess != nil
+                  }) {
+            .standardBloom
+        } else {
+            .none
+        }
         let renderers = surfaces.values.lazy.map { $0.metalView.renderer }
         inPlaceShadowSupport = if descriptor.camera.clearEnabled, sceneShadowQuality.isEnabled,
            context.preparedDeviceResources.staticModels.pipeline?.supportsShadowTiers == true,

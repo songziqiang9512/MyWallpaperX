@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43147
+      "bytes": 43158
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 51192
+      "bytes": 51450
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 325473
+      "bytes": 326684
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 320446
+      "bytes": 321660
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 92765
+      "bytes": 93339
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -746,47 +746,47 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "07fb7ecc5312902524e1bc5c9197db1d71f1eb6baec801e83289eef9a90eb1be",
-      "after": "1978001662496e99df5b49c5130ae93bfdc4b9ff6e922f68c6f59c88b16c5331",
+      "before": "1978001662496e99df5b49c5130ae93bfdc4b9ff6e922f68c6f59c88b16c5331",
+      "after": "600faa9ba123560500ef9fda4d555bb13277c1016a75e0105133c56a0023b135",
       "owner": "wallpaper-quality",
-      "reason": "同步无体积生产者的原位意图、无需重绘的读数与原作切换证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-no-volume-producer"
+      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "266afe1382cfed0219fec11399ed684c0d2dd801b3134cdd971965bd7e6e6fb1",
-      "after": "d62c98039fa558787d165d30af9b47ac0cf0c8bbb6065237e1206c6f72000eeb",
+      "before": "d62c98039fa558787d165d30af9b47ac0cf0c8bbb6065237e1206c6f72000eeb",
+      "after": "675cc7492021aeddf3cd07f63138ce923fbc915e46daa07c2c7fdd2a810671b5",
       "owner": "wallpaper-quality",
-      "reason": "同步无体积生产者的原位意图、无需重绘的读数与原作切换证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-no-volume-producer"
+      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "2763541be5878a3b5ed1f7b55a534babef7f7ccacda2bcd950e48ab2d7589054",
-      "after": "f206acd7711da6e76546af11153a0c263025814cb9ed81084deb7d347c2a2ddc",
+      "before": "f206acd7711da6e76546af11153a0c263025814cb9ed81084deb7d347c2a2ddc",
+      "after": "7bdb9b2a6ed92461208c3b26f79d2657e538c22115726b862e92994481210406",
       "owner": "wallpaper-quality",
-      "reason": "同步无体积生产者的原位意图、无需重绘的读数与原作切换证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-no-volume-producer"
+      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "250ebca7959849f5ddec53aa5c016abcff4961a57d1beb6192836a8cddd8c944",
-      "after": "323b1d7102d46d0e9a407095c041a82bbff7166fae3b9c00d8286eee0095f358",
+      "before": "323b1d7102d46d0e9a407095c041a82bbff7166fae3b9c00d8286eee0095f358",
+      "after": "7e8359ac8cd5454b8ee4d674f628782d6c2964af19790bcf75155a1bf2520e34",
       "owner": "wallpaper-quality",
-      "reason": "同步无体积生产者的原位意图、无需重绘的读数与原作切换证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-no-volume-producer"
+      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ba718ab8f73ad1296fd37aa864f84b7305d733f11710f686e2b732a1a870628f",
-      "after": "ed64e88ed900296a64056cfdede0b564cc944fb871443210ba41f6fe15b13aaa",
+      "before": "ed64e88ed900296a64056cfdede0b564cc944fb871443210ba41f6fe15b13aaa",
+      "after": "6c419e51cf07f26cbbcee27f6b3bf9699e0872a7e86bbdb8f21c9a417df87807",
       "owner": "wallpaper-quality",
-      "reason": "同步无体积生产者的原位意图、无需重绘的读数与原作切换证据。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-no-volume-producer"
+      "reason": "同步普通后处理的无作者泛光资格、实际回显和原作切档证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-post-processing-no-bloom"
     },
     {
       "section": "bodies",

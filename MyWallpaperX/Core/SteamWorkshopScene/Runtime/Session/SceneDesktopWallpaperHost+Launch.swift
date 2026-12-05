@@ -857,6 +857,8 @@ extension SceneDesktopWallpaperHost {
         try cancellation?.check()
         let context = SceneDesktopWallpaperLaunchContext(
             runtimeInput: runtimeInput,
+            canKeepOrdinaryPostProcessingWithoutBloom: !sceneRenderQuality.postProcessing.usesHDRWorkingDomain
+                && !model.hasPotentialOrdinaryBloom,
             automaticMipZoomUpperBound: automaticMipZoomUpperBound,
             preparedParticleAssets: preparedParticleAssets,
             particleLayerIDs: Set(runtimeInput.renderDescriptor.layers

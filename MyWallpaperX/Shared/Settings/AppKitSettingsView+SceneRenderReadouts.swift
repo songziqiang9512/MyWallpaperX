@@ -29,8 +29,14 @@ extension AppKitSettingsContainerView {
         let postColdPending = preparation?.satisfiesPostProcessing(requested.postProcessing) == false
         let requestsDisabledBloom = requested.postProcessing == .disabled
         let requestsDisplayHDR = requested.postProcessing.requestsDisplayHDR
+        let bloomWithoutProducer: ScenePostProcessingUse.Bloom? =
+            !postColdPending && preparation?.inPlacePostProcessingSupport == .noBloom
+            ? (requestsDisabledBloom ? .disabled : .inactive) : nil
         let postReadouts = zip(displays, displayScreens).map { display, screen -> (detail: String, previous: Bool) in
-            guard let use = display.postProcessing else { return (waiting, false) }
+            guard var use = display.postProcessing else { return (waiting, false) }
+            if let bloomWithoutProducer {
+                use.bloom = bloomWithoutProducer
+            }
             let targetSupportsHDR = screen.map { $0.maximumPotentialExtendedDynamicRangeColorComponentValue > 1 }
             let canChangeOutput = use.hdrWorkingSpace && use.display != .unmapped
                 && (targetSupportsHDR == true || use.display == .edr)

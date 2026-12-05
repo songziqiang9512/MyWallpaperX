@@ -71,7 +71,7 @@ final class SceneDesktopWallpaperSession {
     private(set) var sceneVolumeLighting: SceneVolumeLightingQuality
     let allowsSceneReflection: Bool
     let supportsInPlaceReflectionChange: Bool
-    let supportsInPlaceStandardBloomChange = false
+    let inPlacePostProcessingSupport = ScenePostProcessingInPlaceSupport.none
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none
     let hasNoPotentialShadowLights = false
     let inPlaceShadowSupport = SceneShadowInPlaceSupport.none
