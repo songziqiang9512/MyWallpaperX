@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 337854
+      "bytes": 339170
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 339587
+      "bytes": 340549
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -782,20 +782,20 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "e00d6692bb95c400f2ba245970dd63e1e00a2d2e96aec798c01ac13fa14014ad",
-      "after": "fb659cb6bd959bcc83a893abc59d26b6052528ea3c713793600d11f64adec73f",
+      "before": "fb659cb6bd959bcc83a893abc59d26b6052528ea3c713793600d11f64adec73f",
+      "after": "42bd92354c5171bf0f94d5881c3369b68e48a552e16072f56500eb7b09eabcbb",
       "owner": "wallpaper-quality",
-      "reason": "登记保留已准备采样档的原位往返设计和具体正反例。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-aa-prepared-in-place"
+      "reason": "记录终端三固定因子排序的设计和退出条件。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-hdr-bloom-combine-order"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "45ae346c6b0a697a9b0800350663b0dd4132ee933bb744db5ba797c8931079eb",
-      "after": "6e50228ab9c70af44d922f7fcdc3ed41e0f10bfa5752e13dbb23bd0bbc82e3aa",
+      "before": "6e50228ab9c70af44d922f7fcdc3ed41e0f10bfa5752e13dbb23bd0bbc82e3aa",
+      "after": "bd692d97af33d3418d25fe676d5886bb8577a120afc05c71c58be3889feae7fd",
       "owner": "wallpaper-quality",
-      "reason": "更新可验证的 Web 媒体改速与复播入口。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#playback-rate-readout"
+      "reason": "记录两部签名原作的终端计时、匹配画面和候选退出。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-hdr-bloom-combine-order-result"
     },
     {
       "section": "bodies",
