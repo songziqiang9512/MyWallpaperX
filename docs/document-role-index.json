@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ac864221b3d6894b8563adfa182931c4f7370a1069b13d5c0f297b2c62086496",
+        "sourceSHA256": "af6ebeb082316aa0c0eae083b08e729089a0b3de30869aebfefe5feff1d21549",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
+        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "72805e27f5f717aaf5598fa00b5904b2de99393904d534da837de38d1dd91661",
+        "sourceSHA256": "7ebee1889527e8a4d00fa76ea71090a75c8c33c6575534728bc94100a1c464d9",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
+        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e5189441e630e2fe1008ae900451176ee74b7a84993520d0a3114bc493bc348c",
+        "sourceSHA256": "da5b03233f96b25e93ed58395db52d31ffd2539e8883b0814917509edffb0433",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
+        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cc14b6d9b551d00974c8a1c33039ed365da94b51c2ea82c465c9834d3b448f9a",
+        "sourceSHA256": "f115c9f386023c921a6c7a4cfa6db35b890d489addfc591d3b558df74048d433",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-        "limitations": "M4 单屏，一部实绘根 4×，另两部根 1×，其中一部另有局部 4×。"
+        "scope": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+        "limitations": "M4 单屏，两部原作分别实绘根与局部 4×、根 1×。受控根转换另验，紧预算未量。"
       }
     },
     {

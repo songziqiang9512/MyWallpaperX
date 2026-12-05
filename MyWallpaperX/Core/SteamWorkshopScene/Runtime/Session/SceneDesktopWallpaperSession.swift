@@ -445,11 +445,11 @@ final class SceneDesktopWallpaperSession {
             } else {
                 volumeSupport = .none
             }
-            // Unlike the resolved point tail, a cone participates in root sample selection.
-            let requestsSingleSample = context.rasterSamples.requested == 1
+            // Mixed point and cone preparation keeps its single-sample boundary.
+            let allowsSpotlightEdit = volumeSupport == .spotlight || context.rasterSamples.requested == 1
             if volumeSupport != .none, renderers.allSatisfy({
                 !$0.hasPreparedReflectionConsumers
-                    && (!$0.hasPreparedSpotlight || (requestsSingleSample && !$0.mayKeepRenderedColorHistory))
+                    && (!$0.hasPreparedSpotlight || (allowsSpotlightEdit && !$0.mayKeepRenderedColorHistory))
             }) {
                 inPlaceVolumeSupport = volumeSupport
             }

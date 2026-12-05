@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 52151
+      "bytes": 52271
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 332962
+      "bytes": 333931
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 332087
+      "bytes": 333184
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 96143
+      "bytes": 96260
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -773,38 +773,38 @@
     {
       "section": "bodies",
       "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "ec35d504ba482151f9e5141c279fbff1eb8e6ad626b42df192c8bd5452e58a9b",
-      "after": "b553b0736c5be5fd81248681fae81c2849b349d4839f345d43047c199227478f",
+      "before": "b553b0736c5be5fd81248681fae81c2849b349d4839f345d43047c199227478f",
+      "after": "986021ca9ef1dedb44efa0fbe3fcbf87633c5a23ad3d35fce81436d00ba2a13b",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
+      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "f12ddd6f839b883a029aa2b3ab42577f1292fc43f4676f7803f51d9315cb935b",
-      "after": "207d5ec83c4357a6e15f56fdc86eaa6e32549a0d78b6fd0a809d57bfddaec500",
+      "before": "207d5ec83c4357a6e15f56fdc86eaa6e32549a0d78b6fd0a809d57bfddaec500",
+      "after": "66e8db9a6d041f04311c572ad9e0692cd22e9a32e943a7954034bb871c525bb7",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
+      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "ed0e774a30f16e2592a1e1c0a485ec0e6e323e5e4af7b9b85303c7aa7e497eef",
-      "after": "ac52ea97be231baa65523ecfe02bf43a45f6e35ecadd4141e84eead8dee27700",
+      "before": "ac52ea97be231baa65523ecfe02bf43a45f6e35ecadd4141e84eead8dee27700",
+      "after": "af701b7940ce295836f604ce21c1f415ebc0611c85b96061b91e3dbc258c9a0c",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
+      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "2f7f72ee971d9bdc37d0f70fa607757253c1be2ede38de1102d621791fc251eb",
-      "after": "8334b90b6ba7d6daae901e62e4e38471c5736d11f709e19a1bf5fbb6a541b550",
+      "before": "8334b90b6ba7d6daae901e62e4e38471c5736d11f709e19a1bf5fbb6a541b550",
+      "after": "9dedc1423b60f346864fe7849a6490f4b79e10c6cc78aa4da9cf2ad11452996f",
       "owner": "wallpaper-quality",
-      "reason": "同步已准备点光体积和抗锯齿组合的切档资格、样本读数与相位保持。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-point-volume-msaa-in-place"
+      "reason": "同步纯聚光锥与抗锯齿组合的实际切档、根采样和持久色边界。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-spot-volume-msaa-in-place"
     }
   ]
 }

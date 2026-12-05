@@ -44,6 +44,7 @@ from script.tests.support.scene_pkg_fixture import make_package
 
 ADDITIVE_LAYER = 14
 BACKGROUND_LAYER, ALPHA_LAYER, TEXT_LAYER, UNPREPARED_SPOT_LAYER = 29, 30, 31, 32
+TERMINAL_SPOT_LAYER = 935
 
 
 def model_input(variant):
@@ -143,7 +144,7 @@ def model_input(variant):
                   for (x, y), uv in zip(points, [(0., 0.), (1., 0.), (0., 1.)])],
         indices=(0, 2, 1), bounds=(min(xs), min(ys), 0., max(xs), max(ys), 0.), material=material.encode(),
     )
-    if variant == "plain":
+    if variant in ("plain", "spotlight-tail"):
         material = "materials/additive-marker.json"
         model = "models/additive-marker.mdl"
         additive = json.loads(entries["materials/late-blue.json"])
@@ -151,6 +152,12 @@ def model_input(variant):
         entries[material] = json.dumps(additive).encode()
         entries[model] = quad(78, 82, 43, 46, 0, material)
         scene["objects"].append(dict(edge, id=ADDITIVE_LAYER, model=model))
+        if variant == "spotlight-tail":
+            scene["objects"].append({
+                "id": TERMINAL_SPOT_LAYER, "light": "lspot", "origin": "105 57 0", "color": "0 1 0",
+                "radius": 21, "innercone": 20, "outercone": 60, "density": 12, "intensity": 100,
+                "exponent": 1, "volumetricsexponent": 1, "solid": True, "castvolumetrics": True,
+            })
     elif variant in ("suffix", "color-blend"):
         background = dict(suffix, id=BACKGROUND_LAYER, origin="80 48 0", size="160 96",
                           color="0 0 .25", perspective=False)
@@ -254,7 +261,7 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
         if any(sha256(Path(path)) != digest for path, digest in cls.identity.items()):
             raise AssertionError("signed App changed between the paired observations")
 
-    def run_arm(self, folder, content, samples, *, requires_presentation, framebuffer_only=False):
+    def run_arm(self, folder, content, samples, *, requires_presentation, framebuffer_only=False, volume_quality=None):
         home = folder / "home"
         home.mkdir(parents=True)
         evidence = folder / "evidence"
@@ -268,12 +275,15 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
                            MYWALLPAPERX_SCENE_DEBUG_SCENE_TIME="3.25",
                            MYWALLPAPERX_SCENE_DEBUG_WALL_DATE="2026-11-25T10:00:00Z")
         mode = {1: "none", 2: "msaa2", 4: "msaa4"}[samples]
+        quality = f"sceneAntiAliasingMode = {mode};"
+        if volume_quality is not None:
+            quality += f" scenePointVolumeQuality = {volume_quality};"
         command = [str(self.exe), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-duration", "7",
                    "--mwx-debug-scene-after-snapshot-delay", "3.25", "--mwx-debug-scene-audio-silence-fixture",
                    "--mwx-debug-scene-performance-warmup", "1",
                    "--mwx-debug-scene-presentation-diagnostics",
                    "-mwx.playback.quality",
-                   f"{{ sceneAntiAliasingMode = {mode}; }}"]
+                   f"{{ {quality} }}"]
         if framebuffer_only:
             stage_report = folder / "stages.json"
             environment.update(MWX_SCENE_GPU_STAGE_TIMESTAMPS_OUTPUT=str(stage_report),
@@ -395,6 +405,46 @@ class SceneMultisampleIntegrationTests(unittest.TestCase):
 
     def test_model_only_resolves_a_sloped_edge_and_both_depth_orders(self):
         self.check_model_resolve("plain")
+
+    def test_root_samples_follow_a_prepared_terminal_cone(self):
+        entries, model_ids = model_input("spotlight-tail")
+        folder = self.work / "spotlight-tail"
+        content = folder / "input"
+        content.mkdir(parents=True)
+        (content / "project.json").write_text(json.dumps({"type": "scene", "file": "scene.json"}))
+        (content / "scene.pkg").write_bytes(make_package(list(entries.items())))
+        for quality, samples, support in (("enabled", 1, "spotlight"), ("disabled", 4, "none")):
+            with self.subTest(quality=quality):
+                arm = folder / quality
+                _, rows = self.run_arm(arm, content, 4, requires_presentation=True, volume_quality=quality)
+                self.assertRegex((arm / "app.log").read_text(),
+                                 rf"phase=session-activated .*inPlaceVolumeSupport={support}\b")
+                model_indexes = [index for index, row in enumerate(rows) if row["kind"] == "model"]
+                openings = [row for row in rows if row["kind"] == "main-raster-open"]
+                self.assertEqual([rows[index]["layerID"] for index in model_indexes], model_ids)
+                self.assertEqual(max(int(row["details"]["sampleCount"]) for row in openings), samples)
+                cone = [index for index, row in enumerate(rows)
+                        if row.get("details", {}).get("geometryKind") == "spotLight"]
+                if quality == "enabled":
+                    self.assertEqual(len(cone), 1)
+                    self.assertGreater(cone[0], model_indexes[-1])
+                    self.assertEqual(rows[cone[0]]["layerID"], TERMINAL_SPOT_LAYER)
+                else:
+                    self.assertEqual(cone, [])
+
+        persistent = folder / "persistent-input"
+        persistent.mkdir()
+        (persistent / "project.json").write_bytes((content / "project.json").read_bytes())
+        scene = json.loads(entries["scene.json"])
+        scene["general"].update(hdr=True, clearenabled=False)
+        entries["scene.json"] = json.dumps(scene).encode()
+        (persistent / "scene.pkg").write_bytes(make_package(list(entries.items())))
+        arm = folder / "persistent"
+        _, rows = self.run_arm(arm, persistent, 4, requires_presentation=True, volume_quality="enabled")
+        log = (arm / "app.log").read_text()
+        self.assertRegex(log, r"phase=session-activated .*inPlaceVolumeSupport=none\b")
+        self.assertRegex(log, r"scene-color-completed [^\n]+ intent=persistence\b")
+        self.assertTrue(any(row.get("details", {}).get("geometryKind") == "spotLight" for row in rows))
 
     def test_renamed_model_keeps_hdr_terminal_output(self):
         self.check_model_resolve("renamed-hdr")
