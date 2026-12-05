@@ -317,6 +317,44 @@ final class ProbeRecorder: NSObject, WKScriptMessageHandler {
                     resumeCallsAfterRepeat > resumeCallsBeforeRepeat,
                     "恢复未调用 resume()：before=\(resumeCallsBeforeRepeat) after=\(resumeCallsAfterRepeat)"
                 )
+
+                adapter.updatePaused(true, to: view)
+                try await wait(0.15)
+                _ = try await js("""
+                window.rateMedia = document.getElementById('media');
+                window.rateLoads = [];
+                rateMedia.addEventListener('loadstart', () => rateLoads.push(
+                  [rateMedia.playbackRate, rateMedia.defaultPlaybackRate, rateMedia.paused === true]
+                ));
+                """)
+                func nextRateLoad(_ change: String, count: Int) async throws -> [NSNumber] {
+                    _ = try await js(change)
+                    for _ in 0..<50 {
+                        if let result = try await js("rateLoads[\(count - 1)]") as? [NSNumber] { return result }
+                        try await wait(0.05)
+                    }
+                    throw NSError(domain: "Native media load did not finish", code: count)
+                }
+                let reloaded = try await nextRateLoad("__myWallpaperSetPlaybackRate(0.75); rateMedia.load(); true", count: 1)
+                precondition(reloaded.map(\.doubleValue) == [0.75, 1, 1])
+                let authored = try await nextRateLoad("rateMedia.load(); rateMedia.playbackRate = 1.5; true", count: 2)
+                precondition(authored.map(\.doubleValue) == [1.5, 1, 1])
+                let neutral = try await nextRateLoad("__myWallpaperSetPlaybackRate(1); rateMedia.defaultPlaybackRate = 1.25; rateMedia.load(); true", count: 3)
+                precondition(neutral.map(\.doubleValue) == [1.25, 1.25, 1])
+                let detachedChild = try await nextRateLoad("""
+                const childFrame = frames[0];
+                childFrame.__myWallpaperSetPlaybackRate(0.5);
+                window.childRateAudio = childFrame.document.adoptNode(new Audio());
+                childFrame.wallpaperRegisterAudioStream(childRateAudio);
+                childRateAudio.addEventListener('loadstart', () => rateLoads.push(
+                  [childRateAudio.playbackRate, childRateAudio.defaultPlaybackRate, childRateAudio.paused]
+                ));
+                childRateAudio.src = rateMedia.currentSrc;
+                childRateAudio.load();
+                true;
+                """, count: 4)
+                precondition(detachedChild.map(\.doubleValue) == [0.5, 1, 1])
+                print("webkit-media-rate-source-pass")
                 print("webkit-pause-pass: initial pause, RAF, timers, CSS, Web Animations, iframe, resume, frames, audio rounds")
                 window.orderOut(nil)
                 exit(0)
@@ -471,6 +509,7 @@ console.log('web-scheduler-clock-and-pause-pass');
             result = subprocess.run([str(path / "harness")], capture_output=True, text=True, timeout=30)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("webkit-pause-pass", result.stdout)
+            self.assertIn("webkit-media-rate-source-pass", result.stdout)
 
 
 if __name__ == "__main__":

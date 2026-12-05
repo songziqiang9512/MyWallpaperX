@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "d2f35156fa85bddeb46fa59154331bf132a98cfe31812ec8ee6e98e45308b08c",
-        "scope": "登记 Video 原生媒体时间、暂停改档和双向淡入验证。",
-        "limitations": "M4 两部原片。隔离 helper、真实媒体时间及画面，音频实际出声未测。"
+        "sourceSHA256": "c31aa5b5707e6f1f48698358f3a2a9c8a4c537cb560bfa05e0f83a3f4098e69e",
+        "scope": "更新 Web 换源倍速的设计与原作证据入口。",
+        "limitations": "本批只涉及 Web HTML 媒体倍速，没有变更 FPS 协议。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a90afa99a784a6fd659f5ffeff09ee595005a41bcf25c8b468027cae6369904d",
+        "sourceSHA256": "376d5b90ff945acdd3363a9c35696d25942d6806a97f125f416c9518184a1ea1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "登记两部原作换源前后同一元素的实际媒体时钟。",
+        "limitations": "M4 签名 WebKit 探针，音频出声及能耗未测。"
       }
     },
     {
@@ -1176,10 +1176,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "01954583f570506dc479e523f09914686f84260c4ba9c4b405ab3688d46a0507",
+        "sourceSHA256": "c1f0489cc746c5eb2fae9c65f1eb305110416f024535453e668a2b929cd4b24c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "定义现有 HTML 媒体记录的原生换源倍速和作者速率优先级。",
+        "limitations": "独立 WKWebView 的真实媒体和原生回归，完整桌面宿主未测。"
       }
     },
     {

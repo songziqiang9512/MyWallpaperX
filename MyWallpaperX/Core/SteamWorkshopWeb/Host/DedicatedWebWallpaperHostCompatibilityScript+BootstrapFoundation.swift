@@ -314,6 +314,13 @@ let webCompatibilityScriptBootstrapFoundation = #"""
     });
     node.addEventListener('play', record.activate);
     node.addEventListener('playing', record.activate);
+    node.addEventListener('loadstart', ({ currentTarget: media }) => {
+      // Loading a resource restores the element's native default rate.
+      const rate = media.ownerDocument.defaultView?.__myWallpaperLastHostPlaybackRate;
+      if (rate != null && rate !== 1 && media.playbackRate === media.defaultPlaybackRate) {
+        media.playbackRate = rate;
+      }
+    });
     const deactivate = () => activeWallpaperMedia.delete(reference);
     node.addEventListener('pause', deactivate);
     node.addEventListener('ended', deactivate);

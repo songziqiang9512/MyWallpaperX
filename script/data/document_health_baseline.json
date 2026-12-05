@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 337102
+      "bytes": 337332
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,11 +218,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 60316
+      "bytes": 61313
     },
     "docs/web/dedicated-host-process-design.md": {
-      "lines": 100,
-      "bytes": 24949
+      "lines": 107,
+      "bytes": 26101
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -719,20 +719,20 @@
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "c1e1a1172285396f65f264f66ec01554a330a82ce4a33c27b0ea5bd490ddce1b",
-      "after": "94567d1e007a4b67eedb14da9cb9900e577533bf598c14167115403208f70a61",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
+      "before": "94567d1e007a4b67eedb14da9cb9900e577533bf598c14167115403208f70a61",
+      "after": "dc2dcbb9921eeca660b483d49ad2efdc7efbd242908e043109981f05ba2f1253",
+      "reason": "登记两部原作换源前后同一元素的实际媒体时钟。",
+      "decision": "docs/web/current-state.md#web-media-source-playback-rate-result",
+      "owner": "wallpaper-quality"
     },
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "29beb69b04dce16595e18ff39ea52dff742b3c1c215bf5a9721ced28e1274492",
-      "after": "292b576ab844687886e3801a4087afbac99a160d805bfb0932d92f5d6427b4bf",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
+      "before": "292b576ab844687886e3801a4087afbac99a160d805bfb0932d92f5d6427b4bf",
+      "after": "f8e1f1728b79d838f4f329c3fdf4aff82eb34af0955ee8daebc2998526138ffd",
+      "reason": "定义现有 HTML 媒体记录的原生换源倍速和作者速率优先级。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-media-source-playback-rate",
+      "owner": "wallpaper-quality"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "09cf64f36438b2b4f71fa981ea1fec1ccedbc060ea88986b24574029d4132452",
-      "after": "60cd26655a51b9a68288917ecac9e11a94a46e7210ef145e6bd3ee2a3e58c3e5",
-      "owner": "wallpaper-quality",
-      "reason": "登记 Video 原生媒体时间、暂停改档和双向淡入验证。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#video-playback-rate-transition-result"
+      "before": "60cd26655a51b9a68288917ecac9e11a94a46e7210ef145e6bd3ee2a3e58c3e5",
+      "after": "52512ab199c79c0ba89854ea6e0f4687e4f54ed333d80eca0b14772743518635",
+      "reason": "更新 Web 换源倍速的设计与原作证据入口。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#playback-rate-readout",
+      "owner": "wallpaper-quality"
     },
     {
       "section": "bodies",
