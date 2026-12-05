@@ -105,3 +105,12 @@ WebKit 允许一次交付完整正文。当前小资源已经只读一块，但�
 HTML 的媒体加载会把实际倍速置回 `defaultPlaybackRate`。原桥接在首次发现元素及应用设置时写 `playbackRate`，同一元素换源不重新登记。用 Cyrene 3644069061 的作者开场视频和 Ägir 3838323805 的角色语音换源配对 `currentTime` 与单调钟，核同一元素、文档与实窗。
 
 沿现有 HTML 媒体记录观察原生 `loadstart`。元素回到自身默认速率时，使用其所属文档最新的非 1 倍宿主请求。保作者的 `defaultPlaybackRate`，且在事件到达前作者已选择不同的实时速率时尊重该选择。中性档的资源加载按 DOM 原行为，开关倍速或改值仍由原状态投递。保持同一监听寿命、暂停与跨 frame 路由，无额外 DOM 扫描。验收覆盖两作的原作者换源、暂停中的换源、直接源与子 source、作者默认及显式速率、节点移入子 frame。 [HTML 媒体加载过程](https://html.spec.whatwg.org/multipage/media.html#loading-the-media-resource) · [实际结果](current-state.md#web-media-source-playback-rate-result)
+
+<a id="web-live-property-projection"></a>
+### 运行中只交付变化的作者属性
+
+官版在壁纸首次加载时交付所有属性，运行中交付本次改变的属性。主 App 与 Web daemon 的请求继续保有完整快照，原恢复、候选、资源授予和重新导航均从它准备。现役文档队列接收完整快照并合并预览。到作者回调前，从同一文档和回调上次消费的内容选出发生变化的键。这一比较沿既有去重改用每键的稳定内容，覆盖原值和随该属性交付的元数据。不同文档、新监听对象或新回调首次收到完整快照。反复读取即返回新函数的监听代理继续全量交付，因为原平台无法确认其背后的监听器是否已更换。作者修改其收到的对象不会改变后续比较基准。 [官方 Web 作者属性](https://docs.wallpaperengine.io/en/web/customization/properties.html#reading-property-values)
+
+先覆盖排队中的 A→B→A 和相邻不同键、首次与晚注册、作者异常回退、同源 frame、档位及文件属性。原重试及终止错误各在现有确认边界结算，兼容重试也只用本轮选出的属性。资源授权和 `wallpaper-properties-applied` 诊断事件维持完整快照语义。退出旧整包签名去重，沿现有队列保存一份待用快照和一份已用比较数据，不把作者代码当过滤表。
+
+用 1748506393 原作改变泛光强度并核作者 WebGL framebuffer 创建、输出和实际设置值。用独立 3844845586 改语音音量并核作者 Pixi resize、Canvas 实际像素尺寸和终图。3840117300 的代理监听作全量邻例。反向用实际渲染规模改档验证各自仍重建需要的资源。以同一文档和实窗的资源调用作为留存门，普通编辑减少无关重建、真实分辨率编辑仍实际生效。 [运行证据](current-state.md#web-live-property-projection-result)

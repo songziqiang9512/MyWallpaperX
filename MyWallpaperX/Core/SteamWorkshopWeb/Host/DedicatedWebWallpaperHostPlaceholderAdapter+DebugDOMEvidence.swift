@@ -23,7 +23,8 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
         const propertyListener = window.wallpaperPropertyListener;
         const propertyReplayState = window.__myWallpaperPropertyReplayState || null;
         const lastUserProperties = window.__myWallpaperLastUserProperties;
-        const pendingProperties = propertyReplayState ? propertyReplayState.pendingProperties : null;
+        const pending = propertyReplayState?.pending;
+        const applied = propertyReplayState?.applied;
         const propertyDescriptor = Object.getOwnPropertyDescriptor(window, 'wallpaperPropertyListener');
         const userPropertyCallback = propertyListener && typeof propertyListener.applyUserProperties === 'function'
           ? propertyListener.applyUserProperties
@@ -62,26 +63,22 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
           bodyBackgroundImageSet: Boolean(document.body && getComputedStyle(document.body).backgroundImage !== 'none'),
           documentBackgroundImageSet: getComputedStyle(document.documentElement).backgroundImage !== 'none',
           userPropertyCount: keyCount(lastUserProperties),
-          pendingPropertyCount: keyCount(pendingProperties),
+          pendingPropertyCount: keyCount(pending?.properties),
           propertyListenerAvailable: Boolean(userPropertyCallback),
           propertyBridgeAvailable: typeof window.__myWallpaperApplyProperties === 'function',
           propertyInterceptorInstalled: Boolean(propertyDescriptor && typeof propertyDescriptor.set === 'function'),
           propertyListenerReplayQueued: window.__myWallpaperPropertyReplayQueued === true,
           propertyDeferredReplayScheduled: window.__myWallpaperDeferredPropertyReplayScheduled === true,
-          propertyReplayPending: Boolean(propertyReplayState && (
-            propertyReplayState.pendingProperties !== null || propertyReplayState.pendingSignature
-          )),
+          propertyReplayPending: Boolean(pending),
           propertyReplayAttempt: Number(propertyReplayState && propertyReplayState.attempt || 0),
           propertyReplayTimerActive: Boolean(propertyReplayState && propertyReplayState.timer !== null),
-          propertyPendingSignaturePresent: Boolean(propertyReplayState && propertyReplayState.pendingSignature),
-          propertyAppliedSignaturePresent: Boolean(window.__myWallpaperLastAppliedUserPropertySignature),
-          propertyAppliedToCurrentListener: Boolean(
-            userPropertyCallback && userPropertyCallback === window.__myWallpaperLastAppliedUserPropertyCallback
-          ),
+          propertyPendingSignaturePresent: Boolean(pending?.signatures),
+          propertyAppliedSignaturePresent: Boolean(applied?.signatures),
+          propertyAppliedToCurrentListener: Boolean(applied?.listener === propertyListener && applied?.callback === userPropertyCallback),
           propertyAppliedToCurrentPayload: Boolean(
-            userPropertyCallback && typeof window.__myWallpaperStablePropertySignature === 'function' &&
-            window.__myWallpaperStablePropertySignature(lastUserProperties || {}) ===
-              window.__myWallpaperLastAppliedUserPropertySignature
+            userPropertyCallback && applied?.signatures.size === keyCount(lastUserProperties) &&
+            Object.entries(lastUserProperties || {}).every(([key, value]) =>
+              applied.signatures.get(key) === window.__myWallpaperStablePropertySignature([value]))
           ),
           serviceWorkerSupported: 'serviceWorker' in navigator,
           serviceWorkerRegistrationCount: serviceWorkerRegistrations.length,

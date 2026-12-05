@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "75cdce7e76a36e9be3e8d7bd1e7dcf8a5590ac2e1232fc68d3f66b5a90af14bd",
+        "sourceSHA256": "eed1dbbc023337a47d85ecd113f3166f245b2cfe172bd7a3ef017f9e42df11c0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "增加 Scene 纹理档准备事实到回执和设置的路由。",
-        "limitations": "导航由执行合同维护纹理选择与切档语义。"
+        "scope": "标明 Web 属性差分的文档内 owner 与回放合同。",
+        "limitations": "沿原 Web 请求生命周期，不改变 App 的持久化 owner。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "47eed1bdeed602b2d87a90573d1c907d15091b78ec522c1267677cee5edd05f2",
-        "scope": "登记两部视频纹理原作的原生切档、续播与负例。",
-        "limitations": "M4 单屏签名 AppKit，测交接与 Scene 时钟，音频、能耗未测。"
+        "sourceSHA256": "34cbddfb04f6eda33b88dc0595230c852bf6f22767ffa64622036aef5f5a2fe1",
+        "scope": "链接相关 Web 作者画质与播放的当前设计和实测。",
+        "limitations": "只作用于已运行文档的作者属性投递。"
       }
     },
     {
@@ -1162,10 +1162,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "376d5b90ff945acdd3363a9c35696d25942d6806a97f125f416c9518184a1ea1",
+        "sourceSHA256": "4d27270768231c34b87f4074fb1accf1254bcc5edef9e42e241db0845679f52d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两部原作换源前后同一元素的实际媒体时钟。",
-        "limitations": "M4 签名 WebKit 探针，音频出声及能耗未测。"
+        "scope": "同步两部独立原作的画质编辑实际资源调用和显示。",
+        "limitations": "M4 签名 WKWebView，未量完整桌面 IPC、长期 GPU 或整机功耗。"
       }
     },
     {
@@ -1176,10 +1176,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c1f0489cc746c5eb2fae9c65f1eb305110416f024535453e668a2b929cd4b24c",
+        "sourceSHA256": "f27aef7b7350a1385a2e68fa984463ec57d9ce074f292598161d60e86d0944f0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定义现有 HTML 媒体记录的原生换源倍速和作者速率优先级。",
-        "limitations": "独立 WKWebView 的真实媒体和原生回归，完整桌面宿主未测。"
+        "scope": "定义实时作者属性的队列差分、回放与动态代理边界。",
+        "limitations": "原 Web 恢复及资源授权继续使用完整快照。"
       }
     },
     {

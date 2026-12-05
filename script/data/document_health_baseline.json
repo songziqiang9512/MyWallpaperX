@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 44021
+      "bytes": 44293
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -106,7 +106,7 @@
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 338310
+      "bytes": 338468
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -218,11 +218,11 @@
     },
     "docs/web/current-state.md": {
       "lines": 150,
-      "bytes": 61313
+      "bytes": 62353
     },
     "docs/web/dedicated-host-process-design.md": {
-      "lines": 107,
-      "bytes": 26101
+      "lines": 116,
+      "bytes": 28019
     },
     "docs/web/mediaremote-nowplaying-design.md": {
       "lines": 82,
@@ -719,29 +719,29 @@
     {
       "section": "bodies",
       "path": "docs/web/current-state.md",
-      "before": "94567d1e007a4b67eedb14da9cb9900e577533bf598c14167115403208f70a61",
-      "after": "dc2dcbb9921eeca660b483d49ad2efdc7efbd242908e043109981f05ba2f1253",
-      "reason": "登记两部原作换源前后同一元素的实际媒体时钟。",
-      "decision": "docs/web/current-state.md#web-media-source-playback-rate-result",
-      "owner": "wallpaper-quality"
+      "before": "dc2dcbb9921eeca660b483d49ad2efdc7efbd242908e043109981f05ba2f1253",
+      "after": "1b61d4d3beae938ab611136f8f58bc6d530facc102a24ee1960e665d69a2d1be",
+      "owner": "wallpaper-quality",
+      "reason": "同步两部独立原作的画质编辑实际资源调用和显示。",
+      "decision": "docs/web/current-state.md#web-live-property-projection-result"
     },
     {
       "section": "bodies",
       "path": "docs/web/dedicated-host-process-design.md",
-      "before": "292b576ab844687886e3801a4087afbac99a160d805bfb0932d92f5d6427b4bf",
-      "after": "f8e1f1728b79d838f4f329c3fdf4aff82eb34af0955ee8daebc2998526138ffd",
-      "reason": "定义现有 HTML 媒体记录的原生换源倍速和作者速率优先级。",
-      "decision": "docs/web/dedicated-host-process-design.md#web-media-source-playback-rate",
-      "owner": "wallpaper-quality"
+      "before": "f8e1f1728b79d838f4f329c3fdf4aff82eb34af0955ee8daebc2998526138ffd",
+      "after": "41d799c7d226307cbc2ab5887e4fbab40e683ae76201dfb77d4d859906f91b8b",
+      "owner": "wallpaper-quality",
+      "reason": "定义实时作者属性的队列差分、回放与动态代理边界。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-live-property-projection"
     },
     {
       "section": "bodies",
       "path": "docs/architecture/repository-map.md",
-      "before": "295c72e6eb555b66f2cff21b0f5c7c4f78e95bc2da67c8cf27f5aa080167ade6",
-      "after": "73f58e865626e23ad0ac7ce228ac89307e53d7eccadaa058260668b63ef6db3f",
+      "before": "73f58e865626e23ad0ac7ce228ac89307e53d7eccadaa058260668b63ef6db3f",
+      "after": "d5c92f44bec5db6fa1ab4368a8690029dc169c8965a255bef27a86aa237fedf8",
       "owner": "wallpaper-quality",
-      "reason": "增加 Scene 纹理档准备事实到回执和设置的路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-texture-tier-independent-preparation"
+      "reason": "标明 Web 属性差分的文档内 owner 与回放合同。",
+      "decision": "docs/web/dedicated-host-process-design.md#web-live-property-projection"
     },
     {
       "section": "bodies",
@@ -791,11 +791,11 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "52512ab199c79c0ba89854ea6e0f4687e4f54ed333d80eca0b14772743518635",
-      "after": "66848c6d7271f582b9f1fd0b52a01e3fed13d46b25dc3571a04aa475e8d9c454",
+      "before": "66848c6d7271f582b9f1fd0b52a01e3fed13d46b25dc3571a04aa475e8d9c454",
+      "after": "cb5c8a542ca171778d7f59787aed7207d53a68db3bf2c8ddfb29cd421e391d47",
       "owner": "wallpaper-quality",
-      "reason": "登记两部视频纹理原作的原生切档、续播与负例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-texture-tier-independent-result"
+      "reason": "链接相关 Web 作者画质与播放的当前设计和实测。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#web-author-property-replay-result"
     },
     {
       "section": "bodies",
