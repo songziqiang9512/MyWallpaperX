@@ -194,7 +194,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div class="section-heading"><h2>Web · A desktop with a live view</h2><span class="tag web">WEB WALLPAPERS</span></div>
 <p class="lead">Clocks, information displays, web animations and interactive layouts. Each project combines a web page with its resources; the author decides what it does.</p>
 <div class="two-column"><div><h3>What you can do</h3><ul><li>Filter Workshop content by Web, download a project, then play it from My Downloads.</li><li>Open Properties in the item details to change the colors, text, switches and other options the author exposes.</li><li>Supported projects can respond to the pointer or audio, when the author has included those behaviors.</li></ul></div><div><h3>Useful habits</h3><ul><li>Start with the default properties, then change one setting at a time.</li><li>Weather, remote images and other online content may need a connection, even after the project has downloaded.</li><li>For a blank or incomplete page, check download tasks and any failure or missing-dependency message in the list. Keep the item link and symptoms when reporting a problem.</li></ul></div></div>
-<p>In Settings › Quality, <strong>Web Frame Rate Suggestion</strong> can match the display up to 60 FPS or follow the value in Animation Frame Rate above. It affects a Web wallpaper only if the author’s code uses the suggestion.</p>
+<p>In Settings › Quality, <strong>Web Frame Rate Suggestion</strong> can match the display up to 60 FPS, follow Animation Frame Rate, or suggest a custom value from 10 to 120 FPS. The wallpaper’s code decides whether to use the suggestion. Turn off <strong>Listen to System Audio in Web Wallpapers</strong> here to stop sending system audio data to Web wallpapers.</p>
 <aside class="tip">
 <strong>Keep the whole project together</strong>A Web wallpaper is usually more than one HTML file. Do not move individual pages, images or scripts out of its folder. Presets that depend on another project need that base content too. Compatibility varies between projects.
 </aside>
@@ -471,10 +471,10 @@ All Playlists
 <p><strong>App Theme</strong> follows the system appearance or pins light or dark. <strong>Card Click Action</strong> decides whether clicking a card plays it immediately or opens its details first; the return key and the context menu keep their own actions.</p>
 
 <h3 class="subheading">Video fill mode</h3>
-<p><strong>Video Fill Mode</strong> offers Fit and Fill Screen. Fit shows the entire frame and may leave borders. Fill Screen covers the display and may crop the edges.</p>
+<p>In Settings › Quality › Video, choose <strong>Fit</strong> or <strong>Fill Screen</strong>. Fit shows the entire frame and may leave borders. Fill Screen covers the display and may crop the edges. The same setting applies to Scene wallpapers that use the app’s fill mode.</p>
 
 <h3 class="subheading">Audio spectrum</h3>
-<p>The spectrum draws bars from system audio at the bottom of the desktop. It applies to Video wallpapers only and needs audio-capture permission the first time. Bar count, colour, X and Y position and peak caps are adjustable; the feature adds a small per-frame cost.</p>
+<p>The Audio Spectrum switch is in the same section. The spectrum draws bars from system audio at the bottom of the desktop. It applies to Video wallpapers only and needs audio-capture permission the first time. Bar count, colour, X and Y position and peak caps are adjustable; the feature adds a small per-frame cost.</p>
 
 <h3 class="subheading">Song info</h3>
 <p><strong>Wallpaper Song Info</strong> shows the current track and artwork on supported Scene and Web wallpapers. macOS asks for Automation access to Apple Music the first time; until you allow it, the setting stays off. If you denied it, re-enable it in <strong>Privacy &amp; Security › Automation</strong> and turn the switch back on.</p>

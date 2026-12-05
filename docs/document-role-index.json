@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "86d64bd12423e6480c1da9e4d29ae24abfa0980aeec29728494060226cacd050",
+        "sourceSHA256": "365ee9ffd301131a387812085cb140a67442a26b13587bffa27638884445d332",
         "method": "document_registry --audit + document_health --check",
-        "scope": "复核在线图库范围选择及查询、命令和搜索框职责的合并导航。",
-        "limitations": "限合并后导航，实际在线交互证据沿原构建。"
+        "scope": "壁纸质量分区迁移和从属控件的布局导航。",
+        "limitations": "归并原生设置页面，执行行为归画质合同。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f04f04dd294478fa6ab7289dcf7f71981daf2a1fb4738aa8f9cec37fde10c39f",
+        "sourceSHA256": "0cf7637ebba751bc1dbecfcd06f12a88e71143f6f9b7b317b47a5da6948e0d9e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "链接 Web 倍速实际消费的原生媒体记录。",
-        "limitations": "仅源码导航。"
+        "scope": "接到 Web 自定与 Video 构图／频谱的现役设置及消费入口。",
+        "limitations": "运行验收归画质工作卡。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "f56160ab375c5be52397af4c52a8ee27156e407de3cefd45548d230affcf8b2c",
+        "sourceSHA256": "a7cf2cb2f95514a6a917ec50aa69ba9f32dfa5ce3e123482cc6aef19ef009fde",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通正交根图的纹理旋转资格和实际读数。",
-        "limitations": "适用独立普通色。精确用途及祖先变化沿原准备。"
+        "scope": "同步 Web 自定 FPS、系统声音与 Video 构图／频谱的真实消费。",
+        "limitations": "源规格与质量衍生沿原 Video 交付门。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "132fc96702566a245536c921fdee805cf71b3b586120480b6444c7a90cc4b3a0",
+        "sourceSHA256": "850b63b3e3d33c78df619abae5f0d922dfc5ccaa87bd04797967b5e49c3a7035",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记保留已准备采样档的原位往返设计和具体正反例。",
-        "limitations": "目标为已有采样管线和清屏域的续播。"
+        "scope": "登记 Web 独立帧率和现有 Web／Video 可用控件的设计与验收。",
+        "limitations": "宿主作者建议沿原协议，视频保持实际原轨。"
       }
     },
     {
@@ -400,9 +400,9 @@
       "reviewBasis": {
         "kind": "navigation-audit",
         "method": "document_registry --audit + document_health --check",
-        "sourceSHA256": "d1be9aaf8622b26a264162f7189065cd00735adb98e47a5da8dea99d2aae8756",
-        "scope": "更新可验证的 Web 媒体改速与复播入口。",
-        "limitations": "运行样本与原生回归并列。"
+        "sourceSHA256": "db01c7998e261e59421bd91251323b9541da2c4970dc8b8ca1ccb7fe0a9fc577",
+        "scope": "追加 Web／Video 实窗切档与两引擎的声音开关证据。",
+        "limitations": "当前采集限定单内屏和所列原作。"
       }
     },
     {

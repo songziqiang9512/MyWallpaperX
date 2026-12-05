@@ -15071,6 +15071,74 @@
         }
       }
     },
+    "Frames per Second": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frames per Second"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每秒帧数"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кадров в секунду"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder pro Sekunde"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Images par seconde"
+          }
+        }
+      }
+    },
+    "Fit shows the whole video. Fill Screen can crop the edges. This setting also applies to Scene wallpapers that use the app’s fill mode.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fit shows the whole video. Fill Screen can crop the edges. This setting also applies to Scene wallpapers that use the app’s fill mode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「完整显示」保留整个视频画面，「填充屏幕」可能裁切边缘。沿用应用填充方式的场景壁纸也使用此设置。"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Вписать» показывает видео целиком, а заполнение экрана может обрезать края. Настройка также действует для обоев-сцен, использующих режим приложения."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Einpassen“ zeigt das ganze Video. „Bildschirm füllen“ kann Ränder abschneiden. Die Einstellung gilt auch für Szenen, die den Füllmodus der App verwenden."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« Ajuster » affiche toute la vidéo. « Remplir l’écran » peut rogner les bords. Ce réglage vaut aussi pour les scènes qui utilisent le mode de remplissage de l’app."
+          }
+        }
+      }
+    },
     "Hide Playback Queue": {
       "localizations": {
         "en": {

@@ -514,6 +514,24 @@ extension Notification.Name {
             && sceneQuality.commands.count == sceneCountBeforeLegacyVolume + 1
             && sceneQuality.commands.last == .setSceneRenderQuality(expectedLegacyVolume.scene)
             && webQuality.commands.count == webCountBeforeLegacyVolume
+        let sceneCountBeforeFixedWeb = sceneQuality.commands.count
+        let webCountBeforeFixedWeb = webQuality.commands.count
+        var fixedWeb = PersonalSettingsPreferences(from: manager.settings)
+        fixedWeb.webFrameRateMode = "fixed:17"
+        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
+        _ = try await coordinator.importPersonalSettings(from: completeProfile)
+        _ = try await coordinator.exportPersonalSettings(to: portableBackup)
+        let fixedWebExport = try LibraryPersonalSettings.decode(Data(contentsOf: portableBackup)).preferences
+        checks["FixedWebFPSRoundTripsThroughTheOriginalPortableOwner"] = fixedWebExport.webFrameRateMode == "fixed:17"
+            && PlaybackQualityPreference.current.webFrameRateSuggestion == 17
+            && PlaybackQualityPreference.current.animationFrameRate == customFPS
+            && sceneQuality.commands.count == sceneCountBeforeFixedWeb
+            && Array(webQuality.commands.dropFirst(webCountBeforeFixedWeb)) == [.setWebFrameRateSuggestion(17)]
+        fixedWeb.webFrameRateMode = "fixed:121"
+        try write(.init(exportedAt: originalDate, preferences: fixedWeb, sources: [], collections: .init()), to: completeProfile)
+        _ = try await coordinator.importPersonalSettings(from: completeProfile)
+        checks["AnOutOfRangeImportedWebFPSKeepsTheCurrentValue"] = PlaybackQualityPreference.current.webFrameRateSuggestion == 17
+            && webQuality.commands.count == webCountBeforeFixedWeb + 1
         checks["SameNameDifferentUUIDAndMixedOfflineMembersSurvive"] = controller.snapshot.playlists.count == 2
             && controller.snapshot.members.filter { $0.playlistID == second.id }.map(\.reference) == [ref("video:offline-scene", .steamWorkshop), ref("77", .pixabay)]
         checks["ExplicitFalseOnlyClearsItsCanonicalFavorite"] = !controller.snapshot.favorites.contains { $0.reference == ref("A") }

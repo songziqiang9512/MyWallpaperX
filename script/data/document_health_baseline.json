@@ -6,15 +6,15 @@
   "bodies": {
     "docs/architecture/appkit-migration.md": {
       "lines": 229,
-      "bytes": 30022
+      "bytes": 30106
     },
     "docs/architecture/playback-lifecycle-transaction-design.md": {
       "lines": 57,
       "bytes": 13879
     },
     "docs/architecture/repository-map.md": {
-      "lines": 74,
-      "bytes": 45496
+      "lines": 76,
+      "bytes": 45935
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -29,8 +29,8 @@
       "bytes": 22304
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
-      "lines": 179,
-      "bytes": 53559
+      "lines": 181,
+      "bytes": 54263
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 340482
+      "bytes": 341916
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 340825
+      "bytes": 342047
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -583,15 +583,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/appkit-migration.md",
-      "before": "d105efd01fc856aa3fd27b6d09888ef36ba7e27cd83f7937a3c6c23f58c8ae9b",
-      "after": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
-      "owner": "AppKit 在线图库",
-      "reason": "同步主仓 95c9ef6be 的 Steam Workshop 与 Pixabay 范围选择文档。",
-      "decision": "docs/development/product-refinement-plan.md#工坊筛选和选择"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/main-window-playlists-redesign.md",
       "before": "a15a4ef7a003320cf2629d5478770624ffbbf6445f9c814a8e3bad40ddc120e8",
       "after": "b01c27027695cf7ef1a3577b7611a42fd881c4b1dd1320e21ba37bf0bdc7ec00",
@@ -736,15 +727,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "3281e45310cbc7d71f1d943c4925dad9c660b30b5213f9c89f8c91dbfd9dcddc",
-      "after": "51c547076ee63d73e1b5510d86815b1962a58c2ae0f714f6df13955df4153bc9",
-      "owner": "wallpaper-quality",
-      "reason": "给出冷选与脚本变换的源码入口。",
-      "decision": "docs/architecture/repository-map.md#wallpaper-quality"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/development/development-workflow.md",
       "before": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
       "after": "15f478a3a3501c5ef7f0935de9c96feb03d83c97ed28d43dd74d0c6cdfc31978",
@@ -772,39 +754,57 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "04c5b5b533a70932c8c6937b2cdc91eeb87f8a57f3620e008e08e809075a5b19",
-      "after": "5248f3047a07042879ccba76bf67fa686048760ce6d261fe893660ceec71e831",
-      "owner": "wallpaper-quality",
-      "reason": "明确普通根图角度与祖先变换的生效边界。",
-      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-textures"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "42bd92354c5171bf0f94d5881c3369b68e48a552e16072f56500eb7b09eabcbb",
-      "after": "c744619531e96afe80adcd9706fddd78dd74f65f4ab458a58fbb25f021c09bdd",
-      "owner": "wallpaper-quality",
-      "reason": "保留旋转根图的验收设计与实测路由。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-auto-root-rotation"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "8e977cc0688f9c1339b3d0827acbe9d2d8ac3a83fb39a7a0dc341ab90389bfbf",
-      "after": "b80f80af2db943a1dcdcb22c91687dcef8379483b2e5e524d501271758461942",
-      "owner": "wallpaper-quality",
-      "reason": "同步下一批普通正交 Auto 资格与既有模型缺口。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-auto-authored-transform-screen"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
       "before": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
       "after": "1b061b9ca8986f21d120e80b8eb80f982b49c035085eb7d2ff586a628245d8a0",
       "owner": "wallpaper-quality",
       "reason": "同步准备与脚本帧的普通根图投影职责。",
       "decision": "docs/scene/architecture/runtime-architecture.md#scene-texture-quality-policy"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/appkit-migration.md",
+      "before": "6b3b765e29255dfd7b451b459710fd608ed8efc5922ed79e73325a0519de2edf",
+      "after": "5307a3da0b0021efa70f934276d62913e0a10f7d8d015ac8397c089db4ca6d53",
+      "owner": "wallpaper-quality",
+      "reason": "壁纸质量分区迁移和从属控件的布局导航。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "51c547076ee63d73e1b5510d86815b1962a58c2ae0f714f6df13955df4153bc9",
+      "after": "5336be426b09b3d94eb908fa7142ac127bc74221f7537ace4cac6413afb81d47",
+      "owner": "wallpaper-quality",
+      "reason": "接到 Web 自定与 Video 构图／频谱的现役设置及消费入口。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "5248f3047a07042879ccba76bf67fa686048760ce6d261fe893660ceec71e831",
+      "after": "cbadc380ef89f2566e20fc7a6045c043e7c94f051eabfc8c1d382d11ba57c083",
+      "owner": "wallpaper-quality",
+      "reason": "同步 Web 自定 FPS、系统声音与 Video 构图／频谱的真实消费。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-settings-plan.md",
+      "before": "c744619531e96afe80adcd9706fddd78dd74f65f4ab458a58fbb25f021c09bdd",
+      "after": "0bbbb0ab60d7be411abd76a2d3179f0a5935132a5e22ca94271a134c1468c7b7",
+      "owner": "wallpaper-quality",
+      "reason": "登记 Web 独立帧率和现有 Web／Video 可用控件的设计与验收。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "b80f80af2db943a1dcdcb22c91687dcef8379483b2e5e524d501271758461942",
+      "after": "8d5b454365d07dec4993182f5e491336e3dc88477938cfcd972e6ccb72cc01ef",
+      "owner": "wallpaper-quality",
+      "reason": "追加 Web／Video 实窗切档与两引擎的声音开关证据。",
+      "decision": "docs/development/wallpaper-quality-settings-plan.md#web-video-quality-controls"
     }
   ]
 }

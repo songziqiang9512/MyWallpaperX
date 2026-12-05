@@ -17,9 +17,31 @@ nonisolated struct AnimationFrameRate: RawRepresentable, Equatable, Sendable {
     }
 }
 
-nonisolated enum WebFrameRateMode: String, Sendable {
+nonisolated enum WebFrameRateMode: RawRepresentable, Equatable, Sendable {
     case display
     case followAnimationFrameRate
+    case fixed(AnimationFrameRate)
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "display": self = .display
+        case "followAnimationFrameRate": self = .followAnimationFrameRate
+        default:
+            let prefix = "fixed:"
+            guard rawValue.hasPrefix(prefix),
+                  let value = Int(rawValue.dropFirst(prefix.count)),
+                  let fps = AnimationFrameRate(rawValue: value) else { return nil }
+            self = .fixed(fps)
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .display: "display"
+        case .followAnimationFrameRate: "followAnimationFrameRate"
+        case .fixed(let fps): "fixed:\(fps.rawValue)"
+        }
+    }
 }
 
 nonisolated enum ScenePostProcessingMode: String, Sendable {
@@ -347,7 +369,11 @@ nonisolated struct PlaybackQualityPreference: Equatable, Sendable {
     var keepsLegacySceneDecodeLimit = false
 
     var webFrameRateSuggestion: Int? {
-        webFrameRateMode == .followAnimationFrameRate ? animationFrameRate.rawValue : nil
+        switch webFrameRateMode {
+        case .display: nil
+        case .followAnimationFrameRate: animationFrameRate.rawValue
+        case .fixed(let fps): fps.rawValue
+        }
     }
 
     static var current: Self { read(from: .standard) }

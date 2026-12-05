@@ -76,6 +76,10 @@ extension Notification.Name {
         return form
     }()
     let sceneReflectionsSwitch = NSSwitch(), webFrameRatePopup = NSPopUpButton()
+    let webFPSControl = AnimationFrameRateSlider()
+    let webFPSField = NSTextField(string: "")
+    let webAudioListeningSwitch = SettingsToggle()
+    var webFPSRow: NSView?
     let reapplySceneQualityButton = NSButton(title: "Reapply Current Scene", target: nil, action: nil)
     let qualitySection = SettingsFormView()
     var reapplySceneQualityRow: NSView?
@@ -84,7 +88,7 @@ extension Notification.Name {
     let intervalField = NSTextField(frame: .init(x: 20, y: 70, width: 160, height: 28))
     let sceneFPSField = NSTextField(frame: .init(x: 198, y: 70, width: 40, height: 28))
     let sceneFPSEffectiveLabel = NSTextField(labelWithString: "")
-    let sceneFPSControl = SceneFrameRateSlider(value: 60, minValue: 10, maxValue: 120, target: nil, action: nil)
+    let sceneFPSControl = AnimationFrameRateSlider()
     let timeUnitPopup = NSPopUpButton()
     let volumeSlider = NSSlider(), volumeValueLabel = NSTextField(), muteSwitch = NSSwitch()
     let playbackRateSlider = NSSlider(value: 1, minValue: 0.25, maxValue: 2, target: nil, action: nil)
@@ -127,7 +131,7 @@ extension Notification.Name {
             sceneVolumeLightingPopup.addItem(withTitle: tier.rawValue)
             sceneVolumeLightingPopup.lastItem?.representedObject = tier.rawValue
         }
-        webFrameRatePopup.addItems(withTitles: ["Display", "Follow"])
+        setupWebQualitySection(qualitySection)
         sceneQualityPresetPopup.autoenablesItems = false
         sceneQualityPresetPopup.addItem(withTitle: "Custom")
         sceneQualityPresetPopup.lastItem?.isEnabled = false
@@ -183,6 +187,12 @@ extension Notification.Name {
     // ACTUAL_FRAME_RATE_READOUT
     // ACTUAL_FRAME_RATE_COMMIT
     // ACTUAL_FRAME_RATE_ACTION
+    // ACTUAL_WEB_QUALITY_SECTION
+    // ACTUAL_FRAME_RATE_INPUT
+    // ACTUAL_WEB_FPS_REFRESH
+    // ACTUAL_WEB_MODE_CHANGE
+    // ACTUAL_WEB_FPS_ACTION
+    // ACTUAL_WEB_FPS_COMMIT
     // ACTUAL_INTERVAL_COMMIT
     // ACTUAL_TIME_UNIT_SELECTION
     // ACTUAL_PLAYBACK_RATE_ACTION
@@ -421,6 +431,33 @@ extension Notification.Name {
         checks["native-default-reset-clears-saved-hdr-under-sdr-capability"] =
             PlaybackQualityPreference.current == .defaults && post.indexOfSelectedItem == ordinaryUltraIndex
             && hdrItem.isHidden && !hdrItem.isEnabled && requests.requests.count == 12
+
+        let webMode = view.webFrameRatePopup
+        checks["web-default-hides-fixed-input"] = webMode.indexOfSelectedItem == 0 && view.webFPSRow?.isHidden == true
+        let originalScene = PlaybackQualityPreference.current.scene
+        webMode.selectItem(at: 2)
+        _ = webMode.sendAction(webMode.action, to: view)
+        checks["web-custom-reveals-real-input-without-changing-scene"] = view.webFPSRow?.isHidden == false
+            && view.webFPSField.stringValue == "60" && PlaybackQualityPreference.current.scene == originalScene
+        view.webFPSField.stringValue = "17"
+        view.controlTextDidEndEditing(.init(name: NSControl.textDidEndEditingNotification, object: view.webFPSField))
+        view.webFPSField.stringValue = "121"
+        view.controlTextDidEndEditing(.init(name: NSControl.textDidEndEditingNotification, object: view.webFPSField))
+        checks["web-valid-entry-is-saved-and-out-of-range-entry-restores-the-live-value"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 17 && view.webFPSField.stringValue == "17"
+        view.webFPSControl.integerValue = 120
+        _ = view.webFPSControl.sendAction(view.webFPSControl.action, to: view)
+        view.commitSceneFrameRate(AnimationFrameRate(rawValue: 25))
+        checks["web-slider-and-scene-changes-have-independent-values"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 120 && view.webFPSField.stringValue == "120"
+            && view.sceneFPSField.stringValue == "25"
+        webMode.selectItem(at: 1)
+        _ = webMode.sendAction(webMode.action, to: view)
+        checks["web-follow-uses-scene-rate-and-hides-fixed-input"] =
+            PlaybackQualityPreference.current.webFrameRateSuggestion == 25 && view.webFPSRow?.isHidden == true
+        _ = NSApp.sendAction(NSSelectorFromString("restoreDefaultQuality"), to: view, from: nil)
+        checks["web-restore-uses-display-and-hides-fixed-input"] = PlaybackQualityPreference.current == .defaults
+            && webMode.indexOfSelectedItem == 0 && view.webFPSRow?.isHidden == true
 
         let button = view.reapplySceneQualityButton
         let standardTitle = button.title

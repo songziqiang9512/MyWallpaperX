@@ -48,7 +48,7 @@
 | 高 | 30 | MSAA 2× | 启用 | 高质量 | 高 | 高 | 开 |
 | 超高 | 60 | MSAA 2× | 超高 | 高质量 | 超高 | 超高 | 开 |
 
-预设名从保存的 Scene 六项和通用动画 FPS 派生，手调偏离该向量显示自定，回到某档向量恢复名称。低／中／高／超高的 25／30／30／60 用于主动选档。既有保存值与导入向量照原字段读取，不按历史预设改写。中与高同为 30 FPS，由完整 Scene 向量区分，互切只提交变动的 Scene 质量。Web 跟随模式仍独立。恢复默认采用 60 FPS、抗锯齿无、超高后处理、高质量纹理、超高阴影、高体积、反射开及 Web 随显示器。预设不改 Web 跟随模式、Video 原片和填充方式。某一字段回退时仍保留本次组合其余成功生效项。
+预设名从保存的 Scene 六项和通用动画 FPS 派生，手调偏离该向量显示自定，回到某档向量恢复名称。低／中／高／超高的 25／30／30／60 用于主动选档。既有保存值与导入向量照原字段读取，不按历史预设改写。中与高同为 30 FPS，由完整 Scene 向量区分，互切只提交变动的 Scene 质量。Web 模式选择仍独立，自定数值不随 Scene 预设更改。恢复默认采用 60 FPS、抗锯齿无、超高后处理、高质量纹理、超高阴影、高体积、反射开及 Web 随显示器。预设不改 Web 跟随模式、Video 原片和填充方式。某一字段回退时仍保留本次组合其余成功生效项。
 
 | 设置与选项 | 如何执行当前画面 | 实际档必须来自 |
 |---|---|---|
@@ -62,12 +62,14 @@
 | 反射 关／开 | 准备已知无受体时回显禁用或无场景反射采样，材质、终图和时钟照常。开启提供合格完成的环境色及实绑短 mip 链。可选快照写忙时继续呈现并读最近兼容历史，首笔等待完成。已有实际需求而附件或准备失败时显示「反射输入不可用」。合格作者源材质此时保直照，Puppet 保原网格。合格 SDR 正交 `genericimage2` 用作者法线的屏幕切线从同一完成色采样，按实绑 mip 与材质强度叠加到原捕获。已接入的 SDR 正交 Puppet 用 `genericimage4` 的作者法线与强度读取完成色。普通网格在原 indexed draw 消费。带作者效果且实际采用图集捕获的网格在同一 source capture 内写 RGB，保原图集 alpha，后续由作者效果和原网格依次取样。合格图集的直接光按实际变形位置和材质计算，开关只改变环境项，无已完成历史时直接光仍运行。缺网格回退到平面时保原直接光。晚期具名阴影保原回退。关闭停止可选快照和采样，仍需合法槽的作者 Program 读到匹配尺寸和级数的不透明黑环境。作者自带反射纹理、独立反射特效、必需画布历史和同帧折射继续各走原用途。 | 逐屏取当前请求成功完成且申请呈现的帧。实绑实时环境才显示使用反射。关档默认显示关闭，实际绑定作者清黑时标明黑环境。只准备快照或当前没有绑定时按该帧事实回显。完成回执能证明实际绑定与编码，像素贡献由同相位对照确认。 |
 
 <a id="quality-other-engines"></a>
+<a id="web-video-quality-controls-contract"></a>
 ## Web 与 Video 的实际范围
 
 | 引擎与设置 | 消费与结果 |
 |---|---|
-| Web 随显示器／跟随动画帧率 | 随显示器给当前目标屏的建议值，最高 60。跟随模式把同页「动画帧率」保存的 10–120 FPS 经原作者 API 投递，表单与帮助使用实际设置入口。按参与的文档分发。主文档重载时沿当前已生效值和暂停状态建立种子，实时握手到达后继续沿原投递。既有屏幕在暂停期间保持已交付的 FPS，布局与其它属性照常更新，新文档种子沿用该值。恢复前按末次显式请求或当时的屏幕规格采用新建议，在作者恢复回调前交付有变化的数值。同一屏实际建议未变时沿用已有投递，模式请求照常更新。原每屏窗口只传播实际屏幕差分。目标成员或布局变化撤销未完成的旧准备。全组可见后等接管完成再由原宿主应用设置。等待启动或恢复的请求采用最新显示范围。纯建议变动只交给消费该值的现有文档，等值通知保同一准备和作者属性。作者可以用它节流动画或忽略它。宿主发出建议，文档收到由作者回调证明，作者绘制和可见窗口更新分别验证。 [真实窗口实测](../development/wallpaper-quality-work-card.md#web-window-visible-cadence-result) 作者画质档按作品声明交给原页面。显式滑块沿原生步长传递数值；帧结算前返回某个已生效档时，以最后的作者值为准。接管期间的编辑、预览和复位按作品投递到对应的有效 Web 请求，等待启动的请求采用最新输入。 [作者滑块合同](../development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step) · [稳态宿主维护](../web/current-state.md#web-text-media-demand) · [本地小资源交付](../web/current-state.md#web-scheme-resource-delivery) · [共用路径解析](../web/current-state.md#web-local-exact-path-result) · [本地大资源交付](../web/current-state.md#web-loopback-resource-delivery) |
-| Video 原片与填充方式 | 选定文件的真实轨道与 AVFoundation 能力决定视频的像素、帧率、VFR 时间与 HDR 输出。完整显示／填充屏幕分别等比保全或等比裁切，冷热转换继续使用同一布局。空窗海报与首帧遵循[零点准备与可见交接](playback-lifecycle-transaction-design.md#video-paused-first-frame)。同一目标屏的健康 helper 用原片、请求与媒体时间原位重排，断线重连和实际目标变化沿正常恢复。Video 全组可见后等待旧端点退出期间也保留新输出，结算后沿同一选择恢复实际变更。同窗换片由[播放交接](playback-lifecycle-transaction-design.md#二可交接确认)在淡入结束后确认。Video 消费自己的媒体与布局设置。全局静音按[已选项音量和轨道交接](playback-lifecycle-transaction-design.md#video-selected-item-mute)执行。Web 的 Scene FPS 跟随模式只投递建议，其余 Scene 画质字段专供 Scene。 |
+| Web 随显示器／跟随动画帧率／自定 | 随显示器给当前目标屏的建议值，最高 60。跟随采用同页「动画帧率」保存的 10–120 FPS，自定采用独立的 10–120 FPS。两者都经原作者 API 投递。自定不受 Scene 预设影响。按参与的文档分发。主文档重载时沿当前已生效值和暂停状态建立种子，实时握手到达后继续沿原投递。既有屏幕在暂停期间保持已交付的 FPS，布局与其它属性照常更新，新文档种子沿用该值。恢复前按末次显式请求或当时的屏幕规格采用新建议，在作者恢复回调前交付有变化的数值。同一屏实际建议未变时沿用已有投递，模式请求照常更新。原每屏窗口只传播实际屏幕差分。目标成员或布局变化撤销未完成的旧准备。全组可见后等接管完成再由原宿主应用设置。等待启动或恢复的请求采用最新显示范围。纯建议变动只交给消费该值的现有文档，等值通知保同一准备和作者属性。作者可以用它节流动画或忽略它。宿主发出建议，文档收到由作者回调证明，作者绘制和可见窗口更新分别验证。 [真实窗口实测](../development/wallpaper-quality-work-card.md#web-window-visible-cadence-result) 作者画质档按作品声明交给原页面。显式滑块沿原生步长传递数值；帧结算前返回某个已生效档时，以最后的作者值为准。接管期间的编辑、预览和复位按作品投递到对应的有效 Web 请求，等待启动的请求采用最新输入。 [作者滑块合同](../development/wallpaper-quality-settings-plan.md#web-authored-render-scale-step) · [稳态宿主维护](../web/current-state.md#web-text-media-demand) · [本地小资源交付](../web/current-state.md#web-scheme-resource-delivery) · [共用路径解析](../web/current-state.md#web-local-exact-path-result) · [本地大资源交付](../web/current-state.md#web-loopback-resource-delivery) |
+| Web 系统声音与 Video 频谱 | 「质量」的 Web 开关允许有监听需求的当前作者接收系统声音数据。关闭后沿共享采集所有者撤销该消费者，清除数据，其他引擎的需求照常独立结算。Video 频谱在原播放窗叠加系统音频柱，形状、灵敏度、颜色、位置、柱数与峰值可调。关闭频谱沿原链停用叠层及其采集需求。恢复默认画质复位 Web FPS 与 Scene 画质。音频开关、Video 布局与频谱沿独立偏好。 |
+| Video 原片与填充方式 | 选定文件的真实轨道与 AVFoundation 能力决定视频的像素、帧率、VFR 时间与 HDR 输出。完整显示／填充屏幕分别等比保全或等比裁切，冷热转换继续使用同一布局。空窗海报与首帧遵循[零点准备与可见交接](playback-lifecycle-transaction-design.md#video-paused-first-frame)。同一目标屏的健康 helper 用原片、请求与媒体时间原位重排，断线重连和实际目标变化沿正常恢复。Video 全组可见后等待旧端点退出期间也保留新输出，结算后沿同一选择恢复实际变更。同窗换片由[播放交接](playback-lifecycle-transaction-design.md#二可交接确认)在淡入结束后确认。两种画面布局在「质量 → Video」下调节，同时作用于跟随应用填充的 Scene。全局静音按[已选项音量和轨道交接](playback-lifecycle-transaction-design.md#video-selected-item-mute)执行。Web 的 Scene FPS 跟随模式只投递建议，其余 Scene 画质字段专供 Scene。 |
 | Video 下载规格 | Pixabay 提供哪几个真实源文件，就显示对应规格。新下载或在作品的浏览菜单确认更改规格后，发布实际选定文件。替换先验证暂存视频及同一旧文件版本，成功才在原路径原子换入。详情采用新文件的实际尺寸和标称帧率。当前 Video 请求照常使用原 AV item，下一次准备从当前文件读取，在命令发出时只接纳该文件版本的海报。成功接管后补缺失海报。独立 Video 缩略图沿实际文件版本选图，已有显式封面继续按配置使用。启用系统同步时从同一缓存取当前图，并将独立副本交给桌面。离线更低规格派生要求独立能耗和音画门，尚无该播放档。 [首帧合同](../development/wallpaper-quality-settings-plan.md#video-static-frame-revision) · [缩略图版本](../development/thumbnail-delivery-design.md#video-thumbnail-source-revision) |
 
 <a id="quality-lighting"></a>
