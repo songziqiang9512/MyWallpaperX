@@ -606,7 +606,7 @@ nonisolated enum SceneDaemonProtocol {
         payload["inPlaceReflectionSupport"] = preparation.inPlaceReflectionSupport.rawValue
         payload["inPlacePostProcessingSupport"] = preparation.inPlacePostProcessingSupport.rawValue
         payload["inPlaceVolumeSupport"] = preparation.inPlaceVolumeSupport.rawValue
-        payload["hasNoPotentialShadowLights"] = preparation.hasNoPotentialShadowLights
+        payload["hasNoPotentialShadowMaps"] = preparation.hasNoPotentialShadowMaps
         payload["inPlaceShadowSupport"] = preparation.inPlaceShadowSupport.rawValue
     }
 
@@ -620,7 +620,7 @@ nonisolated enum SceneDaemonProtocol {
                 .flatMap(ScenePostProcessingInPlaceSupport.init(rawValue:)) ?? .none,
             inPlaceVolumeSupport: (payload["inPlaceVolumeSupport"] as? String)
                 .flatMap(SceneVolumeInPlaceSupport.init(rawValue:)) ?? .none,
-            hasNoPotentialShadowLights: boolean(payload["hasNoPotentialShadowLights"]) == true,
+            hasNoPotentialShadowMaps: boolean(payload["hasNoPotentialShadowMaps"]) == true,
             inPlaceShadowSupport: (payload["inPlaceShadowSupport"] as? String)
                 .flatMap(SceneShadowInPlaceSupport.init(rawValue:)) ?? .none)
     }

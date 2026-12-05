@@ -106,7 +106,7 @@ extension SceneDesktopWallpaperHost {
                     inPlaceReflectionSupport: session.inPlaceReflectionSupport,
                     inPlacePostProcessingSupport: session.inPlacePostProcessingSupport,
                     inPlaceVolumeSupport: session.inPlaceVolumeSupport,
-                    hasNoPotentialShadowLights: session.hasNoPotentialShadowLights,
+                    hasNoPotentialShadowMaps: session.hasNoPotentialShadowMaps,
                     inPlaceShadowSupport: session.inPlaceShadowSupport))
             } else { promote() }
         }

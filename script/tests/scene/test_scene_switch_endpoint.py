@@ -258,7 +258,7 @@ HARNESS = r'''
         let enabled = SceneRenderQuality(shadows: .high)
         let disabled = SceneRenderQuality(shadows: .disabled)
         let available = SceneRenderPreparation(quality: enabled, inPlaceReflectionSupport: .none,
-            hasNoPotentialShadowLights: true)
+            hasNoPotentialShadowMaps: true)
         var payload: [String: Any] = [:]
         SceneDaemonProtocol.writeRenderPreparation(available, to: &payload)
         let encoded = try JSONSerialization.data(withJSONObject: payload)
@@ -291,7 +291,7 @@ HARNESS = r'''
         precondition(coldOff.satisfies(requested) && !coldOff.satisfies(prepared))
         for unsupported in [nil, false, NSNumber(value: 1), "true", "futureCapability", NSNull()] as [Any?] {
             payload["inPlaceShadowSupport"] = unsupported
-            payload["hasNoPotentialShadowLights"] = unsupported
+            payload["hasNoPotentialShadowMaps"] = unsupported
             let decoded = SceneDaemonProtocol.renderPreparation(payload)
             precondition(decoded?.satisfiesShadows(.high) == true
                 && decoded?.satisfiesShadows(.disabled) == false && decoded?.satisfiesShadows(.low) == false)

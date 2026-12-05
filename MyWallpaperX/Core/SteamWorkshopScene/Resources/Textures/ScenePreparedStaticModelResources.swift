@@ -105,7 +105,7 @@ struct ScenePreparedStaticModelResources {
     let pipeline: SceneStaticModelPipeline?
     let requestsPointVolumeDepth: Bool
     let preparesShadows: Bool
-    let hasNoPotentialShadowLights: Bool
+    let hasNoPotentialShadowMaps: Bool
     let failedShadowReceiverLayerIDs: Set<Int>
     private let entriesByLayerID: [Int: [Entry]]
     private let animationsByLayerID: [Int: Animation]
@@ -114,14 +114,14 @@ struct ScenePreparedStaticModelResources {
     let videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>]
 
     private init(pipeline: SceneStaticModelPipeline?, preparesShadows: Bool, entriesByLayerID: [Int: [Entry]],
-                 requestsPointVolumeDepth: Bool = false, hasNoPotentialShadowLights: Bool = false,
+                 requestsPointVolumeDepth: Bool = false, hasNoPotentialShadowMaps: Bool = false,
                  animationsByLayerID: [Int: Animation] = [:], reflectiveLayerIDs: Set<Int> = [],
                  videoAlbedoAssetsByLayerID: [Int: Set<SceneAssetTextureIdentity>] = [:],
                  failedShadowReceiverLayerIDs: Set<Int> = []) {
         self.pipeline = pipeline
         self.preparesShadows = preparesShadows
         self.requestsPointVolumeDepth = requestsPointVolumeDepth
-        self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
+        self.hasNoPotentialShadowMaps = hasNoPotentialShadowMaps
         self.failedShadowReceiverLayerIDs = failedShadowReceiverLayerIDs
         self.entriesByLayerID = entriesByLayerID
         self.animationsByLayerID = animationsByLayerID
@@ -255,7 +255,9 @@ struct ScenePreparedStaticModelResources {
     ) throws -> ScenePreparedStaticModelResources {
         try withoutActuallyEscaping(cancellationCheck) { cancellationCheck in
             let layers = descriptor.layers.filter { $0.staticModelPath != nil }
-            guard !layers.isEmpty else { return .empty }
+            guard !layers.isEmpty else {
+                return .init(pipeline: nil, preparesShadows: false, entriesByLayerID: [:], hasNoPotentialShadowMaps: true)
+            }
 
             struct PreparedGeometry {
                 let materialPath: String
@@ -432,7 +434,7 @@ struct ScenePreparedStaticModelResources {
                 preparesShadows: preparesShadows,
                 entriesByLayerID: entries,
                 requestsPointVolumeDepth: requestsPointVolumeDepth,
-                hasNoPotentialShadowLights: !materialPlan.hasPotentialShadowLights,
+                hasNoPotentialShadowMaps: !materialPlan.hasPotentialShadowLights,
                 animationsByLayerID: animations.filter { entries[$0.key]?.count == 1 },
                 reflectiveLayerIDs: pipeline.supportsReflection ? reflectiveLayerIDs : [],
                 videoAlbedoAssetsByLayerID: videoAlbedos

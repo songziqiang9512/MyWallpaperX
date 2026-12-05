@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "68812be347d97d61ea1bd601b19d123079a7008b84592da60d0cf852e09f444e",
+        "sourceSHA256": "eca468c8678c48b7a04e7214d9c6ad98b8fb62edfdf09d61ccc28e927ba7c307",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
       }
     },
     {
@@ -193,10 +193,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3abc4aa058134485a0af63148a3007c835d2b03b4c712a48bda4435fdb6992e9",
+        "sourceSHA256": "8a85cd500ff862d7ecaeda2c4b4740e30fd58c7d51190cb567202f154274fe42",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
       }
     },
     {
@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "21f2dbc99c71493e0e8258b92435d25693843a3dc9319b425de9057cbf0f6b43",
+        "sourceSHA256": "cba9a176220a6c0010d5ba58e383fe34d8cfe786ee46b07b2369796ae5072a4e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "44044acda23e85acd2dd4912e98722d9795ee153b7e48f2abe832b393e5e9075",
+        "sourceSHA256": "8b7c44ff13d2cb0361409f7ec29e61e81d93184a105eff17dee4b221e67006de",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-        "limitations": "M4 单内屏已验证正式库选择、恢复启动字段和原作实窗。外屏增减与功耗待验。"
+        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "868dbbd5b7f2791d8e3622ce2654ec76657b71e15cfc5a5ee5692f77713b3047",
+        "sourceSHA256": "fd4e300ca4cebb7641f073bd12d08de4434daf0a5921061160f76108161cea21",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-        "limitations": "M4 单内屏同签名诊断的反射扫描 CPU 时段、短窗波动与真实玻璃实际反射。"
+        "scope": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+        "limitations": "M4 两部无模型原作的实窗与切档，一部实际定向邻例。组合硬件与功耗待验。"
       }
     },
     {

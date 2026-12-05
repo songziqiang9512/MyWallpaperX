@@ -14,7 +14,7 @@
     },
     "docs/architecture/repository-map.md": {
       "lines": 74,
-      "bytes": 43524
+      "bytes": 43527
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -30,7 +30,7 @@
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 179,
-      "bytes": 51942
+      "bytes": 51969
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 329631
+      "bytes": 329561
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 326010
+      "bytes": 326895
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 94283
+      "bytes": 95105
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -736,15 +736,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "33904d6a341f0567440fb7232e983ce21ea9a24654b9332d60f5c09e825b3f0a",
-      "after": "2a80cd902b7fd4858081602f1d7103452aab71af7571cdad372d0ab9780e7e04",
-      "owner": "wallpaper-quality",
-      "reason": "同步无反射受体事实传递、逐帧跳过和两部原作的交错对照。",
-      "decision": "docs/development/wallpaper-quality-settings-plan.md#scene-reflection-demand-no-receiver-scout"
-    },
-    {
-      "section": "bodies",
       "path": "docs/architecture/playback-lifecycle-transaction-design.md",
       "before": "519cb69855d1496e30de3868a82a399bcbee5db0e1fb6b40c457091f21740f2c",
       "after": "25639e6b4a255c677631950405de2894583ec37a3bd3d9fff25cb104aa66ccbc",
@@ -754,36 +745,9 @@
     },
     {
       "section": "bodies",
-      "path": "docs/architecture/repository-map.md",
-      "before": "3052cfb0909eb2cbb4bb233c5e2cdeca81584f9830bbb7ac08c6c141e92a5013",
-      "after": "47015f22c28b5f6cc4e9ac458c734ec644852f52cdea8f6e9ab5e4a1b086807e",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
-      "before": "c6ab32c89b2f85bcb5fd8647c3d44867e9c6ff5a37540aafa09d760b9419aa37",
-      "after": "7a727671f65a7df97dc3d32eec1feb75ba0b9b655535ba49a86d5f68d11dffb6",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
-    },
-    {
-      "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
       "before": "4e2b7a1eb0c4f04ea21df67681836270e1ce67ecb728edb6d6dc6dd0d951b62d",
       "after": "4de89ed158af1c7b1ddc3646705240fb6584c2f8bd434833c22fa08d51a07c8b",
-      "owner": "wallpaper-quality",
-      "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
-    },
-    {
-      "section": "bodies",
-      "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1ba141a049aa286776662204148b65b1804f41565bb68f1e5f60c40636621393",
-      "after": "4f017d934d87c87fe72b34436e4a01b934c1dac491f33ad61fed64f68f6dda46",
       "owner": "wallpaper-quality",
       "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
       "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
@@ -805,6 +769,42 @@
       "owner": "wallpaper-quality",
       "reason": "同步 Web 交接及无进程恢复时的显示范围，记录两部原作实际续播。",
       "decision": "docs/development/wallpaper-quality-work-card.md#web-display-scope-recovery-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/repository-map.md",
+      "before": "47015f22c28b5f6cc4e9ac458c734ec644852f52cdea8f6e9ab5e4a1b086807e",
+      "after": "67cc885db5c566191ae38c0569834a04db1cb010f041e24b12ce22a7b577f31f",
+      "owner": "wallpaper-quality",
+      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/architecture/wallpaper-quality-execution-contract.md",
+      "before": "7a727671f65a7df97dc3d32eec1feb75ba0b9b655535ba49a86d5f68d11dffb6",
+      "after": "7302be60766c848261d5cebe4e36f8fad1c809d4073de95ebf81f3e4e1cdb4ea",
+      "owner": "wallpaper-quality",
+      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/development/wallpaper-quality-work-card.md",
+      "before": "4f017d934d87c87fe72b34436e4a01b934c1dac491f33ad61fed64f68f6dda46",
+      "after": "1ee135ab1f6515fd8b791f56239464fabc29641f24563de3877b69d22461b5d8",
+      "owner": "wallpaper-quality",
+      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/architecture/runtime-architecture.md",
+      "before": "2a80cd902b7fd4858081602f1d7103452aab71af7571cdad372d0ab9780e7e04",
+      "after": "3383b870f72760623f7d0bfbab372ef2cfc1617983135d65e938014cb7234984",
+      "owner": "wallpaper-quality",
+      "reason": "区分无模型的 Scene 影图资格、失败与实际影图，补原作切档和现役影图帧门。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-no-model-result"
     }
   ]
 }

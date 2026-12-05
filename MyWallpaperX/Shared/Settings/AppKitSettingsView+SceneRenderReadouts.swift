@@ -58,13 +58,13 @@ extension AppKitSettingsContainerView {
             && displays.contains { $0.textures != nil }
         refreshSceneEffectReadout(sceneTextureUseLabel, details: textureDetails, names: names,
                                   waiting: waiting, previous: previousTextures, hidden: hidden)
-        let shadowWithoutLights: SceneShadowUse? = preparation?.hasNoPotentialShadowLights == true
+        let shadowWithoutMaps: SceneShadowUse? = preparation?.hasNoPotentialShadowMaps == true
             ? (requested.shadows == .disabled ? .disabled : .noReceiver) : nil
         let shadowReadouts = displays.map { display -> (detail: String, previous: Bool) in
             guard let use = display.shadow else { return (waiting, false) }
             let completedTier = display.shadowTier ?? prepared?.shadows
-            return (shadowUseDescription(shadowWithoutLights ?? use),
-                    shadowWithoutLights == nil && completedTier.map { $0 != requested.shadows } == true)
+            return (shadowUseDescription(shadowWithoutMaps ?? use),
+                    shadowWithoutMaps == nil && completedTier.map { $0 != requested.shadows } == true)
         }
         let allShadowPrevious = !shadowReadouts.isEmpty && shadowReadouts.allSatisfy(\.previous)
         let shadowDetails = shadowReadouts.map { readout in

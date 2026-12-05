@@ -194,7 +194,7 @@ extension SIMD4 where Scalar == Float {var xyz:SIMD3<Float> {SIMD3(x,y,z)}}
   let output=device.makeTexture(descriptor:outDesc)!,cb=queue.makeCommandBuffer()!
   let pass=SceneMainPassEncoder(commandBuffer:cb,target:output,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
   let pool=SceneOffscreenTexturePool(device:device,pixelFormat:.bgra8Unorm,residentByteBudget:32*1024*1024)
-  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb)
+  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb, shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
   let dynamic:SceneDynamicSnapshot
   if let opacity=coverage?["dynamicOpacity"] as? Double {
    let target=SceneDynamicTarget.materialConstant(layerID:1,passIndex:0,name:"alpha")

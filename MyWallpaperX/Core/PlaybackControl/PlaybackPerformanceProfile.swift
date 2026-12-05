@@ -251,18 +251,18 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     let inPlaceReflectionSupport: SceneReflectionInPlaceSupport
     let inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport
     let inPlaceVolumeSupport: SceneVolumeInPlaceSupport
-    let hasNoPotentialShadowLights: Bool
+    let hasNoPotentialShadowMaps: Bool
     let inPlaceShadowSupport: SceneShadowInPlaceSupport
 
     init(quality: SceneRenderQuality, inPlaceReflectionSupport: SceneReflectionInPlaceSupport = .none,
          inPlacePostProcessingSupport: ScenePostProcessingInPlaceSupport = .none,
-         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowLights: Bool = false,
+         inPlaceVolumeSupport: SceneVolumeInPlaceSupport = .none, hasNoPotentialShadowMaps: Bool = false,
          inPlaceShadowSupport: SceneShadowInPlaceSupport = .none) {
         self.quality = quality.preparationQuality
         self.inPlaceReflectionSupport = inPlaceReflectionSupport
         self.inPlacePostProcessingSupport = inPlacePostProcessingSupport
         self.inPlaceVolumeSupport = inPlaceVolumeSupport
-        self.hasNoPotentialShadowLights = hasNoPotentialShadowLights
+        self.hasNoPotentialShadowMaps = hasNoPotentialShadowMaps
         self.inPlaceShadowSupport = inPlaceShadowSupport
     }
 
@@ -275,7 +275,7 @@ nonisolated struct SceneRenderPreparation: Equatable, Sendable {
     }
 
     func satisfiesShadows(_ requested: SceneShadowQuality) -> Bool {
-        hasNoPotentialShadowLights || quality.shadows == requested || inPlaceShadowSupport.permits(requested)
+        hasNoPotentialShadowMaps || quality.shadows == requested || inPlaceShadowSupport.permits(requested)
     }
 
     func satisfies(_ requested: SceneRenderQuality) -> Bool {
