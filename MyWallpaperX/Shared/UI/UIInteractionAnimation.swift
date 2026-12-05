@@ -6,8 +6,8 @@
 import AppKit
 
 enum UIInteractionAnimation {
-    static let cardHoverExpandDuration: CFTimeInterval = 0.30
-    static let cardHoverCollapseDuration: CFTimeInterval = 0.34
+    static let cardHoverExpandDuration: CFTimeInterval = 0.20
+    static let cardHoverCollapseDuration: CFTimeInterval = 0.22
 
     static let selectionFadeDuration: CFTimeInterval = 0.12
 

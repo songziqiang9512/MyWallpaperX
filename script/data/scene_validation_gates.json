@@ -5506,6 +5506,20 @@
       ]
     },
     {
+      "id": "playback-bar-presentation",
+      "patterns": [
+        "MyWallpaperX/App/PlaybackBarTransportButton.swift",
+        "MyWallpaperX/App/WallpaperLibraryPlaybackBar.swift",
+        "MyWallpaperX/App/WallpaperLibraryPlaybackVolumeView.swift",
+        "MyWallpaperX/App/WallpaperPlaybackQueuePanel.swift",
+        "MyWallpaperX/Shared/UI/UIInteractionAnimation.swift",
+        "script/tests/fixtures/PlaybackBarCapsuleMotionChecks.swift"
+      ],
+      "modules": [
+        "test_grid_scroll_interaction"
+      ]
+    },
+    {
       "id": "appkit-grid-scroll-presentation",
       "patterns": [
         "MyWallpaperX/Shared/UI/OnlineImageThumbnailPipeline.swift",
@@ -5650,6 +5664,7 @@
         "MyWallpaperX/App/WallpaperLibraryPlaybackRestoration.swift",
         "script/tests/ui/test_status_bar_panel.py",
         "script/tests/fixtures/StatusBarPanelHarness.swift",
+        "script/tests/fixtures/StatusBarPanelFocusHarness.swift",
         "script/tests/fixtures/StatusBarQuitHarness.swift"
       ],
       "modules": [
@@ -6240,6 +6255,7 @@
         "script/tests/steam/test_steam_detail_layout.py",
         "script/tests/fixtures/WallpaperLibraryInspectorHarness.swift",
         "script/tests/fixtures/WallpaperInspectorOrganizationHarness.swift",
+        "script/tests/fixtures/PixabayInspectorDownloadChecks.swift",
         "script/tests/fixtures/VideoInspectorPreviewHarness.swift",
         "script/tests/fixtures/VideoInspectorHostBackfillChecks.swift",
         "script/tests/fixtures/SteamDetailInvalidationHarness.swift",

@@ -137,12 +137,13 @@ extension SteamWorkshopToolbarController {
         var rows: [ToolbarMenu.Row] = []
         // Personal browsing is an authenticated subpage of this same browser.
         if auth.isOnline {
+            let accountTitle = auth.accountName.map { String(localized: "Signed in: \($0)") } ?? String(localized: "Steam Account")
             rows.append(ToolbarMenu.Row(
-                title: "Steam：\(auth.accountName ?? "已登录")",
+                title: accountTitle,
                 kind: .info
             ))
             if let steamId = auth.steamId {
-                rows.append(ToolbarMenu.Row(title: "SteamID：\(steamId)", kind: .info))
+                rows.append(ToolbarMenu.Row(title: String(localized: "Steam ID: \(steamId)"), kind: .info))
             }
             rows.append(.separator())
             rows.append(ToolbarMenu.Row(title: String(localized: "My Subscriptions"), kind: .action, handler: { [weak self] in

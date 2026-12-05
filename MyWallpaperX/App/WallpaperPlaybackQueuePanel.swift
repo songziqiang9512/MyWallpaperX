@@ -61,7 +61,6 @@ import AppKit
     private let manager: WallpaperManager
     private let workspace: WallpaperLibraryWorkspace
     private let loadArtwork: WallpaperLibraryArtworkProvider.Loader
-    private let backdrop = NSVisualEffectView()
     let header = NSView()
     private let sectionTitle = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(labelWithString: "")
@@ -85,9 +84,7 @@ import AppKit
         isHidden = true
         setAccessibilityLabel(String(localized: "Playback Queue"))
 
-        backdrop.material = .popover
-        backdrop.blendingMode = .withinWindow
-        backdrop.state = .followsWindowActiveState
+        let backdrop = WallpaperPanelSurface(cornerRadius: 0)
         backdrop.frame = bounds
         backdrop.autoresizingMask = [.width, .height]
         addSubview(backdrop)

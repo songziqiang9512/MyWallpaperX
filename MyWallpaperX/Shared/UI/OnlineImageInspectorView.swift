@@ -268,7 +268,9 @@ final class OnlineImageInspectorView: NSView {
         }
         if let fresh = makeLibraryActions(assetID.reference) { boundActions = (assetID.reference, fresh) }
         else { boundActions = nil }
-        if let errorText { notice.stringValue = "\(errorText)\(isLocalAvailable ? " 已下载图片仍可使用。" : "")" }
+        if let errorText {
+            notice.stringValue = isLocalAvailable ? errorText + "\n" + String(localized: "Downloaded images are still available.") : errorText
+        }
         else if !isLocalAvailable, artwork.kind == .animation { notice.stringValue = String(localized: "Animated images can’t be downloaded or applied yet. You can view them on the original site.") }
         else if !isLocalAvailable, artwork.kind == .unknown, !isResolving { notice.stringValue = String(localized: "The artwork type isn’t confirmed yet, so it can’t be downloaded or applied.") }
         else if !isLocalAvailable, artwork.isMasked == true { notice.stringValue = String(localized: "This item is restricted by the site's display permissions. Open the original site to check your settings.") }

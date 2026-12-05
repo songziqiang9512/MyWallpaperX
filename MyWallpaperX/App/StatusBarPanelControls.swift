@@ -5,6 +5,7 @@ import AppKit
 class StatusBarPanelSymbolButton: NSButton {
     enum Surface { case plain, favorite, selection, subtle, overlay, primary }
     let surface: Surface
+    var idleTint: NSColor = .labelColor { didSet { needsDisplay = true } }
 
     init(symbol: String, help: String, surface: Surface = .plain, size: CGFloat = 16) {
         self.surface = surface
@@ -27,13 +28,13 @@ class StatusBarPanelSymbolButton: NSButton {
         switch surface {
         case .plain:
             layer?.backgroundColor = NSColor.clear.cgColor
-            contentTintColor = .labelColor
+            contentTintColor = idleTint
         case .favorite:
             layer?.backgroundColor = NSColor.clear.cgColor
-            contentTintColor = state == .on ? .systemRed : .labelColor
+            contentTintColor = state == .on ? .systemRed : idleTint
         case .selection:
             layer?.backgroundColor = NSColor.clear.cgColor
-            contentTintColor = state == .on ? .controlAccentColor : .labelColor
+            contentTintColor = state == .on ? .controlAccentColor : idleTint
         case .subtle:
             layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.07).cgColor
             contentTintColor = .labelColor

@@ -36,7 +36,11 @@ extension Notification.Name { static let inspectorHostCloseRequested = Self("chr
 @MainActor private final class OnlineImageLibrary {
     static let shared = OnlineImageLibrary()
     var refreshes = 0
-    func refreshLocal(_ sources: Set<OnlineImageSource>) { if !sources.isEmpty { refreshes += 1 } }
+    var lastRefreshSources: Set<OnlineImageSource> = []
+    func refreshLocal(_ sources: Set<OnlineImageSource>) {
+        lastRefreshSources = sources
+        if !sources.isEmpty { refreshes += 1 }
+    }
 }
 @MainActor private final class ChromePixabay {
     var refreshes = 0
@@ -176,7 +180,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["chrome-has-one-detail-host-and-real-unified-toolbar"] = detail.parent === chrome
             && grid.parent === detail && chrome.parent === container && grid.scrollView.contentInsets.top > 0
 
-        let recovery = "恢复只读，原文件保持不变", operationError = "加入播放列表失败"
+        let recovery = "界面状态无法恢复，原设置已保留；不能覆盖视频库排序。", operationError = "加入播放列表失败"
         probe.workspace.recoveryMessage = recovery
         var local = state(.videos); local.lastError = operationError; local.query.search = "unmatched"
         probe.apply(local); settle()
@@ -232,7 +236,8 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             probe.apply(remote); settle()
             checks["remote-\(page)-keeps-source-feedback-and-both-cross-page-notices"] = source.parent === detail
                 && sourceError.superview === source.view && label(recovery) != nil && label(operationError) != nil
-                && label("正在载入壁纸…") == nil && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.isEmpty
+                && label("正在载入壁纸…") == nil
+                && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map(\.toolTip) == [String(localized: "Close")]
         }
 
         detail.present(grid)
@@ -246,7 +251,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         settle()
         let retry = button("重试载入")!
         checks["warm-scan-failure-keeps-real-cards-and-visible-retry-outside-empty-state"] = grid.collection.numberOfItems(inSection: 0) == values.count
-            && label("刷新失败，保留现有内容。" + warmFailure) != nil && !retry.isHiddenOrHasHiddenAncestor
+            && label("刷新失败，保留现有内容。\n" + warmFailure) != nil && !retry.isHiddenOrHasHiddenAncestor
         send(retry)
         checks["scan-retry-delegates-once-to-the-original-source-owner"] = probe.pixabay.refreshes == 1
         probe.workspace.relationships = .init(revision: 0, resetEpoch: UUID(), playlists: [], members: [], favorites: [], recent: [], aliases: [], locators: [])
@@ -265,7 +270,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             label(coldFailure) == nil && label("暂时没有可显示的壁纸") == nil && button("重试载入") == nil
         probe.workspace.catalog.catalog.sourceScanStatuses[.pixabay] = .init(phase: .ready(warnings: ["同号文件已按来源规则合并"]), hasSuccessfulScan: true)
         probe.apply(populated); settle()
-        checks["ready-scan-warnings-are-visible-with-cards-without-a-fake-retry"] = label("Pixabay 已下载内容：同号文件已按来源规则合并") != nil
+        checks["ready-scan-warnings-are-visible-with-cards-without-a-fake-retry"] = label("Pixabay 已下载内容：\n同号文件已按来源规则合并") != nil
             && button("重试载入") == nil
         probe.workspace.catalog.catalog.sourceScanStatuses[.pixabay] = .init(phase: .loading, hasSuccessfulScan: true)
         probe.apply(populated); settle()
@@ -291,6 +296,13 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let panelRect = inspector.view.convert(inspector.view.bounds, to: nil)
         checks["narrow-detail-width-keeps-the-whole-notice-action-clear-of-the-inspector-panel"] =
             activeRetry.bounds.width > 0 && retryRect.maxX < panelRect.minX && window.contentLayoutRect.contains(retryRect)
+        container.setPlaybackBottomClearance(60)
+        settle()
+        let raisedPanel = inspector.view.convert(inspector.view.bounds, to: nil)
+        checks["inspector-reserves-the-visible-playback-band-and-keeps-its-top-edge"] =
+            raisedPanel.minY - panelRect.minY == 60 && raisedPanel.maxY == panelRect.maxY
+        container.setPlaybackBottomClearance(0)
+        settle()
         let panelPoint = inspector.view.convert(NSPoint(x: inspector.view.bounds.midX, y: inspector.view.bounds.midY), to: nil)
         let panelHit = container.view.hitTest(container.view.superview!.convert(panelPoint, from: nil))
         checks["notice-passthrough-does-not-take-inspector-panel-controls-or-blank-dimming"] =
@@ -314,8 +326,10 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let blankHit = container.view.hitTest(container.view.superview!.convert(blank, from: nil))
         checks["ordinary-content-blank-keeps-the-original-inspector-dimming-hit"] = blankHit is InspectorOverlayPassthroughView
             && !chrome.permitsNoticeInteraction(at: blank)
-        let blankUps = try await click(blank)
-        FileHandle.standardError.write(Data("Chrome blank after: refreshes=\(probe.pixabay.refreshes), closes=\(closeRequests), dispatchedUps=\(blankUps)\n".utf8))
+        let blankDown = NSEvent.mouseEvent(with: .leftMouseDown, location: blank, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 3, clickCount: 1, pressure: 1)!
+        window.sendEvent(blankDown)
         checks["ordinary-content-blank-click-still-sends-only-the-original-inspector-close"] = closeRequests == 1
             && probe.pixabay.refreshes == beforeRetry + 1
         let inspectorWheel = NSEvent(cgEvent: CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -24, wheel2: 0, wheel3: 0)!)!
@@ -344,6 +358,20 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["without-notices-the-first-card-retains-eight-points-below-native-toolbar"] = firstCardTop().map { abs($0 - (window.contentLayoutRect.maxY - 8)) < 1 } == true
         let firstCardWithoutNotice = firstCardTop()
         probe.workspace.recoveryMessage = recovery; probe.apply(filled); settle()
+        if let field = label(recovery), let font = field.font {
+            let textWidth = (recovery as NSString).size(withAttributes: [.font: font]).width
+            checks["startup-recovery-notice-fits-the-entire-message"] = field.bounds.width >= textWidth
+            chrome.setNoticeTrailingOcclusion(chrome.view.bounds.width - 220)
+            settle()
+            let wrappedSize = field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: field.bounds.width, height: 600))
+            checks["startup-recovery-notice-wraps-when-space-is-reserved"] = field.bounds.width < textWidth
+                && field.bounds.width > 0 && field.bounds.height >= (wrappedSize?.height ?? .infinity)
+                && field.bounds.height > font.pointSize * 2
+            chrome.setNoticeTrailingOcclusion(0)
+            settle()
+        } else {
+            checks["startup-recovery-notice-fits-the-entire-message"] = false
+        }
         grid.scrollToTop(animated: false); settle()
         checks["bottom-capsule-preserves-first-card-safe-inset-and-the-same-grid-top"] = firstCardTop().map {
             abs($0 - (window.contentLayoutRect.maxY - 8)) < 1 && $0 == firstCardWithoutNotice
@@ -441,6 +469,16 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             && button("清空筛选") == nil
         let manifestError = "Controlled shared image manifest failure"
         let imageFailure = WallpaperSourceScanStatus(phase: .failed(message: manifestError), hasSuccessfulScan: false)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(phase: .ready(warnings: []), hasSuccessfulScan: true)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = imageFailure
+        probe.apply(state(.downloads)); settle()
+        if let retry = button("重试载入在线图片") {
+            send(retry)
+            checks["one-image-source-ready-does-not-hide-the-other-failure"] = label(manifestError) != nil
+                && OnlineImageLibrary.shared.lastRefreshSources == [.pixiv]
+        } else {
+            checks["one-image-source-ready-does-not-hide-the-other-failure"] = false
+        }
         probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = imageFailure
         probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = imageFailure
         probe.apply(state(.downloads)); settle()
@@ -450,6 +488,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["shared-image-manifest-failure-uses-one-notice-and-the-local-refresh-owner"] = imageRetries.count == 1
             && descendants(chrome.view, NSTextField.self).filter { $0.stringValue == manifestError }.count == 1
             && OnlineImageLibrary.shared.refreshes == imageRefreshes + 1
+            && OnlineImageLibrary.shared.lastRefreshSources == [.wallhaven, .pixiv]
         probe.workspace.catalog.catalog.sourceScanStatuses.removeValue(forKey: .wallhaven)
         probe.workspace.catalog.catalog.sourceScanStatuses.removeValue(forKey: .pixiv)
         probe.workspace.catalog.catalog.loadedProviders = []
@@ -526,9 +565,10 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             checks["empty-\(name)-hit-reaches-original-wheel-and-settlement-without-an-action"] =
                 wasIdle && reachedWheel && !grid.scrollView.isGridScrolling && probe.commands.imports == importsBeforeWheel
         }
-        checks["local-empty-state-has-only-icon-and-copy-without-duplicate-import-or-browse-actions"] =
-            button("导入视频") == nil && button("浏览创意工坊") == nil && button("浏览 Pixabay") == nil
-            && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.isEmpty
+        let importButton = button(String(localized: "Import"))
+        send(importButton!)
+        checks["local-empty-state-import-delegates-once-to-the-original-owner"] =
+            probe.commands.imports == importsBeforeWheel + 1 && button("浏览创意工坊") == nil && button("浏览 Pixabay") == nil
         var filteredForModal = state(.videos); filteredForModal.query.search = "unmatched"
         probe.apply(filteredForModal); settle()
         let initialClearButton = button("清空筛选")!
@@ -538,7 +578,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         _ = try await click(clearPoint)
         checks["empty-filter-control-native-click-clears-the-original-query-exactly-once"] =
             probe.workspace.presentation.queries.count == beforeNativeClear + 1 && probe.workspace.presentation.queryState.search.isEmpty
-            && probe.commands.imports == importsBeforeWheel
+            && probe.commands.imports == importsBeforeWheel + 1
         probe.apply(filteredForModal); settle()
         let clearButton = button("清空筛选")!
         func makeInputModal() -> WallpaperLibraryModalPanel {
@@ -572,7 +612,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             clearModal.sheetParent == nil && !clearModal.isVisible && !clearModal.isAccessibilityModal() && window.isKeyWindow
             && WallpaperLibrarySheetPresentation.permitsInput(in: window)
             && probe.workspace.presentation.queries.count == beforeRestoredClear + 1
-            && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == importsBeforeWheel
+            && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == importsBeforeWheel + 1
 
         let headerPlaylist = lists[0]
         probe.allEntries = [.init(id: headerPlaylist.id, name: headerPlaylist.name,

@@ -50,6 +50,11 @@ private final class QueueTestDocument: NSView {
         }
         host.layoutSubtreeIfNeeded()
         glass.setPresented(true, animated: false)
+        glass.appearance = NSAppearance(named: .darkAqua)
+        let darkBacking = glass.contentView?.layer?.backgroundColor?.alpha ?? 1
+        glass.appearance = NSAppearance(named: .aqua)
+        let lightBacking = glass.contentView?.layer?.backgroundColor?.alpha ?? 0
+        glass.appearance = nil
 
         func current() -> Frame {
             Frame(rect: glass.frame, compact: compact.alphaValue, expanded: expanded.alphaValue,
@@ -73,15 +78,7 @@ private final class QueueTestDocument: NSView {
 
         let rest = current()
         let center = NSPoint(x: rest.rect.midX, y: rest.rect.midY)
-        let start = hoverEvent(.mouseEntered, x: center.x, y: center.y)
-        let exit = hoverEvent(.mouseExited, x: 0, y: 0)
-        var transitions = [Bool]()
-        glass.onHover = { direction in
-            transitions.append(direction)
-            glass.setExpanded(direction, animated: true)
-        }
-        glass.mouseExited(with: exit)
-        glass.mouseEntered(with: start)
+        glass.setExpanded(true, animated: true)
         var frames = [rest]
         let opened = wait {
             frames.append(current())
@@ -89,12 +86,13 @@ private final class QueueTestDocument: NSView {
         }
         let full = current()
         var checks: [String: Bool] = [
+            "dark-playback-glass-lets-through-more-artwork-than-light": darkBacking < lightBacking,
             "both-live-layouts-share-center": frames.allSatisfy {
                 abs($0.rect.midX - center.x) < 0.1 && abs($0.rect.midY - center.y) < 0.1
                     && abs($0.corner * 2 - $0.rect.height) < 0.1
             },
             "distinct-native-intermediate-frames": opened && frames.contains { $0.rect.width > 180 && $0.rect.width < 410 }
-                && rest.rect.height == 29 && full.rect.size == NSSize(width: 600, height: 50),
+                && rest.rect.height == 29 && full.rect.size == NSSize(width: 520, height: 50),
             "contents-fade-in-place-without-overlap": frames.contains { $0.compact > 0.1 && $0.compact < 0.9 }
                 && frames.contains { $0.expanded > 0.1 && $0.expanded < 0.9 }
                 && frames.allSatisfy { frame in
@@ -105,16 +103,16 @@ private final class QueueTestDocument: NSView {
             "surrounding-grid-passes-through": dock.hitTest(dock.convert(NSPoint(x: 5, y: 30), to: host)) == nil,
         ]
 
-        glass.mouseExited(with: exit)
+        glass.setExpanded(false, animated: true)
         let shrinking = wait { glass.frame.width > 190 && glass.frame.width < 400 }
         let beforeReverse = current()
-        glass.mouseEntered(with: start)
+        glass.setExpanded(true, animated: true)
         let afterReverse = current()
         checks["reentry-continues-from-current-frame"] = shrinking && beforeReverse.rect == afterReverse.rect
             && beforeReverse.compact == afterReverse.compact && wait { expanded.alphaValue == 1 }
-        glass.mouseExited(with: exit)
-        checks["exit-finishes-compact"] = wait { compact.alphaValue == 1 && glass.frame == rest.rect }
-            && expanded.isHidden && !compact.isHidden && transitions.suffix(4) == [true, false, true, false]
+        glass.setExpanded(false, animated: true)
+        checks["collapse-finishes-compact"] = wait { compact.alphaValue == 1 && glass.frame == rest.rect }
+            && expanded.isHidden && !compact.isHidden
 
         glass.setPresented(false, animated: true)
         let belowDock = dock.convert(NSPoint(x: center.x, y: -6), to: host.superview)
@@ -142,11 +140,37 @@ private final class QueueTestDocument: NSView {
         let besideQueue = glass.frame
         glass.setTrailingOcclusion(0)
         checks["queue-reveal-centers-and-constrains-the-capsule-in-remaining-space"] =
-            partway.midX == withoutQueue.midX - 50 && partway.width == 544
+            partway.midX == withoutQueue.midX - 50 && partway.width == 520
             && besideQueue.midX == 190 && besideQueue.maxX == 380 && glass.frame == withoutQueue
 
         glass.setCompactWidth(280)
         checks["new-title-width-only-changes-the-compact-state"] = glass.frame == withoutQueue
+
+        let cover = PlaybackBarCoverButton(frame: NSRect(x: 225, y: 155, width: 34, height: 34))
+        host.addSubview(cover)
+        let placeholderSize = cover.image?.size
+        for (name, size) in [("landscape", NSSize(width: 90, height: 50)), ("portrait", NSSize(width: 50, height: 90)),
+                             ("square", NSSize(width: 50, height: 50))] {
+            cover.setArtwork(NSImage(size: size, flipped: false) { rect in
+                NSColor.red.setFill()
+                rect.fill()
+                NSColor.green.setFill()
+                NSRect(x: rect.midX - 25, y: rect.midY - 25, width: 50, height: 50).fill()
+                return true
+            })
+            let pixels = cover.image?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:))
+            let paintsToEdge = [NSPoint(x: 1, y: 17), NSPoint(x: 17, y: 1), NSPoint(x: 32, y: 17), NSPoint(x: 17, y: 32)].allSatisfy {
+                guard let pixels, let color = pixels.colorAt(x: Int($0.x) * pixels.pixelsWide / 34,
+                                                            y: Int($0.y) * pixels.pixelsHigh / 34)?.usingColorSpace(.deviceRGB) else { return false }
+                return color.greenComponent > 0.9 && color.redComponent < 0.1 && color.alphaComponent > 0.9
+            }
+            checks["\(name)-cover-fills-the-rounded-square-with-its-center"] =
+                cover.image?.size == NSSize(width: 34, height: 34) && paintsToEdge
+                && cover.layer?.cornerRadius == 6 && cover.layer?.masksToBounds == true
+        }
+        cover.setArtwork(nil)
+        checks["cleared-cover-displays-the-native-placeholder"] = placeholderSize != nil && cover.image?.size == placeholderSize
+            && cover.contentTintColor == .secondaryLabelColor
 
         let previous = PlaybackBarTransportButton(symbol: "backward.fill", help: "Previous", direction: -1)
         let next = PlaybackBarTransportButton(symbol: "forward.fill", help: "Next", direction: 1)
@@ -202,7 +226,7 @@ private final class QueueTestDocument: NSView {
         volumeGlass.style = .clear
         volumeGlass.contentView = NSView()
         volume.outerGlass = volumeGlass
-        volume.frame = NSRect(x: 212, y: 8, width: 112, height: 34)
+        volume.frame = NSRect(x: 324 - PlaybackBarVolumeDisclosure.width, y: 8, width: PlaybackBarVolumeDisclosure.width, height: 34)
         volumeGlass.contentView?.addSubview(volume)
         host.addSubview(volumeGlass)
         host.layoutSubtreeIfNeeded()
@@ -210,8 +234,17 @@ private final class QueueTestDocument: NSView {
         let covered = volume.subviews.compactMap { $0 as? NSStackView }.first!
         let slider = volume.track
         let capsule = volume.subviews.compactMap { $0 as? NSGlassEffectView }.first!
+        volume.appearance = NSAppearance(named: .aqua)
+        let lightVolume = capsule.style == .regular && capsule.tintColor == nil
+        volume.appearance = NSAppearance(named: .darkAqua)
+        checks["volume-disclosure-switches-from-regular-to-clear-glass-with-a-light-tint"] =
+            lightVolume && capsule.style == .clear && capsule.tintColor == .white.withAlphaComponent(0.20)
+        volume.appearance = nil
         let closed = capsule.frame
         let neighborPositions = [favorite.frame, queue.frame, speaker.frame]
+        let centers = [favorite, queue, speaker].map { $0.convert(NSPoint(x: $0.bounds.midX, y: $0.bounds.midY), to: volume).x }
+        checks["closed-volume-and-covered-symbols-are-equally-spaced"] =
+            abs(centers[2] - centers[1] - 34) < 0.5 && abs(centers[1] - centers[0] - 34) < 0.5
         func hit(_ target: NSView) -> NSView? {
             host.hitTest(target.convert(NSPoint(x: target.bounds.midX, y: target.bounds.midY), to: host.superview))
         }
@@ -222,7 +255,7 @@ private final class QueueTestDocument: NSView {
         volume.setOpen(true, animated: true)
         let expandedVolume = wait {
             widths.append(capsule.frame.width)
-            return capsule.frame.size == NSSize(width: 120, height: 34)
+            return capsule.frame.size == NSSize(width: 102, height: 34)
         }
         let openedCapsule = volume.convert(capsule.frame, to: volumeGlass)
         checks["volume-glass-grows-left-over-fixed-neighbor-slots"] =
@@ -234,6 +267,11 @@ private final class QueueTestDocument: NSView {
         volume.updatePointer(at: volume.convert(NSPoint(x: closed.maxX + 3, y: capsule.frame.midY), to: nil))
         checks["pointer-in-extended-glass-keeps-volume-open"] = volume.isOpen
         volume.layoutSubtreeIfNeeded()
+        let rail = slider.convert(slider.bounds, to: volume)
+        let speakerTarget = speaker.convert(speaker.bounds, to: volume)
+        checks["volume-rail-keeps-padding-inside-glass-and-before-speaker"] =
+            abs(rail.minX - capsule.frame.minX - 12) < 0.5
+            && abs(speakerTarget.minX - rail.maxX - 8) < 0.5
         checks["open-speaker-and-track-have-distinct-hit-targets"] =
             hit(speaker) === speaker && hit(slider) === slider
         let fill = slider.layer?.sublayers?.first?.sublayers?.first
@@ -262,7 +300,7 @@ private final class QueueTestDocument: NSView {
         let insideExitIgnored = volume.isOpen
         reduceMotion = false
         window.makeFirstResponder(slider)
-        volume.mouseExited(with: exit)
+        volume.mouseExited(with: hoverEvent(.mouseExited, x: 0, y: 0))
         var closeSamples: [CGFloat] = []
         var noRedrawFlash = true
         var steadySpeaker = true

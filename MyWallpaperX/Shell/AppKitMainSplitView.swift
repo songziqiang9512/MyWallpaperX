@@ -1,6 +1,6 @@
 import AppKit
 
-private let inspectorHostSlideInTiming = CAMediaTimingFunction(controlPoints: 0.22, 1.12, 0.32, 1.0)
+private let inspectorHostSlideInTiming = CAMediaTimingFunction(controlPoints: 0.22, 0.75, 0.32, 1.0)
 private let inspectorHostSlideOutTiming = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 0.22, 1.0)
 
 /// Layout and the existing Inspector host only. Page, selection and source
@@ -100,6 +100,10 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     private func configureInspectorHostIfNeeded() {
         detailContainerController.installOverlayIfNeeded()
         applyInspectorVisibility(isVisible: false, panelWidth: 0)
+    }
+
+    func setPlaybackBottomClearance(_ clearance: CGFloat) {
+        detailContainerController.setPlaybackBottomClearance(clearance)
     }
 
     private func configureInspectorNotificationObserversIfNeeded() {
@@ -242,6 +246,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
     private var didInstallOverlay = false
     private var overlayTrailingConstraint: NSLayoutConstraint?
     private var overlayWidthConstraint: NSLayoutConstraint?
+    private var overlayBottomConstraint: NSLayoutConstraint?
 
     var isOverlayPresented: Bool { !overlayView.isHidden && overlayView.isActive }
 
@@ -298,8 +303,10 @@ private final class InspectorDetailContainerViewController: NSViewController {
 
         let trailingConstraint = overlayAnimationHostView.trailingAnchor.constraint(equalTo: overlayView.trailingAnchor)
         let widthConstraint = overlayAnimationHostView.widthAnchor.constraint(equalToConstant: 0)
+        let bottomConstraint = overlayAnimationHostView.bottomAnchor.constraint(equalTo: overlayView.bottomAnchor)
         overlayTrailingConstraint = trailingConstraint
         overlayWidthConstraint = widthConstraint
+        overlayBottomConstraint = bottomConstraint
 
         NSLayoutConstraint.activate([
             overlayView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -308,7 +315,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             overlayView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             widthConstraint,
             overlayAnimationHostView.topAnchor.constraint(equalTo: overlayView.topAnchor),
-            overlayAnimationHostView.bottomAnchor.constraint(equalTo: overlayView.bottomAnchor),
+            bottomConstraint,
             trailingConstraint,
             inspectorView.leadingAnchor.constraint(equalTo: overlayAnimationHostView.leadingAnchor),
             inspectorView.trailingAnchor.constraint(equalTo: overlayAnimationHostView.trailingAnchor),
@@ -331,10 +338,11 @@ private final class InspectorDetailContainerViewController: NSViewController {
         }
 
         let hostWidth = max(0, panelWidth + 24)
+        let animatesSlide = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         onNoticeOcclusionChange?(isVisible ? hostWidth : 0)
 
         if isVisible {
-            if overlayView.isHidden { overlayTrailingConstraint.constant = panelOffset }
+            if overlayView.isHidden { overlayTrailingConstraint.constant = animatesSlide ? panelOffset : 0 }
             overlayView.isHidden = false
             overlayController.view.isHidden = false
             overlayAnimationHostView.isHidden = false
@@ -349,7 +357,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
                 self.view.layoutSubtreeIfNeeded()
             }
 
-            if animated {
+            if animatesSlide {
                 NSAnimationContext.runAnimationGroup { context in
                     context.duration = inspectorHostAnimationDuration
                     context.timingFunction = inspectorHostSlideInTiming
@@ -383,7 +391,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             completion?()
         }
 
-        if animated {
+        if animatesSlide {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = inspectorHostAnimationDuration
                 context.timingFunction = inspectorHostSlideOutTiming
@@ -398,6 +406,10 @@ private final class InspectorDetailContainerViewController: NSViewController {
             view.needsLayout = true
             finishHide()
         }
+    }
+
+    func setPlaybackBottomClearance(_ clearance: CGFloat) {
+        overlayBottomConstraint?.constant = -clearance
     }
 
     /// Content tokens may change while the existing host remains on screen.

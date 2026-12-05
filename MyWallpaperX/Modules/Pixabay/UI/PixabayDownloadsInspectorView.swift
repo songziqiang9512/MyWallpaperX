@@ -12,6 +12,7 @@ final class PixabayDownloadsInspectorView: NSView {
     private var libraryActions: WallpaperInspectorActions?
     private var snapshot: PixabayDownloadsInspectorSnapshot?
     private var remoteItem: PixabayVideoItem?
+    private var displayedDownloadAttempt: UUID?
     private var downloadingSubscription: AnyCancellable?
     private let rootStack = NSStackView()
     private let scrollView = InspectorFadingScrollView()
@@ -398,16 +399,17 @@ final class PixabayDownloadsInspectorView: NSView {
 
     private func refreshFooterActions() {
         let remote = snapshot == nil ? remoteItem : nil
-        let busy = remote != nil && service.downloadingIDs.contains(itemID)
+        displayedDownloadAttempt = remote.flatMap { _ in service.downloadActivity(for: itemID)?.attemptID }
+        let busy = displayedDownloadAttempt != nil
         let title: String
         let symbol: String
-        if remote != nil { title = busy ? String(localized: "Downloading") : String(localized: "Download Video"); symbol = busy ? "hourglass" : "arrow.down" }
+        if remote != nil { title = busy ? String(localized: "Cancel Download") : String(localized: "Download Video"); symbol = busy ? "xmark.circle" : "arrow.down" }
         else if libraryActions?.state.isSwitching == true { title = String(localized: "Switching"); symbol = "hourglass" }
         else if libraryActions?.state.isPlaying == true { title = String(localized: "Stop Playback"); symbol = "stop.fill" }
         else { title = String(localized: "Set as Wallpaper"); symbol = "play.fill" }
         primaryButton?.setTitle(title)
         primaryButton?.setSymbol(symbol, accessibilityDescription: title)
-        primaryButton?.isEnabled = remote != nil ? !busy : libraryActions?.state.canPerformPrimary ?? (snapshot != nil)
+        primaryButton?.isEnabled = remote != nil || (libraryActions?.state.canPerformPrimary ?? (snapshot != nil))
         let revealTitle = remote == nil ? String(localized: "Reveal in Finder") : String(localized: "Open Original Page")
         revealButton?.setTitle(revealTitle)
         revealButton?.setSymbol(remote == nil ? "folder.fill" : "safari", accessibilityDescription: revealTitle)
@@ -416,7 +418,11 @@ final class PixabayDownloadsInspectorView: NSView {
 
     @objc private func setAsWallpaper() {
         if snapshot == nil, let remoteItem {
-            presentPixabayDownload(remoteItem, service: service, in: window)
+            if let displayedDownloadAttempt {
+                service.cancelDownload(id: itemID, attemptID: displayedDownloadAttempt)
+            } else if service.downloadActivity(for: itemID) == nil {
+                presentPixabayDownload(remoteItem, service: service, in: window)
+            }
             return
         }
         if let libraryActions {

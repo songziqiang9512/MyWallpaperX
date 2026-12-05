@@ -35,7 +35,18 @@ final class PixabayService: ObservableObject {
     // MARK: 搜索状态
     @Published var items:        [PixabayVideoItem] = []
     @Published var isLoading:    Bool   = false
-    @Published var errorMessage: String? = nil
+    enum SearchFailure: Equatable {
+        case apiKey(String)
+        case request(String)
+
+        var message: String {
+            switch self {
+            case .apiKey(let message), .request(let message): message
+            }
+        }
+    }
+    @Published private(set) var searchFailure: SearchFailure?
+    var errorMessage: String? { searchFailure?.message }
     @Published var hasMore:      Bool   = false
     @Published var totalHits:    Int    = 0
 
@@ -48,7 +59,7 @@ final class PixabayService: ObservableObject {
         searchTask?.cancel()
         apiKey        = ""
         items         = []
-        errorMessage  = nil
+        searchFailure  = nil
         isLoading     = false
         hasMore       = false
         hasLoadedOnce = false
@@ -179,7 +190,7 @@ final class PixabayService: ObservableObject {
         currentParams = params
         currentPage   = 1
         items         = []
-        errorMessage  = nil
+        searchFailure  = nil
         hasMore       = false
         hasLoadedOnce = true
         cancelThumbnailPrefetch()
@@ -584,12 +595,12 @@ final class PixabayService: ObservableObject {
     // MARK: - 私有
 
     private func fetchPage(page: Int, appending: Bool) {
-        guard hasValidAPIKey else { isLoading = false; errorMessage = String(localized: "Enter your Pixabay API key first"); return }
+        guard hasValidAPIKey else { isLoading = false; searchFailure = .apiKey(String(localized: "Enter your Pixabay API key first")); return }
         let params = currentParams
-        guard let url = buildURL(params: params, page: page) else { isLoading = false; errorMessage = String(localized: "URL Construction Failed"); return }
+        guard let url = buildURL(params: params, page: page) else { isLoading = false; searchFailure = .request(String(localized: "URL Construction Failed")); return }
 
         isLoading    = true
-        errorMessage = nil
+        searchFailure = nil
 
         searchTask = Task { [weak self] in
             guard let self else { return }
@@ -601,7 +612,7 @@ final class PixabayService: ObservableObject {
                 let (data, response) = try await self.session.data(from: url)
                 if Task.isCancelled { return }
                 guard let http = response as? HTTPURLResponse else {
-                    self.errorMessage = String(localized: "Invalid Response"); return
+                    self.searchFailure = .request(String(localized: "Invalid Response")); return
                 }
                 switch http.statusCode {
                 case 200:
@@ -624,15 +635,16 @@ final class PixabayService: ObservableObject {
                     // with no suspension before deferred UI delivery.
                     self.items = nextItems
                     self.itemIndexByID = nextIndex
-                case 400:       self.errorMessage = String(localized: "The API key is invalid or incomplete — enter it again")
-                case 401, 403:  self.errorMessage = String(localized: "The API key is invalid — enter it again")
-                case 429:       self.errorMessage = String(localized: "Too many requests, try again later")
-                default:        self.errorMessage = String(localized: "Server Error (\(http.statusCode))")
+                case 400 where String(decoding: data, as: UTF8.self).localizedCaseInsensitiveContains("API key"):
+                    self.searchFailure = .apiKey(String(localized: "The API key is invalid or incomplete — enter it again"))
+                case 401, 403:  self.searchFailure = .apiKey(String(localized: "The API key is invalid — enter it again"))
+                case 429:       self.searchFailure = .request(String(localized: "Too many requests, try again later"))
+                default:        self.searchFailure = .request(String(localized: "Server Error (\(http.statusCode))"))
                 }
             } catch is CancellationError {
                 // 正常取消
             } catch {
-                if !Task.isCancelled { self.errorMessage = String(localized: "Network error: \(error.localizedDescription)") }
+                if !Task.isCancelled { self.searchFailure = .request(String(localized: "Network error: \(error.localizedDescription)")) }
             }
         }
     }

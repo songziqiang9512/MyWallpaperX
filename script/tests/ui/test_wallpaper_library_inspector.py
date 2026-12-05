@@ -23,6 +23,7 @@ from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
 
 ROOT = Path(__file__).resolve().parents[3]
+NO_GRID_HOVER = "\nimport AppKit\nextension NSView { func refreshLibraryGridHover() {} }\n"
 
 INSPECTOR_COORDINATOR_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
@@ -222,7 +223,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                 popover.read_text(), "protocol ToolbarGridScrollDismissalSurface:") + "\n" + "extension Notification.Name {\n" + "\n".join(
                 f' static let {name} = Notification.Name("{name}")' for name in (
                     "inspectorHostOpenRequested", "inspectorHostCloseRequested", "inspectorHostMountContentRequested",
-                    "inspectorHostDidPresent", "inspectorHostDidClose")) + "\n}\n")
+                    "inspectorHostDidPresent", "inspectorHostDidClose")) + "\n}\n" + NO_GRID_HOVER)
             frozen = []
             for index, source in enumerate(sources + [harness]):
                 target = work / f"Source{index}.swift"
@@ -323,7 +324,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
             protocol += "\nextension Notification.Name {\n" + "\n".join(
                 f'    static let {name} = Notification.Name("{name}")' for name in (
                     "inspectorHostOpenRequested", "inspectorHostCloseRequested", "inspectorHostMountContentRequested",
-                    "inspectorHostDidPresent", "inspectorHostDidClose")) + "\n}\n"
+                    "inspectorHostDidPresent", "inspectorHostDidClose")) + "\n}\n" + NO_GRID_HOVER
             frozen = []
             for name, content in (("SourceCarriers.swift", carriers), ("OnlineIOLeaves.swift", leaves), ("HostProtocol.swift", protocol)):
                 copied = work / name; copied.write_text(content); frozen.append(copied)

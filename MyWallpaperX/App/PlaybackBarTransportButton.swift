@@ -20,7 +20,7 @@ final class PlaybackBarTransportButton: StatusBarPanelSymbolButton {
         glyphs.autoresizingMask = [.width, .height]
         glyphs.clipsToBounds = true
         addSubview(glyphs)
-        let configuration = NSImage.SymbolConfiguration(pointSize: direction == nil ? 30 : 16,
+        let configuration = NSImage.SymbolConfiguration(pointSize: direction == nil ? 24 : 16,
                                                           weight: direction == nil ? .bold : .medium)
         for glyph in [front, alternate] {
             glyph.wantsLayer = true
@@ -28,7 +28,7 @@ final class PlaybackBarTransportButton: StatusBarPanelSymbolButton {
             glyph.autoresizingMask = [.width, .height]
             glyph.imageScaling = .scaleNone
             glyph.symbolConfiguration = configuration
-            glyph.contentTintColor = .labelColor
+            glyph.contentTintColor = .playbackBarForeground
             glyph.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             glyph.setAccessibilityElement(false)
             glyphs.addSubview(glyph)

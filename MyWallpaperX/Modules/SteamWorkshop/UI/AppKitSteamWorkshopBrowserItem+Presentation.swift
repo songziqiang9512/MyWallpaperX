@@ -73,9 +73,6 @@ extension AppKitSteamWorkshopBrowserItem {
         multiSelectBadgeView.addSubview(multiSelectBadgeIcon)
 
         controlBar.alphaValue = 0
-        controlBar.glass.setAccessibilityElement(true)
-        controlBar.glass.setAccessibilityRole(.progressIndicator)
-        controlBar.glass.setAccessibilityLabel(String(localized: "Download Progress"))
         // Keep the shared glass bar detached until the original visibility policy reveals it.
         refreshThemeAwareAppearance()
     }
@@ -174,6 +171,7 @@ extension AppKitSteamWorkshopBrowserItem {
 
     func syncPreviewAnimationState() {
         previewState.setAnimationActive(isPreviewVisible && isHovering
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && WallpaperInterfaceSettings.shared.values.workshopPreview == .hoverAndDetails)
     }
 
@@ -254,7 +252,7 @@ extension AppKitSteamWorkshopBrowserItem {
         guard let layer = controlBar.layer else { return }
         let targetTransform = CATransform3DMakeTranslation(0, isVisible ? 0 : 4, 0)
         let animation = CABasicAnimation(keyPath: "transform")
-        animation.fromValue = layer.transform
+        animation.fromValue = layer.presentation()?.transform ?? layer.transform
         animation.toValue = targetTransform
         animation.duration = duration
         animation.timingFunction = timing

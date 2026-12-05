@@ -342,7 +342,8 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["image-membership-shows-new-store-names-and-no-old-tag"] = views(imageView).contains { ($0 as? NSTextField)?.stringValue == "New Mixed List" }
             && !views(imageView).contains { ($0 as? NSTextField)?.stringValue == "Old SIL Tag" }
         let imagePrimary = button(imageView, "setAsDesktopWallpaper")!, imageMembers = button(imageView, "presentTagPicker")!
-        checks["image-list-action-is-enabled-with-zero-legacy-tags"] = imageMembers.isEnabled && imageMembers.accessibilityLabel() == "添加到列表"
+        checks["image-list-action-is-enabled-with-zero-legacy-tags"] = imageMembers.isEnabled
+            && imageMembers.accessibilityLabel() == String(localized: "Add to Playlist")
         _ = imageMembers.accessibilityPerformPress(); _ = imagePrimary.accessibilityPerformPress()
         checks["image-native-buttons-dispatch-injected-fixed-actions-only"] = member == 1 && primary == 1 && images.writes == 0 && SILService.shared.writes == 0
         checks["image-required-command-does-not-also-publish-legacy-apply-notification"] = legacyApplyNotifications == 0
@@ -355,7 +356,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         let stopIcon = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)!
             .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))!
         checks["healthy-playing-image-shows-and-executes-stop-without-applying-again"] = imagePrimary.isEnabled
-            && imagePrimary.accessibilityLabel() == "停止播放" && imagePrimary.toolTip == "停止播放"
+            && imagePrimary.accessibilityLabel() == String(localized: "Stop Playback") && imagePrimary.toolTip == String(localized: "Stop Playback")
             && views(imagePrimary).compactMap { ($0 as? NSImageView)?.image?.tiffRepresentation }.contains(stopIcon.tiffRepresentation!)
             && imagePlayback.commands.manager.stops == 1 && imagePlayback.commands.manager.playbackSwitch.committed == nil
             && imagePlayback.commands.manager.libraryPlaybackSequence.committed == nil
@@ -365,7 +366,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         imageView.updateLibraryActions(replacementActions)
         _ = imagePrimary.accessibilityPerformPress()
         checks["reused-image-detail-restores-apply-presentation-and-replaces-stop-closure"] = button(imageView, "setAsDesktopWallpaper") === imagePrimary
-            && imagePrimary.accessibilityLabel() == "设为壁纸" && imagePrimary.toolTip == "设为壁纸"
+            && imagePrimary.accessibilityLabel() == String(localized: "Set as Wallpaper") && imagePrimary.toolTip == String(localized: "Set as Wallpaper")
             && imagePlayback.commands.workspace.applications.map(\.0) == [imagePlayback.content.reference]
             && imagePlayback.commands.manager.stops == 1 && primary == 1
         imageStop()
@@ -377,7 +378,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["unavailable-image-keeps-primary-disabled-without-dispatching-stop-or-apply"] = !imagePrimary.isEnabled
             && !imagePrimary.accessibilityPerformPress() && primary == 1 && imagePlayback.commands.manager.stops == 1
             && imagePlayback.commands.workspace.applications.count == 1
-            && imagePrimary.accessibilityLabel() == "停止播放"
+            && imagePrimary.accessibilityLabel() == String(localized: "Stop Playback")
         _ = imageView.perform(NSSelectorFromString("setAsDesktopWallpaper"))
         _ = imageView.perform(NSSelectorFromString("presentTagPicker"))
         checks["direct-selector-cannot-bypass-readonly-state-or-revive-legacy-owner"] = primary == 1 && member == 1
@@ -407,7 +408,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         let updatedTitle = views(imageView).first { ($0 as? NSTextField)?.stringValue == "Image" }
         checks["image-same-reference-late-dimensions-and-last-used-refresh-in-place"] =
             views(imageView).contains { ($0 as? NSTextField)?.stringValue == "1024 × 768" }
-            && views(imageView).contains { ($0 as? NSTextField)?.stringValue == "最近使用" }
+            && views(imageView).contains { ($0 as? NSTextField)?.stringValue == String(localized: "Recently Used") }
             && imagePreview === views(imageView).first { $0 is SILInspectorPreviewSurfaceView }
             && cache.requests.count == requestsBeforeMetadata
         imageView.updateLibraryActions(actions(canOrganize: false))
@@ -663,7 +664,8 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
             && demands.completionCounts(activeCardLease).total == 1 && demands.completionCounts(activeCardLease).images == 0
             && demands.completionCounts(activeInspectorLease).images == 0 && activeNearImage == nil
             && activeCard.thumbnailView.image == nil && !activeCard.placeholderLabel.isHidden
-            && activeCard.placeholderLabel.stringValue == "无法生成预览" && activeCard.thumbnailLoadingWork == nil
+            && activeCard.placeholderLabel.stringValue == String(localized: "Couldn’t generate a preview")
+            && activeCard.thumbnailLoadingWork == nil
             && views(activePreview).compactMap { $0 as? NSImageView }.contains { !$0.isHidden }
             && !downloadedCache.hasCachedResult(forKey: activeOldKey, request: sharedTarget) && frames.count(activeSource.path) == 1
         activeCard.beginDisplayingThumbnail()
@@ -817,11 +819,11 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["remote-detail-relationship-echo-keeps-preview-and-does-not-reload"] = remoteCache.requests.count == beforeRemoteEcho
             && remotePreview === views(remoteView).first { $0 is SILInspectorPreviewSurfaceView } && drawnColor(remotePreview, channel: 1)
         precondition(remoteFooter.accessibilityPerformPress())
-        precondition(waitUntil { footerTitle(remoteFooter) == "正在下载" })
+        precondition(waitUntil { footerTitle(remoteFooter) == String(localized: "Cancel Download") })
         checks["remote-details-download-admits-one-real-action-and-shows-busy-immediately"] = pixabay.downloadRequests == [66]
-            && !remoteFooter.isEnabled && remoteCache.requests.count == beforeRemoteEcho
-        pixabay.downloadingIDs.remove(66)
-        precondition(waitUntil { footerTitle(remoteFooter) == "下载视频" && remoteFooter.isEnabled })
+            && remoteFooter.isEnabled && remoteCache.requests.count == beforeRemoteEcho
+        precondition(remoteFooter.accessibilityPerformPress())
+        precondition(waitUntil { footerTitle(remoteFooter) == String(localized: "Download Video") && remoteFooter.isEnabled })
         let updatedRemote = remoteModel("B", duration: 21)
         remoteView.updateLibraryActions(actions(), remoteItem: updatedRemote)
         precondition(waitUntil { remoteCache.requests.count == beforeRemoteEcho + 1 })
@@ -844,11 +846,14 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["remote-detail-remount-restores-one-demand-and-keeps-its-original-preview-surface"] =
             remotePreview === views(remoteView).first { $0 is SILInspectorPreviewSurfaceView } && remotePreview.bounds.height == 156
             && views(remoteView).contains { ($0 as? NSTextField)?.stringValue == updatedRemote.displayTitle }
-        pixabay.downloadingIDs.insert(66); precondition(waitUntil { footerTitle(remoteFooter) == "正在下载" })
+        pixabay.download(item: updatedRemote)
+        precondition(waitUntil { footerTitle(remoteFooter) == String(localized: "Cancel Download") })
         pixabay.downloadedContent.entries.append(.init(id: 66, localURL: file))
+        pixabay.activeAttempts.removeValue(forKey: 66)
         pixabay.downloadingIDs.remove(66)
-        precondition(waitUntil { footerTitle(button(remoteView, "revealInFinder")) == "查看文件" })
-        checks["remote-download-completion-switches-the-existing-detail-to-local-metadata-and-actions"] = footerTitle(remoteFooter) == "设为壁纸"
+        precondition(waitUntil { footerTitle(button(remoteView, "revealInFinder")) == String(localized: "Reveal in Finder") })
+        checks["remote-download-completion-switches-the-existing-detail-to-local-metadata-and-actions"] =
+            footerTitle(remoteFooter) == String(localized: "Set as Wallpaper")
             && views(remoteView).contains { ($0 as? NSTextField)?.stringValue == file.lastPathComponent }
             && remotePreview === views(remoteView).first { $0 is SILInspectorPreviewSurfaceView }
 
@@ -858,11 +863,13 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         noticeService.wallpapers = [noticeImage]
         let noticeView = SILInspectorView(wallpaper: noticeImage, service: noticeService, libraryActions: actions())
         mount(noticeView)
+        let missingNotice = String(localized: "The original image file isn’t available right now")
+        let activeNotice = String(localized: "This image is used by the current desktop")
         let phases: [(String, Bool, Bool, Bool, [String])] = [
             ("none", true, false, false, []),
-            ("missing", false, false, false, ["原始图片文件当前不可用"]),
-            ("active", true, true, true, ["当前桌面正在使用这张图片"]),
-            ("both", false, true, true, ["原始图片文件当前不可用", "当前桌面正在使用这张图片"])
+            ("missing", false, false, false, [missingNotice]),
+            ("active", true, true, true, [activeNotice]),
+            ("both", false, true, true, [missingNotice, activeNotice])
         ]
         var preparation: [String: [String: Int]] = [:]
         for (index, phase) in phases.enumerated() {
@@ -877,12 +884,13 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
             noticeView.updateLibraryActions(actions())
             preparation[name] = SILInspectorPreparationProbe.counts
             let texts = views(noticeView).compactMap { ($0 as? NSTextField)?.stringValue }
-            let notices = texts.filter { $0 == "原始图片文件当前不可用" || $0 == "当前桌面正在使用这张图片" }
+            let notices = texts.filter { $0 == missingNotice || $0 == activeNotice }
             let document = views(noticeView).compactMap { $0 as? InspectorFadingScrollView }.first?.documentView
             let sections = document?.subviews.compactMap { $0 as? NSStackView }.first?.arrangedSubviews.count
             checks["sil-facts-notices-\(name)"] = notices == expectedNotices && sections == (expectedNotices.isEmpty ? 3 : 4)
-                && texts.contains("添加时间") && texts.contains(DateFormatter.localizedString(from: noticeImage.addedAt, dateStyle: .medium, timeStyle: .short))
-                && texts.contains("最近使用") == used
+                && texts.contains(String(localized: "Date Added"))
+                && texts.contains(DateFormatter.localizedString(from: noticeImage.addedAt, dateStyle: .medium, timeStyle: .short))
+                && texts.contains(String(localized: "Recently Used")) == used
                 && (!used || texts.contains(DateFormatter.localizedString(from: noticeImage.lastUsed, dateStyle: .medium, timeStyle: .short)))
         }
         let preparationJSON = String(decoding: try JSONSerialization.data(withJSONObject: preparation, options: [.sortedKeys]), as: UTF8.self)

@@ -74,6 +74,8 @@ final class SteamWorkshopService {
     var queuedIDs: Set<String> = []
     var accessorReads: [String: Int] = [:]
     var downloading = false
+    var downloadJobID = "fixture-download-job"
+    var cancelledDownloads: [String] = []
     var pendingLaunch = false
     var playing = false
     func playableDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { accessorReads["playable", default: 0] += 1; return record?.id == id ? record : nil }
@@ -82,6 +84,12 @@ final class SteamWorkshopService {
     func resolvedWebProjectDescriptor(for record: SteamWorkshopDownloadRecord) -> ResolvedWebProjectDescriptor? { accessorReads["descriptor", default: 0] += 1; return nil }
     func isDownloading(itemID: String) -> Bool { downloading || downloadingIDs.contains(itemID) }
     func isQueuedForDownload(itemID: String) -> Bool { queuedIDs.contains(itemID) }
+    enum DownloadState { case running, queued }
+    func currentAccountDownloadJob(for itemID: String) -> (id: String, state: DownloadState)? {
+        if isDownloading(itemID: itemID) { return (downloadJobID, .running) }
+        if isQueuedForDownload(itemID: itemID) { return (downloadJobID, .queued) }
+        return nil
+    }
     func isRecordCurrentlyPlaying(_ record: SteamWorkshopDownloadRecord) -> Bool { accessorReads["playing", default: 0] += 1; return record.contentType == .scene ? SceneDaemonClient.shared.activeRecordID == record.id : playing }
     func isLaunchPending(_ id: String) -> Bool { pendingLaunch }
     func cachedCanLaunchDownloadRecord(_ record: SteamWorkshopDownloadRecord) -> Bool {
@@ -94,7 +102,7 @@ final class SteamWorkshopService {
     static func resolvedAuthorWorkshopURL(for item: SteamWorkshopBrowserItem) -> URL? { item.authorWorkshopURL }
     func retryInspectorDetailRefresh(for id: String) {}
     func requestDownloadForBrowserItem(_ item: SteamWorkshopBrowserItem) {}
-    func cancelDownload(itemID: String) {}
+    func cancelDownload(itemID: String) { cancelledDownloads.append(itemID) }
     func requestMissingDependencyDownload(for record: SteamWorkshopDownloadRecord) {}
     var wallpaperRequests = 0
     func setAsWallpaper(_ record: SteamWorkshopDownloadRecord) { wallpaperRequests += 1 }

@@ -30,7 +30,7 @@ class PixabayPaginationTests(unittest.TestCase):
         source = selected.read_text()
         decoder = source[source.index("private struct PixabayResponse:"):source.index("// MARK: - 服务")]
         field_prefixes = ("    @Published var items:", "    @Published var isLoading:",
-                          "    @Published var errorMessage:", "    @Published var hasMore:",
+                          "    @Published private(set) var searchFailure:", "    var errorMessage:", "    @Published var hasMore:",
                           "    @Published var totalHits:", "    @Published private(set) var currentParams",
                           "    private var currentPage:", "    private(set) var hasLoadedOnce:",
                           "    @Published var toolbarQuery:", "    @Published var toolbarCategory:", "    private var searchTask:",
@@ -38,7 +38,7 @@ class PixabayPaginationTests(unittest.TestCase):
         fields = "\n".join(next(line for line in source.splitlines() if line.startswith(prefix))
                            for prefix in field_prefixes)
         owner = "\n".join(declaration(source, signature) for signature in (
-            "    func clearAPIKeyAndReset(", "    func setAPIKeyAndSearch(", "    func search(params:", "    func loadNextPage(",
+            "    enum SearchFailure:", "    func clearAPIKeyAndReset(", "    func setAPIKeyAndSearch(", "    func search(params:", "    func loadNextPage(",
             "    private func fetchPage(", "    private func buildURL(", "    func searchWithCurrentContext("))
         loop_body = "                        if let index = nextIndex[value.id]"
         self.assertEqual(owner.count(loop_body), 1)

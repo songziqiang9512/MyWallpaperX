@@ -48,9 +48,10 @@ final class WallpaperLibraryPageChrome: NSViewController {
     }
 
     func update(notices messages: [String], empty message: String?, symbol: String = "photo.on.rectangle",
-                noticeActions noticeCommands: [(String, () -> Void)] = [], actions commands: [(String, () -> Void)] = [], errorEvent: UInt64 = 0) {
+                noticeActions noticeCommands: [(String, () -> Void)] = [], actions commands: [(String, () -> Void)] = [],
+                errorEvent: UInt64 = 0, hasError: Bool = false) {
         loadViewIfNeeded()
-        notice.update(messages: messages, actions: noticeCommands, event: errorEvent)
+        notice.update(messages: messages, actions: noticeCommands, showsClose: hasError || !noticeCommands.isEmpty, event: errorEvent)
         empty.isHidden = message == nil
         emptyLabel.stringValue = message ?? ""
         emptyIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)

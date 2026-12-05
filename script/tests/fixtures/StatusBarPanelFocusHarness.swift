@@ -39,7 +39,7 @@ final class FocusStatusBarController: NSObject {
 struct StatusBarPanelFocusChecks {
     @MainActor
     static func main() {
-        _ = NSApplication.shared
+        initializeNativeAppHarness()
         var checks: [String: Bool] = [:]
 
         let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 100),

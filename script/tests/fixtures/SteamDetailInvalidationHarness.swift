@@ -196,7 +196,7 @@ import Foundation
         checks["explicitItemSwitchForcesActualNewMetadata"] = !same(beforeSwitch, roots(detail)) && labels(detail).contains(switched.title)
         checks["newInactiveItemDoesNotReusePriorSnapshot"] = changes {}
 
-        // The original progress owner updates title/fill in place even outside
+        // The original progress owner updates the accessibility value and fill in place even outside
         // the eligible branch; a service notification there still rebuilds.
         qualify(); SceneDaemonClient.shared.activeRecordID = nil; service.downloading = true
         service.downloadProgressStore.begin(itemID: item.id, jobKey: "job", attempt: 1); pulse()
@@ -204,13 +204,25 @@ import Foundation
         _ = service.downloadProgressStore.receiveHelperEvent(itemID: item.id, jobKey: "job", attempt: 1,
             sequence: 1, stage: "chunks", totalBytes: 100, verifiedBytes: 10)
         settle(detail)
-        checks["progressPhaseChangesStillRebuild"] = !same(beforePhase, roots(detail)) && labels(footer(detail)).contains("10%")
+        let cancelButton = views(footer(detail)).compactMap { $0 as? InspectorFooterButton }.first
+        checks["progressPhaseChangesStillRebuild"] = !same(beforePhase, roots(detail))
+            && cancelButton?.accessibilityValue() as? String == "10%"
         let beforePercent = roots(detail), percentFooter = footer(detail).subviews
         _ = service.downloadProgressStore.receiveHelperEvent(itemID: item.id, jobKey: "job", attempt: 1,
             sequence: 2, stage: "chunks", totalBytes: 100, verifiedBytes: 40)
         settle(detail)
         checks["samePhasePercentUsesOriginalInPlaceOwner"] = same(beforePercent, roots(detail)) && same(percentFooter, footer(detail).subviews)
-            && labels(footer(detail)).contains("40%")
+            && cancelButton?.accessibilityValue() as? String == "40%"
+        _ = cancelButton?.accessibilityPerformPress()
+        service.downloadJobID = "replacement-job"
+        _ = cancelButton?.accessibilityPerformPress()
+        checks["cancelOnlyActsOnTheJobDisplayedByTheButton"] = service.cancelledDownloads == [item.id]
+        service.downloading = false
+        service.downloadProgressStore.markSaving(itemID: item.id, jobKey: "job")
+        settle(detail)
+        let saving = views(footer(detail)).compactMap { $0 as? InspectorFooterButton }.first
+        checks["stagedJobDisplaysNonCancellableSavingProgress"] = saving?.isEnabled == false
+            && labels(footer(detail)).contains(String(localized: "Saving…"))
         let beforeClear = roots(detail)
         service.downloadProgressStore.clear(itemID: item.id, jobKey: "job"); settle(detail)
         checks["progressPresenceChangesStillRebuild"] = !same(beforeClear, roots(detail))

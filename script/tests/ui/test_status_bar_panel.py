@@ -8,6 +8,7 @@ import unittest
 
 from script.tests.support.native_app_harness import prepare_native_app, run_native_app
 from script.tests.steam.test_steam_library_interactions import method
+from script.tests.ui.test_ui_library_algorithms import declaration
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -65,6 +66,8 @@ class StatusBarPanelTests(unittest.TestCase):
             harness = work / "Checks.swift"
             controller = (ROOT / "MyWallpaperX/App/StatusBarController.swift").read_text()
             template = (ROOT / "script/tests/fixtures/StatusBarPanelHarness.swift").read_text()
+            reference = (ROOT / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
+            template = template.replace("// PRODUCTION_MEDIA_KIND", declaration(reference, "nonisolated enum WallpaperMediaKind:"))
             settings = (ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift").read_text()
             template = template.replace("    // PRODUCTION_MANAGER_CYCLE", method(settings, "    func cyclePlaybackMode("))
             for marker, signature in [
@@ -113,8 +116,9 @@ class StatusBarPanelTests(unittest.TestCase):
             source = work / "Checks.swift"
             source.write_text(harness)
             binary = prepare_native_app(work, "StatusBarPanelFocus")
+            initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
             built = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors",
-                                    "-parse-as-library", str(source),
+                                    "-parse-as-library", str(source), str(initialization),
                                     "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                                    capture_output=True, text=True, timeout=120)
             self.assertEqual(built.returncode, 0, built.stdout + built.stderr)

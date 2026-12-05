@@ -283,6 +283,21 @@ nonisolated private final class ControlledPageProtocol: URLProtocol, @unchecked 
         }
         let errorsJSON = String(decoding: try! JSONSerialization.data(withJSONObject: schemaErrors, options: [.sortedKeys]), as: UTF8.self)
         FileHandle.standardError.write(Data("Pixabay schema errors: \(errorsJSON)\n".utf8))
+        for (query, status, body, keyFailure) in [
+            ("status-400-key", 400, "[ERROR 400] Invalid or missing API key", true),
+            ("status-400-query", 400, "[ERROR 400] The search term is too long", false),
+            ("status-401", 401, "", true), ("status-403", 403, "", true), ("status-429", 429, "", false)
+        ] {
+            owner.search(params: .init(query: query, perPage: 3))
+            await wait(query + " HTTP") { transport.count(query + ":1") == 1 }
+            transport.reply(query + ":1", data: Data(body.utf8), status: status)
+            await owner.task()?.value
+            switch owner.searchFailure {
+            case .apiKey: checks[query + "-has-the-appropriate-recovery"] = keyFailure
+            case .request: checks[query + "-has-the-appropriate-recovery"] = !keyFailure
+            case nil: checks[query + "-has-the-appropriate-recovery"] = false
+            }
+        }
         return checks
     }
     @MainActor static func cancellation() async -> [String: Bool] {

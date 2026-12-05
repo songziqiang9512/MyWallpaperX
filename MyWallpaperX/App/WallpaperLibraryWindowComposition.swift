@@ -77,7 +77,9 @@ import Combine
     lazy var split: AppKitMainSplitViewController = {
         let chrome = self.chrome
         let controller = AppKitMainSplitViewController(sidebar: sidebar, content: chrome, sidebarTintHost: sidebar.backgroundTintHost,
-            permitsNoticeInteraction: { [weak chrome] in chrome?.permitsNoticeInteraction(at: $0) ?? false },
+            permitsNoticeInteraction: { [weak self, weak chrome] point in
+                chrome?.permitsNoticeInteraction(at: point) == true || self?.playbackBar.containsPlaybackControl(at: point) == true
+            },
             onNoticeOcclusionChange: { [weak self, weak chrome] width in
                 chrome?.setNoticeTrailingOcclusion(width)
                 if width > 0 { self?.playbackBar.closeQueue(animated: false) }
@@ -155,6 +157,7 @@ import Combine
     func start(onQueueOcclusionChange: @escaping (CGFloat, NSView) -> Void = { _, _ in }) {
         split.loadViewIfNeeded()
         playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
+        playbackBar.onBottomClearanceChange = { [weak self] in self?.split.setPlaybackBottomClearance($0) }
         playbackBar.install(in: chrome, onQueueOcclusionChange: onQueueOcclusionChange) { [weak self] in self?.inspector.closeInspector() }
         configureActions()
         let tint = AppKitListBackgroundTint.shared
@@ -871,35 +874,30 @@ import Combine
                 grid.scrollView.pullCountText = total > 0 ? (filtered ? String(localized: "Showing \(visible) of \(total) loaded wallpapers") : String(localized: "Loaded \(total) wallpapers")) : nil
             }
         }
-        var scanFailed = false
-        // Remote browsing keeps its existing search/loading/error owner. These
-        // statuses describe only the local downloaded content used by a page.
-        if dependencies.contains(.pixabay), let scan = workspace.catalog.catalog.sourceScanStatuses[.pixabay] {
+        var failedProviders: Set<WallpaperProvider> = []
+        for provider in [.pixabay] + OnlineImageSource.allCases.map(\.provider) where dependencies.contains(provider) {
+            guard let scan = workspace.catalog.catalog.sourceScanStatuses[provider] else { continue }
+            let notice: String
             switch scan.phase {
-            case .loading:
-                if scan.hasSuccessfulScan { notices.append(String(localized: "Refreshing downloaded Pixabay wallpapers…")) }
-            case .ready(let warnings):
-                if !warnings.isEmpty { notices.append(String(localized: "Downloaded from Pixabay:") + warnings.joined(separator: "；")) }
+            case .loading where scan.hasSuccessfulScan:
+                notice = provider == .pixabay ? String(localized: "Refreshing downloaded Pixabay wallpapers…") : String(localized: "Refreshing downloaded online images…")
+            case .ready(let warnings) where !warnings.isEmpty:
+                let title = provider == .pixabay ? String(localized: "Downloaded from Pixabay:") : String(localized: "Online images:")
+                notice = ([title] + warnings).joined(separator: "\n")
             case .failed(let reason):
-                scanFailed = true
-                notices.append((scan.hasSuccessfulScan ? String(localized: "Refresh failed. The current content was kept.") : "") + reason)
-                noticeActions.append(action(String(localized: "Retry Loading")) { $0.pixabay.refreshDownloadedContent() })
+                failedProviders.insert(provider)
+                notice = scan.hasSuccessfulScan ? String(localized: "Refresh failed. The current content was kept.") + "\n" + reason : reason
+            case .loading, .ready: continue
             }
+            if !notices.contains(notice) { notices.append(notice) }
         }
-        if let provider = dependencies.first(where: { $0 == .wallhaven || $0 == .pixiv }),
-           let scan = workspace.catalog.catalog.sourceScanStatuses[provider] {
-            switch scan.phase {
-            case .loading:
-                if scan.hasSuccessfulScan { notices.append(String(localized: "Refreshing downloaded online images…")) }
-            case .ready(let warnings):
-                if !warnings.isEmpty { notices.append(String(localized: "Online images:") + warnings.joined(separator: "；")) }
-            case .failed(let reason):
-                scanFailed = true
-                notices.append((scan.hasSuccessfulScan ? String(localized: "Refresh failed. The current content was kept.") : "") + reason)
-                noticeActions.append(action(String(localized: "Retry Loading Online Image")) { _ in
-                    OnlineImageLibrary.shared.refreshLocal(Set(OnlineImageSource.allCases.filter { dependencies.contains($0.provider) }))
-                })
-            }
+        let scanFailed = !failedProviders.isEmpty
+        if failedProviders.contains(.pixabay) {
+            noticeActions.append(action(String(localized: "Retry Loading")) { $0.pixabay.refreshDownloadedContent() })
+        }
+        let failedSources = Set(OnlineImageSource.allCases.filter { failedProviders.contains($0.provider) })
+        if !failedSources.isEmpty {
+            noticeActions.append(action(String(localized: "Retry Loading Online Image")) { _ in OnlineImageLibrary.shared.refreshLocal(failedSources) })
         }
         if state.page == .playlists {
             if state.directoryEntries.isEmpty, !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -924,6 +922,7 @@ import Combine
                 switch state.page {
                 case .videos, .images:
                     message = state.page == .images ? String(localized: "Import images to build your wallpaper library") : String(localized: "Import videos to build your wallpaper library")
+                    if commands.canImport { actions = [action(String(localized: "Import")) { $0.commands.importFiles() }] }
                 case .downloads:
                     message = String(localized: "Downloaded wallpapers will appear here")
                 case .recent: message = String(localized: "Wallpapers you’ve played will appear here")
@@ -934,7 +933,8 @@ import Combine
                 }
             }
         }
-        chrome.update(notices: notices, empty: message, noticeActions: noticeActions, actions: actions, errorEvent: state.lastErrorEvent)
+        chrome.update(notices: notices, empty: message, noticeActions: noticeActions, actions: actions,
+                      errorEvent: state.lastErrorEvent, hasError: state.lastError != nil || scanFailed)
     }
 
     private func publishRemoteMode(_ page: WallpaperLibraryPage) {

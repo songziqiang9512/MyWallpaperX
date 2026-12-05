@@ -1,6 +1,6 @@
 import AppKit
 
-/// One transient grid notice. Re-rendering the same source message does not
+/// One grid notice. Re-rendering the same source message does not
 /// restart its lifetime; source commands remain with the caller.
 @MainActor final class WallpaperGridNoticeView: NSGlassEffectView {
     private let row = NSStackView()
@@ -30,7 +30,7 @@ import AppKit
         row.spacing = 12
         row.translatesAutoresizingMaskIntoConstraints = false
         buttons.spacing = 8
-        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "Dismiss Tip"))
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "Close"))
         closeButton.bezelStyle = .inline
         closeButton.target = self
         closeButton.action = #selector(closeNotice)
@@ -79,22 +79,28 @@ import AppKit
         let messages = messages.filter { !$0.isEmpty }
         commands = actions.map(\.1)
         self.onDismiss = onDismiss
-        closeButton.isHidden = !showsClose
         let titles = actions.map(\.0)
-        guard messages != shownMessages || titles != actionTitles || event != self.event else { return }
+        guard messages != shownMessages || titles != actionTitles || event != self.event
+                || showsClose == closeButton.isHidden else { return }
+        closeButton.isHidden = !showsClose
         self.event = event
         shownMessages = messages
         actionTitles = titles
         labels.arrangedSubviews.forEach { labels.removeArrangedSubview($0); $0.removeFromSuperview() }
+        let font = NSFont.systemFont(ofSize: 12)
         for message in messages {
             let label = NSTextField(wrappingLabelWithString: message)
-            label.font = .systemFont(ofSize: 12)
+            label.font = font
             label.textColor = .labelColor
-            label.maximumNumberOfLines = 2
-            label.lineBreakMode = .byTruncatingTail
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             label.toolTip = message
             label.setAccessibilityLabel(message)
             labels.addArrangedSubview(label)
+            let idealWidth = ceil((message as NSString).size(withAttributes: [.font: font]).width) + 4
+            let preferredWidth = label.widthAnchor.constraint(greaterThanOrEqualToConstant: idealWidth)
+            // Let the text wrap before Auto Layout tries to widen the window.
+            preferredWidth.priority = .dragThatCannotResizeWindow
+            NSLayoutConstraint.activate([label.widthAnchor.constraint(equalTo: labels.widthAnchor), preferredWidth])
         }
         buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
         for (index, action) in actions.enumerated() {
@@ -105,7 +111,11 @@ import AppKit
         }
         isHidden = messages.isEmpty && actions.isEmpty
         dismissal?.cancel()
-        if !isHidden { scheduleDismissal(after: 5) }
+        if !isHidden, showsClose, let window, window.isVisible {
+            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+                .announcement: messages.joined(separator: "\n"), .priority: NSAccessibilityPriorityLevel.high.rawValue
+            ])
+        } else if !isHidden, !showsClose { scheduleDismissal(after: 5) }
     }
 
     func clear(message: String) {
@@ -122,7 +132,9 @@ import AppKit
     }
 
     override func mouseEntered(with event: NSEvent) { dismissal?.cancel() }
-    override func mouseExited(with event: NSEvent) { if !isHidden { scheduleDismissal(after: 1.5) } }
+    override func mouseExited(with event: NSEvent) {
+        if !isHidden, closeButton.isHidden { scheduleDismissal(after: 1.5) }
+    }
 
     private func scheduleDismissal(after seconds: Double) {
         dismissal?.cancel()

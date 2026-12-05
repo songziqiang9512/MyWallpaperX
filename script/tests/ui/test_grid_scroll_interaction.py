@@ -296,7 +296,7 @@ class GridScrollInteractionTests(unittest.TestCase):
             binary = prepare_native_app(work, "PlaybackCapsuleChecks")
             combined = work / "Checks.swift"
             view_source = "\n".join(declaration(source, "private final class " + name)
-                                    for name in ("PlaybackBarDockView", "PlaybackBarGlassView"))
+                                    for name in ("PlaybackBarCoverButton", "PlaybackBarDockView", "PlaybackBarGlassView"))
             controls_source = (ROOT / "MyWallpaperX/App/StatusBarPanelControls.swift").read_text()
             view_source += "\n" + declaration(controls_source, "class StatusBarPanelSymbolButton")
             view_source += "\n" + (ROOT / "MyWallpaperX/App/PlaybackBarTransportButton.swift").read_text()

@@ -233,10 +233,10 @@ private final class ProgressProbeWindow: NSWindow {
         store.begin(itemID: "probe-item", jobKey: "job-1", attempt: 1)
 
         func accessibilityValue() -> String {
-            (card.controlBar.glass.accessibilityValue() as? String) ?? ""
+            (card.controlBar.playButton.accessibilityValue() as? String) ?? ""
         }
-        precondition(card.controlBar.primaryState == .switching && card.controlBar.playButton.isEnabled,
-            "an active transfer must retain the pending icon and original cancel command")
+        precondition(card.controlBar.primaryState == .cancelDownload && card.controlBar.playButton.isEnabled,
+            "an active transfer must show its cancel command")
         card.controlBar.playButton.performClick(nil)
         precondition(cancelledTransfers == 1 && card.controlBar.playButton.accessibilityLabel()?.contains("Cancel Download") == true,
             "the pending shared button must dispatch the original transfer cancellation once")
@@ -384,7 +384,7 @@ private final class ProgressProbeWindow: NSWindow {
             "queue membership alone pins the bar and shows the hourglass")
         assertSymbolSize(card.controlBar.playButton.image, named: "hourglass")
         card.controlBar.playButton.performClick(nil)
-        precondition(queuedCancels == 1, "the hourglass dispatches queue cancellation")
+        precondition(queuedCancels == 1, "the button dispatches queue cancellation")
         card.setQueuedForDownload(false)
         precondition(!card.currentBarVisibility && card.controlBar.primaryState == .download,
             "removal from the queue restores the ordinary download button")

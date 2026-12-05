@@ -63,8 +63,9 @@ import QuartzCore
             && bar.playButton.image !== initialPlay
         bar.primaryState = .playing
         let detail = bar.detailButton.image, stop = bar.playButton.image
-        checks["state-changes-still-update-symbols-and-accessible-actions"] = bar.detailButton.accessibilityLabel() == "详细信息"
-            && bar.playButton.accessibilityLabel() == "停止播放" && bar.playButton.contentTintColor == .controlAccentColor
+        checks["state-changes-still-update-symbols-and-accessible-actions"] =
+            bar.detailButton.accessibilityLabel() == String(localized: "Detailed Information")
+            && bar.playButton.accessibilityLabel() == String(localized: "Stop Playback") && bar.playButton.contentTintColor == .controlAccentColor
             && WallpaperCardControlsProbe.symbolConfigurations == initialSymbols + 2
         _ = apply(150)
         checks["same-metrics-retain-the-current-detail-and-stop-symbols"] = bar.detailButton.image === detail && bar.playButton.image === stop
@@ -128,19 +129,20 @@ import QuartzCore
             return actual == expected
         }
         let states: [(String, WallpaperCardControlsView.PrimaryState, String, String)] = [
-            ("apply", .apply, "play.fill", "设为壁纸"),
-            ("switching", .switching, "hourglass", "正在切换壁纸"),
-            ("playing", .playing, "stop.fill", "停止播放"),
-            ("download", .download, "square.and.arrow.down", "下载壁纸")
+            ("apply", .apply, "play.fill", String(localized: "Set as Wallpaper")),
+            ("switching", .switching, "hourglass", String(localized: "Switching Wallpaper")),
+            ("playing", .playing, "stop.fill", String(localized: "Stop Playback")),
+            ("download", .download, "square.and.arrow.down", String(localized: "Download Wallpaper")),
+            ("cancel", .cancelDownload, "xmark.circle", String(localized: "Cancel Download"))
         ]
         for (name, state, symbol, title) in states {
             bar.primaryState = state
             let metrics = apply(250)
             checks["\(name)-state-presents-only-its-native-symbol-and-matching-accessible-command"] =
                 matchesSymbol(bar.playButton, name: symbol, metrics: metrics)
-                && matchesSymbol(bar.detailButton, name: "exclamationmark.circle", metrics: metrics)
+                && matchesSymbol(bar.detailButton, name: "info.circle", metrics: metrics)
                 && bar.playButton.accessibilityLabel() == title && bar.playButton.toolTip == title
-                && bar.detailButton.accessibilityLabel() == "详细信息"
+                && bar.detailButton.accessibilityLabel() == String(localized: "Detailed Information")
                 && bar.playButton.contentTintColor == (name == "playing" ? .controlAccentColor : .labelColor)
                 && bar.detailButton.contentTintColor == .labelColor
                 && bar.glass.subviews.compactMap { $0 as? NSButton }.count == 2

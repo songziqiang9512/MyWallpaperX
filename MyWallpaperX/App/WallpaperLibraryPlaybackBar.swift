@@ -10,6 +10,7 @@ import Combine
     private let workspace: WallpaperLibraryWorkspace
     private let commands: WallpaperLibraryCommands
     private var onQueueWillOpen: (() -> Void)?
+    var onBottomClearanceChange: ((CGFloat) -> Void)?
     private var onQueueOcclusionChange: ((CGFloat, NSView) -> Void)?
     private weak var chrome: WallpaperLibraryPageChrome?
     private let glass = PlaybackBarGlassView()
@@ -33,7 +34,7 @@ import Combine
     private var volumeSlider: PlaybackBarVolumeTrack { volumeDisclosure.track }
     private lazy var cover = CurrentWallpaperCoverRequest(manager: manager, maxPixelSize: 112,
         videoRequest: ThumbnailRequest(width: 92, height: 92, mode: .fill)) { [weak self] in
-        if self?.expanded == true { self?.setCover($0) }
+        if self?.expanded == true { self?.coverImage.setArtwork($0) }
     }
     private var subscriptions = Set<AnyCancellable>()
     private var options = WallpaperInterfacePreferences.PlaybackBar()
@@ -83,26 +84,19 @@ import Combine
         labels.setHuggingPriority(.defaultLow, for: .horizontal)
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         title.usesPlaybackLayout = true
-        title.font = .systemFont(ofSize: 14, weight: .medium)
+        title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.textColor = .playbackBarForeground
         title.setAccessibilityElement(true)
         title.setAccessibilityRole(.staticText)
         subtitle.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         subtitle.lineBreakMode = .byTruncatingTail
         subtitle.maximumNumberOfLines = 1
         subtitle.font = .systemFont(ofSize: 11)
-        subtitle.textColor = .secondaryLabelColor
-        coverImage.isBordered = false
-        coverImage.focusRingType = .none
-        coverImage.imagePosition = .imageOnly
+        subtitle.textColor = .playbackBarForeground
         coverImage.target = self
         coverImage.action = #selector(locateWallpaper)
         coverImage.toolTip = String(localized: "Show Wallpaper in Library")
         coverImage.setAccessibilityLabel(coverImage.toolTip)
-        coverImage.wantsLayer = true
-        coverImage.layer?.cornerRadius = 6
-        coverImage.layer?.masksToBounds = true
-        coverImage.imageScaling = .scaleProportionallyUpOrDown
-        setCover(nil)
 
         let transport = NSStackView(views: [previous, playback, next, mode])
         volumeSlider.target = self
@@ -118,7 +112,12 @@ import Combine
         }
         let actions = NSStackView(views: [more, volumeDisclosure])
         transport.spacing = 4
-        actions.spacing = 8
+        actions.spacing = PlaybackBarVolumeDisclosure.controlSpacing
+        mode.idleTint = .playbackBarForeground
+        for (button, pointSize) in [(more, 15.0), (favorite, 16.0), (queue, 16.0), (volume, 16.0)] {
+            button.idleTint = .playbackBarForeground
+            button.symbolConfiguration = .init(pointSize: pointSize, weight: .bold)
+        }
         transport.setHuggingPriority(.required, for: .horizontal)
         actions.setHuggingPriority(.required, for: .horizontal)
         for (button, action) in [(previous, #selector(goPrevious)), (playback, #selector(togglePlayback)),
@@ -130,7 +129,7 @@ import Combine
             button.cell?.focusRingType = .none
         }
         for button in [previous, playback, next, mode, more] {
-            let size: CGFloat = button === playback ? 34 : button === more ? 26 : 32
+            let size: CGFloat = button === playback ? 34 : button === more ? PlaybackBarVolumeDisclosure.buttonWidth : 32
             button.widthAnchor.constraint(equalToConstant: size).isActive = true
             button.heightAnchor.constraint(equalToConstant: size).isActive = true
         }
@@ -140,8 +139,8 @@ import Combine
         glass.onExpandedContentWidthChange = { [weak self] width in
             guard let self else { return }
             let constrained = width < 430
+            self.mode.isHidden = width < 405
             transport.spacing = constrained ? 2 : 4
-            actions.spacing = constrained ? 4 : 8
             row.spacing = constrained ? 6 : 8
             row.setCustomSpacing(constrained ? 8 : 18, after: transport)
             row.setCustomSpacing(constrained ? 8 : 16, after: coverImage)
@@ -178,13 +177,14 @@ import Combine
         glass.onEscape = { [weak self] in self?.collapseFromKeyboard() }
         glass.onCollapse = { [weak self] in
             self?.coverTicket = nil
-            self?.setCover(nil)
+            self?.coverImage.setArtwork(nil)
             self?.volumeDisclosure.setOpen(false, animated: false)
         }
         glass.onHidden = { [weak self] in
             guard let self else { return }
             self.setExpanded(false, animated: false)
             self.chrome?.setNoticeBottomClearance(0)
+            self.onBottomClearanceChange?(0)
         }
         dock.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(dock)
@@ -195,9 +195,10 @@ import Combine
             dock.heightAnchor.constraint(equalToConstant: PlaybackBarGlassView.expandedHeight),
             compact.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             compact.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-            row.centerXAnchor.constraint(equalTo: content.centerXAnchor, constant: 4),
+            row.centerXAnchor.constraint(equalTo: content.centerXAnchor),
             row.centerYAnchor.constraint(equalTo: content.centerYAnchor),
-            coverImage.widthAnchor.constraint(equalToConstant: 42), coverImage.heightAnchor.constraint(equalTo: coverImage.widthAnchor),
+            coverImage.widthAnchor.constraint(equalToConstant: PlaybackBarCoverButton.sideLength),
+            coverImage.heightAnchor.constraint(equalTo: coverImage.widthAnchor),
             title.widthAnchor.constraint(equalTo: labels.widthAnchor), subtitle.widthAnchor.constraint(lessThanOrEqualTo: labels.widthAnchor)
         ])
 
@@ -319,7 +320,7 @@ import Combine
         setShowing(true, animated: animated)
         if queuePanel?.isOpen == true { queuePanel?.synchronize() }
         guard expanded else {
-            if let coverTicket, coverTicket != ticket?.id { setCover(nil) }
+            if let coverTicket, coverTicket != ticket?.id { coverImage.setArtwork(nil) }
             return
         }
 
@@ -369,7 +370,7 @@ import Combine
             text.append(NSAttributedString(string: "  "))
         }
         text.append(NSAttributedString(string: name, attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.labelColor
+            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.playbackBarForeground
         ]))
         compact.attributedTitle = text
         compact.toolTip = name
@@ -395,8 +396,11 @@ import Combine
     private func setShowing(_ visible: Bool, animated: Bool) {
         guard showing != visible || (!animated && glass.isHidden == visible) else { return }
         showing = visible
-        if visible { chrome?.setNoticeBottomClearance(PlaybackBarGlassView.expandedHeight + 10) }
-        else {
+        if visible {
+            let clearance = PlaybackBarGlassView.expandedHeight + 10
+            chrome?.setNoticeBottomClearance(clearance)
+            onBottomClearanceChange?(clearance)
+        } else {
             keyboardFocusDeparture = nil
             coverImage.clearHover()
             closeQueue(animated: animated && windowVisible)
@@ -409,11 +413,6 @@ import Combine
         button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         button.toolTip = label
         button.setAccessibilityLabel(label)
-    }
-
-    private func setCover(_ image: NSImage?) {
-        coverImage.image = image ?? NSImage(systemSymbolName: "photo.on.rectangle", accessibilityDescription: nil)
-        coverImage.contentTintColor = image == nil ? .secondaryLabelColor : nil
     }
 
     private func applyVolume(_ percent: Double, muted: Bool) {
@@ -517,6 +516,11 @@ import Combine
     }
 
     var canToggleQueue: Bool { permitsInput && reference != nil }
+
+    func containsPlaybackControl(at point: NSPoint) -> Bool {
+        guard let host = glass.superview, showing, glass.window?.isVisible == true else { return false }
+        return glass.hitTest(host.convert(point, from: nil)) != nil
+    }
     var queueActionTitle: String {
         queuePanel?.isOpen == true ? String(localized: "Hide Playback Queue") : String(localized: "Playback Queue")
     }
@@ -590,13 +594,39 @@ import Combine
 }
 
 private final class PlaybackBarCoverButton: NSButton {
+    static let sideLength: CGFloat = 34
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        isBordered = false
+        focusRingType = .none
+        imagePosition = .imageOnly
+        imageScaling = .scaleProportionallyUpOrDown
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.masksToBounds = true
+        setArtwork(nil)
         addTrackingArea(NSTrackingArea(rect: .zero,
             options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    func setArtwork(_ artwork: NSImage?) {
+        guard let artwork, artwork.size.width > 0, artwork.size.height > 0 else {
+            image = NSImage(systemSymbolName: "photo.on.rectangle", accessibilityDescription: nil)
+            contentTintColor = .secondaryLabelColor
+            return
+        }
+        let side = min(artwork.size.width, artwork.size.height)
+        let crop = NSRect(x: (artwork.size.width - side) / 2, y: (artwork.size.height - side) / 2,
+                          width: side, height: side)
+        image = NSImage(size: NSSize(width: Self.sideLength, height: Self.sideLength), flipped: false) { rect in
+            artwork.draw(in: rect, from: crop, operation: .sourceOver, fraction: 1)
+            return true
+        }
+        contentTintColor = nil
+    }
 
     override func mouseEntered(with event: NSEvent) {
         if libraryHoverHit(at: event.locationInWindow) === self { showHover(true) }
@@ -651,7 +681,7 @@ private final class PlaybackBarDockView: NSView {
 private final class PlaybackBarGlassView: NSGlassEffectView {
     static let expandedHeight: CGFloat = 50
     private static let compactHeight: CGFloat = 29
-    private static let preferredExpandedWidth: CGFloat = 600
+    private static let preferredExpandedWidth: CGFloat = 520
     private static let expandedInset: CGFloat = 18
     var onHidden: (() -> Void)?
     var onHover: ((Bool) -> Void)?
@@ -726,8 +756,9 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
     }
 
     private func updateBackdropColor() {
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.58).cgColor
+            contentView?.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(dark ? 0.32 : 0.58).cgColor
         }
     }
 

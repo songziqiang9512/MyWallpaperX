@@ -290,7 +290,7 @@ import Combine
 
     private func presentKey(in window: NSWindow) {
         if keyPanel == nil {
-            keyPanel = WallpaperAPIKeyPanelController(title: "Wallhaven API Key",
+            keyPanel = WallpaperAPIKeyPanelController(title: String(localized: "Wallhaven API Key"),
                 message: String(localized: "You can browse safe content anonymously. Enter your own API key to browse with your account’s permissions; the key is stored in the system keychain."),
                 helpURL: URL(string: "https://wallhaven.cc/settings/account")!, hasStoredKey: library.wallhavenAccount.hasStoredKey) { [weak self] key in
                     guard let self else { return }

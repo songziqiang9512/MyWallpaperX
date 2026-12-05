@@ -26,13 +26,25 @@ final class PixabayService {
     var downloadRequests: [Int] = []
     var selectedDownloadTiers: [PixabayDownloadTier] = []
     var replacementRequests: [PixabayDownloadTier] = []
+    var activeAttempts: [Int: UUID] = [:]
+    var cancelledAttempts: [UUID] = []
     var downloadedIDs: Set<Int> { Set(downloadedContent.entries.filter(\.isAvailable).map(\.id)) }
     func setLocalFileAsWallpaper(id: Int) { writes += 1 }
     func download(item: PixabayVideoItem, tier: PixabayDownloadTier? = nil, replacingLocal: Bool = false) {
         downloadRequests.append(item.id)
         if let tier { selectedDownloadTiers.append(tier) }
         if replacingLocal, let tier { replacementRequests.append(tier) }
+        activeAttempts[item.id] = UUID()
         downloadingIDs.insert(item.id)
+    }
+    func downloadActivity(for id: Int) -> (attemptID: UUID, itemID: Int)? {
+        activeAttempts[id].map { ($0, id) }
+    }
+    func cancelDownload(id: Int, attemptID: UUID) {
+        guard activeAttempts[id] == attemptID else { return }
+        cancelledAttempts.append(attemptID)
+        activeAttempts.removeValue(forKey: id)
+        downloadingIDs.remove(id)
     }
 }
 
@@ -95,10 +107,13 @@ func appModalHostWindow() -> NSWindow? { nil }
         }
         precondition(qualityFooter.accessibilityPerformPress())
         let deadline = Date().addingTimeInterval(4)
-        while qualityFooter.isEnabled && Date() < deadline {
+        while qualityFooter.accessibilityLabel() != String(localized: "Cancel Download") && Date() < deadline {
             RunLoop.main.run(until: Date().addingTimeInterval(0.04))
         }
-        precondition(pixabay.downloadRequests == [67] && pixabay.selectedDownloadTiers == [.small] && !qualityFooter.isEnabled)
+        precondition(pixabay.downloadRequests == [67] && pixabay.selectedDownloadTiers == [.small] && qualityFooter.isEnabled)
+        let attempt = pixabay.activeAttempts[67]!
+        precondition(qualityFooter.accessibilityPerformPress())
+        precondition(pixabay.cancelledAttempts == [attempt] && !pixabay.downloadingIDs.contains(67))
 
         let medium = PixabayVideoFile(url: "https://cdn.pixabay.com/medium.mp4", width: 1280, height: 720,
             size: 31_457_280, thumbnail: "")

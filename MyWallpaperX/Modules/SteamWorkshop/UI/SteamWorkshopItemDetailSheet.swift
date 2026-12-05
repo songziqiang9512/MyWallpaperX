@@ -18,6 +18,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private var downloadProgressObserverID: UUID?
     private var downloadProgressSnapshot: SteamWorkshopDownloadProgressSnapshot?
     private weak var primaryProgressButton: InspectorFooterButton?
+    private var primaryProgressJobID: String?
     private var didBuildInitialContent = false
 
     private let rootStack = NSStackView()
@@ -97,6 +98,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         }
         downloadProgressObserverID = nil
         primaryProgressButton = nil
+        primaryProgressJobID = nil
         downloadProgressSnapshot = service.downloadProgressStore.snapshot(for: itemID)
         downloadProgressObserverID = service.downloadProgressStore.addObserver(for: itemID, owner: self) { [weak self] snapshot in
             guard let self, self.currentItem.id == itemID else { return }
@@ -108,7 +110,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
                 self.rebuild(preservingScrollPosition: true)
             } else {
                 self.primaryProgressButton?.setProgressFill(snapshot?.fraction)
-                if let snapshot { self.primaryProgressButton?.setTitle(snapshot.statusText(compact: true)) }
+                self.primaryProgressButton?.setAccessibilityValue(snapshot?.statusText(compact: true))
             }
         }
     }
@@ -250,6 +252,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         currentItem = resolvedCurrentItem(fallback: currentItem)
         let displayState = displayState()
         contentStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        primaryProgressButton = nil
+        primaryProgressJobID = nil
         footerView.subviews.forEach { $0.removeFromSuperview() }
 
         buildPreviewSection()
@@ -541,34 +545,22 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             return button
         }
 
-        // 下载中：保留原「下载壁纸」按钮，进度以从左到右的颜色填充表达
-        //（无独立进度条、无取消按钮、无大小信息）。
         let snapshot = downloadProgressSnapshot
         let isSaving = snapshot?.phase == .saving
-        if service.isDownloading(itemID: currentItem.id) {
+        let job = service.currentAccountDownloadJob(for: currentItem.id)
+        if isSaving || job?.state == .running || job?.state == .queued {
             let button = footerButton(
-                title: snapshot?.statusText(compact: true) ?? String(localized: "Downloading…"),
-                symbolName: "arrow.down.circle.fill",
+                title: isSaving ? String(localized: "Saving…") : String(localized: "Cancel Download"),
+                symbolName: isSaving ? "hourglass.circle.fill" : "xmark.circle",
                 kind: .primary,
-                target: nil,
-                action: nil
+                target: self,
+                action: #selector(cancelDownload(_:))
             )
-            button.isEnabled = false
-            button.setProgressFill(snapshot?.fraction ?? 0)
+            button.isEnabled = !isSaving
+            button.setProgressFill(isSaving ? 1 : snapshot?.fraction ?? 0)
+            button.setAccessibilityValue(snapshot?.statusText(compact: true))
             primaryProgressButton = button
-            return button
-        }
-        if service.isQueuedForDownload(itemID: currentItem.id) {
-            let button = footerButton(
-                title: isSaving ? String(localized: "Saving…") : String(localized: "Queued…"),
-                symbolName: "hourglass.circle.fill",
-                kind: .primary,
-                target: nil,
-                action: nil
-            )
-            button.isEnabled = false
-            button.setProgressFill(isSaving ? 1 : 0)
-            primaryProgressButton = button
+            primaryProgressJobID = job?.id
             return button
         }
 
@@ -641,7 +633,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         service.requestDownloadForBrowserItem(currentItem)
     }
 
-    @objc private func cancelDownload() {
+    @objc private func cancelDownload(_ sender: InspectorFooterButton) {
+        guard sender === primaryProgressButton, sender.window != nil, let primaryProgressJobID,
+              service.currentAccountDownloadJob(for: currentItem.id)?.id == primaryProgressJobID,
+              service.downloadProgressStore.snapshot(for: currentItem.id)?.phase != .saving else { return }
         service.cancelDownload(itemID: currentItem.id)
     }
 

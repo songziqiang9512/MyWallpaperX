@@ -599,9 +599,7 @@ import Combine
         switch kind {
         case .image: String(localized: "Images")
         case .video: String(localized: "Videos")
-        case .web: "Web"
-        case .scene: "Scene"
-        case .unknown: String(localized: "Unknown Type")
+        case .web, .scene, .unknown: kind.wallpaperTypeTitle
         }
     }
 

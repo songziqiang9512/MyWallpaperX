@@ -1,5 +1,11 @@
 import AppKit
 
+extension NSColor {
+    static let playbackBarForeground = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .white : .labelColor
+    }
+}
+
 /// Retains the native slider's keyboard and accessibility value. The visible
 /// fill has its own presentation width so feedback can ease to an immediate value.
 final class PlaybackBarVolumeTrack: NSSlider {
@@ -24,7 +30,7 @@ final class PlaybackBarVolumeTrack: NSSlider {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
-    override var intrinsicContentSize: NSSize { NSSize(width: 60, height: 26) }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 26) }
 
     override func draw(_ dirtyRect: NSRect) {}
 
@@ -35,8 +41,8 @@ final class PlaybackBarVolumeTrack: NSSlider {
 
     private func updateTrackColors() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            track.backgroundColor = NSColor.labelColor.withAlphaComponent(0.25).cgColor
-            fill.backgroundColor = NSColor.labelColor.cgColor
+            track.backgroundColor = NSColor.playbackBarForeground.withAlphaComponent(0.25).cgColor
+            fill.backgroundColor = NSColor.playbackBarForeground.cgColor
         }
     }
 
@@ -106,11 +112,13 @@ final class PlaybackBarVolumeTrack: NSSlider {
 /// The right-hand controls keep their slots while the glass overlays them.
 final class PlaybackBarVolumeDisclosure: NSView {
     static let height: CGFloat = 34
+    static let buttonWidth: CGFloat = 26
+    static let controlSpacing: CGFloat = 8
+    static let width = 3 * buttonWidth + 2 * controlSpacing
     let track = PlaybackBarVolumeTrack()
     weak var outerGlass: NSGlassEffectView?
     private(set) var isOpen = false
     var onDisclosureChange: (() -> Void)?
-    private static let speakerWidth: CGFloat = 36
     private let coveredControls: NSStackView
     private let speaker: NSButton
     private let capsule = NSGlassEffectView()
@@ -124,14 +132,13 @@ final class PlaybackBarVolumeDisclosure: NSView {
         super.init(frame: .zero)
 
         coveredControls.alignment = .centerY
-        coveredControls.spacing = 8
+        coveredControls.spacing = Self.controlSpacing
         coveredControls.wantsLayer = true
         let surface = NSView()
         surface.clipsToBounds = true
         surface.addSubview(track)
         capsule.contentView = surface
-        capsule.style = .clear
-        updateMaterialTint()
+        updateCapsuleAppearance()
         capsule.isHidden = true
         addSubview(coveredControls)
         addSubview(capsule)
@@ -140,18 +147,18 @@ final class PlaybackBarVolumeDisclosure: NSView {
         track.translatesAutoresizingMaskIntoConstraints = false
         speaker.translatesAutoresizingMaskIntoConstraints = false
         for button in [leading, queue, speaker] {
-            button.widthAnchor.constraint(equalToConstant: button === speaker ? Self.speakerWidth : 26).isActive = true
-            button.heightAnchor.constraint(equalToConstant: button === speaker ? Self.height : 26).isActive = true
+            button.widthAnchor.constraint(equalToConstant: Self.buttonWidth).isActive = true
+            button.heightAnchor.constraint(equalToConstant: button === speaker ? Self.height : Self.buttonWidth).isActive = true
         }
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 112), heightAnchor.constraint(equalToConstant: Self.height),
+            widthAnchor.constraint(equalToConstant: Self.width), heightAnchor.constraint(equalToConstant: Self.height),
             coveredControls.leadingAnchor.constraint(equalTo: leadingAnchor),
             coveredControls.centerYAnchor.constraint(equalTo: centerYAnchor),
             speaker.trailingAnchor.constraint(equalTo: trailingAnchor),
             speaker.centerYAnchor.constraint(equalTo: centerYAnchor),
-            track.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.speakerWidth - 5),
-            track.centerYAnchor.constraint(equalTo: surface.centerYAnchor),
-            track.widthAnchor.constraint(equalToConstant: 60)
+            track.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            track.trailingAnchor.constraint(equalTo: speaker.leadingAnchor, constant: -Self.controlSpacing),
+            track.centerYAnchor.constraint(equalTo: surface.centerYAnchor)
         ])
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.inVisibleRect, .mouseEnteredAndExited, .activeInKeyWindow],
                                        owner: self, userInfo: nil))
@@ -162,12 +169,13 @@ final class PlaybackBarVolumeDisclosure: NSView {
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateMaterialTint()
+        updateCapsuleAppearance()
     }
 
-    private func updateMaterialTint() {
-        let light = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua
-        capsule.tintColor = light ? .black.withAlphaComponent(0.12) : .white.withAlphaComponent(0.12)
+    private func updateCapsuleAppearance() {
+        let dark = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        capsule.style = dark ? .clear : .regular
+        capsule.tintColor = dark ? .white.withAlphaComponent(0.20) : nil
     }
 
     override func layout() {
@@ -250,7 +258,7 @@ final class PlaybackBarVolumeDisclosure: NSView {
             return convert(NSPoint(x: glass.bounds.maxX - inset, y: glass.bounds.midY), from: glass).x
         } ?? bounds.maxX
         let edge = bounds.maxX + (trailing - bounds.maxX) * growth
-        let size = NSSize(width: edge - (bounds.maxX - Self.speakerWidth) * (1 - growth), height: bounds.height)
+        let size = NSSize(width: edge - (bounds.maxX - Self.buttonWidth) * (1 - growth), height: bounds.height)
         let rect = NSRect(x: edge - size.width, y: bounds.midY - size.height / 2,
                           width: size.width, height: size.height)
         if capsule.frame != rect { capsule.frame = rect }

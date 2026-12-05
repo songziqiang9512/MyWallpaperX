@@ -35,14 +35,8 @@ struct StatusBarPanelPresentation {
         }
 
         var kind: String {
-            switch mediaKind {
-            case .none: ""
-            case .image: String(localized: "Static Wallpaper")
-            case .video: "Video"
-            case .web: "Web"
-            case .scene: "Scene"
-            case .unknown: String(localized: "Wallpaper")
-            }
+            guard let mediaKind else { return "" }
+            return mediaKind == .unknown ? String(localized: "Wallpaper") : mediaKind.wallpaperTypeTitle
         }
 
         var isDynamic: Bool {

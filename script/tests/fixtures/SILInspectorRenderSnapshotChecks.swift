@@ -50,10 +50,14 @@
         let view = SILInspectorView(wallpaper: tail, service: service, libraryActions: actions())
         work["construct"] = SILRenderSnapshotProbe.snapshot
         receipts["initial"] = receipt(view)
-        let originalAdded = fact(view, "添加时间"), originalUsed = fact(view, "最近使用")
+        let added = String(localized: "Date Added"), used = String(localized: "Recently Used")
+        let resolution = String(localized: "Resolution")
+        let activeNotice = String(localized: "This image is used by the current desktop")
+        let missingNotice = String(localized: "The original image file isn’t available right now")
+        let originalAdded = fact(view, added), originalUsed = fact(view, used)
         checks["tail-item-title-path-size-format-dimensions-and-dates"] = labels(view).contains(tail.title)
             && labels(view).contains(original.path) && labels(view).contains { $0.contains("2.00 MB") && $0.contains("JPG") }
-            && fact(view, "分辨率") == "3840 × 2160" && originalAdded?.isEmpty == false && originalUsed?.isEmpty == false
+            && fact(view, resolution) == "3840 × 2160" && originalAdded?.isEmpty == false && originalUsed?.isEmpty == false
             && labels(view).contains("Owned list") && !labels(view).contains("Neighbor 4998")
         SILRenderSnapshotProbe.reset()
         view.updateLibraryActions(actions())
@@ -71,7 +75,7 @@
         receipts["metadata"] = receipt(view)
         checks["same-id-late-metadata-updates-title-size-dimensions-and-both-dates"] = labels(view).contains("Updated tail")
             && !labels(view).contains("Original tail") && labels(view).contains { $0.contains("3.00 MB") && $0.contains("JPG") }
-            && fact(view, "分辨率") == "1920 × 1080" && fact(view, "添加时间") != originalAdded && fact(view, "最近使用") != originalUsed
+            && fact(view, resolution) == "1920 × 1080" && fact(view, added) != originalAdded && fact(view, used) != originalUsed
         SILRenderSnapshotProbe.reset()
         view.updateLibraryActions(actions(true))
         work["action"] = SILRenderSnapshotProbe.snapshot
@@ -87,16 +91,16 @@
             && !labels(view).contains(original.path) && labels(view).contains { $0.contains("3.00 MB") && $0.contains("JPEG") }
         service.currentActiveWallpaperPath = replacement.path
         view.updateLibraryActions(actions(true, playing: true))
-        checks["active-source-notice-is-retained"] = labels(view).contains("当前桌面正在使用这张图片")
+        checks["active-source-notice-is-retained"] = labels(view).contains(activeNotice)
         try FileManager.default.removeItem(at: replacement)
         view.updateLibraryActions(actions(true, playing: true, enabled: false))
-        checks["missing-file-and-active-notices-still-coexist"] = labels(view).contains("原始图片文件当前不可用")
-            && labels(view).contains("当前桌面正在使用这张图片") && primary(view)?.isEnabled == false
+        checks["missing-file-and-active-notices-still-coexist"] = labels(view).contains(missingNotice)
+            && labels(view).contains(activeNotice) && primary(view)?.isEnabled == false
         try Data("restored source".utf8).write(to: replacement)
         service.currentActiveWallpaperPath = nil
         view.updateLibraryActions(actions(true))
-        checks["restored-file-and-stopped-source-remove-both-notices"] = !labels(view).contains("原始图片文件当前不可用")
-            && !labels(view).contains("当前桌面正在使用这张图片")
+        checks["restored-file-and-stopped-source-remove-both-notices"] = !labels(view).contains(missingNotice)
+            && !labels(view).contains(activeNotice)
         service.wallpapers.removeLast()
         view.updateLibraryActions(actions(true))
         checks["absent-fixed-id-falls-back-to-original-not-neighbor"] = labels(view).contains("Original tail")

@@ -25,7 +25,7 @@ struct SteamWorkshopDownloadRecord: Equatable {
     var browserItem: Browser?
     var updatedAt = Date(timeIntervalSince1970: 1)
 }
-enum WallpaperMediaKind { case image, video, web, scene, unknown }
+// PRODUCTION_MEDIA_KIND
 struct WallpaperReference: Hashable {
     enum Provider { case videoLibrary, staticImageLibrary, steamWorkshop, pixabay, wallhaven, pixiv }
     let provider: Provider

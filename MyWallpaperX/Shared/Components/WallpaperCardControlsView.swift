@@ -13,7 +13,7 @@ import QuartzCore
 /// Presentation only. The source adapter supplies current state and commands;
 /// this view does not resolve identities, select items or write user data.
 final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
-    enum PrimaryState { case apply, switching, playing, download }
+    enum PrimaryState { case apply, switching, playing, download, cancelDownload }
 
     let glass = WallpaperCardGlassBarView()
     let titleView = WallpaperCardMarqueeTextView()
@@ -94,7 +94,7 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
 
     private func updateSymbols() {
         let configuration = NSImage.SymbolConfiguration(pointSize: max(11, metrics.iconButtonSize * 0.56), weight: .medium)
-        detailButton.image = NSImage(systemSymbolName: "exclamationmark.circle",
+        detailButton.image = NSImage(systemSymbolName: "info.circle",
             accessibilityDescription: String(localized: "Detailed Information"))?.withSymbolConfiguration(configuration)
         detailButton.contentTintColor = .labelColor
         detailButton.toolTip = String(localized: "Detailed Information")
@@ -110,6 +110,8 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
             playSymbol = "hourglass"; playColor = .labelColor
         case .download:
             playSymbol = "square.and.arrow.down"; playColor = .labelColor
+        case .cancelDownload:
+            playSymbol = "xmark.circle"; playColor = .labelColor
         }
         playButton.image = NSImage(systemSymbolName: playSymbol,
             accessibilityDescription: primaryTitle)?.withSymbolConfiguration(configuration)
@@ -124,6 +126,7 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
         case .switching: return String(localized: "Switching Wallpaper")
         case .playing: return String(localized: "Stop Playback")
         case .download: return String(localized: "Download Wallpaper")
+        case .cancelDownload: return String(localized: "Cancel Download")
         }
     }
 

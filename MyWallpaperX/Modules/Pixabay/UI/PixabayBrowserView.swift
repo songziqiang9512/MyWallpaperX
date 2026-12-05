@@ -97,7 +97,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
             .sink { [weak self] _ in self?.syncContent() }
             .store(in: &cancellables)
 
-        service.$errorMessage
+        service.$searchFailure
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.syncContent() }
             .store(in: &cancellables)
@@ -256,9 +256,10 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         buttonRow.alignment = .centerY
         buttonRow.spacing = 12
         buttonRow.translatesAutoresizingMaskIntoConstraints = false
-        buttonRow.addArrangedSubview(PixabayBrowserViews.makeButton(title: String(localized: "Retry"), target: self, action: #selector(retrySearch)))
-        if message.contains("API Key") {
+        if case .apiKey = service.searchFailure {
             buttonRow.addArrangedSubview(PixabayBrowserViews.makeButton(title: String(localized: "Change API Key"), target: self, action: #selector(presentAPIKeyEditFromAction)))
+        } else {
+            buttonRow.addArrangedSubview(PixabayBrowserViews.makeButton(title: String(localized: "Retry"), target: self, action: #selector(retrySearch)))
         }
         stack.addArrangedSubview(buttonRow)
         return stack
@@ -314,7 +315,13 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         let previous = lastGridError
         lastGridError = message
         if let message {
-            notice.update(messages: [message], actions: [(String(localized: "Retry"), { [weak self] in self?.service.searchWithCurrentContext() })])
+            let action: (String, () -> Void)
+            if case .apiKey = service.searchFailure {
+                action = (String(localized: "Change API Key"), { [weak self] in self?.presentAPIKeyEditFromAction() })
+            } else {
+                action = (String(localized: "Retry"), { [weak self] in self?.retrySearch() })
+            }
+            notice.update(messages: [message], actions: [action], showsClose: true)
         } else if let previous { notice.clear(message: previous) }
     }
 

@@ -525,12 +525,12 @@ struct WallpaperCardBarMetrics {
         scale = max(0.68, min(1.18, cardWidth / 250))
         barHorizontalInset = round(8 * scale)
         barBottomInset = round(11 * scale)
-        barHeight = round(34 * scale)
-        iconButtonSize = round(30 * scale)
+        barHeight = max(30, round(34 * scale))
+        iconButtonSize = max(26, round(30 * scale))
         badgeSize = iconButtonSize
         barEdgeInset = round(8 * scale)
         barSpacing = round(8 * scale)
         marqueeSideInset = round(2 * scale)
-        titleFont = .systemFont(ofSize: 12.5 * scale, weight: .medium)
+        titleFont = .systemFont(ofSize: max(11, 12.5 * scale), weight: .medium)
     }
 }

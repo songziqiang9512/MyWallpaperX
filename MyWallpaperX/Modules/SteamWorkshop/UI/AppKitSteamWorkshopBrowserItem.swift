@@ -420,6 +420,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         downloadProgressObserverID = nil
         downloadProgressStore = nil
         boundProgressItemID = nil
+        controlBar.playButton.setAccessibilityValue(nil)
     }
 
     private func receiveDownloadProgress(_ snapshot: SteamWorkshopDownloadProgressSnapshot?) {
@@ -450,10 +451,10 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         previous: SteamWorkshopDownloadProgressSnapshot?,
         current: SteamWorkshopDownloadProgressSnapshot?
     ) {
-        let value = current?.statusText() ?? currentTitleText
+        let value = current?.statusText() ?? ""
         if value != lastAccessibilityValue {
             lastAccessibilityValue = value
-            controlBar.glass.setAccessibilityValue(value)
+            controlBar.playButton.setAccessibilityValue(value.isEmpty ? nil : value)
         }
         let bucket = current?.percent.map { $0 / 10 }
         let phase = current?.phase
@@ -461,8 +462,8 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             && (phase != progressAccessibilityPhase || bucket != progressAccessibilityBucket)
         progressAccessibilityPhase = phase
         progressAccessibilityBucket = bucket
-        if shouldAnnounce, view.window != nil {
-            NSAccessibility.post(element: controlBar.glass, notification: .valueChanged)
+        if shouldAnnounce, current != nil, view.window != nil {
+            NSAccessibility.post(element: controlBar.playButton, notification: .valueChanged)
         }
     }
 
@@ -648,7 +649,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             controlBar.primaryState = .download
             title = String(localized: "Redownload: \(itemTitle)")
         case .cancel:
-            controlBar.primaryState = .switching
+            controlBar.primaryState = currentIsQueued ? .switching : .cancelDownload
             title = String(localized: "Cancel Download: \(itemTitle)")
         case .setAsWallpaper:
             controlBar.primaryState = isLaunchPending ? .switching : .apply
