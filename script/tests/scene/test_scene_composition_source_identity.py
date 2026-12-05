@@ -22,7 +22,7 @@ SWIFT_SOURCES = list(dict.fromkeys(pool_fixture.SWIFT_SOURCES + dependency_fixtu
 ]))
 
 
-HARNESS = "import simd\n" + pool_fixture.HARNESS.split("@main", 1)[0] + r'''
+HARNESS = "import simd\n" + pool_fixture.SUPPORT + r'''
 @main
 enum CompositionSourceProbe {
     static func allocationCommitInterleavings(

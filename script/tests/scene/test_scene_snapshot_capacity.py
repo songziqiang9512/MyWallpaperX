@@ -374,7 +374,9 @@ FRAME_MAIN=r'''
   let light=SceneLightSnapshot.Directional(layerID:9,castsShadow:true,directionTowardLight:SIMD3(0,0,1),color:SIMD3(repeating:1),intensity:0.5)
   let lighting=SceneLightSnapshot(ambient:SIMD3(repeating:0.5),skylight: .zero,directional:[light],point:[],spot:[],overflowCount:0)
   let pool=SceneOffscreenTexturePool(device:d,pixelFormat:.bgra8Unorm,residentByteBudget:8*1024*1024)
-  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb);var leases:[SceneParticleDepthTargetLease]=[]
+  let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,
+   shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
+  var leases:[SceneParticleDepthTargetLease]=[]
   var held=0
   if mode=="optional-quota" {
    let td=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.depth32Float,width:64,height:64,mipmapped:false);td.storageMode = .private;td.usage = .renderTarget
@@ -411,7 +413,7 @@ FRAME_MAIN=r'''
  }
 }
 '''
-FRAME_HARNESS=projection_support()+frame_fixture.pool_fixture.HARNESS.split('@main',1)[0]+FRAME_SHELL+frame_fixture.UNUSED_ORDERED_SUPPORT.replace('struct SceneImageLayerPipeline {}','')+FRAME_MAIN
+FRAME_HARNESS=projection_support()+frame_fixture.pool_fixture.SUPPORT+FRAME_SHELL+frame_fixture.UNUSED_ORDERED_SUPPORT.replace('struct SceneImageLayerPipeline {}','')+FRAME_MAIN
 
 class SceneSnapshotFrameOwnerTests(unittest.TestCase):
     @classmethod

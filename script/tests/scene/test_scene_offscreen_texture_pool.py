@@ -55,10 +55,11 @@ SWIFT_SOURCES = [
 ]
 
 
-HARNESS = "".join(
-    ((Path(__file__).resolve().parents[1] / "fixtures") / name).read_text(encoding="utf-8")
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+SUPPORT = (FIXTURES / "SceneOffscreenPoolSupport.swift").read_text(encoding="utf-8")
+HARNESS = SUPPORT + "".join(
+    (FIXTURES / name).read_text(encoding="utf-8")
     for name in (
-        "SceneOffscreenPoolSupport.swift",
         "SceneOffscreenPoolHarness.swift",
         "SceneOffscreenPoolPlanningChecks.swift",
         "SceneOffscreenPoolSharedBatchChecks.swift",

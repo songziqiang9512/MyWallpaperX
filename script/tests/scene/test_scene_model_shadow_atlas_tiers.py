@@ -41,7 +41,8 @@ def model_shadow_density_cases():
     rows += [dict(mixed, name=f'{tier}-mixed-with-spot-gap', directionalLimit=cap)
              for tier, cap in [('ultra', 4096), ('high', 2048), ('medium', 1024), ('low', 512), ('disabled', None)]]
     rows += [dict(mixed, name=name, directionalLimit=2048, retireAboveFaceLimit=limit)
-             for name, limit in [('retire-oversized-maps', 1024), ('retire-all-maps', 0)]]
+             for name, limit in [('retire-oversized-maps', 1024), ('retire-atlas-below-face-limit', 512),
+                                 ('retire-all-maps', 0)]]
     rows.append(dict(name='unlit-large-pass', width=4096, height=8, lit=False,
                      budgetBytes=384 * 1024 * 1024, lights=directional))
     return rows
@@ -126,12 +127,13 @@ class SceneDirectionalShadowDensityTests(unittest.TestCase):
         local_maps = self.rows['medium-mixed-with-spot-gap']['shadowResidentBytes'] - 1024 * 1024 * 4
         self.assertEqual(row['shadowResidentBytes'], local_maps)
 
-        off = self.rows['retire-all-maps']
-        self.assert_healthy_color(off)
-        self.assertEqual(off['maps'], row['maps'])
-        self.assertEqual(off['shadowBytesBeforeRetirement'], off['shadowBytesBeforeCompletion'])
-        self.assertGreater(off['shadowBytesBeforeCompletion'], 0)
-        self.assertEqual(off['shadowResidentBytes'], 0)
+        for name in ('retire-atlas-below-face-limit', 'retire-all-maps'):
+            retired = self.rows[name]
+            self.assert_healthy_color(retired)
+            self.assertEqual(retired['maps'], row['maps'])
+            self.assertEqual(retired['shadowBytesBeforeRetirement'], retired['shadowBytesBeforeCompletion'])
+            self.assertGreater(retired['shadowBytesBeforeCompletion'], 0)
+            self.assertEqual(retired['shadowResidentBytes'], 0)
 
     def test_shadow_use_observes_bound_faces_and_limits(self):
         for name, expected in [

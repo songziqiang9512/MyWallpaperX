@@ -688,6 +688,11 @@ class SceneMetalView: NSView {
     var onRenderInvalidated: (() -> Void)?
     var onDisplayOutputChanged: (() -> Void)?
 
+    func retireOversizedModelShadows(faceLimit: Int) {
+        offscreenTexturePool.retireOversizedModelShadows(faceLimit: faceLimit,
+            pointAtlasWidthLimit: faceLimit * SceneStaticModelShadowProjection.pointAtlasColumns)
+    }
+
     func retireReflectionSnapshots() {
         renderer.imageCompositor.resolvedMaterialRuntime?.submissions.retireReflectionSnapshots(in: offscreenTexturePool)
     }

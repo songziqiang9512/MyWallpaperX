@@ -715,11 +715,10 @@ final class SceneOffscreenTexturePool {
         ))
     }
 
-    func retireOversizedModelShadows(faceLimit: Int) {
+    func retireOversizedModelShadows(faceLimit: Int, pointAtlasWidthLimit: Int) {
         allocationCache.retireCurrent {
             guard case let .modelShadow(_, width, height) = $0 else { return false }
-            let columns = width == height ? 1 : SceneStaticModelShadowProjection.pointAtlasColumns
-            return width / columns > faceLimit
+            return width > (width == height ? faceLimit : pointAtlasWidthLimit)
         }
     }
 

@@ -102,11 +102,11 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 330882
+      "bytes": 330984
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
-      "bytes": 327919
+      "bytes": 328597
     },
     "docs/release/bundle-content.md": {
       "lines": 61,
@@ -122,7 +122,7 @@
     },
     "docs/scene/architecture/runtime-architecture.md": {
       "lines": 348,
-      "bytes": 95376
+      "bytes": 95589
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -190,7 +190,7 @@
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
-      "bytes": 18551
+      "bytes": 19169
     },
     "docs/scene/development/official-client-behavior-research-workflow.md": {
       "lines": 70,
@@ -583,15 +583,6 @@
     },
     {
       "section": "bodies",
-      "path": "docs/scene/development/development-workflow.md",
-      "before": "329021471843f8702260f7637886bfa345f6b74eef3e716ebd8818133a9c847a",
-      "after": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
-      "owner": "Scene runtime diagnostics",
-      "reason": "记录真实作者相机用自然墙钟复核的诊断依据。",
-      "decision": "docs/scene/development/development-workflow.md#声明扫描与运行诊断"
-    },
-    {
-      "section": "bodies",
       "path": "docs/scene/capabilities/scene-format-and-render-graph.md",
       "before": "2de004aa70687ae5bd05760e4419d87082ac7ec691fcc3fcae4f73b461f75cfe",
       "after": "d8f483017f3410a786e76dbba98fe9ef3a4ecb20fbe9c82bac9c9de1e3c8c661",
@@ -782,29 +773,38 @@
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-settings-plan.md",
-      "before": "a798aff815f56bb97771fbb3c322da024247e5e95787897facf5a7d186da37e5",
-      "after": "575cdd0b4e3ddab9e05630dbdbc53e6ca512925594ab1e8dc8db465ee8b669aa",
+      "before": "575cdd0b4e3ddab9e05630dbdbc53e6ca512925594ab1e8dc8db465ee8b669aa",
+      "after": "1e8752187733489b71fbf051c7093084e0d02eb4e0f3fed39fb20563918c1111",
       "owner": "wallpaper-quality",
-      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
+      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
     },
     {
       "section": "bodies",
       "path": "docs/development/wallpaper-quality-work-card.md",
-      "before": "1ee135ab1f6515fd8b791f56239464fabc29641f24563de3877b69d22461b5d8",
-      "after": "31f163ed7d505661249790d1bc17519a8fd967819b2057b344241658b3194663",
+      "before": "31f163ed7d505661249790d1bc17519a8fd967819b2057b344241658b3194663",
+      "after": "e37572e42bc8e2b365542f3572c60a9b68f97f836c3fe89bcd007ba889f470a3",
       "owner": "wallpaper-quality",
-      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
+      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
     },
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "3383b870f72760623f7d0bfbab372ef2cfc1617983135d65e938014cb7234984",
-      "after": "ae649158cc5b374fe13fccf3b4a30168be7fe7989fc2b6688234357930987916",
+      "before": "ae649158cc5b374fe13fccf3b4a30168be7fe7989fc2b6688234357930987916",
+      "after": "8be9f25d850a179cb9c6dda9759ae3b06c435b30325efe02e2c5bffa23c7ced9",
       "owner": "wallpaper-quality",
-      "reason": "同步同阶点体积准备、透视原位往返与正交邻例。",
-      "decision": "docs/development/wallpaper-quality-work-card.md#scene-perspective-point-volume-hot-result"
+      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
+    },
+    {
+      "section": "bodies",
+      "path": "docs/scene/development/development-workflow.md",
+      "before": "947c04a488c0fc845040e9ab67fed4aa85140948a8c45e6850e5db68e7b46ffa",
+      "after": "15f478a3a3501c5ef7f0935de9c96feb03d83c97ed28d43dd74d0c6cdfc31978",
+      "owner": "wallpaper-quality",
+      "reason": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+      "decision": "docs/development/wallpaper-quality-work-card.md#scene-shadow-pool-retirement-owner-result"
     }
   ]
 }

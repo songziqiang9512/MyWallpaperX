@@ -197,7 +197,8 @@
         }
         let shadowBytesBeforeRetirement = pool.residentByteCost
         if let nextLimit = item["retireAboveFaceLimit"] as? Int {
-            pool.retireOversizedModelShadows(faceLimit: nextLimit)
+            pool.retireOversizedModelShadows(faceLimit: nextLimit,
+                pointAtlasWidthLimit: nextLimit * SceneStaticModelShadowProjection.pointAtlasColumns)
         }
         let shadowBytesBeforeCompletion = pool.residentByteCost
         leases.forEach { $0.arm(on: cb) }

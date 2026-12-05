@@ -43,7 +43,9 @@ enum SceneStaticModelVertexBasisChecks {
         parent.scaleXYZ = [1.15, 0.85, 1.1]
         parent.anglesXYZ = [0.2, -0.15, 0.24]
         if parented { child.parentID = parentID }
-        let layers = parented ? [parent, child] : [child]
+        var shadowLight = SceneRenderDescriptor.Layer(id: 7, contentKind: "object")
+        shadowLight.directionalLight = .init(colorRGB: nil, intensity: nil, shadowCastIntent: .enabled)
+        let layers = (parented ? [parent, child] : [child]) + [shadowLight]
         let files = try FileManager.default.contentsOfDirectory(at: root.appendingPathComponent("materials"),
             includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
         let passes = try files.map { file -> SceneRenderDescriptor.MaterialPassDescriptor in
@@ -337,7 +339,8 @@ enum SceneStaticModelVertexBasisChecks {
         let cb = queue.makeCommandBuffer()!, texture = target(device)
         let pass = SceneMainPassEncoder(commandBuffer: cb, target: texture,
             clearColor: MTLClearColorMake(0, 0, 0, 1), clearEnabled: true)
-        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb)
+        let state = SceneMetalRenderer.StaticModelFrame(commandBuffer: cb,
+            shadowDimensionLimit: SceneShadowQuality.high.directionalDimensionLimit)
         let pool = SceneOffscreenTexturePool(device: device, pixelFormat: .bgra8Unorm,
             residentByteBudget: 64 * 1024 * 1024)
         var leases: [SceneParticleDepthTargetLease] = []

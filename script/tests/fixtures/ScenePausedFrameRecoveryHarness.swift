@@ -208,12 +208,8 @@ final class SceneMetalView {
     var drawnMediaGenerations: [UInt64] = []
     var qualityInputs: [RenderQualityInput] = []
     let reflection = ReflectionHistoryTransport()
-    let offscreenTexturePool = ShadowResidencyTransport()
-
-    final class ShadowResidencyTransport {
-        var retiredFaceLimits: [Int] = []
-        func retireOversizedModelShadows(faceLimit: Int) { retiredFaceLimits.append(faceLimit) }
-    }
+    var retiredShadowFaceLimits: [Int] = []
+    func retireOversizedModelShadows(faceLimit: Int) { retiredShadowFaceLimits.append(faceLimit) }
     var buffers: [MTLCommandBuffer] = []
     // Retain superseded candidates so identity tests do not pass merely because
     // a weak capture has already become nil.

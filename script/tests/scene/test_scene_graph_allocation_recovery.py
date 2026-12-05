@@ -20,12 +20,9 @@ FIXTURE = (Path(__file__).resolve().parents[1] / "fixtures") / "scene_graph_allo
 class SceneGraphAllocationRecoveryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        support, marker, _ = pool_support.HARNESS.partition("@main")
-        if not marker:
-            raise AssertionError("offscreen pool harness no longer exposes pre-main support")
         cls.result = run_swift(
             pool_support.SWIFT_SOURCES,
-            support + FIXTURE.read_text(encoding="utf-8"),
+            pool_support.SUPPORT + FIXTURE.read_text(encoding="utf-8"),
             label="graph-allocation-recovery",
         )
 

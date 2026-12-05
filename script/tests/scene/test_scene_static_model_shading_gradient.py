@@ -37,7 +37,8 @@ def cases():
         control("ordinary-blue", lightColor=[0, 0, 1]),
         control("ordinary-gray128", lightColor=[128/255] * 3),
         control("ordinary-gray96", lightColor=[96/255] * 3),
-        row("white-back"), row("combo-two", gradientCombo=2), row("combo-negative", gradientCombo=-1),
+        row("white-back"), row("white-back-depth", blending="normal"),
+        row("combo-two", gradientCombo=2), row("combo-negative", gradientCombo=-1),
         row("step-negative", gradientPixels=colors, gradientStorage="rgba", gradientWidth=3),
         row("step-zero", gradientPixels=colors, gradientStorage="rgba", gradientWidth=3, geometryNormal=[1, 0, 0]),
         row("step-positive", gradientPixels=colors, gradientStorage="rgba", gradientWidth=3, geometryNormal=[0, 0, 1]),
@@ -63,16 +64,19 @@ def cases():
         row("normal-front", gradientPixels=colors, gradientStorage="rgba", gradientWidth=3,
             geometryNormal=[0, 0, 1], normalCombo=1),
         row("stock-default", gradientDefault=True, gradientNearest=False),
-        row("user-without-file", gradientDefault=True, gradientUser=True),
+        row("user-without-file", gradientDefault=True, gradientUser=True, blending="normal"),
         row("user-with-file", gradientDefault=True, gradientExplicit=True, gradientUser=True),
-        row("explicit-missing-with-default", gradientDefault=True, gradientExplicit=True, gradientMissing=True),
-        row("missing", gradientMissing=True), row("disabled", gradientCombo=0), row("omitted", omitted=True),
-        row("custom", shader="custom/generic4"), row("overridden", override=True),
+        row("explicit-missing-with-default", gradientDefault=True, gradientExplicit=True,
+            gradientMissing=True, blending="normal"),
+        row("missing", gradientMissing=True, blending="normal"), row("disabled", gradientCombo=0, blending="normal"),
+        row("omitted", omitted=True, blending="normal"),
+        row("custom", shader="custom/generic4", blending="normal"), row("overridden", override=True, blending="normal"),
         row("unlit", lighting=0), row("no-lights", lightKind="none"),
         row("renamed", renamed=True),
         row("half-hdr", alpha=.5, hdr=True, constants={"brightness": 4}),
         control("ordinary-half-hdr", alpha=.5, hdr=True, constants={"brightness": 4}),
         row("zero-over-far", alpha=0, far=True),
+        row("zero-layer-over-far", layerAlpha=0, far=True, blending="normal"),
         row("ambient-on", ambient=True, gradientPixels=[0]),
         row("ambient-off", ambient=True, gradientPixels=[0], gradientCombo=0),
         row("emission-on", lightKind="none", gradientPixels=[0],
@@ -158,8 +162,10 @@ class SceneStaticModelShadingGradientTests(unittest.TestCase):
             self.same(name + "-on", name + "-off")
             self.assertGreater(max(self.rows[name + "-on"]["rgba"][:3]), 1)
         self.same("half-hdr", "ordinary-half-hdr")
-        self.assertEqual(self.rows["zero-over-far"]["rgba"], [0, 0, 255, 255])
-        self.assertLess(self.rows["zero-over-far"]["depth"], self.rows["white-back"]["depth"])
+        for name in ("zero-over-far", "zero-layer-over-far"):
+            row = self.rows[name]
+            self.assertEqual(row["rgba"], [0, 0, 255, 255])
+            self.assertLess(row["depth"], self.rows["white-back-depth"]["depth"])
         self.assertEqual(self.rows["no-lights"]["rgba"], [0, 0, 0, 255])
 
     def test_lamp_attenuation_cone_shadow_and_gpu_completion(self):

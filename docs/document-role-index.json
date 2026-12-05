@@ -385,10 +385,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d4766eecfd26132c22985dae78a1c0c842ff1c751397f7037cc56df3ddfbca64",
+        "sourceSHA256": "748b4cb74463ab4c7e00b97397c81ef1dd84713eacd593819e4b5222432e1dc0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
-        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
+        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
       }
     },
     {
@@ -399,10 +399,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2c79e43a0c68a7f924cedaa7913b3f609de15f8996cb94c5b208e61738c613c5",
+        "sourceSHA256": "cf9c0c683894be8e9c3eb9ab8aca0a6f78a77cb3c07b22b52d08528e17ad8491",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
-        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
+        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
       }
     },
     {
@@ -900,10 +900,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "b96f7d757db5585d46cff69a94200d06acdce5ea9889214e1466fe096dff213f",
+        "sourceSHA256": "263a193c40bc9efba7fb9ae8c98084515c52ebab1d8620720317488f2cd3a239",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步同阶点体积准备、透视原位往返与正交邻例。",
-        "limitations": "M4 单内屏两部同作者透视作品含一处原属性操作。不同作者正交邻例已验，未测功耗及外屏。"
+        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
       }
     },
     {
@@ -1088,10 +1088,10 @@
       "lastReviewed": "2026-12-05",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e02a85b93bbc1c12e0d5c5b353a8d8fd8620b394b6f07a0277f79cde9e75aa39",
+        "sourceSHA256": "39abd46ea2ffaf3aa22376947ee8f0e21f31471380675bc4644d800244914057",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核终端回执、作者壁钟时差与实际相机复验的工具入口。",
-        "limitations": "核本文的运行诊断导航和壁钟输入，未授全库逐帧或官版一致。"
+        "scope": "补齐影图实际宽度退役、池与终端容量原生验收及体积现役引用。",
+        "limitations": "M4 单内屏定向及点聚光池释放与原相位恢复。Bloom 容量注入验证失败及恢复。"
       }
     },
     {

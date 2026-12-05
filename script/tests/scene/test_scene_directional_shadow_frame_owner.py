@@ -451,7 +451,7 @@ MAIN = r'''
  }
 }
 '''
-POOL_SUPPORT = pool_fixture.HARNESS.split('extension Harness', 1)[0]
+POOL_SUPPORT = pool_fixture.SUPPORT
 HARNESS = POOL_SUPPORT + SHELL + UNUSED_ORDERED_SUPPORT + MAIN
 
 

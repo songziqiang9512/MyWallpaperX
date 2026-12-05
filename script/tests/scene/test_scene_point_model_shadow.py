@@ -450,7 +450,7 @@ def point_frame_harness():
     # atlas, while original directional/spot remain their single-face targets.
     s=s.replace('  let shadowBytesPrepared=pool.residentByteCost','  let atlasExtents=state.shadows.map{[$0.texture.width,$0.texture.height]}\n  let shadowBytesPrepared=pool.residentByteCost')
     s=s.replace('return ["mapIDs":mapIDs,','return ["atlasExtents":atlasExtents,"nativeAtlasBytes":atlasBytes,"mapIDs":mapIDs,')
-    return spot.f.pool_fixture.HARNESS.split('@main',1)[0]+spot.f.SHELL+spot.f.UNUSED_ORDERED_SUPPORT+s
+    return spot.f.pool_fixture.SUPPORT+spot.f.SHELL+spot.f.UNUSED_ORDERED_SUPPORT+s
 
 def assert_point_frame_rows(test,rows):
     cases={r['mode']:r for r in rows}

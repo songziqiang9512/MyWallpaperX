@@ -103,7 +103,14 @@ import simd
    for index in layers.indices {layers[index].originXYZ=[0,Float(height),0];layers[index].scaleXYZ=[1,-1,1]}
   }
   if mode=="blends-false" || mode=="parts65-shadow-false" {layers[layers.firstIndex{$0.id==2}!].modelShadowCastIntent = .disabled}
-  var descriptor=SceneRenderDescriptor(lighting:nil,layers:layers,renderOrderLayerIDs:layers.map(\.id),materialPasses:passes)
+  let checksShadows = mode.hasPrefix("blends") || mode.hasPrefix("parts65-shadow")
+  var authoredLayers = layers
+  if checksShadows {
+   var shadowLight = SceneRenderDescriptor.Layer(id: 7, contentKind: "object")
+   shadowLight.directionalLight = .init(colorRGB: nil, intensity: nil, shadowCastIntent: .enabled)
+   authoredLayers.append(shadowLight)
+  }
+  var descriptor=SceneRenderDescriptor(lighting:nil,layers:authoredLayers,renderOrderLayerIDs:layers.map(\.id),materialPasses:passes)
   descriptor.camera = .init(eye:[0,0,0],center:[0,0,-1],up:[0,1,0],orthoWidth:160,
       orthoHeight:Float(height),fovDegrees:nil,perspectiveOverrideFOVDegrees:nil,nearZ:0.01,farZ:1000)
   let loader=try SceneTextureLoader(root:root,device:device)
@@ -144,14 +151,15 @@ import simd
   td.storageMode = .shared;td.usage=[.renderTarget,.shaderRead]
   let target=device.makeTexture(descriptor:td)!
   var shadowDepths:[[Float]]=[]
-  if mode.hasPrefix("blends") || mode.hasPrefix("parts65-shadow") {
+  if checksShadows {
    for kind in (mode.hasPrefix("blends") ? ["directional","spot","point"]:["directional"]) {
     let light:SceneLightSnapshot.ShadowLight
     if kind=="directional" {light = .directional(.init(layerID:7,castsShadow:true,directionTowardLight:SIMD3(0,0,1),color:SIMD3(repeating:1),intensity:1))}
     else if kind=="spot" {light = .spot(.init(layerID:7,castsShadow:true,position:SIMD3(40,8,100),directionFromLight:SIMD3(0,0,-1),color:SIMD3(repeating:1),intensity:1,radius:200,innerConeCosine:0.9,outerConeCosine:cos(.pi/4),outerConeDegrees:45))}
     else {light = .point(.init(layerID:7,castsShadow:true,position:SIMD3(40,8,100),color:SIMD3(repeating:1),intensity:1,radius:200))}
     let cb=queue.makeCommandBuffer()!
-    let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb)
+    let state=SceneMetalRenderer.StaticModelFrame(commandBuffer:cb,
+     shadowDimensionLimit:SceneShadowQuality.high.directionalDimensionLimit)
     let pass=SceneMainPassEncoder(commandBuffer:cb,target:target,clearColor:MTLClearColorMake(0,0,0,1),clearEnabled:true)
     let pool=SceneOffscreenTexturePool(device:device,pixelFormat:.bgra8Unorm,residentByteBudget:64*1024*1024)
     var leases:[SceneParticleDepthTargetLease]=[]

@@ -427,10 +427,10 @@ extension Harness {
         precondition(editingView.draws == 2 && editingSurface.pendingPausedFrame != nil)
         editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .performance))
         precondition(editingOwner.sceneShadowQuality == .high)
-        precondition(editingView.offscreenTexturePool.retiredFaceLimits.isEmpty && editingView.commandQueue.barriers.isEmpty)
+        precondition(editingView.retiredShadowFaceLimits.isEmpty && editingView.commandQueue.barriers.isEmpty)
         editingOwner.inPlaceShadowSupport = .allTiers
         editingOwner.applySceneRenderQuality(.init(shadows: .disabled, textures: .performance))
-        precondition(editingView.offscreenTexturePool.retiredFaceLimits == [0])
+        precondition(editingView.retiredShadowFaceLimits == [0])
         precondition(editingOwner.renderSurfaces() == .busy && editingView.draws == 2)
         editingOwner.sceneClock.resume(hostTime: TransportTime.now)
         _ = editingOwner.renderSurfaces()

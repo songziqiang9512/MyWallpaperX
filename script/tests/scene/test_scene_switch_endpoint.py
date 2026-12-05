@@ -723,10 +723,7 @@ final class MetalView {
     struct UnusedBloom { func setStandardTargetsRetiring(_ retiring: Bool) { preconditionFailure("no Bloom was prepared") } }
     var renderer: MetalView { self }
     let bloomPostProcess: UnusedBloom? = nil
-    struct UnusedShadowPool {
-        func retireOversizedModelShadows(faceLimit: Int) { preconditionFailure("no shadow edit was requested") }
-    }
-    let offscreenTexturePool = UnusedShadowPool()
+    func retireOversizedModelShadows(faceLimit: Int) { preconditionFailure("no shadow edit was requested") }
     struct UnusedQueue {
         struct Barrier {
             func addCompletedHandler(_ callback: (Bool) -> Void) {}

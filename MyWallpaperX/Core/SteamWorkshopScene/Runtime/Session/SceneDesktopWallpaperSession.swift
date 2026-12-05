@@ -213,7 +213,7 @@ final class SceneDesktopWallpaperSession {
         var redraw = false
         for (displayID, surface) in surfaces {
             if let reducedShadowLimit {
-                surface.metalView.offscreenTexturePool.retireOversizedModelShadows(faceLimit: reducedShadowLimit)
+                surface.metalView.retireOversizedModelShadows(faceLimit: reducedShadowLimit)
             }
             if changesShadowTier && canRedrawEffects && !surface.waitsForShadowQueue,
                let barrier = surface.metalView.renderer.commandQueue.makeCommandBuffer() {
