@@ -25,12 +25,12 @@ struct WallpaperInterfacePreferences: Codable, Equatable {
     struct PlaybackBar: Codable, Equatable {
         var enabled = true
         var requiresWallpaper = true
-        var followsScrolling = false
+        var followsScrolling = true
         private var automaticCompactionOverride: Bool?
 
         var automaticallyCompacts: Bool {
-            get { automaticCompactionOverride ?? true }
-            set { automaticCompactionOverride = newValue ? nil : false }
+            get { automaticCompactionOverride ?? false }
+            set { automaticCompactionOverride = newValue ? true : nil }
         }
 
         private enum CodingKeys: String, CodingKey {

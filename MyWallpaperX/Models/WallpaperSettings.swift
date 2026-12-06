@@ -21,7 +21,7 @@ public struct WallpaperSettings: Codable, Equatable {
     var randomInterval: Int = 30 // 切换间隔
     var timeUnit: TimeUnit = .seconds // 时间单位
     var volume: Double = 50.0
-    var startOnBoot: Bool = false
+    var startOnBoot: Bool = true
     var restorePlaybackOnLaunch: Bool = true // 启动时恢复上次播放的壁纸（video/web/scene；静态图由系统层自保留）
     var pauseWhenOtherAppFullscreen: Bool = true // 其他应用全屏时暂停
     var idleTimeoutMinutes: Int = 10 // 不活跃超时时间（分钟）
@@ -48,7 +48,7 @@ public struct WallpaperSettings: Codable, Equatable {
     var systemAudioSpectrumPeakCapsEnabled: Bool = true
     var libraryBackgroundStyle: LibraryBackgroundStyle = .macOSNative
     var libraryCardClickAction: LibraryCardClickAction = .selectOnly
-    var keepDockIconVisible = false
+    var keepDockIconVisible = true
     var webWallpaperAudioListening = true
     var sceneWallpaperAudioListening = true
     var screenSaver = ScreenSaverPreferences()

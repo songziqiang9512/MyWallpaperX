@@ -7,6 +7,7 @@ import Foundation
 import AppKit
 import Combine
 import QuartzCore
+import ServiceManagement
 
 class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  private var dockPreferenceObserver: AnyCancellable?
@@ -62,6 +63,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
      }
  }
  MainMenuBuilder.installMainMenu()
+ applyStartupDefaultsIfNeeded()
  MainWindowCoordinator.setDockIconVisible(false)
  menuShortcutObserver = WallpaperManager.shared.$settings.map(\.menuShortcutOverrides).removeDuplicates()
      .sink { MainMenuBuilder.applyShortcutOverrides($0) }
@@ -106,6 +108,17 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
          (WallpaperEngine.shared.dedicatedWebHostAdapter as? WebDaemonHostAdapter)?.prepareIdleProcess()
      }
  }
+ }
+
+ // 默认偏好是开机自启动；首次启动把它落到系统登录项一次。
+ // 用户之后在设置或系统设置里关闭后，标记已存在，不会再次注册。
+ private func applyStartupDefaultsIfNeeded() {
+     let key = "MyWallpaperX.startupDefaultsApplied"
+     guard !UserDefaults.standard.bool(forKey: key) else { return }
+     UserDefaults.standard.set(true, forKey: key)
+     guard WallpaperManager.shared.settings.startOnBoot,
+           SMAppService.mainApp.status != .enabled else { return }
+     try? SMAppService.mainApp.register()
  }
 
  @objc func showAboutMenuAction(_ sender: Any?) {

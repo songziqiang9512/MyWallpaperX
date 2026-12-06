@@ -9,7 +9,7 @@ enum SceneMediaSourcePreference {
     static let changed = Notification.Name("com.mywallpaperx.sceneMediaPlayerSourceChanged")
 
     static var isEnabled: Bool {
-        UserDefaults.standard.bool(forKey: key)
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
     }
 
     static func setEnabled(_ enabled: Bool) {
