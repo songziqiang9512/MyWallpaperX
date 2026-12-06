@@ -357,7 +357,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             cardID: item.id,
             title: item.title,
             subtitle: item.author.isEmpty ? service.currentPageTitle : item.author,
-            preferredWidth: 356,
+            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth,
             focusPolicy: .preserveCurrentResponder
         )
     }
@@ -417,7 +417,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     private func installInspectorContent(for item: SteamWorkshopBrowserItem) {
         let detailView: AppKitSteamWorkshopItemDetailView
         if let existing = inspectorDetailView {
-            existing.configure(item: item)
+            existing.update(item: item)
             existing.updateLibraryActions(makeInspectorActions?(item))
             detailView = existing
         } else {

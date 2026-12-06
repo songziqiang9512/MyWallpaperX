@@ -36,6 +36,7 @@ SHARED_UI = ROOT / "MyWallpaperX/Shared/UI"
 
 SOURCES = [
     ROOT / "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
+    SHARED_UI / "WallpaperLibrarySheetPresentation.swift",
     ROOT / "script/tests/fixtures/NativeAppHarness.swift",
     SHARED_UI / "DecodedThumbnailMemoryCache.swift",
     SHARED_UI / "GridThumbnailDecoder.swift",

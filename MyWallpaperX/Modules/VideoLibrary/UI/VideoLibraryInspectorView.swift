@@ -24,7 +24,7 @@ final class VideoLibraryInspectorView: NSView {
     private var summaryField: NSTextField?
     private var pathField: NSTextField?
     private var metadataSection: NSStackView?
-    private var metadataFields: [(label: String, value: NSTextField)] = []
+    private var metadataFields: [(label: String, value: NSTextField, cell: NSView?)] = []
     private var playlistSection: NSStackView?
     private var noticeSection: NSView?
 
@@ -74,6 +74,11 @@ final class VideoLibraryInspectorView: NSView {
         loadPreviewImage()
     }
 
+    override func layout() {
+        super.layout()
+        ensureMetadataGridWidth()
+    }
+
     /// 预览图异步加载：走 VideoLibraryThumbnailStore 共享缓存（后台解码、主线程补图），
     /// 不再在主线程同步 NSImage(contentsOfFile:) 整图解码。
     private let previewSurface = VideoLibraryInspectorPreviewSurfaceView(image: nil)
@@ -85,6 +90,9 @@ final class VideoLibraryInspectorView: NSView {
     /// 上一次预览加载的资产身份：$wallpapers 的无关 publish（收藏切换等）不重复触发磁盘解码。
     private var lastPreviewLoadIdentity: PreviewAssetIdentity?
     private var previewRequest: ThumbnailRequest?
+    private var previewReloadToken = 0
+    private var metadataGrid: NSView?
+    private var metadataGridWidthConstraint: NSLayoutConstraint?
     private lazy var previewThumbnails = AppKitThumbnailProvider(wallpaperManager: wallpaperManager)
 
     /// 预览资产的解析输入身份：源路径 + 两个派生资产路径。
@@ -92,6 +100,17 @@ final class VideoLibraryInspectorView: NSView {
         let path: String
         let thumbnailPath: String?
         let staticFramePath: String?
+    }
+
+    /// Initial mounting can settle through more than one width. Debounce the
+    /// size callbacks so only the final viewport starts a decode.
+    private func schedulePreviewReload() {
+        previewReloadToken &+= 1
+        let token = previewReloadToken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+            guard let self, self.previewReloadToken == token else { return }
+            self.loadPreviewImage()
+        }
     }
 
     private func loadPreviewImage(for wallpaper: VideoWallpaper? = nil) {
@@ -121,16 +140,18 @@ final class VideoLibraryInspectorView: NSView {
 
     private var metadataFacts: [(String, String)] {
         guard let details else { return [] }
+        // Keep the four labeled cells present while metadata is pending so a
+        // late backfill updates values in place instead of replacing the grid.
         return [
             (String(localized: "Codec"), details.codecText),
             (String(localized: "Resolution"), details.resolutionText),
             (String(localized: "Nominal Frame Rate"), details.nominalFrameRateText ?? ""),
             (String(localized: "Date Added"), details.addedDateText)
-        ].filter { !$0.1.isEmpty }
+        ]
     }
 
     private func setup() {
-        previewSurface.onSizeChange = { [weak self] in self?.loadPreviewImage() }
+        previewSurface.onSizeChange = { [weak self] in self?.schedulePreviewReload() }
         translatesAutoresizingMaskIntoConstraints = false
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
@@ -238,19 +259,57 @@ final class VideoLibraryInspectorView: NSView {
         let facts = metadataFacts
         if metadataFields.count != facts.count || zip(metadataFields, facts).contains(where: { $0.0.label != $0.1.0 }) {
             metadataSection.arrangedSubviews.last?.removeFromSuperview()
-            metadataSection.addArrangedSubview(makeMetadataGrid(facts))
+            appendMetadataGrid(facts, to: metadataSection)
             return
         }
         for (binding, fact) in zip(metadataFields, facts) {
             updateText(fact.1, in: binding.value)
         }
+        updateMetadataFieldVisibility(facts)
     }
 
     private func makeMetadataGrid(_ facts: [(String, String)]) -> NSView {
         metadataFields.removeAll(keepingCapacity: true)
         return WallpaperLibraryControlStyle.inspectorFacts(facts) { label, value in
-            self.metadataFields.append((label, value))
+            self.metadataFields.append((label, value, value.superview))
         }
+    }
+
+    /// Frame rate only exists for video tracks. Keep the cell in the grid so a
+    /// later metadata update still lands in place, but hide it for audio-only
+    /// or otherwise absent values.
+    private func updateMetadataFieldVisibility(_ facts: [(String, String)]) {
+        let frameRateLabel = String(localized: "Nominal Frame Rate")
+        for (binding, fact) in zip(metadataFields, facts) where binding.label == frameRateLabel {
+            binding.cell?.isHidden = fact.1.isEmpty
+        }
+    }
+
+    /// Record a fresh grid without pinning it yet; a fitting layout may not
+    /// have the view's real width. `ensureMetadataGridWidth` pins it after the
+    /// first positive-width layout.
+    private func appendMetadataGrid(_ facts: [(String, String)], to stack: NSStackView) {
+        metadataGridWidthConstraint?.isActive = false
+        metadataGridWidthConstraint = nil
+        let grid = makeMetadataGrid(facts)
+        metadataGrid = grid
+        stack.addArrangedSubview(grid)
+        updateMetadataFieldVisibility(facts)
+        needsLayout = true
+    }
+
+    /// The grid joins a fitting layout before the view has its final width.
+    /// Pinning it to the section on the first positive-width layout avoids a
+    /// transient width that would start a second preview decode.
+    private func ensureMetadataGridWidth() {
+        guard metadataGridWidthConstraint == nil, bounds.width > 0,
+              let grid = metadataGrid, let section = metadataSection,
+              grid.superview === section,
+              metadataFields.contains(where: { !$0.value.stringValue.isEmpty }) else { return }
+        let width = grid.widthAnchor.constraint(equalTo: section.widthAnchor)
+        width.priority = .defaultHigh
+        metadataGridWidthConstraint = width
+        width.isActive = true
     }
 
     private func addContentSection(_ section: NSView) {
@@ -295,7 +354,7 @@ final class VideoLibraryInspectorView: NSView {
         let stack = VideoLibraryInspectorViews.makeVerticalStack(spacing: 14)
         WallpaperLibraryControlStyle.addSectionDivider(to: stack)
         stack.addArrangedSubview(VideoLibraryInspectorViews.makeSectionTitle(String(localized: "Original Data")))
-        stack.addArrangedSubview(makeMetadataGrid(metadataFacts))
+        appendMetadataGrid(metadataFacts, to: stack)
         metadataSection = stack
         return stack
     }

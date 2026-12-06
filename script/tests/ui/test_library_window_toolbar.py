@@ -67,6 +67,7 @@ class LibraryWindowToolbarTests(unittest.TestCase):
             harness = work / 'Checks.swift'
             harness.write_text('import AppKit\n' + declaration(sheet.read_text(), '@MainActor enum WallpaperLibrarySheetPresentation') + '\n'
                 + declaration(sheet.read_text(), '@MainActor class WallpaperLibraryModalPanel:') + '\n'
+                + declaration(sheet.read_text(), '@MainActor enum TrailingPanelMetrics') + '\n'
                 + declaration(pixabay.read_text(), 'extension NSToolbarItem.Identifier {') + '\n'
                 + fixture.read_text().replace('// ACTUAL_PIXABAY_IDENTIFIERS', pixabay_layout))
             binary = prepare_native_app(work, 'LibraryWindowToolbar')

@@ -8,7 +8,7 @@
 >
 > 长期权威：本计划与[技术栈与架构路线边界](technology-stack-boundaries.md)共同确定最终 UI 为 Swift + AppKit。迁移完成前只维护下列 SwiftUI 残留，不新增 SwiftUI 产品面、设置页、桌面宿主或 hosting bridge；若要改变 0 SwiftUI 目标，必须先修改长期技术路线，而不是在功能批次中隐式扩张。
 
-目标：最终交付一个 0 SwiftUI 的 macOS 原生 AppKit 应用。应用结构以邮件类客户端为参照：左侧原生 source list，右侧模块内容区，顶部统一 NSToolbar，详情/信息面板由 AppKit inspector overlay 或 panel 承载。
+目标：最终交付一个 0 SwiftUI 的 macOS 原生 AppKit 应用。应用结构以邮件类客户端为参照：左侧原生 source list，右侧模块内容区，顶部统一 NSToolbar；详情与播放队列共用右侧平直面板，标题栏为面板标题和关闭让位，独立属性窗口仍复用卡片宿主。
 
 ## 当前判断
 
@@ -34,7 +34,7 @@
 
 ### 界面偏好
 
-资料库背景默认使用 macOS 原生材质。列表取色沿用当前页首张实际内容，当前播放取色沿用已接管壁纸的缩略图，切换列表时保持该颜色。主窗口与设置共用同一取色结果，缺图、停止播放和辅助功能要求高对比度时回到原生底色。取色以可见窗口为需求，使用原有缩略图加载和有界取色缓存。播放队列背景复用详情面板的 `WallpaperPanelSurface`，以平直边界覆盖网格，使用同一套深浅外观和减少透明度处理。
+资料库背景默认使用 macOS 原生材质。列表取色沿用当前页首张实际内容，当前播放取色沿用已接管壁纸的缩略图，切换列表时保持该颜色。主窗口与设置共用同一取色结果，缺图、停止播放和辅助功能要求高对比度时回到原生底色。取色以可见窗口为需求，使用原有缩略图加载和有界取色缓存。播放队列与详情面板共用 `WallpaperPanelSurface`，以平直边界停靠右侧并覆盖网格，使用同一套深浅外观和减少透明度处理；两者共享一个标题栏 slot 与 trailing inset，同时只打开一个。
 
 - 设置「界面」页有应用外观、Dock 应用图标、菜单栏图标、工坊动图预览及侧栏来源。「通用」页管理启动页。恢复初始状态时清除，壁纸播放与个人设置转移沿用各自入口。
 - 启动时默认恢复上次页面，也可指定视频、工坊、喜爱或现有播放列表。启动页菜单打开时读取当前播放列表，初始化从已加载的关系快照验证指定列表，失效时恢复上次有效页。应用外观默认跟随系统，可固定浅色或深色，资料库的封面调色独立。菜单栏默认显示 GPU 使用率，可切换壁纸图标，两种模式都保留更新提示。
@@ -63,16 +63,16 @@
 
 ### Inspector
 
-- `InspectorHostStore`/request/token拥有当前呈现，Shell承接open、mount与关闭动画；模块提供AppKit `NSView`，不重建第二宿主。
+- `InspectorHostStore`/request/token拥有当前呈现，Shell承接open、mount与关闭动画；模块提供AppKit `NSView`，不重建第二宿主。主窗把宿主以 `presentsAsDockedPanel` 停靠到右侧：卡片去圆角/阴影/内缩，使用与队列相同的 `WallpaperPanelSurface` 和 1 pt 边线；独立属性窗口保持原浮动卡片。
 - App InspectorCoordinator 的显式详情请求可重开同项并复用原token/view；同项selection/catalog回填只更新已有内容与actions，不能复活正在关闭或隐藏的详情。实际来源/视图类型变化仍按原替换路径发open；选中项清空发close。详情动作与网格共用已呈现页面的不可变来源快照，无准备快照沿原fallback（本地page、远程single）；旧action保持原来源，后续render重绑。
-- Shell先确定request与卡片宽度，同Main turn发DidPresent供Coordinator及Steam Browser挂载/首次布局，再开始0.24s滑入；不等异步元数据或图片。Video Core helper同步装完整模板（大小缓存或占位、日期占位），stat/日期/AV由同文件@concurrent准备，原单Task回Main补值并保取消。Video完整正文只建一次，预览/标题/摘要/路径保持节点，终值原位更新；facts标签结构或播放列表名称变化仅替换对应内容，复用Style同步value绑定。Video 库发布和重新挂载复查当前源，目录可用性差分独立于 footer 动作入同一视图，直接使用后台结果。源恢复撤销旧读轨并补一次终值，重复动作不复查文件。 [验收](../development/wallpaper-quality-settings-plan.md#video-inspector-source-recovery)
+- Shell先确定request与宽度，同Main turn发DidPresent供Coordinator及Steam Browser挂载/首次布局，再开始与队列相同的0.4s滑入；不等异步元数据或图片。Video Core helper同步装完整模板（大小缓存或占位、日期占位），stat/日期/AV由同文件@concurrent准备，原单Task回Main补值并保取消。Video完整正文只建一次，预览/标题/摘要/路径保持节点，终值原位更新；facts标签结构或播放列表名称变化仅替换对应内容，复用Style同步value绑定。Video 库发布和重新挂载复查当前源，目录可用性差分独立于 footer 动作入同一视图，直接使用后台结果。源恢复撤销旧读轨并补一次终值，重复动作不复查文件。 [验收](../development/wallpaper-quality-settings-plan.md#video-inspector-source-recovery)
 - Online详情在订阅/session就绪后同步装正文，仅跳snapshot首值；后续同值/新值与progress/session反馈保留。重挂载先准备loading再同步读当前内容，旧error仍由详情成功清除，初始preview/detail顺序保持。
-- 关闭中重开从当前偏移反向，只有原本隐藏才设离屏起点；旧关闭完成受原transition generation约束。DidClose由Shell Main完成回调发出，Coordinator当turn释放；Steam独立close订阅仍排队，token归属不混用。焦点捕获/恢复、356/368宽度及面板UI保持。
-- 共享卡片详情按钮沿原生responder交Shell开关：打开含进入中即发原关闭通知，保Steam浏览页订阅；关闭中沿原来源动作重开。遮罩仅放行背后真实且可用的详情按钮，其余背景/滚动/控件仍沿原规则；不另建toggle状态或每来源转发。独立bar无Shell时调用原打开动作，异步取消、token及内容挂载仍归原owner。
+- 关闭中重开从当前reveal反向，重新使用同一display link和smoothstep；打开中的内容更新只更新宽度，不重启动画。旧关闭完成受原transition generation约束。滑入与队列一致由主线程 display link 推进，主线程被布局/解码占用时允许暂停，不再依赖 CA 渲染服务器独立推进。DidClose由Shell Main完成回调发出，Coordinator当turn释放；Steam独立close订阅仍排队，token归属不混用。焦点捕获/恢复、320首选宽度、dock内距16及无遮挡旁的窄窗下限保持；标题栏header随当前持有面板更新（详情infoPanel显示Details）。
+- 共享卡片详情按钮沿原生responder交Shell：详情已打开时点击面板外空白区域关闭面板，不按卡片内容键分流；notice的可交互按钮与播放栏控件仍直接响应、不触发关闭；卡片hover与滚动不被遮挡，方向键选择只更新面板内容而不关闭。菜单、Quick Look的既有打开路径保Steam浏览页订阅。队列与详情互斥：打开一侧先完整收起另一侧，再展开当前面板，两条0.4s动画串行而非并发；交接期间共享inset保持旧面板宽度，并随新面板打开进度平滑过渡到其宽度，标题栏header保持到新header接入，避免中间归零或闪动。不另建toggle状态或每来源转发。异步取消、token及内容挂载仍归原owner。
 
 ### Steam 缩略图状态与资源寿命
 
-网格默认静态、悬停播放，详情打开播放；两者复用每视图一个 `SteamWorkshopPreviewState`，只投影预览状态，资源、缓存与网络仍由原 owner 管理。
+网格默认静态、悬停播放，详情打开播放；两者复用每视图一个 `SteamWorkshopPreviewState`，只投影预览状态，资源、缓存与网络仍由原 owner 管理。详情预览使用与正文同宽的方形容器并完整适配1:1缩略图，不再按横版固定高度裁剪。
 
 - 数据流：已下载记录的本地 preview 优先于远程元数据 URL → 原 `ThumbnailCache` / request coordinator → 静态就绪 → 可选临时 GIF → 原 `NSImageView`。本地图片按可解码尺寸接纳，近黑启发式只用于静态帧挑选和视频候选，不把合法黑图判成丢图。
 - 订阅／在线浏览卡片与邻近预取共用本地来源选择；缺失或损坏的本地预览回退远程。Steam 按显示像素档生成静态 PNG，原动画字节另键保留；暖盘只读派生图，不重复扫描 GIF。方形 aspect-fill 按方向后的双轴选像素，保原最长边 800 上限；超过该上限的原有清晰度限制不作新增放大解码。

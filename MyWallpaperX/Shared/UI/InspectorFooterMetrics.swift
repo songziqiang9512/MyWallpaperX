@@ -10,9 +10,9 @@ enum InspectorFooterMetrics {
     static let height: CGFloat = 38
     static let iconWidth: CGFloat = height
     static let textMinWidth: CGFloat = 96
-    static let textInset: CGFloat = 12
+    static let textInset: CGFloat = 10
     static let textIconWidth: CGFloat = 16
-    static let textIconSpacing: CGFloat = 7
+    static let textIconSpacing: CGFloat = 6
 }
 
 enum InspectorFooterButtonKind {

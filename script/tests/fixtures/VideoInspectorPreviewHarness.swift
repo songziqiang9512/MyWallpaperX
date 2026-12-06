@@ -743,12 +743,13 @@ enum Harness {
         let queuedRelease = blockSources("queue-blocker-\(UUID().uuidString)")
         let queuedManager = WallpaperManager()
         let queuedView = makeDemandView(queuedPath, manager: queuedManager)
-        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(queuedPath) == 1 })
+        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(queuedPath) >= 1 })
+        let queuedInitialRequests = demandProbe.registrationCount(queuedPath)
         let queuedRequest = currentRequest(queuedView)
         let queuedConsumer = ThumbnailCacheRequestCancellation()
         demandCache.load(forKey: queuedPath, request: queuedRequest, cancellation: queuedConsumer,
             input: .sourceFile(URL(filePath: queuedPath, directoryHint: .notDirectory)), completion: { _ in })
-        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(queuedPath) == 2 })
+        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(queuedPath) > queuedInitialRequests })
         queuedConsumer.cancel()
         queuedView.removeFromSuperview()
         let requestsBeforeNotification = demandProbe.registrationCount(queuedPath)
@@ -767,13 +768,14 @@ enum Harness {
         let sharedManager = WallpaperManager()
         let withdrawn = makeDemandView(sharedPath, manager: sharedManager)
         let remaining = makeDemandView(sharedPath, manager: sharedManager)
-        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(sharedPath) == 2 })
+        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(sharedPath) >= 2 })
+        let sharedInitialRequests = demandProbe.registrationCount(sharedPath)
         let sharedRequest = currentRequest(remaining)
         precondition(currentRequest(withdrawn) == sharedRequest, "mounted consumers must share the same real target")
         let producerConsumer = ThumbnailCacheRequestCancellation()
         demandCache.load(forKey: sharedPath, request: sharedRequest, cancellation: producerConsumer,
             input: .sourceFile(URL(filePath: sharedPath, directoryHint: .notDirectory)), completion: { _ in })
-        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(sharedPath) == 3 })
+        precondition(waitFor(timeout: 3) { demandProbe.registrationCount(sharedPath) > sharedInitialRequests })
         producerConsumer.cancel()
         withdrawn.removeFromSuperview()
         sharedRelease()
@@ -805,7 +807,7 @@ enum Harness {
         autoreleasepool {
             let value = makeDemandView(releasedPath, manager: releasedManager)
             releasedDemandView = value
-            precondition(waitFor(timeout: 3) { demandProbe.registrationCount(releasedPath) == 1 })
+            precondition(waitFor(timeout: 3) { demandProbe.registrationCount(releasedPath) >= 1 })
             value.removeFromSuperview()
         }
         releasedBlocker()

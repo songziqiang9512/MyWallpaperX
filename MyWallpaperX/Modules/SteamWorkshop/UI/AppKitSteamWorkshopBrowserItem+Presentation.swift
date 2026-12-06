@@ -171,6 +171,7 @@ extension AppKitSteamWorkshopBrowserItem {
 
     func syncPreviewAnimationState() {
         previewState.setAnimationActive(isPreviewVisible && isHovering
+            && !TrailingPanelMotion.isMoving
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && WallpaperInterfaceSettings.shared.values.workshopPreview == .hoverAndDetails)
     }

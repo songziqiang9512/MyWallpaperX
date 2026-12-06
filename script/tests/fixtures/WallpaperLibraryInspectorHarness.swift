@@ -192,16 +192,14 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         window.setContentSize(NSSize(width: 1000, height: 680))
         let host = split.children.flatMap(\.children).compactMap { $0 as? InspectorHostViewController }.first!
         let animationHost = host.view.superview!, overlay = animationHost.superview!
-        let trailing = overlay.constraints.first {
-            ($0.firstItem as? NSView) === animationHost && $0.firstAttribute == .trailing
-        }!
+        func slideOffset() -> CGFloat { animationHost.frame.maxX - overlay.bounds.maxX }
         func recordHost(_ stage: String, extra: [String: Any] = [:]) {
             let local = NSPoint(x: 10, y: 10)
             let parentPoint = overlay.convert(local, to: overlay.superview)
             let presentationFrame = animationHost.layer?.presentation()?.frame
             var values: [String: Any] = ["stage": stage, "hostFrame": NSStringFromRect(animationHost.frame),
                 "overlayFrame": NSStringFromRect(overlay.frame), "overlayBounds": NSStringFromRect(overlay.bounds),
-                "trailing": trailing.constant, "hidden": overlay.isHidden, "hiddenAncestor": overlay.isHiddenOrHasHiddenAncestor,
+                "trailing": slideOffset(), "hidden": overlay.isHidden, "hiddenAncestor": overlay.isHiddenOrHasHiddenAncestor,
                 "rawHitIsOverlay": overlay.hitTest(local) === overlay,
                 "convertedHitIsOverlay": overlay.hitTest(parentPoint) === overlay,
                 "parentPoint": NSStringFromPoint(parentPoint),
@@ -293,33 +291,35 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         repeat {
             nativeLayoutTurn(split.view)
             let visibleFrame = animationHost.layer?.presentation()?.frame ?? animationHost.frame
-            entranceSettled = abs(trailing.constant) <= 0.5
+            entranceSettled = abs(slideOffset()) <= 0.5
                 && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
                 && abs(visibleFrame.maxX - overlay.bounds.maxX) <= 0.5
             if !entranceSettled { await pump() }
         } while !entranceSettled && Date() < entranceDeadline
         checks["native-inspector-entrance-settles-before-stable-geometry-probes"] = entranceSettled
         let closeCountBeforeReplacement = probe.closes.count
-        let hostParent = host.parent, originalTrailing = trailing.constant
+        let hostParent = host.parent, originalTrailing = slideOffset()
         recordHost("before-selected-ref-replacement")
         let dimmingPoint = NSPoint(x: 10, y: 10)
-        checks["real-inspector-viewport-leaves-a-native-dimming-hit-outside-the-panel"] = overlay.bounds.width > animationHost.frame.width
+        checks["real-inspector-viewport-leaves-the-library-interactive-outside-the-panel"] = overlay.bounds.width > animationHost.frame.width
             && overlay.bounds.contains(dimmingPoint) && !animationHost.frame.contains(dimmingPoint)
-            && overlay.hitTest(overlay.convert(dimmingPoint, to: overlay.superview)) === overlay
+            && overlay.hitTest(overlay.convert(dimmingPoint, to: overlay.superview)) == nil
         let mountsBeforeReplacement = probe.mounts.count
         coordinator.syncSelection(content: secondVideoValue)
         let secondView = probe.mounts.last!.1 as! VideoLibraryInspectorView
         checks["selected-ref-replacement-mounts-in-the-same-real-host-turn"] = coordinator.inspectedReference == secondVideo
             && coordinator.inspectorToken != videoToken && host.parent === hostParent && !overlay.isHidden
-            && secondView.isDescendant(of: host.view) && videoView.superview == nil
+            && secondView.isDescendant(of: host.view)
             && probe.mounts.count == mountsBeforeReplacement + 1 && probe.closes.count == closeCountBeforeReplacement
-            && trailing.constant == originalTrailing
+            && slideOffset() == originalTrailing
         await pump(); split.view.layoutSubtreeIfNeeded()
+        try await waitUntil("replacement crossfade") { videoView.superview == nil }
+        checks["replacement-crossfade-detaches-the-old-view"] = videoView.superview == nil
         recordHost("after-selected-ref-replacement", extra: ["nativeMounts": secondView.nativeMounts,
             "originalTrailing": originalTrailing, "edgeDelta": animationHost.frame.maxX - overlay.bounds.maxX])
         checks["replacement-does-not-reenter-slide-or-remount-after-late-present-echo"] = secondView.nativeMounts == 1
             && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
-            && overlay.hitTest(NSPoint(x: 10, y: 10)) === overlay
+            && overlay.hitTest(NSPoint(x: 10, y: 10)) == nil
         coordinator.syncSelection(content: videoValue); await pump()
         coordinator.inspect(content: webValue); await pump()
         let webToken = coordinator.inspectorToken!
@@ -328,7 +328,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         split.view.layoutSubtreeIfNeeded()
         checks["cross-provider-content-keeps-host-and-updates-native-panel-width"] = host.parent === hostParent
             && webView.isDescendant(of: host.view) && !overlay.isHidden && probe.closes.count == closeCountBeforeReplacement
-            && abs(animationHost.frame.width - (356 + 24)) <= 0.5
+            && abs(animationHost.frame.width - TrailingPanelMetrics.width(preferred: TrailingPanelMetrics.inspectorPreferredWidth, available: overlay.bounds.width)) <= 0.5
             && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
         videoView.actions.onPrimary(); videoView.actions.onToggleFavorite(); videoView.actions.onChoosePlaylist(nil)
         checks["old-provider-buttons-cannot-act-on-new-inspection"] = primary == [video] && favorites == [video] && memberships == [video]
@@ -894,16 +894,16 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         let reopenedToken = coordinator.inspectorToken!, reopenedView = probe.mounts.last!.1
         checks["selection-during-close-reopens-existing-host-with-new-lease"] = reopenedToken != closingToken
             && !overlay.isHidden && reopenedView.isDescendant(of: host.view)
-            && overlay.hitTest(NSPoint(x: 10, y: 10)) === overlay
+            && overlay.hitTest(NSPoint(x: 10, y: 10)) == nil
         await pump()
-        let inFlightTrailing = trailing.constant
+        let inFlightTrailing = slideOffset()
         coordinator.syncSelection(content: imageValue)
         let finalToken = coordinator.inspectorToken!, finalView = probe.mounts.last!.1
-        checks["selection-during-entrance-preserves-current-slide-offset"] = trailing.constant == inFlightTrailing
+        checks["selection-during-entrance-preserves-current-slide-offset"] = slideOffset() == inFlightTrailing
             && !overlay.isHidden && finalView.isDescendant(of: host.view)
         InspectorHostActions.postMount(module: closingToken.module, cardID: closingToken.cardID, hostedView: closingView)
         InspectorHostActions.postClose(module: closingToken.module, cardID: closingToken.cardID)
-        try? await Task.sleep(for: .milliseconds(350))
+        try? await Task.sleep(for: .milliseconds(500))
         split.view.layoutSubtreeIfNeeded()
         recordHost("after-obsolete-animation-and-real-token-messages", extra: [
             "tokenMatches": coordinator.inspectorToken == finalToken, "finalInHost": finalView.isDescendant(of: host.view),
@@ -911,7 +911,7 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
             "edgeDelta": animationHost.frame.maxX - overlay.bounds.maxX])
         checks["late-real-mount-close-and-obsolete-animation-cannot-replace-or-hide-new-panel"] = coordinator.inspectorToken == finalToken
             && finalView.isDescendant(of: host.view) && closingView.superview == nil && reopenedView.superview == nil
-            && !overlay.isHidden && overlay.hitTest(NSPoint(x: 10, y: 10)) === overlay
+            && !overlay.isHidden && overlay.hitTest(NSPoint(x: 10, y: 10)) == nil
             && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
         coordinator.closeInspector()
         let remoteFile = PixabayVideoFile(url: "https://cdn.pixabay.com/owned-video.mp4", width: 1920, height: 1080, size: 4096, thumbnail: "https://cdn.pixabay.com/owned-preview.jpg")

@@ -9,9 +9,12 @@ import Combine
     private let steam: SteamWorkshopService
     private let workspace: WallpaperLibraryWorkspace
     private let commands: WallpaperLibraryCommands
-    private var onQueueWillOpen: (() -> Void)?
-    var onBottomClearanceChange: ((CGFloat) -> Void)?
-    private var onQueueOcclusionChange: ((CGFloat, NSView) -> Void)?
+    private var onQueueWillOpen: ((@escaping () -> Void) -> Void)?
+    private var queueOpenPending = false
+    private var onTrailingPanelOcclusionChange: ((CGFloat, NSView?) -> Void)?
+    /// Called when a queue open request ends without presenting the queue, or
+    /// when the queue finishes closing, so a handoff can release its held slot.
+    var onTrailingPanelIdle: (() -> Void)?
     private weak var chrome: WallpaperLibraryPageChrome?
     private let glass = PlaybackBarGlassView()
     private lazy var dock = PlaybackBarDockView(glass: glass)
@@ -60,12 +63,13 @@ import Combine
         super.init()
     }
 
-    func install(in chrome: WallpaperLibraryPageChrome, onQueueOcclusionChange: @escaping (CGFloat, NSView) -> Void,
-                 onQueueWillOpen: @escaping () -> Void) {
+    func install(in chrome: WallpaperLibraryPageChrome, onTrailingPanelOcclusionChange: @escaping (CGFloat, NSView?) -> Void,
+                 onQueueWillOpen: @escaping (@escaping () -> Void) -> Void) {
         self.chrome = chrome
         self.onQueueWillOpen = onQueueWillOpen
-        self.onQueueOcclusionChange = onQueueOcclusionChange
+        self.onTrailingPanelOcclusionChange = onTrailingPanelOcclusionChange
         let host = chrome.view
+        glass.identifier = NSUserInterfaceItemIdentifier("WallpaperPlaybackBar")
         let content = NSView()
         content.clipsToBounds = true
         compact.isBordered = false
@@ -184,7 +188,6 @@ import Combine
             guard let self else { return }
             self.setExpanded(false, animated: false)
             self.chrome?.setNoticeBottomClearance(0)
-            self.onBottomClearanceChange?(0)
         }
         dock.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(dock)
@@ -399,7 +402,6 @@ import Combine
         if visible {
             let clearance = PlaybackBarGlassView.expandedHeight + 10
             chrome?.setNoticeBottomClearance(clearance)
-            onBottomClearanceChange?(clearance)
         } else {
             keyboardFocusDeparture = nil
             coverImage.clearHover()
@@ -517,30 +519,61 @@ import Combine
 
     var canToggleQueue: Bool { permitsInput && reference != nil }
 
+    /// The Inspector and the queue share this trailing inset; the composition
+    /// forwards whichever panel is visible.
+    func setTrailingOcclusion(_ width: CGFloat) {
+        glass.setTrailingOcclusion(width)
+    }
+
     func containsPlaybackControl(at point: NSPoint) -> Bool {
         guard let host = glass.superview, showing, glass.window?.isVisible == true else { return false }
         return glass.hitTest(host.convert(point, from: nil)) != nil
     }
+    var isQueueOpen: Bool { queuePanel?.isOpen == true }
+    /// True while the queue is open or still sliding out. The Inspector gate
+    /// must wait for the full close, not just `isOpen == false`.
+    var isQueuePresented: Bool { queuePanel.map { !$0.isHidden } ?? false }
+
+    /// An explicit Inspector open supersedes a queue open that is still waiting
+    /// for that Inspector to close.
+    func cancelPendingQueueOpen() { queueOpenPending = false }
+
     var queueActionTitle: String {
         queuePanel?.isOpen == true ? String(localized: "Hide Playback Queue") : String(localized: "Playback Queue")
     }
 
     @objc func toggleQueue() {
-        guard canToggleQueue, let host = chrome?.view else { return }
+        guard canToggleQueue, chrome?.view != nil else { return }
         volumeDisclosure.setOpen(false, animated: false)
         if queuePanel?.isOpen == true {
             closeQueue(animated: true, restoringFocus: NSApp.currentEvent?.type == .keyDown)
             return
         }
-        onQueueWillOpen?()
+        guard !queueOpenPending else { return }
+        queueOpenPending = true
+        let proceed = { [weak self] in
+            guard let self, self.queueOpenPending else { return }
+            self.queueOpenPending = false
+            self.presentQueue()
+        }
+        if let onQueueWillOpen {
+            onQueueWillOpen(proceed)
+        } else {
+            proceed()
+        }
+    }
+
+    private func presentQueue() {
+        guard canToggleQueue, let host = chrome?.view else {
+            onTrailingPanelIdle?()
+            return
+        }
         if queuePanel == nil {
             let panel = WallpaperPlaybackQueuePanel(manager: manager, workspace: workspace,
                 artwork: WallpaperLibraryArtworkProvider.liveLoader(manager: manager, images: SILService.shared, steam: steam, pixabay: PixabayService.shared))
             panel.onClose = { [weak self] restoreFocus in self?.closeQueue(animated: true, restoringFocus: restoreFocus) }
             panel.onOcclusionChange = { [weak self, weak panel] width in
-                self?.glass.setTrailingOcclusion(width)
-                self?.chrome?.setQueueTrailingOcclusion(width)
-                if let panel { self?.onQueueOcclusionChange?(width, panel.header) }
+                self?.onTrailingPanelOcclusionChange?(width, panel?.header)
             }
             panel.autoresizingMask = [.minXMargin, .height]
             host.addSubview(panel, positioned: .below, relativeTo: dock)
@@ -553,15 +586,27 @@ import Combine
     }
 
     @discardableResult
-    func closeQueue(animated: Bool, restoringFocus: Bool = false) -> Bool {
-        guard let queuePanel, queuePanel.isOpen || (!animated && !queuePanel.isHidden) else { return false }
+    func closeQueue(animated: Bool, restoringFocus: Bool = false, completion: (() -> Void)? = nil) -> Bool {
+        guard let queuePanel else {
+            completion?(); onTrailingPanelIdle?(); return false
+        }
+        guard queuePanel.isOpen || !queuePanel.isHidden else {
+            completion?(); onTrailingPanelIdle?(); return false
+        }
         let window = queuePanel.window
         if let focus = window?.firstResponder as? NSView,
            focus === queue || focus.isDescendant(of: queuePanel) || focus.isDescendant(of: queuePanel.header) {
             if showing, restoringFocus { focusPlaybackControl(expanded ? queue : compact) }
             else { window?.makeFirstResponder(nil) }
         }
-        queuePanel.setOpen(false, animated: animated)
+        queuePanel.setOpen(false, animated: animated) { [weak self] in
+            guard let self else { completion?(); return }
+            // A reversal must not run the caller's close completion; that
+            // caller is waiting to open the other trailing panel.
+            guard self.queuePanel?.isOpen == false else { return }
+            completion?()
+            self.onTrailingPanelIdle?()
+        }
         updateQueueButton(open: false)
         scheduleRefresh()
         return true
@@ -769,6 +814,7 @@ private final class PlaybackBarGlassView: NSGlassEffectView {
     }
 
     func setTrailingOcclusion(_ width: CGFloat) {
+        guard trailingOcclusion != width else { return }
         trailingOcclusion = width
         layoutCapsule()
     }

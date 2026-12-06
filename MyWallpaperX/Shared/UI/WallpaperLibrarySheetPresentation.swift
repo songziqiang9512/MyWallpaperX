@@ -121,3 +121,115 @@ import AppKit
         }
     }
 }
+
+/// Shared geometry for the main window's right-edge panels. The queue and the
+/// Inspector use the same surface, header and titlebar slot, so only one of
+/// them can own the trailing edge at a time.
+@MainActor enum TrailingPanelMetrics {
+    static let headerHeight: CGFloat = 36
+    /// Below this visible width the title and close control cannot lay out
+    /// without a negative title gap; the header is installed once the slide
+    /// has room for it.
+    static let headerMinimumWidth: CGFloat = 80
+    static let queuePreferredWidth: CGFloat = 270
+    /// The docked Inspector is intentionally narrower than the floating host.
+    static let inspectorPreferredWidth: CGFloat = 320
+    /// The expanded playback capsule needs this much content width beside a
+    /// panel. A panel that would cross it is narrowed instead of covering the
+    /// capsule.
+    static let minimumPlaybackArea: CGFloat = 436
+    /// The queue's native slide: a smoothstep reveal driven by the display
+    /// link. The Inspector uses the same motion so both panels feel identical.
+    static let motionDuration: CFTimeInterval = 0.4
+
+    static func width(preferred: CGFloat, available: CGFloat) -> CGFloat {
+        min(preferred, max(0, available - minimumPlaybackArea))
+    }
+
+    static func motionEase(_ value: CGFloat) -> CGFloat {
+        let t = min(1, max(0, value))
+        return t * t * (3 - 2 * t)
+    }
+}
+
+/// A hosted controller that can expose a titlebar header without the shell
+/// linking directly to its concrete class.
+@MainActor protocol TrailingPanelHeaderProviding: AnyObject {
+    var panelHeaderView: NSView? { get }
+}
+
+/// Title and close control for a right-edge panel. The host reparents this view
+/// into the window's titlebar accessory so the toolbar yields to the panel.
+@MainActor final class TrailingPanelHeaderView: NSView {
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let closeButton = NSButton(frame: .zero)
+    var onClose: (() -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        titleLabel.font = .systemFont(ofSize: 16, weight: .bold)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        setAccessibilityElement(false)
+        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)
+        closeButton.bezelStyle = .glass
+        closeButton.borderShape = .capsule
+        closeButton.imagePosition = .imageOnly
+        closeButton.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
+        closeButton.target = self
+        closeButton.action = #selector(close)
+        closeButton.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(titleLabel)
+        addSubview(closeButton)
+        NSLayoutConstraint.activate([
+            closeButton.widthAnchor.constraint(equalToConstant: 36),
+            closeButton.heightAnchor.constraint(equalTo: closeButton.widthAnchor),
+            closeButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            closeButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: closeButton.leadingAnchor, constant: -8),
+            titleLabel.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor)
+        ])
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: TrailingPanelMetrics.headerHeight)
+    }
+
+    func configure(title: String, closeHelp: String) {
+        titleLabel.stringValue = title
+        titleLabel.setAccessibilityLabel(title)
+        closeButton.toolTip = closeHelp
+        closeButton.setAccessibilityLabel(closeHelp)
+    }
+
+    @objc private func close() { onClose?() }
+}
+
+/// Shared animation demand for the trailing queue/Inspector surfaces. Steam
+/// GIF cards sample this to pause decode/display while a panel is sliding.
+@MainActor enum TrailingPanelMotion {
+    static let didChange = Notification.Name("TrailingPanelMotionDidChange")
+    private static var depth = 0
+    private(set) static var isMoving = false
+
+    static func begin() {
+        depth += 1
+        publish()
+    }
+
+    static func end() {
+        depth = max(0, depth - 1)
+        publish()
+    }
+
+    private static func publish() {
+        let next = depth > 0
+        guard next != isMoving else { return }
+        isMoving = next
+        NotificationCenter.default.post(name: didChange, object: nil)
+    }
+}

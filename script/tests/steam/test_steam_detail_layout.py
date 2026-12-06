@@ -40,6 +40,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',
                 core / 'SteamWorkshopDownloadProgress.swift', core / 'SteamWorkshopDetailRefreshSupport.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift',
+                ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift',
                 ROOT / 'MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift',
                 ROOT / 'MyWallpaperX/Shared/Components/ActionMenuItem.swift',
@@ -81,6 +82,10 @@ class SteamDetailLayoutTests(unittest.TestCase):
             fragments.append(declaration(read(core / 'SteamWorkshopPreviewImageSupport.swift'),
                 'nonisolated func steamWorkshopLocalPreviewCacheKey('))
             fragments.append(declaration(read(ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift'), 'enum WallpaperCardProgressPalette'))
+            fragments.append('extension Notification.Name {\n'
+                '    static let inspectorHostMotionDidBegin = Notification.Name("InspectorHostMotionDidBegin")\n'
+                '    static let inspectorHostMotionDidEnd = Notification.Name("InspectorHostMotionDidEnd")\n'
+                '}')
             service = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift')
             fragments.append('extension SteamWorkshopService {\n' + '\n\n'.join(declaration(service, prefix) for prefix in [
                 'private enum ScenePropertyOverrideStore', '    func scenePropertyOverrides(',

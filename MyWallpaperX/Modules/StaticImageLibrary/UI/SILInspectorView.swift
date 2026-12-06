@@ -16,6 +16,8 @@ final class SILInspectorView: NSView {
     private var renderedWallpaper: SILWallpaper?
     private var previewPath: String?
     private var previewRequest: ThumbnailRequest?
+    private var lastPreviewViewWidth: CGFloat = 0
+    private var lastPreviewScale: CGFloat = 0
     private var previewCancellation: ThumbnailCacheRequestCancellation?
 
     private var wallpaper: SILWallpaper {
@@ -61,7 +63,17 @@ final class SILInspectorView: NSView {
         guard let window, let request = ThumbnailRequest(size: previewSurface.bounds.size,
             scale: window.backingScaleFactor, mode: .fill) else { return }
         let sourcePath = wallpaper.path
-        guard previewPath != sourcePath || previewRequest != request || previewCancellation?.cancelled == true else { return }
+        let scale = window.backingScaleFactor
+        // Content updates can jitter the preview surface without changing the
+        // panel. Only a real viewport width or backing-scale change needs a
+        // new decode; a path change or a cancelled lease does too.
+        let reload = previewPath != sourcePath
+            || abs(bounds.width - lastPreviewViewWidth) > 0.5
+            || scale != lastPreviewScale
+            || previewCancellation?.cancelled == true
+        guard reload else { return }
+        lastPreviewViewWidth = bounds.width
+        lastPreviewScale = scale
         previewCancellation?.cancel()
         if previewPath != nil, previewPath != sourcePath { previewSurface.updateImage(nil) }
         let cancellation = ThumbnailCacheRequestCancellation()
@@ -321,9 +333,9 @@ final class SILInspectorView: NSView {
             buttonGroup.topAnchor.constraint(equalTo: stack.topAnchor),
             buttonGroup.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
 
-            // 总宽不变（面板 356，键区 352）：添加标签改纯图标键（38），
-            // 腾出的宽度给设为壁纸/查看文件两键等分（各 ~151，四字标题
-            // 文字区 ~104pt 不截断）；键间距保持 6pt。
+            // 总宽不变（面板 320，内容区 288，键区 284）：添加标签改纯图标键（38），
+            // 腾出的宽度给设为壁纸/查看文件两键等分（各 117，四字标题
+            // 文字区 ~75pt 不截断）；键间距保持 6pt。
             wallpaperButton.leadingAnchor.constraint(equalTo: buttonGroup.leadingAnchor),
             wallpaperButton.topAnchor.constraint(equalTo: buttonGroup.topAnchor),
             wallpaperButton.bottomAnchor.constraint(equalTo: buttonGroup.bottomAnchor),

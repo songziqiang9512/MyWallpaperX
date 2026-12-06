@@ -5,6 +5,7 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
     private let imageView = NSImageView()
     private let placeholderView = SteamWorkshopPreviewPlaceholderView()
     private var previewPreference: AnyCancellable?
+    private var panelMotionObserver: NSObjectProtocol?
     let previewState = SteamWorkshopPreviewState(loaders: .live(priority: .userInitiated))
 
     override init(frame frameRect: NSRect) {
@@ -31,6 +32,9 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
         previewState.onChange = { [weak self] in self?.applyPreviewState() }
         previewPreference = WallpaperInterfaceSettings.shared.publisher(for: \.workshopPreview).dropFirst()
             .sink { [weak self] _ in self?.updateAnimationDemand() }
+        panelMotionObserver = NotificationCenter.default.addObserver(
+            forName: TrailingPanelMotion.didChange, object: nil, queue: .main
+        ) { [weak self] _ in self?.updateAnimationDemand() }
     }
 
     override func viewDidMoveToWindow() {
@@ -53,8 +57,13 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
         updateAnimationDemand()
     }
 
+    deinit {
+        if let panelMotionObserver { NotificationCenter.default.removeObserver(panelMotionObserver) }
+    }
+
     private func updateAnimationDemand() {
         previewState.setAnimationActive(window != nil && !isHiddenOrHasHiddenAncestor
+            && !TrailingPanelMotion.isMoving
             && WallpaperInterfaceSettings.shared.values.workshopPreview != .staticCover)
     }
 
@@ -89,7 +98,7 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
 
         let widthScale = containerBounds.width / image.size.width
         let heightScale = containerBounds.height / image.size.height
-        let scale = max(widthScale, heightScale)
+        let scale = min(widthScale, heightScale)
         let fittedWidth = image.size.width * scale
         let fittedHeight = image.size.height * scale
         imageView.frame = CGRect(

@@ -50,7 +50,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         composition.onGridLayoutChanged = { [weak self] in self?.toolbar.refreshSourceLayout() }
         toolbar.onFilterEdited = { [weak composition] in composition?.render() }
         composition.onNavigationContextChanged = { [weak self] in self?.toolbar.refresh() }
-        composition.start { [weak self] width, header in self?.toolbar.setQueueTrailingInset(width, header: header) }
+        composition.start { [weak self] width, header in self?.toolbar.setTrailingPanelInset(width, header: header) }
     }
 
     @available(*, unavailable)

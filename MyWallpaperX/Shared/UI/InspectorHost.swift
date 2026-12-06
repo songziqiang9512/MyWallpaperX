@@ -5,8 +5,6 @@
 
 import AppKit
 
-let inspectorHostAnimationDuration: Double = 0.24
-
 enum InspectorHostUserInfoKey {
     static let module = "module"
     static let cardID = "cardID"
@@ -177,9 +175,8 @@ final class InspectorHostStore {
     }
 
     func present(_ request: InspectorHostRequest) {
-        if currentRequest?.token != request.token {
-            hostedContentView = nil
-        }
+        // Keep the previous view mounted until the coordinator posts the next
+        // mount. Clearing here exposes an empty frame between two cards.
         currentRequest = request
         onChange?()
     }
@@ -202,4 +199,11 @@ final class InspectorHostStore {
         currentRequest = nil
         onChange?()
     }
+}
+
+extension Notification.Name {
+    /// The docked Inspector surface is mid slide. Hosted detail views use this
+    /// to defer expensive body rebuilds until the surface has settled.
+    static let inspectorHostMotionDidBegin = Notification.Name("InspectorHostMotionDidBegin")
+    static let inspectorHostMotionDidEnd = Notification.Name("InspectorHostMotionDidEnd")
 }

@@ -2,9 +2,7 @@ import AppKit
 
 /// A view of the committed source and the existing Recently Used collection.
 @MainActor final class WallpaperPlaybackQueuePanel: NSView, NSTableViewDelegate {
-    private static let preferredWidth: CGFloat = 270
-    // Full playback controls and the dock's 18 pt margins fit in the remaining area.
-    private static let minimumPlaybackArea: CGFloat = 436
+    private static let preferredWidth = TrailingPanelMetrics.queuePreferredWidth
     private static let rowHeight: CGFloat = 46
     private enum RowID: Hashable {
         case history(WallpaperReference), upcoming(WallpaperReference), message
@@ -58,10 +56,12 @@ import AppKit
     private var reveal: CGFloat = 0
     private var slide: (start: CGFloat, time: CFTimeInterval, duration: CFTimeInterval)?
     private var slideClock: CADisplayLink?
+    private var isTrailingMotionBroadcast = false
+    private var transitionCompletions: [() -> Void] = []
     private let manager: WallpaperManager
     private let workspace: WallpaperLibraryWorkspace
     private let loadArtwork: WallpaperLibraryArtworkProvider.Loader
-    let header = NSView()
+    let header = TrailingPanelHeaderView()
     private let sectionTitle = NSTextField(labelWithString: "")
     private let sourceLabel = NSTextField(labelWithString: "")
     private var sectionHeight: NSLayoutConstraint!
@@ -89,22 +89,9 @@ import AppKit
         backdrop.autoresizingMask = [.width, .height]
         addSubview(backdrop)
 
-        let heading = NSTextField(labelWithString: String(localized: "Playback Queue"))
-        heading.font = .systemFont(ofSize: 16, weight: .bold)
-        heading.lineBreakMode = .byTruncatingTail
-        heading.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        let dismissTitle = String(localized: "Hide Playback Queue")
-        let close = NSButton(image: NSImage(systemSymbolName: "xmark", accessibilityDescription: nil) ?? NSImage(),
-                             target: self, action: #selector(dismiss))
-        close.bezelStyle = .glass
-        close.borderShape = .capsule
-        close.symbolConfiguration = .init(pointSize: 14, weight: .semibold)
-        close.toolTip = dismissTitle
-        close.setAccessibilityLabel(dismissTitle)
-        for view in [heading, close] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            header.addSubview(view)
-        }
+        header.configure(title: String(localized: "Playback Queue"),
+                         closeHelp: String(localized: "Hide Playback Queue"))
+        header.onClose = { [weak self] in self?.dismiss() }
         sectionTitle.font = .systemFont(ofSize: 14, weight: .semibold)
         sourceLabel.font = .systemFont(ofSize: 12)
         sourceLabel.textColor = .secondaryLabelColor
@@ -154,12 +141,6 @@ import AppKit
         addSubview(body)
         addSubview(edge)
         NSLayoutConstraint.activate([
-            close.widthAnchor.constraint(equalToConstant: 36), close.heightAnchor.constraint(equalTo: close.widthAnchor),
-            close.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -8),
-            close.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            heading.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
-            heading.trailingAnchor.constraint(lessThanOrEqualTo: close.leadingAnchor, constant: -8),
-            heading.centerYAnchor.constraint(equalTo: close.centerYAnchor),
             sectionHeight, sectionTitleTop,
             sourceLabel.topAnchor.constraint(equalTo: sectionTitle.bottomAnchor, constant: 2),
             body.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor), body.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -188,8 +169,16 @@ import AppKit
         onClose?(NSApp.currentEvent?.type == .keyDown)
     }
 
-    func setOpen(_ open: Bool, animated: Bool) {
-        guard superview != nil, open != isOpen || (!animated && slide != nil) else { return }
+    func setOpen(_ open: Bool, animated: Bool, completion: (() -> Void)? = nil) {
+        guard superview != nil else { completion?(); return }
+        if let completion { transitionCompletions.append(completion) }
+        if open == isOpen {
+            if slide != nil { return }
+            settleTransition()
+            return
+        }
+        // A reversal keeps earlier completions: those callers are already
+        // superseded and guard their own token/generation.
         isOpen = open
         acceptsInput = false
         if open {
@@ -208,8 +197,12 @@ import AppKit
             settleTransition()
             return
         }
-        let duration = max(0.06, 0.4 * Double(abs(target - reveal)))
+        let duration = max(0.06, TrailingPanelMetrics.motionDuration * Double(abs(target - reveal)))
         slide = (reveal, CACurrentMediaTime(), duration)
+        if !isTrailingMotionBroadcast {
+            isTrailingMotionBroadcast = true
+            TrailingPanelMotion.begin()
+        }
         if slideClock == nil {
             let clock = displayLink(target: self, selector: #selector(advanceSlide(_:)))
             slideClock = clock
@@ -247,10 +240,14 @@ import AppKit
     }
 
     private func panelWidth(in width: CGFloat) -> CGFloat {
-        min(Self.preferredWidth, max(0, width - Self.minimumPlaybackArea))
+        TrailingPanelMetrics.width(preferred: Self.preferredWidth, available: width)
     }
 
     private func settleTransition() {
+        if isTrailingMotionBroadcast {
+            isTrailingMotionBroadcast = false
+            TrailingPanelMotion.end()
+        }
         slideClock?.invalidate()
         slideClock = nil
         slide = nil
@@ -259,11 +256,21 @@ import AppKit
         acceptsInput = isOpen
         if !isOpen { isHidden = true }
         superview?.refreshLibraryGridHover()
-        guard !isOpen else { return }
+        guard !isOpen else {
+            drainTransitionCompletions()
+            return
+        }
         revision = nil
         scroll.resetViewport()
         rows.removeAll()
         dataSource.apply(NSDiffableDataSourceSnapshot<Int, RowID>(), animatingDifferences: false)
+        drainTransitionCompletions()
+    }
+
+    private func drainTransitionCompletions() {
+        let completions = transitionCompletions
+        transitionCompletions.removeAll()
+        completions.forEach { $0() }
     }
 
     func synchronize() {

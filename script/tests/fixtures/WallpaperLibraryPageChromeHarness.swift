@@ -4,13 +4,12 @@ import Combine
 // ACTUAL_PRESENTATION_VALUE
 // ACTUAL_DIRECTORY_ACTION
 // ACTUAL_TINT_SURFACE
-// The real Inspector container and hit testing are included. Only its animation
-// constants, notification name and presentation payload are irrelevant leaves.
-private let inspectorHostAnimationDuration: Double = 0.24
-private let inspectorHostSlideInTiming = CAMediaTimingFunction(controlPoints: 0.22, 1.12, 0.32, 1)
-private let inspectorHostSlideOutTiming = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.22, 1)
-private protocol ToolbarGridScrollDismissalSurface: AnyObject {}
-extension Notification.Name { static let inspectorHostCloseRequested = Self("chrome-fixture-inspector-close") }
+// The real Inspector container and hit testing are included.
+extension Notification.Name {
+    static let inspectorHostCloseRequested = Self("chrome-fixture-inspector-close")
+    static let inspectorHostMotionDidBegin = Self("chrome-fixture-inspector-motion-begin")
+    static let inspectorHostMotionDidEnd = Self("chrome-fixture-inspector-motion-end")
+}
 // ACTUAL_INSPECTOR_HOST
 
 @MainActor private final class ChromePresentation {
@@ -115,8 +114,10 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         probe.workspace.catalog.catalog.loadedProviders = Set(WallpaperProvider.allCases)
         let inspector = NSViewController(); inspector.view = NSView()
         let container = InspectorDetailContainerViewController(contentController: chrome, overlayController: inspector,
-            permitsNoticeInteraction: { [weak chrome] in chrome?.permitsNoticeInteraction(at: $0) ?? false },
-            onNoticeOcclusionChange: { [weak chrome] in chrome?.setNoticeTrailingOcclusion($0) })
+            onNoticeOcclusionChange: { [weak chrome] in chrome?.setTrailingPanelOcclusion($0) })
+        var outsideDismissals = 0
+        container.permitsOutsideInteraction = { [weak chrome] point in chrome?.permitsNoticeInteraction(at: point) ?? false }
+        container.onDismissPanel = { outsideDismissals += 1 }
         let window = NSWindow(contentRect: NSRect(x: 200, y: 160, width: 1000, height: 700),
             styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -286,7 +287,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["first-failure-with-entry-only-publication-keeps-real-local-cards"] =
             grid.collection.numberOfItems(inSection: 0) == values.count && label(coldFailure) != nil
         window.setContentSize(NSSize(width: 680, height: 700)); settle()
-        container.setOverlayVisible(true, panelWidth: 360, panelOffset: 0, animated: false)
+        container.setOverlayVisible(true, panelWidth: 360, animated: false)
         settle()
         let retryPoint = activeRetry.convert(NSPoint(x: activeRetry.bounds.midX, y: activeRetry.bounds.midY), to: nil)
         let hit = container.view.hitTest(container.view.superview!.convert(retryPoint, from: nil))
@@ -296,13 +297,6 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let panelRect = inspector.view.convert(inspector.view.bounds, to: nil)
         checks["narrow-detail-width-keeps-the-whole-notice-action-clear-of-the-inspector-panel"] =
             activeRetry.bounds.width > 0 && retryRect.maxX < panelRect.minX && window.contentLayoutRect.contains(retryRect)
-        container.setPlaybackBottomClearance(60)
-        settle()
-        let raisedPanel = inspector.view.convert(inspector.view.bounds, to: nil)
-        checks["inspector-reserves-the-visible-playback-band-and-keeps-its-top-edge"] =
-            raisedPanel.minY - panelRect.minY == 60 && raisedPanel.maxY == panelRect.maxY
-        container.setPlaybackBottomClearance(0)
-        settle()
         let panelPoint = inspector.view.convert(NSPoint(x: inspector.view.bounds.midX, y: inspector.view.bounds.midY), to: nil)
         let panelHit = container.view.hitTest(container.view.superview!.convert(panelPoint, from: nil))
         checks["notice-passthrough-does-not-take-inspector-panel-controls-or-blank-dimming"] =
@@ -324,19 +318,16 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             probe.pixabay.refreshes == beforeRetry + 1 && closeRequests == 0
         let blank = detail.view.convert(NSPoint(x: 40, y: detail.view.bounds.midY), to: nil)
         let blankHit = container.view.hitTest(container.view.superview!.convert(blank, from: nil))
-        checks["ordinary-content-blank-keeps-the-original-inspector-dimming-hit"] = blankHit is InspectorOverlayPassthroughView
+        checks["ordinary-content-blank-falls-through-the-parallel-panel"] = !(blankHit is InspectorOverlayPassthroughView)
             && !chrome.permitsNoticeInteraction(at: blank)
-        let blankDown = NSEvent.mouseEvent(with: .leftMouseDown, location: blank, modifierFlags: [],
-            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-            context: nil, eventNumber: 3, clickCount: 1, pressure: 1)!
-        window.sendEvent(blankDown)
-        checks["ordinary-content-blank-click-still-sends-only-the-original-inspector-close"] = closeRequests == 1
-            && probe.pixabay.refreshes == beforeRetry + 1
+        _ = try await click(blank)
+        checks["outside-blank-click-dismisses-through-the-real-event-path"] = outsideDismissals == 1
+            && closeRequests == 0 && probe.pixabay.refreshes == beforeRetry + 1
         let inspectorWheel = NSEvent(cgEvent: CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -24, wheel2: 0, wheel3: 0)!)!
-        (blankHit as! InspectorOverlayPassthroughView).scrollWheel(with: inspectorWheel)
+        container.view.scrollWheel(with: inspectorWheel)
         FileHandle.standardError.write(Data("Chrome wheel after: refreshes=\(probe.pixabay.refreshes), closes=\(closeRequests)\n".utf8))
-        checks["original-inspector-wheel-handler-still-closes-without-running-a-notice-action"] = closeRequests == 2
-            && probe.pixabay.refreshes == beforeRetry + 1
+        checks["outside-wheel-does-not-dismiss-or-run-a-notice-action"] = outsideDismissals == 1
+            && closeRequests == 0 && probe.pixabay.refreshes == beforeRetry + 1
         activeRetry.isEnabled = false
         checks["disabled-notice-button-does-not-cross-the-inspector-surface"] = !chrome.permitsNoticeInteraction(at: retryPoint)
         activeRetry.isEnabled = true
@@ -344,7 +335,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         FileHandle.standardError.write(Data("Chrome removed notice after: refreshes=\(probe.pixabay.refreshes), closes=\(closeRequests), permits=\(chrome.permitsNoticeInteraction(at: retryPoint))\n".utf8))
         checks["removed-notice-button-cannot-run-or-retain-a-passthrough-region"] = probe.pixabay.refreshes == beforeRetry + 1
             && !chrome.permitsNoticeInteraction(at: retryPoint)
-        container.setOverlayVisible(false, panelWidth: 0, panelOffset: 0, animated: false)
+        container.setOverlayVisible(false, panelWidth: 0, animated: false)
         window.setContentSize(NSSize(width: 1000, height: 700)); settle()
 
         probe.workspace.catalog.catalog.sourceScanStatuses.removeValue(forKey: .pixabay)
@@ -361,13 +352,13 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         if let field = label(recovery), let font = field.font {
             let textWidth = (recovery as NSString).size(withAttributes: [.font: font]).width
             checks["startup-recovery-notice-fits-the-entire-message"] = field.bounds.width >= textWidth
-            chrome.setNoticeTrailingOcclusion(chrome.view.bounds.width - 220)
+            chrome.setTrailingPanelOcclusion(chrome.view.bounds.width - 220)
             settle()
             let wrappedSize = field.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: field.bounds.width, height: 600))
             checks["startup-recovery-notice-wraps-when-space-is-reserved"] = field.bounds.width < textWidth
                 && field.bounds.width > 0 && field.bounds.height >= (wrappedSize?.height ?? .infinity)
                 && field.bounds.height > font.pointSize * 2
-            chrome.setNoticeTrailingOcclusion(0)
+            chrome.setTrailingPanelOcclusion(0)
             settle()
         } else {
             checks["startup-recovery-notice-fits-the-entire-message"] = false
@@ -399,10 +390,10 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         probe.workspace.recoveryMessage = nil
         probe.apply(filled); settle()
         let fullViewport = grid.scrollView.contentView.bounds
-        chrome.setQueueTrailingOcclusion(200)
+        chrome.setTrailingPanelOcclusion(200)
         settle()
         let overlayViewport = grid.scrollView.contentView.bounds
-        chrome.setQueueTrailingOcclusion(0)
+        chrome.setTrailingPanelOcclusion(0)
         settle()
         checks["queue-occlusion-preserves-the-full-grid-and-its-browsing-position"] = overlayViewport == fullViewport
             && grid.scrollView.contentView.bounds == fullViewport

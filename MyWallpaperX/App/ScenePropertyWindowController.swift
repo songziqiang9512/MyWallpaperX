@@ -27,6 +27,8 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
     }
     private var retainedController: AnyObject?
     private var cardHeightConstraint: NSLayoutConstraint?
+    private weak var mainWindow: NSWindow?
+    private var resizeObserver: NSObjectProtocol?
 
     private init() {
         let panel = PropertyPanel(contentRect: NSRect(x: 0, y: 0, width: InspectorHostRequest.defaultPreferredWidth, height: 620), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -62,7 +64,8 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
         return show(title: title, subtitle: subtitle, content: label, centersContent: true, retaining: controller)
     }
     @discardableResult
-    func show(title: String, subtitle: String, content: NSView, centersContent: Bool = false, retaining controller: AnyObject? = nil) -> UUID {
+    func show(title: String, subtitle: String, content: NSView, centersContent: Bool = false,
+              retaining controller: AnyObject? = nil) -> UUID {
         let id = UUID()
         presentationID = id
         retainedController = controller
@@ -114,32 +117,67 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
         }
         guard let window else { return id }
         window.title = title
-        if !window.isVisible {
-            let main = NSApp.windows.first { $0.identifier?.rawValue == "MainWindow" }
-            func inspector(in view: NSView) -> InspectorHostCardView? {
-                if let card = view as? InspectorHostCardView, !card.isHidden { return card }
-                return view.subviews.lazy.compactMap { inspector(in: $0) }.first
-            }
-            if let main, let root = main.contentView, let detail = inspector(in: root) {
-                let frame = main.convertToScreen(detail.convert(detail.bounds, to: nil))
-                let size = frame.size
-                cardHeightConstraint?.constant = size.height
-                window.minSize = size
-                window.maxSize = size
-                let screen = main.screen?.visibleFrame ?? frame
-                let origin = NSPoint(x: max(screen.minX, frame.minX - size.width - 12),
-                                     y: max(screen.minY, min(frame.minY, screen.maxY - size.height)))
-                window.setFrame(NSRect(origin: origin, size: size), display: true)
-            } else {
-                window.center()
-            }
+        if mainWindow == nil {
+            mainWindow = NSApp.windows.first { $0.identifier?.rawValue == "MainWindow" }
         }
+        layoutBesideMainWindow()
+        installResizeObserver()
         focus()
         return id
+    }
+
+    /// The property panel fills the measured space between the toolbar and the
+    /// playback bar, instead of copying the docked Inspector's full height.
+    private func layoutBesideMainWindow() {
+        guard let window, let main = mainWindow, let root = main.contentView,
+              let detail = inspector(in: root) else {
+            window?.center()
+            return
+        }
+        let contentFrame = main.convertToScreen(main.contentLayoutRect)
+        let detailFrame = main.convertToScreen(detail.convert(detail.bounds, to: nil))
+        let width = detailFrame.width
+        let top = contentFrame.maxY - 12
+        let playbackBar = find(identifier: "WallpaperPlaybackBar", in: root)
+        let playbackFrame = playbackBar.map { main.convertToScreen($0.convert($0.bounds, to: nil)) }
+        let bottom = (playbackFrame?.maxY ?? contentFrame.minY + 84) + 12
+        let height = max(160, top - bottom)
+        let size = NSSize(width: width, height: height)
+        cardHeightConstraint?.constant = height
+        window.minSize = size
+        window.maxSize = size
+        let screen = main.screen?.visibleFrame ?? detailFrame
+        let origin = NSPoint(
+            x: max(screen.minX, detailFrame.minX - width - 12),
+            y: max(screen.minY, min(bottom, screen.maxY - height)))
+        window.setFrame(NSRect(origin: origin, size: size), display: true)
+    }
+
+    private func installResizeObserver() {
+        guard resizeObserver == nil, let mainWindow else { return }
+        resizeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: mainWindow, queue: .main
+        ) { [weak self] _ in self?.layoutBesideMainWindow() }
+    }
+
+    private func inspector(in view: NSView) -> InspectorHostCardView? {
+        if let card = view as? InspectorHostCardView, !card.isHidden { return card }
+        return view.subviews.lazy.compactMap { self.inspector(in: $0) }.first
+    }
+
+    private func find(identifier: String, in view: NSView) -> NSView? {
+        if view.identifier?.rawValue == identifier { return view }
+        for child in view.subviews {
+            if let found = self.find(identifier: identifier, in: child) { return found }
+        }
+        return nil
     }
     func focus() { window?.makeKeyAndOrderFront(nil) }
 
     func windowWillClose(_ notification: Notification) {
+        if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
+        resizeObserver = nil
+        mainWindow = nil
         window?.makeFirstResponder(nil)
         card.configure(request: nil, hostedContentView: nil)
         retainedController = nil

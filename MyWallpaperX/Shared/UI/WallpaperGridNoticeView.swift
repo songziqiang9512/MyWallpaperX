@@ -16,6 +16,7 @@ import AppKit
     private var commands: [() -> Void] = []
     private var onDismiss: (() -> Void)?
     private var dismissal: Task<Void, Never>?
+    private var trailingOcclusion: CGFloat = 0
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -70,6 +71,8 @@ import AppKit
     func setBottomClearance(_ clearance: CGFloat) { bottomConstraint?.constant = -20 - clearance }
 
     func setTrailingOcclusion(_ width: CGFloat) {
+        guard trailingOcclusion != width else { return }
+        trailingOcclusion = width
         centerConstraint?.constant = -width / 2
         trailingConstraint?.constant = -24 - width
     }

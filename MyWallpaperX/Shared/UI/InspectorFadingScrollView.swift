@@ -31,7 +31,27 @@ class InspectorFadingScrollView: NSScrollView {
 
     override func layout() {
         super.layout()
+        updateContentTopInset()
         updateFadeMask()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateContentTopInset()
+    }
+
+    /// The docked Inspector extends under the titlebar. NSScrollView's auto
+    /// inset recomputes when the document grows, which moved an already-open
+    /// detail upward after its network backfill. Keep the same inset explicitly
+    /// so only the content below the first row ever changes.
+    private func updateContentTopInset() {
+        guard let window else { return }
+        let frameInWindow = convert(bounds, to: nil)
+        let overlap = max(0, frameInWindow.maxY - window.contentLayoutRect.maxY)
+        guard abs(contentInsets.top - overlap) > 0.5 else { return }
+        var next = contentInsets
+        next.top = overlap
+        contentInsets = next
     }
 
     override func reflectScrolledClipView(_ clipView: NSClipView) {
@@ -40,6 +60,7 @@ class InspectorFadingScrollView: NSScrollView {
     }
 
     private func setupFadeMask() {
+        automaticallyAdjustsContentInsets = false
         wantsLayer = true
         contentView.wantsLayer = true
         layer?.mask = fadeMask

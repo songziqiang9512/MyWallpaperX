@@ -5,13 +5,24 @@
 
 import AppKit
 
-final class InspectorHostViewController: NSViewController {
-    /// Total vertical space around the detail card within its host's safe area.
+final class InspectorHostViewController: NSViewController, TrailingPanelHeaderProviding {
     static let cardVerticalInset: CGFloat = 36
     private let store: InspectorHostStore
     private let cardView = InspectorHostCardView()
+    let header = TrailingPanelHeaderView()
+    var panelHeaderView: NSView? { header }
+    /// The main window docks this host to the trailing edge. Standalone hosts
+    /// (property windows and native fixtures) keep the original floating card.
+    var presentsAsDockedPanel = false {
+        didSet {
+            guard oldValue != presentsAsDockedPanel, isViewLoaded else { return }
+            applyPanelMode()
+            applyStoreState()
+        }
+    }
+    private var dockedConstraints: [NSLayoutConstraint] = []
+    private var floatingConstraints: [NSLayoutConstraint] = []
     private var cardWidthConstraint: NSLayoutConstraint?
-    private var cardHeightConstraint: NSLayoutConstraint?
 
     init(store: InspectorHostStore) {
         self.store = store
@@ -27,39 +38,54 @@ final class InspectorHostViewController: NSViewController {
     }
 
     override func loadView() {
-        view = InspectorHostRootView(cardView: cardView)
+        view = NSView()
         view.wantsLayer = true
         view.layer?.backgroundColor = NSColor.clear.cgColor
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
         cardView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cardView)
+        header.configure(title: String(localized: "Details"),
+                         closeHelp: String(localized: "Close Details"))
+        header.onClose = { [weak self] in
+            guard let self, let request = store.currentRequest else { return }
+            InspectorHostActions.postClose(module: request.token.module, cardID: request.token.cardID)
+        }
 
-        let widthConstraint = cardView.widthAnchor.constraint(
-            equalToConstant: InspectorHostRequest.defaultPreferredWidth
-        )
-        cardWidthConstraint = widthConstraint
         let safeArea = view.safeAreaLayoutGuide
-        let heightConstraint = cardView.heightAnchor.constraint(equalTo: safeArea.heightAnchor, constant: -Self.cardVerticalInset)
-        heightConstraint.priority = .defaultHigh
-        cardHeightConstraint = heightConstraint
-
-        let centerYConstraint = cardView.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
-        centerYConstraint.priority = .defaultHigh
-
-        NSLayoutConstraint.activate([
-            cardView.topAnchor.constraint(greaterThanOrEqualTo: safeArea.topAnchor),
+        let width = cardView.widthAnchor.constraint(equalToConstant: InspectorHostRequest.defaultPreferredWidth)
+        // Content must wrap inside the floating card; it must not resize the
+        // panel and invalidate preview targets on metadata updates.
+        width.priority = NSLayoutConstraint.Priority(999)
+        cardWidthConstraint = width
+        let height = cardView.heightAnchor.constraint(equalTo: safeArea.heightAnchor, constant: -Self.cardVerticalInset)
+        height.priority = .defaultHigh
+        let centerY = cardView.centerYAnchor.constraint(equalTo: safeArea.centerYAnchor)
+        centerY.priority = .defaultHigh
+        floatingConstraints = [
+            width,
+            height,
+            centerY,
             cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -18),
-            cardView.bottomAnchor.constraint(lessThanOrEqualTo: safeArea.bottomAnchor, constant: -18),
-            centerYConstraint,
-            heightConstraint,
-            widthConstraint
-        ])
-
+            cardView.topAnchor.constraint(greaterThanOrEqualTo: safeArea.topAnchor),
+            cardView.bottomAnchor.constraint(lessThanOrEqualTo: safeArea.bottomAnchor, constant: -18)
+        ]
+        dockedConstraints = [
+            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cardView.topAnchor.constraint(equalTo: view.topAnchor),
+            cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ]
+        applyPanelMode()
         applyStoreState()
+    }
+
+    private func applyPanelMode() {
+        NSLayoutConstraint.deactivate(presentsAsDockedPanel ? floatingConstraints : dockedConstraints)
+        NSLayoutConstraint.activate(presentsAsDockedPanel ? dockedConstraints : floatingConstraints)
+        cardView.dockedPanel = presentsAsDockedPanel
     }
 
     private func applyStoreState() {
@@ -70,34 +96,12 @@ final class InspectorHostViewController: NSViewController {
             return
         }
 
-        cardWidthConstraint?.constant = request.preferredWidth
-        cardHeightConstraint?.constant = -Self.cardVerticalInset
         cardView.isHidden = false
+        cardWidthConstraint?.constant = request.preferredWidth
+        let infoPanel = request.chromeStyle == .infoPanel
+        header.configure(title: infoPanel ? String(localized: "Details") : request.title,
+                         closeHelp: String(localized: "Close Details"))
         cardView.configure(request: request, hostedContentView: store.hostedContentView)
-    }
-}
-
-private final class InspectorHostRootView: NSView {
-    private weak var cardView: NSView?
-
-    init(cardView: NSView) {
-        self.cardView = cardView
-        super.init(frame: .zero)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) {
-        nil
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        if let cardView {
-            let point = convert(event.locationInWindow, from: nil)
-            if cardView.frame.contains(point) {
-                return
-            }
-        }
-        NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
     }
 }
 
@@ -109,7 +113,14 @@ final class InspectorHostCardView: NSView {
     var headerTitleOverride: String?
     /// Standalone windows use AppKit's shadow; embedded cards draw their own.
     var drawsShadow = true
+    /// The main window docks this card to the right edge as a parallel panel.
+    /// That mode drops the floating-card chrome and lets the titlebar carry
+    /// the header.
+    var dockedPanel = false {
+        didSet { applyDockedChrome() }
+    }
     private let clippedContent = WallpaperPanelSurface(cornerRadius: 22)
+    private let edge = NSBox()
     var compactHeader = false
     private var centeredHeaderConstraint: NSLayoutConstraint?
     private var iconWidthConstraint: NSLayoutConstraint?
@@ -124,6 +135,7 @@ final class InspectorHostCardView: NSView {
     private let closeButton = WallpaperPanelCloseButton()
     private let contentContainer = InspectorHostedContentContainerView()
     private let progressIndicator = NSProgressIndicator()
+    private var contentWidthConstraint: NSLayoutConstraint?
     private var request: InspectorHostRequest?
 
     override init(frame frameRect: NSRect) {
@@ -145,8 +157,7 @@ final class InspectorHostCardView: NSView {
         }
 
         let isInfoPanel = request.chromeStyle == .infoPanel
-        stackView.spacing = compactHeader ? 8 : 14
-        stackView.edgeInsets.top = 18
+        stackView.spacing = dockedPanel ? 0 : (compactHeader ? 8 : 14)
         infoTitleLabel.stringValue = headerTitleOverride ?? String(localized: "Details")
         centeredHeaderConstraint?.isActive = headerTitleOverride != nil
         iconWidthConstraint?.constant = headerTitleOverride == nil ? 18 : 32
@@ -178,7 +189,7 @@ final class InspectorHostCardView: NSView {
         layer?.shadowColor = NSColor.black.cgColor
         // Embedded inspectors cannot receive a WindowServer shadow. Approximate
         // its neutral, compact falloff without changing density between themes.
-        layer?.shadowOpacity = drawsShadow ? 0.24 : 0
+        layer?.shadowOpacity = dockedPanel ? 0 : (drawsShadow ? 0.24 : 0)
         layer?.shadowRadius = 18
         layer?.shadowOffset = CGSize(width: 0, height: -9)
 
@@ -209,21 +220,44 @@ final class InspectorHostCardView: NSView {
 
         clippedContent.translatesAutoresizingMaskIntoConstraints = false
         addSubview(clippedContent)
+        edge.boxType = .separator
+        edge.setAccessibilityElement(false)
+        edge.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(edge)
         NSLayoutConstraint.activate([
             clippedContent.leadingAnchor.constraint(equalTo: leadingAnchor),
             clippedContent.trailingAnchor.constraint(equalTo: trailingAnchor),
             clippedContent.topAnchor.constraint(equalTo: topAnchor),
-            clippedContent.bottomAnchor.constraint(equalTo: bottomAnchor)
+            clippedContent.bottomAnchor.constraint(equalTo: bottomAnchor),
+            edge.leadingAnchor.constraint(equalTo: leadingAnchor),
+            edge.topAnchor.constraint(equalTo: topAnchor),
+            edge.bottomAnchor.constraint(equalTo: bottomAnchor),
+            edge.widthAnchor.constraint(equalToConstant: 1)
         ])
 
         setupHeader()
         setupContent()
+        applyDockedChrome()
         refreshAppearance()
     }
 
     override func layout() {
         super.layout()
-        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: 22, cornerHeight: 22, transform: nil)
+        let radius: CGFloat = dockedPanel ? 0 : 22
+        layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    }
+
+    private func applyDockedChrome() {
+        clippedContent.cornerRadius = dockedPanel ? 0 : 22
+        edge.isHidden = !dockedPanel
+        let inset: CGFloat = dockedPanel ? 16 : 18
+        stackView.detachesHiddenViews = dockedPanel
+        headerRow.isHidden = dockedPanel
+        stackView.spacing = dockedPanel ? 0 : (compactHeader ? 8 : 14)
+        stackView.edgeInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
+        contentWidthConstraint?.constant = -2 * inset
+        layer?.cornerRadius = dockedPanel ? 0 : 22
+        layer?.shadowOpacity = dockedPanel ? 0 : (drawsShadow ? 0.24 : 0)
     }
 
     private func setupHeader() {
@@ -308,8 +342,10 @@ final class InspectorHostCardView: NSView {
         contentHost.addSubview(progressIndicator)
         stackView.addArrangedSubview(contentHost)
 
+        let contentWidth = contentHost.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -36)
+        contentWidthConstraint = contentWidth
         NSLayoutConstraint.activate([
-            contentHost.widthAnchor.constraint(equalTo: stackView.widthAnchor, constant: -36),
+            contentWidth,
             contentContainer.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
             contentContainer.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
             contentContainer.topAnchor.constraint(equalTo: contentHost.topAnchor),

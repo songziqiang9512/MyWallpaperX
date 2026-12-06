@@ -1,8 +1,5 @@
 import AppKit
 
-private let inspectorHostSlideInTiming = CAMediaTimingFunction(controlPoints: 0.22, 0.75, 0.32, 1.0)
-private let inspectorHostSlideOutTiming = CAMediaTimingFunction(controlPoints: 0.4, 0.0, 0.22, 1.0)
-
 /// Layout and the existing Inspector host only. Page, selection and source
 /// services are injected by App composition, never inferred from module flags.
 final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspectorCardActionHandling {
@@ -14,13 +11,12 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     private let sidebarController: NSViewController
     private let sidebarTintHost: AppKitListTintSurface
     private let detailHostController: NSViewController
-    private let permitsNoticeInteraction: ((NSPoint) -> Bool)?
     private let onNoticeOcclusionChange: ((CGFloat) -> Void)?
     private let inspectorStore = InspectorHostStore()
     private lazy var inspectorController = InspectorHostViewController(store: inspectorStore)
     private lazy var detailContainerController = InspectorDetailContainerViewController(
         contentController: detailHostController, overlayController: inspectorController,
-        permitsNoticeInteraction: permitsNoticeInteraction, onNoticeOcclusionChange: onNoticeOcclusionChange)
+        onNoticeOcclusionChange: onNoticeOcclusionChange)
     private let listBackgroundTint = AppKitListBackgroundTint.shared
     private let sidebarMinWidth: CGFloat = 160
     private let sidebarMaxWidth: CGFloat = 320
@@ -28,12 +24,37 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     private weak var preservedFirstResponder: NSResponder?
     private var inspectorTransitionGeneration = 0
     var onRestoreContentFocus: (() -> Void)?
+    /// The docked Inspector panel owns the trailing edge while visible. The
+    /// composition forwards the visible width to the toolbar, the playback bar
+    /// and the notice layer on every animation frame.
+    var onInspectorPanelGeometryChange: ((CGFloat, NSView?) -> Void)? {
+        get { detailContainerController.onPanelGeometryChange }
+        set { detailContainerController.onPanelGeometryChange = newValue }
+    }
+    /// Clicks outside the panel stay interactive for these controls. Everything
+    /// else outside the panel dismisses it; hover and scrolling never block.
+    var permitsOutsideInteraction: ((NSPoint) -> Bool)? {
+        get { detailContainerController.permitsOutsideInteraction }
+        set { detailContainerController.permitsOutsideInteraction = newValue }
+    }
+    /// Called with the request's preferred width and a continuation that starts
+    /// the Inspector slide after the queue has fully closed.
+    var onInspectorWillOpen: ((CGFloat, @escaping () -> Void) -> Void)?
+    /// Runs after the Inspector lease is released, so a trailing-panel handoff
+    /// can release a held inset if the incoming Inspector never arrived.
+    var onInspectorDidFinalizeClose: (() -> Void)?
+    /// Completions that run only after the slide-out and store finalization.
+    private var inspectorCloseCompletions: [() -> Void] = []
+    /// A pending open request already owns the edge even before its surface is
+    /// visible; the queue must still wait for that lease to close.
+    var isInspectorOccupyingTrailingEdge: Bool {
+        inspectorStore.currentRequest != nil
+    }
     init(sidebar: NSViewController, content: NSViewController, sidebarTintHost: AppKitListTintSurface,
-         permitsNoticeInteraction: ((NSPoint) -> Bool)? = nil, onNoticeOcclusionChange: ((CGFloat) -> Void)? = nil) {
+         onNoticeOcclusionChange: ((CGFloat) -> Void)? = nil) {
         sidebarController = sidebar
         self.sidebarTintHost = sidebarTintHost
         detailHostController = content
-        self.permitsNoticeInteraction = permitsNoticeInteraction
         self.onNoticeOcclusionChange = onNoticeOcclusionChange
         super.init(nibName: nil, bundle: nil)
     }
@@ -46,6 +67,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     override func viewDidLoad() {
         super.viewDidLoad()
         configureSplitItems()
+        detailContainerController.onDismissPanel = { [weak self] in self?.closeInspector() }
     }
 
     func bindTint(_ source: ListThumbnailTintSource?) {
@@ -98,12 +120,9 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     }
 
     private func configureInspectorHostIfNeeded() {
+        inspectorController.presentsAsDockedPanel = true
         detailContainerController.installOverlayIfNeeded()
         applyInspectorVisibility(isVisible: false, panelWidth: 0)
-    }
-
-    func setPlaybackBottomClearance(_ clearance: CGFloat) {
-        detailContainerController.setPlaybackBottomClearance(clearance)
     }
 
     private func configureInspectorNotificationObserversIfNeeded() {
@@ -148,8 +167,11 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
 
     private func handleInspectorOpen(_ notification: Notification) {
         guard let request = InspectorHostRequest(userInfo: notification.userInfo) else { return }
-        let wasPresented = inspectorStore.isPresented && detailContainerController.isOverlayPresented
         inspectorTransitionGeneration += 1
+        // An explicit reopen supersedes any queued "open the queue after the
+        // Inspector closes" request. The composition cancels that queue request
+        // in `onInspectorWillOpen`; its completion is intentionally dropped.
+        inspectorCloseCompletions.removeAll()
 
         if inspectorStore.currentRequest == nil {
             preservedFirstResponder = view.window?.firstResponder
@@ -161,10 +183,18 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
             object: nil,
             userInfo: request.userInfo
         )
-        if wasPresented {
-            detailContainerController.updatePresentedPanelWidth(request.preferredWidth)
+        let generation = inspectorTransitionGeneration
+        let proceed = { [weak self] in
+            guard let self, self.inspectorTransitionGeneration == generation,
+                  self.inspectorStore.currentRequest?.token == request.token else { return }
+            self.applyInspectorVisibility(isVisible: true, panelWidth: request.preferredWidth)
+        }
+        // The queue may still be sliding out. The composition closes it first
+        // and calls `proceed` only after its close settles.
+        if let onInspectorWillOpen {
+            onInspectorWillOpen(request.preferredWidth, proceed)
         } else {
-            applyInspectorVisibility(isVisible: true, panelWidth: request.preferredWidth)
+            proceed()
         }
     }
 
@@ -188,12 +218,34 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
                 userInfo: currentRequest.userInfo
             )
             self.restoreFirstResponder(afterClosing: currentRequest)
+            self.drainInspectorCloseCompletions()
+            self.onInspectorDidFinalizeClose?()
         }
     }
 
     private func handleInspectorMountContent(_ notification: Notification) {
         guard let request = InspectorHostMountRequest(userInfo: notification.userInfo) else { return }
         inspectorStore.mountContent(request)
+    }
+
+    /// Programmatic close with a completion after the slide-out and store
+    /// finalization. The queue open gate waits on this so the two panels never
+    /// overlap.
+    func closeInspector(completion: (() -> Void)? = nil) {
+        if let completion { inspectorCloseCompletions.append(completion) }
+        guard let request = inspectorStore.currentRequest else {
+            drainInspectorCloseCompletions()
+            return
+        }
+        // A request that is still waiting for the queue also has to close here,
+        // otherwise its completion would never run.
+        InspectorHostActions.postClose(module: request.token.module, cardID: request.token.cardID)
+    }
+
+    private func drainInspectorCloseCompletions() {
+        let completions = inspectorCloseCompletions
+        inspectorCloseCompletions.removeAll()
+        completions.forEach { $0() }
     }
 
     private func applyInspectorVisibility(
@@ -207,10 +259,9 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
         detailContainerController.setOverlayVisible(
             isVisible,
             panelWidth: panelWidth,
-            panelOffset: panelWidth + 48,
-            completion: completion,
-            isCancelled: { [weak self] in
-                self?.inspectorTransitionGeneration != transitionGeneration
+            completion: { [weak self] in
+                guard let self, self.inspectorTransitionGeneration == transitionGeneration else { return }
+                completion?()
             }
         )
     }
@@ -221,10 +272,12 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
         guard let window = view.window else { return }
         if let responder = preservedFirstResponder {
             switch responder {
-            case let responderView as NSView where responderView.window === window:
+            case let responderView as NSView where responderView.window === window
+                && !responderView.isHiddenOrHasHiddenAncestor:
                 window.makeFirstResponder(responderView)
                 return
-            case let textView as NSTextView where textView.window === window:
+            case let textView as NSTextView where textView.window === window
+                && !textView.isHiddenOrHasHiddenAncestor:
                 window.makeFirstResponder(textView)
                 return
             default:
@@ -244,24 +297,50 @@ private final class InspectorDetailContainerViewController: NSViewController {
     private let overlayView = InspectorOverlayPassthroughView()
     private let overlayAnimationHostView = NSView()
     private var didInstallOverlay = false
-    private var overlayTrailingConstraint: NSLayoutConstraint?
-    private var overlayWidthConstraint: NSLayoutConstraint?
-    private var overlayBottomConstraint: NSLayoutConstraint?
+    private var motionClock: CADisplayLink?
+    private var isMotionBroadcast = false
+    private struct Motion {
+        let from: CGFloat
+        let target: CGFloat
+        let started: CFTimeInterval
+        let duration: CFTimeInterval
+        let hidesOnFinish: Bool
+        let completion: (() -> Void)?
+    }
+    private var motion: Motion?
+    private var panelWidth: CGFloat = 0
+    private var requestedPanelWidth: CGFloat = 0
+    private var reveal: CGFloat = 0
+    private var reportedWidth: CGFloat = -1
+    var onPanelGeometryChange: ((CGFloat, NSView?) -> Void)?
 
     var isOverlayPresented: Bool { !overlayView.isHidden && overlayView.isActive }
 
+    private var panelHeader: NSView? {
+        (overlayController as? TrailingPanelHeaderProviding)?.panelHeaderView
+    }
+
+    var onDismissPanel: (() -> Void)?
+    var permitsOutsideInteraction: ((NSPoint) -> Bool)?
+    private var outsideClickMonitor: Any?
+
     init(contentController: NSViewController, overlayController: NSViewController,
-         permitsNoticeInteraction: ((NSPoint) -> Bool)? = nil, onNoticeOcclusionChange: ((CGFloat) -> Void)? = nil) {
+         onNoticeOcclusionChange: ((CGFloat) -> Void)? = nil) {
         self.contentController = contentController
         self.onNoticeOcclusionChange = onNoticeOcclusionChange
         self.overlayController = overlayController
         super.init(nibName: nil, bundle: nil)
-        overlayView.permitsNoticeInteraction = permitsNoticeInteraction
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil
+    }
+
+    deinit {
+        motionClock?.invalidate()
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        endMotionBroadcast()
     }
 
     override func loadView() {
@@ -275,8 +354,32 @@ private final class InspectorDetailContainerViewController: NSViewController {
         super.viewDidLoad()
         installContentIfNeeded()
         installOverlayIfNeeded()
-        setOverlayVisible(false, panelWidth: 0, panelOffset: 0, animated: false)
+        installOutsideClickMonitor()
+        setOverlayVisible(false, panelWidth: 0, animated: false)
     }
+
+    /// Hover, tracking areas and scrolling stay on the grid, so the overlay
+    /// itself hit-tests through. Clicks on controls that must stay interactive
+    /// behind the panel are forwarded; any other outside click dismisses it.
+    private func installOutsideClickMonitor() {
+        guard outsideClickMonitor == nil else { return }
+        outsideClickMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] event in
+            guard let self, self.overlayView.isActive, event.window === self.view.window else {
+                return event
+            }
+            let windowPoint = event.locationInWindow
+            let overlayFrame = self.overlayView.convert(self.overlayView.bounds, to: nil)
+            guard overlayFrame.contains(windowPoint) else { return event }
+            let panelFrame = self.overlayAnimationHostView.convert(self.overlayAnimationHostView.bounds, to: nil)
+            if panelFrame.contains(windowPoint) { return event }
+            if self.permitsOutsideInteraction?(windowPoint) == true { return event }
+            self.onDismissPanel?()
+            return nil
+        }
+    }
+
 
     func installOverlayIfNeeded() {
         guard !didInstallOverlay else { return }
@@ -292,31 +395,24 @@ private final class InspectorDetailContainerViewController: NSViewController {
         overlayView.wantsLayer = true
         overlayView.layer?.backgroundColor = NSColor.clear.cgColor
 
-        overlayAnimationHostView.translatesAutoresizingMaskIntoConstraints = false
+        // The panel is frame-driven like the playback queue: its content keeps
+        // one final width and the whole surface slides. Animating constraints
+        // here would re-lay out the detail body every frame.
+        overlayAnimationHostView.translatesAutoresizingMaskIntoConstraints = true
         overlayAnimationHostView.wantsLayer = true
         overlayAnimationHostView.layer?.backgroundColor = NSColor.clear.cgColor
+        overlayAnimationHostView.frame = .zero
+        overlayView.panelHost = overlayAnimationHostView
 
         view.addSubview(overlayView)
-        overlayView.contentView = contentController.view
         overlayView.addSubview(overlayAnimationHostView)
         overlayAnimationHostView.addSubview(inspectorView)
-
-        let trailingConstraint = overlayAnimationHostView.trailingAnchor.constraint(equalTo: overlayView.trailingAnchor)
-        let widthConstraint = overlayAnimationHostView.widthAnchor.constraint(equalToConstant: 0)
-        let bottomConstraint = overlayAnimationHostView.bottomAnchor.constraint(equalTo: overlayView.bottomAnchor)
-        overlayTrailingConstraint = trailingConstraint
-        overlayWidthConstraint = widthConstraint
-        overlayBottomConstraint = bottomConstraint
 
         NSLayoutConstraint.activate([
             overlayView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             overlayView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             overlayView.topAnchor.constraint(equalTo: view.topAnchor),
             overlayView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-            widthConstraint,
-            overlayAnimationHostView.topAnchor.constraint(equalTo: overlayView.topAnchor),
-            bottomConstraint,
-            trailingConstraint,
             inspectorView.leadingAnchor.constraint(equalTo: overlayAnimationHostView.leadingAnchor),
             inspectorView.trailingAnchor.constraint(equalTo: overlayAnimationHostView.trailingAnchor),
             inspectorView.topAnchor.constraint(equalTo: overlayAnimationHostView.topAnchor),
@@ -327,97 +423,177 @@ private final class InspectorDetailContainerViewController: NSViewController {
     func setOverlayVisible(
         _ isVisible: Bool,
         panelWidth: CGFloat,
-        panelOffset: CGFloat,
         animated: Bool = true,
-        completion: (() -> Void)? = nil,
-        isCancelled: (() -> Bool)? = nil
+        completion: (() -> Void)? = nil
     ) {
-        guard let overlayTrailingConstraint, let overlayWidthConstraint else {
-            completion?()
-            return
+        requestedPanelWidth = panelWidth
+        if isVisible, overlayView.superview != nil {
+            view.layoutSubtreeIfNeeded()
         }
-
-        let hostWidth = max(0, panelWidth + 24)
-        let animatesSlide = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        onNoticeOcclusionChange?(isVisible ? hostWidth : 0)
-
+        let targetWidth = TrailingPanelMetrics.width(preferred: panelWidth, available: overlayView.bounds.width)
         if isVisible {
-            if overlayView.isHidden { overlayTrailingConstraint.constant = animatesSlide ? panelOffset : 0 }
+            self.panelWidth = targetWidth
             overlayView.isHidden = false
             overlayController.view.isHidden = false
             overlayAnimationHostView.isHidden = false
             overlayView.isActive = true
-            overlayWidthConstraint.constant = hostWidth
-            view.needsLayout = true
-            view.layoutSubtreeIfNeeded()
-            contentController.view.refreshLibraryGridHover()
+        } else {
+            overlayView.isActive = false
+        }
 
-            let animations = {
-                overlayTrailingConstraint.constant = 0
-                self.view.layoutSubtreeIfNeeded()
+        // A content update while the panel is already sliding in must not
+        // restart the smoothstep at zero velocity. Keep the current opening
+        // motion and only refresh its width.
+        if isVisible, let motion, motion.target == 1 {
+            self.panelWidth = targetWidth
+            placePanel()
+            report(width: panelWidth * reveal)
+            completion?()
+            return
+        }
+        // Replacing a slide must not silently drop its completion. A stale
+        // close is filtered by the split's transition generation.
+        let supersededCompletion = motion?.completion
+        let target: CGFloat = isVisible ? 1 : 0
+        let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let canAnimate = animated && view.window != nil && !reducedMotion && abs(target - reveal) > 0.001
+        guard canAnimate else {
+            motion = nil
+            stopMotionClock()
+            endMotionBroadcast()
+            reveal = target
+            placePanel()
+            layoutPanelContent()
+            report(width: self.panelWidth * reveal)
+            if !isVisible {
+                hideOverlay()
             }
-
-            if animatesSlide {
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = inspectorHostAnimationDuration
-                    context.timingFunction = inspectorHostSlideInTiming
-                    context.allowsImplicitAnimation = true
-                    animations()
-                } completionHandler: {
-                    completion?()
-                }
-            } else {
-                overlayTrailingConstraint.constant = 0
-                view.needsLayout = true
-                completion?()
-            }
+            supersededCompletion?()
+            completion?()
             return
         }
 
+        let duration = max(0.06, TrailingPanelMetrics.motionDuration * Double(abs(target - reveal)))
+        motion = Motion(from: reveal, target: target, started: CACurrentMediaTime(), duration: duration,
+                        hidesOnFinish: !isVisible, completion: completion)
+        supersededCompletion?()
+        beginMotionBroadcast()
+        startMotionClock()
+        placePanel()
+        layoutPanelContent()
+        report(width: panelWidth * reveal)
+    }
+
+    /// Lay the hosted detail out at its final width before the surface enters
+    /// the window. Otherwise the first visible frames show the width-0 build
+    /// reflowing into place.
+    private func layoutPanelContent() {
+        overlayAnimationHostView.layoutSubtreeIfNeeded()
+        overlayController.view.layoutSubtreeIfNeeded()
+    }
+
+    private func beginMotionBroadcast() {
+        guard !isMotionBroadcast else { return }
+        isMotionBroadcast = true
+        TrailingPanelMotion.begin()
+        NotificationCenter.default.post(name: .inspectorHostMotionDidBegin, object: self)
+    }
+
+    private func endMotionBroadcast() {
+        guard isMotionBroadcast else { return }
+        isMotionBroadcast = false
+        TrailingPanelMotion.end()
+        NotificationCenter.default.post(name: .inspectorHostMotionDidEnd, object: self)
+    }
+
+    private func startMotionClock() {
+        guard motionClock == nil else { return }
+        let clock = overlayAnimationHostView.displayLink(target: self, selector: #selector(advanceMotion(_:)))
+        motionClock = clock
+        clock.add(to: .main, forMode: .common)
+    }
+
+    @objc private func advanceMotion(_ clock: CADisplayLink) {
+        guard let motion else { return }
+        let elapsed = (clock.timestamp - motion.started) / motion.duration
+        guard elapsed < 1 else {
+            finishMotion(motion)
+            return
+        }
+        reveal = motion.from + (motion.target - motion.from) * TrailingPanelMetrics.motionEase(CGFloat(elapsed))
+        placePanel()
+        report(width: panelWidth * reveal)
+    }
+
+    private func finishMotion(_ finished: Motion) {
+        guard motion != nil else { return }
+        motion = nil
+        stopMotionClock()
+        reveal = finished.target
+        placePanel()
+        report(width: panelWidth * reveal)
+        if finished.hidesOnFinish {
+            hideOverlay()
+        }
+        endMotionBroadcast()
+        finished.completion?()
+    }
+
+    private func stopMotionClock() {
+        motionClock?.invalidate()
+        motionClock = nil
+    }
+
+    private func placePanel() {
+        guard panelWidth > 0, overlayView.bounds.width > 0, overlayView.bounds.height > 0 else {
+            overlayAnimationHostView.frame = .zero
+            return
+        }
+        let frame = NSRect(x: overlayView.bounds.maxX - panelWidth * reveal,
+                           y: overlayView.bounds.minY,
+                           width: panelWidth,
+                           height: overlayView.bounds.height)
+        if overlayAnimationHostView.frame != frame {
+            overlayAnimationHostView.frame = frame
+        }
+    }
+
+    private func hideOverlay() {
         overlayView.isActive = false
-        let finishHide = { [weak self] in
-            guard let self else { return }
-            // NSAnimationContext 的 completionHandler 无法中途取消：若隐藏动画期间
-            // transition generation 已前进（如窗口内重新打开 inspector），这份过期
-            // completion 不得再隐藏视图并清零宽度，否则面板与 store 状态脱节。
-            if let isCancelled, isCancelled() {
-                return
-            }
-            self.overlayView.isHidden = true
-            self.overlayController.view.isHidden = true
-            self.overlayAnimationHostView.isHidden = true
-            overlayWidthConstraint.constant = 0
-            self.contentController.view.refreshLibraryGridHover()
-            completion?()
-        }
-
-        if animatesSlide {
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = inspectorHostAnimationDuration
-                context.timingFunction = inspectorHostSlideOutTiming
-                context.allowsImplicitAnimation = true
-                overlayTrailingConstraint.constant = panelOffset
-                view.layoutSubtreeIfNeeded()
-            } completionHandler: {
-                finishHide()
-            }
-        } else {
-            overlayTrailingConstraint.constant = panelOffset
-            view.needsLayout = true
-            finishHide()
-        }
+        overlayView.isHidden = true
+        overlayController.view.isHidden = true
+        overlayAnimationHostView.isHidden = true
+        overlayAnimationHostView.frame = NSRect(x: overlayView.bounds.maxX, y: overlayView.bounds.minY,
+                                                width: 0, height: overlayView.bounds.height)
+        contentController.view.refreshLibraryGridHover()
+        report(width: 0)
     }
 
-    func setPlaybackBottomClearance(_ clearance: CGFloat) {
-        overlayBottomConstraint?.constant = -clearance
+    private func report(width: CGFloat) {
+        let visible = max(0, min(panelWidth, width))
+        guard abs(visible - reportedWidth) > 0.5 else { return }
+        reportedWidth = visible
+        onNoticeOcclusionChange?(visible)
+        onPanelGeometryChange?(visible, visible > 0 ? panelHeader : nil)
     }
 
-    /// Content tokens may change while the existing host remains on screen.
-    /// Updating width must not restart its entrance or reset an in-flight slide.
-    func updatePresentedPanelWidth(_ panelWidth: CGFloat) {
-        overlayWidthConstraint?.constant = max(0, panelWidth + 24)
-        onNoticeOcclusionChange?(max(0, panelWidth + 24))
-        view.needsLayout = true
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard reveal > 0 else {
+            if overlayAnimationHostView.frame.height != overlayView.bounds.height {
+                overlayAnimationHostView.frame = NSRect(x: overlayView.bounds.maxX, y: overlayView.bounds.minY,
+                                                        width: 0, height: overlayView.bounds.height)
+            }
+            return
+        }
+        guard requestedPanelWidth > 0 else { return }
+        let target = TrailingPanelMetrics.width(preferred: requestedPanelWidth, available: overlayView.bounds.width)
+        let height = overlayView.bounds.height
+        guard abs(panelWidth - target) > 0.5 || abs(overlayAnimationHostView.frame.height - height) > 0.5 else { return }
+        panelWidth = target
+        placePanel()
+        layoutPanelContent()
+        report(width: panelWidth * reveal)
     }
 
     private func installContentIfNeeded() {
@@ -436,10 +612,9 @@ private final class InspectorDetailContainerViewController: NSViewController {
     }
 }
 
-private final class InspectorOverlayPassthroughView: NSView, ToolbarGridScrollDismissalSurface {
+private final class InspectorOverlayPassthroughView: NSView {
     var isActive = false
-    weak var contentView: NSView?
-    var permitsNoticeInteraction: ((NSPoint) -> Bool)?
+    weak var panelHost: NSView?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -453,40 +628,11 @@ private final class InspectorOverlayPassthroughView: NSView, ToolbarGridScrollDi
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard isActive else { return nil }
-        let hitView = super.hitTest(point)
-        if hitView === self, NSApp.currentEvent?.type != .scrollWheel {
-            let hit = contentView?.hitTest(point)
-            var ancestor = hit
-            while let view = ancestor {
-                if let card = view as? WallpaperInspectorCardSource, card.inspectorCardButton === hit,
-                   card.inspectorCardButton.isEnabled { return nil }
-                ancestor = view.superview
-            }
-        }
-        if hitView === self, NSApp.currentEvent?.type != .scrollWheel, let superview,
-           permitsNoticeInteraction?(superview.convert(point, to: nil)) == true { return nil }
-        return hitView === self ? self : hitView
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        guard isActive else {
-            super.mouseDown(with: event)
-            return
-        }
-
-        NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
-    }
-
-    override func scrollWheel(with event: NSEvent) {
-        guard isActive else {
-            super.scrollWheel(with: event)
-            return
-        }
-
-        // Hit-tested inspector children receive their own scrollWheel events.
-        // If the gesture lands on the dimming overlay, close the inspector but
-        // do not forward this same wheel event to the grid behind it.
-        NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
+        guard isActive, !isHiddenOrHasHiddenAncestor else { return nil }
+        // Keep hover, tracking areas and scrolling on the grid. The container's
+        // mouse monitor dismisses any other outside click, while forwarding the
+        // controls that stay interactive behind the panel.
+        guard let panelHost, panelHost.frame.contains(point) else { return nil }
+        return super.hitTest(point)
     }
 }

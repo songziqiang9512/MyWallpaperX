@@ -90,14 +90,17 @@ import Foundation
         }
         checks["metadataChangesRebuildActualLabels"] = metadataRebuilt && labels(detail).contains("Metadata 10")
         checks["requiredRebuildsKeepOnePreviewHeight"] = previewHeights(detail) == 1 && constraints(detail) == requiredConstraintCount
-            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == 156
+            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == previewWidth(detail)
         checks["metadataRebuildDoesNotReloadPreview"] = FixturePreview.localLoads.count == 1 && FixturePreview.animationLoads == 1
         let rebuiltPreviewState = previewState(detail)
         let beforeConfigure = roots(detail)
         detail.configure(item: service.selectedDownloadDetailItem!); settle(detail)
         checks["explicitConfigureStillForcesRebuild"] = !same(beforeConfigure, roots(detail))
         checks["forceRefreshAlsoKeepsOnePreviewHeight"] = previewHeights(detail) == 1
-            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == 156
+            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == previewWidth(detail)
+        let beforeUpdate = roots(detail)
+        detail.update(item: service.selectedDownloadDetailItem!); settle(detail)
+        checks["sameItemUpdateSkipsRebuild"] = same(beforeUpdate, roots(detail))
         let originalContentSize = window.contentView!.bounds.size
         window.setContentSize(NSSize(width: 400, height: 380)); settle(detail)
         let sourcePreview = views(detail).first { $0 is SteamWorkshopPreviewImageContainerView }!
@@ -112,7 +115,7 @@ import Foundation
         let immediateOffset = scroll.contentView.bounds.origin
         settle(detail)
         checks["realSteamPreviewHasFinalGeometryBeforeTheNextRunLoop"] = immediateFrame == sourcePreview.convert(sourcePreview.bounds, to: detail)
-            && immediateFrame.width > 0 && immediateFrame.height == 156
+            && immediateFrame.width > 0 && abs(immediateFrame.height - immediateFrame.width) <= 0.5
         checks["realSteamScrollRestoresWithinTheSameRebuild"] = immediateOffset == offset && scroll.contentView.bounds.origin == offset
         scroll.contentView.scroll(to: .zero); scroll.reflectScrolledClipView(scroll.contentView)
         let topFadeColors = (scroll.layer?.mask as? CAGradientLayer)?.colors as? [CGColor]
@@ -289,7 +292,7 @@ import Foundation
                 && !detail.isRebuildScheduled && !detail.isForcedRebuildScheduled
         }
         checks["allRequiredRebuildsKeepPreviewConstraintBounded"] = previewHeights(detail) == 1
-            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == 156
+            && previewHeightConstraints(detail).first === initialHeightConstraint && previewHeight(detail) == previewWidth(detail)
         qualify()
         FixturePreview.failLocal = true
         FixturePreview.animateRemote = true
@@ -405,9 +408,11 @@ import Foundation
     @MainActor static func previewHeightConstraints(_ root: NSView) -> [NSLayoutConstraint] {
         let preview = views(root).first { $0 is SteamWorkshopPreviewImageContainerView }!
         return preview.constraints.filter { $0.isActive && ($0.firstItem as? NSView) === preview
-            && $0.firstAttribute == .height && $0.secondItem == nil && $0.constant == 156 }
+            && $0.firstAttribute == .height && ($0.secondItem as? NSView) === preview
+            && $0.secondAttribute == .width }
     }
     @MainActor static func previewHeight(_ root: NSView) -> CGFloat { views(root).first { $0 is SteamWorkshopPreviewImageContainerView }!.bounds.height }
+    @MainActor static func previewWidth(_ root: NSView) -> CGFloat { views(root).first { $0 is SteamWorkshopPreviewImageContainerView }!.bounds.width }
     @MainActor static func previewState(_ root: NSView) -> [String: Any] {
         let preview = views(root).first { $0 is SteamWorkshopPreviewImageContainerView }!
         let heights = views(root).flatMap(\.constraints).filter { ($0.firstItem as? NSView) === preview && $0.firstAttribute == .height }

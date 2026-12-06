@@ -20,6 +20,9 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private weak var primaryProgressButton: InspectorFooterButton?
     private var primaryProgressJobID: String?
     private var didBuildInitialContent = false
+    private var isPanelMotionActive = false
+    private var needsDeferredRebuild = false
+    private var motionObservers: [NSObjectProtocol] = []
 
     private let rootStack = NSStackView()
     private let scrollView = InspectorFadingScrollView()
@@ -30,7 +33,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private lazy var sourceVideoFacts = verticalStack(spacing: 0)
     private var videoTrackSource: VideoTrackSource?
     private var videoTrackTask: Task<Void, Never>?
-    private lazy var previewHeightConstraint = previewView.heightAnchor.constraint(equalToConstant: 156)
+    private lazy var previewAspectConstraint = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor)
     private var renderedDisplayState: DisplayState?
 
     private struct VideoTrackSource: Equatable, Sendable {
@@ -67,6 +70,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         setup()
         observeService()
         bindDownloadProgress(to: item.id)
+        observePanelMotion()
         rebuild()
         didBuildInitialContent = true
     }
@@ -76,16 +80,58 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         nil
     }
 
-    deinit { videoTrackTask?.cancel() }
+    deinit {
+        videoTrackTask?.cancel()
+        motionObservers.forEach(NotificationCenter.default.removeObserver)
+    }
+
+    /// Steam details rebuild their whole body when fetched metadata arrives.
+    /// Deferring that body swap until the Inspector surface settles keeps the
+    /// 0.4s slide independent of network completion and its layout pass.
+    private func observePanelMotion() {
+        let center = NotificationCenter.default
+        motionObservers = [
+            center.addObserver(forName: .inspectorHostMotionDidBegin, object: nil, queue: .main) { [weak self] _ in
+                self?.isPanelMotionActive = true
+            },
+            center.addObserver(forName: .inspectorHostMotionDidEnd, object: nil, queue: .main) { [weak self] _ in
+                guard let self else { return }
+                self.isPanelMotionActive = false
+                guard self.needsDeferredRebuild else { return }
+                self.needsDeferredRebuild = false
+                // A closing Inspector hides the detail immediately before
+                // unloading it; rebuilding the hidden body would only delay
+                // the next panel.
+                guard self.window != nil, !self.isHiddenOrHasHiddenAncestor else { return }
+                self.rebuild(preservingScrollPosition: true)
+            }
+        ]
+    }
 
     func configure(item: SteamWorkshopBrowserItem) {
+        let isSameItem = prepare(item: item)
+        rebuild(preservingScrollPosition: isSameItem)
+    }
+
+    /// Re-opening or re-selecting the same item must not rebuild every section.
+    /// Explicit `configure` stays a forcing API for callers that change
+    /// external state outside the display-state comparison.
+    func update(item: SteamWorkshopBrowserItem) {
+        if prepare(item: item) {
+            rebuildIfDisplayChanged()
+        } else {
+            rebuild(preservingScrollPosition: false)
+        }
+    }
+
+    private func prepare(item: SteamWorkshopBrowserItem) -> Bool {
         let isSameItem = item.id == currentItem.id
         if !isSameItem {
             subscriptionHint = nil
             bindDownloadProgress(to: item.id)
         }
         currentItem = resolvedCurrentItem(fallback: item)
-        rebuild(preservingScrollPosition: isSameItem)
+        return isSameItem
     }
 
     var isRebuildScheduled = false
@@ -213,8 +259,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             contentStack.topAnchor.constraint(equalTo: documentContainer.topAnchor),
             contentStack.bottomAnchor.constraint(lessThanOrEqualTo: documentContainer.bottomAnchor),
             footerView.widthAnchor.constraint(equalTo: rootStack.widthAnchor),
-            footerView.heightAnchor.constraint(equalToConstant: Metrics.footerHeight),
-            previewHeightConstraint
+            footerView.heightAnchor.constraint(equalToConstant: Metrics.footerHeight)
         ])
     }
 
@@ -243,11 +288,16 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     /// display state can suppress their redundant view reconstruction.
     func rebuildIfDisplayChanged() {
         currentItem = resolvedCurrentItem(fallback: currentItem)
+        guard !needsDeferredRebuild else { return }
         if let state = displayState(), state == renderedDisplayState { return }
         rebuild()
     }
 
     func rebuild(preservingScrollPosition: Bool = true) {
+        if isPanelMotionActive, didBuildInitialContent {
+            needsDeferredRebuild = true
+            return
+        }
         let preservedOrigin = preservingScrollPosition ? scrollView.contentView.bounds.origin : nil
         currentItem = resolvedCurrentItem(fallback: currentItem)
         let displayState = displayState()
@@ -267,12 +317,21 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     }
 
     private func restoreScrollPositionIfNeeded(_ origin: NSPoint) {
+        // A zero-height first build has no meaningful clip geometry yet; the
+        // next real layout starts at the document top without a scroll write.
+        guard scrollView.contentView.bounds.height > 0 else { return }
         // Finish the new document geometry in the same event turn. Deferring
         // this correction displayed the intermediate origin for one frame.
         layoutSubtreeIfNeeded()
         let documentHeight = scrollView.documentView?.bounds.height ?? 0
-        let maxY = max(0, documentHeight - scrollView.contentView.bounds.height)
-        scrollView.contentView.scroll(to: NSPoint(x: origin.x, y: min(max(origin.y, 0), maxY)))
+        // The docked Inspector's stable titlebar inset puts the top origin at
+        // -contentInsets.top. Clamping it to 0 moved an already-open detail up
+        // by the inset whenever same-item detail data rebuilt the body.
+        let topLimit = -scrollView.contentInsets.top
+        let maxY = max(topLimit, documentHeight - scrollView.contentView.bounds.height)
+        let next = NSPoint(x: origin.x, y: min(max(origin.y, topLimit), maxY))
+        guard next != scrollView.contentView.bounds.origin else { return }
+        scrollView.contentView.scroll(to: next)
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
@@ -310,9 +369,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         refreshVideoTrackSource(record: record, videoURL: videoURL)
         previewView.translatesAutoresizingMaskIntoConstraints = false
         stack.addArrangedSubview(previewView)
-        // The preview joins a new section on every rebuild; reuse its one
-        // setup-owned fixed height instead of constructing another constraint.
-        previewHeightConstraint.isActive = true
+        // Workshop previews are square. Keeping the preview square from the
+        // first frame shows the whole thumbnail and avoids a height jump when
+        // the remote image arrives.
+        previewAspectConstraint.isActive = true
         previewView.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
         let title = label(
@@ -769,8 +829,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
                 SteamWorkshopPropertyPanelController.shared.show(title: String(localized: "Web Property Adjustments"), subtitle: record.title, content: editor)
             }
         case .video:
-            let text = label(String(localized: "Video wallpapers have no author-adjustable properties. Volume, playback speed, and playback mode use the app’s playback settings."), font: .systemFont(ofSize: 13), color: .secondaryLabelColor, lines: 0)
-            SteamWorkshopPropertyPanelController.shared.show(title: String(localized: "Video Properties"), subtitle: record.title, content: text)
+            SteamWorkshopPropertyPanelController.shared.showMessage(
+                title: String(localized: "Video Properties"),
+                subtitle: record.title,
+                message: String(localized: "Video wallpapers have no author-adjustable properties. Volume, playback speed, and playback mode use the app’s playback settings."))
         }
     }
 }

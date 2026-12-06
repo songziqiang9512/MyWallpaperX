@@ -126,7 +126,9 @@ extension Harness {
             metadataArrived && !placeholderVisible(in: inspector) && InspectorCacheDemandProbe.shared.loadCount(jpeg.path) > 0
         }
         checks["host-configure-does-not-repeat-for-body-updates"] = InspectorContentBuildProbe.hostConfigurations == initialConfigurations
-        checks["entrance-reaches-original-final-geometry"] = !overlay.isHidden && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
+        checks["entrance-reaches-original-final-geometry"] = await wait {
+            !overlay.isHidden && abs(animationHost.frame.maxX - overlay.bounds.maxX) <= 0.5
+        }
         expectedTitle = "Host Updated Current"
         var updated = manager.wallpapers
         updated[4999] = VideoWallpaper(id: current.id, title: expectedTitle, path: source.path)
@@ -154,10 +156,12 @@ extension Harness {
             manager.wallpapers = rows
             let completed = await wait { InspectorMetadataProbe.terminals[path.path] == terminal }
             let codec = firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == String(localized: "Codec") && !$0.isHiddenOrHasHiddenAncestor }
-            checks["facts-structure-\(omitted ? "empty" : "restored")-replaces-only-grid"] = completed
-                && stable.allSatisfy { $0.isDescendant(of: inspector) } && section.arrangedSubviews.last !== previousGrid
-                && (codec != nil) == !omitted && (currentNodes.last as? NSTextField)?.stringValue == path.path
-                && (firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == String(localized: "Date Added") && !$0.isHiddenOrHasHiddenAncestor } != nil) == !omitted
+            let codecValue = (codec?.superview as? NSStackView)?.arrangedSubviews.last as? NSTextField
+            let dateAdded = firstSubview(of: inspector) { ($0 as? NSTextField)?.stringValue == String(localized: "Date Added") && !$0.isHiddenOrHasHiddenAncestor }
+            checks["facts-structure-\(omitted ? "empty" : "restored")-keeps-grid-and-updates-values"] = completed
+                && stable.allSatisfy { $0.isDescendant(of: inspector) } && section.arrangedSubviews.last === previousGrid
+                && codec != nil && dateAdded != nil && (codecValue?.stringValue.isEmpty == omitted)
+                && (currentNodes.last as? NSTextField)?.stringValue == path.path
         }
         checks["one-template-serves-backfill-and-current-updates"] = InspectorContentBuildProbe.bodiesByView[ObjectIdentifier(inspector)] == 1
         checks["sampled-window-remains-visible-active-and-key"] = frames.allSatisfy { ($0["visible"] as? Bool) == true && ($0["active"] as? Bool) == true && ($0["key"] as? Bool) == true }

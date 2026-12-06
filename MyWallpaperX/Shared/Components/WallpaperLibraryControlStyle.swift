@@ -73,7 +73,8 @@ import AppKit
     }
 
     // Bindings are delivered during construction and are not retained by the grid.
-    static func inspectorFacts(_ facts: [(String, String)], bindValue: ((String, NSTextField) -> Void)? = nil) -> NSView {
+    static func inspectorFacts(_ facts: [(String, String)],
+                               bindValue: ((String, NSTextField) -> Void)? = nil) -> NSView {
         let stack = NSStackView()
         stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false

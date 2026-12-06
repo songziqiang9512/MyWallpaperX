@@ -399,6 +399,8 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         mount(imageView); pump(); host.layoutSubtreeIfNeeded()
         let cache = SILThumbnailStore.sharedCache
         checks["image-inspector-keeps-negative-cache-read-and-write-disabled"] = cache.requests.allSatisfy { !$0.cachesFailure }
+        host.layoutSubtreeIfNeeded()
+        pump()
         let requestsBeforeMetadata = cache.requests.count
         images.wallpapers[0].pixelWidth = 1024
         images.wallpapers[0].pixelHeight = 768

@@ -4,6 +4,7 @@ import SQLite3
 @MainActor private enum WallpaperLibrarySheetPresentation {
     static func permitsInput(in window: NSWindow?) -> Bool { true }
 }
+@MainActor enum TrailingPanelMotion { static var isMoving: Bool { false } }
 
 @MainActor private final class WallpaperPlaylistEditorController {
     static weak var current: WallpaperPlaylistEditorController?

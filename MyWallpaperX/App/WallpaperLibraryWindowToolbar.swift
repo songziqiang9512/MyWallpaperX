@@ -27,7 +27,8 @@ import Combine
     private var layoutObservers: [NSObjectProtocol] = []
     private let titleLabel = NSTextField(labelWithString: "")
     private let searchField = NSSearchField()
-    private let queueInset = NSTitlebarAccessoryViewController()
+    private let panelInset = NSTitlebarAccessoryViewController()
+    private weak var installedPanelHeader: NSView?
     private var lastIdentifiers: [NSToolbarItem.Identifier] = []
     private var items: [Action: NSToolbarItem] = [:]
     private var menuActions: [ObjectIdentifier: Action] = [:]
@@ -134,20 +135,63 @@ import Combine
         layoutObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
-    func setQueueTrailingInset(_ width: CGFloat, header: NSView) {
+    /// One titlebar slot is shared by the playback queue and the Inspector.
+    /// The active panel supplies its header; switching panels swaps the view
+    /// instead of stacking two headers.
+    func setTrailingPanelInset(_ width: CGFloat, header: NSView?) {
         guard let window else { return }
-        if width > 0, !queueInset.isViewLoaded {
-            queueInset.layoutAttribute = .right
-            queueInset.view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: 36))
-            queueInset.view.clipsToBounds = true
-            header.setFrameSize(NSSize(width: header.frame.width, height: queueInset.view.bounds.height))
-            header.autoresizingMask = [.height]
-            queueInset.view.addSubview(header)
-            window.addTitlebarAccessoryViewController(queueInset)
-        } else if queueInset.isViewLoaded, queueInset.view.frame.width != width {
-            queueInset.view.setFrameSize(NSSize(width: width, height: queueInset.view.frame.height))
+        if width == 0, !panelInset.isViewLoaded { return }
+        if width > 0, !panelInset.isViewLoaded {
+            panelInset.layoutAttribute = .right
+            panelInset.view = NSView(frame: NSRect(x: 0, y: 0, width: width, height: TrailingPanelMetrics.headerHeight))
+            panelInset.view.clipsToBounds = true
+            window.addTitlebarAccessoryViewController(panelInset)
         }
-        header.isHidden = width == 0
+        let host = panelInset.view
+        if host.frame.width != width {
+            host.setFrameSize(NSSize(width: width, height: host.frame.height))
+        }
+        if let header, width >= TrailingPanelMetrics.headerMinimumWidth {
+            if installedPanelHeader !== header {
+                let outgoing = installedPanelHeader
+                installedPanelHeader = header
+                header.autoresizingMask = [.height]
+                header.setFrameSize(NSSize(width: width, height: host.bounds.height))
+                header.isHidden = false
+                if let outgoing {
+                    header.alphaValue = 0
+                    host.addSubview(header, positioned: .above, relativeTo: outgoing)
+                    NSAnimationContext.runAnimationGroup { context in
+                        context.duration = 0.16
+                        context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                        outgoing.animator().alphaValue = 0
+                        header.animator().alphaValue = 1
+                    } completionHandler: { [weak outgoing, weak header] in
+                        outgoing?.removeFromSuperview()
+                        header?.alphaValue = 1
+                    }
+                } else {
+                    let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                    header.alphaValue = reducedMotion ? 1 : 0
+                    host.addSubview(header)
+                    if !reducedMotion {
+                        NSAnimationContext.runAnimationGroup { context in
+                            context.duration = 0.16
+                            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                            header.animator().alphaValue = 1
+                        }
+                    }
+                }
+            }
+            header.setFrameSize(NSSize(width: width, height: host.bounds.height))
+            header.isHidden = false
+        } else {
+            installedPanelHeader?.isHidden = true
+            if width == 0 {
+                installedPanelHeader?.removeFromSuperview()
+                installedPanelHeader = nil
+            }
+        }
     }
 
     private var title: String {

@@ -169,7 +169,7 @@ import QuickLookUI
     private func present(content: WallpaperContentItem, token: InspectorCardToken) {
         InspectorHostActions.postOpen(module: token.module, presentation: .infoPanel(cardID: token.cardID,
             title: content.title, subtitle: content.providerReference.provider.libraryDisplayName,
-            preferredWidth: content.providerReference.provider == .videoLibrary ? 368 : 356,
+            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth,
             focusPolicy: .preserveCurrentResponder))
     }
 

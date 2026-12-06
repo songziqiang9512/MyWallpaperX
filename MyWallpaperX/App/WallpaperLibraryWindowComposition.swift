@@ -75,17 +75,63 @@ import Combine
     }
 
     lazy var split: AppKitMainSplitViewController = {
-        let chrome = self.chrome
-        let controller = AppKitMainSplitViewController(sidebar: sidebar, content: chrome, sidebarTintHost: sidebar.backgroundTintHost,
-            permitsNoticeInteraction: { [weak self, weak chrome] point in
-                chrome?.permitsNoticeInteraction(at: point) == true || self?.playbackBar.containsPlaybackControl(at: point) == true
-            },
-            onNoticeOcclusionChange: { [weak self, weak chrome] width in
-                chrome?.setNoticeTrailingOcclusion(width)
-                if width > 0 { self?.playbackBar.closeQueue(animated: false) }
-            })
+        let controller = AppKitMainSplitViewController(sidebar: sidebar, content: chrome, sidebarTintHost: sidebar.backgroundTintHost)
+        controller.onInspectorWillOpen = { [weak self] preferredWidth, proceed in
+            guard let self else { proceed(); return }
+            // An explicit Inspector open supersedes a queue open that is still
+            // waiting for the Inspector to close.
+            self.playbackBar.cancelPendingQueueOpen()
+            let outgoingStart = max(self.lastQueueWidth, max(0, self.appliedTrailingWidth))
+            guard self.playbackBar.isQueuePresented else {
+                if outgoingStart > self.lastInspectorWidth + 0.5 {
+                    self.beginHandoff(incoming: .inspector, preferredWidth: preferredWidth,
+                                      outgoingStart: outgoingStart)
+                } else {
+                    self.handoff = nil
+                }
+                proceed()
+                return
+            }
+            if outgoingStart > 0.5 {
+                self.beginHandoff(incoming: .inspector, preferredWidth: preferredWidth,
+                                  outgoingStart: outgoingStart)
+            } else {
+                self.handoff = nil
+            }
+            self.playbackBar.closeQueue(animated: true, completion: proceed)
+        }
+        controller.onInspectorPanelGeometryChange = { [weak self] width, header in
+            self?.applyTrailingPanelOcclusion(width: width, header: header, fromInspector: true)
+        }
+        controller.onInspectorDidFinalizeClose = { [weak self] in
+            self?.handleInspectorFinalizedClose()
+        }
+        controller.permitsOutsideInteraction = { [weak self] point in
+            guard let self else { return false }
+            return self.chrome.permitsNoticeInteraction(at: point)
+                || self.playbackBar.containsPlaybackControl(at: point)
+        }
         return controller
     }()
+    private var trailingPanelInsetHandler: ((CGFloat, NSView?) -> Void)?
+    private enum TrailingPanelSide { case queue, inspector }
+    private struct TrailingPanelHandoff {
+        let id: UInt64
+        let incoming: TrailingPanelSide
+        let incomingPreferredWidth: CGFloat
+        let outgoingStartWidth: CGFloat
+        var lastIncomingWidth: CGFloat = 0
+        var header: NSView?
+        var outgoingClosed = false
+        var drainFrom: CGFloat?
+        var drainPanelWidth: CGFloat = 0
+    }
+    private var handoff: TrailingPanelHandoff?
+    private var handoffSequence: UInt64 = 0
+    private var lastQueueWidth: CGFloat = 0
+    private var lastInspectorWidth: CGFloat = 0
+    private var appliedTrailingWidth: CGFloat = -1
+    private var appliedTrailingHeader: NSView?
     lazy var commands = WallpaperLibraryCommands(workspace: workspace, manager: manager, images: images,
         steam: steam, pixabay: pixabay, hostWindow: { [weak self] in self?.split.view.window })
     lazy var inspector = WallpaperLibraryInspectorCoordinator(workspace: workspace, manager: manager, images: images,
@@ -154,11 +200,36 @@ import Combine
         directory.deleteSelectedPlaylist()
     }
 
-    func start(onQueueOcclusionChange: @escaping (CGFloat, NSView) -> Void = { _, _ in }) {
+    func start(onTrailingPanelOcclusionChange: @escaping (CGFloat, NSView?) -> Void = { _, _ in }) {
         split.loadViewIfNeeded()
+        trailingPanelInsetHandler = onTrailingPanelOcclusionChange
         playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
-        playbackBar.onBottomClearanceChange = { [weak self] in self?.split.setPlaybackBottomClearance($0) }
-        playbackBar.install(in: chrome, onQueueOcclusionChange: onQueueOcclusionChange) { [weak self] in self?.inspector.closeInspector() }
+        playbackBar.onTrailingPanelIdle = { [weak self] in self?.handleTrailingPanelIdle() }
+        playbackBar.install(in: chrome, onTrailingPanelOcclusionChange: { [weak self] width, header in
+            self?.applyTrailingPanelOcclusion(width: width, header: header, fromInspector: false)
+        }) { [weak self] proceed in
+            guard let self else { proceed(); return }
+            let outgoingStart = max(self.lastInspectorWidth, max(0, self.appliedTrailingWidth))
+            guard self.split.isInspectorOccupyingTrailingEdge else {
+                if outgoingStart > self.lastQueueWidth + 0.5 {
+                    self.beginHandoff(incoming: .queue,
+                                      preferredWidth: TrailingPanelMetrics.queuePreferredWidth,
+                                      outgoingStart: outgoingStart)
+                } else {
+                    self.handoff = nil
+                }
+                proceed()
+                return
+            }
+            if outgoingStart > 0.5 {
+                self.beginHandoff(incoming: .queue,
+                                  preferredWidth: TrailingPanelMetrics.queuePreferredWidth,
+                                  outgoingStart: outgoingStart)
+            } else {
+                self.handoff = nil
+            }
+            self.split.closeInspector { proceed() }
+        }
         configureActions()
         let tint = AppKitListBackgroundTint.shared
         tint.onDemandChange = { [weak self] active in self?.artwork.setDirectoryTintDemanded(active) }
@@ -389,6 +460,183 @@ import Combine
             directoryReturnContext = directoryContext.map { DirectoryReturnContext(playlistID: $0.playlistID, resetEpoch: epoch) }
             navigatePage(to: page)
         }
+    }
+
+    private func applyTrailingPanelOcclusion(width: CGFloat, header: NSView?, fromInspector: Bool) {
+        let side: TrailingPanelSide = fromInspector ? .inspector : .queue
+        if fromInspector {
+            lastInspectorWidth = width
+        } else {
+            lastQueueWidth = width
+        }
+        if fromInspector, playbackBar.isQueueOpen, handoff == nil { return }
+
+        var effectiveWidth = width
+        var effectiveHeader = header
+        if var state = handoff {
+            let target = trailingTarget(for: state)
+            if side == state.incoming {
+                applyIncomingReport(&state, width: width, header: header, target: target,
+                                    effectiveWidth: &effectiveWidth, effectiveHeader: &effectiveHeader)
+            } else {
+                applyOutgoingReport(&state, width: width, header: header,
+                                    effectiveWidth: &effectiveWidth, effectiveHeader: &effectiveHeader)
+            }
+        }
+        broadcastTrailingPanel(width: effectiveWidth, header: effectiveHeader)
+    }
+
+    /// The outgoing surface leaves while the shared slot holds its width. The
+    /// incoming surface then moves the slot to its own width in step with its
+    /// slide, so the playback bar, notice and titlebar move once instead of
+    /// collapsing and reopening.
+    private func applyOutgoingReport(_ state: inout TrailingPanelHandoff, width: CGFloat, header: NSView?,
+                                     effectiveWidth: inout CGFloat, effectiveHeader: inout NSView?) {
+        if state.outgoingClosed {
+            if width > 0.5 {
+                // A gate normally supersedes this handoff before a reopen. If
+                // it did not, let the reopened panel own the slot directly.
+                handoff = nil
+                effectiveWidth = width
+                effectiveHeader = header
+            } else {
+                effectiveWidth = state.outgoingStartWidth
+                if let header { state.header = header }
+                if let held = state.header { effectiveHeader = effectiveHeader ?? held }
+                handoff = state
+            }
+            return
+        }
+        if width > state.outgoingStartWidth + 0.5 {
+            // The outgoing surface restarted before it finished leaving.
+            effectiveWidth = width
+            if let header { state.header = header }
+            if let held = state.header { effectiveHeader = effectiveHeader ?? held }
+            handoff = nil
+            return
+        }
+        effectiveWidth = state.outgoingStartWidth
+        if let header { state.header = header }
+        if let held = state.header { effectiveHeader = effectiveHeader ?? held }
+        if width > 0.5 {
+            handoff = state
+            return
+        }
+        state.outgoingClosed = true
+        handoff = state
+        let stateID = state.id
+        DispatchQueue.main.async { [weak self] in
+            self?.releaseHandoffIfIncomingAbsent(id: stateID)
+        }
+    }
+
+    private func applyIncomingReport(_ state: inout TrailingPanelHandoff, width: CGFloat, header: NSView?,
+                                     target: CGFloat, effectiveWidth: inout CGFloat,
+                                     effectiveHeader: inout NSView?) {
+        guard target > 0.5 else {
+            handoff = nil
+            effectiveWidth = width
+            effectiveHeader = header
+            return
+        }
+        if let drainFrom = state.drainFrom {
+            if width > state.drainPanelWidth + 0.5 {
+                handoff = nil
+                effectiveWidth = width
+                effectiveHeader = header
+                return
+            }
+            let ratio = state.drainPanelWidth > 0 ? min(1, max(0, width / state.drainPanelWidth)) : 0
+            effectiveWidth = drainFrom * ratio
+            if let header { effectiveHeader = header }
+            if width <= 0.5 {
+                handoff = nil
+                effectiveWidth = 0
+                effectiveHeader = nil
+            } else {
+                handoff = state
+            }
+            return
+        }
+        if width + 0.5 < state.lastIncomingWidth {
+            // The incoming surface reversed. Drain the held slot with it
+            // instead of snapping to the new visible width.
+            state.drainFrom = appliedTrailingWidth >= 0 ? appliedTrailingWidth : state.outgoingStartWidth
+            state.drainPanelWidth = max(0.5, state.lastIncomingWidth)
+            handoff = state
+            let ratio = state.drainPanelWidth > 0 ? min(1, max(0, width / state.drainPanelWidth)) : 0
+            effectiveWidth = state.drainFrom! * ratio
+            if let header { effectiveHeader = header }
+            return
+        }
+        state.lastIncomingWidth = width
+        if let header { state.header = header }
+        let progress = target > 0 ? min(1, max(0, width / target)) : 0
+        effectiveWidth = state.outgoingStartWidth + (target - state.outgoingStartWidth) * progress
+        if let held = state.header { effectiveHeader = effectiveHeader ?? held }
+        if target <= 0 || width >= target - 0.5 {
+            handoff = nil
+        } else {
+            handoff = state
+        }
+    }
+
+    private func trailingTarget(for state: TrailingPanelHandoff) -> CGFloat {
+        let preferred = state.incoming == .queue
+            ? TrailingPanelMetrics.queuePreferredWidth
+            : state.incomingPreferredWidth
+        return TrailingPanelMetrics.width(preferred: preferred, available: chrome.view.bounds.width)
+    }
+
+    private func beginHandoff(incoming: TrailingPanelSide, preferredWidth: CGFloat, outgoingStart: CGFloat) {
+        handoffSequence &+= 1
+        handoff = TrailingPanelHandoff(
+            id: handoffSequence, incoming: incoming, incomingPreferredWidth: preferredWidth,
+            outgoingStartWidth: max(0, outgoingStart), header: appliedTrailingHeader)
+    }
+
+    private func releaseHandoffIfIncomingAbsent(id: UInt64) {
+        guard let state = handoff, state.id == id else { return }
+        switch state.incoming {
+        case .queue:
+            guard !playbackBar.isQueuePresented else { return }
+        case .inspector:
+            guard !split.isInspectorOccupyingTrailingEdge else { return }
+        }
+        // The outgoing surface may have reopened while this check was queued.
+        guard !playbackBar.isQueuePresented, !split.isInspectorOccupyingTrailingEdge else { return }
+        handoff = nil
+        broadcastTrailingPanel(width: 0, header: nil)
+    }
+
+    private func handleInspectorFinalizedClose() {
+        if handoff?.incoming == .inspector { handoff = nil }
+        guard !playbackBar.isQueuePresented else { return }
+        // The close completion drains before this callback, so a queue that
+        // was meant to follow is already presented. Otherwise no panel owns
+        // the edge and any waiting handoff is stale.
+        handoff = nil
+        broadcastTrailingPanel(width: 0, header: nil)
+    }
+
+    private func handleTrailingPanelIdle() {
+        if handoff?.incoming == .queue { handoff = nil }
+        guard !split.isInspectorOccupyingTrailingEdge, !playbackBar.isQueuePresented else {
+            return
+        }
+        handoff = nil
+        broadcastTrailingPanel(width: 0, header: nil)
+    }
+
+    private func broadcastTrailingPanel(width: CGFloat, header: NSView?) {
+        let available = max(0, chrome.view.bounds.width)
+        let visible = min(max(0, width), available)
+        guard abs(visible - appliedTrailingWidth) > 0.5 || header !== appliedTrailingHeader else { return }
+        appliedTrailingWidth = visible
+        appliedTrailingHeader = header
+        playbackBar.setTrailingOcclusion(visible)
+        chrome.setTrailingPanelOcclusion(visible)
+        trailingPanelInsetHandler?(visible, header)
     }
 
     func render() {
