@@ -231,7 +231,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     actual = source.read_text().replace("// ACTUAL_PRESENTATION_STATE", declaration(
                         presentation.read_text(), "nonisolated struct WallpaperLibraryPresentationState:"))
                     assembly = composition.read_text()
-                    callback = declaration(assembly[assembly.index("    private lazy var adapter:"):], "        onInspect:")
+                    callback = declaration(assembly[assembly.index("    lazy var adapter:"):], "        onInspect:")
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_CALLBACK", callback.split(": ", 1)[1])
                     render = declaration(assembly, "    func render()")
                     selection = render[render.index("        let selected = state.selectionState"):]

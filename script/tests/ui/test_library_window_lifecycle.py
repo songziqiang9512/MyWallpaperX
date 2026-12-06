@@ -27,19 +27,21 @@ class LibraryWindowLifecycleTests(unittest.TestCase):
         coordinator = APP / "App/MainWindowCoordinator.swift"
         controller = APP / "App/MainWindowController.swift"
         composition = APP / "App/WallpaperLibraryWindowComposition.swift"
+        composition_chrome = APP / "App/WallpaperLibraryWindowComposition+PageChrome.swift"
         fixture = ROOT / "script/tests/fixtures/LibraryWindowLifecycleHarness.swift"
         coordinator_text = coordinator.read_text()
         controller_text = controller.read_text()
         composition_text = composition.read_text()
+        chrome_text = composition_chrome.read_text()
         self.assertNotIn("NSApp.windows.first", coordinator_text)
         self.assertEqual(controller_text.count("composition.suspendForWindowClose()"), 1)
         self.assertEqual(controller_text.count("composition.resumeAfterWindowOpen()"), 1)
-        self.assertEqual(composition_text.count("guard !isSuspended else { return }"), 1)
-        suspend = declaration(composition_text, "    func suspendForWindowClose()")
+        self.assertEqual(chrome_text.count("guard isSuspended else { return }"), 1)
+        suspend = declaration(chrome_text, "    func suspendForWindowClose()")
         self.assertNotIn("subscriptions.removeAll", suspend)
         self.assertNotIn("windowObservers.forEach", suspend)
         self.assertNotIn("windowVisibility = nil", suspend)
-        inputs = [coordinator, controller, composition, fixture, Path(__file__).resolve()]
+        inputs = [coordinator, controller, composition, composition_chrome, fixture, Path(__file__).resolve()]
         hashes = {str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         with tempfile.TemporaryDirectory(prefix="mwx-window-lifecycle-", dir="/private/tmp") as directory:
             work = Path(directory)
@@ -48,7 +50,7 @@ class LibraryWindowLifecycleTests(unittest.TestCase):
             harness = work / "Checks.swift"
             harness.write_text(fixture.read_text().replace(
                 "    // EXTRACTED_LIFECYCLE_METHODS",
-                "\n\n".join((suspend, declaration(composition_text, "    func resumeAfterWindowOpen()"))),
+                "\n\n".join((suspend, declaration(chrome_text, "    func resumeAfterWindowOpen()"))),
             ))
             binary = prepare_native_app(work, "LibraryWindowLifecycle")
             built = subprocess.run(

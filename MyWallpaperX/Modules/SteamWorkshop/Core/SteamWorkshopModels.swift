@@ -69,6 +69,7 @@ nonisolated struct SteamWorkshopBrowserItem: Identifiable, Equatable, Codable {
     let moderationText: String?
     let detailFields: [SteamWorkshopDetailField]
     let detailURL: URL
+    var authorAvatarURL: URL? = nil
 }
 
 nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable {
@@ -173,7 +174,8 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
             visibilityText: browserItem.visibilityText,
             moderationText: browserItem.moderationText,
             detailFields: browserItem.detailFields,
-            detailURL: browserItem.detailURL
+            detailURL: browserItem.detailURL,
+            authorAvatarURL: browserItem.authorAvatarURL
         )
     }
 

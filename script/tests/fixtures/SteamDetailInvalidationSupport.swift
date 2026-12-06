@@ -65,6 +65,9 @@ final class SteamWorkshopService {
     var isRefreshingSelectedBrowserItem = false
     var selectedDownloadDetailError: String?
     var selectedBrowserItemError: String?
+    var authorAvatarAttemptedIDs: Set<String> = []
+    func loadSelectedAuthorAvatarIfNeeded() {}
+    func cancelSelectedAuthorAvatar() {}
     let steamAuth = FixtureAuth()
     let steamSubscriptions = SteamWorkshopSubscriptionStore()
     let downloadProgressStore = SteamWorkshopDownloadProgressStore()

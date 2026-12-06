@@ -5,30 +5,30 @@ import Combine
 /// It never mirrors selection into four services or owns playback transactions.
 @MainActor final class WallpaperLibraryWindowComposition {
     let workspace: WallpaperLibraryWorkspace
-    private let manager: WallpaperManager
-    private let images: SILService
-    private let steam: SteamWorkshopService
-    private let pixabay: PixabayService
-    private let sidebar = WallpaperLibrarySidebarController()
+    let manager: WallpaperManager
+    let images: SILService
+    let steam: SteamWorkshopService
+    let pixabay: PixabayService
+    let sidebar = WallpaperLibrarySidebarController()
     private let detail = AppKitDetailHostViewController()
-    private let directory = AppKitPlaylistDirectoryController()
-    private let header = WallpaperPlaylistHeaderView()
-    private let creationNotice = WallpaperPlaylistCreationNotice()
+    let directory = AppKitPlaylistDirectoryController()
+    let header = WallpaperPlaylistHeaderView()
+    let creationNotice = WallpaperPlaylistCreationNotice()
     private var subscriptions = Set<AnyCancellable>()
     private var windowVisibility: NSKeyValueObservation?
     private var windowObservers: [NSObjectProtocol] = []
     private var lastPage: WallpaperLibraryPage?
-    private var isSuspended = false
-    private var lastDirectoryRevision: (UInt64, Int64, UUID)?
-    private var allEntries: [WallpaperPlaylistDirectoryEntry] = []
-    private var covers: [UUID: WallpaperPlaylistArtwork] = [:]
-    private let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
+    var isSuspended = false
+    var lastDirectoryRevision: (UInt64, Int64, UUID)?
+    var allEntries: [WallpaperPlaylistDirectoryEntry] = []
+    var covers: [UUID: WallpaperPlaylistArtwork] = [:]
+    let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
     private var sourceSnapshot: WallpaperPlaybackSequence.Snapshot?
     private var cardState: WallpaperLibraryCardStateProjection?
     private var downloadedContent: [WallpaperReference: WallpaperContentItem] = [:]
     private var playlistNames: [WallpaperReference: [String]] = [:]
-    private var lastRenderSignature: WallpaperLibraryRenderSignature?
-    private var picker: WallpaperPlaylistPickerController?
+    var lastRenderSignature: WallpaperLibraryRenderSignature?
+    var picker: WallpaperPlaylistPickerController?
     private var backgroundStyle = WallpaperSettings.defaults.libraryBackgroundStyle
     private weak var listTintSource: ListThumbnailTintSource?
     var onGridLayoutChanged, onNavigationContextChanged: (() -> Void)?
@@ -62,7 +62,7 @@ import Combine
         }
     }
 
-    private var permitsInput: Bool { WallpaperLibrarySheetPresentation.permitsInput(in: split.view.window) }
+    var permitsInput: Bool { WallpaperLibrarySheetPresentation.permitsInput(in: split.view.window) }
 
     var gridClipWidth: CGFloat {
         switch workspace.presentation.page {
@@ -113,9 +113,9 @@ import Combine
         }
         return controller
     }()
-    private var trailingPanelInsetHandler: ((CGFloat, NSView?) -> Void)?
-    private enum TrailingPanelSide { case queue, inspector }
-    private struct TrailingPanelHandoff {
+    var trailingPanelInsetHandler: ((CGFloat, NSView?, CGFloat?) -> Void)?
+    enum TrailingPanelSide { case queue, inspector }
+    struct TrailingPanelHandoff {
         let id: UInt64
         let incoming: TrailingPanelSide
         let incomingPreferredWidth: CGFloat
@@ -126,12 +126,13 @@ import Combine
         var drainFrom: CGFloat?
         var drainPanelWidth: CGFloat = 0
     }
-    private var handoff: TrailingPanelHandoff?
-    private var handoffSequence: UInt64 = 0
-    private var lastQueueWidth: CGFloat = 0
-    private var lastInspectorWidth: CGFloat = 0
-    private var appliedTrailingWidth: CGFloat = -1
-    private var appliedTrailingHeader: NSView?
+    var handoff: TrailingPanelHandoff?
+    var handoffSequence: UInt64 = 0
+    var lastQueueWidth: CGFloat = 0
+    var lastInspectorWidth: CGFloat = 0
+    var appliedTrailingWidth: CGFloat = -1
+    var appliedTrailingHeader: NSView?
+    var appliedTrailingHeaderAlpha: CGFloat?
     lazy var commands = WallpaperLibraryCommands(workspace: workspace, manager: manager, images: images,
         steam: steam, pixabay: pixabay, hostWindow: { [weak self] in self?.split.view.window })
     lazy var inspector = WallpaperLibraryInspectorCoordinator(workspace: workspace, manager: manager, images: images,
@@ -143,7 +144,7 @@ import Combine
         canOrganize: { [weak self] in self?.commands.canOrganize == true },
         availabilityChanges: commands.availabilityChanges,
         onChoosePlaylist: { [weak self] ref, anchor, tracks in self?.commands.choosePlaylist([ref], anchor: anchor, tracksSelection: tracks) })
-    private lazy var adapter: WallpaperLibraryCellAdapter = WallpaperLibraryCellAdapter(manager: manager, images: images, steam: steam, pixabay: pixabay,
+    lazy var adapter: WallpaperLibraryCellAdapter = WallpaperLibraryCellAdapter(manager: manager, images: images, steam: steam, pixabay: pixabay,
         isPlaying: { [weak self] in self?.cardState?.isPlaying($0) ?? false },
         isSwitching: { [weak self] in self?.cardState?.isSwitching($0) ?? false },
         makePrimaryAction: { [weak self] in self?.makeCardPrimaryAction($0) },
@@ -151,11 +152,11 @@ import Combine
             guard let self, self.grid.select([content.reference], focus: content.reference) else { return }
             self.inspector.inspect(content: content)
         })
-    private lazy var grid: WallpaperLibraryGridController = WallpaperLibraryGridController { [weak self] collection, path, content, state in
+    lazy var grid: WallpaperLibraryGridController = WallpaperLibraryGridController { [weak self] collection, path, content, state in
         guard let self else { return NSCollectionViewItem() }
         return self.adapter.makeCell(collection: collection, indexPath: path, content: content, state: state)
     }
-    private lazy var chrome = WallpaperLibraryPageChrome(content: detail)
+    lazy var chrome = WallpaperLibraryPageChrome(content: detail)
     private(set) lazy var playbackBar = WallpaperLibraryPlaybackBar(manager: manager, steam: steam, workspace: workspace, commands: commands)
     private lazy var steamBrowserContent: AppKitSteamWorkshopBrowserView = {
         let view = AppKitSteamWorkshopBrowserView(selection: workspace.presentation.selectionBinding(for: .workshop))
@@ -184,7 +185,7 @@ import Combine
         value.isSwitching = { [weak self] in self?.cardState?.isSwitching($0) == true }
         return value
     }()
-    private lazy var artwork = WallpaperLibraryArtworkProvider(manager: manager, images: images, steam: steam, pixabay: pixabay)
+    lazy var artwork = WallpaperLibraryArtworkProvider(manager: manager, images: images, steam: steam, pixabay: pixabay)
 
     init(workspace: WallpaperLibraryWorkspace, manager: WallpaperManager, images: SILService,
          steam: SteamWorkshopService, pixabay: PixabayService) {
@@ -200,7 +201,7 @@ import Combine
         directory.deleteSelectedPlaylist()
     }
 
-    func start(onTrailingPanelOcclusionChange: @escaping (CGFloat, NSView?) -> Void = { _, _ in }) {
+    func start(onTrailingPanelOcclusionChange: @escaping (CGFloat, NSView?, CGFloat?) -> Void = { _, _, _ in }) {
         split.loadViewIfNeeded()
         trailingPanelInsetHandler = onTrailingPanelOcclusionChange
         playbackBar.onLocate = { [weak self] in self?.locatePlayingWallpaper() }
@@ -460,183 +461,6 @@ import Combine
             directoryReturnContext = directoryContext.map { DirectoryReturnContext(playlistID: $0.playlistID, resetEpoch: epoch) }
             navigatePage(to: page)
         }
-    }
-
-    private func applyTrailingPanelOcclusion(width: CGFloat, header: NSView?, fromInspector: Bool) {
-        let side: TrailingPanelSide = fromInspector ? .inspector : .queue
-        if fromInspector {
-            lastInspectorWidth = width
-        } else {
-            lastQueueWidth = width
-        }
-        if fromInspector, playbackBar.isQueueOpen, handoff == nil { return }
-
-        var effectiveWidth = width
-        var effectiveHeader = header
-        if var state = handoff {
-            let target = trailingTarget(for: state)
-            if side == state.incoming {
-                applyIncomingReport(&state, width: width, header: header, target: target,
-                                    effectiveWidth: &effectiveWidth, effectiveHeader: &effectiveHeader)
-            } else {
-                applyOutgoingReport(&state, width: width, header: header,
-                                    effectiveWidth: &effectiveWidth, effectiveHeader: &effectiveHeader)
-            }
-        }
-        broadcastTrailingPanel(width: effectiveWidth, header: effectiveHeader)
-    }
-
-    /// The outgoing surface leaves while the shared slot holds its width. The
-    /// incoming surface then moves the slot to its own width in step with its
-    /// slide, so the playback bar, notice and titlebar move once instead of
-    /// collapsing and reopening.
-    private func applyOutgoingReport(_ state: inout TrailingPanelHandoff, width: CGFloat, header: NSView?,
-                                     effectiveWidth: inout CGFloat, effectiveHeader: inout NSView?) {
-        if state.outgoingClosed {
-            if width > 0.5 {
-                // A gate normally supersedes this handoff before a reopen. If
-                // it did not, let the reopened panel own the slot directly.
-                handoff = nil
-                effectiveWidth = width
-                effectiveHeader = header
-            } else {
-                effectiveWidth = state.outgoingStartWidth
-                if let header { state.header = header }
-                if let held = state.header { effectiveHeader = effectiveHeader ?? held }
-                handoff = state
-            }
-            return
-        }
-        if width > state.outgoingStartWidth + 0.5 {
-            // The outgoing surface restarted before it finished leaving.
-            effectiveWidth = width
-            if let header { state.header = header }
-            if let held = state.header { effectiveHeader = effectiveHeader ?? held }
-            handoff = nil
-            return
-        }
-        effectiveWidth = state.outgoingStartWidth
-        if let header { state.header = header }
-        if let held = state.header { effectiveHeader = effectiveHeader ?? held }
-        if width > 0.5 {
-            handoff = state
-            return
-        }
-        state.outgoingClosed = true
-        handoff = state
-        let stateID = state.id
-        DispatchQueue.main.async { [weak self] in
-            self?.releaseHandoffIfIncomingAbsent(id: stateID)
-        }
-    }
-
-    private func applyIncomingReport(_ state: inout TrailingPanelHandoff, width: CGFloat, header: NSView?,
-                                     target: CGFloat, effectiveWidth: inout CGFloat,
-                                     effectiveHeader: inout NSView?) {
-        guard target > 0.5 else {
-            handoff = nil
-            effectiveWidth = width
-            effectiveHeader = header
-            return
-        }
-        if let drainFrom = state.drainFrom {
-            if width > state.drainPanelWidth + 0.5 {
-                handoff = nil
-                effectiveWidth = width
-                effectiveHeader = header
-                return
-            }
-            let ratio = state.drainPanelWidth > 0 ? min(1, max(0, width / state.drainPanelWidth)) : 0
-            effectiveWidth = drainFrom * ratio
-            if let header { effectiveHeader = header }
-            if width <= 0.5 {
-                handoff = nil
-                effectiveWidth = 0
-                effectiveHeader = nil
-            } else {
-                handoff = state
-            }
-            return
-        }
-        if width + 0.5 < state.lastIncomingWidth {
-            // The incoming surface reversed. Drain the held slot with it
-            // instead of snapping to the new visible width.
-            state.drainFrom = appliedTrailingWidth >= 0 ? appliedTrailingWidth : state.outgoingStartWidth
-            state.drainPanelWidth = max(0.5, state.lastIncomingWidth)
-            handoff = state
-            let ratio = state.drainPanelWidth > 0 ? min(1, max(0, width / state.drainPanelWidth)) : 0
-            effectiveWidth = state.drainFrom! * ratio
-            if let header { effectiveHeader = header }
-            return
-        }
-        state.lastIncomingWidth = width
-        if let header { state.header = header }
-        let progress = target > 0 ? min(1, max(0, width / target)) : 0
-        effectiveWidth = state.outgoingStartWidth + (target - state.outgoingStartWidth) * progress
-        if let held = state.header { effectiveHeader = effectiveHeader ?? held }
-        if target <= 0 || width >= target - 0.5 {
-            handoff = nil
-        } else {
-            handoff = state
-        }
-    }
-
-    private func trailingTarget(for state: TrailingPanelHandoff) -> CGFloat {
-        let preferred = state.incoming == .queue
-            ? TrailingPanelMetrics.queuePreferredWidth
-            : state.incomingPreferredWidth
-        return TrailingPanelMetrics.width(preferred: preferred, available: chrome.view.bounds.width)
-    }
-
-    private func beginHandoff(incoming: TrailingPanelSide, preferredWidth: CGFloat, outgoingStart: CGFloat) {
-        handoffSequence &+= 1
-        handoff = TrailingPanelHandoff(
-            id: handoffSequence, incoming: incoming, incomingPreferredWidth: preferredWidth,
-            outgoingStartWidth: max(0, outgoingStart), header: appliedTrailingHeader)
-    }
-
-    private func releaseHandoffIfIncomingAbsent(id: UInt64) {
-        guard let state = handoff, state.id == id else { return }
-        switch state.incoming {
-        case .queue:
-            guard !playbackBar.isQueuePresented else { return }
-        case .inspector:
-            guard !split.isInspectorOccupyingTrailingEdge else { return }
-        }
-        // The outgoing surface may have reopened while this check was queued.
-        guard !playbackBar.isQueuePresented, !split.isInspectorOccupyingTrailingEdge else { return }
-        handoff = nil
-        broadcastTrailingPanel(width: 0, header: nil)
-    }
-
-    private func handleInspectorFinalizedClose() {
-        if handoff?.incoming == .inspector { handoff = nil }
-        guard !playbackBar.isQueuePresented else { return }
-        // The close completion drains before this callback, so a queue that
-        // was meant to follow is already presented. Otherwise no panel owns
-        // the edge and any waiting handoff is stale.
-        handoff = nil
-        broadcastTrailingPanel(width: 0, header: nil)
-    }
-
-    private func handleTrailingPanelIdle() {
-        if handoff?.incoming == .queue { handoff = nil }
-        guard !split.isInspectorOccupyingTrailingEdge, !playbackBar.isQueuePresented else {
-            return
-        }
-        handoff = nil
-        broadcastTrailingPanel(width: 0, header: nil)
-    }
-
-    private func broadcastTrailingPanel(width: CGFloat, header: NSView?) {
-        let available = max(0, chrome.view.bounds.width)
-        let visible = min(max(0, width), available)
-        guard abs(visible - appliedTrailingWidth) > 0.5 || header !== appliedTrailingHeader else { return }
-        appliedTrailingWidth = visible
-        appliedTrailingHeader = header
-        playbackBar.setTrailingOcclusion(visible)
-        chrome.setTrailingPanelOcclusion(visible)
-        trailingPanelInsetHandler?(visible, header)
     }
 
     func render() {
@@ -1036,213 +860,5 @@ import Combine
             })
     }
 
-    private func updateDirectoryFacts() {
-        let revision = (workspace.catalog.catalog.revision, workspace.relationships.revision, workspace.relationships.resetEpoch)
-        guard lastDirectoryRevision?.0 != revision.0 || lastDirectoryRevision?.1 != revision.1
-                || lastDirectoryRevision?.2 != revision.2 else { return }
-        lastDirectoryRevision = revision
-        do {
-            allEntries = try WallpaperLibraryQuery.directory(state: .init(), catalog: workspace.catalog.catalog, relationships: workspace.relationships)
-            artwork.update(entries: allEntries, resetEpoch: workspace.relationships.resetEpoch,
-                customCovers: Dictionary(uniqueKeysWithValues: workspace.relationships.playlists.compactMap { row in
-                row.customCoverAssetID.map { (row.id, $0) }
-            }), resolve: { [weak workspace] refs in
-                guard let workspace else { return [] }
-                workspace.prepareSources(Set(refs.map(\.provider)))
-                return (try? WallpaperLibraryQuery.resolve(refs, catalog: workspace.catalog.catalog, relationships: workspace.relationships)) ?? []
-            })
-        } catch { workspace.presentation.report(error) }
-    }
 
-    private func renderCovers() {
-        let state = workspace.presentation.state
-        let count = state.page == .playlists ? workspace.relationships.playlists.count : state.queryResult.unfilteredCount
-        sidebar.update(page: state.page, playlists: workspace.relationships.playlists, counts: state.page.isRemoteBrowse ? [:] : [state.page: count],
-            covers: covers.compactMapValues(\.image), canEdit: commands.canOrganize, resetEpoch: workspace.relationships.resetEpoch, relationshipsRevision: workspace.relationships.revision)
-        if state.page == .playlists {
-            directory.update(entries: state.directoryEntries, covers: covers, preferredColumns: state.query.preferredColumns,
-                permitsReordering: commands.canOrganize && workspace.presentation.permitsDirectoryReordering, canEdit: commands.canOrganize, resetEpoch: workspace.relationships.resetEpoch, relationshipsRevision: workspace.presentation.relationshipsRevision)
-        }
-        if case .playlist = state.page { updateHeader(state) }
-    }
-
-    private func updateHeader(_ state: WallpaperLibraryPresentationState) {
-        guard case .playlist(let id) = state.page, let entry = allEntries.first(where: { $0.id == id }) else { return }
-        let playable = state.queryResult.items.filter { $0.capabilities.contains(.play) }.count
-        let query = state.query
-        let filtered = !query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.hasFacets
-        let summary = filtered ? String(localized: "Showing \(state.queryResult.items.count) of \(entry.count) wallpapers") : String(localized: "\(entry.count) wallpapers")
-        header.update(name: entry.name, summary: summary, image: covers[id]?.image, canPlay: playable > 0, canAdd: commands.canOrganize,
-            descriptionText: workspace.relationships.playlists.first(where: { $0.id == id })?.descriptionText, playableCount: playable,
-            play: { [weak self] in
-                guard let self, self.permitsInput else { return }
-                self.commands.playDisplayed()
-            }, random: { [weak self] in
-                guard let self, self.permitsInput else { return }
-                self.commands.playDisplayed(random: true)
-            },
-            add: { [weak self] in self?.showPicker(for: id) })
-    }
-
-    private func updatePageChrome(_ state: WallpaperLibraryPresentationState) {
-        let page = state.page, epoch = workspace.relationships.resetEpoch
-        func action(_ title: String, _ perform: @escaping (WallpaperLibraryWindowComposition) -> Void) -> (String, () -> Void) {
-            (title, { [weak self] in
-                guard let self, self.permitsInput, self.workspace.presentation.page == page,
-                      self.workspace.relationships.resetEpoch == epoch else { return }
-                perform(self)
-            })
-        }
-        let filtered = !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.query.hasFacets
-        var message: String?, actions: [(String, () -> Void)] = []
-        var notices = [workspace.recoveryMessage, state.lastError].compactMap { $0 }.filter { !$0.isEmpty }
-        var noticeActions: [(String, () -> Void)] = []
-        let dependencies = (try? WallpaperLibraryQuery.requiredProviders(page: state.page, state: state.query, relationships: workspace.relationships)) ?? []
-        if state.page == .playlists {
-            let total = workspace.relationships.playlists.count, visible = state.directoryEntries.count
-            directory.setPullCountText(visible == total ? String(localized: "\(total) playlists") : String(localized: "Showing \(visible) of \(total) playlists"))
-        } else if case .playlist = page {
-            grid.scrollView.pullCountText = nil
-        } else if !state.page.isRemoteBrowse {
-            let total = state.queryResult.unfilteredCount, visible = state.queryResult.items.count
-            let fullCountKnown: Bool
-            switch page {
-            case .videos, .images, .downloads:
-                // The total precedes provider filtering. Keep the original
-                // filtered dependencies below for empty/loading feedback.
-                let allProviders = (try? WallpaperLibraryQuery.requiredProviders(page: page, state: .init(), relationships: workspace.relationships)) ?? []
-                fullCountKnown = allProviders.isSubset(of: workspace.catalog.catalog.loadedProviders)
-            default:
-                // Relation pages include unresolved canonical placeholders.
-                fullCountKnown = true
-            }
-            if fullCountKnown {
-                grid.scrollView.pullCountText = visible == total ? String(localized: "\(total) wallpapers") : String(localized: "Showing \(visible) of \(total) wallpapers")
-            } else {
-                grid.scrollView.pullCountText = total > 0 ? (filtered ? String(localized: "Showing \(visible) of \(total) loaded wallpapers") : String(localized: "Loaded \(total) wallpapers")) : nil
-            }
-        }
-        var failedProviders: Set<WallpaperProvider> = []
-        for provider in [.pixabay] + OnlineImageSource.allCases.map(\.provider) where dependencies.contains(provider) {
-            guard let scan = workspace.catalog.catalog.sourceScanStatuses[provider] else { continue }
-            let notice: String
-            switch scan.phase {
-            case .loading where scan.hasSuccessfulScan:
-                notice = provider == .pixabay ? String(localized: "Refreshing downloaded Pixabay wallpapers…") : String(localized: "Refreshing downloaded online images…")
-            case .ready(let warnings) where !warnings.isEmpty:
-                let title = provider == .pixabay ? String(localized: "Downloaded from Pixabay:") : String(localized: "Online images:")
-                notice = ([title] + warnings).joined(separator: "\n")
-            case .failed(let reason):
-                failedProviders.insert(provider)
-                notice = scan.hasSuccessfulScan ? String(localized: "Refresh failed. The current content was kept.") + "\n" + reason : reason
-            case .loading, .ready: continue
-            }
-            if !notices.contains(notice) { notices.append(notice) }
-        }
-        let scanFailed = !failedProviders.isEmpty
-        if failedProviders.contains(.pixabay) {
-            noticeActions.append(action(String(localized: "Retry Loading")) { $0.pixabay.refreshDownloadedContent() })
-        }
-        let failedSources = Set(OnlineImageSource.allCases.filter { failedProviders.contains($0.provider) })
-        if !failedSources.isEmpty {
-            noticeActions.append(action(String(localized: "Retry Loading Online Image")) { _ in OnlineImageLibrary.shared.refreshLocal(failedSources) })
-        }
-        if state.page == .playlists {
-            if state.directoryEntries.isEmpty, !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                message = String(localized: "No playlists match the filters")
-                actions = [action(String(localized: "Clear Search")) { composition in
-                    var query = composition.workspace.presentation.queryState
-                    query.search = ""
-                    _ = composition.workspace.presentation.setQueryState(query)
-                }]
-            }
-        } else if !state.page.isRemoteBrowse, state.queryResult.items.isEmpty {
-            if scanFailed { message = String(localized: "No wallpapers to show right now") }
-            else if !dependencies.isSubset(of: workspace.catalog.catalog.loadedProviders) { message = String(localized: "Loading wallpaper…") }
-            else if filtered {
-                message = String(localized: "No wallpapers match the filters")
-                actions = [action(String(localized: "Clear Filters")) { composition in
-                    var query = composition.workspace.presentation.queryState
-                    query.search = ""; query.clearFacets()
-                    _ = composition.workspace.presentation.setQueryState(query)
-                }]
-            } else {
-                switch state.page {
-                case .videos, .images:
-                    message = state.page == .images ? String(localized: "Import images to build your wallpaper library") : String(localized: "Import videos to build your wallpaper library")
-                    if commands.canImport { actions = [action(String(localized: "Import")) { $0.commands.importFiles() }] }
-                case .downloads:
-                    message = String(localized: "Downloaded wallpapers will appear here")
-                case .recent: message = String(localized: "Wallpapers you’ve played will appear here")
-                case .favorites: message = String(localized: "Wallpapers marked as Favorites will appear here")
-                case .playlist:
-                    message = String(localized: "Add wallpapers from the top to start building this playlist.")
-                default: break
-                }
-            }
-        }
-        chrome.update(notices: notices, empty: message, noticeActions: noticeActions, actions: actions,
-                      errorEvent: state.lastErrorEvent, hasError: state.lastError != nil || scanFailed)
-    }
-
-    private func publishRemoteMode(_ page: WallpaperLibraryPage) {
-        NotificationCenter.default.post(name: .steamWorkshopModeDidChange, object: nil,
-            userInfo: ["enabled": page == .workshop])
-        NotificationCenter.default.post(name: .pixabayModeDidChange, object: nil, userInfo: ["enabled": page == .pixabay])
-    }
-
-    private func showPicker(for id: UUID) {
-        guard permitsInput, commands.canOrganize, picker == nil else { return }
-        let picker = WallpaperPlaylistPickerController(workspace: workspace, manager: manager, images: images, steam: steam,
-            pixabay: pixabay, destination: .playlist(id), hostWindow: { [weak self] in self?.split.view.window })
-        self.picker = picker
-        picker.onClose = { [weak self] in self?.picker = nil }
-        inspector.closePreview()
-        picker.show()
-    }
-
-    private func showCreatedPlaylistNotice(_ id: UUID) {
-        guard let playlist = workspace.relationships.playlists.first(where: { $0.id == id }),
-              let window = split.view.window else { return }
-        let epoch = workspace.relationships.resetEpoch
-        let page = workspace.presentation.page
-        creationNotice.show(name: playlist.name, in: window) { [weak self] in
-            guard let self, self.workspace.relationships.resetEpoch == epoch,
-                  self.workspace.collections?.isResetting != true, self.workspace.presentation.page == page,
-                  self.workspace.relationships.playlists.contains(where: { $0.id == id }) else { return }
-            self.navigate(to: .playlist(id))
-        }
-    }
-
-    func restoreContentFocus() {
-        if let browser = onlineImages.browser(for: workspace.presentation.page) { browser.requestFocus(); return }
-        guard !workspace.presentation.page.isRemoteBrowse, workspace.presentation.page != .playlists else { return }
-        grid.collection.window?.makeFirstResponder(grid.collection)
-    }
-
-    func escape() {
-        if inspector.previewReference != nil { inspector.closePreview() }
-        else if inspector.inspectedReference != nil { inspector.closeInspector() }
-        else if !playbackBar.closeQueue(animated: true, restoringFocus: true), workspace.presentation.selectionState.isSelecting { commands.toggleSelectionMode() }
-    }
-
-    /// The window is hidden, not retired: release transient surfaces and visible
-    /// image demand, then resume the same composition on reopen. Keep the
-    /// subscriptions; reviving a closed window without them leaves its stale
-    /// grid visible while every action renders nothing.
-    func suspendForWindowClose() {
-        isSuspended = true; playbackBar.setWindowVisible(false)
-        onlineImages.close(); creationNotice.dismiss()
-        inspector.closeInspector(); inspector.closePreview()
-        for token in [sidebarDemand, directoryDemand, headerDemand] { artwork.setDemand(sourceToken: token, playlistIDs: []) }
-        workspace.catalog.setVisibleReferences([], sourceToken: gridDemand)
-        adapter.updateViewport(visible: [], prefetch: [])
-        picker?.close(); commands.playlists?.close()
-    }
-
-    func resumeAfterWindowOpen() {
-        guard isSuspended else { return }
-        isSuspended = false; lastRenderSignature = nil
-        publishRemoteMode(workspace.presentation.page); render()
-    }
 }

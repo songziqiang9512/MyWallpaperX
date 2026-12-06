@@ -5183,40 +5183,6 @@
         }
       }
     },
-    "Artist Name Unavailable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Artist Name Unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "作者名称暂不可用"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Имя автора недоступно"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Künstlername nicht verfügbar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nom de l’artiste indisponible"
-          }
-        }
-      }
-    },
     "Artwork Actions Menu": {
       "localizations": {
         "en": {
@@ -17785,40 +17751,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Récupération de la liste %@ de l’Atelier..."
-          }
-        }
-      }
-    },
-    "Fetching author…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fetching author…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在获取作者…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Получение данных автора…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Autor wird abgerufen…"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Récupération de l’auteur…"
           }
         }
       }
@@ -41033,40 +40965,6 @@
         }
       }
     },
-    "Steam has marked this item as adult content": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steam has marked this item as adult content"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此项目被 Steam 标记为成人内容"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steam пометил этот элемент как контент для взрослых"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steam hat diesen Eintrag als Erwachseneninhalt gekennzeichnet"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steam a marqué cet élément comme contenu pour adultes"
-          }
-        }
-      }
-    },
     "Steam is disconnected. Sign in again from the toolbar.": {
       "localizations": {
         "en": {
@@ -56667,6 +56565,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couleur du fond d’écran en cours"
+          }
+        }
+      }
+    },
+    "Remove from Queue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from Queue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从队列移除"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удалить из очереди"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus Warteschlange entfernen"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retirer de la file d’attente"
           }
         }
       }

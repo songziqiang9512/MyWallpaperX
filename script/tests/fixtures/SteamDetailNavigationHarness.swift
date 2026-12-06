@@ -29,6 +29,8 @@ import Combine
     var selectedDownloadInspectorItem: SteamWorkshopBrowserItem?
     var selectedDownloadDetailItem: SteamWorkshopBrowserItem?
     var selectedBrowserItemError: String?, selectedDownloadDetailError: String?
+    var authorAvatarAttemptedIDs: Set<String> = []
+    func cancelSelectedAuthorAvatar() {}
     var isRefreshingSelectedBrowserItem = false, isRefreshingSelectedDownloadDetailItem = false
     var selectedItemDetailTask: Task<Void, Never>?, browserFetchTask: Task<Void, Never>?
     var inFlightDetailItemID: String?

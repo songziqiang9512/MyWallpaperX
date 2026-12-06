@@ -37,22 +37,23 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
         catalog = ROOT / "MyWallpaperX/Resources/Localizable.xcstrings"
         initialization = ROOT / "script/tests/fixtures/NativeAppHarness.swift"
         composition = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"
+        composition_chrome = ROOT / "MyWallpaperX/App/WallpaperLibraryWindowComposition+PageChrome.swift"
         split = ROOT / "MyWallpaperX/Shell/AppKitMainSplitView.swift"
         tint = ROOT / "MyWallpaperX/Shell/AppKitListBackgroundTint.swift"
         presentation = ROOT / "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
         actions = ROOT / "MyWallpaperX/Shell/PlaylistOrganizationActions.swift"
-        observed = [*paths, fixture, catalog, initialization, composition, split, tint, presentation, actions, Path(__file__),
+        observed = [*paths, fixture, catalog, initialization, composition, composition_chrome, split, tint, presentation, actions, Path(__file__),
                     ROOT / "script/tests/support/native_app_harness.py", ROOT / "script/tests/ui/test_ui_library_algorithms.py",
                     ROOT / "script/tests/ui/test_video_thumbnail_prefetch.py"]
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
-        self.assertNotIn("grid.scrollView.onRefresh", composition.read_text())
+        self.assertNotIn("grid.scrollView.onRefresh", composition.read_text() + composition_chrome.read_text())
         template = fixture.read_text()
         substitutions = {
             "// ACTUAL_PRESENTATION_VALUE": declaration(presentation.read_text(), "nonisolated struct WallpaperLibraryPresentationState:"),
             "// ACTUAL_DIRECTORY_ACTION": declaration(actions.read_text(), "nonisolated enum PlaylistOrganizationAction:"),
-            "// ACTUAL_FEEDBACK": declaration(composition.read_text(), "    private func updatePageChrome("),
-            "// ACTUAL_HEADER_UPDATE": declaration(composition.read_text(), "    private func updateHeader("),
-            "// ACTUAL_INPUT_PERMISSION": declaration(composition.read_text(), "    private var permitsInput:"),
+            "// ACTUAL_FEEDBACK": declaration(composition_chrome.read_text(), "    func updatePageChrome("),
+            "// ACTUAL_HEADER_UPDATE": declaration(composition_chrome.read_text(), "    func updateHeader("),
+            "// ACTUAL_INPUT_PERMISSION": declaration(composition.read_text(), "    var permitsInput:"),
             "// ACTUAL_INSPECTOR_HOST": "\n".join(declaration(split.read_text(), marker) for marker in (
                 "private final class InspectorDetailContainerViewController:", "private final class InspectorOverlayPassthroughView:")),
             "// ACTUAL_TINT_SURFACE": declaration(tint.read_text(), "final class AppKitListTintSurface:"),

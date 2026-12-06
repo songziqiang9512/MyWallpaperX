@@ -133,7 +133,8 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
         with tempfile.TemporaryDirectory(prefix='mwx-browser-inspector-', dir='/private/tmp') as directory:
             work = Path(directory); actual = work / 'Checks.swift'; actual.write_text(harness)
             sources = [ROOT / 'MyWallpaperX/Shared/UI' / name for name in (
-                'InspectorHost.swift', 'InspectorHostBridge.swift', 'InspectorHostActions.swift')]
+                'InspectorHost.swift', 'InspectorHostBridge.swift', 'InspectorHostActions.swift',
+                'WallpaperLibrarySheetPresentation.swift')]
             sources += [ROOT / 'MyWallpaperX/Models' / name for name in
                 ('WallpaperReference.swift', 'WallpaperContent.swift', 'WallpaperLibraryPage.swift')]
             sources.append(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift')

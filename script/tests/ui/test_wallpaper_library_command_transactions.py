@@ -108,7 +108,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
         projection_fixture = ROOT / 'script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift'
         fixture += '\n' + projection_fixture.read_text().replace('RenderSignature', 'WallpaperLibraryRenderSignature')
         inspector_start = composition.index('    lazy var inspector = WallpaperLibraryInspectorCoordinator(')
-        inspector_end = composition.index('    private lazy var adapter:', inspector_start)
+        inspector_end = composition.index('    lazy var adapter:', inspector_start)
         inspector = composition[inspector_start:inspector_end]
         primary_label = '        makePrimaryAction: '
         self.assertEqual(inspector.count(primary_label + '{'), 1)

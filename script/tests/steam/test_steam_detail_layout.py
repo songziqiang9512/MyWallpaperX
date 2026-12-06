@@ -36,6 +36,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-detail-invalidation-', dir='/private/tmp') as temporary:
             work = pathlib.Path(temporary)
             paths = [ui / 'SteamWorkshopItemDetailSheet.swift', ui / 'SteamWorkshopItemDetailSheet+Observation.swift',
+                ui / 'SteamWorkshopDetailText.swift', ui / 'SteamWorkshopAuthorAvatarLoader.swift',
                 ui / 'SteamWorkshopDetailFooterView.swift', ui / 'SteamWorkshopPreviewPlaceholderView.swift',
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',
                 core / 'SteamWorkshopDownloadProgress.swift', core / 'SteamWorkshopDetailRefreshSupport.swift',
@@ -82,10 +83,6 @@ class SteamDetailLayoutTests(unittest.TestCase):
             fragments.append(declaration(read(core / 'SteamWorkshopPreviewImageSupport.swift'),
                 'nonisolated func steamWorkshopLocalPreviewCacheKey('))
             fragments.append(declaration(read(ROOT / 'MyWallpaperX/Shared/Components/WallpaperCardSupportViews.swift'), 'enum WallpaperCardProgressPalette'))
-            fragments.append('extension Notification.Name {\n'
-                '    static let inspectorHostMotionDidBegin = Notification.Name("InspectorHostMotionDidBegin")\n'
-                '    static let inspectorHostMotionDidEnd = Notification.Name("InspectorHostMotionDidEnd")\n'
-                '}')
             service = read(ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Scene/SteamWorkshopSceneService+SceneProperties.swift')
             fragments.append('extension SteamWorkshopService {\n' + '\n\n'.join(declaration(service, prefix) for prefix in [
                 'private enum ScenePropertyOverrideStore', '    func scenePropertyOverrides(',

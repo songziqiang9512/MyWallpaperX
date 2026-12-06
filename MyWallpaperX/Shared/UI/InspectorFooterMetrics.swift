@@ -78,8 +78,11 @@ final class InspectorFooterButton: NSControl {
     }
 
     override var intrinsicContentSize: NSSize {
+        let iconWidth = rawImage == nil
+            ? 0
+            : InspectorFooterMetrics.textIconWidth + InspectorFooterMetrics.textIconSpacing
         let textWidth = rawTitle.isEmpty ? 0 : ceil(titleLabel.intrinsicContentSize.width
-            + 2 * InspectorFooterMetrics.textInset + InspectorFooterMetrics.textIconWidth + InspectorFooterMetrics.textIconSpacing)
+            + 2 * InspectorFooterMetrics.textInset + iconWidth)
         return NSSize(
             width: rawTitle.isEmpty ? InspectorFooterMetrics.iconWidth : max(textWidth, InspectorFooterMetrics.textMinWidth),
             height: InspectorFooterMetrics.height
@@ -149,11 +152,14 @@ final class InspectorFooterButton: NSControl {
 
     private func setupContentViews() {
         contentStack.translatesAutoresizingMaskIntoConstraints = false
+        let showsIcon = rawImage != nil || rawTitle.isEmpty
 
         updateIconImage()
         iconView.imageScaling = .scaleProportionallyDown
         iconView.translatesAutoresizingMaskIntoConstraints = false
-        contentStack.addSubview(iconView)
+        if showsIcon {
+            contentStack.addSubview(iconView)
+        }
 
         if rawTitle.isEmpty {
             titleLabel.isHidden = true
@@ -169,24 +175,35 @@ final class InspectorFooterButton: NSControl {
 
         addSubview(contentStack)
         let inset: CGFloat = rawTitle.isEmpty ? 0 : InspectorFooterMetrics.textInset
+        let iconWidth = rawTitle.isEmpty ? 18 : InspectorFooterMetrics.textIconWidth
         NSLayoutConstraint.activate([
             contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
             contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
             contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            contentStack.heightAnchor.constraint(equalToConstant: 22),
-            iconView.centerYAnchor.constraint(equalTo: contentStack.centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: rawTitle.isEmpty ? 18 : InspectorFooterMetrics.textIconWidth),
-            iconView.heightAnchor.constraint(equalToConstant: rawTitle.isEmpty ? 18 : InspectorFooterMetrics.textIconWidth)
+            contentStack.heightAnchor.constraint(equalToConstant: 22)
         ])
+        if showsIcon {
+            NSLayoutConstraint.activate([
+                iconView.centerYAnchor.constraint(equalTo: contentStack.centerYAnchor),
+                iconView.widthAnchor.constraint(equalToConstant: iconWidth),
+                iconView.heightAnchor.constraint(equalToConstant: iconWidth)
+            ])
+        }
         if rawTitle.isEmpty {
             iconView.centerXAnchor.constraint(equalTo: contentStack.centerXAnchor).isActive = true
         } else {
+            let titleLeading = showsIcon
+                ? titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor,
+                                                       constant: InspectorFooterMetrics.textIconSpacing)
+                : titleLabel.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor)
             NSLayoutConstraint.activate([
-                iconView.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor),
-                titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: InspectorFooterMetrics.textIconSpacing),
+                titleLeading,
                 titleLabel.trailingAnchor.constraint(equalTo: contentStack.trailingAnchor),
                 titleLabel.centerYAnchor.constraint(equalTo: contentStack.centerYAnchor)
             ])
+            if showsIcon {
+                iconView.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor).isActive = true
+            }
         }
     }
 

@@ -384,6 +384,15 @@ import Foundation
             pendingDetail.openProperties()
             checks["freshDirectPropertiesActionKeepsOriginalEditorRoute"] = SteamWorkshopSceneInspectionController.propertyRequests == [item.id]
         }
+        TrailingPanelMotion.begin()
+        service.selectedDownloadDetailItem = makeItem(title: "Motion-updated detail")
+        service.objectWillChange.send()
+        settle(detail)
+        checks["panelMotionDefersTheMetadataRebuild"] = !labels(detail).contains("Motion-updated detail")
+        TrailingPanelMotion.end()
+        settle(detail)
+        checks["panelMotionEndAppliesTheDeferredRebuild"] = labels(detail).contains("Motion-updated detail")
+
         let output: [String: Any] = ["checks": checks, "ordinaryUpdates": 20, "propertyPulses": pulses,
             "propertyDispatches": PlaybackCommandMultiplexer.shared.propertyDispatches,
             "previewInitial": initialPreviewState, "previewAfterMetadata": rebuiltPreviewState,

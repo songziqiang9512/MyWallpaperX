@@ -560,6 +560,8 @@ extension SteamWorkshopBrowserItem {
         } ?? fallback.authorWorkshopURL
         let sameCreator = creator == nil || SteamWorkshopService.creatorID(from: fallback.authorProfileURL) == creator
         let author = item.creatorName ?? (sameCreator ? fallback.author : "")
+        let authorAvatarURL = item.creatorAvatarUrl.flatMap(URL.init(string:))
+            ?? (sameCreator ? fallback.authorAvatarURL : nil)
         let workshopType = SteamWorkshopService.preferredTag(
             in: tags,
             matching: SteamWorkshopBrowserContentMode.allCases.map(\.requiredTagValue)
@@ -628,7 +630,8 @@ extension SteamWorkshopBrowserItem {
                 moderationText: moderationText,
                 tags: tags
             ),
-            detailURL: fallback.detailURL
+            detailURL: fallback.detailURL,
+            authorAvatarURL: authorAvatarURL
         )
     }
 

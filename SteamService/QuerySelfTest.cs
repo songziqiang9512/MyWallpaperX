@@ -45,27 +45,31 @@ internal sealed partial class SteamSession
         Check(!IsValidTrendDays("trend", 366));
         Check(!IsValidTrendDays("newest", 7));
         Check(!IsValidTrendDays("relevance", 7));
-        var named = MapItems([valid], new Dictionary<ulong, string> { [valid.creator] = "海岸作者" });
+        var profile = new PublicProfile("海岸作者", "https://avatars.steamstatic.com/0123456789abcdef0123456789abcdef01234567_medium.jpg");
+        var named = MapItems([valid], new Dictionary<ulong, PublicProfile> { [valid.creator] = profile });
         using var namedItem = JsonDocument.Parse(JsonSerializer.Serialize(named.Items[0]));
         Check(namedItem.RootElement.GetProperty("creatorName").GetString() == "海岸作者");
+        Check(namedItem.RootElement.GetProperty("creatorAvatarUrl").GetString() == profile.AvatarUrl);
         Check(item.RootElement.GetProperty("creatorName").ValueKind == JsonValueKind.Null);
-        var creatorNames = new Dictionary<ulong, string> { [valid.creator] = "海岸作者" };
-        var withoutMetadata = MapItems(files, creatorNames);
+        var creatorProfiles = new Dictionary<ulong, PublicProfile> { [valid.creator] = profile };
+        var withoutMetadata = MapItems(files, creatorProfiles);
         var baseline = JsonSerializer.Serialize(new { withoutMetadata.Items, withoutMetadata.WrongApp, withoutMetadata.PartialErrors });
         foreach (var file in files) file.metadata = "作者附加数据：不覆盖标题、标签或子项";
-        var withMetadata = MapItems(files, creatorNames);
+        var withMetadata = MapItems(files, creatorProfiles);
         Check(JsonSerializer.Serialize(new { withMetadata.Items, withMetadata.WrongApp, withMetadata.PartialErrors }) == baseline);
-        string? ReadName(string xml, ulong id = 76561198000000000) {
+        PublicProfile? ReadProfile(string xml, ulong id = 76561198000000000) {
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
-            return ParsePublicCreatorName(stream, id);
+            return ParsePublicCreatorProfile(stream, id);
         }
-        Check(ReadName("<profile><steamID64>76561198000000000</steamID64><steamID><![CDATA[ 海岸 & 作者 ]]></steamID></profile>") == "海岸 & 作者");
-        Check(ReadName("<profile><steamID64>76561198000000001</steamID64><steamID>Wrong</steamID></profile>") == null);
-        Check(ReadName("<profile><steamID64>76561198000000000</steamID64></profile>") == null);
-        Check(ReadName("<profile><steamID64>76561198000000000</steamID64><steamID>   </steamID></profile>") == null);
-        Check(ReadName($"<profile><steamID64>76561198000000000</steamID64><steamID>{new string('a', 129)}</steamID></profile>") == null);
+        var fullProfile = ReadProfile("<profile><steamID64>76561198000000000</steamID64><steamID><![CDATA[ 海岸 & 作者 ]]></steamID><avatarMedium><![CDATA[https://avatars.steamstatic.com/abc_medium.jpg]]></avatarMedium></profile>");
+        Check(fullProfile?.Name == "海岸 & 作者" && fullProfile?.AvatarUrl == "https://avatars.steamstatic.com/abc_medium.jpg");
+        Check(ReadProfile("<profile><steamID64>76561198000000001</steamID64><steamID>Wrong</steamID></profile>") == null);
+        Check(ReadProfile("<profile><steamID64>76561198000000000</steamID64></profile>") == null);
+        Check(ReadProfile("<profile><steamID64>76561198000000000</steamID64><steamID>   </steamID></profile>") == null);
+        Check(ReadProfile($"<profile><steamID64>76561198000000000</steamID64><steamID>{new string('a', 129)}</steamID></profile>") == null);
+        Check(ReadProfile("<profile><steamID64>76561198000000000</steamID64><avatarMedium>http://insecure.invalid/a.jpg</avatarMedium></profile>") == null);
         foreach (var xml in new[] { "<profile>", "<!DOCTYPE profile [<!ENTITY name SYSTEM 'file:///etc/passwd'>]><profile><steamID>&name;</steamID></profile>" }) {
-            try { ReadName(xml); Check(false); }
+            try { ReadProfile(xml); Check(false); }
             catch (System.Xml.XmlException) { Check(true); }
         }
         Console.WriteLine($"query results/partial IDs/full tags: {count}/{count} PASS (offline)");

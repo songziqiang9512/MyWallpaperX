@@ -29,6 +29,8 @@ import Combine
     private let searchField = NSSearchField()
     private let panelInset = NSTitlebarAccessoryViewController()
     private weak var installedPanelHeader: NSView?
+    private var headerCrossfadeGeneration = 0
+    private var isHeaderCrossfading = false
     private var lastIdentifiers: [NSToolbarItem.Identifier] = []
     private var items: [Action: NSToolbarItem] = [:]
     private var menuActions: [ObjectIdentifier: Action] = [:]
@@ -138,7 +140,7 @@ import Combine
     /// One titlebar slot is shared by the playback queue and the Inspector.
     /// The active panel supplies its header; switching panels swaps the view
     /// instead of stacking two headers.
-    func setTrailingPanelInset(_ width: CGFloat, header: NSView?) {
+    func setTrailingPanelInset(_ width: CGFloat, header: NSView?, headerAlpha: CGFloat? = nil) {
         guard let window else { return }
         if width == 0, !panelInset.isViewLoaded { return }
         if width > 0, !panelInset.isViewLoaded {
@@ -152,7 +154,27 @@ import Combine
             host.setFrameSize(NSSize(width: width, height: host.frame.height))
         }
         if let header, width >= TrailingPanelMetrics.headerMinimumWidth {
+            if let headerAlpha {
+                headerCrossfadeGeneration &+= 1
+                isHeaderCrossfading = false
+                installedPanelHeader?.layer?.removeAllAnimations()
+                if installedPanelHeader !== header {
+                    installedPanelHeader?.removeFromSuperview()
+                    installedPanelHeader = header
+                    header.autoresizingMask = [.height]
+                    header.setFrameSize(NSSize(width: width, height: host.bounds.height))
+                    host.addSubview(header)
+                }
+                header.layer?.removeAllAnimations()
+                header.alphaValue = headerAlpha
+                header.isHidden = headerAlpha <= 0.01
+                header.setFrameSize(NSSize(width: width, height: host.bounds.height))
+                return
+            }
             if installedPanelHeader !== header {
+                let generation = headerCrossfadeGeneration &+ 1
+                headerCrossfadeGeneration = generation
+                isHeaderCrossfading = true
                 let outgoing = installedPanelHeader
                 installedPanelHeader = header
                 header.autoresizingMask = [.height]
@@ -166,7 +188,9 @@ import Combine
                         context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                         outgoing.animator().alphaValue = 0
                         header.animator().alphaValue = 1
-                    } completionHandler: { [weak outgoing, weak header] in
+                    } completionHandler: { [weak self, weak outgoing, weak header] in
+                        guard let self, generation == self.headerCrossfadeGeneration else { return }
+                        self.isHeaderCrossfading = false
                         outgoing?.removeFromSuperview()
                         header?.alphaValue = 1
                     }
@@ -179,9 +203,17 @@ import Combine
                             context.duration = 0.16
                             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                             header.animator().alphaValue = 1
+                        } completionHandler: { [weak self, weak header] in
+                            guard let self, generation == self.headerCrossfadeGeneration else { return }
+                            self.isHeaderCrossfading = false
+                            header?.alphaValue = 1
                         }
+                    } else {
+                        isHeaderCrossfading = false
                     }
                 }
+            } else if !isHeaderCrossfading {
+                header.alphaValue = 1
             }
             header.setFrameSize(NSSize(width: width, height: host.bounds.height))
             header.isHidden = false

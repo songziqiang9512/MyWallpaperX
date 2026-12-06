@@ -50,8 +50,10 @@ class DesignGateEvidenceTests(unittest.TestCase):
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
         violations, _ = gate.evaluate(["MyWallpaperX/Modules/StaticImageLibrary/UI/SILGridItemView.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
-        violations, _ = gate.evaluate(["MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"], registry)
+        violations, _ = gate.evaluate(["MyWallpaperX/Shell/WallpaperLibraryGridController.swift"], registry)
         self.assertTrue(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
+        violations, _ = gate.evaluate(["MyWallpaperX/App/WallpaperLibraryWindowComposition.swift"], registry)
+        self.assertFalse(any(entry.startswith("immersive-main-window-ui:") for entry in violations))
 
 
 if __name__ == "__main__":

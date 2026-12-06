@@ -65,6 +65,7 @@ final class StubAdapter {
 final class StubPicker { var closes = 0; func close() { closes += 1 } }
 final class StubPlaylists { var closes = 0; func close() { closes += 1 } }
 final class StubCommands { let playlists: StubPlaylists? = StubPlaylists() }
+final class StubPlaybackBar { func setWindowVisible(_ visible: Bool) {} }
 
 final class FakeComposition {
     var isSuspended = false
@@ -82,6 +83,7 @@ final class FakeComposition {
     let adapter = StubAdapter()
     let picker: StubPicker? = StubPicker()
     let commands = StubCommands()
+    let playbackBar = StubPlaybackBar()
     let sidebarDemand = UUID(), directoryDemand = UUID(), gridDemand = UUID(), headerDemand = UUID()
 
     private func publishRemoteMode(_ page: String) { publishedPages.append(page) }

@@ -20,7 +20,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private weak var primaryProgressButton: InspectorFooterButton?
     private var primaryProgressJobID: String?
     private var didBuildInitialContent = false
-    private var isPanelMotionActive = false
+    private var isPanelMotionActive: Bool { TrailingPanelMotion.isMoving }
     private var needsDeferredRebuild = false
     private var motionObservers: [NSObjectProtocol] = []
 
@@ -34,6 +34,11 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private var videoTrackSource: VideoTrackSource?
     private var videoTrackTask: Task<Void, Never>?
     private lazy var previewAspectConstraint = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor)
+    private weak var authorAvatarView: NSImageView?
+    private var authorAvatarImage: NSImage?
+    private var authorAvatarURL: URL?
+    private var loadingAuthorAvatarURL: URL?
+    private var authorAvatarTask: Task<Void, Never>?
     private var renderedDisplayState: DisplayState?
 
     private struct VideoTrackSource: Equatable, Sendable {
@@ -82,6 +87,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
 
     deinit {
         videoTrackTask?.cancel()
+        authorAvatarTask?.cancel()
         motionObservers.forEach(NotificationCenter.default.removeObserver)
     }
 
@@ -91,19 +97,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private func observePanelMotion() {
         let center = NotificationCenter.default
         motionObservers = [
-            center.addObserver(forName: .inspectorHostMotionDidBegin, object: nil, queue: .main) { [weak self] _ in
-                self?.isPanelMotionActive = true
-            },
-            center.addObserver(forName: .inspectorHostMotionDidEnd, object: nil, queue: .main) { [weak self] _ in
-                guard let self else { return }
-                self.isPanelMotionActive = false
-                guard self.needsDeferredRebuild else { return }
-                self.needsDeferredRebuild = false
-                // A closing Inspector hides the detail immediately before
-                // unloading it; rebuilding the hidden body would only delay
-                // the next panel.
-                guard self.window != nil, !self.isHiddenOrHasHiddenAncestor else { return }
-                self.rebuild(preservingScrollPosition: true)
+            center.addObserver(forName: TrailingPanelMotion.didChange, object: nil, queue: .main) { [weak self] _ in
+                self?.finishPanelMotion()
             }
         ]
     }
@@ -128,6 +123,11 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let isSameItem = item.id == currentItem.id
         if !isSameItem {
             subscriptionHint = nil
+            authorAvatarTask?.cancel()
+            authorAvatarTask = nil
+            authorAvatarImage = nil
+            authorAvatarURL = nil
+            loadingAuthorAvatarURL = nil
             bindDownloadProgress(to: item.id)
         }
         currentItem = resolvedCurrentItem(fallback: item)
@@ -210,7 +210,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let summary = currentItem.summary.trimmingCharacters(in: .whitespacesAndNewlines)
         let description = currentItem.descriptionText.trimmingCharacters(in: .whitespacesAndNewlines)
         let value = (!description.isEmpty && description != summary) ? description : summary
-        return value.isEmpty ? String(localized: "No Further Description") : value
+        let plain = SteamWorkshopDetailText.plainText(value)
+        return plain.isEmpty ? String(localized: "No Further Description") : plain
     }
 
     private func setup() {
@@ -307,13 +308,43 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         footerView.subviews.forEach { $0.removeFromSuperview() }
 
         buildPreviewSection()
+        if let status = makeStatusSection() {
+            contentStack.addArrangedSubview(status)
+        }
         contentStack.addArrangedSubview(WallpaperLibraryControlStyle.sectionDivider())
         buildContentSection()
-        buildNoticeSection()
         pinContentSectionsToFullWidth()
         buildFooterActions()
         restoreScrollPositionIfNeeded(preservedOrigin ?? .zero)
         renderedDisplayState = displayState
+        requestAuxiliaryLoads()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        requestAuxiliaryLoads()
+    }
+
+    private func finishPanelMotion() {
+        guard !isPanelMotionActive, window != nil, !isHiddenOrHasHiddenAncestor else { return }
+        if needsDeferredRebuild {
+            needsDeferredRebuild = false
+            rebuild(preservingScrollPosition: true)
+        }
+        applyAuthorAvatar()
+        requestAuxiliaryLoads()
+    }
+
+    private func requestAuxiliaryLoads() {
+        // The visible detail is the consumer for these independent requests.
+        // A mid-slide panel must not start network or metadata publication; the
+        // motion-end handler starts them once the surface has settled.
+        guard !isPanelMotionActive else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !self.isPanelMotionActive, self.window != nil else { return }
+            self.service.loadSelectedAuthorAvatarIfNeeded()
+        }
     }
 
     private func restoreScrollPositionIfNeeded(_ origin: NSPoint) {
@@ -385,19 +416,28 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         stack.setCustomSpacing(14, after: previewView)
         stack.addArrangedSubview(title)
         stack.setCustomSpacing(14, after: title)
-        let authorRow = NSStackView(views: [authorButton(), subscriptionButton()])
+        let avatar = makeAuthorAvatarView()
+        authorAvatarView = avatar
+        applyAuthorAvatar()
+        let actions = NSStackView(views: [authorButton(), subscriptionButton()])
+        actions.orientation = .horizontal
+        actions.distribution = .fillEqually
+        actions.spacing = 8
+        actions.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        actions.translatesAutoresizingMaskIntoConstraints = false
+        actions.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        let authorRow = NSStackView(views: [avatar, actions])
         authorRow.orientation = .horizontal
-        authorRow.distribution = .fillEqually
-        authorRow.spacing = 8
+        authorRow.alignment = .centerY
+        authorRow.spacing = 10
         authorRow.translatesAutoresizingMaskIntoConstraints = false
-        authorRow.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        authorRow.heightAnchor.constraint(equalToConstant: 42).isActive = true
         stack.addArrangedSubview(authorRow)
         if let subscriptionHint {
             let hint = label(subscriptionHint, font: .systemFont(ofSize: 12), color: .secondaryLabelColor, lines: 0)
             hint.alignment = .center
             stack.addArrangedSubview(hint)
         }
-
         contentStack.addArrangedSubview(stack)
     }
 
@@ -437,45 +477,121 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         rows.widthAnchor.constraint(equalTo: sourceVideoFacts.widthAnchor).isActive = true
     }
 
+    private func makeAuthorAvatarView() -> NSImageView {
+        let view = NSImageView()
+        view.translatesAutoresizingMaskIntoConstraints = false
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.wantsLayer = true
+        view.layer?.cornerRadius = 21
+        view.layer?.masksToBounds = true
+        view.widthAnchor.constraint(equalToConstant: 42).isActive = true
+        view.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        setAuthorAvatarImage(nil, in: view)
+        return view
+    }
+
+    private func setAuthorAvatarImage(_ image: NSImage?, in view: NSImageView) {
+        if let image {
+            view.image = image
+            view.image?.isTemplate = false
+            view.contentTintColor = nil
+            return
+        }
+        view.image = NSImage(systemSymbolName: "person.crop.circle.fill", accessibilityDescription: nil)
+        view.image?.isTemplate = true
+        view.contentTintColor = .secondaryLabelColor
+    }
+
+    private func applyAuthorAvatar() {
+        guard !isPanelMotionActive, let avatar = authorAvatarView else { return }
+        guard let url = currentItem.authorAvatarURL else {
+            setAuthorAvatarImage(nil, in: avatar)
+            return
+        }
+        if authorAvatarURL == url, let image = authorAvatarImage {
+            setAuthorAvatarImage(image, in: avatar)
+            return
+        }
+        if let cached = SteamWorkshopAuthorAvatarLoader.cached(url) {
+            authorAvatarURL = url
+            authorAvatarImage = cached
+            setAuthorAvatarImage(cached, in: avatar)
+            return
+        }
+        if loadingAuthorAvatarURL == url { return }
+        authorAvatarTask?.cancel()
+        loadingAuthorAvatarURL = url
+        authorAvatarTask = Task { [weak self] in
+            let image = await SteamWorkshopAuthorAvatarLoader.load(url)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard let self, !Task.isCancelled else { return }
+                self.loadingAuthorAvatarURL = nil
+                guard self.currentItem.authorAvatarURL == url else { return }
+                if let image {
+                    self.authorAvatarURL = url
+                    self.authorAvatarImage = image
+                    if !self.isPanelMotionActive, let avatar = self.authorAvatarView {
+                        self.setAuthorAvatarImage(image, in: avatar)
+                    }
+                }
+            }
+        }
+    }
+
     private func buildContentSection() {
         let stack = verticalStack(spacing: 12)
+        let description = label(detailDescriptionLine, font: .systemFont(ofSize: 13), color: .labelColor, lines: 0)
+        description.isSelectable = true
+        stack.addArrangedSubview(description)
+        stack.addArrangedSubview(WallpaperLibraryControlStyle.sectionDivider())
+
         let metadataTags = Set([currentItem.workshopTypeText, currentItem.ageRatingText, currentItem.resolutionText].compactMap { $0?.lowercased() })
         let uniqueTags = currentItem.tags.filter { !metadataTags.contains($0.lowercased()) }
         if !uniqueTags.isEmpty {
             stack.addArrangedSubview(SteamWorkshopTagStripView(tags: uniqueTags))
             stack.addArrangedSubview(WallpaperLibraryControlStyle.sectionDivider())
         }
+
         var facts: [(String, String)] = []
         for (name, value) in [
-            (String(localized: "Type"), currentItem.workshopTypeText), (String(localized: "Resolution"), currentItem.resolutionText),
-            (String(localized: "File Size"), resolvedFileSizeText), (String(localized: "Published"), currentItem.postedText),            (String(localized: "Update Time"), currentItem.updatedText), (String(localized: "Categories"), currentItem.categoryText),
+            (String(localized: "Type"), currentItem.workshopTypeText),
+            (String(localized: "Resolution"), currentItem.resolutionText),
+            (String(localized: "File Size"), resolvedFileSizeText),
+            (String(localized: "Published"), currentItem.postedText),
+            (String(localized: "Update Time"), currentItem.updatedText),
+            (String(localized: "Categories"), currentItem.categoryText),
             (String(localized: "Browse"), currentItem.scoreText?.replacingOccurrences(of: String(localized: "Browse "), with: "")),
-            (String(localized: "Subscribe"), currentItem.subscriptionsText), (String(localized: "Favorites"), currentItem.favoritesText),
-            (String(localized: "Total Subscriptions"), currentItem.lifetimeSubscriptionsText), (String(localized: "Total Favorites"), currentItem.lifetimeFavoritesText),
-            (String(localized: "Visibility"), currentItem.visibilityText), (String(localized: "Age Rating"), currentItem.ageRatingText),
+            (String(localized: "Subscribe"), currentItem.subscriptionsText),
+            (String(localized: "Favorites"), currentItem.favoritesText),
+            (String(localized: "Total Subscriptions"), currentItem.lifetimeSubscriptionsText),
+            (String(localized: "Total Favorites"), currentItem.lifetimeFavoritesText),
+            (String(localized: "Visibility"), currentItem.visibilityText),
+            (String(localized: "Age Rating"), currentItem.ageRatingText),
             (String(localized: "Moderation Status"), currentItem.moderationText)
         ] {
             if let value, !value.isEmpty { facts.append((name, value)) }
         }
-        if !currentItem.dependencyIDs.isEmpty { facts.append((String(localized: "Dependent Artworks"), currentItem.dependencyIDs.joined(separator: "、"))) }
+        if !currentItem.dependencyIDs.isEmpty {
+            facts.append((String(localized: "Dependent Artworks"), currentItem.dependencyIDs.joined(separator: "、")))
+        }
         facts.append((String(localized: "Artwork ID"), currentItem.id))
         stack.addArrangedSubview(WallpaperLibraryControlStyle.inspectorFacts(facts))
         if videoTrackSource != nil { stack.addArrangedSubview(sourceVideoFacts) }
-        stack.addArrangedSubview(WallpaperLibraryControlStyle.sectionDivider())
-        stack.addArrangedSubview(label(detailDescriptionLine, font: .systemFont(ofSize: 13), color: .labelColor, lines: 0))
         contentStack.addArrangedSubview(stack)
     }
 
-    private func buildNoticeSection() {
+    private func makeStatusSection() -> NSView? {
         let stack = verticalStack(spacing: 8)
-
+        if isRefreshingDetail {
+            stack.addArrangedSubview(loadingNotice())
+        }
         if let currentDetailError {
             stack.addArrangedSubview(errorNotice(message: currentDetailError) { [weak self] in
                 guard let self else { return }
                 self.service.retryInspectorDetailRefresh(for: self.currentItem.id)
             })
         }
-
         if let latestDownloadFailure,
            !service.isDownloading(itemID: currentItem.id),
            downloadRecord == nil {
@@ -484,33 +600,43 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
                 self.service.requestDownloadForBrowserItem(self.currentItem)
             })
         }
-
-        if isRefreshingDetail {
-            stack.addArrangedSubview(notice(icon: "arrow.triangle.2.circlepath", text: String(localized: "Completing details for this item…")))
-        }
-
         if let itemID = latestDownloadRecord?.requiredWebDependencyID {
             stack.addArrangedSubview(notice(
                 icon: "shippingbox",
                 text: String(localized: "This is a dependent Web preset shell. Its base dependency host \(itemID) is missing, so it can’t play right now.")
             ))
         }
+        guard !stack.arrangedSubviews.isEmpty else { return nil }
+        return stack
+    }
 
-        if currentItem.hasAdultContent {
-            stack.addArrangedSubview(notice(icon: "exclamationmark.triangle.fill", text: String(localized: "Steam has marked this item as adult content")))
-        }
-
-        guard !stack.arrangedSubviews.isEmpty else { return }
-        contentStack.addArrangedSubview(stack)
+    private func loadingNotice() -> NSView {
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 8
+        row.translatesAutoresizingMaskIntoConstraints = false
+        let spinner = NSProgressIndicator()
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        spinner.startAnimation(nil)
+        row.addArrangedSubview(spinner)
+        row.addArrangedSubview(label(String(localized: "Completing details for this item…"),
+                                      font: .systemFont(ofSize: 12, weight: .semibold),
+                                      color: .secondaryLabelColor, lines: 0))
+        return row
     }
 
     /// UI projects the shared account-scoped state; only known state can be toggled.
-    private func authorButton() -> NSView {
+    private func authorButton() -> InspectorFooterButton {
         let hasName = SteamWorkshopDetailRefreshSupport.hasAuthorName(currentItem)
-        let author = footerButton(title: hasName ? currentItem.author : (isRefreshingDetail ? String(localized: "Fetching author…") : String(localized: "Artist Name Unavailable")), symbolName: "person.crop.circle", kind: .secondary, target: self, action: #selector(openAuthorWorkshop))
+        let author = InspectorFooterButton(
+            title: hasName ? currentItem.author : String(localized: "Unknown Author"),
+            image: nil, kind: .secondary, target: self, action: #selector(openAuthorWorkshop))
         author.toolTip = hasName ? String(localized: "View \(currentItem.author)’s Workshop") : String(localized: "View Author’s Workshop")
         author.isEnabled = SteamWorkshopService.resolvedAuthorWorkshopURL(for: currentItem) != nil
-            || (!isRefreshingDetail && service.selectedDownloadInspectorItem?.id == currentItem.id)
+            || service.selectedDownloadInspectorItem?.id == currentItem.id
         WallpaperLibraryControlStyle.authorPill(author)
         return author
     }
@@ -579,7 +705,16 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     func updateLibraryActions(_ actions: WallpaperInspectorActions?) {
         let changed = libraryActions?.state != actions?.state
         libraryActions = actions
-        if changed { rebuild(preservingScrollPosition: true) }
+        if changed {
+            // Only the pinned footer depends on the action state; keep the
+            // detail body and its scroll position untouched.
+            refreshActionControls()
+        }
+    }
+
+    private func refreshActionControls() {
+        guard didBuildInitialContent else { return }
+        buildFooterActions()
     }
 
     private var isCurrentWallpaper: Bool {
@@ -610,7 +745,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let job = service.currentAccountDownloadJob(for: currentItem.id)
         if isSaving || job?.state == .running || job?.state == .queued {
             let button = footerButton(
-                title: isSaving ? String(localized: "Saving…") : String(localized: "Cancel Download"),
+                title: isSaving ? String(localized: "Saving…")
+                    : (job?.state == .queued ? String(localized: "Remove from Queue") : String(localized: "Cancel Download")),
                 symbolName: isSaving ? "hourglass.circle.fill" : "xmark.circle",
                 kind: .primary,
                 target: self,
