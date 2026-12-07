@@ -19,7 +19,6 @@ final class VideoLibraryInspectorView: NSView {
     private weak var setAsWallpaperButton: InspectorFooterButton?
     private var cancellables = Set<AnyCancellable>()
     private var libraryActions: WallpaperInspectorActions
-    private weak var playlistButton: InspectorFooterButton?
     private var titleField: NSTextField?
     private var summaryField: NSTextField?
     private var pathField: NSTextField?
@@ -422,7 +421,7 @@ final class VideoLibraryInspectorView: NSView {
         let stack = NSStackView()
         stack.orientation = .horizontal
         stack.alignment = .centerY
-        stack.spacing = 6
+        stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
         stack.distribution = .fill
         stack.translatesAutoresizingMaskIntoConstraints = false
@@ -435,9 +434,9 @@ final class VideoLibraryInspectorView: NSView {
             kind: .primary
         )
         self.setAsWallpaperButton = setButton
-        let revealButton = VideoLibraryInspectorViews.makeFooterButton(
-            title: String(localized: "Reveal in Finder"),
+        let revealButton = VideoLibraryInspectorViews.makeIconButton(
             symbolName: "folder.fill",
+            title: String(localized: "Reveal in Finder"),
             target: self,
             action: #selector(revealInFinder)
         )
@@ -448,73 +447,21 @@ final class VideoLibraryInspectorView: NSView {
             action: #selector(toggleFavorite)
         )
         self.favoriteButton = favoriteButton
-        let tagButton = VideoLibraryInspectorViews.makeIconButton(
-            symbolName: "tag",
-            title: String(localized: "Add to Playlist"),
-            target: self,
-            action: #selector(presentTagPicker)
-        )
-        self.playlistButton = tagButton
+        stack.addArrangedSubview(setButton)
+        stack.addArrangedSubview(revealButton)
+        stack.addArrangedSubview(favoriteButton)
 
-        let textGroup = NSView()
-        textGroup.translatesAutoresizingMaskIntoConstraints = false
-        textGroup.addSubview(setButton)
-        textGroup.addSubview(revealButton)
-
-        let iconGroup = NSView()
-        iconGroup.translatesAutoresizingMaskIntoConstraints = false
-        iconGroup.addSubview(favoriteButton)
-        iconGroup.addSubview(tagButton)
-
-        stack.addArrangedSubview(textGroup)
-        stack.addArrangedSubview(iconGroup)
-
-        [setButton, revealButton].forEach {
-            $0.setContentHuggingPriority(.defaultLow, for: .horizontal)
-            $0.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        }
-        [favoriteButton, tagButton].forEach {
+        setButton.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        setButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        [revealButton, favoriteButton].forEach {
             $0.setContentHuggingPriority(.required, for: .horizontal)
             $0.setContentCompressionResistancePriority(.required, for: .horizontal)
-        }
-        [setButton, revealButton, favoriteButton, tagButton].forEach {
-            $0.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height).isActive = true
-        }
-        [favoriteButton, tagButton].forEach {
             $0.widthAnchor.constraint(equalToConstant: InspectorFooterMetrics.iconWidth).isActive = true
         }
-
-        NSLayoutConstraint.activate([
-            stack.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height),
-            textGroup.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 2),
-            textGroup.topAnchor.constraint(equalTo: stack.topAnchor),
-            textGroup.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
-
-            setButton.leadingAnchor.constraint(equalTo: textGroup.leadingAnchor),
-            setButton.topAnchor.constraint(equalTo: textGroup.topAnchor),
-            setButton.bottomAnchor.constraint(equalTo: textGroup.bottomAnchor),
-
-            revealButton.leadingAnchor.constraint(equalTo: setButton.trailingAnchor, constant: 6),
-            revealButton.trailingAnchor.constraint(equalTo: textGroup.trailingAnchor),
-            revealButton.topAnchor.constraint(equalTo: textGroup.topAnchor),
-            revealButton.bottomAnchor.constraint(equalTo: textGroup.bottomAnchor),
-            setButton.widthAnchor.constraint(equalTo: revealButton.widthAnchor),
-
-            iconGroup.leadingAnchor.constraint(equalTo: textGroup.trailingAnchor, constant: 6),
-            iconGroup.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -2),
-            iconGroup.topAnchor.constraint(equalTo: stack.topAnchor),
-            iconGroup.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
-
-            favoriteButton.leadingAnchor.constraint(equalTo: iconGroup.leadingAnchor),
-            favoriteButton.topAnchor.constraint(equalTo: iconGroup.topAnchor),
-            favoriteButton.bottomAnchor.constraint(equalTo: iconGroup.bottomAnchor),
-
-            tagButton.leadingAnchor.constraint(equalTo: favoriteButton.trailingAnchor, constant: 6),
-            tagButton.trailingAnchor.constraint(equalTo: iconGroup.trailingAnchor),
-            tagButton.topAnchor.constraint(equalTo: iconGroup.topAnchor),
-            tagButton.bottomAnchor.constraint(equalTo: iconGroup.bottomAnchor)
-        ])
-
+        [setButton, revealButton, favoriteButton].forEach {
+            $0.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height).isActive = true
+        }
+        stack.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height).isActive = true
         return stack
     }
 
@@ -546,7 +493,6 @@ final class VideoLibraryInspectorView: NSView {
         // （与卡片徽章同一互斥语义）。
         let isPlaying = libraryActions.state.isPlaying
         favoriteButton?.isEnabled = libraryActions.state.canFavorite
-        playlistButton?.isEnabled = libraryActions.state.canOrganize
         setAsWallpaperButton?.isEnabled = libraryActions.state.canPerformPrimary
         setAsWallpaperButton?.setTitle(isPlaying ? String(localized: "Stop Playback") : String(localized: "Set as Wallpaper"))
         setAsWallpaperButton?.setSymbol(
@@ -601,10 +547,7 @@ final class VideoLibraryInspectorView: NSView {
         libraryActions.onToggleFavorite()
     }
 
-    @objc private func presentTagPicker() {
-        guard libraryActions.state.canOrganize else { return }
-        libraryActions.onChoosePlaylist(playlistButton)
-    }
+
 }
 
 private extension String {

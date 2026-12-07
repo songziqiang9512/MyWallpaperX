@@ -43,7 +43,7 @@ class PlaylistDirectoryTests(unittest.TestCase):
                  "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
                  "MyWallpaperX/Shared/ThumbnailRequest.swift",
                  "MyWallpaperX/Shell/AppKitPlaylistDirectoryController.swift",
-                 "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
+                 "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
                  "MyWallpaperX/Shell/PlaylistOrganizationActions.swift",
                  "MyWallpaperX/Shell/WallpaperPlaylistCreationNotice.swift",
                  "script/tests/fixtures/NativeAppHarness.swift",

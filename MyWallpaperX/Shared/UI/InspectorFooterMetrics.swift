@@ -23,6 +23,7 @@ enum InspectorFooterButtonKind {
 
 final class InspectorFooterButton: NSControl {
     private let kind: InspectorFooterButtonKind
+    private let centersContent: Bool
     private var rawTitle: String
     private var rawImage: NSImage?
     private let contentStack = NSView()
@@ -38,9 +39,11 @@ final class InspectorFooterButton: NSControl {
         image: NSImage?,
         kind: InspectorFooterButtonKind = .secondary,
         target: AnyObject?,
-        action: Selector?
+        action: Selector?,
+        centersContent: Bool = false
     ) {
         self.kind = kind
+        self.centersContent = centersContent
         self.rawTitle = title
         self.rawImage = image
         super.init(frame: .zero)
@@ -176,12 +179,22 @@ final class InspectorFooterButton: NSControl {
         addSubview(contentStack)
         let inset: CGFloat = rawTitle.isEmpty ? 0 : InspectorFooterMetrics.textInset
         let iconWidth = rawTitle.isEmpty ? 18 : InspectorFooterMetrics.textIconWidth
-        NSLayoutConstraint.activate([
-            contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
-            contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
-            contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            contentStack.heightAnchor.constraint(equalToConstant: 22)
-        ])
+        if centersContent {
+            NSLayoutConstraint.activate([
+                contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: inset),
+                contentStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -inset),
+                contentStack.centerXAnchor.constraint(equalTo: centerXAnchor),
+                contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+                contentStack.heightAnchor.constraint(equalToConstant: 22)
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                contentStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: inset),
+                contentStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inset),
+                contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+                contentStack.heightAnchor.constraint(equalToConstant: 22)
+            ])
+        }
         if showsIcon {
             NSLayoutConstraint.activate([
                 iconView.centerYAnchor.constraint(equalTo: contentStack.centerYAnchor),
@@ -205,6 +218,17 @@ final class InspectorFooterButton: NSControl {
                 iconView.leadingAnchor.constraint(equalTo: contentStack.leadingAnchor).isActive = true
             }
         }
+    }
+
+    func setImage(_ image: NSImage?, rounded: Bool = false) {
+        rawImage = image
+        iconView.image = image
+        iconView.image?.isTemplate = false
+        iconView.contentTintColor = nil
+        iconView.wantsLayer = rounded
+        iconView.layer?.cornerRadius = rounded ? (InspectorFooterMetrics.textIconWidth / 2) : 0
+        iconView.layer?.masksToBounds = rounded
+        invalidateIntrinsicContentSize()
     }
 
     func setSymbol(_ symbolName: String, accessibilityDescription: String?) {

@@ -61,6 +61,30 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         var query = WallpaperLibraryQueryState()
         var selection = WallpaperLibrarySelectionState()
     }
+    private struct ProjectionKey: Hashable {
+        let page: WallpaperLibraryPage
+        let search: String
+        let providers: Set<WallpaperProvider>
+        let kinds: Set<WallpaperMediaKind>
+        let ratings: Set<WallpaperContentRating>
+        let resolutions: Set<WallpaperContentResolution>
+        let sort: WallpaperLibrarySort?
+        let ascending: Bool
+        let catalogRevision: UInt64
+        let relationshipsRevision: Int64?
+        let relationshipsKnown: Bool
+
+        init(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
+             catalogRevision: UInt64, relationshipsRevision: Int64?, relationshipsKnown: Bool) {
+            self.page = page; search = query.search; providers = query.providers
+            kinds = query.kinds; ratings = query.ratings; resolutions = query.resolutions
+            sort = query.sort; ascending = query.ascending
+            self.catalogRevision = catalogRevision
+            self.relationshipsRevision = relationshipsRevision
+            self.relationshipsKnown = relationshipsKnown
+        }
+    }
+    private var projectionCache: [ProjectionKey: WallpaperLibraryPageResult] = [:]
     private struct PendingSelectionOperation {
         let page: WallpaperLibraryPage
         let resetEpoch: UUID
@@ -147,6 +171,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         do {
             var nextSessions = sessions
             let didReset = self.relationships.map { $0.resetEpoch != relationships.resetEpoch } ?? false
+            if didReset { projectionCache.removeAll() }
             if didReset {
                 // The store's reset epoch is the existing authority. Revoke
                 // every view receipt, including remote pages, before any late
@@ -159,7 +184,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 }
             }
             let query = nextSessions[nextPage]?.query ?? .init()
-            let result = try project(page: nextPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
+            let result = try projectCached(page: nextPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
             let entries = nextPage == .playlists ? try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships) : nil
             var session = nextSessions[nextPage] ?? Session()
             let previousSessionID = session.selection.sessionID
@@ -486,7 +511,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
                 query.search != session.query.search || !query.hasSameFacets(as: session.query))
             session.query = query
             if let catalog, let relationships {
-                result = try project(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
+                result = try projectCached(page: requestedPage, query: query, catalog: catalog, relationships: relationships, relationshipsKnown: relationshipsKnown)
                 if let reference, !result.items.contains(where: { $0.reference == reference }) { return false }
                 if requestedPage == .playlists {
                     entries = try WallpaperLibraryQuery.directory(state: query, catalog: catalog, relationships: relationships)
@@ -521,6 +546,19 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
             report(error)
             return false
         }
+    }
+
+    private func projectCached(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
+                               catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
+                               relationshipsKnown: Bool) throws -> WallpaperLibraryPageResult {
+        let key = ProjectionKey(page: page, query: query, catalogRevision: catalog.revision,
+            relationshipsRevision: relationships.revision, relationshipsKnown: relationshipsKnown)
+        if let cached = projectionCache[key] { return cached }
+        let result = try project(page: page, query: query, catalog: catalog, relationships: relationships,
+            relationshipsKnown: relationshipsKnown)
+        if projectionCache.count >= 8 { projectionCache.removeAll(keepingCapacity: true) }
+        projectionCache[key] = result
+        return result
     }
 
     private func project(page: WallpaperLibraryPage, query: WallpaperLibraryQueryState,
@@ -613,6 +651,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
     /// source data. Ordinary recovery never overwrites unsupported saved bytes.
     func resetViewState() {
         sessions.removeAll()
+        projectionCache.removeAll()
         pendingRemovals.removeAll()
         mayWriteSettings = true
         settingsError = nil

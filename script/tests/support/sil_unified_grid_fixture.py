@@ -19,6 +19,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     provider_path = app / "Modules/StaticImageLibrary/UI/SILThumbnailProvider.swift"
     adapter_path = app / "App/WallpaperLibraryCellAdapter.swift"
     grid_path = app / "Shell/WallpaperLibraryGridController.swift"
+    grid_transition_path = app / "Shared/UI/GridCardTransitionController.swift"
     collection_path = grid_path.with_name("WallpaperLibraryCollectionView.swift")
     leaves_path = ROOT / "script/tests/fixtures/WallpaperLibraryCellAdapterHarness.swift"
     online_card_path = app / "Shared/UI/OnlineImageGridItem.swift"
@@ -99,9 +100,9 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
         path = work / name
         path.write_text(value)
         sources.append(path)
-    original = [model_path, card_path, provider_path, adapter_path, grid_path, collection_path, leaves_path,
+    original = [model_path, card_path, provider_path, adapter_path, grid_path, grid_transition_path, collection_path, leaves_path,
                 online_card_path, Path(__file__).resolve()]
-    dependencies = [app / name for name in (
+    dependencies = [grid_transition_path] + [app / name for name in (
         "Models/VideoWallpaper.swift", "Models/WallpaperReference.swift", "Models/WallpaperContent.swift",
         "Core/OnlineImages/OnlineImageModels.swift", "Core/OnlineImages/OnlineImageContentProjection.swift",
         "Models/WallpaperLibraryPage.swift", "Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",

@@ -717,9 +717,10 @@ private final class PlaybackBarDockView: NSView {
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        if !glass.presented, let hit = glass.hitTest(convert(point, from: superview)) { return hit }
-        let hit = super.hitTest(point)
-        return hit === self ? nil : hit
+        guard !glass.isHidden else { return nil }
+        let localPoint = convert(point, from: superview)
+        if let hit = glass.hitTest(localPoint) { return hit }
+        return glass.frame.contains(localPoint) ? glass : nil
     }
 }
 

@@ -624,17 +624,15 @@ enum Harness {
             && firstSubview(of: organized) { ($0 as? NSTextField)?.stringValue == "保留原标签" } == nil,
             "s9-injected-membership-replaces-old-tags-with-new-store-names")
         _ = organized.perform(NSSelectorFromString("toggleFavorite"))
-        _ = organized.perform(NSSelectorFromString("presentTagPicker"))
         _ = organized.perform(NSSelectorFromString("setAsWallpaper"))
-        check(newFavorite == 1 && newMembership == 1 && newPrimary == 1 && manager.primaryWrites == 0,
+        check(newFavorite == 1 && newMembership == 0 && newPrimary == 1 && manager.primaryWrites == 0,
             "s9-fixed-actions-never-write-old-selection-owners")
         let readonly = WallpaperInspectorActions(state: .init(isPlaying: false, isFavorite: true, canPerformPrimary: true,
             canFavorite: false, canOrganize: false, playlistNames: ["New Store List"]), onPrimary: { newPrimary += 1 },
             onToggleFavorite: { newFavorite += 1 }, onChoosePlaylist: { _ in newMembership += 1 })
         organized.updateLibraryActions(readonly)
         _ = organized.perform(NSSelectorFromString("toggleFavorite"))
-        _ = organized.perform(NSSelectorFromString("presentTagPicker"))
-        check(newFavorite == 1 && newMembership == 1,
+        check(newFavorite == 1 && newMembership == 0,
             "s9-readonly-injected-actions-refuse-organization")
         check(firstSubview(of: organized) { ($0 as? NSScrollView).map { !$0.hasVerticalScroller && !$0.hasHorizontalScroller } == true } != nil,
             "s9-original-hidden-inspector-scrollbars-preserved")
@@ -643,11 +641,12 @@ enum Harness {
             onToggleFavorite: { newFavorite += 1 }, onChoosePlaylist: { _ in newMembership += 1 })
         organized.updateLibraryActions(offlineFavorite)
         let favoriteControl = firstSubview(of: organized) { ($0 as? InspectorFooterButton)?.action == NSSelectorFromString("toggleFavorite") } as? InspectorFooterButton
-        let playlistControl = firstSubview(of: organized) { ($0 as? InspectorFooterButton)?.action == NSSelectorFromString("presentTagPicker") } as? InspectorFooterButton
         let offlinePress = favoriteControl?.accessibilityPerformPress() == true
-        _ = organized.perform(NSSelectorFromString("presentTagPicker"))
-        check(favoriteControl?.isEnabled == true && offlinePress && newFavorite == 2 && playlistControl?.isEnabled == false
-            && newMembership == 1 && newPrimary == 1, "s9-native-offline-favorite-removes-without-enabling-list-or-playback")
+        let hasPlaylistFooter = firstSubview(of: organized) {
+            ($0 as? InspectorFooterButton)?.action == NSSelectorFromString("presentTagPicker")
+        } != nil
+        check(favoriteControl?.isEnabled == true && offlinePress && newFavorite == 2 && !hasPlaylistFooter
+            && newMembership == 0 && newPrimary == 1, "s9-native-offline-favorite-removes-without-enabling-list-or-playback")
         organized.updateLibraryActions(readonly)
         let readonlyFavoriteControl = firstSubview(of: organized) { ($0 as? InspectorFooterButton)?.action == NSSelectorFromString("toggleFavorite") } as? InspectorFooterButton
         check(readonlyFavoriteControl?.isEnabled == false && readonlyFavoriteControl?.accessibilityPerformPress() == false
@@ -688,7 +687,7 @@ enum Harness {
         let stopPressed = primaryControl.accessibilityPerformPress()
         let favoritePressed = favoriteFooter.accessibilityPerformPress()
         check(stopTitle && primaryChanged && favoriteChanged && primaryControl.isEnabled && favoriteFooter.isEnabled
-            && playlistControl?.isEnabled == false && stopPressed && favoritePressed && injectedStops == 1 && injectedFavorites == 1
+            && !hasPlaylistFooter && stopPressed && favoritePressed && injectedStops == 1 && injectedFavorites == 1
             && manager.primaryWrites == 0,
             "s15-injected-playing-favorite-and-permissions-update-native-footer")
         let stoppedActions = WallpaperInspectorActions(state: .init(isPlaying: false, isFavorite: true, canPerformPrimary: false,
@@ -698,7 +697,7 @@ enum Harness {
         let playTitle = firstSubview(of: primaryControl) { ($0 as? NSTextField)?.stringValue == String(localized: "Set as Wallpaper") } != nil
         check(playTitle && primaryIcon.image?.tiffRepresentation == idlePrimaryImage
             && favoriteIcon.image?.tiffRepresentation == filledFavoriteImage
-            && !primaryControl.isEnabled && !favoriteFooter.isEnabled && playlistControl?.isEnabled == false
+            && !primaryControl.isEnabled && !favoriteFooter.isEnabled && !hasPlaylistFooter
             && !primaryControl.accessibilityPerformPress() && !favoriteFooter.accessibilityPerformPress()
             && injectedStops == 1 && injectedFavorites == 1,
             "s15-stopped-and-disabled-footer-restores-icons-and-refuses-actions")

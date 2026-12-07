@@ -18,7 +18,7 @@ class GridWindowThumbnailLifecycleTests(unittest.TestCase):
         paths = ["Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
             "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/Components/WallpaperCardInteractionView.swift",
             "Shared/ThumbnailRequest.swift", "Shared/UI/WallpaperGridScrollView.swift", "Shared/UI/BoxSelectionState.swift",
-            "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift"]
+            "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift"]
         sources = [ROOT / "MyWallpaperX" / path for path in paths]
         sources += [ROOT / "script/tests/fixtures" / name for name in
             ["NativeAppHarness.swift", "WallpaperLibraryGridViewportHarness.swift"]]

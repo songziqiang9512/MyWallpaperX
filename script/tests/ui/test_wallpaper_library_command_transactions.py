@@ -141,7 +141,7 @@ class WallpaperLibraryCommandTransactionsTests(unittest.TestCase):
             '    private func remoteOrganizationMenu(', '    private var selectedBrowserReference:',
             '    private func bindSelectedBrowserAction(', '    func selectedBrowserOrganizationActions(')))
         fixture = fixture.replace('// ACTUAL_STEAM_ORGANIZATION', declaration(steam_path.read_text(), '    struct OrganizationPresentation'))
-        inputs = paths + [ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift',
+        inputs = paths + [ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift', ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift',
                           ROOT / 'script/tests/fixtures/WallpaperLibraryCommandTransactionsHarness.swift', composition_path, signature_path, steam_path,
                           grid_path, grid_fixture_path, restoration_fixture, image_removal_fixture, projection_fixture,
                           organization_path, completion_fixture, recent_sidebar_fixture, catalog_path, workspace_path, CATALOG, Path(__file__),

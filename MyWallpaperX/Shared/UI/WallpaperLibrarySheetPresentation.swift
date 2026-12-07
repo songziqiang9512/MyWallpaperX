@@ -133,7 +133,7 @@ import AppKit
     static let headerMinimumWidth: CGFloat = 80
     static let queuePreferredWidth: CGFloat = 270
     /// The docked Inspector is intentionally narrower than the floating host.
-    static let inspectorPreferredWidth: CGFloat = 320
+    static let inspectorPreferredWidth: CGFloat = 300
     /// The expanded playback capsule needs this much content width beside a
     /// panel. A panel that would cross it is narrowed instead of covering the
     /// capsule.

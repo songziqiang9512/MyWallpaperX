@@ -78,6 +78,21 @@ enum SILInspectorViews {
         button.translatesAutoresizingMaskIntoConstraints = false
         return button
     }
+
+    static func makeIconButton(symbolName: String, title: String,
+                               target: AnyObject?, action: Selector) -> InspectorFooterButton {
+        let button = InspectorFooterButton(
+            title: "",
+            image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title),
+            kind: .secondary,
+            target: target,
+            action: action
+        )
+        button.toolTip = title
+        button.setAccessibilityLabel(title)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        return button
+    }
 }
 
 final class SILInspectorPreviewSurfaceView: NSView {

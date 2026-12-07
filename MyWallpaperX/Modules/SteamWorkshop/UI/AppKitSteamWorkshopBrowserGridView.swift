@@ -5,7 +5,6 @@
 
 import AppKit
 import Combine
-
 private final class SteamWorkshopBrowserFlowLayout: NSCollectionViewFlowLayout {
     override func shouldInvalidateLayout(forBoundsChange newBounds: NSRect) -> Bool {
         newBounds.width != collectionView?.bounds.width || super.shouldInvalidateLayout(forBoundsChange: newBounds)
@@ -43,6 +42,10 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     var onSetAsWallpaper: (SteamWorkshopDownloadRecord) -> Void
     var onCancelDownload: (SteamWorkshopBrowserItem) -> Void
     var opensDetailsOnSingleClick: () -> Bool = { false }
+    let cardTransitions = GridCardTransitionController()
+    var allowsHitTesting = true
+    private var cardTransitionTicket: GridCardTransitionController.Ticket?
+    var onContentCommitted: (() -> Void)?
     var makeOrganization: ((SteamWorkshopBrowserItem) -> AppKitSteamWorkshopBrowserItem.OrganizationPresentation?)? {
         didSet { refreshLibraryActions() }
     }
@@ -82,7 +85,8 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
     private var currentColumnCount = 1
     private var footerState: SteamWorkshopBrowserFooterSupport.State = .hidden
-    private var isApplyingSnapshot = false
+    private var applyingSnapshotCount = 0
+    private var isApplyingSnapshot: Bool { applyingSnapshotCount > 0 }
     private var isItemsApplyScheduled = false
     private var moduleActivationObserver: NSObjectProtocol?
     private let previewPrefetch = SteamWorkshopPreviewPrefetchController()
@@ -135,7 +139,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
         return collectionView
     }()
-
     private func itemMenu(for item: SteamWorkshopBrowserItem) -> NSMenu {
         if selection.current().isSelecting { return makeSelectionMenu?() ?? NSMenu() }
         let menu = SteamWorkshopItemMenu.make(item: item, service: service, navigationVersion: service.navigationVersion)
@@ -206,6 +209,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
     }
 
+    override func hitTest(_ point: NSPoint) -> NSView? { allowsHitTesting ? super.hitTest(point) : nil }
     func requestFocus() {
         ensureKeyboardFocus()
         window?.makeFirstResponder(collectionView)
@@ -383,6 +387,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func applyItems(_ items: [SteamWorkshopBrowserItem]) {
+        guard items.map(\.id) == service.displayedBrowserItems.map(\.id) else { return }
         pendingItems = items
         guard !isItemsApplyScheduled else { return }
         isItemsApplyScheduled = true
@@ -402,6 +407,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func commitItems(_ items: [SteamWorkshopBrowserItem]) {
+        let applyTicket = cardTransitionTicket
         let previousItemsByID = itemsByID
         let previousOrderedIDs = orderedIDs
         let previousFocusIndex = keyboardFocusedID.flatMap { previousOrderedIDs.firstIndex(of: $0) }
@@ -433,6 +439,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             checkLoadMore()
             ensureKeyboardFocus()
             restorePendingScrollOffsetIfReady()
+            let ownsTicket = cardTransitionTicket == applyTicket
+            if !orderedIDs.isEmpty, let ticket = applyTicket, ownsTicket {
+                cardTransitions.commit(ticket, collection: collectionView)
+                cardTransitionTicket = nil
+            }
+            if ownsTicket { onContentCommitted?() }
             return
         }
 
@@ -443,13 +455,19 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             snapshot.appendSections([.status])
             snapshot.appendItems([SteamWorkshopBrowserFooterSupport.itemID], toSection: .status)
         }
-        isApplyingSnapshot = true
-        let animate = SteamWorkshopGridLayoutSupport.shouldAnimateChange(
-            from: previousOrderedIDs, to: orderedIDs, visibleCount: collectionView.indexPathsForVisibleItems().count,
-            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        applyingSnapshotCount += 1
+        let keepRouteTransition = orderedIDs.isEmpty && applyTicket != nil
+        let isPaginationAppend = !previousOrderedIDs.isEmpty && orderedIDs.count > previousOrderedIDs.count && orderedIDs.prefix(previousOrderedIDs.count).elementsEqual(previousOrderedIDs)
+        let animate = !isPaginationAppend && !cardTransitions.isActive
+            && SteamWorkshopGridLayoutSupport.shouldAnimateChange(
+                from: previousOrderedIDs, to: orderedIDs, visibleCount: collectionView.indexPathsForVisibleItems().count,
+                reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        let oldDocumentHeight = scrollView.documentView?.bounds.height ?? collectionView.bounds.height
+        let oldViewportHeight = scrollView.contentView.bounds.height
+        let oldOriginY = scrollView.contentView.bounds.origin.y
         dataSource.apply(snapshot, animatingDifferences: animate) { [weak self] in
             guard let self else { return }
-            self.isApplyingSnapshot = false
+            self.applyingSnapshotCount = max(0, applyingSnapshotCount - 1)
             self.updateLayoutItemSize()
             self.reloadVisibleItems()
             self.refreshFooterState(forceReload: true)
@@ -458,7 +476,43 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             self.checkLoadMore()
             self.ensureKeyboardFocus()
             self.applyPendingItemsIfReady()
+            if isPaginationAppend { scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY) }
             self.restorePendingScrollOffsetIfReady()
+            let ownsTicket = self.cardTransitionTicket == applyTicket
+            if !keepRouteTransition, !self.orderedIDs.isEmpty,
+               let ticket = applyTicket, ownsTicket {
+                self.cardTransitions.commit(ticket, collection: self.collectionView)
+                self.cardTransitionTicket = nil
+            }
+            if ownsTicket { self.onContentCommitted?() }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                self.collectionView.collectionViewLayout?.invalidateLayout(); self.collectionView.layoutSubtreeIfNeeded()
+                self.updateBrowserScrollMetrics(); self.checkLoadMore()
+            }
+        }
+    }
+
+    func beginRouteTransition(overlayHost: NSView, animated: Bool = true) {
+        cardTransitionTicket = cardTransitions.begin(.routeChange, collection: collectionView,
+            overlayHost: overlayHost, policy: .init(animated: animated))
+        if let ticket = cardTransitionTicket {
+            cardTransitions.prepareVisible(in: collectionView, for: ticket)
+        }
+    }
+
+    func cancelRouteTransition() {
+        if let ticket = cardTransitionTicket { cardTransitions.cancel(ticket) }
+        cardTransitionTicket = nil
+    }
+
+    func clearForRouteTransition() {
+        pendingItems = nil; itemsByID.removeAll(); orderedIDs = []
+        var empty = NSDiffableDataSourceSnapshot<Section, String>(); empty.appendSections([.main])
+        applyingSnapshotCount += 1
+        dataSource.apply(empty, animatingDifferences: false) { [weak self] in
+            self?.applyingSnapshotCount = max(0, (self?.applyingSnapshotCount ?? 0) - 1)
+            self?.applyPendingItemsIfReady()
         }
     }
 
@@ -554,9 +608,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         // Author search covers loaded pages only; even a single match must not
         // shrink the grid into repeatedly preloading the rest of the catalog.
         guard userInitiated || service.allowsAutomaticBrowserContinuation else { return }
-        // An explicit scroll can continue a filtered-empty page without
-        // automatically draining an unbounded personal collection.
-        guard !orderedIDs.isEmpty || userInitiated else { return }
         guard let documentView = scrollView.documentView else { return }
         let contentHeight = documentView.frame.height
         let viewport = scrollView.gridViewportRect
@@ -895,6 +946,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         willDisplay item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
+        cardTransitions.prepare(item)
         guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
         if id == SteamWorkshopBrowserFooterSupport.itemID {
             if let footerItem = item as? AppKitSteamWorkshopBrowserFooterItem {

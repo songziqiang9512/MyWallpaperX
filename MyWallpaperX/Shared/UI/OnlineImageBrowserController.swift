@@ -32,9 +32,14 @@ import Combine
     private var artworkByReference: [WallpaperReference: OnlineImageArtwork] = [:]
     private var contentByReference: [WallpaperReference: WallpaperContentItem] = [:]
     private var localRevision: UInt64?
+    private var cardTransitions: GridCardTransitionController { grid.cardTransitionController }
+    private var previousAuthorIdentifier: String?
+    private var authorTransitionTicket: GridCardTransitionController.Ticket?
+    private var authorTransitionPreviousReferences: [WallpaperReference] = []
     private let registeredCollections = NSHashTable<NSCollectionView>.weakObjects()
     let listThumbnailTintSource = ListThumbnailTintSource()
     var preferredColumns = WallpaperLibraryGridMetrics.defaultColumns { didSet { if oldValue != preferredColumns { render() } } }
+    var animatesAuthorTransitions = true
     var opensDetailsOnSingleClick: () -> Bool = { false }
     var onInspect: ((OnlineImageArtwork) -> Void)?
     var onSelectionChange: ((WallpaperContentItem?) -> Void)?
@@ -79,7 +84,7 @@ import Combine
     override func loadView() {
         let root = OnlineImageBrowserRootView(tint: listThumbnailTintSource)
         view = root
-        addChild(grid); grid.view.translatesAutoresizingMaskIntoConstraints = false
+            addChild(grid); grid.view.translatesAutoresizingMaskIntoConstraints = false
         root.addSubview(grid.view)
         root.addSubview(emptyState)
         NSLayoutConstraint.activate([
@@ -197,6 +202,11 @@ import Combine
     private func render() {
         guard isViewLoaded else { return }
         let state = session.state, items = values()
+        let authorIdentifier = state.query.authorIdentifier
+        if authorIdentifier != previousAuthorIdentifier {
+            previousAuthorIdentifier = authorIdentifier
+            beginAuthorTransition(previousItems: grid.items)
+        }
         grid.scrollView.applyRefreshLoading(state.isLoading)
         var selection = currentSelection()
         let retained = selection.references.filter { contentByReference[$0] != nil }
@@ -209,14 +219,70 @@ import Combine
                 onSelectionChange?(selectedContent)
             }
         }
+        let previousItems = grid.items
+        let isAppend = !previousItems.isEmpty && items.count > previousItems.count
+            && items.prefix(previousItems.count).elementsEqual(previousItems, by: { $0.reference == $1.reference })
+        let oldDocumentHeight = grid.scrollView.documentView?.bounds.height ?? 0
+        let oldViewportHeight = grid.scrollView.contentView.bounds.height
+        let oldOriginY = grid.scrollView.contentView.bounds.origin.y
         grid.update(page: page, items: items, selection: selection, preferredColumns: preferredColumns,
-            permitsDragging: false, scrollAnchor: anchor.0, scrollOffset: anchor.1, scrollAtTop: anchor.2, resetScroll: resetScroll, footerText: footerText(state, count: items.count))
+            permitsDragging: false, scrollAnchor: anchor.0, scrollOffset: anchor.1, scrollAtTop: anchor.2,
+            resetScroll: resetScroll, footerText: footerText(state, count: items.count),
+            animatesStructure: !cardTransitions.isActive && !isAppend)
+        if isAppend {
+            grid.scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY)
+            DispatchQueue.main.async { [weak self] in
+                self?.grid.scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY)
+            }
+        }
+        if let ticket = authorTransitionTicket {
+            if state.error != nil {
+                cardTransitions.cancel(ticket)
+                authorTransitionTicket = nil
+            } else if !items.isEmpty, items.map(\.reference) != authorTransitionPreviousReferences {
+                waitForAuthorGridCommit(ticket, expected: items.map(\.reference))
+            } else if state.hasLoaded, !state.isLoading, state.next == nil {
+                cardTransitions.cancel(ticket)
+                authorTransitionTicket = nil
+            }
+        }
         resetScroll = false
         emptyState.isHidden = !items.isEmpty
         emptyState.arrangedSubviews.first?.isHidden = state.isLoading
         empty.stringValue = state.isLoading ? String(localized: "Loading…") : (state.error ?? (state.next != nil
             ? String(localized: "No matching items on this page\nScroll down to load more") : (state.hasLoaded ? String(localized: "No items to show\nTry different keywords or filters") : String(localized: "Preparing to browse…"))))
         updateTint()
+    }
+
+    private func waitForAuthorGridCommit(_ ticket: GridCardTransitionController.Ticket,
+                                         expected: [WallpaperReference], attempt: Int = 0) {
+        guard authorTransitionTicket == ticket else { return }
+        if grid.items.map(\.reference) == expected, !grid.collection.visibleItems().isEmpty {
+            cardTransitions.commit(ticket, collection: grid.collection)
+            authorTransitionTicket = nil
+            return
+        }
+        guard attempt < 30 else {
+            cardTransitions.cancel(ticket)
+            authorTransitionTicket = nil
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.waitForAuthorGridCommit(ticket, expected: expected, attempt: attempt + 1)
+        }
+    }
+
+    private func beginAuthorTransition(previousItems: [WallpaperContentItem]) {
+        authorTransitionPreviousReferences = previousItems.map(\.reference)
+        let ticket = cardTransitions.begin(.routeChange, collection: grid.collection,
+            overlayHost: view, policy: .init(animated: animatesAuthorTransitions))
+        cardTransitions.prepareVisible(in: grid.collection, for: ticket)
+        authorTransitionTicket = ticket
+        DispatchQueue.main.asyncAfter(deadline: .now() + 7) { [weak self] in
+            guard let self, self.authorTransitionTicket == ticket else { return }
+            cardTransitions.cancel(ticket)
+            authorTransitionTicket = nil
+        }
     }
 
     private func artwork(_ content: WallpaperContentItem) -> OnlineImageArtwork? {

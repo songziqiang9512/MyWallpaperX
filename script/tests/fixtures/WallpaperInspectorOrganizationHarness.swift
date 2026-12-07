@@ -341,11 +341,11 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         window.setContentSize(NSSize(width: 800, height: 900)); host.layoutSubtreeIfNeeded()
         checks["image-membership-shows-new-store-names-and-no-old-tag"] = views(imageView).contains { ($0 as? NSTextField)?.stringValue == "New Mixed List" }
             && !views(imageView).contains { ($0 as? NSTextField)?.stringValue == "Old SIL Tag" }
-        let imagePrimary = button(imageView, "setAsDesktopWallpaper")!, imageMembers = button(imageView, "presentTagPicker")!
-        checks["image-list-action-is-enabled-with-zero-legacy-tags"] = imageMembers.isEnabled
-            && imageMembers.accessibilityLabel() == String(localized: "Add to Playlist")
-        _ = imageMembers.accessibilityPerformPress(); _ = imagePrimary.accessibilityPerformPress()
-        checks["image-native-buttons-dispatch-injected-fixed-actions-only"] = member == 1 && primary == 1 && images.writes == 0 && SILService.shared.writes == 0
+        let imagePrimary = button(imageView, "setAsDesktopWallpaper")!, imageFavorite = button(imageView, "toggleFavorite")!
+        checks["image-favorite-action-is-enabled-with-zero-legacy-tags"] = imageFavorite.isEnabled
+            && imageFavorite.accessibilityLabel() == String(localized: "Favorite")
+        _ = imageFavorite.accessibilityPerformPress(); _ = imagePrimary.accessibilityPerformPress()
+        checks["image-native-buttons-dispatch-injected-fixed-actions-only"] = favorites == 1 && member == 0 && primary == 1 && images.writes == 0 && SILService.shared.writes == 0
         checks["image-required-command-does-not-also-publish-legacy-apply-notification"] = legacyApplyNotifications == 0
         let imagePlayback = try playingImagePrimary(.init(provider: .staticImageLibrary, sourceID: image.id))
         let imageStop = imagePlayback.commands.makePrimaryAction(for: imagePlayback.content)!
@@ -373,15 +373,15 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["retired-image-detail-stop-cannot-stop-or-apply-after-view-reuse"] = imagePlayback.commands.manager.stops == 1
             && imagePlayback.commands.workspace.applications.count == 1
         imageView.updateLibraryActions(actions(canOrganize: false))
-        checks["image-readonly-native-list-button-refuses-press"] = !imageMembers.isEnabled && !imageMembers.accessibilityPerformPress() && member == 1
+        checks["image-readonly-native-favorite-button-refuses-press"] = !imageFavorite.isEnabled && !imageFavorite.accessibilityPerformPress() && favorites == 1 && member == 0
         imageView.updateLibraryActions(actions(canOrganize: false, playing: true, canPlay: false))
         checks["unavailable-image-keeps-primary-disabled-without-dispatching-stop-or-apply"] = !imagePrimary.isEnabled
             && !imagePrimary.accessibilityPerformPress() && primary == 1 && imagePlayback.commands.manager.stops == 1
             && imagePlayback.commands.workspace.applications.count == 1
             && imagePrimary.accessibilityLabel() == String(localized: "Stop Playback")
         _ = imageView.perform(NSSelectorFromString("setAsDesktopWallpaper"))
-        _ = imageView.perform(NSSelectorFromString("presentTagPicker"))
-        checks["direct-selector-cannot-bypass-readonly-state-or-revive-legacy-owner"] = primary == 1 && member == 1
+        _ = imageView.perform(NSSelectorFromString("toggleFavorite"))
+        checks["direct-selector-cannot-bypass-readonly-state-or-revive-legacy-owner"] = primary == 1 && favorites == 1 && member == 0
             && images.writes == 0 && SILService.shared.writes == 0 && legacyApplyNotifications == 0
         let pixabayButtons = views(pixabayView).compactMap { $0 as? InspectorFooterButton }
         checks["pixabay-retains-original-two-button-footer"] = pixabayButtons.count == 2
@@ -394,7 +394,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
         checks["both-original-inspector-scrollbars-remain-hidden"] = [imageView, pixabayView].allSatisfy { root in
             views(root).compactMap { $0 as? NSScrollView }.allSatisfy { !$0.hasVerticalScroller && !$0.hasHorizontalScroller }
         }
-        checks["pixabay-organization-controls-are-not-added-to-original-footer"] = favorites == 0 && member == 1
+        checks["pixabay-organization-controls-are-not-added-to-original-footer"] = favorites == 1 && member == 0
 
         mount(imageView); pump(); host.layoutSubtreeIfNeeded()
         let cache = SILThumbnailStore.sharedCache

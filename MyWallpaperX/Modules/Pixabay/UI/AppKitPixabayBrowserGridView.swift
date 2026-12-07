@@ -291,18 +291,28 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
             updateVisibleThumbnailPriorities()
             return
         }
+        let previousIDs = orderedIDs
+        let oldDocumentHeight = scrollView.documentView?.bounds.height ?? 0
+        let oldViewportHeight = scrollView.contentView.bounds.height
+        let oldOriginY = scrollView.contentView.bounds.origin.y
         orderedIDs = nextIDs
         publishListThumbnailTint()
 
         var snap = NSDiffableDataSourceSnapshot<Section, Int>()
         snap.appendSections([.main])
         snap.appendItems(orderedIDs, toSection: .main)
-        let animated = lastLoadedCount != 0 && items.count > lastLoadedCount
+        let isAppend = !previousIDs.isEmpty && nextIDs.count > previousIDs.count
+            && nextIDs.prefix(previousIDs.count).elementsEqual(previousIDs)
+        let animated = lastLoadedCount != 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !isAppend
         lastLoadedCount = items.count
         dataSource.apply(snap, animatingDifferences: animated) { [weak self] in
             // Animated topology changes do not reconfigure retained rows.
             // Read current DTOs/native identifiers if a later apply won first.
             if !changedIDs.isEmpty { self?.reloadVisibleItems(forIDs: changedIDs) }
+            if isAppend {
+                self?.scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight,
+                    oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY)
+            }
         }
         updateVisibleThumbnailPriorities()
     }

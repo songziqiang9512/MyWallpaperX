@@ -119,6 +119,9 @@ final class InspectorHostCardView: NSView {
     var dockedPanel = false {
         didSet { applyDockedChrome() }
     }
+    var panelCornerRadius: CGFloat = 22 {
+        didSet { applyPanelCornerRadius() }
+    }
     private let clippedContent = WallpaperPanelSurface(cornerRadius: 22)
     private let edge = NSBox()
     var compactHeader = false
@@ -215,7 +218,7 @@ final class InspectorHostCardView: NSView {
         wantsLayer = true
         // The outer layer casts the shadow; only the glass/background layers clip.
         clipsToBounds = false
-        layer?.cornerRadius = 22
+        layer?.cornerRadius = panelCornerRadius
         layer?.masksToBounds = false
 
         clippedContent.translatesAutoresizingMaskIntoConstraints = false
@@ -243,12 +246,12 @@ final class InspectorHostCardView: NSView {
 
     override func layout() {
         super.layout()
-        let radius: CGFloat = dockedPanel ? 0 : 22
+        let radius: CGFloat = dockedPanel ? 0 : panelCornerRadius
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
 
     private func applyDockedChrome() {
-        clippedContent.cornerRadius = dockedPanel ? 0 : 22
+        clippedContent.cornerRadius = dockedPanel ? 0 : panelCornerRadius
         edge.isHidden = !dockedPanel
         let inset: CGFloat = dockedPanel ? 16 : 18
         stackView.detachesHiddenViews = dockedPanel
@@ -256,8 +259,14 @@ final class InspectorHostCardView: NSView {
         stackView.spacing = dockedPanel ? 0 : (compactHeader ? 8 : 14)
         stackView.edgeInsets = NSEdgeInsets(top: inset, left: inset, bottom: inset, right: inset)
         contentWidthConstraint?.constant = -2 * inset
-        layer?.cornerRadius = dockedPanel ? 0 : 22
+        layer?.cornerRadius = dockedPanel ? 0 : panelCornerRadius
         layer?.shadowOpacity = dockedPanel ? 0 : (drawsShadow ? 0.24 : 0)
+    }
+
+    private func applyPanelCornerRadius() {
+        clippedContent.cornerRadius = dockedPanel ? 0 : panelCornerRadius
+        layer?.cornerRadius = dockedPanel ? 0 : panelCornerRadius
+        needsLayout = true
     }
 
     private func setupHeader() {

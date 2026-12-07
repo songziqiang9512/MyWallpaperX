@@ -31,7 +31,7 @@ class WallpaperLibrarySidebarTests(unittest.TestCase):
                  "MyWallpaperX/Shared/Components/WallpaperCardInteractionView.swift",
                  "MyWallpaperX/Shared/UI/WallpaperInterfaceSettings.swift", "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift", "MyWallpaperX/Shared/UI/BoxSelectionState.swift",
                  "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
-                 "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
+                 "MyWallpaperX/Shared/UI/GridCardTransitionController.swift", "MyWallpaperX/Shell/WallpaperLibraryGridController.swift", "MyWallpaperX/Shell/WallpaperLibraryCollectionView.swift",
                  "MyWallpaperX/Shell/WallpaperPlaylistEditorController.swift",
                  "MyWallpaperX/Shell/PlaylistOrganizationActions.swift", "MyWallpaperX/Shell/WallpaperLibrarySidebarController.swift",
                  "script/tests/fixtures/NativeAppHarness.swift", "script/tests/fixtures/WallpaperLibrarySidebarHarness.swift"]

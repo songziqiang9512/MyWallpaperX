@@ -1572,7 +1572,13 @@
         "MyWallpaperX/Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift"
       ],
-      "contentPatterns": ["webPropertyListensToAudio", "updateWebAudioListening", "updateAudioListening", "Common Adjustments", "disclosureButton"]
+      "contentPatterns": [
+        "webPropertyListensToAudio",
+        "updateWebAudioListening",
+        "updateAudioListening",
+        "Common Adjustments",
+        "disclosureButton"
+      ]
     },
     {
       "id": "startup-web-preparation-snapshot",
@@ -2405,7 +2411,7 @@
       "owner": "App/Shell and existing module UI owners",
       "status": "blocked-pending-design",
       "designDoc": "docs/development/immersive-ui-design.md",
-      "design_notes": "P0 only: reference research, complete design specification, capability map, execution/retirement plan and image_gen mockups. User explicitly requires approval of visual proposals before product UI edits. Execution authority: docs/development/immersive-ui-execution-plan.md. Keep one Workspace/Presentation and original services/playback/output owners; retire old presentation in the corresponding stage, no classic-UI fallback. Approval and native feasibility/runtime gates remain pending. Existing settings forms, the three Pixabay download entries and the two video source facts entries and their existing preview source identity remain owned by their feature contracts. Inspector Coordinator's nonvisual source availability delivery is routed to wallpaper-quality-settings. The existing Video grid cell, its adapter and the status-panel controller use their original nonvisual preview requests under unified-thumbnail-delivery. App window, Shell, other module UI and shared visual entry points retain this gate. The standalone Web property editor and its shared slider follow the authored value contract. This routing does not approve changes to the immersive main window or its presentation. 2026-12-07: Existing trailing-panel/titlebar and Steam detail maintenance (user-requested incremental changes; no Folia workspace/navigation/visual system) is routed through the existing approved main-window/Inspector owners; the listed App window/panel paths are excluded from this blocked redesign gate. The immersive main window itself remains blocked.",
+      "design_notes": "P0 only: reference research, complete design specification, capability map, execution/retirement plan and image_gen mockups. User explicitly requires approval of visual proposals before product UI edits. Execution authority: docs/development/immersive-ui-execution-plan.md. Keep one Workspace/Presentation and original services/playback/output owners; retire old presentation in the corresponding stage, no classic-UI fallback. Approval and native feasibility/runtime gates remain pending. Existing settings forms, the three Pixabay download entries and the two video source facts entries and their existing preview source identity remain owned by their feature contracts. Inspector Coordinator's nonvisual source availability delivery is routed to wallpaper-quality-settings. The existing Video grid cell, its adapter and the status-panel controller use their original nonvisual preview requests under unified-thumbnail-delivery. App window, Shell, other module UI and shared visual entry points retain this gate. The standalone Web property editor and its shared slider follow the authored value contract. This routing does not approve changes to the immersive main window or its presentation. 2026-12-07: Existing trailing-panel/titlebar and Steam detail maintenance (user-requested incremental changes; no Folia workspace/navigation/visual system) is routed through the existing approved main-window/Inspector owners; the listed App window/panel paths are excluded from this blocked redesign gate. The immersive main window itself remains blocked. 2026-12-07: User-requested incremental library UI maintenance (filter/route card transitions, inspector footer geometry and Settings window chrome) is routed through existing module UI owners; the immersive redesign itself remains blocked.",
       "matchPatterns": [
         "MyWallpaperX/Shell/*.swift",
         "MyWallpaperX/App/*Window*.swift",
@@ -2445,7 +2451,18 @@
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopAuthorAvatarLoader.swift",
         "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
         "MyWallpaperX/Shell/WallpaperLibraryGridController*.swift",
-        "MyWallpaperX/Shell/AppKitPlaylistDirectoryController.swift"
+        "MyWallpaperX/Shell/AppKitPlaylistDirectoryController.swift",
+        "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayBrowserGridView.swift",
+        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILInspectorSupport.swift",
+        "MyWallpaperX/Modules/StaticImageLibrary/UI/SILInspectorView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserGridView+AuthorTransition.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopGridLayoutSupport.swift",
+        "MyWallpaperX/Shared/UI/OnlineImageBrowserController.swift",
+        "MyWallpaperX/App/ScenePropertyWindowController.swift",
+        "MyWallpaperX/Shared/UI/WallpaperGridScrollView.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryPresentation.swift"
       ]
     },
     {

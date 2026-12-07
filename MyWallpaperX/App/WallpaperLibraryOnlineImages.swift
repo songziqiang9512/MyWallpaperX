@@ -11,6 +11,9 @@ import Combine
     private let library = OnlineImageLibrary.shared
     private var browsers: [OnlineImageSource: OnlineImageBrowserController] = [:]
     var opensDetailsOnSingleClick: () -> Bool = { false }
+    var animatesContentTransitions = true {
+        didSet { browsers.values.forEach { $0.animatesAuthorTransitions = animatesContentTransitions } }
+    }
     private var subscriptions = Set<AnyCancellable>()
     private var observedPixivScope: String?
     private var login: PixivLoginPanelController?
@@ -126,6 +129,7 @@ import Combine
         if let browser = browsers[source] { return browser }
         let browser = OnlineImageBrowserController(session: session, library: library,
             selection: workspace.presentation.selectionBinding(for: page))
+        browser.animatesAuthorTransitions = animatesContentTransitions
         let selectionMenu = commands.browseSelectionMenu(for: page, order: { [weak browser] in browser?.orderedSelection ?? [] })
         browser.opensDetailsOnSingleClick = { [weak self] in self?.opensDetailsOnSingleClick() == true }
         browser.onInspect = { [weak self] artwork in

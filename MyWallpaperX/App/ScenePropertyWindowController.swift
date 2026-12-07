@@ -44,6 +44,7 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
         panel.minSize = NSSize(width: InspectorHostRequest.defaultPreferredWidth, height: 620)
         panel.maxSize = panel.minSize
         card.drawsShadow = false
+        card.panelCornerRadius = 14
         card.stretchesHostedContent = true
         // Clip the window's backing surface as well as the inner glass. The
         // shadow belongs to NSWindow and is not clipped by this content layer.

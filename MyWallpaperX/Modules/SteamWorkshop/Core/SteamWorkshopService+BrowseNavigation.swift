@@ -107,6 +107,8 @@ extension SteamWorkshopService {
         savedDiscoveryQueryBeforeAuthorBrowse = browseContext.isAuthorWorkshop ? savedDiscoveryQueryBeforeAuthorBrowse : browserQuery
         // 阻止后续 filter 属性 didSet 触发 navigateToBrowse()，避免在作者工坊语境下误抓取
         suppressAutomaticBrowseNavigation = true
+        NotificationCenter.default.post(name: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: self)
+        browserItems = []
         browseContext = .authorWorkshop(
             authorName: item.author,
             workshopURL: workshopURL
@@ -122,6 +124,7 @@ extension SteamWorkshopService {
 
     func returnToDiscoveryBrowse(selectOrigin: Bool = true) {
         guard browseContext.isAuthorWorkshop else { return }
+        NotificationCenter.default.post(name: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: self)
         browserFetchTask?.cancel()
         browserFetchTask = nil
         dismissItemDetail()

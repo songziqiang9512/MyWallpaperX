@@ -12,7 +12,7 @@ final class SILInspectorView: NSView {
     private let service: SILService
     private var libraryActions: WallpaperInspectorActions
     private weak var primaryButton: InspectorFooterButton?
-    private weak var playlistButton: InspectorFooterButton?
+    private weak var favoriteButton: InspectorFooterButton?
     private var renderedWallpaper: SILWallpaper?
     private var previewPath: String?
     private var previewRequest: ThumbnailRequest?
@@ -285,13 +285,11 @@ final class SILInspectorView: NSView {
         let stack = NSStackView()
         stack.orientation = .horizontal
         stack.alignment = .centerY
-        stack.spacing = 6
+        stack.spacing = 8
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 2, bottom: 0, right: 2)
-        stack.distribution = .fillEqually
+        stack.distribution = .fill
         stack.translatesAutoresizingMaskIntoConstraints = false
 
-        // Apply and membership dispatch through the injected canonical commands;
-        // metadata, preview and the original three-button geometry stay local.
         let wallpaperButton = SILInspectorViews.makeFooterButton(
             title: libraryActions.state.primaryTitle,
             symbolName: libraryActions.state.primarySymbolName,
@@ -301,60 +299,34 @@ final class SILInspectorView: NSView {
         )
         primaryButton = wallpaperButton
         wallpaperButton.isEnabled = libraryActions.state.canPerformPrimary
-        let revealButton = SILInspectorViews.makeFooterButton(
-            title: String(localized: "Reveal in Finder"),
+        let revealButton = SILInspectorViews.makeIconButton(
             symbolName: "folder.fill",
+            title: String(localized: "Reveal in Finder"),
             target: self,
             action: #selector(revealInFinder)
         )
-        let tagButton = SILInspectorViews.makeFooterButton(
-            title: "",
-            symbolName: "tag",
+        let favoriteButton = SILInspectorViews.makeIconButton(
+            symbolName: libraryActions.state.isFavorite ? "heart.fill" : "heart",
+            title: libraryActions.state.isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite"),
             target: self,
-            action: #selector(presentTagPicker)
+            action: #selector(toggleFavorite)
         )
-        playlistButton = tagButton
-        tagButton.isEnabled = libraryActions.state.canOrganize
-        let tagTitle = String(localized: "Add to Playlist")
-        tagButton.setAccessibilityLabel(tagTitle)
-        tagButton.toolTip = tagTitle
+        self.favoriteButton = favoriteButton
+        stack.addArrangedSubview(wallpaperButton)
+        stack.addArrangedSubview(revealButton)
+        stack.addArrangedSubview(favoriteButton)
 
-        let buttonGroup = NSView()
-        buttonGroup.translatesAutoresizingMaskIntoConstraints = false
-        buttonGroup.addSubview(wallpaperButton)
-        buttonGroup.addSubview(revealButton)
-        buttonGroup.addSubview(tagButton)
-        stack.addArrangedSubview(buttonGroup)
-
-        NSLayoutConstraint.activate([
-            stack.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height),
-            buttonGroup.leadingAnchor.constraint(equalTo: stack.leadingAnchor, constant: 2),
-            buttonGroup.trailingAnchor.constraint(equalTo: stack.trailingAnchor, constant: -2),
-            buttonGroup.topAnchor.constraint(equalTo: stack.topAnchor),
-            buttonGroup.bottomAnchor.constraint(equalTo: stack.bottomAnchor),
-
-            // 总宽不变（面板 320，内容区 288，键区 284）：添加标签改纯图标键（38），
-            // 腾出的宽度给设为壁纸/查看文件两键等分（各 117，四字标题
-            // 文字区 ~75pt 不截断）；键间距保持 6pt。
-            wallpaperButton.leadingAnchor.constraint(equalTo: buttonGroup.leadingAnchor),
-            wallpaperButton.topAnchor.constraint(equalTo: buttonGroup.topAnchor),
-            wallpaperButton.bottomAnchor.constraint(equalTo: buttonGroup.bottomAnchor),
-            wallpaperButton.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height),
-
-            revealButton.leadingAnchor.constraint(equalTo: wallpaperButton.trailingAnchor, constant: 6),
-            revealButton.topAnchor.constraint(equalTo: buttonGroup.topAnchor),
-            revealButton.bottomAnchor.constraint(equalTo: buttonGroup.bottomAnchor),
-            revealButton.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height),
-
-            tagButton.leadingAnchor.constraint(equalTo: revealButton.trailingAnchor, constant: 6),
-            tagButton.trailingAnchor.constraint(equalTo: buttonGroup.trailingAnchor),
-            tagButton.topAnchor.constraint(equalTo: buttonGroup.topAnchor),
-            tagButton.bottomAnchor.constraint(equalTo: buttonGroup.bottomAnchor),
-            tagButton.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height),
-            tagButton.widthAnchor.constraint(equalToConstant: InspectorFooterMetrics.iconWidth),
-
-            wallpaperButton.widthAnchor.constraint(equalTo: revealButton.widthAnchor)
-        ])
+        wallpaperButton.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        wallpaperButton.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        [revealButton, favoriteButton].forEach {
+            $0.setContentHuggingPriority(.required, for: .horizontal)
+            $0.setContentCompressionResistancePriority(.required, for: .horizontal)
+            $0.widthAnchor.constraint(equalToConstant: InspectorFooterMetrics.iconWidth).isActive = true
+        }
+        [wallpaperButton, revealButton, favoriteButton].forEach {
+            $0.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height).isActive = true
+        }
+        stack.heightAnchor.constraint(equalToConstant: InspectorFooterMetrics.height).isActive = true
         return stack
     }
 
@@ -365,7 +337,11 @@ final class SILInspectorView: NSView {
         primaryButton?.isEnabled = actions.state.canPerformPrimary
         primaryButton?.setTitle(actions.state.primaryTitle)
         primaryButton?.setSymbol(actions.state.primarySymbolName, accessibilityDescription: actions.state.primaryTitle)
-        playlistButton?.isEnabled = actions.state.canOrganize
+        favoriteButton?.setSymbol(actions.state.isFavorite ? "heart.fill" : "heart",
+                                  accessibilityDescription: actions.state.isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite"))
+        favoriteButton?.toolTip = actions.state.isFavorite ? String(localized: "Unfavorite") : String(localized: "Favorite")
+        favoriteButton?.setAccessibilityLabel(favoriteButton?.toolTip ?? "")
+        favoriteButton?.isEnabled = actions.state.canFavorite
         let current = wallpaper
         if changed || renderedWallpaper != current { rebuildContent(current) }
         if previewPath != current.path { loadPreviewImage() }
@@ -380,9 +356,9 @@ final class SILInspectorView: NSView {
         FinderRevealCoordinator.shared.reveal([URL(fileURLWithPath: wallpaper.path)])
     }
 
-    @objc private func presentTagPicker() {
-        guard libraryActions.state.canOrganize else { return }
-        libraryActions.onChoosePlaylist(playlistButton)
+    @objc private func toggleFavorite() {
+        guard libraryActions.state.canFavorite else { return }
+        libraryActions.onToggleFavorite()
     }
 }
 

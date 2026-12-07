@@ -22,6 +22,7 @@ SERVICE = MODULE / 'Core/PixabayService.swift'
 BROWSER = MODULE / 'UI/AppKitPixabayBrowserGridView.swift'
 ADAPTER = ROOT / 'MyWallpaperX/App/WallpaperLibraryCellAdapter.swift'
 GRID = ROOT / 'MyWallpaperX/Shell/WallpaperLibraryGridController.swift'
+GRID_TRANSITION = ROOT / 'MyWallpaperX/Shared/UI/GridCardTransitionController.swift'
 HELPER = ROOT / 'MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift'
 FIXTURE = ROOT / 'script/tests/fixtures/PixabayGridThumbnailDemandHarness.swift'
 GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
@@ -31,7 +32,7 @@ GRID_SOURCES = [ROOT / 'MyWallpaperX' / name for name in (
     'Shared/ThumbnailRequest.swift', 'Shared/UI/GridThumbnailDecoder.swift', 'Shared/UI/WallpaperGridScrollView.swift', 'Shared/UI/BoxSelectionState.swift')]
 GRID_SOURCES.extend([GRID.with_name('WallpaperLibraryCollectionView.swift'),
                      ROOT / 'script/tests/fixtures/OnlineImageLibraryAppStub.swift'])
-SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, HELPER, FIXTURE, *GRID_SOURCES]
+SOURCES = [SERVICE, BROWSER, ADAPTER, GRID, GRID_TRANSITION, HELPER, FIXTURE, *GRID_SOURCES]
 
 
 def harness_source():

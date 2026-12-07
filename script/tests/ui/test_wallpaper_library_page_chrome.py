@@ -30,7 +30,7 @@ class WallpaperLibraryPageChromeTests(unittest.TestCase):
             "Shared/Components/WallpaperCardControlsView.swift", "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/InspectorFooterMetrics.swift",
             "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/UI/WallpaperGridNoticeView.swift",
             "Shared/UI/GridThumbnailPrefetchDemand.swift", "Shared/UI/WallpaperGridScrollView.swift",
-            "Shared/UI/WallpaperArtworkDemandObservation.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift",
+            "Shared/UI/WallpaperArtworkDemandObservation.swift", "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryGridController+PageTransition.swift", "Shell/WallpaperLibraryCollectionView.swift",
             "Shell/AppKitPlaylistDirectoryController.swift", "Shell/AppKitDetailHostViewController.swift",
             "Shell/WallpaperLibraryPageChrome.swift")]
         fixture = ROOT / "script/tests/fixtures/WallpaperLibraryPageChromeHarness.swift"

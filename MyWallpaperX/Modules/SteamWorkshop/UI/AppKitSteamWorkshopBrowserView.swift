@@ -11,6 +11,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     var preferredColumns = 5 {
         didSet { if currentState == .grid { gridView.preferredColumns = preferredColumns } }
     }
+    var animatesContentAppearance = true
     var clipWidth: CGFloat { currentState == .grid && gridView.window != nil ? gridView.clipWidth : 0 }
     func scrollToTop() { if currentState == .grid { gridView.scrollToTop() } }
     var selectedItem: SteamWorkshopBrowserItem? { gridView.selectedItem }
@@ -59,6 +60,10 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     private let contentHost = NSView()
     private var cancellables = Set<AnyCancellable>()
     private var currentState: ContentState?
+    private var authorTransitionPending = false
+    private var authorTransitionWatchdog: DispatchWorkItem?
+    private var overlayView: NSView?
+    private var gridInstalled = false
     private var inspectorDetailView: AppKitSteamWorkshopItemDetailView?
     private var lastRequestedCardID: String?
     private var visibleCardID: String?
@@ -152,7 +157,28 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             contentHost.topAnchor.constraint(equalTo: topAnchor),
             contentHost.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
+        installGridIfNeeded()
+    }
 
+    private func installGridIfNeeded() {
+        guard !gridInstalled else { return }
+        gridInstalled = true
+        gridView.translatesAutoresizingMaskIntoConstraints = false
+        gridView.alphaValue = 0
+        contentHost.addSubview(gridView)
+        NSLayoutConstraint.activate([
+            gridView.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
+            gridView.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
+            gridView.topAnchor.constraint(equalTo: contentHost.topAnchor),
+            gridView.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor)
+        ])
+        gridView.onContentCommitted = { [weak self] in
+            guard let self, self.authorTransitionPending, self.service.browserState == .loaded else { return }
+            self.authorTransitionPending = false
+            self.authorTransitionWatchdog?.cancel()
+            self.authorTransitionWatchdog = nil
+            self.syncContent()
+        }
     }
 
     private func observeService() {
@@ -162,8 +188,26 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             .dropFirst()
             .sink { [weak self] _ in self?.gridView.resetSelection() }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: Notification.Name("SteamWorkshopAuthorTransitionWillBegin"), object: service)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.authorTransitionPending = true
+                self.authorTransitionWatchdog?.cancel()
+                let watchdog = DispatchWorkItem { [weak self] in
+                    guard let self, self.authorTransitionPending else { return }
+                    self.authorTransitionPending = false
+                    self.gridView.cancelRouteTransition()
+                    self.syncContent()
+                }
+                self.authorTransitionWatchdog = watchdog
+                DispatchQueue.main.asyncAfter(deadline: .now() + 7, execute: watchdog)
+                self.gridView.beginRouteTransition(overlayHost: self.contentHost, animated: self.animatesContentAppearance)
+                self.gridView.clearForRouteTransition()
+            }
+            .store(in: &cancellables)
         let syncPublishers: [AnyPublisher<Void, Never>] = [
             service.$displayedBrowserItems.map { _ in () }.eraseToAnyPublisher(),
+            service.$browserState.map { _ in () }.eraseToAnyPublisher(),
             service.$isRefreshingBrowserFeed.map { _ in () }.eraseToAnyPublisher(),
             service.$isLoadingMoreBrowserItems.map { _ in () }.eraseToAnyPublisher(),
             service.$hasMoreBrowserItems.map { _ in () }.eraseToAnyPublisher(),
@@ -261,57 +305,64 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func syncContent(force: Bool = false) {
-        let nextState = contentState()
+        installGridIfNeeded()
+        if authorTransitionPending {
+            switch service.browserState {
+            case .failed:
+                authorTransitionPending = false
+                authorTransitionWatchdog?.cancel()
+                gridView.cancelRouteTransition()
+            case .loaded where service.displayedBrowserItems.isEmpty
+                && (!service.hasMoreBrowserItems || !service.allowsAutomaticBrowserContinuation):
+                authorTransitionPending = false
+                authorTransitionWatchdog?.cancel()
+                gridView.cancelRouteTransition()
+            case .idle, .loading, .loaded: break
+            }
+        }
+        let nextState = authorTransitionPending ? .loading : contentState()
         guard force || nextState != currentState else { return }
         listThumbnailTintSource.forward(from: nextState == .grid ? gridView.listThumbnailTintSource : nil)
         currentState = nextState
+        overlayView?.removeFromSuperview()
+        overlayView = nil
         if nextState != .grid { onClipWidthChange?(0) }
+        gridView.allowsHitTesting = nextState == .grid
 
-        contentHost.subviews.forEach { $0.removeFromSuperview() }
-
-        let contentView: NSView
-        let fillsHost: Bool
-        switch nextState {
-        case .loading:
-            contentView = WallpaperLibraryControlStyle.gridState(label: NSTextField(labelWithString: loadingText))
-            fillsHost = false
-        case .error(let message):
-            contentView = makeErrorStateView(message: message)
-            fillsHost = false
-        case .empty(let symbolName, let message):
-            contentView = WallpaperLibraryControlStyle.gridState(symbol: symbolName, label: NSTextField(wrappingLabelWithString: message))
-            fillsHost = false
-        case .grid:
+        guard nextState != .grid else {
             gridView.preferredColumns = preferredColumns
             gridView.onClipWidthChange = { [weak self] width in
                 guard let self, self.currentState == .grid else { return }
                 self.onClipWidthChange?(width)
             }
-            contentView = gridView
-            fillsHost = true
+            gridView.alphaValue = 1
+            return
         }
 
+        gridView.alphaValue = 0
+        let contentView: NSView
+        switch nextState {
+        case .loading:
+            contentView = WallpaperLibraryControlStyle.gridState(label: NSTextField(labelWithString: loadingText))
+        case .error(let message):
+            contentView = makeErrorStateView(message: message)
+        case .empty(let symbolName, let message):
+            contentView = WallpaperLibraryControlStyle.gridState(symbol: symbolName, label: NSTextField(wrappingLabelWithString: message))
+        case .grid:
+            return
+        }
         contentView.translatesAutoresizingMaskIntoConstraints = false
         contentHost.addSubview(contentView)
-        if fillsHost {
-            NSLayoutConstraint.activate([
-                contentView.leadingAnchor.constraint(equalTo: contentHost.leadingAnchor),
-                contentView.trailingAnchor.constraint(equalTo: contentHost.trailingAnchor),
-                contentView.topAnchor.constraint(equalTo: contentHost.topAnchor),
-                contentView.bottomAnchor.constraint(equalTo: contentHost.bottomAnchor)
-            ])
-        } else {
-            NSLayoutConstraint.activate([
-                contentView.centerXAnchor.constraint(equalTo: contentHost.centerXAnchor),
-                contentView.centerYAnchor.constraint(equalTo: contentHost.centerYAnchor),
-                contentView.leadingAnchor.constraint(greaterThanOrEqualTo: contentHost.leadingAnchor, constant: 32),
-                contentView.trailingAnchor.constraint(lessThanOrEqualTo: contentHost.trailingAnchor, constant: -32),
-                contentView.topAnchor.constraint(greaterThanOrEqualTo: contentHost.topAnchor, constant: 32),
-                contentView.bottomAnchor.constraint(lessThanOrEqualTo: contentHost.bottomAnchor, constant: -32)
-            ])
-        }
+        NSLayoutConstraint.activate([
+            contentView.centerXAnchor.constraint(equalTo: contentHost.centerXAnchor),
+            contentView.centerYAnchor.constraint(equalTo: contentHost.centerYAnchor),
+            contentView.leadingAnchor.constraint(greaterThanOrEqualTo: contentHost.leadingAnchor, constant: 32),
+            contentView.trailingAnchor.constraint(lessThanOrEqualTo: contentHost.trailingAnchor, constant: -32),
+            contentView.topAnchor.constraint(greaterThanOrEqualTo: contentHost.topAnchor, constant: 32),
+            contentView.bottomAnchor.constraint(lessThanOrEqualTo: contentHost.bottomAnchor, constant: -32)
+        ])
+        overlayView = contentView
     }
-
 
     private func makeErrorStateView(message: String) -> NSView {
         let stack = WallpaperLibraryControlStyle.gridState(symbol: "wifi.exclamationmark",

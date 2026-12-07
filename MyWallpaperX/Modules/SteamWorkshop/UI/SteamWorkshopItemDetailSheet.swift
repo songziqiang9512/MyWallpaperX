@@ -34,7 +34,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private var videoTrackSource: VideoTrackSource?
     private var videoTrackTask: Task<Void, Never>?
     private lazy var previewAspectConstraint = previewView.heightAnchor.constraint(equalTo: previewView.widthAnchor)
-    private weak var authorAvatarView: NSImageView?
+    private weak var authorAvatarButton: InspectorFooterButton?
     private var authorAvatarImage: NSImage?
     private var authorAvatarURL: URL?
     private var loadingAuthorAvatarURL: URL?
@@ -416,23 +416,28 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         stack.setCustomSpacing(14, after: previewView)
         stack.addArrangedSubview(title)
         stack.setCustomSpacing(14, after: title)
-        let avatar = makeAuthorAvatarView()
-        authorAvatarView = avatar
+        let author = authorButton()
         applyAuthorAvatar()
-        let actions = NSStackView(views: [authorButton(), subscriptionButton()])
+        let actions = NSStackView(views: [author, subscriptionButton()])
         actions.orientation = .horizontal
-        actions.distribution = .fillEqually
+        actions.alignment = .centerY
         actions.spacing = 8
-        actions.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        actions.setContentHuggingPriority(.required, for: .horizontal)
+        actions.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         actions.translatesAutoresizingMaskIntoConstraints = false
-        actions.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        let authorRow = NSStackView(views: [avatar, actions])
-        authorRow.orientation = .horizontal
-        authorRow.alignment = .centerY
-        authorRow.spacing = 10
+        actions.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        let authorRow = NSView()
         authorRow.translatesAutoresizingMaskIntoConstraints = false
-        authorRow.heightAnchor.constraint(equalToConstant: 42).isActive = true
+        authorRow.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        authorRow.addSubview(actions)
         stack.addArrangedSubview(authorRow)
+        NSLayoutConstraint.activate([
+            authorRow.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            actions.centerXAnchor.constraint(equalTo: authorRow.centerXAnchor),
+            actions.centerYAnchor.constraint(equalTo: authorRow.centerYAnchor),
+            actions.leadingAnchor.constraint(greaterThanOrEqualTo: authorRow.leadingAnchor),
+            actions.trailingAnchor.constraint(lessThanOrEqualTo: authorRow.trailingAnchor)
+        ])
         if let subscriptionHint {
             let hint = label(subscriptionHint, font: .systemFont(ofSize: 12), color: .secondaryLabelColor, lines: 0)
             hint.alignment = .center
@@ -477,48 +482,23 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         rows.widthAnchor.constraint(equalTo: sourceVideoFacts.widthAnchor).isActive = true
     }
 
-    private func makeAuthorAvatarView() -> NSImageView {
-        let view = NSImageView()
-        view.translatesAutoresizingMaskIntoConstraints = false
-        view.imageScaling = .scaleProportionallyUpOrDown
-        view.wantsLayer = true
-        view.layer?.cornerRadius = 21
-        view.layer?.masksToBounds = true
-        view.widthAnchor.constraint(equalToConstant: 42).isActive = true
-        view.heightAnchor.constraint(equalToConstant: 42).isActive = true
-        setAuthorAvatarImage(nil, in: view)
-        return view
-    }
-
-    private func setAuthorAvatarImage(_ image: NSImage?, in view: NSImageView) {
-        if let image {
-            view.image = image
-            view.image?.isTemplate = false
-            view.contentTintColor = nil
-            return
-        }
-        view.image = NSImage(systemSymbolName: "person.crop.circle.fill", accessibilityDescription: nil)
-        view.image?.isTemplate = true
-        view.contentTintColor = .secondaryLabelColor
-    }
-
     private func applyAuthorAvatar() {
-        guard !isPanelMotionActive, let avatar = authorAvatarView else { return }
+        guard !isPanelMotionActive, let button = authorAvatarButton else { return }
         guard let url = currentItem.authorAvatarURL else {
-            setAuthorAvatarImage(nil, in: avatar)
+            button.setSymbol("person.crop.circle.fill", accessibilityDescription: nil)
             return
         }
         if authorAvatarURL == url, let image = authorAvatarImage {
-            setAuthorAvatarImage(image, in: avatar)
+            button.setImage(image, rounded: true)
             return
         }
         if let cached = SteamWorkshopAuthorAvatarLoader.cached(url) {
             authorAvatarURL = url
             authorAvatarImage = cached
-            setAuthorAvatarImage(cached, in: avatar)
+            button.setImage(cached, rounded: true)
             return
         }
-        if loadingAuthorAvatarURL == url { return }
+        guard loadingAuthorAvatarURL != url else { return }
         authorAvatarTask?.cancel()
         loadingAuthorAvatarURL = url
         authorAvatarTask = Task { [weak self] in
@@ -531,8 +511,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
                 if let image {
                     self.authorAvatarURL = url
                     self.authorAvatarImage = image
-                    if !self.isPanelMotionActive, let avatar = self.authorAvatarView {
-                        self.setAuthorAvatarImage(image, in: avatar)
+                    if !self.isPanelMotionActive, let button = self.authorAvatarButton {
+                        button.setImage(image, rounded: true)
                     }
                 }
             }
@@ -631,9 +611,13 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     /// UI projects the shared account-scoped state; only known state can be toggled.
     private func authorButton() -> InspectorFooterButton {
         let hasName = SteamWorkshopDetailRefreshSupport.hasAuthorName(currentItem)
+        let placeholder = NSImage(systemSymbolName: "person.crop.circle.fill", accessibilityDescription: nil)
         let author = InspectorFooterButton(
             title: hasName ? currentItem.author : String(localized: "Unknown Author"),
-            image: nil, kind: .secondary, target: self, action: #selector(openAuthorWorkshop))
+            image: placeholder, kind: .secondary, target: self, action: #selector(openAuthorWorkshop),
+            centersContent: true)
+        authorAvatarButton = author
+        author.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         author.toolTip = hasName ? String(localized: "View \(currentItem.author)’s Workshop") : String(localized: "View Author’s Workshop")
         author.isEnabled = SteamWorkshopService.resolvedAuthorWorkshopURL(for: currentItem) != nil
             || service.selectedDownloadInspectorItem?.id == currentItem.id
@@ -662,8 +646,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             case .unconfirmed: title = String(localized: "Unconfirmed"); symbol = "questionmark.circle"
             }
         }
-        let subscription = footerButton(title: title, symbolName: symbol, kind: .secondary, target: self, action: #selector(toggleSubscriptionClicked(_:)))
+        let subscription = footerButton(title: title, symbolName: symbol, kind: .secondary,
+            target: self, action: #selector(toggleSubscriptionClicked(_:)), centersContent: true)
         subscription.layer?.cornerRadius = 16
+        subscription.widthAnchor.constraint(greaterThanOrEqualToConstant: 96).isActive = true
         subscription.isEnabled = enabled
         subscription.toolTip = nil
         return subscription
@@ -938,8 +924,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         return row
     }
 
-    private func footerButton(title: String, symbolName: String, kind: InspectorFooterButtonKind, target: AnyObject?, action: Selector?) -> InspectorFooterButton {
-        InspectorFooterButton(title: title, image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title), kind: kind, target: target, action: action)
+    private func footerButton(title: String, symbolName: String, kind: InspectorFooterButtonKind,
+                              target: AnyObject?, action: Selector?, centersContent: Bool = false) -> InspectorFooterButton {
+        InspectorFooterButton(title: title, image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title),
+            kind: kind, target: target, action: action, centersContent: centersContent)
     }
 
     private func footerIconButton(symbolName: String, help: String, action: Selector) -> InspectorFooterButton {

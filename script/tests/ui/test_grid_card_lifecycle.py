@@ -80,7 +80,7 @@ CLICK_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Models/WallpaperReference.swift", "Models/WallpaperContent.swift", "Models/WallpaperLibraryPage.swift",
     "Shared/Components/WallpaperLibraryGridMetrics.swift", "Shared/UI/BoxSelectionState.swift",
     "Shared/UI/GridThumbnailPrefetchDemand.swift",
-    "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]
+    "Shared/UI/GridCardTransitionController.swift", "Shell/WallpaperLibraryGridController.swift", "Shell/WallpaperLibraryCollectionView.swift")]
 DEPENDENCIES += CLICK_SOURCES
 
 

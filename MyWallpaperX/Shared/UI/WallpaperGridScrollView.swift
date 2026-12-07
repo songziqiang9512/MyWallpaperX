@@ -188,6 +188,16 @@ final class WallpaperGridScrollView: NSScrollView {
     private var scrollAnimation: UUID?
     var isAnimatingScroll: Bool { scrollAnimation != nil }
 
+    /// Content growth during pagination can turn a bottom rubber-band offset
+    /// into a valid deeper scroll position. Keep the pre-growth bottom edge.
+    func clampOverscrollToOldBottom(oldDocumentHeight: CGFloat, oldViewportHeight: CGFloat, oldOriginY: CGFloat) {
+        guard !isAnimatingScroll, contentView.bounds.height > 0 else { return }
+        let oldBottom = max(gridDocumentTopY, oldDocumentHeight - oldViewportHeight + contentInsets.bottom)
+        guard oldOriginY >= oldBottom - 1, contentView.bounds.origin.y > oldBottom + 1 else { return }
+        contentView.setBoundsOrigin(NSPoint(x: contentView.bounds.origin.x, y: oldBottom))
+        reflectScrolledClipView(contentView)
+    }
+
     func scrollGridToTop(animated: Bool = true, settled: @escaping () -> Void = {}) {
         scrollGrid(to: NSPoint(x: 0, y: gridDocumentTopY),
                    animated: animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, settled: settled)

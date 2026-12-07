@@ -350,9 +350,9 @@ private final class SteamTopGapClip: NSClipView {
         grid.resetSelection()
         settle()
         _ = grid.openItem(withID: all[1].id, opensDetails: false)
-        grid.selectedPrimaryAction?()
+        grid.selectedPrimaryAction?.action()
         service.publishedRecords[all[1].id] = .init(id: all[1].id)
-        grid.selectedPrimaryAction?()
+        grid.selectedPrimaryAction?.action()
         selectionFacts["single primary downloads the remote item and plays its published record"] =
             requestedDownloads == [all[1].id] && requestedPlayback == [all[1].id]
         _ = grid.openItem(withID: all[3].id, opensDetails: false, extending: true)

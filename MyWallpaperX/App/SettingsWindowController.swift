@@ -7,16 +7,20 @@ import AppKit
 import Combine
 
 @MainActor
-final class SettingsWindowController: NSWindowController, NSWindowDelegate {
+final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate {
     static let shared = SettingsWindowController()
+    private static let titleItemIdentifier = NSToolbarItem.Identifier("SettingsWindowTitle")
 
     private let contentController = SettingsContentViewController()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private var titleItem: NSToolbarItem?
     private var hasShownWindow = false
 
     private init() {
         let window = NSWindow(contentViewController: contentController)
         window.identifier = NSUserInterfaceItemIdentifier("SettingsWindow")
         window.title = AppSettingsSection.system.title
+        window.titleVisibility = .hidden
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.contentMinSize = SettingsPanelLayout.minimumSize
         window.backgroundColor = .windowBackgroundColor
@@ -27,10 +31,54 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.level = .normal
 
         super.init(window: window)
+        contentController.onTitleChange = { [weak self] title in self?.updateTitle(title) }
         window.delegate = self
         shouldCascadeWindows = false
-        window.toolbar = NSToolbar(identifier: "SettingsWindowChrome")
-        window.toolbarStyle = .unifiedCompact
+        titleLabel.font = .systemFont(ofSize: 16, weight: .bold)
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let toolbar = NSToolbar(identifier: "SettingsWindowChrome")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.sizeMode = .regular
+        toolbar.allowsUserCustomization = false
+        toolbar.autosavesConfiguration = false
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
+        updateTitle(AppSettingsSection.system.title)
+    }
+
+    private func updateTitle(_ title: String) {
+        titleLabel.stringValue = title
+        titleLabel.setAccessibilityLabel(title)
+        titleItem?.label = title
+        titleItem?.paletteLabel = title
+        titleItem?.toolTip = title
+        window?.title = title
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.sidebarTrackingSeparator, Self.titleItemIdentifier, .flexibleSpace]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard itemIdentifier == Self.titleItemIdentifier else { return nil }
+        if let titleItem { return titleItem }
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        let container = NSStackView(views: [titleLabel])
+        container.edgeInsets = NSEdgeInsets(top: 0, left: 8, bottom: 0, right: 0)
+        item.view = container
+        item.isBordered = false
+        item.autovalidates = false
+        item.visibilityPriority = .high
+        titleItem = item
+        return item
     }
 
     @available(*, unavailable)
@@ -124,6 +172,7 @@ private final class SettingsContentViewController: NSSplitViewController {
 
     private var cancellables = Set<AnyCancellable>()
     private var isSyncingSettings = false
+    var onTitleChange: ((String) -> Void)?
     weak var personalSettings: PersonalSettingsImportCoordinator?
     var resetAction: (@MainActor () -> Void)?
 
@@ -233,7 +282,7 @@ private final class SettingsContentViewController: NSSplitViewController {
         }
         if category == .system { settingsView.interfaceForm.refreshStartupPages() }
         settingsView.showSection(category)
-        view.window?.title = category.title
+        onTitleChange?(category.title)
     }
 
     /// M0.3 回归修复：`WallpaperSettings` 是值类型，面板写 dependency 快照

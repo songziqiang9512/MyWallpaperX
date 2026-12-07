@@ -17,7 +17,7 @@ final class SteamWorkshopService: ObservableObject {
     }
     @Published var displayedBrowserItems: [SteamWorkshopBrowserItem] = []
     @Published var pendingBrowserScrollRestoreOffset: CGFloat?
-    var browserState: SteamWorkshopBrowserLoadState = .idle
+    @Published var browserState: SteamWorkshopBrowserLoadState = .idle
     /// SK-helper-idle-reap：浏览面板可见需求计数——「浏览 UI 活跃」的唯一 owner。
     /// AppKitSteamWorkshopBrowserView 按窗口显隐、最小化与挂载变化经
     /// noteBrowsePanelAttached/Detached 配对增减；> 0 即面板对用户可见，空闲回收绝不

@@ -100,7 +100,11 @@ final class GridCell: NSCollectionViewItem {
     var footerState = SteamWorkshopBrowserFooterSupport.State.hidden
     var pendingItems: [GridEntry]?
     var isItemsApplyScheduled = false
-    var isApplyingSnapshot = false
+    var applyingSnapshotCount = 0
+    var isApplyingSnapshot: Bool { applyingSnapshotCount > 0 }
+    let cardTransitions = GridCardTransitionController()
+    var cardTransitionTicket: GridCardTransitionController.Ticket?
+    var onContentCommitted: (() -> Void)?
     var pendingLayoutItemSizeUpdate = false
     var hasResolvedInitialItemSize = true
     var cancellables = Set<AnyCancellable>()
@@ -264,7 +268,7 @@ final class GridCell: NSCollectionViewItem {
         checks["smallDeletionUsesNaturalAnimation"] = policy(all.map(\.id), removed.map(\.id), 9, false)
         checks["reducedMotionDisablesMovement"] = !policy(all.map(\.id), removed.map(\.id), 9, true)
         checks["largeRemovalAvoidsAnimationStorm"] = !policy(all.map(\.id), ["36"], 3, false)
-        checks["explicitReorderDoesNotUseRemovalAnimation"] = !policy(["1", "2", "3"], ["3", "1", "2"], 3, false)
+        checks["explicitReorderUsesNativeMovementAnimation"] = policy(["1", "2", "3"], ["3", "1", "2"], 3, false)
         checks["noChangeDoesNotAnimate"] = !policy(["1"], ["1"], 3, false)
         checks["initialLoadDoesNotAnimate"] = !policy([], ["1"], 3, false)
         window.close()

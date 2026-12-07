@@ -239,7 +239,11 @@ import Combine
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
             .store(in: &subscriptions)
         manager.$settings.map(\.libraryListTransitions).removeDuplicates()
-            .sink { [weak self] enabled in self?.detail.animatesPageTransitions = enabled }
+            .sink { [weak self] enabled in
+                self?.detail.animatesPageTransitions = enabled
+                self?.steamBrowserContent.animatesContentAppearance = enabled
+                self?.onlineImages.animatesContentTransitions = enabled
+            }
             .store(in: &subscriptions)
         if let window = split.view.window {
             windowVisibility = window.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
@@ -559,13 +563,12 @@ import Combine
             return
         }
         let hasHeader = if case .playlist = state.page { true } else { false }
-        let animatesStructure = previousSignature?.query.hasSameFacets(as: state.query) != false
         let updateGrid = { [self] in
             grid.update(page: state.page, items: state.queryResult.items, selection: state.selectionState,
                 preferredColumns: state.query.preferredColumns, permitsDragging: commands.canOrganize,
                 scrollAnchor: state.query.scrollAnchor, scrollOffset: state.query.scrollOffset, scrollAtTop: state.query.scrollAtTop,
                 resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil,
-                animatesStructure: entering ? false : animatesStructure)
+                animatesStructure: !entering)
         }
         let updateHeaderAndGrid = { [self] in
             updatePageChrome(state)

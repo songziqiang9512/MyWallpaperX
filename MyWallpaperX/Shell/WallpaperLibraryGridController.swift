@@ -58,7 +58,7 @@ import AppKit
     private var pendingCenter: (reference: WallpaperReference, page: WallpaperLibraryPage, session: UUID)?
     private var permitsDragging = false
     private var applying = false
-    private var isAnimatingChanges = false
+    private(set) var isAnimatingChanges = false
     private var queuedUpdate: (page: WallpaperLibraryPage, sessionID: UUID, animatesStructure: Bool, apply: () -> Void)?
     private var inputLeaseIsCurrent: Bool {
         queuedUpdate.map { $0.page == page && $0.sessionID == selection.sessionID } ?? true
@@ -76,10 +76,12 @@ import AppKit
     private var viewportWindowObservers: [NSObjectProtocol] = []
     private var isPageDisplayed = true
     private var hasViewportDemand = false
-    private var page: WallpaperLibraryPage?
+    private(set) var page: WallpaperLibraryPage?
+    private(set) var appliedUpdateGeneration: UInt64 = 0
     var pageTransitionGeneration: UInt64 = 0
     var preparesCardsForPageTransition = false
     var isPageTransitioning = false
+    let cardTransitionController = GridCardTransitionController()
     var onPageTransitionFinished: (() -> Void)?
     var pageTransitionPreparedCells: [NSCollectionViewItem] = []
     private lazy var coverClick = NSClickGestureRecognizer(target: self, action: #selector(clickCover(_:)))
@@ -400,6 +402,7 @@ import AppKit
         }
         centerPendingSelection()
         scheduleViewport()
+        appliedUpdateGeneration &+= 1
     }
     func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
                         at indexPath: IndexPath) -> NSView {
@@ -502,7 +505,6 @@ import AppKit
     }
     func numberOfSections(in collectionView: NSCollectionView) -> Int { 1 }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
-
     func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
         let value = items[indexPath.item]
         let cell = makeCell(collectionView, indexPath, value, state(for: value))
@@ -520,11 +522,10 @@ import AppKit
             if !pageTransitionPreparedCells.contains(where: { $0 === item }) {
                 pageTransitionPreparedCells.append(item)
             }
-        } else {
-            item.view.layer?.removeAllAnimations()
-            item.view.layer?.opacity = 1
-            item.view.layer?.transform = CATransform3DIdentity
+        } else if cardTransitionController.isActive != true {
+            item.view.layer?.removeAllAnimations(); item.view.layer?.opacity = 1; item.view.layer?.transform = CATransform3DIdentity
         }
+        cardTransitionController.prepare(item)
         let frame = layout.layoutAttributesForItem(at: indexPath)?.frame ?? .zero
         let matches = self.item(at: indexPath)?.reference == (item.representedObject as? WallpaperReference)
         if matches, let value = self.item(at: indexPath) {
@@ -901,7 +902,6 @@ import AppKit
         select(Set(items.map(\.reference)), focus: selection.focusedReference)
     }
     private var trackingShiftRange: Bool { pendingRangeClick && collection.isTrackingShiftPress }
-
     private func handleKey(_ event: NSEvent) -> Bool {
         guard inputLeaseIsCurrent else { return true }
         let modifiers = event.wallpaperSelectionModifiers
