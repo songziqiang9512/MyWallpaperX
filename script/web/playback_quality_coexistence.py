@@ -257,6 +257,8 @@ def main():
     parser.add_argument("--scene-root", type=Path, required=True, help="isolated small dynamic numeric Workshop item copy")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=120, help="per native phase")
+    parser.add_argument("--video-a", type=Path, required=True)
+    parser.add_argument("--video-b", type=Path, required=True)
     phase = parser.add_mutually_exclusive_group()
     phase.add_argument("--quality-import", action="store_true", help="run the portable quality-only live import")
     phase.add_argument("--scene-reapply", dest="scene_reapply", action="store_const", const="auto",
@@ -306,7 +308,15 @@ def main():
     suite = make_debug_defaults_suite()
     environment = {key: value for key, value in os.environ.items()
                    if not key.startswith(("MWX_", "MYWALLPAPERX_"))}
-    environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temporary))
+    video_a = args.video_a.expanduser().resolve()
+    video_b = args.video_b.expanduser().resolve()
+    for path in (video_a, video_b):
+        if not path.is_file() or not os.access(path, os.R_OK):
+            parser.error(f"debug video is missing or unreadable: {path}")
+    if video_a.name == video_b.name:
+        parser.error("debug videos need distinct file names")
+    environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home), TMPDIR=str(temporary),
+                       MWX_DEBUG_VIDEO_A=str(video_a), MWX_DEBUG_VIDEO_B=str(video_b))
     claimed = False
     owned_processes_exited = True
     bundle_id = identity["bundle_identifier"]

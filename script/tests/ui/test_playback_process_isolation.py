@@ -530,8 +530,11 @@ temporary.replace(report)
 while True: time.sleep(1)
 """)
                     app.chmod(0o755)
+                    video_a = root / "video-a.mp4"; video_a.write_bytes(b"video")
+                    video_b = root / "video-b.mp4"; video_b.write_bytes(b"video")
                     argv = ["isolation", "--app", str(app), "--runtime-home", str(home),
-                            "--output-dir", str(output), "--timeout", "3"]
+                            "--output-dir", str(output), "--video-a", str(video_a),
+                            "--video-b", str(video_b), "--timeout", "3"]
                     if scene:
                         scene_root = root / "scene"
                         scene_root.mkdir()
@@ -589,7 +592,10 @@ while True: time.sleep(1)
             app, home, output = root / "InvalidApp", root / "home", root / "report"
             app.write_text("not an executable format\n")
             app.chmod(0o755)
-            argv = ["isolation", "--app", str(app), "--runtime-home", str(home), "--output-dir", str(output)]
+            video_a = root / "video-a.mp4"; video_a.write_bytes(b"video")
+            video_b = root / "video-b.mp4"; video_b.write_bytes(b"video")
+            argv = ["isolation", "--app", str(app), "--runtime-home", str(home), "--output-dir", str(output),
+                    "--video-a", str(video_a), "--video-b", str(video_b)]
             with patch.object(sys, "argv", argv), \
                  patch.object(benchmark, "stage_signed_app", return_value=(app, {})) as stage, \
                  patch.object(benchmark, "verify_staged_app") as verify, \

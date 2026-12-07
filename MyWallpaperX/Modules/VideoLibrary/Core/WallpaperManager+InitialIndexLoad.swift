@@ -9,14 +9,12 @@ extension WallpaperManager {
         initialIndexLoadGeneration &+= 1
         initialIndexLoadInFlight = false
         initialIndexBootstrapInProgress = true
-        initialIndexSeedWallpapers = []
         initialIndexChanges = WallpaperIndexStartupChanges()
         if let data = defaults.data(forKey: initialIndexChangesKey) {
             do {
                 let decoded = try JSONDecoder().decode(WallpaperIndexStartupChanges.self, from: data)
                 guard decoded.isValid(normalize: normalizedPath) else { throw CocoaError(.coderReadCorrupt) }
                 initialIndexChanges = decoded
-                initialIndexSeedWallpapers = decoded.seeds
             } catch {
                 // Keep one exact, bounded recovery copy; never reinterpret it as
                 // an empty complete library or overwrite the existing SQLite DB.
@@ -31,7 +29,6 @@ extension WallpaperManager {
         guard initialIndexBootstrapInProgress else { return }
         initialIndexBootstrapInProgress = false
         guard !didFinishInitialIndexLoad else { saveWallpapers(); return }
-        initialIndexChanges.seeds = initialIndexSeedWallpapers
         let removed = initialIndexChanges.removedPaths
         if !removed.isEmpty {
             initialIndexInternalPublication = true
@@ -40,10 +37,9 @@ extension WallpaperManager {
             if let pending = pendingWallpaper, removed.contains(normalizedPath(pending.path)) { pendingWallpaper = nil }
             initialIndexInternalPublication = false
         }
-        let seedPaths = Set(initialIndexSeedWallpapers.map { normalizedPath($0.path) })
         for wallpaper in wallpapers {
             let path = normalizedPath(wallpaper.path)
-            if !seedPaths.contains(path), !initialIndexChanges.contains(path) {
+            if !initialIndexChanges.contains(path) {
                 initialIndexChanges.record(path: path, old: nil, new: wallpaper)
             }
         }
@@ -131,7 +127,7 @@ extension WallpaperManager {
         initialIndexLoadInFlight = false
         initialIndexInternalPublication = true
         defer { initialIndexInternalPublication = false }
-        let baseline = index.initialized ? index.wallpapers : initialIndexSeedWallpapers
+        let baseline = index.wallpapers
         let merged = initialIndexChanges.merged(with: baseline, normalize: normalizedPath)
         let removed = initialIndexChanges.removedPaths
         didFinishInitialIndexLoad = true
@@ -147,7 +143,6 @@ extension WallpaperManager {
                 switchSelections[id] = .video(canonical)
             }
         }
-        initialIndexSeedWallpapers = []
         scanForMissingMetadata()
         scheduleInitialIndexFileSizes(merged)
         scheduleMissingIndexedSourceFilesScan()
@@ -197,7 +192,6 @@ extension WallpaperManager {
         initialIndexLoadGeneration &+= 1
         initialIndexLoadInFlight = false
         initialIndexBootstrapInProgress = false
-        initialIndexSeedWallpapers = []
         clearInitialIndexRecoveryAfterSave()
         defaults.removeObject(forKey: unreadableInitialIndexChangesKey)
     }

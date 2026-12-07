@@ -457,7 +457,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             && !probe.workspace.presentation.queryState.hasFacets
             && probe.workspace.presentation.queryState.sort == .name && probe.workspace.presentation.queryState.preferredColumns == 4
         probe.apply(state(.favorites)); settle()
-        checks["download-facets-do-not-leak-into-an-unrelated-relationship-empty-state"] = label("标记为特别喜爱的壁纸将显示在这里") != nil
+        checks["download-facets-do-not-leak-into-an-unrelated-relationship-empty-state"] = label("收藏的壁纸将显示在这里") != nil
             && button("清空筛选") == nil
         let manifestError = "Controlled shared image manifest failure"
         let imageFailure = WallpaperSourceScanStatus(phase: .failed(message: manifestError), hasSuccessfulScan: false)
@@ -558,6 +558,14 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
                 wasIdle && reachedWheel && !grid.scrollView.isGridScrolling && probe.commands.imports == importsBeforeWheel
         }
         let importButton = button(String(localized: "Import"))
+        if let importButton, let emptyStack = importButton.superview?.superview?.superview {
+            let buttonFrame = importButton.convert(importButton.bounds, to: nil)
+            let emptyFrame = emptyStack.convert(emptyStack.bounds, to: nil)
+            checks["empty-import-button-is-centered-capsule"] = abs(buttonFrame.midX - emptyFrame.midX) < 1
+                && importButton.borderShape == .capsule
+        } else {
+            checks["empty-import-button-is-centered-capsule"] = false
+        }
         send(importButton!)
         checks["local-empty-state-import-delegates-once-to-the-original-owner"] =
             probe.commands.imports == importsBeforeWheel + 1 && button("浏览创意工坊") == nil && button("浏览 Pixabay") == nil

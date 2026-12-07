@@ -51,7 +51,7 @@ extension WallpaperManager {
             return
         }
         didFinishInitialIndexLoad = false
-        wallpapers = initialIndexChanges.merged(with: initialIndexSeedWallpapers, materializePatches: true, normalize: normalizedPath)
+        wallpapers = initialIndexChanges.merged(with: [], materializePatches: true, normalize: normalizedPath)
         retryInitialIndexLoadIfNeeded()
     }
 
@@ -96,15 +96,6 @@ extension WallpaperManager {
             }
         }
         return loaded
-    }
-
-    func hasPersistedWallpaperIndex() -> Bool {
-        // 启动时判断是否已有壁纸索引，决定要不要注入内置示例。
-        // #11 修复：不再在主线程同步查询 SQLite（queue.sync 会阻塞）。
-        // 用两个轻量判断替代：内存中已有壁纸 OR UserDefaults 旧 key 存在。
-        // SQLite 异步回填后 wallpapers 会被替换，loadSampleData 的去重逻辑保证不重复注入。
-        if !wallpapers.isEmpty { return true }
-        return defaults.object(forKey: wallpapersKey) != nil || defaults.data(forKey: initialIndexChangesKey) != nil
     }
 
     func saveWallpapers() {
@@ -287,8 +278,8 @@ extension WallpaperManager {
         // 重置是"重新安装级"：停掉任何运行中的壁纸——web/scene 不能在
         // 重置后继续播放，runtime 标记也不能被 flush 再次持久化（否则
         // 下次启动落入 web/scene 空转分支）。停止会把 isPlaying 压成
-        // false，但初次安装语义是自动播放：恢复播放态再进示例注入，
-        // App 唯一恢复 owner 随后在新目录/关系投影就绪后接纳示例。
+        // false，但初次安装语义是自动播放：恢复播放态，由 App 唯一恢复
+        // owner 随后在新目录/关系投影就绪后恢复用户选择。
         if activeWallpaperRuntime == .scene {
             SceneDaemonClient.shared.stop(postsLaunchState: false)
         }
@@ -316,7 +307,6 @@ extension WallpaperManager {
         UserDefaults.standard.removeObject(forKey: "SILGridZoomOffset")
         try? FileManager.default.removeItem(at: sil.silPersistenceURL)
 
-        loadSampleData()
         libraryPlaybackResetRequested?()
         applyEngineSettings(reloadWallpaper: false)
         if SMAppService.mainApp.status != .notRegistered {

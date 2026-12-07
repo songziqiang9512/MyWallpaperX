@@ -97,9 +97,14 @@ def run_benchmark(args: argparse.Namespace) -> int:
         subprocess.run(["/usr/bin/pkill", "-x", APP_NAME], check=False)
         time.sleep(0.25)
 
+    video_a = Path(args.video_a).expanduser().resolve()
+    if not video_a.is_file() or not os.access(video_a, os.R_OK):
+        print(f"Precondition failed: debug video is missing or unreadable: {video_a}", file=sys.stderr)
+        return 2
     environment = os.environ.copy()
     environment["HOME"] = str(runtime_home)
     environment["CFFIXED_USER_HOME"] = str(runtime_home)
+    environment["MWX_DEBUG_VIDEO_A"] = str(video_a)
     defaults_suite = make_debug_defaults_suite()
     command = [
         str(app_binary),
@@ -169,6 +174,7 @@ def main() -> int:
     parser.add_argument("--app", default=str(DEFAULT_APP_BINARY))
     parser.add_argument("--runtime-home", required=True)
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--video-a", required=True)
     parser.add_argument("--timeout", type=float, default=12.0)
     parser.add_argument("--kill-existing", action="store_true")
     return run_benchmark(parser.parse_args())

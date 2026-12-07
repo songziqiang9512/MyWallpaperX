@@ -3042,7 +3042,6 @@
         "script/tests/ui/**",
         "script/tests/ui/test_app_modal_presentation.py",
         "script/tests/ui/test_audio_spectrum_response.py",
-        "script/tests/ui/test_bundled_video_library.py",
         "script/tests/ui/test_download_history.py",
         "script/tests/ui/test_finder_reveal.py",
         "script/tests/ui/test_grid_card_lifecycle.py",
@@ -4078,16 +4077,7 @@
         "test_imported_video_autoplay_gate"
       ]
     },
-    {
-      "id": "bundled-video-import",
-      "patterns": [
-        "MyWallpaperX/Modules/VideoLibrary/Core/BundledVideoLibrary.swift"
-      ],
-      "modules": [
-        "test_bundled_video_library"
-      ]
-    },
-    {
+        {
       "id": "shared-native-ui-equivalence",
       "patterns": [
         "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",

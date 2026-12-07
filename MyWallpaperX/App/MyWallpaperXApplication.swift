@@ -252,7 +252,7 @@ enum MyWallpaperXApplication {
             || DebugSceneProductEntryPolicy.isStartupMeasurementRequested(
                 arguments: ProcessInfo.processInfo.arguments) {
             // Product transaction stays enabled, but a fresh HOME must not
-            // start bundled Video before the measured Workshop selection.
+            // restore a previous Video selection before the measured Workshop selection.
             WallpaperManager.shared.settings.restorePlaybackOnLaunch = false
             NSLog("MWX STARTUP: launch replay suppressed for isolated product-entry measurement")
         }

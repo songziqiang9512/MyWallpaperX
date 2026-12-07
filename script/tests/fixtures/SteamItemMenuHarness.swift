@@ -99,15 +99,15 @@ struct Job { enum State { case failed, queued }; let id: String; let workshopIte
         var organized:[String]=[]
         projection.makeOrganizationMenu={fixedItem in
             let menu=NSMenu()
-            menu.addItem(ActionMenuItem(title:"特别喜爱",symbol:"heart"){organized.append("favorite:"+fixedItem.id)})
+            menu.addItem(ActionMenuItem(title:"收藏",symbol:"heart"){organized.append("favorite:"+fixedItem.id)})
             menu.addItem(ActionMenuItem(title:"添加到列表…",symbol:"text.badge.plus"){organized.append("playlist:"+fixedItem.id)})
             return menu
         }
         let combined=projection.menu(for:item)
         precondition(Array(combined.items.prefix(sourceOnly.items.count)).map(\.title) == sourceOnly.items.map(\.title)
             && combined.items[sourceOnly.items.count].isSeparatorItem
-            && combined.items.suffix(2).map(\.title) == ["特别喜爱","添加到列表…"],"native browser appends local organization without replacing source menu")
-        invoke(combined,"特别喜爱");invoke(combined,"添加到列表…")
+            && combined.items.suffix(2).map(\.title) == ["收藏","添加到列表…"],"native browser appends local organization without replacing source menu")
+        invoke(combined,"收藏");invoke(combined,"添加到列表…")
         precondition(organized == ["favorite:"+item.id,"playlist:"+item.id])
         service.steamAuth.isOnline=true;service.steamSubscriptions.value = .known(false)
         let subscription=projection.menu(for:item)

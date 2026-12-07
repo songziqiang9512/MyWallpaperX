@@ -369,7 +369,7 @@ enum UserCollectionsCommand { case setFavorite(WallpaperOrganizationItem, Bool, 
         pumpUntil { collections.waiting != nil }
         collections.finish()
         pumpUntil { !toggle.favoriteInFlight }
-        precondition(collections.snapshot.favorites.isEmpty && collections.undoNames.last! == "取消特别喜爱")
+        precondition(collections.snapshot.favorites.isEmpty && collections.undoNames.last! == "取消收藏")
         let reportedErrors = workspace.presentation.reportedErrors
         toggle.favorite()
         pumpUntil { collections.waiting != nil }

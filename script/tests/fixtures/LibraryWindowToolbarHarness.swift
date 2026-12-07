@@ -73,9 +73,9 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
     }
     func favoriteActionState(for items: [WallpaperContentItem]) -> (canExecute: Bool, isRemoving: Bool, title: String) {
         favoriteStateReads += 1
-        return (canOrganize && !items.isEmpty, favoriteIsRemoving, favoriteIsRemoving ? "取消特别喜爱" : "添加到特别喜爱")
+        return (canOrganize && !items.isEmpty, favoriteIsRemoving, favoriteIsRemoving ? "取消收藏" : "收藏")
     }
-    var removalTitle: String { workspace.presentation.page == .favorites ? "取消特别喜爱" : "移除所选" }
+    var removalTitle: String { workspace.presentation.page == .favorites ? "取消收藏" : "移除所选" }
     init(_ workspace: WallpaperLibraryWorkspace) { self.workspace = workspace }
     func importFiles() { imports += 1 }
     func toggleSelectionMode() {
@@ -98,7 +98,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         guard !items.isEmpty else { return nil }
         let menu = NSMenu()
         menu.addItem(ActionMenuItem(title: "固定内容操作", symbol: "info.circle") {})
-        if includeFavorite { menu.addItem(ActionMenuItem(title: "特别喜爱", symbol: "heart") {}) }
+        if includeFavorite { menu.addItem(ActionMenuItem(title: "收藏", symbol: "heart") {}) }
         if let choices = makePlaylistMenu() {
             let add = NSMenuItem(title: "添加到列表", action: nil, keyEquivalent: "")
             add.submenu = choices; menu.addItem(add)
@@ -459,8 +459,8 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         commands.isApplyingUndo = false; commands.availabilityInvalidations.send()
         checks["undo-completion-invalidation-restores-current-toolbar-qualification"] = item("favorite").isEnabled
         commands.favoriteIsRemoving = true; controller.refresh()
-        checks["favorite-toolbar-shares-command-title-filled-heart-and-accessibility"] = item("favorite").label == "取消特别喜爱"
-            && item("favorite").toolTip == "取消特别喜爱" && item("favorite").image?.accessibilityDescription == "取消特别喜爱"
+        checks["favorite-toolbar-shares-command-title-filled-heart-and-accessibility"] = item("favorite").label == "取消收藏"
+            && item("favorite").toolTip == "取消收藏" && item("favorite").image?.accessibilityDescription == "取消收藏"
         commands.favoriteIsRemoving = false; controller.refresh()
         let heldRemoval = item("remove").menuFormRepresentation!, removalSession = workspace.presentation.selectionState.sessionID
         _ = workspace.presentation.setSelection([], isSelecting: true)
@@ -562,7 +562,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
         _ = workspace.presentation.setSelection([pixabay.reference], focused: pixabay.reference, isSelecting: false); controller.refresh()
         checks["downloads-more-is-enabled-only-with-an-actual-current-selection"] = item("more").isEnabled && item("remove").isEnabled
         checks["downloads-has-the-shared-heart-without-a-duplicate-more-action"] = item("favorite").isEnabled
-            && item("favorite").image != nil && !menu("more").items.contains { $0.title == "特别喜爱" }
+            && item("favorite").image != nil && !menu("more").items.contains { $0.title == "收藏" }
         checks["downloads-more-has-no-retired-manual-refresh"] = !menu("more").items.contains { $0.title == "刷新文件状态" }
         _ = trigger("downloadTasks")
         checks["downloads-button-opens-the-single-generic-manager"] = downloads.popover.opens == 1
@@ -614,7 +614,7 @@ extension WallpaperLibraryCatalog { var catalog: Self { self } }
             && !controller.toolbar.items.contains { $0.itemIdentifier.rawValue == "favorite" }
         checks["favorites-keeps-organization-filter-sort-zoom-search-in-five-groups"] = actionGroups() == [["select", "addToPlaylist"], ["remove", "more"], ["filter", "sort"], ["zoom"], ["search"]]
         let favoritesSort = menu("sort")
-        checks["favorite-default-sort-and-direction-match-query-authority"] = favoritesSort.items.first { $0.title == "标记喜爱时间" }?.state == .on
+        checks["favorite-default-sort-and-direction-match-query-authority"] = favoritesSort.items.first { $0.title == "收藏时间" }?.state == .on
             && favoritesSort.items.contains { $0.title == "改为升序" }
         page(.recent)
         checks["recent-toolbar-groups-organization-filter-zoom-search-without-playback"] = actionGroups() == [["select"], ["remove", "favorite", "more"], ["filter"], ["zoom"], ["search"]]

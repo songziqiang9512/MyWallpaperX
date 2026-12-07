@@ -47,20 +47,6 @@ extension WallpaperManager {
         let resolution: String?
     }
 
-    func loadSampleData() {
-        // 只在首次没有任何导入清单时注入内置示例。
-        // 后续启动完全以持久化的 wallpapers 列表为准（包含空列表），避免删除后又恢复。
-        guard !hasPersistedWallpaperIndex() else { return }
-
-        // 内置示例从签名 Bundle 中的 Videos.zip 首次解压到 Application Support。
-        for videoURL in BundledVideoLibrary.videoURLs {
-            let title = videoURL.deletingPathExtension().lastPathComponent
-            let newWallpaper = makeImportedWallpaper(from: videoURL, title: title)
-            _ = upsertWallpaper(newWallpaper)
-            if !didFinishInitialIndexLoad { initialIndexSeedWallpapers.append(newWallpaper) }
-            schedulePreviewAssetGeneration(for: videoURL)
-        }
-    }
     func processImportedVideos(from urls: [URL], presentingIn window: NSWindow?, context: ImportContext,
                                admission: ImportedVideoPlaybackAdmission? = nil,
                                resourceLifetime: PlaybackResourceLifetime? = nil,
@@ -487,11 +473,6 @@ extension WallpaperManager {
     }
 
 
-    private func schedulePreviewAssetGeneration(for url: URL) {
-        scheduleStaticFrameGeneration(for: url)
-        generateThumbnail(for: url) { _ in }
-    }
-
     private func validateImportSourceURL(_ url: URL) -> ImportSourceValidationResult {
         let normalizedURL = URL(fileURLWithPath: normalizedPath(url.path))
         let normalizedPath = normalizedURL.path
@@ -502,19 +483,6 @@ extension WallpaperManager {
             return .unreadable(normalizedPath)
         }
         return .valid(normalizedURL)
-    }
-
-    private func makeImportedWallpaper(from url: URL, title: String) -> VideoWallpaper {
-        let normalized = normalizedPath(url.path)
-        let key = cacheKey(forNormalizedPath: normalized)
-        let revision = VideoStillFrame.sourceRevision(at: normalized)
-        return VideoWallpaper(
-            title: title,
-            path: url.path,
-            thumbnailPath: revision.flatMap { existingThumbnailPath(forKey: key, sourceRevision: $0) },
-            staticFramePath: revision.flatMap { existingStaticFramePath(forKey: key, sourceRevision: $0) },
-            firstIndexedAt: Date()
-        )
     }
 
     private func makePreparedWallpaper(_ entry: PreparedImportEntry) -> VideoWallpaper {

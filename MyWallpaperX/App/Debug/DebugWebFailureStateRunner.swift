@@ -138,7 +138,7 @@ enum DebugWebFailureStateRunner {
             && payload?["contentKind"] as? String == "web"
             && payload?["requestID"] as? String == requestID.uuidString
             && payload?["videoPath"] == nil
-        guard let videoURL = BundledVideoLibrary.videoURL(named: "Video2") else {
+        guard let videoURL = DebugVideoFixture.videoURL(named: "A") else {
             finish(preconditionFailure: "bundled-video-missing"); return
         }
         manager.requestDiagnosticVideo(VideoWallpaper(title: "Failure Gate Video", path: videoURL.path))

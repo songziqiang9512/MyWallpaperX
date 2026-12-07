@@ -130,7 +130,7 @@ enum MainWindowCoordinator { static func mainWindow() -> NSWindow? { nil } }
             let projectedTitles = nodes.map {
                 (controller.outlineView(outline, viewFor: outline.outlineTableColumn, item: $0) as? NSTableCellView)?.textField?.stringValue ?? ""
             }
-            let expectedTitles = [String(localized: "All Playlists"), String(localized: "Favorite"), many[1].name, many[0].name] + many.dropFirst(2).map(\.name)
+            let expectedTitles = [String(localized: "All Playlists"), WallpaperLibraryPage.favorites.title(), many[1].name, many[0].name] + many.dropFirst(2).map(\.name)
             checks["sidebar-indexed-children-\(count)-keep-fixed-offset-rank-ties-and-selection"] = childCount == count + 2
                 && projectedTitles == expectedTitles && nodes[0] === fixedNodes[0] && nodes[1] === fixedNodes[1]
                 && outline.selectedRow == outline.row(forItem: nodes[count / 2 + 2])
@@ -194,7 +194,7 @@ enum MainWindowCoordinator { static func mainWindow() -> NSWindow? { nil } }
         let playlistGroupRow = 10, directoryRow = 11, firstPlaylistRow = 13, secondPlaylistRow = 14
         let library = item(2), browse = item(5), playlistGroup = item(playlistGroupRow)
         let titles = (0..<outline.numberOfRows).map { cell($0).textField!.stringValue }
-        checks["untitled-local-pages-precede-library-browse-and-playlist-groups"] = titles == [String(localized: "My Videos"), String(localized: "My Images"), String(localized: "Library"), String(localized: "My Downloads"), String(localized: "Recently Used"), String(localized: "Browse"), String(localized: "Workshop"), "Wallhaven", "Pixiv", "Pixabay", String(localized: "Playlist"), String(localized: "All Playlists"), String(localized: "Favorite"), first.name, second.name]
+        checks["untitled-local-pages-precede-library-browse-and-playlist-groups"] = titles == [String(localized: "My Videos"), String(localized: "My Images"), String(localized: "Library"), String(localized: "My Downloads"), String(localized: "Recently Used"), String(localized: "Browse"), String(localized: "Workshop"), "Wallhaven", "Pixiv", "Pixabay", String(localized: "Playlist"), String(localized: "All Playlists"), WallpaperLibraryPage.favorites.title(), first.name, second.name]
         checks["untitled-local-pages-are-root-rows-and-library-contains-downloads-and-recent-only"] = outline.parent(forItem: item(0)) == nil
             && outline.parent(forItem: item(1)) == nil && (outline.parent(forItem: item(3)) as AnyObject?) === (library as AnyObject)
             && controller.outlineView(outline, numberOfChildrenOfItem: library) == 2

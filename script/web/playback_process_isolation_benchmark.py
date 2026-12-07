@@ -44,6 +44,8 @@ def main() -> int:
     parser.add_argument("--runtime-home", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--scene-root", type=Path)
+    parser.add_argument("--video-a", type=Path, required=True)
+    parser.add_argument("--video-b", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=240)
     args = parser.parse_args()
     home = args.runtime_home.expanduser().resolve()
@@ -64,8 +66,17 @@ def main() -> int:
         "--mwx-debug-web-process-isolation-report", str(native_report)]
     if args.scene_root:
         command += ["--mwx-debug-isolation-scene-root", str(args.scene_root.resolve())]
+    video_a = args.video_a.expanduser().resolve()
+    video_b = args.video_b.expanduser().resolve()
+    for path in (video_a, video_b):
+        if not path.is_file() or not os.access(path, os.R_OK):
+            parser.error(f"debug video is missing or unreadable: {path}")
+    if video_a.name == video_b.name:
+        parser.error("debug videos need distinct file names")
     environment = os.environ.copy()
     environment.update(HOME=str(home), CFFIXED_USER_HOME=str(home))
+    environment["MWX_DEBUG_VIDEO_A"] = str(video_a)
+    environment["MWX_DEBUG_VIDEO_B"] = str(video_b)
     failure = None
     result = None
     process = None

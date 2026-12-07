@@ -256,7 +256,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
         controller.libraryCommands.selection=[offline]
         controller.libraryCommands.favoriteReferences=[offlineRef]
         checks["local-offline-favorite-menu-removes-without-enabling-add-to-playlist"] = delegate.validateMenuItem(item(.favorite))
-            && item(.favorite).title == "取消特别喜爱" && !delegate.validateMenuItem(item(.addToPlaylist))
+            && item(.favorite).title == "取消收藏" && !delegate.validateMenuItem(item(.addToPlaylist))
         let beforeOfflineFavorite=controller.libraryCommands.favorites
         _ = send(.favorite)
         checks["offline-removal-menu-dispatches-through-original-command-owner"] = controller.libraryCommands.favorites == beforeOfflineFavorite+1
@@ -265,11 +265,11 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
         let readonlyFavoriteEnabled=delegate.validateMenuItem(item(.favorite))
         _ = send(.favorite)
         checks["readonly-favorite-menu-retains-removal-title-without-executing"] = !readonlyFavoriteEnabled
-            && item(.favorite).title == "取消特别喜爱" && controller.libraryCommands.favorites == beforeReadonlyFavorite
+            && item(.favorite).title == "取消收藏" && controller.libraryCommands.favorites == beforeReadonlyFavorite
         controller.libraryCommands.canOrganize=true
         controller.libraryCommands.selection=[image,offline]
         checks["mixed-offline-favorite-and-online-unfavorite-menu-does-not-advertise-noop-add"] = !delegate.validateMenuItem(item(.favorite))
-            && item(.favorite).title == "特别喜爱"
+            && item(.favorite).title == "收藏"
         controller.libraryCommands.selection=[image]
         controller.libraryCommands.favoriteReferences=[]
         _ = delegate.validateMenuItem(item(.favorite))
@@ -358,7 +358,7 @@ final class AppDelegate:NSObject,NSApplicationDelegate,NSMenuItemValidation {
         controller.libraryPresentation.page = .workshop
         controller.browserActions=browserActions(browserID,canFavorite:true,canOrganize:false,isFavorite:true)
         checks["remote-offline-favorite-menu-separates-removal-from-playlist-eligibility"] = delegate.validateMenuItem(item(.favorite))
-            && item(.favorite).title == "取消特别喜爱" && !delegate.validateMenuItem(item(.addToPlaylist))
+            && item(.favorite).title == "取消收藏" && !delegate.validateMenuItem(item(.addToPlaylist))
         controller.browserActions=browserActions(browserID,canFavorite:false,canOrganize:false,isFavorite:true)
         checks["remote-readonly-or-busy-favorite-menu-never-borrows-local-eligibility"] = !delegate.validateMenuItem(item(.favorite))
             && !delegate.validateMenuItem(item(.addToPlaylist))

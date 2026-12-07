@@ -102,7 +102,9 @@ import Combine
         startupPopup.removeAllItems()
         let choices: [(Preferences.StartupPage, String)] = [
             (.lastPage, String(localized: "Last Open Page")), (.videos, String(localized: "My Videos")),
-            (.workshop, String(localized: "Workshop")), (.favorites, String(localized: "Favorite"))
+            (.workshop, String(localized: "Workshop")),
+            (.favorites, String(localized: "library.page.favorites", defaultValue: "Favorite",
+                                comment: "Special favorites page title, distinct from the Favorite action"))
         ]
         for (page, title) in choices {
             startupPopup.addItem(withTitle: title)

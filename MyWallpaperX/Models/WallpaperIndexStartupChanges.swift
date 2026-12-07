@@ -24,9 +24,8 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
         case clearPreviews
     }
     var version = 1
-    var seeds: [VideoWallpaper] = []
     var steps: [Step] = []
-    var isEmpty: Bool { steps.isEmpty && seeds.isEmpty }
+    var isEmpty: Bool { steps.isEmpty }
 
     func isValid(normalize: (String) -> String) -> Bool {
         guard version == 1 else { return false }

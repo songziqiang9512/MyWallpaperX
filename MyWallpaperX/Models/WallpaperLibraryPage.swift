@@ -52,7 +52,9 @@ nonisolated enum WallpaperLibraryPage: Hashable, Codable, Sendable {
         case .wallhaven: return "Wallhaven"
         case .pixiv: return "Pixiv"
         case .playlists: return String(localized: "All Playlists")
-        case .favorites: return String(localized: "Favorite")
+        case .favorites:
+            return String(localized: "library.page.favorites", defaultValue: "Favorite",
+                          comment: "Special favorites page title, distinct from the Favorite action")
         case .playlist: return playlistName ?? String(localized: "Playlist")
         }
     }

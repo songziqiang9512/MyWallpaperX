@@ -523,7 +523,7 @@ private struct RemovalFileResult {
             composition.steam.selectedBrowserItem = .init(id: other.sourceID)
             invoke(menu, 0); invoke(menu, 1)
             checks["browser-context-organization-targets-clicked-download-without-opening-or-borrowing-detail"] =
-                menu.items.map(\.title) == ["特别喜爱", "添加到列表"] && menu.items[1].submenu != nil
+                menu.items.map(\.title) == ["收藏", "添加到列表"] && menu.items[1].submenu != nil
                 && commands.favoriteActions == [[ref]] && commands.playlistActions == [[ref]]
                 && composition.steam.selectedBrowserItem?.id == other.sourceID
             workspace.presentation.page = .videos
@@ -737,7 +737,7 @@ private struct RemovalFileResult {
                 && !commands.favoriteActionState.canExecute && controller.snapshot.revision == revision && commands.admittedWrites == admitted
             view.presentation.setSelection([a], focused: a)
             checks["all-favorite-selection-can-remove-while-offline"] = commands.canFavorite
-                && commands.favoriteActionState.isRemoving && commands.favoriteActionState.title == "取消特别喜爱"
+                && commands.favoriteActionState.isRemoving && commands.favoriteActionState.title == "取消收藏"
             commands.toggleFavorite(expectingRemoval: false)
             checks["held-add-intent-does-not-turn-into-removal"] = controller.snapshot.revision == revision && commands.admittedWrites == admitted
             commands.toggleFavorite(expectingRemoval: true)

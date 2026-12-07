@@ -33,7 +33,7 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     fields = "\n".join(next(line for line in manager.splitlines() if name in line) for name in [
         "var wallpaperIndexSaveRevision:", "var wallpaperIndexSaveEpoch:",
         "var didFinishInitialIndexLoad", "var initialIndexChanges =", "var initialIndexLoadGeneration:",
-        "var initialIndexLoadInFlight", "var initialIndexBootstrapInProgress", "var initialIndexSeedWallpapers:",
+        "var initialIndexLoadInFlight", "var initialIndexBootstrapInProgress",
         "var initialIndexInternalPublication", "var initialIndexGlobalMutationDepth",
         "var wallpaperIndexSaveInFlight:", "var pendingWallpaperIndexSave:",
     ])
@@ -56,7 +56,7 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     presentation = (core / "WallpaperManager+ImportPresentation.swift").read_text()
     for signature in ["    private struct ImportCounters", "    private struct PreparedImportEntry",
                       "    private struct ImportPreparationResult", "    private func applyPreparedImportResult(",
-                      "    private func makePreparedWallpaper(", "    private func makeImportedWallpaper(", "    private func appendWallpapersInBatches(",
+                      "    private func makePreparedWallpaper(", "    private func appendWallpapersInBatches(",
                       "    private func makeImportSummary("]:
         methods += "\n" + declaration(imports, signature)
     methods += "\n" + declaration(presentation, "    func importFailureBreakdown(")
@@ -187,7 +187,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
             for modes in [["startup"], ["bounded"], ["callbacks"], ["fallback-write", "fallback-read"],
                           ["empty-write", "empty-read"], ["bad-fallback"], ["startup-merge"],
                           ["startup-failure-write", "startup-failure-read"], ["startup-retry"],
-                          ["startup-empty"], ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
+                          ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
                           ["first-indexed"], ["first-indexed-sql-write", "first-indexed-sql-read"],
                           ["first-indexed-fallback-write", "first-indexed-fallback-read"]]:
                 home = work / modes[0]

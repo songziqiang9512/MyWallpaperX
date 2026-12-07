@@ -71,7 +71,6 @@ nonisolated enum WallpaperPlaybackSequence {
     }
     var thumbnailCacheDirectory: URL { previewRoot.appendingPathComponent("thumbnails", isDirectory: true) }
     var staticFrameCacheDirectory: URL { previewRoot.appendingPathComponent("frames", isDirectory: true) }
-    func sampleFactoryForAudit(_ path: String) -> VideoWallpaper { makeImportedWallpaper(from: URL(fileURLWithPath: path), title: "sample") }
     func mergeForAudit(_ incoming: VideoWallpaper, into existing: inout VideoWallpaper) { mergeWallpaper(incoming, into: &existing) }
     func saveSettings() {}
     func savePlaybackState() {}
@@ -148,8 +147,6 @@ nonisolated enum WallpaperPlaybackSequence {
             manager.applyExistingImportForAudit(path: "/fixture/new-admission.mp4", context: .library, preparedBranch: true)
             let imported = manager.wallpapers[0], after = Date()
             checks["realPreparedImportRecordsItsAdmissionClock"] = imported.firstIndexedAt.map { $0 >= before && $0 <= after } == true
-            let sample = manager.sampleFactoryForAudit("/fixture/sample.mp4")
-            checks["sampleFactoryRecordsRealNewAdmission"] = sample.firstIndexedAt.map { $0 >= before && $0 <= Date() } == true
             manager.applyExistingImportForAudit(path: imported.path, context: .library, preparedBranch: true)
             checks["duplicatePreparedImportPreservesOriginalAdmission"] = manager.wallpapers.count == 1
                 && manager.wallpapers[0].firstIndexedAt == imported.firstIndexedAt
@@ -424,23 +421,6 @@ nonisolated enum WallpaperPlaybackSequence {
             wait("later save did not retry") { manager.didFinishInitialIndexLoad && manager.idle }
             checks["existingSaveRetriesWithoutTimerOrLostActions"] = try store.loadWallpapers() == [a, b]
 
-        case "startup-empty":
-            try store.saveWallpapers([])
-            manager.loadWallpapers()
-            manager.initialIndexSeedWallpapers = [a]
-            manager.wallpapers = [a]
-            manager.finishInitialIndexBootstrap()
-            manager.wallpapers[0].duration = 99 // a derived update is not an import
-            wait("initialized empty did not settle") { manager.didFinishInitialIndexLoad && manager.idle }
-            let emptyIndex = try store.loadInitialIndex()
-            checks["initializedEmptyDoesNotResurrectSeedOrDerivedUpdate"] = manager.wallpapers.isEmpty && emptyIndex.initialized
-            store.resetStore()
-            let fresh = WallpaperManager()
-            fresh.loadWallpapers(); fresh.initialIndexSeedWallpapers = [b]; fresh.wallpapers = [b]
-            fresh.finishInitialIndexBootstrap()
-            wait("fresh seed did not settle") { fresh.didFinishInitialIndexLoad && fresh.idle }
-            checks["uninitializedDatabaseRetainsFirstInstallSeed"] = try store.loadWallpapers() == [b]
-
         case "startup-global":
             var old = a; old.tags = ["old", "z"]; old.thumbnailPath = "/old/thumb"
             var unseen = c; unseen.tags = ["old"]; unseen.staticFramePath = "/old/frame"; unseen.thumbnailPath = "/unseen/cover"
@@ -610,7 +590,7 @@ extension VideoIndexOrderedSaveChecks {
             manager.wallpapersAutoSaveWorkItem?.cancel(); manager.wallpapersAutoSaveWorkItem = nil
             manager.didFinishInitialIndexLoad = true
             manager.initialIndexChanges = WallpaperIndexStartupChanges()
-            manager.initialIndexSeedWallpapers = []; manager.initialIndexLoadInFlight = false
+            manager.initialIndexLoadInFlight = false
             manager.wallpapers = rows; manager.currentWallpaper = current
             try store.saveWallpapers(rows); store.clearAudit()
             manager.auditPublications = 0; manager.auditCurrentPublications = 0; manager.auditScheduleEntries = 0

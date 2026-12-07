@@ -74,8 +74,9 @@ report.write_text({json.dumps(passing_report())!r})
 while True: time.sleep(1)
 """)
                     app.chmod(0o755)
+                    video = root / "video-a.mp4"; video.write_bytes(b"video")
                     args = argparse.Namespace(app=app, runtime_home=root / "home",
-                        output_dir=root / "report", timeout=3.0, kill_existing=False)
+                        output_dir=root / "report", video_a=video, timeout=3.0, kill_existing=False)
 
                     def cleanup(suite, environment):
                         launched = json.loads((args.output_dir / "launch.json").read_text())
@@ -116,8 +117,9 @@ while True: time.sleep(1)
             app = root / "InvalidApp"
             app.write_text("not an executable format\n")
             app.chmod(0o755)
+            video = root / "video-a.mp4"; video.write_bytes(b"video")
             args = argparse.Namespace(app=app, runtime_home=root / "home",
-                output_dir=root / "report", timeout=3.0, kill_existing=False)
+                output_dir=root / "report", video_a=video, timeout=3.0, kill_existing=False)
             with mock.patch.object(benchmark, "make_debug_defaults_suite",
                     wraps=make_debug_defaults_suite, create=True) as make_suite, \
                  mock.patch.object(benchmark, "terminate_process", wraps=benchmark.terminate_process) as terminate, \

@@ -151,8 +151,8 @@ enum SceneDaemonProtocol {
     }
 }
 enum DebugWebPlaybackRunner { static let hasIsolatedStartupEnvironment = true }
-@MainActor enum BundledVideoLibrary {
-    static func videoURL(named: String) -> URL? { URL(fileURLWithPath: "/isolated/Video2.mp4") }
+@MainActor enum DebugVideoFixture {
+    static func videoURL(named: String) -> URL? { URL(fileURLWithPath: "/isolated/video-a.mp4") }
 }
 @MainActor final class DaemonPlaybackProcessRegistry {
     static let shared = DaemonPlaybackProcessRegistry()

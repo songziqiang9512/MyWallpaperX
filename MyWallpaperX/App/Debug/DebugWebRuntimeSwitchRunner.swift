@@ -41,8 +41,8 @@ enum DebugWebRuntimeSwitchRunner {
                 logPreconditionFailure("isolated-root-required")
                 return
             }
-            guard let video1URL = bundledVideoURL(named: "Video2"),
-                  let video2URL = bundledVideoURL(named: "Video3") else {
+            guard let video1URL = debugVideoURL(named: "A"),
+                  let video2URL = debugVideoURL(named: "B") else {
                 logPreconditionFailure("bundled-videos-missing")
                 return
             }
@@ -143,8 +143,8 @@ enum DebugWebRuntimeSwitchRunner {
         }
     }
 
-    private static func bundledVideoURL(named name: String) -> URL? {
-        BundledVideoLibrary.videoURL(named: name)
+    private static func debugVideoURL(named name: String) -> URL? {
+        DebugVideoFixture.videoURL(named: name)
     }
 
     private static func setVideo(_ url: URL, title: String, on engine: WallpaperEngine) {

@@ -246,7 +246,7 @@ enum MainMenuBuilder {
         let navigation = NSMenu(title: String(localized: "Go"))
         for (command, title) in [(MainMenuCommand.videos, String(localized: "My Videos")), (.images, String(localized: "My Images")), (.downloads, String(localized: "My Downloads")),
                                   (.recent, String(localized: "Recently Used")), (.workshop, String(localized: "Workshop")),
-                                  (.wallhaven, "Wallhaven"), (.pixiv, "Pixiv"), (.pixabay, "Pixabay"), (.playlists, String(localized: "All Playlists")), (.favorites, String(localized: "Favorite"))] {
+                                  (.wallhaven, "Wallhaven"), (.pixiv, "Pixiv"), (.pixabay, "Pixabay"), (.playlists, String(localized: "All Playlists")), (.favorites, WallpaperLibraryPage.favorites.title())] {
             navigation.addItem(title: title, action: command.action, keyEquivalent: "", command: command)
         }
         menu.addItem(withTitle: String(localized: "Go"), submenu: navigation)

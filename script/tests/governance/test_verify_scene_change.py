@@ -883,7 +883,6 @@ class ProductTestMappingTests(unittest.TestCase):
             "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift": "test_imported_video_autoplay_gate",
             "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift": "test_playback_command_multiplexer",
             "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift": "test_playback_policy",
-            "MyWallpaperX/Modules/VideoLibrary/Core/BundledVideoLibrary.swift": "test_bundled_video_library",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryPublication.swift": "test_steam_library_publication",
             "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryTransaction.swift": "test_steam_library_transaction",
             "MyWallpaperX/App/WallpaperLibraryWindowComposition.swift": "test_steam_library_interactions",

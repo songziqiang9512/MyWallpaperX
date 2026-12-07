@@ -479,7 +479,7 @@ enum DebugWebProcessIsolationRunner {
         if checks["badVideoRestoredWeb"] != true {
             failureFacts["badVideoRestoredWeb"] = "pending=\(WallpaperManager.shared.pendingWallpaper?.path ?? "nil") requested=\(String(describing: WallpaperManager.shared.requestedRuntime)) engine=\(String(describing: engine.currentPlaybackContentKind)) path=\(engine.currentContentPath ?? "nil") web=\(String(describing: engine.currentWebRequestID)) active=\(String(describing: host.activeRequest?.id)) sessions=\(engine.displaySessions.count)"
         }
-        guard let videoURL = BundledVideoLibrary.videoURL(named: "Video2") else { return }
+        guard let videoURL = DebugVideoFixture.videoURL(named: "A") else { return }
         let video = VideoWallpaper(title: "Isolation video", path: videoURL.path)
         WallpaperManager.shared.requestDiagnosticVideo(video)
         let supersededVideoPIDs = engine.displaySessions.values.map { $0.process.processIdentifier }
@@ -500,7 +500,7 @@ enum DebugWebProcessIsolationRunner {
                     $0.latestReadyPlayRequestID != nil && $0.latestReadyPlayRequestID == $0.latestRequestedPlayRequestID
                 }
         }
-        if let alternateURL = BundledVideoLibrary.videoURL(named: "Video3") {
+        if let alternateURL = DebugVideoFixture.videoURL(named: "B") {
             let alternate = VideoWallpaper(title: "Alternate isolation video", path: alternateURL.path)
             let oldPlayback = engine.activeVideoPlayback?.id
             WallpaperManager.shared.requestDiagnosticVideo(alternate)

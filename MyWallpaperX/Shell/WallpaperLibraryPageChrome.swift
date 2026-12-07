@@ -9,6 +9,7 @@ final class WallpaperLibraryPageChrome: NSViewController {
     private let emptyIcon = NSImageView()
     private let emptyLabel = NSTextField(wrappingLabelWithString: "")
     private let actions = NSStackView()
+    private let actionRow = NSView()
     private var handlers: [() -> Void] = []
 
     init(content: NSViewController) { self.content = content; super.init(nibName: nil, bundle: nil) }
@@ -28,10 +29,17 @@ final class WallpaperLibraryPageChrome: NSViewController {
         emptyIcon.imageScaling = .scaleProportionallyUpOrDown
         emptyLabel.alignment = .center
         emptyLabel.textColor = .secondaryLabelColor
+        actions.orientation = .horizontal
+        actions.alignment = .centerY
+        actions.distribution = .fill
+        actions.setHuggingPriority(.required, for: .horizontal)
         actions.spacing = 12
+        actions.translatesAutoresizingMaskIntoConstraints = false
+        actionRow.translatesAutoresizingMaskIntoConstraints = false
+        actionRow.addSubview(actions)
         empty.addArrangedSubview(emptyIcon)
         empty.addArrangedSubview(emptyLabel)
-        empty.addArrangedSubview(actions)
+        empty.addArrangedSubview(actionRow)
         view.addSubview(empty)
         NSLayoutConstraint.activate([
             child.topAnchor.constraint(equalTo: view.topAnchor),
@@ -40,7 +48,13 @@ final class WallpaperLibraryPageChrome: NSViewController {
             empty.centerXAnchor.constraint(equalTo: child.safeAreaLayoutGuide.centerXAnchor),
             empty.centerYAnchor.constraint(equalTo: child.safeAreaLayoutGuide.centerYAnchor),
             empty.widthAnchor.constraint(lessThanOrEqualTo: child.safeAreaLayoutGuide.widthAnchor, constant: -48),
-            emptyIcon.widthAnchor.constraint(equalToConstant: 44), emptyIcon.heightAnchor.constraint(equalToConstant: 44)
+            emptyIcon.widthAnchor.constraint(equalToConstant: 44), emptyIcon.heightAnchor.constraint(equalToConstant: 44),
+            actionRow.widthAnchor.constraint(equalTo: empty.widthAnchor),
+            actions.centerXAnchor.constraint(equalTo: actionRow.centerXAnchor),
+            actions.topAnchor.constraint(equalTo: actionRow.topAnchor),
+            actions.bottomAnchor.constraint(equalTo: actionRow.bottomAnchor),
+            actions.leadingAnchor.constraint(greaterThanOrEqualTo: actionRow.leadingAnchor),
+            actions.trailingAnchor.constraint(lessThanOrEqualTo: actionRow.trailingAnchor)
         ])
         notice.attach(to: view)
     }
@@ -61,7 +75,11 @@ final class WallpaperLibraryPageChrome: NSViewController {
         stack.arrangedSubviews.forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
         for (index, command) in commands.enumerated() {
             let button = NSButton(title: command.0, target: self, action: action)
-            button.bezelStyle = .rounded
+            if stack === actions {
+                WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
+            } else {
+                button.bezelStyle = .rounded
+            }
             button.tag = index
             stack.addArrangedSubview(button)
         }

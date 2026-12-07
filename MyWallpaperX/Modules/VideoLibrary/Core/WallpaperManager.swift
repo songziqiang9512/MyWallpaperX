@@ -143,7 +143,6 @@ class WallpaperManager: ObservableObject {
     var initialIndexLoadGeneration: UInt64 = 0
     var initialIndexLoadInFlight = false
     var initialIndexBootstrapInProgress = false
-    var initialIndexSeedWallpapers: [VideoWallpaper] = []
     var initialIndexInternalPublication = false
     var initialIndexGlobalMutationDepth = 0
     var wallpaperIndexSaveInFlight: WallpaperIndexSaveSnapshot?
@@ -199,7 +198,6 @@ class WallpaperManager: ObservableObject {
         loadSettings()
         normalizePlaybackSettings()
         loadWallpapers()
-        loadSampleData()
         // Actual playback starts after App has installed the three endpoints.
         // Loading persisted selection must not race their commit callbacks.
 

@@ -14,7 +14,6 @@ import re
 import subprocess
 import sys
 import time
-import zipfile
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -57,23 +56,6 @@ EXPECTED_CHECKPOINTS = [
     "stopped",
     "post-stop",
 ]
-BUNDLED_VIDEO_FILES = {"Video2.mp4", "Video3.mp4"}
-
-
-def validate_bundled_video_archive(resources: Path) -> None:
-    archive_path = resources / "Videos.zip"
-    if not archive_path.is_file():
-        raise ValueError(f"App bundle is missing {archive_path.name}")
-    try:
-        with zipfile.ZipFile(archive_path) as archive:
-            names = set(archive.namelist())
-            corrupt = archive.testzip()
-    except (OSError, zipfile.BadZipFile) as error:
-        raise ValueError(f"App bundled video archive is invalid: {error}") from error
-    if names != BUNDLED_VIDEO_FILES:
-        raise ValueError(f"App bundled video archive entries are invalid: {sorted(names)}")
-    if corrupt is not None:
-        raise ValueError(f"App bundled video archive is corrupt: {corrupt}")
 SWITCH_ACTIONS = ["preflight", "video1", "web", "video2"]
 OWNERSHIP_ACTIONS = [
     "inject-stale-failure",
@@ -272,6 +254,8 @@ def score_log(
     log_text: str,
     sample_id: str,
     expected_defaults_suite: str,
+    video1_name: str,
+    video2_name: str,
 ) -> dict[str, Any]:
     lines = log_text.splitlines()
     actions, checkpoints, parse_errors = parse_timeline(log_text)
@@ -373,7 +357,7 @@ def score_log(
 
     video1 = states.get("video1-requested")
     video1_session = (
-        validate_video_state(video1, "Video2.mp4", switch_failures, "Video1")
+        validate_video_state(video1, video1_name, switch_failures, "Video1")
         if video1
         else None
     )
@@ -396,7 +380,7 @@ def score_log(
     video2_requested = states.get("video2-requested")
     requested_session = (
         validate_video_state(
-            video2_requested, "Video3.mp4", switch_failures, "Video2 requested"
+            video2_requested, video2_name, switch_failures, "Video2 requested"
         )
         if video2_requested
         else None
@@ -406,7 +390,7 @@ def score_log(
 
     stable = states.get("video2-stable")
     stable_session = (
-        validate_video_state(stable, "Video3.mp4", switch_failures, "Video2 stable")
+        validate_video_state(stable, video2_name, switch_failures, "Video2 stable")
         if stable
         else None
     )
@@ -446,7 +430,7 @@ def score_log(
             ownership_failures.append("stale Video1 output reached the current Video2 session")
         if (
             stale_filtered.get("kind") != "video"
-            or stale_filtered.get("path") != "Video3.mp4"
+            or stale_filtered.get("path") != video2_name
             or (not remote_web and not web_state_is_zero(stale_filtered))
         ):
             ownership_failures.append("stale reader check did not preserve Video2 ownership")
@@ -454,7 +438,7 @@ def score_log(
     recovered = states.get("video2-recovered")
     recovered_session = (
         validate_video_state(
-            recovered, "Video3.mp4", ownership_failures, "Video2 recovered"
+            recovered, video2_name, ownership_failures, "Video2 recovered"
         )
         if recovered
         else None
@@ -490,7 +474,7 @@ def score_log(
     recovery_pending = states.get("recovery-pending")
     if recovery_pending is not None and (
         recovery_pending.get("kind") != "video"
-        or recovery_pending.get("path") != "Video3.mp4"
+        or recovery_pending.get("path") != video2_name
         or recovery_pending.get("playing") is not False
         or recovery_pending.get("sessions") != []
         or recovery_pending.get("recoveredAlive") != []
@@ -691,11 +675,14 @@ def run_benchmark(args: argparse.Namespace) -> int:
     if not app_binary.is_file() or not os.access(app_binary, os.X_OK):
         print(f"App binary is missing or not executable: {app_binary}", file=sys.stderr)
         return 2
-    resources = app_binary.parent.parent / "Resources"
-    try:
-        validate_bundled_video_archive(resources)
-    except ValueError as error:
-        print(f"Precondition failed: {error}", file=sys.stderr)
+    video_a = Path(args.video_a).expanduser().resolve() if args.video_a else None
+    video_b = Path(args.video_b).expanduser().resolve() if args.video_b else None
+    for path in (video_a, video_b):
+        if path is None or not path.is_file() or not os.access(path, os.R_OK):
+            print(f"Precondition failed: debug video is missing or unreadable: {path}", file=sys.stderr)
+            return 2
+    if video_a.name == video_b.name:
+        print("Precondition failed: debug videos need distinct file names", file=sys.stderr)
         return 2
     if args.duration < MINIMUM_DURATION_SECONDS:
         print(
@@ -731,6 +718,8 @@ def run_benchmark(args: argparse.Namespace) -> int:
     environment = os.environ.copy()
     environment["HOME"] = str(runtime_home)
     environment["CFFIXED_USER_HOME"] = str(runtime_home)
+    environment["MWX_DEBUG_VIDEO_A"] = str(video_a)
+    environment["MWX_DEBUG_VIDEO_B"] = str(video_b)
 
     started = time.monotonic()
     process: subprocess.Popen[Any] | None = None
@@ -770,6 +759,8 @@ def run_benchmark(args: argparse.Namespace) -> int:
         log_path.read_text(encoding="utf-8", errors="replace"),
         args.id,
         defaults_suite,
+        video_a.name,
+        video_b.name,
     )
     report.update(
         {
@@ -808,6 +799,8 @@ def make_parser() -> argparse.ArgumentParser:
     parser.add_argument("--app", default=str(DEFAULT_APP_BINARY))
     parser.add_argument("--runtime-workshop-root")
     parser.add_argument("--runtime-home")
+    parser.add_argument("--video-a", required=True)
+    parser.add_argument("--video-b", required=True)
     parser.add_argument("--id", default="1509243786")
     parser.add_argument("--duration", type=float, default=14.0)
     parser.add_argument("--output-dir")

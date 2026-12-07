@@ -137,8 +137,13 @@ enum DebugPlaybackCoexistenceRunner {
                 workspace: workspace, directory: directory)
             return
         }
-        guard let videoURL = BundledVideoLibrary.videoURL(named: "Video2") else { throw Failure("bundled Video unavailable") }
-        let video = try await wait("real bundled video index") {
+        guard let videoURL = DebugVideoFixture.videoURL(named: "A"),
+              let alternateVideoURL = DebugVideoFixture.videoURL(named: "B") else {
+            throw Failure("debug videos unavailable")
+        }
+        manager.processImportedVideos(from: [videoURL, alternateVideoURL], presentingIn: nil,
+                                      context: .library, presentsSummary: false)
+        let video = try await wait("real video index") {
             manager.wallpapers.first { URL(fileURLWithPath: $0.path).standardizedFileURL == videoURL.standardizedFileURL }
         }
         let videoReference = WallpaperReference(provider: .videoLibrary, sourceID: video.id)

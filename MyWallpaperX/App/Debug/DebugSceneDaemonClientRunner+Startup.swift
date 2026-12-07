@@ -606,8 +606,8 @@ private final class DebugSceneStartupRun {
     // never acknowledge an endpoint or advance the reducer themselves.
     private func selectInterstitialVideo() {
         guard !finished, rows.count == 1,
-              let url = BundledVideoLibrary.videoURL(named: "Video2") else {
-            finish(reason: "Bundled Video2 is unavailable"); return
+              let url = DebugVideoFixture.videoURL(named: "A") else {
+            finish(reason: "Debug video A is unavailable"); return
         }
         videoFacts = ["entryUptimeMicros": Self.now(), "path": url.path]
         let manager = WallpaperManager.shared
@@ -760,7 +760,7 @@ private final class DebugSceneStartupRun {
             "passed": rows.count == 2 && rows.allSatisfy { $0["passed"] as? Bool == true }
                 && videoFacts["oldSceneBarrierSettled"] as? Bool == true && freshIdentity && freshEpoch
                 && sameSource && !wireObservationOverflowed,
-            "route": "Service Scene -> Manager bundled Video2 -> Service Scene",
+            "route": "Service Scene -> Manager debug video A -> Service Scene",
             "video": videoFacts, "wireObservations": wireObservations,
             "wireObservationLimit": 64, "wireObservationOverflowed": wireObservationOverflowed,
             "processRegistrationBoundary": "original registry liveProcessIdentifiers; final physical exit is separately checked by the outer runner",

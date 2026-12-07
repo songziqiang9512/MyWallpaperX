@@ -439,11 +439,11 @@ import QuartzCore
     let originalRequestID = browser.thumbnailRequestID, originalImage = browser.thumbnailView.image
     let originalRequestCount = OnlineImageThumbnailCache.shared.history.count
     browser.updateOrganization(organization(501, favorite: true), for: 501)
-    facts.expect("organization-echo-updates-menu-favorite-without-reconfiguring-thumbnail", browser.buildContextMenu()?.items[5].title == "取消特别喜爱" && browser.thumbnailRequestID == originalRequestID
+    facts.expect("organization-echo-updates-menu-favorite-without-reconfiguring-thumbnail", browser.buildContextMenu()?.items[5].title == "取消收藏" && browser.thumbnailRequestID == originalRequestID
         && browser.thumbnailView.image === originalImage && OnlineImageThumbnailCache.shared.history.count == originalRequestCount)
     let readyMenu = browser.buildContextMenu()!
     facts.expect("downloaded-browser-menu-appends-organization-and-retains-original-actions", readyMenu.items.map(\.title) == [
-        "下载到本地", "设为壁纸", "", "在 Pixabay 上查看", "", "取消特别喜爱", "添加到播放列表"])
+        "下载到本地", "设为壁纸", "", "在 Pixabay 上查看", "", "取消收藏", "添加到播放列表"])
     let playlistParent = readyMenu.items[6], playlistLeaf = readyMenu.items[6].submenu?.items.first
     let stockParent = NSMenuItem(title: "Native submenu control", action: nil, keyEquivalent: "")
     stockParent.submenu = NSMenu()
@@ -478,7 +478,7 @@ import QuartzCore
     browser.updateOrganization(organization(501, favorite: true), for: 501)
     invoke(browser.buildContextMenu()!.items[5])
     facts.expect("old-diffable-row-organization-echo-cannot-attach-another-id-action", favorite.last == 502
-        && browser.buildContextMenu()?.items[5].title == "加入特别喜爱")
+        && browser.buildContextMenu()?.items[5].title == "添加收藏")
     let replacementMenu = browser.buildContextMenu()!, beforeRevokedFavorite = favorite.count
     browser.updateOrganization(nil, for: 502)
     invoke(replacementMenu.items[5]); invoke(replacementMenu.items[6])
