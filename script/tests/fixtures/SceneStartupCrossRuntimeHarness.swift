@@ -306,3 +306,17 @@ extension Notification.Name {
         fatalError("runner must terminate")
     }
 }
+
+struct SceneProductPerformanceConfiguration: Sendable {
+    static let environmentKey = "MWX_SCENE_PRODUCT_PERFORMANCE"
+    let warmupSeconds: TimeInterval
+    let durationSeconds: TimeInterval
+
+    init?(_ rawValue: String) {
+        let fields = rawValue.split(separator: ",", omittingEmptySubsequences: false)
+        guard fields.count == 2, let warmup = Double(fields[0]), let duration = Double(fields[1]),
+              (0...60).contains(warmup), (2...120).contains(duration) else { return nil }
+        warmupSeconds = warmup
+        durationSeconds = duration
+    }
+}

@@ -1,3 +1,4 @@
+#if DEBUG
 //
 //  DebugVideoFixture.swift
 //  MyWallpaperX
@@ -18,3 +19,4 @@ enum DebugVideoFixture {
         return URL(fileURLWithPath: path)
     }
 }
+#endif
