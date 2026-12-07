@@ -17,14 +17,14 @@ nonisolated enum SceneGenericShaderLoopGuardLowering {
     static let fragmentGuardFunctionName = "mwxFragmentGuardLoop"
     static let fragmentGuardCounterName = "mwxFragmentLoopGuardCount"
 
-    struct Lowered: Equatable {
+    nonisolated struct Lowered: Equatable {
         let source: String
         /// Loop conditions routed through the guard; zero when the stage has
         /// no loop and the source is returned unchanged.
         let guardedLoopCount: Int
     }
 
-    struct LoweredPair: Equatable {
+    nonisolated struct LoweredPair: Equatable {
         let vertex: String
         let fragment: String
         let guardedLoopCount: Int

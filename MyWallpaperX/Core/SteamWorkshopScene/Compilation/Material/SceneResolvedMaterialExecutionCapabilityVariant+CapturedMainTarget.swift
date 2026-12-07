@@ -1,7 +1,7 @@
 import Foundation
 
-extension SceneResolvedMaterialVariantCache {
-    struct LaunchEnvelopeCapabilitySnapshot {
+nonisolated extension SceneResolvedMaterialVariantCache {
+    nonisolated struct LaunchEnvelopeCapabilitySnapshot {
         let template: Template
         let variants: [Variant]
         let allEntriesReady: Bool

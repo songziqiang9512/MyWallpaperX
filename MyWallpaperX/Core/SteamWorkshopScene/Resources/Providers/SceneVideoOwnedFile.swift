@@ -8,12 +8,12 @@ import ObjectiveC
 nonisolated final class SceneVideoOwnedFile: Sendable {
     nonisolated(unsafe) private static var assetLeaseKey: UInt8 = 0
     private static let payloadDirectoryName = ".mywallpaperx-scene-video-payloads"
-    enum Operation: String, Sendable {
+    nonisolated enum Operation: String, Sendable {
         case openSource, inspectSource, readSource, closeSource
         case createSnapshot, writeSnapshot, closeSnapshot
     }
 
-    enum Failure: Error, Equatable, Sendable {
+    nonisolated enum Failure: Error, Equatable, Sendable {
         case invalidSourceURL
         case invalidCacheDirectory
         case invalidFileExtension
@@ -31,7 +31,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
 
     /// All live and in-flight Scene payload files in this process share this
     /// byte ledger. This is independent of GPU/decoded memory and OS quotas.
-    final class DiskBudget: @unchecked Sendable {
+    nonisolated final class DiskBudget: @unchecked Sendable {
         static let shared = DiskBudget(maximumBytes: 8 * 1_024 * 1_024 * 1_024)
         let maximumBytes: UInt64
         private let lock = NSLock()
@@ -59,7 +59,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
         }
     }
 
-    private final class Reservation: @unchecked Sendable {
+    nonisolated private final class Reservation: @unchecked Sendable {
         let budget: DiskBudget
         private let lock = NSLock()
         private var bytes: UInt64 = 0
@@ -85,7 +85,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
         deinit { releaseAfterRemoval(true) }
     }
 
-    fileprivate struct OutputRevision: Equatable {
+    nonisolated fileprivate struct OutputRevision: Equatable {
         let device: dev_t
         let inode: ino_t
         let size: off_t
@@ -105,17 +105,17 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
         }
     }
 
-    private struct PrivateDomain: Hashable {
+    nonisolated private struct PrivateDomain: Hashable {
         let path: String
         let device: dev_t
         let inode: ino_t
     }
 
-    private enum SuccessfulFilePurpose: Hashable {
+    nonisolated private enum SuccessfulFilePurpose: Hashable {
         case sourceSnapshot, authoredVideo
     }
 
-    private struct SuccessfulFileKey: Hashable {
+    nonisolated private struct SuccessfulFileKey: Hashable {
         let source: SceneResourceView.PackageIdentity
         let domain: PrivateDomain
         let fileExtension: String
@@ -126,8 +126,8 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
     /// This index never owns the file, its budget, or an author Root. Borrowed
     /// files stay strong past unlock, including temporary promotions while
     /// pruning, so their last release cannot unlink under the table lock.
-    private final class SuccessfulFiles: @unchecked Sendable {
-        final class Entry {
+    nonisolated private final class SuccessfulFiles: @unchecked Sendable {
+        nonisolated final class Entry {
             weak var file: SceneVideoOwnedFile?
             let revision: OutputRevision
 
@@ -136,7 +136,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
             }
         }
 
-        struct Borrow {
+        nonisolated struct Borrow {
             let file: SceneVideoOwnedFile
             let entry: Entry
         }
@@ -182,7 +182,7 @@ nonisolated final class SceneVideoOwnedFile: Sendable {
 
     /// One unpublished file writer. Its lock serializes segment callbacks and
     /// close; the process ledger lock never spans IO. No callback queues Data.
-    final class Writer: @unchecked Sendable {
+    nonisolated final class Writer: @unchecked Sendable {
         let file: SceneVideoOwnedFile
         private let lock = NSLock()
         private var descriptor: Int32?

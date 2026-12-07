@@ -33,7 +33,7 @@ nonisolated enum SceneResolvedMaterialPipelineBinaryArchive {
 #if DEBUG || SCENE_GRAPH_TESTING
     private static var counters = Counters()
 
-    private struct Counters {
+    nonisolated private struct Counters {
         var absentLoads = 0
         var invalidLoads = 0
         var hits = 0
@@ -42,7 +42,7 @@ nonisolated enum SceneResolvedMaterialPipelineBinaryArchive {
         var archiveRetries = 0
     }
 
-    struct Snapshot: Equatable {
+    nonisolated struct Snapshot: Equatable {
         var absentLoads = 0
         var invalidLoads = 0
         var hits = 0
@@ -68,7 +68,7 @@ nonisolated enum SceneResolvedMaterialPipelineBinaryArchive {
 
     /// One launch-warmup key's archive handle. Prepared only from the launch
     /// warmup path; the frame path passes no session at all.
-    struct Session {
+    nonisolated struct Session {
         let archive: MTLBinaryArchive
         let loadedFromDisk: Bool
         let digest: String

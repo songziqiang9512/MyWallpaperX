@@ -5,7 +5,7 @@ import Foundation
 nonisolated struct SceneAuthoredShaderAuxiliaryTexturePurposeFact:
     Equatable, Sendable
 {
-    enum Role: Equatable, Sendable {
+    nonisolated enum Role: Equatable, Sendable {
         case phase
         case normal
         case dataChannels
@@ -70,14 +70,14 @@ nonisolated enum SceneAuthoredShaderAuxiliaryTexturePurposeAnalyzer {
         }
     }
 
-    private struct Sample {
+    nonisolated private struct Sample {
         let slot: Int
         let sampler: String
         let projection: String
         let upperBound: Int
     }
 
-    private struct PhaseDeclaration {
+    nonisolated private struct PhaseDeclaration {
         let name: String
         let sample: Sample
     }
@@ -143,7 +143,7 @@ nonisolated enum SceneAuthoredShaderAuxiliaryTexturePurposeAnalyzer {
         return matches == 1
     }
 
-    private struct NormalDeclaration {
+    nonisolated private struct NormalDeclaration {
         let name: String
         let sample: Sample
     }
@@ -374,7 +374,7 @@ nonisolated enum SceneAuthoredShaderAuxiliaryTexturePurposeAnalyzer {
         var coordinateUses = 0
         var budget = 512
 
-        struct Flow {
+        nonisolated struct Flow {
             var dependent = false
             var references: Set<String> = []
             var coordinates = 0

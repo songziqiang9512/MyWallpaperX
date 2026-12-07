@@ -4,7 +4,7 @@ import Foundation
 /// artifact. It accepts only the bounded ABI, loop, texture, and color forms
 /// that the compositor can state precisely; all other output fails closed.
 nonisolated enum SceneGenericShaderArtifactBuilder {
-    struct Stage {
+    nonisolated struct Stage {
         let name: String
         /// Exact normalized source compiled by glslang. This owns compiler
         /// budgets, never authored material semantics.
@@ -16,7 +16,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
         let reflection: Data
     }
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case reflection
         case uniformBlock
         case uniformStageMismatch
@@ -31,21 +31,21 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
         case metalSize
     }
 
-    private struct Reflection: Decodable {
-        struct UniformBlock: Decodable {
+    nonisolated private struct Reflection: Decodable {
+        nonisolated struct UniformBlock: Decodable {
             let type: String
             let blockSize: Int
             let set: Int
             let binding: Int
 
-            enum CodingKeys: String, CodingKey {
+            nonisolated enum CodingKeys: String, CodingKey {
                 case type, set, binding
                 case blockSize = "block_size"
             }
         }
 
-        struct ReflectedType: Decodable {
-            struct Member: Decodable {
+        nonisolated struct ReflectedType: Decodable {
+            nonisolated struct Member: Decodable {
                 let name: String
                 let type: String
                 let offset: Int?
@@ -54,7 +54,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
             let members: [Member]
         }
 
-        struct Texture: Decodable {
+        nonisolated struct Texture: Decodable {
             let name: String
             let binding: Int
         }
@@ -64,7 +64,7 @@ nonisolated enum SceneGenericShaderArtifactBuilder {
         let textures: [Texture]?
     }
 
-    struct ReflectedLayout: Equatable {
+    nonisolated struct ReflectedLayout: Equatable {
         let fields: [SceneGenericShaderProgramArtifact.Program.UniformLayout.Field]
         let byteSize: Int
     }

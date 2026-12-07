@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     nonisolated var effectiveCountOverride: Double {
         definition.flags.disablesCountOverrides ? 1 : max(0, overrideScalar(activeInstanceOverride?.count))
     }
@@ -128,7 +128,7 @@ nonisolated enum SceneParticleColorInitializerSource: Sendable {
     }
 }
 
-extension SceneParticleSimulationMath {
+nonisolated extension SceneParticleSimulationMath {
     nonisolated static func colorFromWrappedHSV(_ color: SIMD3<Double>) -> SIMD3<Double> {
         hsvToRGB(hue: color.x - floor(color.x),
                  saturation: min(max(color.y, 0), 1), value: min(max(color.z, 0), 1))

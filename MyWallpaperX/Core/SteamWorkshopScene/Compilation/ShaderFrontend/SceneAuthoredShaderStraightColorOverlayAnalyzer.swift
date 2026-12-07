@@ -7,7 +7,7 @@ nonisolated enum SceneAuthoredShaderStraightColorOverlayAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
     }
 

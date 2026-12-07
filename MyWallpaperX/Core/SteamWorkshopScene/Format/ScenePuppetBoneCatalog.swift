@@ -7,13 +7,13 @@ import Foundation
 /// lookups. Unnamed bones retain numeric identity; duplicate nonempty names
 /// and malformed parents are rejected rather than selecting another bone.
 nonisolated struct ScenePuppetBoneCatalog: Equatable {
-    struct Entry: Equatable {
+    nonisolated struct Entry: Equatable {
         let index: Int
         let name: String
         let parentIndex: Int
     }
 
-    enum ConstructionError: Error, Equatable, CustomStringConvertible {
+    nonisolated enum ConstructionError: Error, Equatable, CustomStringConvertible {
         case duplicateName(String)
         case invalidParent(index: Int, parentIndex: Int)
 

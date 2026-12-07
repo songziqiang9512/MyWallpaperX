@@ -141,7 +141,7 @@ nonisolated enum SceneMatrix {
     }
 }
 
-extension SIMD3 where Scalar == Float {
+nonisolated extension SIMD3 where Scalar == Float {
     nonisolated init(_ array: [Float], fill: Float = 0) {
         let x = array.count > 0 ? array[0] : fill
         let y = array.count > 1 ? array[1] : fill
@@ -150,7 +150,7 @@ extension SIMD3 where Scalar == Float {
     }
 }
 
-extension SIMD2 where Scalar == Float {
+nonisolated extension SIMD2 where Scalar == Float {
     nonisolated init(_ array: [Float], fill: Float = 0) {
         let x = array.count > 0 ? array[0] : fill
         let y = array.count > 1 ? array[1] : fill

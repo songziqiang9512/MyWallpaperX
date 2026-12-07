@@ -1,7 +1,7 @@
 import CoreFoundation
 import Foundation
 
-struct SceneTubeLightDefinition: Codable, Equatable {
+nonisolated struct SceneTubeLightDefinition: Codable, Equatable {
     let controlPoint: SIMD3<Float>
     let colorRGB: [Float]?
     let intensity: Float?

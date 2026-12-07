@@ -1,14 +1,14 @@
 import simd
 
-struct ScenePuppetAnimationSelection {
-    enum Composition: String {
+nonisolated struct ScenePuppetAnimationSelection {
+    nonisolated enum Composition: String {
         case singleAbsolute = "single-absolute"
         // More than one authored layer is evaluated in scene order; layered
         // clips may be absolute, additive, or both.
         case layered = "layered"
     }
 
-    struct Clip {
+    nonisolated struct Clip {
         let layer: ScenePuppetAnimationLayer
         let animation: SceneMdlPuppetAnimation
 
@@ -21,7 +21,7 @@ struct ScenePuppetAnimationSelection {
     let clips: [Clip]
     let composition: Composition
 }
-enum ScenePuppetAnimationSelectionFailure: Error, CustomStringConvertible, Equatable {
+nonisolated enum ScenePuppetAnimationSelectionFailure: Error, CustomStringConvertible, Equatable {
     case unresolvedVisibility(Int?)
     case malformedVisibility(Int?)
     case unsupportedLayer(Int?)
@@ -41,7 +41,7 @@ enum ScenePuppetAnimationSelectionFailure: Error, CustomStringConvertible, Equat
     }
 }
 
-enum ScenePuppetAnimationSelector {
+nonisolated enum ScenePuppetAnimationSelector {
     static func select(
         layers: [ScenePuppetAnimationLayer],
         animationSet: SceneMdlPuppetAnimationSet,
@@ -130,7 +130,7 @@ enum ScenePuppetAnimationSelector {
     }
 }
 
-enum ScenePuppetAnimationEvaluationFailure: Error, CustomStringConvertible, Equatable {
+nonisolated enum ScenePuppetAnimationEvaluationFailure: Error, CustomStringConvertible, Equatable {
     case boneCountMismatch
     case singularBindMatrix(Int)
     case invalidBindTransform(Int)

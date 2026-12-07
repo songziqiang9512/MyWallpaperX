@@ -1,8 +1,8 @@
 import Foundation
 import Metal
 
-final class SceneParticleMetalInstanceBuffer: @unchecked Sendable {
-    private struct Slot {
+nonisolated final class SceneParticleMetalInstanceBuffer: @unchecked Sendable {
+    nonisolated private struct Slot {
         var buffer: MTLBuffer
         var capacity: Int
         var isInFlight: Bool

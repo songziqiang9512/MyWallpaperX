@@ -6,12 +6,12 @@ nonisolated enum SceneGenericShaderAttachmentReadLowering {
     private typealias Token = SceneAuthoredShaderToken
     private typealias Scanner = SceneAuthoredShaderTokenScanner
 
-    private struct Parameter {
+    nonisolated private struct Parameter {
         let tokens: Range<Int>
         let source: Range<String.Index>
     }
 
-    private struct Sample {
+    nonisolated private struct Sample {
         let tokens: Range<Int>
         let sampler: String
         let samplerToken: Int

@@ -84,7 +84,7 @@ nonisolated extension SceneDocument {
     /// Loss-preserving authored Sound layer input. Product admission stays in
     /// `SceneSoundPlaybackProgram`; parsing does not silently erase unsupported
     /// multi-source, spatial, or delayed-playback forms.
-    struct SceneSoundLayerDefinition: Equatable {
+    nonisolated struct SceneSoundLayerDefinition: Equatable {
         let paths: [String]
         let authoredPathCount: Int
         let playbackMode: String?
@@ -211,13 +211,13 @@ nonisolated extension SceneDocument {
     /// 携带（宿主身份是 effectIndex/passIndex/name）；粒子 `instanceoverride.*` 上的
     /// Timeline 属于粒子通路，由下方
     /// `SceneParticleTimeline` 单独保真，不走 layer Timeline target。
-    struct SceneObjectTimeline: Codable, Equatable {
+    nonisolated struct SceneObjectTimeline: Codable, Equatable {
         /// 作者 JSON 中的宿主属性名，同时也是 target 身份的一部分。
         ///
         /// `maxwidth` 与 bounded 2D camera Combined `zoom` 已有 typed target；其余 zoom
         /// 形态仍只在 IR 保真，能否写回由 target 编译阶段判定并诊断，不在解析期假装
         /// 作者没写。
-        enum Host: String, CaseIterable, Codable {
+        nonisolated enum Host: String, CaseIterable, Codable {
             case alpha
             case origin
             case angles
@@ -237,8 +237,8 @@ nonisolated extension SceneDocument {
     ///
     /// position 与 angles 共用同一三 lane Timeline wire shape，但执行能力不同：
     /// position 可由现有 emitter origin 消费，angles 目前只保真到 typed snapshot。
-    struct SceneParticleTimeline: Codable, Equatable {
-        enum Field: String, Codable {
+    nonisolated struct SceneParticleTimeline: Codable, Equatable {
+        nonisolated enum Field: String, Codable {
             case alpha
             case size
             case lifetime
@@ -269,7 +269,7 @@ nonisolated extension SceneDocument {
         }
     }
 
-    struct SceneObject: Identifiable {
+    nonisolated struct SceneObject: Identifiable {
         let id: Int
         let name: String?
         /// Original authored object before user-property resolution.

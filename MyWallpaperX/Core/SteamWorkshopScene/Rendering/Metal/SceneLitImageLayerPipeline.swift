@@ -6,7 +6,7 @@ import simd
 /// struct `SceneLitImageLayerLightPayload` in SceneLitImageLayer.metal and
 /// follows the static-model zero-padding pattern for the same shared launch
 /// light snapshot (`SceneLightSnapshot`, authored order, maximum 4 total).
-struct SceneLitImageLayerLightPayload {
+nonisolated struct SceneLitImageLayerLightPayload {
     /// World xyz position and world radius. Color.w carries intensity.
     var pointPositionRadius0 = SIMD4<Float>.zero
     var pointPositionRadius1 = SIMD4<Float>.zero
@@ -67,14 +67,14 @@ struct SceneLitImageLayerLightPayload {
 /// preflight only when the launch lighting profile enables the layer, the
 /// lit pipeline resolved and the light packing succeeded; any failure keeps
 /// the request nil so the executor takes the unlit `imagePipeline` capture.
-struct SceneBaseMaterialLitCapturePayload {
-    struct DirectionalLight {
+nonisolated struct SceneBaseMaterialLitCapturePayload {
+    nonisolated struct DirectionalLight {
         let directionTowardLight: SIMD3<Float>
         let color: SIMD3<Float>
         let intensity: Float
     }
 
-    struct PointLight {
+    nonisolated struct PointLight {
         let position: SIMD3<Float>
         let color: SIMD3<Float>
         let intensity: Float
@@ -82,7 +82,7 @@ struct SceneBaseMaterialLitCapturePayload {
         var falloffExponent: Float = 2
     }
 
-    struct SpotLight {
+    nonisolated struct SpotLight {
         let position: SIMD3<Float>
         let direction: SIMD3<Float>
         let color: SIMD3<Float>
@@ -93,8 +93,8 @@ struct SceneBaseMaterialLitCapturePayload {
         var falloffExponent: Float = 2
     }
 
-    enum TextureInput {
-        enum Kind { case normal, materialMap }
+    nonisolated enum TextureInput {
+        nonisolated enum Kind { case normal, materialMap }
         case disabled, unavailable, invalid, unsupported
         case ready(SceneTextureSlotBinding, encoding: UInt32)
 
@@ -356,11 +356,11 @@ struct SceneBaseMaterialLitCapturePayload {
 
 }
 
-private func sceneLitIsFinite(_ value: SIMD4<Float>) -> Bool {
+nonisolated private func sceneLitIsFinite(_ value: SIMD4<Float>) -> Bool {
     value.x.isFinite && value.y.isFinite && value.z.isFinite && value.w.isFinite
 }
 
-private extension SceneLitImageLayerLightPayload {
+nonisolated private extension SceneLitImageLayerLightPayload {
     var isFinite: Bool {
         [
             pointPositionRadius0, pointPositionRadius1,
@@ -392,7 +392,7 @@ private extension SceneLitImageLayerLightPayload {
 /// is a clear-target overwrite (SceneGraphResourcePassEncoder). Construction
 /// fails soft (nil) when the default library or either function is missing;
 /// the layer then keeps the unlit `imagePipeline` capture for that frame.
-final class SceneLitImageLayerPipeline {
+nonisolated final class SceneLitImageLayerPipeline {
     let pixelFormat: MTLPixelFormat
     let state: MTLRenderPipelineState
 

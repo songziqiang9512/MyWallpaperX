@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderMetalSource {
-    enum VertexPositionInput {
+    nonisolated enum VertexPositionInput {
         case targetPixels
         case clipSpace
     }

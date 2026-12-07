@@ -8,7 +8,7 @@ nonisolated enum SceneGenericShaderAlphaWeightedSampleAverageCanonicalShape {
     private static let unpremultiply = "mwxGenericUnpremultiply"
     private static let premultiply = "mwxGenericPremultiply"
 
-    struct Fact {
+    nonisolated struct Fact {
         fileprivate let replacements: [Replacement]
 
         func applying(to source: String) -> String? {
@@ -25,7 +25,7 @@ nonisolated enum SceneGenericShaderAlphaWeightedSampleAverageCanonicalShape {
         }
     }
 
-    fileprivate struct Replacement {
+    nonisolated fileprivate struct Replacement {
         let range: NSRange
         let value: String
     }
@@ -159,6 +159,6 @@ nonisolated enum SceneGenericShaderAlphaWeightedSampleAverageCanonicalShape {
     }
 }
 
-private extension Array {
+nonisolated private extension Array {
     nonisolated var only: Element? { count == 1 ? first : nil }
 }

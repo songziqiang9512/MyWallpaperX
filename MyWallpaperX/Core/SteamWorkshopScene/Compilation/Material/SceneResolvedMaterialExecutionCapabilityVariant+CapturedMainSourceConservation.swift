@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialVariantCache {
+nonisolated extension SceneResolvedMaterialVariantCache {
     /// Attachment replay needs every launch variant to sample the same ingress.
     func capturedMainTargetSourceSlot(
         node: Graph.Node,

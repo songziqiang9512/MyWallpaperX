@@ -2,7 +2,7 @@ import Foundation
 import CoreFoundation
 
 nonisolated struct SceneMdlPuppetRig: Equatable {
-    struct Bone: Equatable {
+    nonisolated struct Bone: Equatable {
         /// Authored bone identity is part of the Puppet scripting contract.
         /// Keep the UTF-8 name beside the validated hierarchy instead of
         /// discarding it while reading the MDLS record.
@@ -27,7 +27,7 @@ nonisolated struct SceneMdlPuppetRig: Equatable {
         }
     }
 
-    struct TranslationPhysics: Equatable {
+    nonisolated struct TranslationPhysics: Equatable {
         let spring: Bool
         let stiffness: Float
         let friction: Float
@@ -91,12 +91,12 @@ nonisolated struct SceneMdlPuppetRig: Equatable {
         }
     }
 
-    struct VertexWeights: Equatable {
+    nonisolated struct VertexWeights: Equatable {
         let boneIndices: SIMD4<UInt32>
         let boneWeights: SIMD4<Float>
     }
 
-    struct PlanarConstraint: Equatable {
+    nonisolated struct PlanarConstraint: Equatable {
         let root: Int
         let joint: Int
         let end: Int
@@ -188,14 +188,14 @@ nonisolated enum SceneMdlPuppetRigReadError: Error, CustomStringConvertible, Equ
 nonisolated enum SceneMdlPuppetRigReader {
     /// A validated vertex span, shared by image Puppet and direct-model readers.
     /// It carries no projected positions or second vertex storage.
-    struct VertexLayout {
+    nonisolated struct VertexLayout {
         let version: String
         let vertexStride: Int
         let vertexDataOffset: Int
         let vertexCount: Int
     }
 
-    private struct VersionContract {
+    nonisolated private struct VersionContract {
         let skeletonMarker: Data
         let vertexStrides: Set<Int>
     }

@@ -10,7 +10,7 @@ nonisolated enum SceneGenericShaderSameAlphaReconstructedRGBFilterLowering {
     private typealias Projection =
         SceneAuthoredShaderSameAlphaReconstructedRGBSampleProjection
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let range: NSRange
         let slot: Int
         let projection: Projection

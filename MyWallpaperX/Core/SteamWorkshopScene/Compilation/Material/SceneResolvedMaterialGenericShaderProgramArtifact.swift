@@ -32,9 +32,9 @@ nonisolated struct SceneGenericShaderProgramArtifact: Codable {
     // cap synchronized with SceneGenericShaderLoopGuardLowering.iterationCap.
     private static let loopGuardIterationCap = 4096
 
-    struct Program: Codable {
-        struct UniformLayout: Codable, Equatable {
-            struct Field: Codable, Equatable {
+    nonisolated struct Program: Codable {
+        nonisolated struct UniformLayout: Codable, Equatable {
+            nonisolated struct Field: Codable, Equatable {
                 let name: String
                 let authoredName: String
                 let stage: String?
@@ -63,13 +63,13 @@ nonisolated struct SceneGenericShaderProgramArtifact: Codable {
             let byteSize: Int
         }
 
-        struct TextureBinding: Codable {
+        nonisolated struct TextureBinding: Codable {
             let name: String
             let slot: Int
             let channelUse: String
         }
 
-        struct ColorTransfer: Codable {
+        nonisolated struct ColorTransfer: Codable {
             let kind: String
             let slot: Int?
             let slots: [Int]?

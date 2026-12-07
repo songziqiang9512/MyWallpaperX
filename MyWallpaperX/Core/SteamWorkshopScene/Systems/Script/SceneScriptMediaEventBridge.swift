@@ -193,10 +193,10 @@ nonisolated protocol SceneScriptGeneratedEvent: Equatable, Sendable {
     var generation: UInt64 { get }
 }
 
-extension SceneScriptMediaThumbnailEventInput: SceneScriptGeneratedEvent {}
-extension SceneScriptMediaPlaybackEventInput: SceneScriptGeneratedEvent {}
-extension SceneScriptMediaPropertiesEventInput: SceneScriptGeneratedEvent {}
-extension SceneScriptMediaTimelineEventInput: SceneScriptGeneratedEvent {}
+nonisolated extension SceneScriptMediaThumbnailEventInput: SceneScriptGeneratedEvent {}
+nonisolated extension SceneScriptMediaPlaybackEventInput: SceneScriptGeneratedEvent {}
+nonisolated extension SceneScriptMediaPropertiesEventInput: SceneScriptGeneratedEvent {}
+nonisolated extension SceneScriptMediaTimelineEventInput: SceneScriptGeneratedEvent {}
 
 /// One immutable frame view of the media provider. The coordinator passes the
 /// same values to every authored owner; absent provider fields stay absent and

@@ -5,7 +5,7 @@ nonisolated struct SceneResolvedMaterialAdmittedLayer {
 
     typealias SourceRoute = SceneResolvedMaterialExecutionCapabilityCatalog.SourceRoute
 
-    struct DirectDrawGeometryRole: Equatable {
+    nonisolated struct DirectDrawGeometryRole: Equatable {
         let effect: Graph.EffectKey
         let nodeIndex: Int
         let materialKeys: [String]
@@ -259,7 +259,7 @@ nonisolated enum SceneDynamicLayerVisibilityRouteAdmission {
 nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    struct DynamicEffectVisibilityOwner: Hashable {
+    nonisolated struct DynamicEffectVisibilityOwner: Hashable {
         let layerID: Int
         let effectIndex: Int
     }
@@ -270,11 +270,11 @@ nonisolated enum SceneResolvedMaterialExecutionCapabilityAdmission {
     static let maximumNodesPerLayer = 65_536
     static let maximumRenderTargetsPerLayer = 65_536
 
-    struct Failure: Error {
+    nonisolated struct Failure: Error {
         let code: String
     }
 
-    struct Candidate {
+    nonisolated struct Candidate {
         let layerID: Int
         let result: Result<SceneResolvedMaterialAdmittedLayer, Failure>
 

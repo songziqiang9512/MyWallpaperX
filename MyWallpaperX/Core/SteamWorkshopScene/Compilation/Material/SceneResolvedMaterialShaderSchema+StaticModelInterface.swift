@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     /// Proves literal, unconditional model-channel metadata without preparing
     /// unrelated samplers or admitting the shader's executable expressions.
     /// Conditional, include or macro ambiguity leaves the old model route.

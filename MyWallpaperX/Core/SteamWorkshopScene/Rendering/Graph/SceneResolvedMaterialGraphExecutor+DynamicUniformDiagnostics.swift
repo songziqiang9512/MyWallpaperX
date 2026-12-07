@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-extension SceneResolvedMaterialGraphExecutor {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
     func recordPreparedMaterialDiagnostics(
         _ program: SceneResolvedMaterialProgram, node: Graph.Node, nodeIndex: Int,
         frame: SceneResolvedMaterialFrameSnapshot, frameInputs: SceneResolvedMaterialRuntimeBridge.FrameInputs

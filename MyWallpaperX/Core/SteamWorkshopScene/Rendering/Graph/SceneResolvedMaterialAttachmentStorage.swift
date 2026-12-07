@@ -3,7 +3,7 @@ import Metal
 /// Keeps color-framebuffer and preserved-channel graph attachment contracts
 /// distinct before pipeline compilation or command encoding.
 nonisolated enum SceneResolvedMaterialAttachmentStorage {
-    struct StoredOutput {
+    nonisolated struct StoredOutput {
         let content: SceneTextureContent
         let colorRepresentation: SceneShaderColorRepresentation?
     }

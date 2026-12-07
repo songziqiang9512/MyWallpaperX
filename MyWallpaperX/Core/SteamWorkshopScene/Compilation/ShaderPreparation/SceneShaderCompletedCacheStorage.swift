@@ -3,7 +3,7 @@ import Foundation
 /// Completed, reconstructible values only. The original cache owner supplies
 /// synchronization, typed cost, in-flight work and the retained-value policy.
 nonisolated struct SceneShaderCompletedCacheStorage<Key: Hashable, Value> {
-    private struct Entry {
+    nonisolated private struct Entry {
         let value: Value
         let cost: Int
         var lastAccess: UInt64

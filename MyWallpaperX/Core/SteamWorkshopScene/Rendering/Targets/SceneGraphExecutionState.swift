@@ -9,9 +9,9 @@ nonisolated struct SceneGraphExecutionState: Equatable {
     typealias PairStep = SceneLayerFullFramePairPlan.EffectStep
     typealias Identity = Graph.TextureIdentity
 
-    struct PhysicalToken: Hashable { let rawValue: String }
+    nonisolated struct PhysicalToken: Hashable { let rawValue: String }
 
-    struct ResourceDescriptor: Equatable {
+    nonisolated struct ResourceDescriptor: Equatable {
         let extent: Plan.PixelExtent
         let format: Plan.TextureFormat
         let addressMode: Plan.UVAddressMode
@@ -19,7 +19,7 @@ nonisolated struct SceneGraphExecutionState: Equatable {
         let initialClear: Plan.ClearColor?
     }
 
-    struct Resource: Equatable {
+    nonisolated struct Resource: Equatable {
         let token: PhysicalToken
         let descriptor: ResourceDescriptor
 
@@ -28,7 +28,7 @@ nonisolated struct SceneGraphExecutionState: Equatable {
         }
     }
 
-    struct VersionedResource: Equatable {
+    nonisolated struct VersionedResource: Equatable {
         let token: PhysicalToken
         let descriptor: ResourceDescriptor
         let contentGeneration: UInt64
@@ -36,12 +36,12 @@ nonisolated struct SceneGraphExecutionState: Equatable {
 
     /// Contains exactly `targetPlan.logicalTargets`; full-frame pair members are
     /// owned by the layer chain allocation and are deliberately absent here.
-    struct Allocation: Equatable {
+    nonisolated struct Allocation: Equatable {
         let generation: UInt64
         let resources: [Identity: Resource]
     }
 
-    enum InitializationReason: Equatable {
+    nonisolated enum InitializationReason: Equatable {
         case authoredClear(Plan.ClearColor)
         case transparentHistorySeed
         case materialFunctionClear(
@@ -51,25 +51,25 @@ nonisolated struct SceneGraphExecutionState: Equatable {
         )
     }
 
-    struct MaterialBinding: Equatable {
+    nonisolated struct MaterialBinding: Equatable {
         let slot: Int
         let identity: Identity
         let resource: VersionedResource
     }
 
-    struct MaterialTarget: Equatable {
+    nonisolated struct MaterialTarget: Equatable {
         let identity: Identity
         let resource: VersionedResource
     }
 
-    struct MaterialFunctionInvocation: Equatable {
+    nonisolated struct MaterialFunctionInvocation: Equatable {
         let name: String
         let targets: [Identity]
     }
 
     /// Every resource carried by an intent is an authored framebuffer. Pair
     /// reads/writes are supplied separately by the matching pair-plan node.
-    enum Intent: Equatable {
+    nonisolated enum Intent: Equatable {
         case initialize(
             identity: Identity,
             resource: VersionedResource,
@@ -99,7 +99,7 @@ nonisolated struct SceneGraphExecutionState: Equatable {
         )
     }
 
-    struct Transaction: Equatable {
+    nonisolated struct Transaction: Equatable {
         let intents: [Intent]
         let mappingBefore: [Identity: VersionedResource]
         let mappingAfter: [Identity: VersionedResource]
@@ -110,12 +110,12 @@ nonisolated struct SceneGraphExecutionState: Equatable {
 
     /// A candidate is a pure value. Callers commit `nextState` only after all
     /// required rehydration and effect GPU work has completed successfully.
-    struct Transition: Equatable {
+    nonisolated struct Transition: Equatable {
         let nextState: SceneGraphExecutionState
         let transaction: Transaction
     }
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case graphBlocked, conditionUnavailable, functionUnavailable
         case composeUnproven, unknownOperation, invalidTopology, ordinalMismatch
         case pairStepMismatch

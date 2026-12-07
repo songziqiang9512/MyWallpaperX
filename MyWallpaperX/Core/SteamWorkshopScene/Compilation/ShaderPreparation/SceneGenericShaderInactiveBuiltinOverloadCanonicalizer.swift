@@ -7,8 +7,8 @@ nonisolated enum SceneGenericShaderInactiveBuiltinOverloadCanonicalizer {
     private static let authoredName = "inverse"
     private static let canonicalName = "mwxInactiveInverse"
 
-    private struct Token {
-        enum Kind {
+    nonisolated private struct Token {
+        nonisolated enum Kind {
             case identifier
             case symbol
         }
@@ -18,7 +18,7 @@ nonisolated enum SceneGenericShaderInactiveBuiltinOverloadCanonicalizer {
         let scalarRange: Range<Int>
     }
 
-    private struct FunctionDefinition {
+    nonisolated private struct FunctionDefinition {
         let startTokenIndex: Int
         let nameTokenIndex: Int
         let openParenthesisIndex: Int

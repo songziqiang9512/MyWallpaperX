@@ -9,7 +9,7 @@ nonisolated enum SceneResolvedMaterialTextureSelection {
     typealias Template = SceneResolvedMaterialTemplate
     typealias ChannelUse = SceneAuthoredShaderProgram.TextureBinding.ChannelUse
 
-    enum Entry: Hashable {
+    nonisolated enum Entry: Hashable {
         case absent
         case reference(
             Template.TextureReference,

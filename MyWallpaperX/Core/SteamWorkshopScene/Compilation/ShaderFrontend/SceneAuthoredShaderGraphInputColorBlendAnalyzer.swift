@@ -7,7 +7,7 @@ import Foundation
 /// sampled color is then published unchanged apart from the proven RGB blend
 /// and an optional opaque-alpha assignment for blend mode zero.
 nonisolated struct SceneAuthoredShaderGraphInputColorBlendFact: Equatable, Sendable {
-    enum AlphaOutput: Equatable, Sendable {
+    nonisolated enum AlphaOutput: Equatable, Sendable {
         case preserved
         case opaque
     }
@@ -121,7 +121,7 @@ nonisolated enum SceneAuthoredShaderGraphInputColorBlendAnalyzer {
         return (tokens[1].text, slot)
     }
 
-    private struct Weight {
+    nonisolated private struct Weight {
         let name: String
         let auxiliarySlots: Set<Int>
     }
@@ -472,7 +472,7 @@ nonisolated enum SceneAuthoredShaderSpatialWeightedColorBlendAnalyzer {
         )
     }
 
-    private struct SampleUse: Equatable {
+    nonisolated private struct SampleUse: Equatable {
         let slot: Int
         let projection: String?
     }

@@ -4,8 +4,8 @@ import simd
 /// One fail-closed source-stage plan for an image whose authored effect chain
 /// has no runtime owner. The plan proves only that the exact layer source can
 /// enter the final layer composite; it does not claim or publish effect output.
-struct SceneLayerSourcePassthroughPlan {
-    enum RejectionReason: String, Error {
+nonisolated struct SceneLayerSourcePassthroughPlan {
+    nonisolated enum RejectionReason: String, Error {
         case routeUnavailable = "route-unavailable"
         case publicationUnavailable = "publication-unavailable"
         case imageSourceRequired = "image-source-required"
@@ -32,12 +32,12 @@ struct SceneLayerSourcePassthroughPlan {
         case projectedGeometryInvalid = "projected-geometry-invalid"
     }
 
-    enum SourceKind: Equatable {
+    nonisolated enum SourceKind: Equatable {
         case staticResource
         case currentMedia
     }
 
-    struct SourceAtom {
+    nonisolated struct SourceAtom {
         let kind: SourceKind
         let requestIdentity: SceneFrameTextureIdentity
         let resourceIdentity: SceneTextureResourceIdentity
@@ -53,7 +53,7 @@ struct SceneLayerSourcePassthroughPlan {
         let authoredFormat: SceneShaderTextureFormat?
     }
 
-    struct ProjectedClippedQuad {
+    nonisolated struct ProjectedClippedQuad {
         /// Perimeter order in Metal NDC: bottom-left, bottom-right,
         /// top-right, top-left.
         let ndcVertices: [SIMD2<Float>]
@@ -435,7 +435,7 @@ struct SceneLayerSourcePassthroughPlan {
         return ProjectedClippedQuad.pixelRegion(minimum: minimum, maximum: maximum, width: width, height: height)
     }
 
-    private enum ViewportEdge: CaseIterable {
+    nonisolated private enum ViewportEdge: CaseIterable {
         case left
         case right
         case bottom
@@ -514,11 +514,11 @@ struct SceneLayerSourcePassthroughPlan {
 
 }
 
-private extension SIMD2 where Scalar == Float {
+nonisolated private extension SIMD2 where Scalar == Float {
     var allFinite: Bool { x.isFinite && y.isFinite }
 }
 
-private extension SIMD4 where Scalar == Float {
+nonisolated private extension SIMD4 where Scalar == Float {
     var allFinite: Bool {
         x.isFinite && y.isFinite && z.isFinite && w.isFinite
     }

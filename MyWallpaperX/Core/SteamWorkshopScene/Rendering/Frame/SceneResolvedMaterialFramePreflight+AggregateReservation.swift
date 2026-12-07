@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func reserveResolvedMaterialDependencyInputs(
         ownership: SceneResolvedMaterialDependencyOwnership,
         excludingSlots: Set<SceneEffectPassSlot>,

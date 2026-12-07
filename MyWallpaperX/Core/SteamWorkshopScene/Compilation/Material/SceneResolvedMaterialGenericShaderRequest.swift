@@ -3,8 +3,8 @@ import Foundation
 /// Stable identity and optional launch-time export for generic shader compiler
 /// requests. The cache and compiler share this exact source-keyed contract.
 nonisolated enum SceneResolvedMaterialGenericShaderRequest {
-    private struct Envelope: Encodable {
-        struct Stage: Encodable {
+    nonisolated private struct Envelope: Encodable {
+        nonisolated struct Stage: Encodable {
             let stage: String
             let entryPoint: String
             let source: String

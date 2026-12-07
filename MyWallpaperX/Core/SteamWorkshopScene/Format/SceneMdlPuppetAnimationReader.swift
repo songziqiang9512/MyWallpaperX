@@ -1,7 +1,7 @@
 import Foundation
 import CoreFoundation
 
-enum SceneMdlPuppetAnimationReadError: Error, CustomStringConvertible, Equatable {
+nonisolated enum SceneMdlPuppetAnimationReadError: Error, CustomStringConvertible, Equatable {
     case unsupportedMagic(String)
     case skeletonBlockMissing
     case invalidSkeletonBounds
@@ -75,7 +75,7 @@ enum SceneMdlPuppetAnimationReadError: Error, CustomStringConvertible, Equatable
 /// components are retained. The three authored playback modes are kept in the
 /// loss-preserving IR; the evaluator applies their bounded frame schedule.
 nonisolated enum SceneMdlPuppetAnimationReader {
-    private enum TrailerContract: Equatable {
+    nonisolated private enum TrailerContract: Equatable {
         case perBoneAuxiliary
         case legacyZeros(Int)
         case perBoneAlphaZeros29
@@ -83,18 +83,18 @@ nonisolated enum SceneMdlPuppetAnimationReader {
         case modernBoundsAuxiliary
     }
 
-    private struct VersionContract {
+    nonisolated private struct VersionContract {
         let skeletonMarker: Data
         let animationMarker: Data
         let trailer: TrailerContract
     }
 
-    private struct MorphShape {
+    nonisolated private struct MorphShape {
         let positions: [SIMD3<Float>]
         let coverages: [Float]?
     }
 
-    private struct ImageMorphs {
+    nonisolated private struct ImageMorphs {
         let addresses: [Int]
         let groups: [UInt32: [MorphShape]]
     }

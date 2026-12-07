@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneEffectAdmissionCatalog {
+nonisolated extension SceneEffectAdmissionCatalog {
     var resolvedMaterialExecutionLayerIDs: Set<Int> {
         Set(unifiedExecutionStageKeys.map(\.layerID))
     }

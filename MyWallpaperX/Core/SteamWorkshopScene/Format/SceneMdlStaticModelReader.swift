@@ -208,7 +208,7 @@ nonisolated enum SceneMdlStaticModelReader {
         return parts
     }
 
-    private struct Header {
+    nonisolated private struct Header {
         let version: String
         let headerFormat: UInt32
         let materialPath: String
@@ -389,7 +389,7 @@ nonisolated enum SceneMdlStaticModelReader {
 
     /// Borrowed only inside a public reader's withUnsafeBytes scope. Decoded
     /// values own their storage; no pointer is retained by the returned model.
-    private struct Cursor {
+    nonisolated private struct Cursor {
         let data: UnsafeRawBufferPointer
         private(set) var offset = 0
 

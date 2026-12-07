@@ -8,12 +8,12 @@ nonisolated enum SceneAuthoredShaderStraightBlendOutputAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct AlphaPreservingGeneratedRGBFact: Equatable, Sendable {
+    nonisolated struct AlphaPreservingGeneratedRGBFact: Equatable, Sendable {
         let sourceSlot: Int
         let scalarSampleCallCounts: [Int: Int]
     }
 
-    private enum BlendHelper {
+    nonisolated private enum BlendHelper {
         case normal
         case additive
         case pureRGB

@@ -1,7 +1,7 @@
 import Metal
 
 #if DEBUG
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// DEBUG-only evidence for the static-model light path: one snapshot
     /// line at compositor-seal time and one completion line when the shared
     /// command buffer lands, mirroring this frame's point-lit encode

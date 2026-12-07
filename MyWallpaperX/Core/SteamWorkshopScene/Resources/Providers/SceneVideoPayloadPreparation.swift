@@ -16,7 +16,7 @@ nonisolated enum SceneVideoPayloadPreparation {
         ["mp4", "mov", "m4v"].contains(url.pathExtension.lowercased())
     }
 
-    enum Failure: Error {
+    nonisolated enum Failure: Error {
         case format(OSStatus)
         case buffer(OSStatus)
         case writer(String)
@@ -63,8 +63,8 @@ nonisolated enum SceneVideoPayloadPreparation {
 
     /// Segment delivery suppresses AVAssetWriter's URL writer. The existing
     /// owned-file sink reserves the actual output bytes before every write.
-    private final class SegmentSink: NSObject, @unchecked Sendable {
-        final class Cancellation: @unchecked Sendable {
+    nonisolated private final class SegmentSink: NSObject, @unchecked Sendable {
+        nonisolated final class Cancellation: @unchecked Sendable {
             private let lock = NSLock()
             private var cancelled = false
             func cancel() { lock.lock(); cancelled = true; lock.unlock() }

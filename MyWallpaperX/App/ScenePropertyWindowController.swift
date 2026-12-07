@@ -158,7 +158,9 @@ final class SteamWorkshopPropertyPanelController: NSWindowController, NSWindowDe
         guard resizeObserver == nil, let mainWindow else { return }
         resizeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResizeNotification, object: mainWindow, queue: .main
-        ) { [weak self] _ in self?.layoutBesideMainWindow() }
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.layoutBesideMainWindow() }
+        }
     }
 
     private func inspector(in view: NSView) -> InspectorHostCardView? {

@@ -1,7 +1,7 @@
 import CoreGraphics
 import simd
 
-struct SceneCaptureGeometry {
+nonisolated struct SceneCaptureGeometry {
     let sourceUV: SceneTextureUVTransform
     let outputMVP: simd_float4x4
     let pixelSize: CGSize
@@ -227,7 +227,7 @@ nonisolated struct SceneLayerEffectSourceExtent: Equatable {
     }
 }
 
-enum SceneCaptureGeometryResolver {
+nonisolated enum SceneCaptureGeometryResolver {
     nonisolated static func projectedPixelSize(
         layerMVP: simd_float4x4,
         viewportSize: CGSize

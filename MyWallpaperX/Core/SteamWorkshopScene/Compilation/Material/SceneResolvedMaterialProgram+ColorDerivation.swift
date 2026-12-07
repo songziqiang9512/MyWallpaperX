@@ -1,14 +1,14 @@
 import Foundation
 
 nonisolated extension SceneResolvedMaterialProgramDerivation {
-    struct ColorProjection: Hashable {
+    nonisolated struct ColorProjection: Hashable {
         let framebufferInput: SceneShaderColorRepresentation
         let fragmentOutput: SceneShaderColorRepresentation
     }
 
     /// The resource-independent color atom shared by launch admission and
     /// exact frame finalization. Pixel formats never imply this semantic.
-    struct ColorTextureFact: Hashable {
+    nonisolated struct ColorTextureFact: Hashable {
         let isGraphReference: Bool
         let isFramebufferInput: Bool
         let content: SceneTextureContent
@@ -18,7 +18,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
     /// generated RGB with an independently sampled carrier alpha. Keeping the
     /// roles explicit prevents its mixed-representation allowance from
     /// broadening every straight-alpha-preserving shader.
-    struct ConditionalGeneratedRGBInputContract: Hashable {
+    nonisolated struct ConditionalGeneratedRGBInputContract: Hashable {
         let alphaCarrierSlot: Int
         let generatedOpaqueColorSlots: Set<Int>
         let scalarRedSlots: Set<Int>
@@ -30,7 +30,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
     /// Source-proven roles for a same-alpha color reconstruction. Auxiliary
     /// slots are byte-semantic authored data and must never be interpreted as
     /// premultiplied color merely because their texture format is RGBA.
-    struct SameAlphaReconstructedRGBInputContract: Hashable {
+    nonisolated struct SameAlphaReconstructedRGBInputContract: Hashable {
         let sourceSlot: Int
         let dataSlots: Set<Int>
     }
@@ -647,7 +647,7 @@ nonisolated extension SceneResolvedMaterialProgramDerivation {
         return value
     }
 
-    private enum ScalarComponent {
+    nonisolated private enum ScalarComponent {
         case red
         case green
         case blue

@@ -1,12 +1,12 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     typealias SceneColorIntent = SceneOffscreenTexturePool.SceneColorIntent
 
     /// Optional completed snapshots retain only identity. The pool may evict
     /// their allocation before the next frame admits its mandatory resources.
-    struct CompletedSceneColor {
+    nonisolated struct CompletedSceneColor {
         let pool: SceneOffscreenTexturePool
         let key: SceneOffscreenTexturePool.CacheKey
         let member: Int
@@ -19,7 +19,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
 
     /// A terminal frame payload, not a second history owner. Its retained raw
     /// member becomes readable to later frames only in drainCompletedLocked.
-    struct SceneColorReservation {
+    nonisolated struct SceneColorReservation {
         let lease: SceneOffscreenTexturePool.SceneColorLease
         let pool: SceneOffscreenTexturePool
         let epoch: UInt64

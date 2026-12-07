@@ -456,7 +456,7 @@ nonisolated struct SceneShaderVariantEnvironment: Codable, Equatable, Sendable {
         )
     }
 
-    private struct VariantDigestPayload: Encodable {
+    nonisolated private struct VariantDigestPayload: Encodable {
         let frontendSchemaVersion: Int
         let sourceDialect: SceneShaderSourceDialect
         let backend: SceneShaderBackendIdentity

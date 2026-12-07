@@ -166,7 +166,6 @@ nonisolated enum SceneGenericShaderRuntimeConstantNormalizer {
         globalDeclarations: SceneAuthoredShaderSyntaxAnalyzer.ValueDeclarationFacts,
         constantUses: [Range<Int>]
     ) -> Bool {
-        let tokens = unit.tokens
         guard let references = SceneAuthoredShaderGlobalReferenceAnalyzer
                 .exactReferenceIndices(name, in: unit) else { return false }
         for index in references where index != declaration {

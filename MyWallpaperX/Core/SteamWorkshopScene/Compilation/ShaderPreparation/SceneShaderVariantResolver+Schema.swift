@@ -26,7 +26,7 @@ nonisolated struct SceneShaderVariantSchemaSource: Codable, Equatable, Sendable 
     }
 }
 
-extension SceneShaderVariantResolver {
+nonisolated extension SceneShaderVariantResolver {
     nonisolated struct Schema: Equatable {
         nonisolated enum Origin: Equatable {
             case authoredCombo

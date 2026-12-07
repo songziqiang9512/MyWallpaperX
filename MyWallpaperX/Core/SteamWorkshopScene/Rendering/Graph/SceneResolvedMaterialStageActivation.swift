@@ -6,13 +6,13 @@ import Foundation
 nonisolated struct SceneResolvedMaterialStageActivationPolicy:
     Equatable, Sendable
 {
-    enum Decision: Equatable, Sendable {
+    nonisolated enum Decision: Equatable, Sendable {
         case active
         case inactive(reasonCode: String)
         case rejected(reasonCode: String)
     }
 
-    struct ScalarMinimum: Equatable, Sendable {
+    nonisolated struct ScalarMinimum: Equatable, Sendable {
         let target: SceneDynamicTarget?
         let authoredFallback: Double
         let authoredRange: ClosedRange<Double>?

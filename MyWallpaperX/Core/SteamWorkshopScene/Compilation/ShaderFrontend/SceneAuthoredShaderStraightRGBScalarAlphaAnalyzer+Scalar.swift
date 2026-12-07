@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneAuthoredShaderStraightRGBScalarAlphaAnalyzer {
-    struct ScalarContext {
+    nonisolated struct ScalarContext {
         let globals: [String: String]
         let locals: Set<String>
         let colorNames: Set<String>
@@ -56,7 +56,7 @@ nonisolated extension SceneAuthoredShaderStraightRGBScalarAlphaAnalyzer {
         return (tokens[0].text, ranges.map { Array(tokens[$0]) })
     }
 
-    private struct ScalarParser {
+    nonisolated private struct ScalarParser {
         let tokens: [Token]
         let context: ScalarContext
         var index = 0

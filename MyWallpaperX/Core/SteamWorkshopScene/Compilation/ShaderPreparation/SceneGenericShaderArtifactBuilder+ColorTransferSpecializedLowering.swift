@@ -166,7 +166,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
             .insertingBoundaryHelpers(into: transformed)
     }
 
-    private struct StraightRGBScalarAlphaMaskMix {
+    nonisolated private struct StraightRGBScalarAlphaMaskMix {
         let declarationRange: NSRange
         let assignmentRange: NSRange
     }

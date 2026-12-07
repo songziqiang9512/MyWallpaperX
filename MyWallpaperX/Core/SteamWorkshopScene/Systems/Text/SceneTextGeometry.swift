@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum SceneTextGeometry {
-    struct RasterLayout: Equatable {
+    nonisolated struct RasterLayout: Equatable {
         let width: Int
         let height: Int
         let scale: Float

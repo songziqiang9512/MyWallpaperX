@@ -149,13 +149,13 @@ nonisolated enum SceneShaderImplicitDisabledOptionAdmission {
         return result
     }
 
-    private struct Declaration {
+    nonisolated private struct Declaration {
         let path: String
         let annotation: SceneShaderContract.Annotation
         let object: [String: SceneShaderAnnotationValue]
     }
 
-    private struct ConditionalFrame {
+    nonisolated private struct ConditionalFrame {
         var sawElse: Bool
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDependencyRenderPlan {
+nonisolated extension SceneDependencyRenderPlan {
     nonisolated final class SourcePreparationPlan {
         let preparationLayerIDs: [Int]
         let authoredLayerIDs: [Int]

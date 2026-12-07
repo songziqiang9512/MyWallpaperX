@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-enum SceneUtilityLayerRenderer {
+nonisolated enum SceneUtilityLayerRenderer {
     @discardableResult
     static func draw(
         layer: SceneRenderDescriptor.Layer,

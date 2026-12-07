@@ -4,13 +4,13 @@ import Metal
 
 /// Candidate-only observation of the ordinary layer-video resource. Consumer
 /// selection and visibility remain with the existing renderer/resolver.
-enum SceneOrdinaryVideoFrameReadiness: Equatable {
+nonisolated enum SceneOrdinaryVideoFrameReadiness: Equatable {
     case ready
     case pending
     case unavailable
 }
 
-struct SceneBaseImageTextureSnapshot {
+nonisolated struct SceneBaseImageTextureSnapshot {
     let textures: [Int: MTLTexture]
     let geometryProducts: [Int: SceneGeometryProduct]
     let explicitLayerSources: [Int: SceneTextureProviderPublication]
@@ -179,7 +179,7 @@ struct SceneBaseImageTextureSnapshot {
     }
 }
 
-struct SceneBaseImageTextureStore {
+nonisolated struct SceneBaseImageTextureStore {
     private(set) var textures: [Int: MTLTexture] = [:]
     private(set) var geometryProducts: [Int: SceneGeometryProduct] = [:]
     private(set) var candidates: [Int: SceneTextureCandidate] = [:]
@@ -291,13 +291,13 @@ struct SceneBaseImageTextureStore {
     }
 }
 
-enum SceneBaseImageTextureLoad {
-    struct ReportLayerIdentity {
+nonisolated enum SceneBaseImageTextureLoad {
+    nonisolated struct ReportLayerIdentity {
         let id: Int
         let name: String
     }
 
-    enum Outcome {
+    nonisolated enum Outcome {
         case loaded(Loaded)
         case failed(SceneTextureLoadOutcome)
     }

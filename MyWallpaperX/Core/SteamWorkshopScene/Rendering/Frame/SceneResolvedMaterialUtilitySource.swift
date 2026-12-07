@@ -4,7 +4,7 @@ import simd
 
 /// Prepares one utility's source geometry and optional ordered material input.
 /// Allocation, publication and encoding remain with the original frame/graph.
-struct SceneResolvedMaterialUtilitySource {
+nonisolated struct SceneResolvedMaterialUtilitySource {
     let geometry: SceneCaptureGeometry
     let material: SceneResolvedMaterialRuntimeBridge.FramebufferSourceMaterial?
 

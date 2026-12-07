@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-enum SceneImageLayerMainPassRenderer {
+nonisolated enum SceneImageLayerMainPassRenderer {
     static func draw(
         texture: MTLTexture,
         mvp: simd_float4x4,

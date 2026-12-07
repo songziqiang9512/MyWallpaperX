@@ -1,6 +1,6 @@
 import Foundation
 
-struct SceneRuntimeModel {
+nonisolated struct SceneRuntimeModel {
     let project: SceneProject
     let sceneDocument: SceneDocument
     let assetCatalog: SceneAssetCatalog
@@ -51,8 +51,8 @@ struct SceneRuntimeModel {
     }
 }
 
-struct SceneRuntimeModelBuilder {
-    enum BuildError: LocalizedError {
+nonisolated struct SceneRuntimeModelBuilder {
+    nonisolated enum BuildError: LocalizedError {
         case missingProject
         case missingSceneDocument(String?)
         case missingAssetCatalog

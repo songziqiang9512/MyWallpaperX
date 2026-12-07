@@ -44,12 +44,12 @@ nonisolated enum SceneResolvedMaterialShaderSchema {
 
     typealias Uniform = SceneResolvedMaterialPreparedUniformSchema
 
-    enum Issue: Error {
+    nonisolated enum Issue: Error {
         case sampler(String)
         case uniform(String)
     }
 
-    struct TextureFormatRequirements {
+    nonisolated struct TextureFormatRequirements {
         var slots: Set<Int> = []
         var defaults: Set<Int> = []
         var withoutPresence: Set<Int> = []
@@ -573,7 +573,7 @@ nonisolated enum SceneResolvedMaterialShaderSchema {
         )?.first
     }
 
-    struct Record {
+    nonisolated struct Record {
         let stage: SceneShaderContract.StageKind?
         let sourcePath: String
         let declaration: SceneShaderContract.Declaration

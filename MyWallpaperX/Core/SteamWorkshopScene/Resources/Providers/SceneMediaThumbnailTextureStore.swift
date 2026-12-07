@@ -2,8 +2,8 @@ import Foundation
 import ImageIO
 import Metal
 
-final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
-    private enum ContentAvailability {
+nonisolated final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
+    nonisolated private enum ContentAvailability {
         case absent
         case present
         case unavailable
@@ -34,7 +34,7 @@ final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
         purpose: .mask
     )
 
-    private final class DecodeRequest: @unchecked Sendable {
+    nonisolated private final class DecodeRequest: @unchecked Sendable {
         let input: SceneMediaThumbnailInbox.Snapshot
         let willRotatePrevious: Bool
 
@@ -62,7 +62,7 @@ final class SceneMediaThumbnailTextureStore: @unchecked Sendable {
         }
     }
 
-    struct Snapshot {
+    nonisolated struct Snapshot {
         let generation: UInt64
         let pendingGeneration: UInt64?
         let pendingIdentities: Set<SceneSystemProviderTextureIdentity>

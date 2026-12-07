@@ -1,19 +1,19 @@
 import simd
 
-extension ScenePuppetPlaybackState {
-    enum DirectModelFallback: String {
+nonisolated extension ScenePuppetPlaybackState {
+    nonisolated enum DirectModelFallback: String {
         case notPrepared
         case invalidFrame
         case unsupportedAnimationChannels
         case invalidSkinFrame
     }
 
-    enum DirectModelPoseStatus: Equatable {
+    nonisolated enum DirectModelPoseStatus: Equatable {
         case animated
         case bindFallback(DirectModelFallback)
     }
 
-    final class DirectModelPose {
+    nonisolated final class DirectModelPose {
         let bindVertices: [SceneMdlStaticModel.Vertex]
         var scratch: [SceneMdlStaticModel.Vertex]
         private(set) var status = DirectModelPoseStatus.bindFallback(.notPrepared)

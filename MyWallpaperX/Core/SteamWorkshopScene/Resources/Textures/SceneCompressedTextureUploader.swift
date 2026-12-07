@@ -156,7 +156,7 @@ nonisolated struct SceneCompressedTextureUploader {
         return .loaded(texture)
     }
 
-    private struct NormalizationRegion {
+    nonisolated private struct NormalizationRegion {
         let sourceX: Int
         let sourceY: Int
         let width: Int

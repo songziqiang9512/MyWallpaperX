@@ -3,7 +3,7 @@ import Metal
 
 /// One physical graph preparation, including its shared pairs. This carries
 /// only allocation recovery state; graph/history publication remains unchanged.
-final class SceneGraphAllocationRecoveryBatch {
+nonisolated final class SceneGraphAllocationRecoveryBatch {
     private let cache: SceneOffscreenTextureAllocationCache
     private(set) var expectedRevision: UUID
     private let resetEpoch: UUID
@@ -90,7 +90,7 @@ final class SceneGraphAllocationRecoveryBatch {
     }
 }
 
-struct SceneLayerGraphAllocationReservation {
+nonisolated struct SceneLayerGraphAllocationReservation {
     let revision: UUID
     let resetEpoch: UUID
     let orderingContext: SceneGraphCommandQueueOrderingContext?
@@ -102,10 +102,10 @@ struct SceneLayerGraphAllocationReservation {
     let consumedRetiredGeneration: UInt64?
     let sharedPair: SceneOffscreenTextureAllocationCache.SharedPair?
 }
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     /// A projection of one immutable, lock-local view. Never retain it across
     /// cache mutations or use it as a second residency/pin authority.
-    struct GraphResidencyView {
+    nonisolated struct GraphResidencyView {
         typealias GraphKey = SceneLayerGraphTargetPlan.Key
         typealias Row = (key: ResidentKey, entry: Entry)
 

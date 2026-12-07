@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneGenericShaderStraightAlphaPreservingLowering {
-    struct CompilerTextureSampleCall {
+    nonisolated struct CompilerTextureSampleCall {
         let range: NSRange
         let slot: Int
     }

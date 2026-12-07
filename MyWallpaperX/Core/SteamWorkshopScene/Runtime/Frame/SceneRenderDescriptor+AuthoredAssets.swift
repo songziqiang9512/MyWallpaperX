@@ -1,8 +1,8 @@
 import Foundation
 
-extension SceneRenderDescriptor {
-    struct EffectDescriptor: Identifiable, Codable {
-        struct PassDescriptor: Identifiable, Codable {
+nonisolated extension SceneRenderDescriptor {
+    nonisolated struct EffectDescriptor: Identifiable, Codable {
+        nonisolated struct PassDescriptor: Identifiable, Codable {
             let id: Int?
             let passIndex: Int
             let texturePaths: [String]
@@ -21,7 +21,7 @@ extension SceneRenderDescriptor {
         let passes: [PassDescriptor]
     }
 
-    struct ModelMaterialLink: Identifiable, Codable {
+    nonisolated struct ModelMaterialLink: Identifiable, Codable {
         let modelPath: String
         let materialPath: String?
         var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
@@ -29,7 +29,7 @@ extension SceneRenderDescriptor {
         var id: String { modelPath }
     }
 
-    struct MaterialPassDescriptor: Identifiable, Codable {
+    nonisolated struct MaterialPassDescriptor: Identifiable, Codable {
         let id: String
         let materialPath: String
 #if DEBUG

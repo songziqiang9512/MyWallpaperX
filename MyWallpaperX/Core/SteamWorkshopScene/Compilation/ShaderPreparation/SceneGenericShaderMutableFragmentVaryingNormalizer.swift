@@ -4,12 +4,12 @@ import Foundation
 /// as a mutable working coordinate. Vulkan GLSL stage inputs remain read-only;
 /// only proven global references confined to `main` receive a local copy.
 nonisolated enum SceneGenericShaderMutableFragmentVaryingNormalizer {
-    struct Output {
+    nonisolated struct Output {
         let source: String
         let localizedNames: Set<String>
     }
 
-    struct Shape {
+    nonisolated struct Shape {
         let type: String
         let count: Int?
     }

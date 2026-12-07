@@ -33,7 +33,7 @@ nonisolated struct SceneParticlePositionBetweenControlPoints: Equatable, Sendabl
 }
 
 nonisolated struct SceneParticlePositionBetweenControlPointsPlan: Equatable, Sendable {
-    enum LimitBehavior: String, Equatable, Sendable { case `repeat`, mirror }
+    nonisolated enum LimitBehavior: String, Equatable, Sendable { case `repeat`, mirror }
 
     let bounds: SIMD2<Double>
     let count: Double
@@ -67,7 +67,7 @@ nonisolated struct SceneParticlePositionBetweenControlPointsPlan: Equatable, Sen
     }
 }
 
-extension SceneParticleInitializer {
+nonisolated extension SceneParticleInitializer {
     nonisolated var positionBetweenControlPointsPlan:
         SceneParticlePositionBetweenControlPointsPlan? {
         guard case let .positionBetweenControlPoints(value) = kind,

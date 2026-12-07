@@ -4,17 +4,17 @@ import Metal
 /// Owns the terminal display transform and its prepared input modes. History
 /// always uses a distinct source; eligible cleared frames read the attachment.
 /// The existing target pool owns residency; this owner never retains history.
-final class SceneDisplayMappingPostProcess {
-    enum HDRRequest {
+nonisolated final class SceneDisplayMappingPostProcess {
+    nonisolated enum HDRRequest {
         case off, targetUnavailable, enabled
     }
 
-    enum Input: Equatable {
+    nonisolated enum Input: Equatable {
         case textureSource
         case colorAttachment
     }
     /// Surface transfer is fixed for its lifetime; only available headroom changes.
-    enum Output: Equatable {
+    nonisolated enum Output: Equatable {
         case sRGB
         case extendedLinearSRGB(headroom: Float)
 
@@ -117,8 +117,8 @@ final class SceneDisplayMappingPostProcess {
         return Draw(pipeline: attachmentPipeline, output: output, linearSDRSource: linearSDRSource)
     }
 
-    struct Draw {
-        private struct Uniforms {
+    nonisolated struct Draw {
+        nonisolated private struct Uniforms {
             let linearHeadroom: Float
             let linearSDRSource: UInt32
         }

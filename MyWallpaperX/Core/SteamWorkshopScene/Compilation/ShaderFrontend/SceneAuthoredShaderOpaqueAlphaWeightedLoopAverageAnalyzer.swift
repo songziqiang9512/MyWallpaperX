@@ -8,19 +8,19 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let sampleCount: Int
     }
 
-    private struct LoopFact {
+    nonisolated private struct LoopFact {
         let index: String
         let count: Int
         let body: Range<Int>
         let closingBrace: Int
     }
 
-    private struct Locals {
+    nonisolated private struct Locals {
         let weight: String
         let accumulator: String
         let sample: String
@@ -232,7 +232,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         return .init(sourceSlot: sourceSlot, sampleCount: blocks.count)
     }
 
-    private struct TopLevelBlock {
+    nonisolated private struct TopLevelBlock {
         let opening: Int
         let body: Range<Int>
         let closing: Int

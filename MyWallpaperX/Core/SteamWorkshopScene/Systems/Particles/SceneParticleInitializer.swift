@@ -175,7 +175,7 @@ nonisolated struct SceneParticleInitializer: Equatable, Sendable {
     let hasMalformedColorList: Bool
 }
 
-extension SceneParticleInitializer {
+nonisolated extension SceneParticleInitializer {
     nonisolated var boundedPositionOffset: SceneParticlePositionOffsetPlan? {
         guard case .positionOffset = kind, let value = positionOffset,
               !value.hasMalformedFields, value.unsupportedFieldNames.isEmpty,

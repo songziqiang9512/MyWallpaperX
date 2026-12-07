@@ -13,7 +13,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let overlaySlot: Int
         let blendFunction: String
@@ -21,7 +21,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
         let blendWeightUniform: String
     }
 
-    struct Call {
+    nonisolated struct Call {
         let name: String
         let arguments: [ArraySlice<Token>]
     }
@@ -174,7 +174,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
         )
     }
 
-    private struct Helper {
+    nonisolated private struct Helper {
         let name: String
     }
 
@@ -334,7 +334,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
         return uniforms[0]
     }
 
-    private enum ScalarFactor: Equatable {
+    nonisolated private enum ScalarFactor: Equatable {
         case uniform(String)
         case one
         case uvHelper

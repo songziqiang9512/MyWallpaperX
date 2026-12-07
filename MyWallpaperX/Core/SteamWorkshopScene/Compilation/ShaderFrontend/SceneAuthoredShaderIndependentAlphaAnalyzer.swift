@@ -6,7 +6,7 @@ nonisolated enum SceneAuthoredShaderIndependentAlphaAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct ProducerFact {
+    nonisolated struct ProducerFact {
         let sourceSlot: Int
         let multipliesOutputAlpha: Bool
     }

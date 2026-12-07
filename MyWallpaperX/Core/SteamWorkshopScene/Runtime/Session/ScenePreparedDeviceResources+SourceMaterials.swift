@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-struct ScenePreparedDeviceResources {
+nonisolated struct ScenePreparedDeviceResources {
     let pipelineRepository: SceneImageEffectPipelineRepository
     let imageLayerPipeline: SceneImageLayerPipeline
     let spriteTextureLoader: SceneMultiImageSpriteTextureLoader
@@ -12,7 +12,7 @@ struct ScenePreparedDeviceResources {
     var device: MTLDevice { pipelineRepository.device }
 }
 
-extension ScenePreparedDeviceResources {
+nonisolated extension ScenePreparedDeviceResources {
     /// Both the first-surface worker and later surfaces use this launch-only
     /// preparation boundary. Rendering receives typed frame binding only.
     static func makeMaterialRuntime(
@@ -38,10 +38,10 @@ extension ScenePreparedDeviceResources {
     }
 }
 
-extension ScenePreparedDeviceResources {
+nonisolated extension ScenePreparedDeviceResources {
     private typealias OutputDomain = SceneResolvedMaterialRuntimeBridge.PreparedSourceMaterial.OutputDomain
 
-    private struct SourceEnvelope {
+    nonisolated private struct SourceEnvelope {
         let cache: SceneResolvedMaterialVariantCache
         let outputDomain: OutputDomain
         let dynamicTargets: Set<SceneDynamicTarget>
@@ -219,7 +219,7 @@ extension ScenePreparedDeviceResources {
     }
 }
 
-extension SceneTexContainer.Condition {
+nonisolated extension SceneTexContainer.Condition {
     nonisolated func matches(_ values: [String: SceneUserPropertyValue]) -> Bool {
         guard let value = values[propertyKey] else { return false }
         switch self {
@@ -229,7 +229,7 @@ extension SceneTexContainer.Condition {
     }
 }
 
-extension ScenePreparedBaseImageResources {
+nonisolated extension ScenePreparedBaseImageResources {
     static func prepareConditionalAtlas(
         _ prepared: SceneTextureLoader.PreparedTexSource,
         selection: Set<UInt32>, loader: SceneTextureLoader, device: MTLDevice,
@@ -250,7 +250,7 @@ extension ScenePreparedBaseImageResources {
     }
 }
 
-extension ScenePreparedBaseImageResources {
+nonisolated extension ScenePreparedBaseImageResources {
     func preparedOrdinaryAlias(for layerID: Int) -> SceneTextureCandidate? {
         deferredLock.withLock {
             guard case let .loaded(loaded)? = entries[layerID]?.outcome else { return nil }

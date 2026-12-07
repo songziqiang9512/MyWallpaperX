@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct ScenePuppetAnimationIdentity: Hashable, Sendable {
-    enum Instance: Hashable, Sendable {
+    nonisolated enum Instance: Hashable, Sendable {
         case authored(index: Int, id: Int?)
         case created(epoch: UInt64, ordinal: UInt32)
     }
@@ -86,7 +86,7 @@ nonisolated struct ScenePuppetAnimationCommand: Equatable, Sendable {
         value.isFinite && value >= 0 && Float(value).isFinite
     }
 
-    enum Action: Equatable, Sendable {
+    nonisolated enum Action: Equatable, Sendable {
         case play
         case pause
         case stop

@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 #if DEBUG
-struct SceneParticleRuntimeComponentObservation: Sendable {
+nonisolated struct SceneParticleRuntimeComponentObservation: Sendable {
     let layerID: Int
     let particlePath: String
     let evaluation: SceneParticleComponentObservation
@@ -11,7 +11,7 @@ struct SceneParticleRuntimeComponentObservation: Sendable {
     var childParticlePath: String? = nil
 }
 
-struct SceneParticleRuntimeComponentObservationIdentity: Hashable {
+nonisolated struct SceneParticleRuntimeComponentObservationIdentity: Hashable {
     let layerID: Int
     let particlePath: String
     let childTemplateIndex: Int?
@@ -27,7 +27,7 @@ struct SceneParticleRuntimeComponentObservationIdentity: Hashable {
     }
 }
 
-extension SceneParticleRuntime {
+nonisolated extension SceneParticleRuntime {
     func collectEvaluationObservations(layerID: Int, particlePath: String,
                                        simulator: SceneParticleSimulator) {
         pendingAudioEvaluationObservations.append(contentsOf:
@@ -57,7 +57,7 @@ extension SceneParticleRuntime {
     }
 }
 
-enum SceneParticleRuntimeDiagnosticKind: String, Codable, Sendable {
+nonisolated enum SceneParticleRuntimeDiagnosticKind: String, Codable, Sendable {
     case missingDefinition
     case invalidDefinition
     case cyclicChildReference
@@ -80,7 +80,7 @@ enum SceneParticleRuntimeDiagnosticKind: String, Codable, Sendable {
     case simulationLimitation
 }
 
-struct SceneParticleRuntimeDiagnostic: Codable, Equatable, Hashable, Sendable {
+nonisolated struct SceneParticleRuntimeDiagnostic: Codable, Equatable, Hashable, Sendable {
     let kind: SceneParticleRuntimeDiagnosticKind
     let layerID: Int?
     let particlePath: String
@@ -89,7 +89,7 @@ struct SceneParticleRuntimeDiagnostic: Codable, Equatable, Hashable, Sendable {
 
 #endif
 
-struct SceneParticleLayerImageEmitterCompilation {
+nonisolated struct SceneParticleLayerImageEmitterCompilation {
     let mapsByLayerID: [Int: SceneParticleLayerImageEmissionMap]
 #if DEBUG
     var diagnostics: [SceneParticleRuntimeDiagnostic] = []
@@ -102,13 +102,13 @@ struct SceneParticleLayerImageEmitterCompilation {
 
 
 #if DEBUG
-struct SceneParticleRuntimeAudioEvaluationObservation: Hashable, Sendable {
+nonisolated struct SceneParticleRuntimeAudioEvaluationObservation: Hashable, Sendable {
     let layerID: Int
     let particlePath: String
     let evaluation: SceneParticleAudioEvaluationObservation
 }
 
-struct SceneParticleRuntimeAudioEvaluationIdentity: Hashable, Sendable {
+nonisolated struct SceneParticleRuntimeAudioEvaluationIdentity: Hashable, Sendable {
     let layerID: Int
     let particlePath: String
     let componentKind: SceneParticleAudioComponentKind
@@ -118,7 +118,7 @@ struct SceneParticleRuntimeAudioEvaluationIdentity: Hashable, Sendable {
 
 /// Immutable accounting for one live particle-runtime instance. This is an
 /// observation of the existing root/child owners, not a second lifecycle state.
-struct SceneParticleRuntimeLifecycleSnapshot: Equatable, Sendable {
+nonisolated struct SceneParticleRuntimeLifecycleSnapshot: Equatable, Sendable {
     let activeLayerCount: Int
     let rootSystemCount: Int
     let childSystemCount: Int
@@ -134,17 +134,17 @@ struct SceneParticleRuntimeLifecycleSnapshot: Equatable, Sendable {
     )
 }
 
-struct SceneParticlePlaybackTeardownObservation: Equatable, Sendable {
+nonisolated struct SceneParticlePlaybackTeardownObservation: Equatable, Sendable {
     let lifecycleIdentity: UUID
     let reason: String
     let snapshotBeforeTeardown: SceneParticleRuntimeLifecycleSnapshot
     let batchCountBeforeTeardown: Int
 }
 
-extension SceneParticleRuntime {
-    struct FrameSnapshot {
-        struct LayerSnapshot {
-            struct RootSnapshot {
+nonisolated extension SceneParticleRuntime {
+    nonisolated struct FrameSnapshot {
+        nonisolated struct LayerSnapshot {
+            nonisolated struct RootSnapshot {
                 let simulator: SceneParticleSimulator
                 let simulatorFrame: SceneParticleSimulator.FrameSnapshot
                 let outputs: [SceneParticleRootRendererOutput]

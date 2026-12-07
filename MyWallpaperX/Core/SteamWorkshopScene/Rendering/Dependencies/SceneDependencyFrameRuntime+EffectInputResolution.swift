@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneDependencyFrameRuntime {
+nonisolated extension SceneDependencyFrameRuntime {
     func selectNamedGraphHistory(
         _ schedule: SceneDependencyRenderPlan.PreparationSchedule,
         completed: [Int: SceneNamedGraphOutput],

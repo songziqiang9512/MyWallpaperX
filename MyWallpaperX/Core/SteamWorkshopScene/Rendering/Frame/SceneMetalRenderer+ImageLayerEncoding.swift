@@ -3,7 +3,7 @@ import Metal
 import QuartzCore
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// A local dependency miss skips this layer; an identity failure stops
     /// the caller's loop. The caller retains its utility defer in both cases.
     func encodeImageLayer(
@@ -448,7 +448,7 @@ extension SceneMetalRenderer {
     }
 }
 
-extension ScenePuppetReflectionBinding.Material {
+nonisolated extension ScenePuppetReflectionBinding.Material {
     func binding(_ environment: SceneFrameTextureResource) -> ScenePuppetReflectionBinding {
         let texture = environment.publication.texture
         let sample = environment.recordEnvironmentSample

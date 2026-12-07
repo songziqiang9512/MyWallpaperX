@@ -2,9 +2,9 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneMetalRenderer {
-    final class MainMultisampleTargets {
-        private struct Target: Equatable {
+nonisolated extension SceneMetalRenderer {
+    nonisolated final class MainMultisampleTargets {
+        nonisolated private struct Target: Equatable {
             let width: Int
             let height: Int
             let format: MTLPixelFormat
@@ -71,7 +71,7 @@ extension SceneMetalRenderer {
         }
     }
 
-    enum RootMultisamplePlan {
+    nonisolated enum RootMultisamplePlan {
         case clear(localOutput: Int?, resolvesBeforeUtility: Int?)
         case afterColor(layerID: Int, targets: MainMultisampleTargets)
         case leadingOrdinary(resolvesBefore: Int, targets: MainMultisampleTargets)
@@ -137,7 +137,7 @@ extension SceneMetalRenderer {
 
     /// One submission's optional environment and the mandatory scratch it may
     /// not evict. Prepared source payloads reference only this frame's resolver.
-    final class ReflectionFrame {
+    nonisolated final class ReflectionFrame {
         private let pool: SceneOffscreenTexturePool?
         private let mainPass: SceneMainPassEncoder
         private let groupRuntime: SceneCompositionGroupFrameRuntime?

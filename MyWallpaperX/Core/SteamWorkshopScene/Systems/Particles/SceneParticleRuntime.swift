@@ -5,10 +5,10 @@ import simd
 /// Owns CPU simulation state and instance values for effectively visible particle layers.
 /// Positions remain local for legacy systems, or in one immutable reference
 /// for admitted root translations. The renderer applies that chosen frame once.
-final class SceneParticleRuntime {
+nonisolated final class SceneParticleRuntime {
     /// Cold-preparation values for one frozen input shared by its requested displays.
-    final class RootPrewarmBatch {
-        fileprivate struct Key: Hashable, Sendable {
+    nonisolated final class RootPrewarmBatch {
+        nonisolated fileprivate struct Key: Hashable, Sendable {
             let layerID: Int
             let snapshotPolicies: [SceneParticleStepSnapshotPolicy]
         }

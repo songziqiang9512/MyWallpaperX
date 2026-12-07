@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDependencyRenderPlan {
+nonisolated extension SceneDependencyRenderPlan {
     nonisolated func blocksStaticLayerSourcePassthrough(for layerID: Int) -> Bool {
         staticLayerSourcePassthroughBlockedLayerIDs.contains(layerID)
     }

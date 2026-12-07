@@ -1,14 +1,14 @@
 import Foundation
 import Metal
 
-enum SceneParticleChildTrigger: Hashable {
+nonisolated enum SceneParticleChildTrigger: Hashable {
     case staticChild
     case spawn
     case death
     case follow
 }
 
-struct SceneParticleChildTemplate {
+nonisolated struct SceneParticleChildTemplate {
     let index: Int
     let path: String
     let definition: SceneParticleDefinition
@@ -36,10 +36,10 @@ struct SceneParticleChildTemplate {
 
 /// Expands authored child declarations into strict templates. Depth-one declarations keep
 /// per-declaration templates; nested declarations expand once per parent asset path.
-enum SceneParticleChildGraphExpansion {
+nonisolated enum SceneParticleChildGraphExpansion {
     static let maximumDepth = 2
 
-    struct Expansion {
+    nonisolated struct Expansion {
         var templates: [SceneParticleChildTemplate] = []
         var unsupportedDetails: [String] = []
 #if DEBUG
@@ -48,7 +48,7 @@ enum SceneParticleChildGraphExpansion {
         var handledRootChildren = 0
     }
 
-    private enum Evaluation {
+    nonisolated private enum Evaluation {
         case accepted(SceneParticleChildTemplate, SceneParticleAsset)
         case skipped
         case rejected(String)
@@ -411,7 +411,7 @@ enum SceneParticleChildGraphExpansion {
     }
 }
 
-extension SceneParticleChildTemplate {
+nonisolated extension SceneParticleChildTemplate {
     func simulator(
         seed: UInt64, timing: SceneParticleFrameTiming, sceneIsOrthographic: Bool,
         dynamicInstanceValues: SceneDynamicParticleValues? = nil,

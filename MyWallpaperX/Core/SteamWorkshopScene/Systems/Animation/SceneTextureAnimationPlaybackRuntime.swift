@@ -13,7 +13,7 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         case commandBudgetExceeded
     }
 
-    private struct Definition: Equatable {
+    nonisolated private struct Definition: Equatable {
         let sourceIdentity: String
         let frameDurations: [Double]
         let frameEndTimes: [Double]
@@ -69,7 +69,7 @@ nonisolated final class SceneTextureAnimationPlaybackRuntime: @unchecked Sendabl
         }
     }
 
-    private struct LocalState: Equatable {
+    nonisolated private struct LocalState: Equatable {
         var anchorSceneTime: Double
         var anchorPlaybackTime: Double
         var rate: Double

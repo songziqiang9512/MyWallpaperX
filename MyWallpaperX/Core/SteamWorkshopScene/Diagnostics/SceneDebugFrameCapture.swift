@@ -4,21 +4,21 @@ import AppKit
 
 /// Diagnostic requests and exports own their buffers independently of surfaces.
 nonisolated final class SceneDebugFrameCapture: @unchecked Sendable {
-    enum RequestClass: Sendable { case required, periodic }
-    enum Admission: Equatable { case accepted(UInt64), rejected(String) }
-    struct Terminal: Sendable {
+    nonisolated enum RequestClass: Sendable { case required, periodic }
+    nonisolated enum Admission: Equatable { case accepted(UInt64), rejected(String) }
+    nonisolated struct Terminal: Sendable {
         let id: UInt64
         let reason: String
         let failure: String?
     }
-    private struct Request: Sendable {
+    nonisolated private struct Request: Sendable {
         let id: UInt64
         let reason: String
         let outputDirectory: URL
         let kind: RequestClass
     }
     /// One process-wide export lane. Counts work, never owns a capture registry.
-    private final class WorkLane: @unchecked Sendable {
+    nonisolated private final class WorkLane: @unchecked Sendable {
         let queue = DispatchQueue(label: "Scene diagnostic PNG export", qos: .utility)
         private let lock = NSLock()
         private var count = 0

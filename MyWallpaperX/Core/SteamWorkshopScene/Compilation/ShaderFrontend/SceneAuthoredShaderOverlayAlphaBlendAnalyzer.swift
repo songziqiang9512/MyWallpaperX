@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderOverlayAlphaBlendAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct CoreFact {
+    nonisolated private struct CoreFact {
         let sourceSlot: Int
         let overlaySlot: Int
         let base: String
@@ -218,7 +218,7 @@ nonisolated enum SceneAuthoredShaderOverlayAlphaBlendAnalyzer {
         )
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let arguments: [ArraySlice<Token>]
     }

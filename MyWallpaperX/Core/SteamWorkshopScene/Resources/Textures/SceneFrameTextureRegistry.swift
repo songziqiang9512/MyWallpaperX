@@ -38,17 +38,17 @@ nonisolated enum SceneFrameTextureIdentity: Hashable {
     }
 }
 
-final class SceneFrameTextureRegistry {
+nonisolated final class SceneFrameTextureRegistry {
     /// Bare status is reserved for layer sources and named render targets.
     /// Material providers publish a complete SceneTextureProviderPublication.
-    enum ProviderStatus {
+    nonisolated enum ProviderStatus {
         case ready(MTLTexture)
         case absent
         case pending
         case unavailable
     }
 
-    private enum StoredResource {
+    nonisolated private enum StoredResource {
         case bare(MTLTexture)
         case publication(SceneTextureProviderPublication)
 
@@ -63,7 +63,7 @@ final class SceneFrameTextureRegistry {
 
     }
 
-    private struct Entry {
+    nonisolated private struct Entry {
         let status: ProviderStatus
         let generation: UInt64
         let resource: PersistentEntry?
@@ -85,7 +85,7 @@ final class SceneFrameTextureRegistry {
     /// Launch/topology-stable dictionary key order. Provider status and
     /// publication values remain frame-live; only the sorting work is reused
     /// while the identity set is unchanged.
-    private struct OrderedKeyCache<Key: Hashable> {
+    nonisolated private struct OrderedKeyCache<Key: Hashable> {
         private var keySet: Set<Key> = []
         private var orderedKeys: [Key] = []
 
@@ -102,7 +102,7 @@ final class SceneFrameTextureRegistry {
         }
     }
 
-    private struct PersistentEntry {
+    nonisolated private struct PersistentEntry {
         let stored: StoredResource
         let generation: UInt64
 
@@ -140,7 +140,7 @@ final class SceneFrameTextureRegistry {
     private var orderedSystemTextureIdentities = OrderedKeyCache<SceneSystemProviderTextureIdentity>()
     private var orderedSystemProviderIdentities = OrderedKeyCache<SceneSystemProviderTextureIdentity>()
     private var resourceGeneration: UInt64 = 0
-    private struct FramePublicationBaseline {
+    nonisolated private struct FramePublicationBaseline {
         var persistentEntries: [SceneFrameTextureIdentity: PersistentEntry]
         var committedPublications: [SceneFrameTextureIdentity: PersistentEntry]
         let resourceGeneration: UInt64

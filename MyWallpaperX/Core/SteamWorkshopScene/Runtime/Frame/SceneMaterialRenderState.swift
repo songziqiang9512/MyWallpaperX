@@ -4,34 +4,34 @@ import Foundation
 /// in Compilation/Material; backend mappings remain with their draw owners.
 nonisolated struct SceneMaterialRenderState: Codable, Equatable, Hashable, Sendable {
     /// A prepared procedural model source, independent of its terminal state.
-    enum ProceduralSolidSource: String, Codable, Sendable {
+    nonisolated enum ProceduralSolidSource: String, Codable, Sendable {
         case neutral
     }
 
-    enum Blending: String, Codable, Sendable {
+    nonisolated enum Blending: String, Codable, Sendable {
         case normal
         case translucent
         case additive
         case alphaToCoverage = "alphatocoverage"
     }
 
-    enum Depth: String, Codable, Sendable {
+    nonisolated enum Depth: String, Codable, Sendable {
         case disabled
         case enabled
     }
 
-    enum Cull: String, Codable, Sendable {
+    nonisolated enum Cull: String, Codable, Sendable {
         case noCull = "nocull"
         case normal
     }
 
-    enum AlphaWriting: String, Codable, Sendable {
+    nonisolated enum AlphaWriting: String, Codable, Sendable {
         case unspecified
         case `default`
         case enabled
     }
 
-    struct RawValues: Codable, Equatable, Hashable, Sendable {
+    nonisolated struct RawValues: Codable, Equatable, Hashable, Sendable {
         let blending: String?
         let depthTest: String?
         let depthWrite: String?

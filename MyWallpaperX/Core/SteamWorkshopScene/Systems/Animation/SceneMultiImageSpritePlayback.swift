@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import MetalPerformanceShaders
 
-fileprivate struct SceneMultiImageSpriteFrameRegion {
+nonisolated fileprivate struct SceneMultiImageSpriteFrameRegion {
     let imageIndex: Int
     let duration: Float
     let sourceX: Int
@@ -11,7 +11,7 @@ fileprivate struct SceneMultiImageSpriteFrameRegion {
     let height: Int
 }
 
-fileprivate struct SceneMultiImageSpriteLayout {
+nonisolated fileprivate struct SceneMultiImageSpriteLayout {
     let frames: [SceneMultiImageSpriteFrameRegion]
     let frameEndTimes: [Float]
     let duration: Float
@@ -107,7 +107,7 @@ fileprivate struct SceneMultiImageSpriteLayout {
     }
 }
 
-fileprivate struct SceneMultiImageSpriteAdmissionPlan {
+nonisolated fileprivate struct SceneMultiImageSpriteAdmissionPlan {
     let pixelFormat: MTLPixelFormat
     let layout: SceneMultiImageSpriteLayout
 
@@ -138,7 +138,7 @@ fileprivate struct SceneMultiImageSpriteAdmissionPlan {
     }
 }
 
-fileprivate final class SceneMultiImageSpriteTextureSet {
+nonisolated fileprivate final class SceneMultiImageSpriteTextureSet {
     static let maximumImageCount = 16
     static let maximumSourceDimension = 16_384
 
@@ -164,8 +164,8 @@ fileprivate final class SceneMultiImageSpriteTextureSet {
     }
 }
 
-final class SceneSpriteFrameSubmissionTracker {
-    struct Token {
+nonisolated final class SceneSpriteFrameSubmissionTracker {
+    nonisolated struct Token {
         let id: UInt64
         let frameIndex: Int
     }
@@ -203,7 +203,7 @@ final class SceneSpriteFrameSubmissionTracker {
     }
 }
 
-final class SceneMultiImageSpritePlayback: SceneSpriteTexturePlayback {
+nonisolated final class SceneMultiImageSpritePlayback: SceneSpriteTexturePlayback, @unchecked Sendable {
     let texture: MTLTexture
     private let textureSet: SceneMultiImageSpriteTextureSet
     private let frames: [SceneMultiImageSpriteFrameRegion]
@@ -285,20 +285,20 @@ final class SceneMultiImageSpritePlayback: SceneSpriteTexturePlayback {
     }
 }
 
-final class SceneMultiImageSpriteTextureLoader {
-    enum Outcome {
+nonisolated final class SceneMultiImageSpriteTextureLoader {
+    nonisolated enum Outcome {
         case loaded(SceneMultiImageSpritePlayback)
         case unsupported(String)
     }
 
     static let defaultResidentByteBudget = 384 * 1_024 * 1_024
 
-    private struct TextureSetKey: Hashable {
+    nonisolated private struct TextureSetKey: Hashable {
         let source: SceneTextureLoader.SourceKey
         let deviceRegistryID: UInt64
     }
 
-    private struct CachedTextureSet {
+    nonisolated private struct CachedTextureSet {
         let textureSet: SceneMultiImageSpriteTextureSet
         let residentReservation: SceneMultiImageSpriteResidentBudget.Reservation
     }

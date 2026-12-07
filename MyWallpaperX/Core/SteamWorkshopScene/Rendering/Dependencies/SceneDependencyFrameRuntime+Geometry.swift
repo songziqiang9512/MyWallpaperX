@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneDependencyFrameRuntime {
+nonisolated extension SceneDependencyFrameRuntime {
     static func geometryPublicationExtent(
         _ product: SceneGeometryProduct
     ) -> (width: Int, height: Int)? {

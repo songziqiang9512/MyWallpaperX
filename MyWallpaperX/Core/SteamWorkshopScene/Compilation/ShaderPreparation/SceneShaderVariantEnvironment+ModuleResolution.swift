@@ -32,12 +32,12 @@ nonisolated struct SceneShaderModuleFunctionMacroState: Codable, Equatable, Send
 /// Traversal stacks, budgets, paths, ordinals and other runtime state are
 /// intentionally excluded because they do not change macro lookup semantics.
 nonisolated enum SceneShaderModuleMacroEnvironment {
-    private struct ObjectMacro: Encodable {
+    nonisolated private struct ObjectMacro: Encodable {
         let name: String
         let value: SceneShaderMacroValue
     }
 
-    private struct DigestPayload: Encodable {
+    nonisolated private struct DigestPayload: Encodable {
         let schemaVersion: Int
         let objectMacros: [ObjectMacro]
         let functionMacros: [SceneShaderModuleFunctionMacroState]

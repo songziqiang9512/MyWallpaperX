@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneGraphRenderTargetPlan {
-    struct TargetDescriptor: Equatable {
+    nonisolated struct TargetDescriptor: Equatable {
         let extent: PixelExtent
         let format: TextureFormat
         let addressMode: UVAddressMode

@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import simd
 
-struct ScenePuppetAtlasSurface {
+nonisolated struct ScenePuppetAtlasSurface {
     typealias Draw = (MTLRenderCommandEncoder, MTLTexture, MTLTexture,
                       SceneLayerFragmentUniforms, SceneEffectExecutionFrameTrace?) -> Void
     let needsEnvironment: Bool
@@ -13,11 +13,11 @@ struct ScenePuppetAtlasSurface {
 /// operations before a transaction starts encoding. Capture remains a real
 /// full-target render draw; exact copy deliberately does not resize, scale or
 /// convert color.
-final class SceneGraphResourcePassEncoder {
+nonisolated final class SceneGraphResourcePassEncoder {
     typealias Plan = SceneGraphRenderTargetPlan
 
-    struct PreparedCommand {
-        enum Kind: Equatable {
+    nonisolated struct PreparedCommand {
+        nonisolated enum Kind: Equatable {
             case sourceCapture
             case initialization
             case copy
@@ -59,7 +59,7 @@ final class SceneGraphResourcePassEncoder {
         }
     }
 
-    fileprivate enum Operation {
+    nonisolated fileprivate enum Operation {
         case sourceCapture(
             source: MTLTexture,
             target: MTLTexture,

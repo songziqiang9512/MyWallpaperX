@@ -3,7 +3,7 @@ import Metal
 import QuartzCore
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Produces frame-local passes and leases into renderFrame's rollback
     /// scope; admission and prepass never acquire submission ownership.
     func encodeSceneDrawing(

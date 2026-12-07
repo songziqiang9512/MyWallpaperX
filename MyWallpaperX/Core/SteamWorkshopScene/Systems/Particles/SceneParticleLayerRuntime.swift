@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneParticleRendererPlan {
+nonisolated struct SceneParticleRendererPlan {
     let index: Int
     let renderer: SceneParticleRenderer
     let trail: SceneParticleTrailRenderPlan?
@@ -21,7 +21,7 @@ struct SceneParticleRendererPlan {
     }
 }
 
-struct SceneParticlePreparedRenderer {
+nonisolated struct SceneParticlePreparedRenderer {
     let index: Int
     let trail: SceneParticleTrailRenderPlan?
     let rope: SceneParticleRopePlan?
@@ -46,7 +46,7 @@ struct SceneParticlePreparedRenderer {
     var debugRendererKind: String? = nil
 #endif
 
-    private struct TextureView {
+    nonisolated private struct TextureView {
         let texture: MTLTexture
         let animation: SceneSpriteAnimation?
         let staticAspect: Float
@@ -191,7 +191,7 @@ struct SceneParticlePreparedRenderer {
     }
 }
 
-struct SceneParticleRootRendererOutput {
+nonisolated struct SceneParticleRootRendererOutput {
     var renderer: SceneParticlePreparedRenderer
     var instances: [SceneParticleGPUInstance] = []
     var ropeTrailHistory: SceneParticleRopeTrailHistory?
@@ -200,7 +200,7 @@ struct SceneParticleRootRendererOutput {
 /// Optional root draw owned by a particle layer. A stock particle definition may
 /// be a child-system container and therefore have no root renderer at all.
 /// Such a container must not manufacture a sprite draw or a root simulator.
-struct SceneParticleRootRenderRuntime {
+nonisolated struct SceneParticleRootRenderRuntime {
     let definition: SceneParticleDefinition
     let collisionBoundsExtent: SIMD2<Float>?
     /// Prepared once with the definition graph; coordinates remain frame-varying.
@@ -305,7 +305,7 @@ struct SceneParticleRootRenderRuntime {
 /// Per-layer mutable particle state owned by one SceneParticleRuntime launch.
 /// Root draw state and child-system state are separate official lifecycles: a
 /// layer may own both, or a strict child-only container may own only the latter.
-struct SceneParticleLayerRuntime {
+nonisolated struct SceneParticleLayerRuntime {
     let layerID: Int
     let particlePath: String
     let definition: SceneParticleDefinition

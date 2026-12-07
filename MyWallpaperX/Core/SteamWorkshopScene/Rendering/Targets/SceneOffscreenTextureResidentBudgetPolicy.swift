@@ -3,7 +3,7 @@ import Foundation
 /// Device-relative logical residency limit for the single offscreen target
 /// pool. Allocation remains lazy, and the frame preflight remains responsible
 /// for rejecting an atomic target set that does not fit this limit.
-enum SceneOffscreenTextureResidentBudgetPolicy {
+nonisolated enum SceneOffscreenTextureResidentBudgetPolicy {
     private static let minimumBytes = 192 * 1_024 * 1_024
 
     // Bound this pool even when Metal reports a large recommended working set.

@@ -3,7 +3,7 @@ import Foundation
 nonisolated struct SceneEffectStageRuntimeDisposition {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
 
-    enum Kind: String, CaseIterable {
+    nonisolated enum Kind: String, CaseIterable {
         case inactive
         /// Schema-1 compatibility for historical evidence only. Current
         /// product disposition construction never grants this owner kind.
@@ -15,12 +15,12 @@ nonisolated struct SceneEffectStageRuntimeDisposition {
         case unattributed
     }
 
-    enum Attribution: String, CaseIterable {
+    nonisolated enum Attribution: String, CaseIterable {
         case exactKey = "exact-key"
         case none
     }
 
-    enum RouteRole: String, CaseIterable {
+    nonisolated enum RouteRole: String, CaseIterable {
         case owner
         case member
         case none
@@ -57,7 +57,7 @@ nonisolated struct SceneEffectExactRuntimeSubject: Hashable {
 nonisolated struct SceneEffectStaticRouteGroup {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
 
-    enum Kind: String, CaseIterable {
+    nonisolated enum Kind: String, CaseIterable {
         case inactive
         case direct
         case resolved

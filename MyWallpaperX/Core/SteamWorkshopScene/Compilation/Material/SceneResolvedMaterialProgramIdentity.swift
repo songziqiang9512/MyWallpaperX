@@ -2,7 +2,7 @@ import Foundation
 import Metal
 
 nonisolated extension SceneResolvedMaterialProgram {
-    struct RenderStateIdentity: Hashable {
+    nonisolated struct RenderStateIdentity: Hashable {
         let blending: SceneMaterialRenderState.Blending
         let depthTest: SceneMaterialRenderState.Depth
         let depthWrite: SceneMaterialRenderState.Depth
@@ -10,15 +10,15 @@ nonisolated extension SceneResolvedMaterialProgram {
         let alphaWriting: SceneMaterialRenderState.AlphaWriting
     }
 
-    struct ShaderSemanticIdentity: Hashable {
-        struct UniformField: Hashable {
+    nonisolated struct ShaderSemanticIdentity: Hashable {
+        nonisolated struct UniformField: Hashable {
             let name: String
             let valueType: String
             let arrayCount: Int?
             let offset: Int
         }
 
-        enum ColorTransfer: Hashable {
+        nonisolated enum ColorTransfer: Hashable {
             case passthrough(Int)
             case interpolatedColor([Int])
             case straightAlphaPreserving(Int)
@@ -113,7 +113,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         }
     }
 
-    enum TextureContentIdentity: Hashable {
+    nonisolated enum TextureContentIdentity: Hashable {
         case data
         case scalarRedUnorm
         case redGreenUnorm
@@ -125,14 +125,14 @@ nonisolated extension SceneResolvedMaterialProgram {
         case independentAlphaSignal
     }
 
-    enum TextureReferenceKind: Hashable {
+    nonisolated enum TextureReferenceKind: Hashable {
         case asset
         case userProperty
         case provider
         case graph(SceneResolvedMaterialTemplate.GraphTextureRole)
     }
 
-    struct TextureSemanticIdentity: Hashable {
+    nonisolated struct TextureSemanticIdentity: Hashable {
         let slot: Int
         let referenceKind: TextureReferenceKind
         let graphInputSource:
@@ -142,19 +142,19 @@ nonisolated extension SceneResolvedMaterialProgram {
         let sampling: SceneTextureSampling
     }
 
-    enum ColorRepresentationIdentity: Hashable {
+    nonisolated enum ColorRepresentationIdentity: Hashable {
         case opaque
         case straightAlpha
         case premultipliedAlpha
         case independentAlphaSignal
     }
 
-    struct ColorContractIdentity: Hashable {
+    nonisolated struct ColorContractIdentity: Hashable {
         let framebufferInput: ColorRepresentationIdentity
         let fragmentOutput: ColorRepresentationIdentity
     }
 
-    enum OutputContractIdentity: Hashable {
+    nonisolated enum OutputContractIdentity: Hashable {
         case color(ColorContractIdentity)
         case scalarRedUnorm
         case redGreenUnorm
@@ -163,7 +163,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         case preservedRGBAUnorm
     }
 
-    struct ActiveUniformIdentity: Hashable {
+    nonisolated struct ActiveUniformIdentity: Hashable {
         let fieldName: String
         let fieldType: String
         let arrayCount: Int?
@@ -171,7 +171,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let source: UniformSourceSchema
     }
 
-    struct SemanticIdentity: Hashable {
+    nonisolated struct SemanticIdentity: Hashable {
         let shader: ShaderSemanticIdentity
         let textureSlots: [TextureSemanticIdentity?]
         let activeUniforms: [ActiveUniformIdentity]
@@ -181,7 +181,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let runtimeLoopBounds: SceneAuthoredShaderRuntimeLoopBounds
     }
 
-    struct ExactPreparedIdentity: Hashable {
+    nonisolated struct ExactPreparedIdentity: Hashable {
         let cacheKey: String
         let vertexDependency: String
         let vertexModuleDependency: String
@@ -193,7 +193,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let fragmentPrepared: String
     }
 
-    struct ExactTextureIdentity: Hashable {
+    nonisolated struct ExactTextureIdentity: Hashable {
         let reference: SceneResolvedMaterialTemplate.TextureReference
         let registryIdentity: SceneFrameTextureIdentity
         let graphInputSource:
@@ -217,7 +217,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let textureObjectIdentifier: ObjectIdentifier
     }
 
-    struct ExactDynamicUniformIdentity: Hashable {
+    nonisolated struct ExactDynamicUniformIdentity: Hashable {
         let target: SceneDynamicTarget
         let declaredSource: SceneResolvedMaterialTemplate.DynamicUniformSource
         let resolvedSource: SceneDynamicSource
@@ -226,7 +226,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         ]
     }
 
-    struct ExactIdentity: Hashable {
+    nonisolated struct ExactIdentity: Hashable {
         let semanticIdentity: SemanticIdentity
         let prepared: ExactPreparedIdentity
         let textureSlots: [ExactTextureIdentity?]
@@ -234,7 +234,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         let dynamicUniforms: [ExactDynamicUniformIdentity]
     }
 
-    enum PassRole: String, Hashable {
+    nonisolated enum PassRole: String, Hashable {
         case offscreenOverwrite
         case offscreenAttachmentOverwrite
         case terminalSourceOver
@@ -268,7 +268,7 @@ nonisolated extension SceneResolvedMaterialProgram {
         }
     }
 
-    struct MetalCompileStateKey: Hashable {
+    nonisolated struct MetalCompileStateKey: Hashable {
         let passRole: PassRole
         let shader: ShaderSemanticIdentity
         let renderState: RenderStateIdentity

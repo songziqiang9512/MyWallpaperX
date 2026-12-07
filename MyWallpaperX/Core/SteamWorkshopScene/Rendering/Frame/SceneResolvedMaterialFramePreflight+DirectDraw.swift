@@ -1,8 +1,8 @@
 import CoreGraphics
 import simd
 
-extension SceneMetalRenderer {
-    struct DirectDrawFrameTargetGeometry {
+nonisolated extension SceneMetalRenderer {
+    nonisolated struct DirectDrawFrameTargetGeometry {
         let outputModelViewProjection: simd_float4x4
         let pixelSize: CGSize
         let authoredDomain: SceneDirectDrawOutputGeometry.Resolved?

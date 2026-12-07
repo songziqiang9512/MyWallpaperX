@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     /// Seal transfers ledgers to pendingSubmissions, but does not enqueue the
     /// buffer. A failed sibling surface can cancel that precise pending suffix
     /// without waiting for a completion that will never occur.
@@ -73,7 +73,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
         return true
     }
 
-    enum LedgerTerminal {
+    nonisolated enum LedgerTerminal {
         case succeeded(
             retainedHistoryPins: Set<ObjectIdentifier>
         )

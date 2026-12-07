@@ -1,6 +1,6 @@
 import Foundation
 
-enum SceneBaseMaterialProviderBindingCompiler {
+nonisolated enum SceneBaseMaterialProviderBindingCompiler {
     /// Share the complete prepared proof only where its actual property producer
     /// and source consumer agree. Unsupported inputs cannot lower color alone.
     nonisolated static func admittedSourceMaterials(

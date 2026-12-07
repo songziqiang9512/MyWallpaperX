@@ -445,7 +445,7 @@ nonisolated struct SceneGraphExecutionObservation: Sendable {
         )
     }
 
-    private struct TargetDescriptorEvidence: Equatable, Comparable {
+    nonisolated private struct TargetDescriptorEvidence: Equatable, Comparable {
         let logicalIdentity: String
         let width, height: Int
         let format: String

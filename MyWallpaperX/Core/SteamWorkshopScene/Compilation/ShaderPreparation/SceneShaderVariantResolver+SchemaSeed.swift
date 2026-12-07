@@ -111,13 +111,13 @@ nonisolated enum SceneShaderVariantSchemaSeed {
         return result.sorted { $0.relativePath < $1.relativePath }
     }
 
-    private struct Collector {
-        private struct SelfGatedReadinessCandidate {
+    nonisolated private struct Collector {
+        nonisolated private struct SelfGatedReadinessCandidate {
             let annotation: SceneShaderContract.Annotation
             let declaration: SceneShaderContract.Declaration
         }
 
-        private struct ConditionalFrame {
+        nonisolated private struct ConditionalFrame {
             var selfGatedReadinessCombo: String?
             var reachedElse = false
             var candidates: [SelfGatedReadinessCandidate] = []

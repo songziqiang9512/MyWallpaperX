@@ -4,13 +4,13 @@ import Foundation
 /// binding selects one typed resource in the existing frame registry; it never
 /// publishes that resource as a layer source or owns compositor output.
 nonisolated struct SceneBaseMaterialProviderBindingProgram {
-    struct BaseMaterialBinding: Hashable {
-        enum Source: String, Hashable {
+    nonisolated struct BaseMaterialBinding: Hashable {
+        nonisolated enum Source: String, Hashable {
             case layerInstance = "layer-instance"
             case materialPass = "material-pass"
         }
 
-        enum Provider: Hashable {
+        nonisolated enum Provider: Hashable {
             case current
             case previous
             case userProperty(SceneUserPropertyTextureIdentity)

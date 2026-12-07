@@ -1,9 +1,10 @@
 import Foundation
+import Synchronization
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     typealias Template = SceneResolvedMaterialTemplate
 
-    struct DynamicProducerCatalog {
+    nonisolated struct DynamicProducerCatalog {
         typealias UserProperty = SceneDynamicUserPropertyProducer
 
         let userProperties: Set<UserProperty>
@@ -59,12 +60,12 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
         let workers = min(max(maximumStageWorkers, 1), admitted.products.count)
         let resultLock = NSLock()
         var preparationError: Error?
-        var programResults = Array<(
+        let programResults = Mutex(Array<(
             topologies: Set<StageCapability.PassthroughTopology>,
             result: Result<CompiledStages, Rejection>
         )?>(
             repeating: nil, count: admitted.products.count
-        )
+        ))
         DispatchQueue.concurrentPerform(iterations: workers) { worker in
             for index in stride(from: worker, to: admitted.products.count, by: workers) {
                 do {
@@ -114,7 +115,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                         backbufferFormat: backbufferFormat,
                         cancellationCheck: cancellationCheck
                     )
-                    resultLock.withLock { programResults[index] = (topologies, programResult) }
+                    programResults.withLock { $0[index] = (topologies, programResult) }
                 } catch {
                     resultLock.withLock {
                         if preparationError == nil { preparationError = error }
@@ -135,7 +136,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
             }
             let initiallyInactive = admitted.initiallyInactiveEffectKeys
                 .contains(effect.key)
-            guard let preparation = programResults[index] else {
+            guard let preparation = programResults.withLock({ $0[index] }) else {
                 return .failure(rejection("execution-stage-conservation"))
             }
             let passthroughTopologies = preparation.topologies

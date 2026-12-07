@@ -4,7 +4,7 @@ import Foundation
 /// carrier blend before moving every color sample into straight space and the
 /// one terminal output back to the premultiplied compositor boundary.
 nonisolated enum SceneGenericShaderSameSlotCarrierBlendLowering {
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let range: Range<String.Index>
         let slot: Int
     }

@@ -1,14 +1,14 @@
 import Foundation
 
 nonisolated extension SceneRenderDescriptor {
-    enum ColorMipSource: String, Codable {
+    nonisolated enum ColorMipSource: String, Codable {
         case ordinary
         case projectedOrdinary
         case litCapture
         case userPropertyFallback
     }
 
-    struct Layer: Identifiable, Codable {
+    nonisolated struct Layer: Identifiable, Codable {
         let id: Int
         let layerIndex: Int
         let name: String?

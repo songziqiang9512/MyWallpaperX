@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialInFlightCapacity {
+nonisolated extension SceneResolvedMaterialInFlightCapacity {
     static func admitsNewSubmission(
         _ entries: some Sequence<SceneOffscreenTextureAllocationCache.Entry>,
         graphKey: SceneLayerGraphTargetPlan.Key
@@ -28,15 +28,15 @@ extension SceneResolvedMaterialInFlightCapacity {
     }
 }
 
-final class SceneOffscreenTexturePool {
+nonisolated final class SceneOffscreenTexturePool {
     /// A neutral source-copy target used by structural composition. Effect
     /// stages never receive this surface; they use persistent graph targets.
-    struct CompositionTarget {
+    nonisolated struct CompositionTarget {
         let texture: MTLTexture
         let pin: SceneGraphRenderTargetResidencyPin?
     }
 
-    struct SharedGraphPair {
+    nonisolated struct SharedGraphPair {
         let first: MTLTexture
         let second: MTLTexture
     }
@@ -94,7 +94,7 @@ final class SceneOffscreenTexturePool {
         )
     }
 
-    enum CompositionUse { case shared, terminalResolve, colorSuffix }
+    nonisolated enum CompositionUse { case shared, terminalResolve, colorSuffix }
 
     func compositionTarget(
         width requestedWidth: Int,
@@ -137,7 +137,7 @@ final class SceneOffscreenTexturePool {
         return current
     }
 
-    struct PinnedTexture {
+    nonisolated struct PinnedTexture {
         let texture: MTLTexture
         let pin: SceneGraphRenderTargetResidencyPin
     }
@@ -229,7 +229,7 @@ final class SceneOffscreenTexturePool {
             commandBuffer: commandBuffer, textureFactory: nil)?.values.first
     }
 
-    private enum FrameTextureKind {
+    nonisolated private enum FrameTextureKind {
         case composition, environment(cleared: Bool), shadow(Int), modelCameraDepth, sourceMaterial(Int)
         case terminalInput(layerID: Int, slot: Int)
         case puppetClipping(layerID: Int, clipID: Int, domain: UUID)
@@ -479,12 +479,12 @@ final class SceneOffscreenTexturePool {
     /// M4.1：persistentTargetPlansResult 的内容键身份。capability token
     /// 值等价于 owner+capability+layer（catalog 不可变）——图集合随
     /// capabilityID 不变；capability 换代自动换键。
-    struct PersistentPlansMemoIdentity: Hashable {
+    nonisolated struct PersistentPlansMemoIdentity: Hashable {
         let capabilityToken: SceneResolvedMaterialExecutionCapabilityCatalog.Token
         let layerID: Int
     }
 
-    private struct PersistentPlansMemoKey: Hashable {
+    nonisolated private struct PersistentPlansMemoKey: Hashable {
         let identity: PersistentPlansMemoIdentity
         /// 缺口 5b 候选 A：原始 extent policy 纳入 memo 键——规划档位
         /// 变更时旧条目不可能命中新计划（M4.1 键覆盖全部输入）。
@@ -495,7 +495,7 @@ final class SceneOffscreenTexturePool {
         let materialFunctionTargets: [SceneAuthoredEffectRenderPlan.EffectKey: Set<SceneAuthoredEffectRenderPlan.TextureIdentity>]
     }
 
-    private struct PersistentPlansMemoValue {
+    nonisolated private struct PersistentPlansMemoValue {
         let plans: [SceneGraphRenderTargetPlan]
         let makeInputsDigests: [Int]
         let width: Int

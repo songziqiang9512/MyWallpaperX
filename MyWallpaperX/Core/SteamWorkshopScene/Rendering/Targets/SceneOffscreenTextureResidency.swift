@@ -1,17 +1,17 @@
 import Foundation
 import Metal
 
-final class ScenePreparedPersistentGraphTargets {
+nonisolated final class ScenePreparedPersistentGraphTargets {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
-    struct HistoryRehydrateCopy {
+    nonisolated struct HistoryRehydrateCopy {
         let sourceToken: Token
         let sourceTexture: MTLTexture
         let targetToken: Token
         let targetTexture: MTLTexture
     }
-    struct Commit {
+    nonisolated struct Commit {
         let leases: [SceneGraphRenderTargetLease]
         let submissionPin: SceneGraphRenderTargetResidencyPin
         let historyPinsByEffect: [EffectKey: SceneGraphRenderTargetResidencyPin]
@@ -23,7 +23,7 @@ final class ScenePreparedPersistentGraphTargets {
             sharedPairPin?.release()
         }
     }
-    struct CommitRequest {
+    nonisolated struct CommitRequest {
         let cache: SceneOffscreenTextureAllocationCache
         let candidate: SceneOffscreenTextureAllocationCache.Candidate
         let reservation: SceneOffscreenTextureAllocationCache.GraphReservation
@@ -34,7 +34,7 @@ final class ScenePreparedPersistentGraphTargets {
         let commandBuffer: MTLCommandBuffer?
     }
 
-    struct AdmissionInput {
+    nonisolated struct AdmissionInput {
         let historyRehydrateCopiesByEffect: [EffectKey: [HistoryRehydrateCopy]]
         let cache: SceneOffscreenTextureAllocationCache
         let candidate: SceneOffscreenTextureAllocationCache.Candidate
@@ -103,11 +103,11 @@ final class ScenePreparedPersistentGraphTargets {
     }
 }
 
-final class SceneGraphRenderTargetResidencyPin: @unchecked Sendable {
+nonisolated final class SceneGraphRenderTargetResidencyPin: @unchecked Sendable {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
-    enum Purpose: Hashable {
+    nonisolated enum Purpose: Hashable {
         case submission
         case sceneColor
         case history(EffectKey, Set<Token>)
@@ -148,7 +148,7 @@ final class SceneGraphRenderTargetResidencyPin: @unchecked Sendable {
     deinit { release() }
 }
 
-struct SceneGraphHistoryResidency {
+nonisolated struct SceneGraphHistoryResidency {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
@@ -276,7 +276,7 @@ struct SceneGraphHistoryResidency {
     }
 }
 
-struct SceneGraphHistorySeed {
+nonisolated struct SceneGraphHistorySeed {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
     let generation: UInt64
@@ -285,7 +285,7 @@ struct SceneGraphHistorySeed {
     let tokensByEffect: [EffectKey: Set<Token>]
 }
 
-struct SceneLayerGraphTargetAllocation {
+nonisolated struct SceneLayerGraphTargetAllocation {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
 

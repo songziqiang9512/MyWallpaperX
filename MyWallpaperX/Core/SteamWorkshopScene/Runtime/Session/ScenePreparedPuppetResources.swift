@@ -2,7 +2,7 @@ import Foundation
 
 /// Immutable CPU model preparation retained by the existing launch resources.
 /// Actual authored poses and default creation poses never share a selection.
-struct ScenePreparedPuppetResources {
+nonisolated struct ScenePreparedPuppetResources {
     let assetsByMeshPath: [String: ScenePuppetLayerLoad.AssetPreparation]
     let posesByLayerID: [Int: ScenePuppetLayerLoad.PreparedPose]
     private let defaultPosesByMeshPath: [String: ScenePuppetLayerLoad.PreparedPose]

@@ -2,8 +2,8 @@ import Foundation
 import Metal
 import simd
 
-final class ScenePointVolumePipeline {
-    struct Camera {
+nonisolated final class ScenePointVolumePipeline {
+    nonisolated struct Camera {
         let originAndNear: SIMD4<Float>
         let forwardAndFar: SIMD4<Float>
         let horizontal: SIMD4<Float>
@@ -32,19 +32,19 @@ final class ScenePointVolumePipeline {
         }
     }
 
-    fileprivate struct Light {
+    nonisolated fileprivate struct Light {
         var centerAndRadius: SIMD4<Float>
         var radianceAndExponent: SIMD4<Float>
     }
 
-    struct PreparedDraw {
+    nonisolated struct PreparedDraw {
         fileprivate let lights: [Light]
         fileprivate let camera: Camera
         let scissor: MTLScissorRect?
         let usesOnlyAnalyticIntegration: Bool
     }
 
-    struct DepthFootprint {
+    nonisolated struct DepthFootprint {
         let width: Int
         let height: Int
         let viewport: MTLViewport?
@@ -78,7 +78,7 @@ final class ScenePointVolumePipeline {
         }
     }
 
-    private struct ScreenProjection {
+    nonisolated private struct ScreenProjection {
         let origin: SIMD3<Double>
         let right: SIMD3<Double>
         let up: SIMD3<Double>

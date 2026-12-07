@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-enum SceneLayerPlacementSummary {
+nonisolated enum SceneLayerPlacementSummary {
     static func make(
         layer: SceneRenderDescriptor.Layer,
         worldFrame: simd_float4x4

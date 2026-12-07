@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneDependencyFrameRuntime {
+nonisolated extension SceneDependencyFrameRuntime {
     /// Verifies that every prepared provider output can feed its independently
     /// reserved named target. Flat providers copy the output; geometry
     /// providers sample it while rasterizing their mesh into a local target.

@@ -58,7 +58,7 @@ nonisolated enum SceneAutomaticTextureProjection {
         return SIMD2(width, height)
     }
 
-    struct Source: Sendable {
+    nonisolated struct Source: Sendable {
         var worldExtent: SIMD2<Double>
         var layerIDs: [Int]
         var captureExtent: SIMD2<Int> = .zero

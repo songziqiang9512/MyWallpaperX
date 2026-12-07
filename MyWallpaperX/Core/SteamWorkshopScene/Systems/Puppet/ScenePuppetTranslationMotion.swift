@@ -4,7 +4,7 @@ import simd
 /// A value owned by Puppet playback, integrated before the script override.
 /// Uses the closed-form damped oscillator so a long display frame cannot
 /// destabilize a stiff spring. No asset parsing or wall clock lives here.
-struct ScenePuppetTranslationMotion: Equatable {
+nonisolated struct ScenePuppetTranslationMotion: Equatable {
     var velocity: SIMD3<Float> = .zero
     var previousTarget: SIMD3<Float>?
     private var worldPosition: SIMD3<Float>?

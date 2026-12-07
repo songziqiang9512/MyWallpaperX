@@ -147,7 +147,7 @@ nonisolated enum SceneGenericShaderSameSlotColorBlendAlphaUnionLowering {
             .insertingBoundaryHelpers(into: transformed)
     }
 
-    private struct CompilerRGBBlend {
+    nonisolated private struct CompilerRGBBlend {
         let factor: String
         let firstRange: NSRange
         let lastRange: NSRange

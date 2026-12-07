@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import QuartzCore
 import simd
-struct SceneMetalRenderer {
+nonisolated struct SceneMetalRenderer {
     let device: MTLDevice
     let commandQueue: MTLCommandQueue
     let renderDescriptor: SceneRenderDescriptor

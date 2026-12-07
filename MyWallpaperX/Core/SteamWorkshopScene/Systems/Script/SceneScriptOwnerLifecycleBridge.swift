@@ -31,7 +31,7 @@ nonisolated protocol SceneScriptValueOwnerProgramRetirement: AnyObject {
     var retiredTargets: Set<SceneDynamicTarget> { get set }
 }
 
-extension SceneScriptValueOwnerProgramRetirement {
+nonisolated extension SceneScriptValueOwnerProgramRetirement {
     /// Called after the topology commit and every peer journal is finalized.
     func retire(
         layerIDs: Set<Int>, frame: SceneScriptFrameInput,

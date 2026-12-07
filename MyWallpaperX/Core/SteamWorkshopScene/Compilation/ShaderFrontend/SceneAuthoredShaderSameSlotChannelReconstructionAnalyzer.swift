@@ -7,7 +7,7 @@ nonisolated enum SceneAuthoredShaderSameSlotChannelReconstructionAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct Sample {
+    nonisolated private struct Sample {
         let name: String
         let definition: Int
         let slot: Int

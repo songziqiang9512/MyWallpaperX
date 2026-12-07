@@ -3,7 +3,7 @@ import Foundation
 nonisolated struct SceneGraphRenderTargetPlan: Equatable {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    enum TextureFormat: String {
+    nonisolated enum TextureFormat: String {
         case r8
         case rg88
         case r16f
@@ -13,30 +13,30 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
         case rgba16f
     }
 
-    enum UVAddressMode: String, Equatable {
+    nonisolated enum UVAddressMode: String, Equatable {
         case clampToEdge
         case repeatWrap
     }
 
-    struct PixelExtent: Equatable {
+    nonisolated struct PixelExtent: Equatable {
         let width: Int
         let height: Int
     }
 
-    struct ScaledFramebufferBase: Hashable {
+    nonisolated struct ScaledFramebufferBase: Hashable {
         let width: Int
         let height: Int
         var maximumTargetDimension: Int? = nil
     }
 
-    struct ClearColor: Equatable {
+    nonisolated struct ClearColor: Equatable {
         let red: Double
         let green: Double
         let blue: Double
         let alpha: Double
     }
 
-    struct Lifetime: Equatable {
+    nonisolated struct Lifetime: Equatable {
         let firstWriteNodeIndex: Int
         let lastWriteNodeIndex: Int
         let firstReadNodeIndex: Int?
@@ -44,7 +44,7 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
         var requiresHistorySeed = false
     }
 
-    struct LogicalTarget: Equatable {
+    nonisolated struct LogicalTarget: Equatable {
         let identity: Graph.TextureIdentity
         let extent: PixelExtent
         let format: TextureFormat
@@ -54,24 +54,24 @@ nonisolated struct SceneGraphRenderTargetPlan: Equatable {
         let initialClear: ClearColor?
     }
 
-    struct FeedbackHistoryProfile: Equatable {
+    nonisolated struct FeedbackHistoryProfile: Equatable {
         let seedTargets: Set<Graph.TextureIdentity>
         let stateTargets: Set<Graph.TextureIdentity>
     }
 
-    enum CommandKind: String, Equatable {
+    nonisolated enum CommandKind: String, Equatable {
         case copy
         case swap
     }
 
-    struct Command: Equatable {
+    nonisolated struct Command: Equatable {
         let nodeIndex: Int
         let kind: CommandKind
         let source: Graph.TextureIdentity
         let target: Graph.TextureIdentity
     }
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case invalidInputExtent
         case executionMismatch
         case incompleteIdentity

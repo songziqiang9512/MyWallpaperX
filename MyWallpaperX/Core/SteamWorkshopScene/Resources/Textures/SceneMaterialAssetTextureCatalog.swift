@@ -15,15 +15,15 @@ nonisolated struct SceneTextureAtlasConditions {
 
 /// Scene/device assets prepared before the first frame. The catalog exclusively
 /// owns animated asset providers; frame publication remains the registry's job.
-final class SceneMaterialAssetTextureCatalog {
-    struct ConditionalAsset {
+nonisolated final class SceneMaterialAssetTextureCatalog {
+    nonisolated struct ConditionalAsset {
         let input: SceneResourceView.FileInput
         let conditions: SceneTextureAtlasConditions
         let selection: Set<UInt32>
         var identities: Set<SceneAssetTextureIdentity> = []
     }
 
-    fileprivate struct AnimatedDefinition {
+    nonisolated fileprivate struct AnimatedDefinition {
         let identity: SceneAssetTextureIdentity
         let base: SceneTextureCandidate
         let frames: [SceneTexContainer.SpriteFrame]
@@ -43,8 +43,8 @@ final class SceneMaterialAssetTextureCatalog {
 
     /// Per-runtime/surface playback state created from immutable launch facts.
     /// It emits typed provider values only; the frame registry owns publication.
-    final class FrameProvider {
-        private struct Cursor {
+    nonisolated final class FrameProvider {
+        nonisolated private struct Cursor {
             let frameIndex: Int
             let contentGeneration: UInt64
         }

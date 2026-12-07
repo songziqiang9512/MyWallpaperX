@@ -4,7 +4,7 @@ import Foundation
 nonisolated enum SceneAuthoredShaderDeadBindingAnalyzer {
     private static let maximumProjectionStatements = 512
     private static let maximumProjectionWork = 1_000_000
-    struct Projection {
+    nonisolated struct Projection {
         let activeSamplerNames: Set<String>
         let omittedUniformNames: Set<String>
         let omittedVertexStatementRanges: [Range<Int>]
@@ -218,7 +218,7 @@ nonisolated enum SceneAuthoredShaderDeadBindingAnalyzer {
         return (vertex, fragment)
     }
 
-    private struct LexicalSamplerProjection {
+    nonisolated private struct LexicalSamplerProjection {
         let declarations: Set<String>
         let references: Set<String>
     }

@@ -1,12 +1,12 @@
 import Foundation
 import Metal
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// The only frame result that the host scheduler may use to advance a
     /// frame plan. A drawable may be acquired and CPU/GPU work may be prepared
     /// without producing a presented frame, so `submitted` is kept distinct
     /// from deferred and rejected work.
-    enum FrameOutcome: Equatable {
+    nonisolated enum FrameOutcome: Equatable {
         case submitted
         case prepared(PreparedFrame)
         case deferred(reasonCode: String)
@@ -38,7 +38,7 @@ extension SceneMetalRenderer {
     }
 
     /// Facts about this prepared output, never a decoder or promotion owner.
-    struct InitialVideoPresentation {
+    nonisolated struct InitialVideoPresentation {
         var readyLayerIDs: Set<Int> = []
         // Startup also waits for group inputs; the surface sets exclude them.
         var pendingLayerIDs: Set<Int> = []
@@ -49,7 +49,7 @@ extension SceneMetalRenderer {
 
     /// A synchronous candidate for one display. Dropping it releases only its
     /// unsubmitted resources; GPU ownership starts only in submit().
-    final class PreparedFrame: Equatable {
+    nonisolated final class PreparedFrame: Equatable {
         let initialVideoPresentation: InitialVideoPresentation?
         let renderUse: SceneFrameRenderUse?
 #if DEBUG
@@ -173,7 +173,7 @@ extension SceneMetalRenderer {
         return .submitted
     }
 
-    enum ResolvedMaterialFrameAdmission {
+    nonisolated enum ResolvedMaterialFrameAdmission {
         case ready(plans: [Int: SceneResolvedMaterialFrameTargetPlan],
                    preparationSchedule: SceneDependencyRenderPlan.PreparationSchedule,
                    preparationRequests: [SceneResolvedMaterialRuntimeBridge.FramePreparationRequest],

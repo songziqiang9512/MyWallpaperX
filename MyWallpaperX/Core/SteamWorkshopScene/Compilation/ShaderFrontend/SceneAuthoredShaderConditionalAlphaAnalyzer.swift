@@ -8,7 +8,7 @@ nonisolated enum SceneAuthoredShaderConditionalAlphaAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct Branches {
+    nonisolated private struct Branches {
         let thenBody: Range<Int>
         let elseBody: Range<Int>
     }

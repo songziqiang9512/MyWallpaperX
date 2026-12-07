@@ -1,7 +1,7 @@
 import Foundation
 
-extension SceneResolvedMaterialPassEncoder {
-    enum PreparationFailure: Error, Equatable {
+nonisolated extension SceneResolvedMaterialPassEncoder {
+    nonisolated enum PreparationFailure: Error, Equatable {
         case fragmentOutputRejected
         case targetRejected
         case uniformsRejected

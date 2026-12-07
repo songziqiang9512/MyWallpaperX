@@ -9,7 +9,7 @@ nonisolated enum SceneResolvedMaterialTextureResolver {
     typealias Template = SceneResolvedMaterialTemplate
     typealias ChannelUse = SceneAuthoredShaderProgram.TextureBinding.ChannelUse
 
-    struct Resolution {
+    nonisolated struct Resolution {
         let variant: SceneResolvedMaterialCompiledVariant
         let slots: [Program.TextureSlot?]
 

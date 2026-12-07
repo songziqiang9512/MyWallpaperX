@@ -6,41 +6,41 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    fileprivate enum ValueKind: Equatable {
+    nonisolated fileprivate enum ValueKind: Equatable {
         case scalar
         case vector
         case sampler(Int)
         case projectedSample(Int)
     }
 
-    fileprivate enum Ownership {
+    nonisolated fileprivate enum Ownership {
         case uniform
         case host
         case local
     }
 
-    fileprivate struct Fact {
+    nonisolated fileprivate struct Fact {
         let kind: ValueKind
         let ownership: Ownership
         let carrierDerived: Bool
     }
 
-    struct State {
+    nonisolated struct State {
         fileprivate var facts: [String: Fact]
         fileprivate var declaredLocals: Set<String>
     }
 
-    private struct LocalDeclaration {
+    nonisolated private struct LocalDeclaration {
         let type: String
         let name: String
         let expression: [Token]
     }
 
-    private struct ParsedValue {
+    nonisolated private struct ParsedValue {
         var kind: ValueKind
     }
 
-    private struct Parser {
+    nonisolated private struct Parser {
         let tokens: [Token]
         let state: State
         let dataSlots: Set<Int>
@@ -492,7 +492,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
             && tokens[cursor + 1].text == "="
     }
 
-    private struct CallRange {
+    nonisolated private struct CallRange {
         let name: String
         let arguments: Range<Int>
         let arity: Int
@@ -543,7 +543,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
             && !hasAuthoredFunction(named: call.name, fragment: fragment)
     }
 
-    private struct ParsedCall {
+    nonisolated private struct ParsedCall {
         let name: String
         let arguments: [[Token]]
     }

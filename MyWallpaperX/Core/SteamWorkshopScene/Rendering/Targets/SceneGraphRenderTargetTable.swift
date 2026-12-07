@@ -1,15 +1,15 @@
 import Foundation
 import Metal
 
-struct SceneGraphRenderTargetTable {
+nonisolated struct SceneGraphRenderTargetTable {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    struct FullFramePair {
+    nonisolated struct FullFramePair {
         let first: MTLTexture
         let second: MTLTexture
     }
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case invalidPlan
         case invalidByteBudget
         case byteCostOverflow
@@ -129,7 +129,7 @@ struct SceneGraphRenderTargetTable {
         ))
     }
 
-    struct Specification {
+    nonisolated struct Specification {
         let identity: Graph.TextureIdentity
         let extent: SceneGraphRenderTargetPlan.PixelExtent
         let format: SceneGraphRenderTargetPlan.TextureFormat

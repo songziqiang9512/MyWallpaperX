@@ -12,7 +12,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
 
     typealias Key = SceneResolvedMaterialKey
 
-    struct SourceMaterialKey: Hashable {
+    nonisolated struct SourceMaterialKey: Hashable {
         let layerID: Int
         let modelPath: String
         let materialPath: String
@@ -23,7 +23,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         }
     }
 
-    enum DemandOwner: Hashable {
+    nonisolated enum DemandOwner: Hashable {
         case effect(Key)
         case sourceMaterial(SourceMaterialKey)
 
@@ -35,8 +35,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         }
     }
 
-    struct SourceMaterialEntry {
-        struct WithoutEnvironment {
+    nonisolated struct SourceMaterialEntry {
+        nonisolated struct WithoutEnvironment {
             let template: Template
             let textureFormatSlots: Result<Set<Int>, Failure>
             let formatSeedSamplers: [Int: SceneResolvedMaterialShaderSchema.Sampler]
@@ -50,18 +50,18 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         var mayReadSceneEnvironment = false
     }
 
-    enum Entry {
+    nonisolated enum Entry {
         case template(Template, textureFormatSlots: Result<Set<Int>, Failure>)
         case failure(Failure)
     }
 
-    struct ResourceDemandIssue: Hashable {
-        enum Code: String {
+    nonisolated struct ResourceDemandIssue: Hashable {
+        nonisolated enum Code: String {
             case samplerSchemaUnavailable = "sampler-schema-unavailable"
             case purposeUnproven = "texture-purpose-unproven"
         }
 
-        enum Reference: Hashable {
+        nonisolated enum Reference: Hashable {
             case asset(SceneVFSAssetPath)
             case userProperty(String)
             case system(String)
@@ -95,7 +95,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
 
     typealias SystemProviderDemand = SceneSystemProviderTextureIdentity
 
-    private enum ResourceDemandAnalysis {
+    nonisolated private enum ResourceDemandAnalysis {
         case ready(
             textureFormatSlots: Set<Int>,
             samplers: [Int: Set<SceneResolvedMaterialShaderSchema.Sampler>],
@@ -104,8 +104,8 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         case failed(String, textureFormatSlots: Result<Set<Int>, Failure>)
     }
 
-    private final class ResourceDemandAnalysisCache: @unchecked Sendable {
-        private enum Entry {
+    nonisolated private final class ResourceDemandAnalysisCache: @unchecked Sendable {
+        nonisolated private enum Entry {
             case preparing
             case ready(ResourceDemandAnalysis)
         }
@@ -141,7 +141,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
         }
     }
 
-    private struct CompilationOutcome {
+    nonisolated private struct CompilationOutcome {
         let key: Key
         let entry: Entry
         let assetDemands: Set<SceneAssetTextureIdentity>
@@ -154,7 +154,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
     let sourceMaterialEntries: [Int: SourceMaterialEntry]
     let sourceMaterialTargetFormat: SceneGraphRenderTargetPlan.TextureFormat
     let capturedSourceFormats: [SceneVFSAssetPath: SceneTexturePathResolver.CapturedFormat]
-    enum AssetDemandOwner: Equatable {
+    nonisolated enum AssetDemandOwner: Equatable {
         case effect(Graph.EffectKey)
         case independent
     }

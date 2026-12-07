@@ -9,7 +9,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
     typealias RouteState = SceneGenericShaderRouteState
     typealias CapabilityProfile = SceneGenericShaderCapabilityProfile
 
-    enum Resolution {
+    nonisolated enum Resolution {
         case accepted(
             program: SceneAuthoredShaderProgram,
             premultipliedColorInputSlots: Set<Int>,
@@ -24,7 +24,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
         )
     }
 
-    enum ProgramLoadFailure: Error {
+    nonisolated enum ProgramLoadFailure: Error {
         case contractRejected
         case compiler(SceneGenericShaderCompiler.Failure)
 
@@ -51,7 +51,7 @@ nonisolated enum SceneResolvedMaterialGenericShaderArtifactCache {
     private static let resolutionCache =
         SceneResolvedMaterialGenericShaderResolutionCache()
 #if DEBUG
-    final class RouteTelemetry: @unchecked Sendable {
+    nonisolated final class RouteTelemetry: @unchecked Sendable {
         private let lock = NSLock()
         private var counts: [String: Int] = [:]
 

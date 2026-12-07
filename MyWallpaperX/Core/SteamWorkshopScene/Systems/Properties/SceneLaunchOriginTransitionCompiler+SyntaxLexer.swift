@@ -69,7 +69,7 @@ nonisolated enum SceneLaunchOriginTransitionLexer {
         return result.complete ? result.tokens : nil
     }
 
-    private struct ScanResult {
+    nonisolated private struct ScanResult {
         let tokens: [SceneLaunchOriginTransitionToken]
         let complete: Bool
     }

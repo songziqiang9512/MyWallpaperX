@@ -202,7 +202,7 @@ nonisolated extension SceneGenericShaderStraightAlphaPreservingLowering {
             .insertingBoundaryHelpers(into: transformed)
     }
 
-    private struct TextureSampleCall {
+    nonisolated private struct TextureSampleCall {
         let range: NSRange
         let slot: Int
     }

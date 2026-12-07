@@ -19,16 +19,16 @@ nonisolated struct SceneUserPropertyPath: Codable, Equatable, Hashable, CustomSt
 }
 
 nonisolated enum SceneUserPropertyBindingTarget: Codable, Equatable, Hashable {
-    enum TextField: String, Codable {
+    nonisolated enum TextField: String, Codable {
         case content
         case pointSize
         case maxWidth
         case color
     }
 
-    enum TransformField: String, Codable { case origin, scale }
+    nonisolated enum TransformField: String, Codable { case origin, scale }
 
-    enum ParticleField: String, Codable {
+    nonisolated enum ParticleField: String, Codable {
         case alpha, size, lifetime, rate, speed, count, color, normalizedColor, brightness
     }
 
@@ -113,7 +113,7 @@ nonisolated struct SceneUserPropertyBinding: Codable, Equatable, Hashable {
 }
 
 nonisolated struct SceneUserPropertyBindingDiagnostic: Codable, Equatable, Hashable {
-    enum Kind: String, Codable {
+    nonisolated enum Kind: String, Codable {
         case malformedUserReference
         case unsupportedTarget
         case unsupportedConditionalTarget
@@ -486,7 +486,7 @@ nonisolated struct SceneUserPropertyBindingParser {
         return .unsupported(reason: String(localized: "The core layer hasn’t classified this binding target"))
     }
 
-    enum ReferenceError: Error {
+    nonisolated enum ReferenceError: Error {
         case invalidShape
         case invalidCondition
     }

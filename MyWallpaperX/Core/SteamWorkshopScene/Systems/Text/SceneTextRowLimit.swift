@@ -4,7 +4,7 @@ import Foundation
 /// Width and row limits share one prepared CoreText bound policy. Disabled limits
 /// ignore the editor's saved default maxwidth/maxrows values.
 nonisolated enum SceneTextRowLimit {
-    enum LineBounds {
+    nonisolated enum LineBounds {
         case glyphPath
         case typographic
 

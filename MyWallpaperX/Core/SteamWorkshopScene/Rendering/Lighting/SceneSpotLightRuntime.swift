@@ -1,8 +1,8 @@
 import Metal
 import simd
 
-final class SceneSpotLightRuntime {
-    struct Frame {
+nonisolated final class SceneSpotLightRuntime {
+    nonisolated struct Frame {
         let dynamicValues: SceneDynamicSnapshot
         let viewProjection: simd_float4x4
         let mainPass: SceneMainPassEncoder

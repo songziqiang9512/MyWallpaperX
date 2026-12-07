@@ -1,4 +1,4 @@
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func baseMaterialReadyProviderUsesAuthoredLayerColor(
         for layer: SceneRenderDescriptor.Layer,
         dynamicValues: SceneDynamicSnapshot

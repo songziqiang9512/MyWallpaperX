@@ -132,7 +132,7 @@ nonisolated enum SceneScriptPuppetAnimationBridge {
     }
 }
 
-extension SceneScriptQuickJSDomain {
+nonisolated extension SceneScriptQuickJSDomain {
     func bindPuppetAnimationSources(_ runtime: ScenePuppetAnimationPlaybackRuntime) {
         guard puppetAnimationSourceRuntime !== runtime else { return }
         puppetAnimationSourceRuntime = runtime

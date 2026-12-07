@@ -271,7 +271,7 @@ nonisolated struct SceneParticleOperatorExecutionPlan: Sendable {
     }
 }
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     nonisolated func oscillationFactor(
         _ plan: SceneParticleScalarOscillationPlan, particleID: UInt64, age: Double
     ) -> Double {

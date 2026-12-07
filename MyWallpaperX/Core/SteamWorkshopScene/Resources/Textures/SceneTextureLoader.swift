@@ -100,7 +100,7 @@ nonisolated final class SceneTextureLoader {
     typealias Input = SceneResourceView.FileInput
 
     /// An immutable media input, never a decoded or ready texture.
-    struct VideoSourceDeclaration {
+    nonisolated struct VideoSourceDeclaration {
         let input: Input
         let source: SourceKey
         let payload: Data
@@ -132,8 +132,8 @@ nonisolated final class SceneTextureLoader {
         try videoSourceDeclaration(from: .externalFile(url), checkCancellation: checkCancellation)
     }
 
-    private struct TextureKey: Hashable {
-        enum Representation: Hashable {
+    nonisolated private struct TextureKey: Hashable {
+        nonisolated enum Representation: Hashable {
             case purpose(SceneTextureLoadPurpose, baseMip: Int)
             case rawChannels2D
         }
@@ -143,23 +143,23 @@ nonisolated final class SceneTextureLoader {
         let representation: Representation
     }
 
-    struct CandidateLayout {
+    nonisolated struct CandidateLayout {
         let mappedSize: CGSize
         let flags: UInt32
         let format: UInt32
     }
 
-    private struct CachedTexture {
+    nonisolated private struct CachedTexture {
         let texture: MTLTexture
         var rawLayout: CandidateLayout?
     }
 
-    struct IndexedColorSource {
+    nonisolated struct IndexedColorSource {
         let index: SceneTexContainerReader.ColorMipIndex
         fileprivate let lease: SceneTextureDecodeCacheLease
     }
 
-    struct TexResource {
+    nonisolated struct TexResource {
         let indexedColor: IndexedColorSource?
         let container: SceneTexContainer?
         let parseError: String?
@@ -222,7 +222,7 @@ nonisolated final class SceneTextureLoader {
     /// One stable TEX input for a single preparation request. The existing
     /// loader owns parsing/cache admission; consumers can retain the result
     /// briefly even when the decoded-cache budget declines admission.
-    struct PreparedTexSource {
+    nonisolated struct PreparedTexSource {
         let input: Input
         let source: SourceKey
         let resource: TexResource
@@ -233,7 +233,7 @@ nonisolated final class SceneTextureLoader {
         }
     }
 
-    fileprivate enum DirectImageResource {
+    nonisolated fileprivate enum DirectImageResource {
         case decoded(CGImage)
         case failed(String)
     }
@@ -241,7 +241,7 @@ nonisolated final class SceneTextureLoader {
     /// One preparation operation may share captured bytes and a lazy decode.
     /// A metadata queue may retain this value only after source-byte admission;
     /// its consumer removes it before decoding, and releases it after upload.
-    final class PreparedDirectImageSource {
+    nonisolated final class PreparedDirectImageSource {
         let input: Input
         let source: SourceKey
         fileprivate let data: Data?
@@ -269,7 +269,7 @@ nonisolated final class SceneTextureLoader {
         }
     }
 
-    private struct TexEmbeddedImageResource {
+    nonisolated private struct TexEmbeddedImageResource {
         var images: [CGImage] = []
         var failedMip: Int?
     }
@@ -282,7 +282,7 @@ nonisolated final class SceneTextureLoader {
     private var directImageNaturalSizes: [SourceKey: CGSize] = [:]
     // Small source facts accompany published GPU textures even after decoded
     // payload eviction; candidate cache hits never reopen an image for alpha.
-    struct DirectImageFacts {
+    nonisolated struct DirectImageFacts {
         let naturalSize: CGSize
         let isOpaque: Bool
     }

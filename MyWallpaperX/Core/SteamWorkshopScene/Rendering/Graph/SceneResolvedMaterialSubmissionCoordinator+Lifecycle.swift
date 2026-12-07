@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     func namedGraphHistory(retaining providers: Set<Int>) -> [Int: SceneNamedGraphOutput] {
         lock.lock()
         defer { lock.unlock() }

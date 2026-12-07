@@ -4,7 +4,7 @@ import Foundation
 /// proven by the resolved producer domain. The authored control flow and bound
 /// expression remain unchanged in emitted Metal.
 nonisolated enum SceneAuthoredShaderRuntimeLoopAdmission {
-    struct Result {
+    nonisolated struct Result {
         let iterations: Int
         let uniformArrays: Set<String>
     }

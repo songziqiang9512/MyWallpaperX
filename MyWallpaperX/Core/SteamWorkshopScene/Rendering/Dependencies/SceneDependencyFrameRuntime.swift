@@ -2,18 +2,18 @@ import CoreGraphics
 import Metal
 import simd
 
-enum SceneResolvedMaterialDependencyInputResolution {
+nonisolated enum SceneResolvedMaterialDependencyInputResolution {
     case ready(SceneDependencyEffectInput)
     case unavailable(reasonCode: String)
     case invalid(reasonCode: String)
 }
 
-enum SceneResolvedMaterialAggregateInputResolution {
+nonisolated enum SceneResolvedMaterialAggregateInputResolution {
     case ready([SceneDependencyEffectInput])
     case invalid(reasonCode: String)
 }
 
-enum SceneGraphOutputPublicationResult: Equatable {
+nonisolated enum SceneGraphOutputPublicationResult: Equatable {
     case published
     /// The prepared identity is still current, but the color product could
     /// not be encoded or published on this frame. Only color providers may
@@ -24,8 +24,8 @@ enum SceneGraphOutputPublicationResult: Equatable {
     case invalid(reasonCode: String)
 }
 
-final class SceneDependencyFrameRuntime {
-    enum GraphOutputPublicationRole {
+nonisolated final class SceneDependencyFrameRuntime {
+    nonisolated enum GraphOutputPublicationRole {
         /// The authored visible layer publishes before its normal main-pass
         /// composite consumes the same graph execution ticket.
         case visibleMainLoop
@@ -33,8 +33,8 @@ final class SceneDependencyFrameRuntime {
         case namedProviderPrepass
     }
 
-    struct EffectTargetReservation {
-        enum Kind: Hashable {
+    nonisolated struct EffectTargetReservation {
+        nonisolated enum Kind: Hashable {
             case image
             case geometry
             case resolvedMaterial
@@ -93,7 +93,7 @@ final class SceneDependencyFrameRuntime {
     var previousProviderLayerIDs: Set<Int> = []
     var previousProvidersByConsumerLayerID: [Int: Set<Int>] = [:]
     var previousNamedGraphOutputs: [Int: SceneNamedGraphOutput] = [:]
-    private struct PreparationMemo {
+    nonisolated private struct PreparationMemo {
         let authoredLayerIDs: [Int]
         let availableExecutionLayerIDs: Set<Int>
         let visibleRootLayerIDs: Set<Int>
@@ -244,7 +244,7 @@ final class SceneDependencyFrameRuntime {
         plan.blocksStaticLayerSourcePassthrough(for: layerID)
     }
 
-    private enum CaptureTarget {
+    nonisolated private enum CaptureTarget {
         case target(MTLTexture)
         case finished(SceneGraphOutputPublicationResult)
     }

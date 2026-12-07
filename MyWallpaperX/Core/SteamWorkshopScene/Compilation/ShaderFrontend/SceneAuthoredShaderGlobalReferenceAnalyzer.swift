@@ -6,7 +6,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
     typealias Unit = SceneAuthoredShaderSyntaxUnit
     typealias Token = SceneAuthoredShaderToken
 
-    private enum FunctionTask {
+    nonisolated private enum FunctionTask {
         case sequence(end: Int)
         case statement(end: Int, sharesScope: Bool)
         case endBlock(limit: Int, popsScope: Bool)
@@ -15,7 +15,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
         case afterDo(end: Int)
     }
 
-    struct BindingFacts {
+    nonisolated struct BindingFacts {
         var globalDeclarations: SceneAuthoredShaderSyntaxAnalyzer.ValueDeclarationFacts = [:]
         var valueTypes: [Token: SceneAuthoredShaderValueType] = [:]
         var globalIndices: [String: [Int]] = [:]
@@ -24,7 +24,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
         var topLevelStructureTypeNames: Set<String> = []
     }
 
-    private struct Binding {
+    nonisolated private struct Binding {
         let type: SceneAuthoredShaderValueType?
     }
 

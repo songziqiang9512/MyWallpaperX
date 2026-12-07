@@ -7,12 +7,12 @@ nonisolated enum SceneAuthoredShaderOpaqueLoopSampleAverageAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let sampleCount: Int
     }
 
-    private struct LoopFact {
+    nonisolated private struct LoopFact {
         let index: String
         let radius: Int
         let body: Range<Int>

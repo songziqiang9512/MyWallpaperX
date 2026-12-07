@@ -3,7 +3,7 @@ import Foundation
 nonisolated extension SceneMdlStaticModel {
     /// This launch's decoded CPU input. Material discovery and GPU preparation
     /// consume the same parts; raw author bytes do not cross that handoff.
-    struct PreparedSource {
+    nonisolated struct PreparedSource {
         let parts: [SceneMdlStaticModel]
         let animations: Result<SceneMdlPuppetAnimationSet?, Error>?
         let attachments: Result<[SceneMdlPuppetAttachment], Error>

@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Initial image/text terminal admission. Utility sources are evaluated
     /// after their actual capture and enclosing-target geometry is available.
     func initialResolvedTerminalReplayTarget(
@@ -259,7 +259,7 @@ extension SceneMetalRenderer {
         return [resolved]
     }
 
-    struct ImageReflectionDemand {
+    nonisolated struct ImageReflectionDemand {
         var material = false
         var puppet = false
         var hasConsumers: Bool { material || puppet }

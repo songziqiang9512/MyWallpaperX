@@ -6,7 +6,7 @@ import Foundation
 /// Packet ranges refer to zero-based offsets in the caller's original Data;
 /// this type owns neither a file, a decoder, nor a playback clock.
 nonisolated enum SceneWebMContainer {
-    struct Limits: Sendable {
+    nonisolated struct Limits: Sendable {
         var maximumPayloadBytes = 256 * 1024 * 1024
         var maximumPacketBytes = 32 * 1024 * 1024
         var maximumPackets = 60_000
@@ -16,7 +16,7 @@ nonisolated enum SceneWebMContainer {
         var maximumDurationNanoseconds: Int64 = 86_400_000_000_000
     }
 
-    struct Track: Sendable {
+    nonisolated struct Track: Sendable {
         let number: UInt64
         let width: Int
         let height: Int
@@ -28,19 +28,19 @@ nonisolated enum SceneWebMContainer {
         let vpCodecConfiguration: Data
     }
 
-    struct Packet: Sendable {
+    nonisolated struct Packet: Sendable {
         let dataRange: Range<Int>
         let presentationTimeNanoseconds: Int64
         let durationNanoseconds: Int64
         let isKeyframe: Bool
     }
 
-    struct Video: Sendable {
+    nonisolated struct Video: Sendable {
         let track: Track
         let packets: [Packet]
     }
 
-    enum ParseError: Error, Equatable, CustomStringConvertible {
+    nonisolated enum ParseError: Error, Equatable, CustomStringConvertible {
         case malformed(String)
         case unsupported(String)
         case budgetExceeded(String)
@@ -72,13 +72,13 @@ nonisolated enum SceneWebMContainer {
         return try parser.parse()
     }
 
-    private struct Element {
+    nonisolated private struct Element {
         let id: UInt64
         let range: Range<Int>
         let unknownSize: Bool
     }
 
-    private struct RawPacket {
+    nonisolated private struct RawPacket {
         let track: UInt64
         let range: Range<Int>
         let timecode: Int64
@@ -86,7 +86,7 @@ nonisolated enum SceneWebMContainer {
         let keyframe: Bool
     }
 
-    private struct VideoMetadata {
+    nonisolated private struct VideoMetadata {
         var width: UInt64?
         var height: UInt64?
         var displayWidth: UInt64?
@@ -94,7 +94,7 @@ nonisolated enum SceneWebMContainer {
         var colour: [UInt64: UInt64] = [:]
     }
 
-    private struct TrackMetadata {
+    nonisolated private struct TrackMetadata {
         var number: UInt64?
         var type: UInt64?
         var codec: String?
@@ -103,7 +103,7 @@ nonisolated enum SceneWebMContainer {
         var video: VideoMetadata?
     }
 
-    private struct VP9Header: Equatable {
+    nonisolated private struct VP9Header: Equatable {
         let profile: UInt8
         let bitDepth: UInt8
         let chroma: UInt8
@@ -113,7 +113,7 @@ nonisolated enum SceneWebMContainer {
         let height: Int
     }
 
-    private struct Parser {
+    nonisolated private struct Parser {
         let data: Data
         let limits: Limits
         let cancellationCheck: @Sendable () throws -> Void
@@ -657,7 +657,7 @@ nonisolated enum SceneWebMContainer {
         func byte(_ offset: Int) -> UInt8 { data[data.startIndex + offset] }
     }
 
-    private struct Bits {
+    nonisolated private struct Bits {
         let data: Data
         let range: Range<Int>
         var position = 0

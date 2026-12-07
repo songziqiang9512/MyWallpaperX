@@ -28,7 +28,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
     private typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let close: Int
         let function: String
@@ -36,7 +36,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
         let swizzle: String?
     }
 
-    private enum DataProjection {
+    nonisolated private enum DataProjection {
         case scalar
         case vector2
     }
@@ -504,7 +504,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
     }
     // This is the two-color, alpha-preserving subcase of the same filter
     // contract. It consumes the already parsed unit and has no separate owner.
-    private struct RGBDifferenceSample {
+    nonisolated private struct RGBDifferenceSample {
         let variable: String
         let slot: Int
         let coordinate: [String]

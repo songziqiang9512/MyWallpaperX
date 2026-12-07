@@ -3,7 +3,7 @@ import Foundation
 import Metal
 import simd
 
-protocol SceneSpriteTexturePlayback: AnyObject {
+nonisolated protocol SceneSpriteTexturePlayback: AnyObject {
     func encode(
         playbackTime: Float,
         commandBuffer: MTLCommandBuffer,
@@ -13,7 +13,7 @@ protocol SceneSpriteTexturePlayback: AnyObject {
     func discardPreparedFrame()
 }
 
-struct SceneSpriteAnimation {
+nonisolated struct SceneSpriteAnimation {
     let frames: [SceneTexContainer.SpriteFrame]
     let duration: Float
     /// Immutable playback timeline shared by every particle using this texture.
@@ -205,7 +205,7 @@ struct SceneSpriteAnimation {
     }
 }
 
-extension SceneLayerFragmentUniforms {
+nonisolated extension SceneLayerFragmentUniforms {
     static func neutral(
         alpha: Float = 1,
         dependencyBlendMode: Int? = nil

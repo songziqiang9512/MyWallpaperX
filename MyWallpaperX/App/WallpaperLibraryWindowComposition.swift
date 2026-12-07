@@ -421,7 +421,6 @@ import Combine
 
     private func locatePlayingWallpaper() {
         guard permitsInput else { return }
-        let previousPage = workspace.presentation.page
         guard let reference = workspace.locatePlayingWallpaper() else { return }
         let page = workspace.presentation.page
         directoryReturnContext = nil

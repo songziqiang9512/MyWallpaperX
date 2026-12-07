@@ -1,10 +1,10 @@
 import Foundation
 
-extension SceneDocument {
+nonisolated extension SceneDocument {
     /// Authored scene-level host identity; interpolation stays in the shared
     /// Timeline IR and execution remains the existing prepared Program's job.
-    struct SceneGeneralTimeline: Codable, Equatable {
-        enum Host: String, CaseIterable, Codable {
+    nonisolated struct SceneGeneralTimeline: Codable, Equatable {
+        nonisolated enum Host: String, CaseIterable, Codable {
             case bloomStrength = "bloomstrength"
             case zoom
         }
@@ -17,15 +17,15 @@ extension SceneDocument {
     }
 
     // general.* fields that participate in the current 2D runtime.
-    struct GeneralDescriptor: Codable {
-        struct DistanceFog: Codable {
+    nonisolated struct GeneralDescriptor: Codable {
+        nonisolated struct DistanceFog: Codable {
             let color: [Float]
             let start: Float
             let end: Float
             let startDensity: Float
             let endDensity: Float
         }
-        struct CameraShakeDescriptor: Codable {
+        nonisolated struct CameraShakeDescriptor: Codable {
             /// `nil` preserves an authored value whose type could not be proven.
             let enabled: Bool?
             let amplitude: Float?
@@ -41,7 +41,7 @@ extension SceneDocument {
             private let spotValue: Double
             private let tubeValue: Double
 
-            private enum CodingKeys: String, CodingKey {
+            nonisolated private enum CodingKeys: String, CodingKey {
                 case directionalValue = "directional"
                 case pointValue = "point"
                 case spotValue = "spot"
@@ -121,7 +121,7 @@ extension SceneDocument {
     }
 }
 
-extension SceneDocumentLoader {
+nonisolated extension SceneDocumentLoader {
     nonisolated private static func distanceFog(
         _ root: [String: Any]?
     ) -> SceneDocument.GeneralDescriptor.DistanceFog? {

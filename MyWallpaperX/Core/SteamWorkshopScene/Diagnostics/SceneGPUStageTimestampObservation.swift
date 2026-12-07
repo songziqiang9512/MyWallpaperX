@@ -6,7 +6,7 @@ import Synchronization
 // Temporary, one-frame public-counter qualification. Telemetry owns the only
 // request. These helpers never authorize a draw, publication, or submission.
 nonisolated enum SceneGPUStageTimestampHook {
-    struct Configuration {
+    nonisolated struct Configuration {
         let output: URL
         let delay: TimeInterval
     }
@@ -268,8 +268,8 @@ nonisolated final class SceneGPUStageTimestampRequest {
 }
 
 nonisolated final class SceneGPUStageTimestampRecord: @unchecked Sendable {
-    enum SetupFailure: Error { case timestampUnsupported, sampleBufferUnavailable }
-    final class WeakEncoder {
+    nonisolated enum SetupFailure: Error { case timestampUnsupported, sampleBufferUnavailable }
+    nonisolated final class WeakEncoder {
         weak var encoder: AnyObject?
         let row: Int
         init(_ encoder: AnyObject, row: Int) { self.encoder = encoder; self.row = row }

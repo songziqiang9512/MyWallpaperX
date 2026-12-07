@@ -157,7 +157,7 @@ nonisolated struct SteamWorkshopDownloadMetadataSnapshot: Codable {
 
 enum SteamWorkshopBrowseSection: Hashable { case discovery, personal }
 
-struct SteamWorkshopSearchOrder: Equatable {
+nonisolated struct SteamWorkshopSearchOrder: Equatable {
     /// An absent source uses Valve's text relevance order.
     var source: SteamWorkshopSource?
     var trendingWindow: SteamWorkshopTrendingWindow = .week

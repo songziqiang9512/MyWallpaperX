@@ -234,7 +234,7 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
         })
     }
 
-    private struct DeclarationFacts {
+    nonisolated private struct DeclarationFacts {
         let floatUniforms: Set<String>
         let coordinateRoots: Set<String>
         let samplerSlots: Set<Int>
@@ -441,7 +441,7 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
         return depth == 0
     }
 
-    private struct ScalarParser {
+    nonisolated private struct ScalarParser {
         let tokens: [Token]
         let floatUniforms: Set<String>
         let coordinateRoots: Set<String>

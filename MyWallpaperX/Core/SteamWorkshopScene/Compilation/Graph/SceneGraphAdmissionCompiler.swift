@@ -4,7 +4,7 @@ import Foundation
 nonisolated struct SceneGraphClearFunctionRegistry: Equatable {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    struct ClearFunction: Equatable {
+    nonisolated struct ClearFunction: Equatable {
         let name: String
         /// Authored order is significant and duplicate targets remain visible.
         let targets: [Graph.TextureIdentity]
@@ -49,14 +49,14 @@ nonisolated enum SceneGraphAdmissionCompiler {
     typealias Failure = SceneGraphAdmissionFailure
     typealias Product = SceneGraphAdmissionProduct
 
-    private struct NodeDecision {
+    nonisolated private struct NodeDecision {
         let node: Graph.Node
         let admitted: Bool
         let bindingAdmission: [Bool]
         let composeTransition: Bool
     }
 
-    private struct ComposeDigestPayload: Encodable {
+    nonisolated private struct ComposeDigestPayload: Encodable {
         let schemaVersion: Int
         let effect: Graph.EffectKey
         let nodeIndices: [Int]

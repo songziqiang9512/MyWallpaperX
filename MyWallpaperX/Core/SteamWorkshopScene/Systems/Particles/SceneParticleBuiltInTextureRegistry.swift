@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-final class SceneParticleBuiltInTextureRegistry {
+nonisolated final class SceneParticleBuiltInTextureRegistry {
     private let device: MTLDevice
     private var textures: [SceneParticleBuiltInTexture: MTLTexture] = [:]
 

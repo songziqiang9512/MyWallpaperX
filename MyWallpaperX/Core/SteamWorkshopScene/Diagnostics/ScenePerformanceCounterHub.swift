@@ -6,7 +6,7 @@ import Foundation
 /// slots indexed by metric — no unbounded arrays, no sorting, no
 /// percentiles. Each update is one NSLock plus fixed integer work. The hub
 /// stores no history windows; callers diff snapshots themselves.
-enum ScenePerformanceMetric: Int, CaseIterable, Sendable {
+nonisolated enum ScenePerformanceMetric: Int, CaseIterable, Sendable {
     case frameAttempts
     case framesRendered
     case framesBusy
@@ -67,7 +67,7 @@ enum ScenePerformanceMetric: Int, CaseIterable, Sendable {
 
 /// Why an offscreen render pass was encoded. Every case must feed exactly one
 /// category counter so the categories stay a partition of the offscreen total.
-enum SceneOffscreenPassKind: Sendable {
+nonisolated enum SceneOffscreenPassKind: Sendable {
     case resolvedMaterial
     case graphResourceSourceCapture
     case graphResourceInitialization
@@ -89,7 +89,7 @@ enum SceneOffscreenPassKind: Sendable {
 
 /// Scene launch phases with first-occurrence uptime timestamps. Capacity is
 /// bounded by the enum case count; repeated recordings are ignored.
-enum SceneLaunchPhase: String, CaseIterable, Sendable {
+nonisolated enum SceneLaunchPhase: String, CaseIterable, Sendable {
     case accepted
     case preparingModel
     case preparingPrograms

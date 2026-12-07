@@ -116,7 +116,7 @@ nonisolated struct SceneGenericShaderExpectedColorTransfer: Encodable {
         return ([kind] + (slots ?? []).map(String.init)).joined(separator: ":")
     }
 
-    private enum CodingKeys: String, CodingKey {
+    nonisolated private enum CodingKeys: String, CodingKey {
         case kind, slot, slots, accumulatorLoopWork,
              usesRGBA8UnormAttachmentBoundary
     }

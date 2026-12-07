@@ -13,7 +13,7 @@ nonisolated final class SceneTimelineFrameEvidence {
         let maxSamples: Int
         var cameraZoom = false
 
-        private struct Payload: Decodable {
+        nonisolated private struct Payload: Decodable {
             let layerIDs: [Int]
             let sceneTimeWindow: [Double]
             let interval: Double
@@ -21,7 +21,7 @@ nonisolated final class SceneTimelineFrameEvidence {
             let cameraZoom: Bool?
         }
 
-        enum Invalid: Error { case configuration }
+        nonisolated enum Invalid: Error { case configuration }
 
         static func parse(_ raw: String) throws -> Configuration {
             let data = Data(raw.utf8)

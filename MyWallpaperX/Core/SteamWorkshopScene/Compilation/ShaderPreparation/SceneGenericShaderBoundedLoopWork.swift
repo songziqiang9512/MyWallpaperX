@@ -1,17 +1,17 @@
 import Foundation
 
 nonisolated enum SceneGenericShaderBoundedLoopWork {
-    enum Failure: Error {
+    nonisolated enum Failure: Error {
         case unbounded
         case budget
     }
 
-    struct Consumption {
+    nonisolated struct Consumption {
         let found: Bool
         let work: Int?
     }
 
-    private struct FunctionBody {
+    nonisolated private struct FunctionBody {
         let name: String
         let range: NSRange
         let parameters: String
@@ -603,7 +603,7 @@ nonisolated enum SceneGenericShaderBoundedLoopWork {
         return false
     }
 
-    private struct Parameter {
+    nonisolated private struct Parameter {
         let isWritable: Bool?
     }
 

@@ -4,7 +4,7 @@ import Foundation
 nonisolated enum SceneGenericShaderDirectFunctionVectorArgumentNormalizer {
     typealias Shape = SceneGenericShaderSourceNormalizer.Shape
 
-    private struct Parameter {
+    nonisolated private struct Parameter {
         let width: Int?
         let isScalarFloat: Bool
         let isReadOnly: Bool

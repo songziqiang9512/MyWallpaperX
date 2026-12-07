@@ -1,8 +1,8 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialSubmissionCoordinator {
-    struct PreparedFrameCandidate {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
+    nonisolated struct PreparedFrameCandidate {
         let layerID: Int
         let capabilityToken:
             SceneResolvedMaterialExecutionCapabilityCatalog.Token

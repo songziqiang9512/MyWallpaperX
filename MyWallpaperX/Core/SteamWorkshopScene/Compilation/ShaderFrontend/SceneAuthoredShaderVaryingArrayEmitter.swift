@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderVaryingArrayEmitter {
-    struct Result {
+    nonisolated struct Result {
         let source: String?
         let nextIndex: Int?
         let diagnostic: SceneAuthoredShaderFrontendDiagnostic?

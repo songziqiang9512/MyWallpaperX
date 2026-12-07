@@ -84,16 +84,16 @@ nonisolated enum SceneAuthoredShaderNormalizedSampleSumAnalyzer {
         }
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
     }
 
-    private struct Sum {
+    nonisolated private struct Sum {
         let slot: Int
         let sampleCount: Int
     }
 
-    private enum OutputSource {
+    nonisolated private enum OutputSource {
         case helper(Call)
         case inline(Sum)
     }

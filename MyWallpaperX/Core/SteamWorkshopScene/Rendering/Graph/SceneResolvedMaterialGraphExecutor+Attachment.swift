@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneResolvedMaterialGraphExecutor {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
     func prepareCapturedMaterial(
         program: SceneResolvedMaterialProgram,
         material: SceneResolvedMaterialExecutionCapabilityCatalog.MaterialCapability,

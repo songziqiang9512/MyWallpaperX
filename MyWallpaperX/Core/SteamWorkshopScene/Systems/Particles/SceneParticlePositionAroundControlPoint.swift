@@ -82,7 +82,7 @@ nonisolated func sceneParticleSequenceRemainder(
         .truncatingRemainder(dividingBy: divisor)
 }
 
-extension SceneParticleInitializer {
+nonisolated extension SceneParticleInitializer {
     nonisolated var positionAroundControlPointPlan:
         SceneParticlePositionAroundControlPointPlan? {
         guard case let .positionAroundControlPoint(value) = kind,
@@ -154,7 +154,7 @@ extension SceneParticleInitializer {
     }
 }
 
-extension SceneParticleControlPoint {
+nonisolated extension SceneParticleControlPoint {
     nonisolated func hasBoundedPositionAroundStaticInput(identity: Int) -> Bool {
         guard id == identity, rawFlags == 0, angles == nil,
               parentControlPoint == nil else { return false }
@@ -171,7 +171,7 @@ extension SceneParticleControlPoint {
     }
 }
 
-extension SceneParticleDefinition {
+nonisolated extension SceneParticleDefinition {
     nonisolated func positionAroundControlPointPlan(
         for initializer: SceneParticleInitializer
     ) -> SceneParticlePositionAroundControlPointPlan? {

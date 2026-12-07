@@ -2,7 +2,7 @@ import Foundation
 
 /// The two author versions share geometry, but retain separate field/flag admission.
 nonisolated struct SceneParticleVortex: Equatable, Sendable {
-    enum Version: String, Sendable {
+    nonisolated enum Version: String, Sendable {
         case classic = "vortex"
         case v2 = "vortex_v2"
     }

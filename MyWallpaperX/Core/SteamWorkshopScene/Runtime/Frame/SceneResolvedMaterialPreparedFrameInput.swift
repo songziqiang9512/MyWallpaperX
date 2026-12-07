@@ -29,7 +29,7 @@ nonisolated struct SceneResolvedMaterialPreparedUniformBinding: Hashable {
     typealias Program = SceneResolvedMaterialProgram
     typealias Template = SceneResolvedMaterialTemplate
 
-    struct Dynamic: Hashable {
+    nonisolated struct Dynamic: Hashable {
         let declaration: Template.DynamicUniform
         let contributor: Template.DynamicUniformSource
         let fallback: Template.StaticUniformValue?
@@ -37,7 +37,7 @@ nonisolated struct SceneResolvedMaterialPreparedUniformBinding: Hashable {
         let splatsScalarToFloat2: Bool
     }
 
-    enum Source: Hashable {
+    nonisolated enum Source: Hashable {
         case host(Program.HostUniform)
         case staticValue(Data)
         case dynamic(Dynamic)
@@ -58,25 +58,25 @@ nonisolated struct SceneResolvedMaterialPreparedUniformBinding: Hashable {
 /// stage. Each Program variant separately owns its exact per-uniform route;
 /// this contract fixes how renderer geometry becomes those host values.
 nonisolated struct SceneResolvedMaterialFrameInputContract: Equatable {
-    enum DirectDrawGeometryFallback: String, Equatable {
+    nonisolated enum DirectDrawGeometryFallback: String, Equatable {
         case roleInvalid = "role-invalid"
         case sourceAmbiguous = "source-ambiguous"
         case vertexInputUnqualified = "vertex-input-unqualified"
         case pointBindingsUnproven = "point-bindings-unproven"
     }
 
-    struct DirectDrawGeometryBinding: Equatable {
+    nonisolated struct DirectDrawGeometryBinding: Equatable {
         let sourceMaterialKey: SceneResolvedMaterialKey
         /// Prepared p0...p3 numeric ownership, independent of source names.
         let pointBindings: [SceneResolvedMaterialPreparedUniformBinding]
     }
-    enum EmittedOutputGeometrySource: Equatable {
+    nonisolated enum EmittedOutputGeometrySource: Equatable {
         case layerCard
         case captureGeometry
         case authoredCanvasDirectDraw
     }
 
-    enum EffectTextureProjectionSource: Equatable {
+    nonisolated enum EffectTextureProjectionSource: Equatable {
         /// The geometry used to emit the layer's effect card into its
         /// working target. This is canonical fullscreen geometry for a
         /// fullscreen capture and live world geometry for image, Puppet,

@@ -1,13 +1,13 @@
 import Foundation
 
 nonisolated struct SceneUtilityLayer: Codable, Equatable {
-    enum Kind: String, Codable, CaseIterable {
+    nonisolated enum Kind: String, Codable, CaseIterable {
         case composition
         case project
         case fullscreen
     }
 
-    struct FramebufferSource: Codable, Equatable {
+    nonisolated struct FramebufferSource: Codable, Equatable {
         let materialPath: String
     }
 

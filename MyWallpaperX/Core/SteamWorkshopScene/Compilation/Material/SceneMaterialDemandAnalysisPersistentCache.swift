@@ -16,19 +16,19 @@ nonisolated enum SceneMaterialDemandAnalysisPersistentCache {
 /// material-node identity property. Authored graphs commonly instantiate
 /// the same material many times; analyzing every node separately turns
 /// launch into repeated preprocessing of identical shader variants.
-enum ResourceDemandReferenceKind: Hashable {
+nonisolated enum ResourceDemandReferenceKind: Hashable {
     case asset
     case userProperty
     case provider
     case graph
 }
 
-struct ResourceDemandTextureSlotShape: Hashable {
+nonisolated struct ResourceDemandTextureSlotShape: Hashable {
     let index: Int
     let references: [ResourceDemandReferenceKind]
 }
 
-struct ResourceDemandAnalysisKey: Hashable {
+nonisolated struct ResourceDemandAnalysisKey: Hashable {
     let shaderIdentity: String
     let shaderCanonicalSHA256: String
     let sourceGraphCacheSHA256: String
@@ -82,18 +82,18 @@ struct ResourceDemandAnalysisKey: Hashable {
     private static let retainedEntryLimit = 4_096
     private static let pruning = Mutex(false)
 
-        private struct PersistedSlot: Codable {
+        nonisolated private struct PersistedSlot: Codable {
             let slot: Int
             let samplers: [ScenePersistentSamplerRecord]
         }
 
-        private struct PersistedAnalysis: Codable {
+        nonisolated private struct PersistedAnalysis: Codable {
             let textureFormatSlots: [Int]
             let samplers: [PersistedSlot]
             let reachableSamplerSlots: [Int]
         }
 
-    private struct Envelope: Codable {
+    nonisolated private struct Envelope: Codable {
         let schemaVersion: Int
         let keySHA256: String
         let analysisSHA256: String

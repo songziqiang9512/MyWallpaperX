@@ -8,7 +8,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct LoopFact {
+    nonisolated private struct LoopFact {
         let index: String
         let denominator: String
         let iterations: Int
@@ -16,12 +16,12 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
         let body: Range<Int>
     }
 
-    private struct Fact {
+    nonisolated private struct Fact {
         let slot: Int
         let work: Int
     }
 
-    private enum OutputConstraint {
+    nonisolated private enum OutputConstraint {
         case explicitAlphaClamp
         case rgba8UnormAttachment
     }

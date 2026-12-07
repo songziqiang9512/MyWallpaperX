@@ -1,13 +1,13 @@
 import Foundation
 
 nonisolated struct SceneAuthoredShaderSyntaxUnit {
-    enum Storage: String {
+    nonisolated enum Storage: String {
         case uniform
         case attribute
         case varying
     }
 
-    struct Declaration: Equatable {
+    nonisolated struct Declaration: Equatable {
         let storage: Storage
         let typeName: String
         let name: String
@@ -16,7 +16,7 @@ nonisolated struct SceneAuthoredShaderSyntaxUnit {
         let line: Int
     }
 
-    struct Function: Equatable {
+    nonisolated struct Function: Equatable {
         let name: String
         let returnType: String
         let headerRange: Range<Int>
@@ -42,7 +42,7 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
     typealias ValueDeclarationFact = (type: String, index: Int, value: Bool, typeIndex: Int)
     typealias ValueDeclarationFacts = [String: [ValueDeclarationFact]]
 
-    struct Output {
+    nonisolated struct Output {
         let unit: SceneAuthoredShaderSyntaxUnit?
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }

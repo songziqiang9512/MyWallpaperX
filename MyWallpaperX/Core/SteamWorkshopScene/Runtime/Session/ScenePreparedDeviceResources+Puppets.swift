@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension ScenePreparedBaseImageResources {
+nonisolated extension ScenePreparedBaseImageResources {
     struct PuppetClippingPreparation {
         let paintTextures: [Int: MTLTexture]
         let readFailed: Bool

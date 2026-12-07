@@ -3,7 +3,7 @@ import Foundation
 /// Launch-immutable diffuse-lighting intent for built-in image materials.
 /// Custom shader sources retain their existing frontend and output authority.
 nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
-    enum LightingFamily: Equatable, Sendable {
+    nonisolated enum LightingFamily: Equatable, Sendable {
         case legacyImage
         case lightingV1
     }
@@ -19,7 +19,7 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     var reflectsFromPuppetGeometry = false
     var lightsFromPuppetAtlas = false
     var surfaceEnabled: Bool { lightingEnabled || reflection != nil }
-    enum TextureSource: Equatable, Sendable {
+    nonisolated enum TextureSource: Equatable, Sendable {
         case disabled, unsupported, invalid
         case asset(SceneAssetTextureIdentity)
     }
@@ -28,7 +28,7 @@ nonisolated struct SceneBaseMaterialLightingProfile: Equatable, Sendable {
     /// RGBA bits allowed by this material; required bits override texture defaults.
     var mapAllowedComponents: UInt32 = 0
     var mapRequiredComponents: UInt32 = 0
-    enum Emission: Equatable, Sendable {
+    nonisolated enum Emission: Equatable, Sendable {
         case constant(SIMD4<Float>)
         case propertyBrightness(color: SIMD3<Float>, target: SceneDynamicTarget)
     }

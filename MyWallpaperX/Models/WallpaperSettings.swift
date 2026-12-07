@@ -239,7 +239,7 @@ public enum VideoFillMode: String, Codable, CaseIterable, Identifiable {
 }
 
 
-public enum SystemAudioSpectrumStyle: String, Codable, CaseIterable, Identifiable {
+public enum SystemAudioSpectrumStyle: String, Codable, CaseIterable, Identifiable, Sendable {
     case balanced
     case banded
 
@@ -253,7 +253,7 @@ public enum SystemAudioSpectrumStyle: String, Codable, CaseIterable, Identifiabl
     }
 }
 
-public enum SystemAudioSpectrumSensitivity: String, Codable, CaseIterable, Identifiable {
+public enum SystemAudioSpectrumSensitivity: String, Codable, CaseIterable, Identifiable, Sendable {
     case soft
     case normal
     case lively

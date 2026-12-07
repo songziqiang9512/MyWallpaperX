@@ -3,7 +3,7 @@ import Foundation
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     static func executesUtilityPlan(_ plan: SceneUtilityLayerRuntimePlan,
                                     framePlans: [Int: SceneResolvedMaterialFrameTargetPlan],
                                     layers: [Int: SceneRenderDescriptor.Layer]) -> Bool {

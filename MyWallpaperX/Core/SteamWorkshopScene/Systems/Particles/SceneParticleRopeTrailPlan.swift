@@ -117,12 +117,12 @@ nonisolated struct SceneParticleRopeTrailParticle: Equatable, Sendable {
 /// path segment into an existing particle quad instance. Reusing that pipeline
 /// preserves TEX sampling, mip selection, blend, and refraction behavior.
 nonisolated struct SceneParticleRopeTrailHistory {
-    private struct TimedSample {
+    nonisolated private struct TimedSample {
         var time: TimeInterval
         var position: SIMD3<Float>
     }
 
-    private struct Track {
+    nonisolated private struct Track {
         var committed: [TimedSample]
         var current: TimedSample
         var appearance: SceneParticleRopeTrailParticle

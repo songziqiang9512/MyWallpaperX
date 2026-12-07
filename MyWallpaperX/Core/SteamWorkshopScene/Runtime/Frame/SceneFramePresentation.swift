@@ -10,7 +10,7 @@ nonisolated struct SceneFramePresentation: Equatable, Sendable {
     let uptimeMicros: UInt64
 }
 
-extension Notification.Name {
+nonisolated extension Notification.Name {
     static let sceneWallpaperFirstFrameDidPresent = Notification.Name(
         "SceneWallpaperFirstFrameDidPresent"
     )
@@ -19,7 +19,7 @@ extension Notification.Name {
 /// Shared by every surface created for one request. Surface rendering remains
 /// main-thread-owned, so only the immutable callback crosses to Metal's
 /// presentation completion thread.
-final class SceneFirstFramePresentationRegistration {
+nonisolated final class SceneFirstFramePresentationRegistration {
     let requestID: UUID
     private let recordID: String?
     private var isArmed = false

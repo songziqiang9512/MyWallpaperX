@@ -151,7 +151,7 @@ nonisolated enum SceneDynamicLayerField: String, Codable, Equatable, Hashable, S
     }
 }
 
-private extension SceneDynamicLayerField {
+nonisolated private extension SceneDynamicLayerField {
     nonisolated var userPropertyScalarRange: ClosedRange<Double>? {
         switch self {
         case .intensity, .radius:
@@ -299,7 +299,7 @@ nonisolated struct SceneDynamicTargetDefinition: Codable, Equatable, Hashable, S
     }
 }
 
-private extension SceneDynamicTarget {
+nonisolated private extension SceneDynamicTarget {
     nonisolated var transformLayerID: Int? {
         switch self {
         case let .layer(layerID, .origin), let .layer(layerID, .scale), let .layer(layerID, .angles):
@@ -574,7 +574,7 @@ nonisolated struct SceneDynamicSnapshot: Equatable, Sendable {
 }
 
 nonisolated struct SceneDynamicSnapshotDiagnostic: Equatable, Sendable {
-    enum Code: String, Equatable, Sendable {
+    nonisolated enum Code: String, Equatable, Sendable {
         case duplicateDefinition
         case authoredTypeMismatch
         case unknownTarget
@@ -589,7 +589,7 @@ nonisolated struct SceneDynamicSnapshotDiagnostic: Equatable, Sendable {
     let source: SceneDynamicSource
 }
 
-private extension SceneDynamicTargetDefinition {
+nonisolated private extension SceneDynamicTargetDefinition {
     nonisolated var authoredDiagnostic: SceneDynamicSnapshotDiagnostic? {
         let code: SceneDynamicSnapshotDiagnostic.Code
         if authoredValue.valueType != valueType {

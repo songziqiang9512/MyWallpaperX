@@ -5,7 +5,7 @@ import Foundation
 nonisolated final class SceneEffectExecutionTelemetry: @unchecked Sendable {
     typealias LogSink = @Sendable (String) -> Void
 
-    private struct StickyFacts {
+    nonisolated private struct StickyFacts {
         var encoded = false
         var failed = false
 
@@ -166,7 +166,7 @@ nonisolated final class SceneEffectExecutionTelemetry: @unchecked Sendable {
     }
 }
 
-extension SceneCompositionTextureObservation {
+nonisolated extension SceneCompositionTextureObservation {
     init(_ texture: MTLTexture, role: String) {
         self.init(textureToken: String(UInt(bitPattern: ObjectIdentifier(texture))),
             width: texture.width, height: texture.height,

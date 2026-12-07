@@ -6,13 +6,13 @@ import Foundation
 /// text content and ordinary Sound volume also accept a named outer input.
 /// Sound volume retains its own Number contract instead of widening scalars.
 nonisolated enum SceneScriptDynamicProviderHostContract {
-    struct NamedSoundVolumeInput: Sendable {
+    nonisolated struct NamedSoundVolumeInput: Sendable {
         let source: String
         let userPropertyKey: String
         let volumeSeed: Double
     }
 
-    enum HostKind: Equatable, Sendable {
+    nonisolated enum HostKind: Equatable, Sendable {
         case objectScalar
         case soundVolume
         case objectVector

@@ -16,8 +16,8 @@ nonisolated struct SceneStaticModelGPUVertex {
 
 /// Storage belongs to one layer/surface. Pose evaluation and submission remain
 /// with PlaybackState and SourceUpdateTransaction respectively.
-final class SceneStaticModelVertexStream: @unchecked Sendable {
-    enum Failure: String, Error {
+nonisolated final class SceneStaticModelVertexStream: @unchecked Sendable {
+    nonisolated enum Failure: String, Error {
         case invalidVertexABI
         case invalidMesh
         case allocationFailed
@@ -27,7 +27,7 @@ final class SceneStaticModelVertexStream: @unchecked Sendable {
         case generationExhausted
     }
 
-    struct Binding {
+    nonisolated struct Binding {
         let mesh: SceneStaticModelMesh
         let poseRevision: UInt64
         let lease: SceneStaticModelVertexLease
@@ -39,12 +39,12 @@ final class SceneStaticModelVertexStream: @unchecked Sendable {
 
     static let maximumSlots = 3
 
-    private struct Reservation {
+    nonisolated private struct Reservation {
         let owner: ObjectIdentifier
         let generation: UInt64
     }
 
-    private struct Slot {
+    nonisolated private struct Slot {
         let buffer: MTLBuffer
         var reservation: Reservation?
     }
@@ -155,7 +155,7 @@ final class SceneStaticModelVertexStream: @unchecked Sendable {
 
 /// The transaction retains this token through cancellation or GPU completion.
 /// A late resolution cannot free a newer reservation of the same storage slot.
-final class SceneStaticModelVertexLease: @unchecked Sendable {
+nonisolated final class SceneStaticModelVertexLease: @unchecked Sendable {
     private let stream: SceneStaticModelVertexStream
     private let slotIndex: Int
     private let generation: UInt64

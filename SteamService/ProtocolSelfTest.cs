@@ -27,8 +27,8 @@ internal static class ProtocolSelfTest
             try
             {
                 Console.SetError(diagnosticOutput);
-                new ProtocolWriter().SendDiagnostic(
-                    (diagnosticEvaluated = true) ? "diagnostic-test" : "unreachable");
+                diagnosticEvaluated = true;
+                new ProtocolWriter().SendDiagnostic("diagnostic-test");
             }
             finally { Console.SetError(previousError); }
 #if DEBUG

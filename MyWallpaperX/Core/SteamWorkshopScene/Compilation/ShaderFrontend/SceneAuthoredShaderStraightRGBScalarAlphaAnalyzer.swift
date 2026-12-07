@@ -17,7 +17,7 @@ nonisolated enum SceneAuthoredShaderStraightRGBScalarAlphaAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let scalarAuxiliarySlots: Set<Int>
         let maskSlot: Int?

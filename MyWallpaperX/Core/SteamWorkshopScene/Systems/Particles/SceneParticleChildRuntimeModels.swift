@@ -1,25 +1,25 @@
 import Foundation
 
-struct SceneParticleChildAdvanceResult {
+nonisolated struct SceneParticleChildAdvanceResult {
     let batches: [SceneParticleDrawBatch]
 #if DEBUG
     let limitationDetails: [String]
 #endif
 }
 
-struct SceneParticleChildRendererKey: Hashable {
+nonisolated struct SceneParticleChildRendererKey: Hashable {
     let templateIndex: Int
     let rendererIndex: Int
 }
 
 #if DEBUG
-struct SceneParticleChildAudioEvaluationObservation {
+nonisolated struct SceneParticleChildAudioEvaluationObservation {
     let particlePath: String
     let evaluation: SceneParticleAudioEvaluationObservation
 }
 #endif
 
-struct SceneParticleChildSystem {
+nonisolated struct SceneParticleChildSystem {
     let id: UInt64
     let templateIndex: Int
     let depth: Int
@@ -32,7 +32,7 @@ struct SceneParticleChildSystem {
     var receivedControlPoints: UInt8 = 0
 }
 
-struct SceneParticleChildParentFrame {
+nonisolated struct SceneParticleChildParentFrame {
     let systemID: UInt64
     let path: String
     let origin: SIMD3<Double>

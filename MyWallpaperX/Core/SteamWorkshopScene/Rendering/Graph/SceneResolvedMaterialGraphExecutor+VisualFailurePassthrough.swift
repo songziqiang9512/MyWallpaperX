@@ -1,7 +1,7 @@
 import Metal
 
-extension SceneResolvedMaterialGraphExecutor {
-    struct VisualFailureSnapshot {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
+    nonisolated struct VisualFailureSnapshot {
         let pair: PairAtom
         let publications: [Graph.TextureIdentity: SceneFrameTextureResource]
         let commandCount: Int

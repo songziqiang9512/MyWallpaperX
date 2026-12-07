@@ -181,19 +181,19 @@ nonisolated enum SceneGenericShaderRGBBlendScalarAlphaLowering {
             .insertingBoundaryHelpers(into: transformed)
     }
 
-    private struct BlendWrite {
+    nonisolated private struct BlendWrite {
         let anchorRange: NSRange
         let colorWriteRanges: [NSRange]
         let scalar: String
         let carrierWordCount: Int
     }
 
-    private struct ParameterDeclaration {
+    nonisolated private struct ParameterDeclaration {
         let range: NSRange
         let expression: String
     }
 
-    private struct MaskMix {
+    nonisolated private struct MaskMix {
         let declarationRange: NSRange
         let assignmentRange: NSRange
     }

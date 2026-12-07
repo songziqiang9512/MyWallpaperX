@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     func prepareGraph(
         _ context: PreparationContext,
         dependencyEffects: [SceneDependencyEffectInput],
@@ -207,7 +207,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
     /// carries the reason that reaches the log, so the decision and its explanation
     /// cannot disagree. The earlier split ladder omitted the capability clauses here
     /// and could report a reason that did not match the clause that actually failed.
-    private enum ClaimedExecutionAdmission {
+    nonisolated private enum ClaimedExecutionAdmission {
         case accepted(
             ledger: PreparedLedger,
             identity: UInt64,

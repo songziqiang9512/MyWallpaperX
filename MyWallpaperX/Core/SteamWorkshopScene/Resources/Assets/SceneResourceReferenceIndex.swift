@@ -1,8 +1,8 @@
 #if DEBUG
 import Foundation
 
-struct SceneResourceReferenceIndex {
-    struct Match {
+nonisolated struct SceneResourceReferenceIndex {
+    nonisolated struct Match {
         let referencedPath: String
         let matchedPath: String?
         let isBuiltInReference: Bool
@@ -113,5 +113,5 @@ nonisolated struct SceneResourceReferenceIndexBuilder {
     }
 }
 #else
-enum SceneResourceReferenceIndex {}
+nonisolated enum SceneResourceReferenceIndex {}
 #endif

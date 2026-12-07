@@ -4,14 +4,14 @@ import Foundation
 /// colors and whose only color operation is scalar `mix`. Coordinate and scalar
 /// expressions may consume auxiliary samplers without changing color ownership.
 nonisolated enum SceneAuthoredShaderColorMixGraphAnalyzer {
-    struct RGBGraphFact: Equatable {
+    nonisolated struct RGBGraphFact: Equatable {
         let colorSampleSlots: Set<Int>
         let alphaCarrierSlot: Int
         let fullColorSampleCallCounts: [Int: Int]
         let rgbSampleCallCounts: [Int: Int]
     }
 
-    private struct GraphTrace {
+    nonisolated private struct GraphTrace {
         var references: Set<Int> = []
         var names: Set<String> = []
 
@@ -24,23 +24,23 @@ nonisolated enum SceneAuthoredShaderColorMixGraphAnalyzer {
         }
     }
 
-    private struct GraphRGB {
+    nonisolated private struct GraphRGB {
         var samples: Set<Int>
         var blends: Set<Int> = []
         var trace = GraphTrace()
     }
 
-    private struct GraphScalar {
+    nonisolated private struct GraphScalar {
         var alphaSample: Int? = nil
         var trace = GraphTrace()
     }
 
-    private struct GraphColor {
+    nonisolated private struct GraphColor {
         var rgb: GraphRGB
         var alpha: GraphScalar?
     }
 
-    private struct State {
+    nonisolated private struct State {
         let fragment: SceneAuthoredShaderSyntaxUnit
         let main: SceneAuthoredShaderSyntaxUnit.Function
         var remainingNodes = 64

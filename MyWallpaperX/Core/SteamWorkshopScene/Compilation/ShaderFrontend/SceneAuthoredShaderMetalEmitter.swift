@@ -1,12 +1,12 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderMetalEmitter {
-    struct Output {
+    nonisolated struct Output {
         let source: String?
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }
 
-    struct Context {
+    nonisolated struct Context {
         let unit: SceneAuthoredShaderSyntaxUnit
         let functionNames: Set<String>
         let uniformNames: [String: String]
@@ -174,7 +174,7 @@ nonisolated enum SceneAuthoredShaderMetalEmitter {
         return Output(source: source, diagnostics: [])
     }
 
-    private struct StageEmission {
+    nonisolated private struct StageEmission {
         let source: String?
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }
@@ -268,7 +268,7 @@ nonisolated enum SceneAuthoredShaderMetalEmitter {
         )
     }
 
-    private struct TokenEmission {
+    nonisolated private struct TokenEmission {
         let source: String
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }
@@ -435,7 +435,7 @@ nonisolated enum SceneAuthoredShaderMetalEmitter {
         return TokenEmission(source: output.joined(separator: " "), diagnostics: diagnostics)
     }
 
-    private struct SampleEmission {
+    nonisolated private struct SampleEmission {
         let source: String?
         let nextIndex: Int?
         let diagnostic: SceneAuthoredShaderFrontendDiagnostic?

@@ -5,8 +5,8 @@ import simd
 /// Prepares one already-finalized material Program before any commands are
 /// encoded. A graph executor can therefore prepare every pass first and only
 /// start its command buffer after the complete transaction is admissible.
-final class SceneResolvedMaterialPassEncoder {
-    struct PreparedPass {
+nonisolated final class SceneResolvedMaterialPassEncoder: @unchecked Sendable {
+    nonisolated struct PreparedPass {
         let fragmentOutput: SceneShaderColorRepresentation?
         let storedContent: SceneTextureContent
         let role: SceneResolvedMaterialProgram.PassRole
@@ -73,18 +73,18 @@ final class SceneResolvedMaterialPassEncoder {
         fileprivate let uniformBufferIndex: Int
     }
 
-    fileprivate struct Binding {
+    nonisolated fileprivate struct Binding {
         let slot: Int
         let texture: MTLTexture
         let sampler: MTLSamplerState
     }
 
-    enum PipelineEntry {
+    nonisolated enum PipelineEntry {
         case ready(MTLRenderPipelineState)
         case failed(PreparationFailure)
     }
 
-    private enum MetalLibraryEntry {
+    nonisolated private enum MetalLibraryEntry {
         case ready(MTLLibrary)
         case failed(PreparationFailure)
     }
@@ -793,7 +793,7 @@ final class SceneResolvedMaterialPassEncoder {
 }
 
 #if DEBUG
-extension SceneCompositionTextureObservation {
+nonisolated extension SceneCompositionTextureObservation {
     init(_ candidate: SceneTextureCandidate, role: String) {
         self.init(candidate.texture, role: role)
         candidateIdentity = String(describing: candidate.identity)

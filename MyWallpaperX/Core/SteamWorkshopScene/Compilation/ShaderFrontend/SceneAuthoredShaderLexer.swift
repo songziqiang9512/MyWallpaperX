@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderLexer {
-    struct Output {
+    nonisolated struct Output {
         let tokens: [SceneAuthoredShaderToken]
         let defines: [String: String]
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
@@ -47,7 +47,7 @@ nonisolated enum SceneAuthoredShaderLexer {
         return output
     }
 
-    private struct DirectiveOutput {
+    nonisolated private struct DirectiveOutput {
         let source: String
         let defines: [String: String]
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]

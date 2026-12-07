@@ -7,7 +7,7 @@ nonisolated enum SceneAuthoredShaderConditionalStraightUnionAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Branches {
+    nonisolated struct Branches {
         let prelude: Range<Int>
         let firstCondition: ArraySlice<Token>
         let firstBody: Range<Int>
@@ -16,7 +16,7 @@ nonisolated enum SceneAuthoredShaderConditionalStraightUnionAnalyzer {
         let fallbackBody: Range<Int>
     }
 
-    struct SampleDefinition {
+    nonisolated struct SampleDefinition {
         let name: String
         let nameIndex: Int
         let sampleCall: Int

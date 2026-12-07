@@ -1,7 +1,7 @@
 import CoreGraphics
 import Metal
 
-struct SceneDynamicImageTextureProviderSnapshot {
+nonisolated struct SceneDynamicImageTextureProviderSnapshot {
     let layerSources: [Int: SceneLayerSourcePublication]
     let pendingLayerSourceIDs: Set<Int>
     var videoLayerRenderSizesWH: [Int: [Float]] = [:]
@@ -9,7 +9,7 @@ struct SceneDynamicImageTextureProviderSnapshot {
 
 /// Shares model defaults with the authored image store. Auto aliases reach this
 /// provider only after their first binding has passed the source promotion.
-final class SceneDynamicImageTextureProvider {
+nonisolated final class SceneDynamicImageTextureProvider {
     private let resources: [String: ScenePreparedDynamicImageResource]
     private let proceduralSolid: SceneTextureCandidate?
     private var cachedRevision: UInt64?

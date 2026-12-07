@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneAuthoredShaderConditionalStraightUnionAnalyzer {
-    struct ScalarOneDefinition {
+    nonisolated struct ScalarOneDefinition {
         let name: String
         let nameIndex: Int
     }

@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneImageLayerMasks {
+nonisolated struct SceneImageLayerMasks {
     static let empty = SceneImageLayerMasks()
 
     func blocksLayerSourcePassthrough(
@@ -151,7 +151,7 @@ struct SceneImageLayerMasks {
     }
 }
 
-struct SceneImageLayerUniformValues {
+nonisolated struct SceneImageLayerUniformValues {
     let time: Float
     let alpha: Float
     let cursorUV: SIMD2<Float>
@@ -188,7 +188,7 @@ struct SceneImageLayerUniformValues {
     }
 }
 
-struct SceneDependencyEffectInput {
+nonisolated struct SceneDependencyEffectInput {
     let consumerLayerID: Int
     let providerLayerID: Int
     let variant: SceneNamedTextureReference.Variant
@@ -244,7 +244,7 @@ struct SceneDependencyEffectInput {
     }
 }
 
-struct SceneNamedGraphOutput {
+nonisolated struct SceneNamedGraphOutput {
     let frameEpoch: UInt64
     let texture: MTLTexture
     let content: SceneTextureContent
@@ -254,11 +254,11 @@ struct SceneNamedGraphOutput {
 
 /// A frame-local capability issued by the shared depth owner. It neither
 /// acquires nor arms a lease; the final draw must consume it on its exact pass.
-struct SceneImageLayerTerminalDepthBinding {
+nonisolated struct SceneImageLayerTerminalDepthBinding {
     let encoder: (SceneMainPassEncoder) -> MTLRenderCommandEncoder?
 }
 
-struct SceneImageLayerDrawRequest {
+nonisolated struct SceneImageLayerDrawRequest {
     let layer: SceneRenderDescriptor.Layer
     let texture: MTLTexture
     var baseTextureCandidate: SceneTextureCandidate? = nil

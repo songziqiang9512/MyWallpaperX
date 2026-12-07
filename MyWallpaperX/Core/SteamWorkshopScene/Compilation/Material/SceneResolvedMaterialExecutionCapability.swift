@@ -1,9 +1,10 @@
 import Foundation
+import Synchronization
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
-    struct Rejection: Error {
-        struct ProgramFailureAttribution {
-            enum SourceRouteFailure {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
+    nonisolated struct Rejection: Error {
+        nonisolated struct ProgramFailureAttribution {
+            nonisolated enum SourceRouteFailure {
                 case directDrawSourceDependent
 
                 var code: String {
@@ -15,7 +16,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                 }
             }
 
-            enum Cause {
+            nonisolated enum Cause {
                 case launchEnvelope(
                     SceneResolvedMaterialVariantCache.LaunchEnvelopeFailure
                 )
@@ -144,10 +145,10 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
         var initiallyInactivePassthroughs: [String: Int] = [:]
         let preparationLock = NSLock()
         var preparationError: Error?
-        var preparations = Array<Result<CompiledStages, Rejection>?>(
+        let preparations = Mutex(Array<Result<CompiledStages, Rejection>?>(
             repeating: nil,
             count: admissionCandidates.count
-        )
+        ))
         let admittedIndices = admissionCandidates.indices.filter {
             if case .success = admissionCandidates[$0].result { return true }
             return false
@@ -186,7 +187,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                         backbufferFormat: backbufferFormat,
                         cancellationCheck: cancellationCheck
                     )
-                    preparationLock.withLock { preparations[index] = result }
+                    preparations.withLock { $0[index] = result }
                 } catch {
                     preparationLock.withLock {
                         if preparationError == nil { preparationError = error }
@@ -214,7 +215,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
                     productAuthorityRejectedByLayerID[candidate.layerID] = failure.code
                 }
             case let .success(admitted):
-                guard let preparation = preparations[index] else {
+                guard let preparation = preparations.withLock({ $0[index] }) else {
                     rejected["parallel-preparation-missing", default: 0] += 1
 #if DEBUG
                     NSLog(
@@ -475,7 +476,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
     }
 }
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
     fileprivate convenience init(
         admitted: SceneResolvedMaterialAdmittedLayer,
         stages: [SceneResolvedMaterialExecutionCapabilityCatalog.CompiledStages.Stage],

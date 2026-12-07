@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
-    enum GenericOwnerFailure: String, Equatable {
+    nonisolated enum GenericOwnerFailure: String, Equatable {
         /// The generic route owns product output and exposes no shared
         /// rollback for this failure.
         case productOwnerRevoked = "generic-product-owner-revoked"
@@ -12,7 +12,7 @@ nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
         case sharedRollbackExhausted = "generic-shared-rollback-exhausted"
     }
 
-    enum EffectLocalVisualFallback: String, Equatable {
+    nonisolated enum EffectLocalVisualFallback: String, Equatable {
         case assetUnavailable = "material-finalizer-asset-unavailable"
         case namedProviderUnavailable = "material-finalizer-named-provider-unavailable"
         case optionalTextureUnavailable =
@@ -35,7 +35,7 @@ nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
             "material-finalizer-system-provider-sampling-unresolved"
     }
 
-    enum Phase: String, Equatable {
+    nonisolated enum Phase: String, Equatable {
         case graph
         case shaderContract
         case preparation
@@ -47,7 +47,7 @@ nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
         case invariant
     }
 
-    enum Code: String, Equatable {
+    nonisolated enum Code: String, Equatable {
         case graphNodeInvalid
         case shaderIdentityMismatch
         case shaderContractInvalid
@@ -157,47 +157,47 @@ nonisolated struct SceneResolvedMaterialFailure: Error, Equatable {
 nonisolated struct SceneResolvedMaterialTemplate {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    struct EffectContext: Hashable {
+    nonisolated struct EffectContext: Hashable {
         let key: Graph.EffectKey
         let input: Graph.TextureIdentity
     }
 
-    struct UserPropertyRequest: Hashable { let key: String }
+    nonisolated struct UserPropertyRequest: Hashable { let key: String }
 
-    enum KnownProviderRequest: Hashable {
+    nonisolated enum KnownProviderRequest: Hashable {
         case system(String)
         case namedLayerTarget(SceneNamedTextureReference)
         case sceneBackground(consumerLayerID: Int)
         case sceneEnvironment
     }
 
-    enum TextureReference: Hashable {
+    nonisolated enum TextureReference: Hashable {
         case asset(SceneVFSAssetPath)
         case userProperty(UserPropertyRequest)
         case provider(KnownProviderRequest)
         case graph(SceneAuthoredEffectRenderPlan.TextureIdentity)
     }
 
-    struct TextureCandidate: Hashable {
+    nonisolated struct TextureCandidate: Hashable {
         let reference: TextureReference
         let provenance: SceneResolvedMaterialNode.TextureProvenance
     }
 
-    struct TextureSlot: Hashable {
+    nonisolated struct TextureSlot: Hashable {
         let index: Int
         /// Resolver precedence from low to high. The last candidate is the
         /// selected override; earlier entries are provenance, not load fallback.
         let candidates: [TextureCandidate]
     }
 
-    struct Combo: Hashable { let name: String; let value: Int }
+    nonisolated struct Combo: Hashable { let name: String; let value: Int }
 
-    struct SourceLighting {
+    nonisolated struct SourceLighting {
         let pointCount: Int
         let spotCount: Int
     }
 
-    struct StaticUniformValue: Hashable {
+    nonisolated struct StaticUniformValue: Hashable {
         let valueKind: String
         let componentBitPatterns: [UInt64]
         let authoredBindingKeys: [String]
@@ -220,17 +220,17 @@ nonisolated struct SceneResolvedMaterialTemplate {
         }
     }
 
-    enum DynamicUniformSource: Hashable {
+    nonisolated enum DynamicUniformSource: Hashable {
         case userProperty(String)
         case timeline
         case sceneScript
     }
 
-    enum DynamicUniformScriptAttachment: Hashable {
+    nonisolated enum DynamicUniformScriptAttachment: Hashable {
         case unproven
     }
 
-    struct DynamicUniform: Hashable {
+    nonisolated struct DynamicUniform: Hashable {
         let target: SceneDynamicTarget
         /// Proven value producers stay separate from SceneScript attachments.
         /// An unproven attachment may still produce a value and must fail closed.
@@ -248,42 +248,42 @@ nonisolated struct SceneResolvedMaterialTemplate {
         }
     }
 
-    enum UniformValue: Hashable {
+    nonisolated enum UniformValue: Hashable {
         case staticExact(StaticUniformValue)
         case dynamic(DynamicUniform)
     }
 
-    struct UniformDeclaration: Hashable {
+    nonisolated struct UniformDeclaration: Hashable {
         let name: String
         let value: UniformValue
     }
 
-    enum GraphTextureRole: String, Hashable {
+    nonisolated enum GraphTextureRole: String, Hashable {
         case layerSource
         case effectOutput
         case framebuffer
     }
 
-    struct GraphBindingRole: Hashable {
+    nonisolated struct GraphBindingRole: Hashable {
         let slot: Int
         let texture: GraphTextureRole
     }
 
-    struct GraphRole: Hashable {
+    nonisolated struct GraphRole: Hashable {
         let effectInput: GraphTextureRole
         let effectOutput: GraphTextureRole
         let nodeTarget: GraphTextureRole
         let bindings: [GraphBindingRole]
     }
 
-    struct DiagnosticProvenance: Equatable {
-        struct TextureSource: Equatable {
+    nonisolated struct DiagnosticProvenance: Equatable {
+        nonisolated struct TextureSource: Equatable {
             let slot: Int
             let candidateIndex: Int
             let provenance: SceneResolvedMaterialNode.TextureProvenance
             let authoredValue: String
         }
-        struct UniformSource: Equatable {
+        nonisolated struct UniformSource: Equatable {
             let name: String
             let rawValue: String?
             let authoredBindingKeys: [String]
@@ -432,7 +432,7 @@ nonisolated enum SceneResolvedMaterialDirectUserBindingContract {
 
 /// One fully resolved material pass for one immutable resource/dynamic snapshot.
 nonisolated struct SceneResolvedMaterialProgram {
-    enum OutputStorage: Hashable {
+    nonisolated enum OutputStorage: Hashable {
         case color
         case scalarRedUnorm
         case redGreenUnorm
@@ -441,7 +441,7 @@ nonisolated struct SceneResolvedMaterialProgram {
         case preservedRGBAUnorm
     }
 
-    enum OutputContract: Hashable {
+    nonisolated enum OutputContract: Hashable {
         case color(SceneShaderColorContract)
         case scalarRedUnorm
         case redGreenUnorm
@@ -450,7 +450,7 @@ nonisolated struct SceneResolvedMaterialProgram {
         case preservedRGBAUnorm
     }
 
-    enum HostUniform: Hashable {
+    nonisolated enum HostUniform: Hashable {
         case renderSize, modelViewProjection, modelViewProjectionInverse
         case vertexCoordinates01, vertexCoordinates23
         case premultipliedColorInputMask
@@ -478,9 +478,9 @@ nonisolated struct SceneResolvedMaterialProgram {
         case audioSpectrumRight(count: Int)
     }
 
-    enum DynamicSourceKind: Hashable { case userProperty, timeline, sceneScript }
+    nonisolated enum DynamicSourceKind: Hashable { case userProperty, timeline, sceneScript }
 
-    enum TextureSelectionProvenance: Hashable {
+    nonisolated enum TextureSelectionProvenance: Hashable {
         case authored(SceneResolvedMaterialNode.TextureProvenance)
         case shaderDefault
         case implicitFramebuffer
@@ -488,7 +488,7 @@ nonisolated struct SceneResolvedMaterialProgram {
         case dormantUnresolvedMaterialGraphInput
     }
 
-    enum UniformSourceSchema: Hashable {
+    nonisolated enum UniformSourceSchema: Hashable {
         case host(HostUniform)
         case staticValue
         case dynamic(DynamicSourceKind)
@@ -497,12 +497,12 @@ nonisolated struct SceneResolvedMaterialProgram {
         )
     }
 
-    struct ResolvedUniform {
+    nonisolated struct ResolvedUniform {
         let encodedValue: Data
         var resolvedSource: SceneDynamicSource? = nil
     }
 
-    struct TextureSlot {
+    nonisolated struct TextureSlot {
         let index: Int
         let reference: SceneResolvedMaterialTemplate.TextureReference
         let registryIdentity: SceneFrameTextureIdentity
@@ -536,14 +536,14 @@ nonisolated struct SceneResolvedMaterialProgram {
 
     /// Current frame facts. Static shader/ABI facts come only from a validated
     /// PreparedAssembly; callers cannot replace them while binding a frame.
-    struct FrameAssemblyInput {
+    nonisolated struct FrameAssemblyInput {
         let textureSlots: [TextureSlot?]
         let resolvedUniforms: [ResolvedUniform]
         let graphRole: SceneResolvedMaterialTemplate.GraphRole
         let outputStorage: OutputStorage
     }
 
-    struct Derived {
+    nonisolated struct Derived {
         let preparedAssembly: PreparedAssembly
         let uniformBytes: Data
         let outputContract: OutputContract
@@ -671,7 +671,7 @@ nonisolated struct SceneResolvedMaterialProgram {
 nonisolated struct SceneResolvedMaterialGraphInputSourceSlotFact: Hashable {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    enum Provenance: String, Hashable {
+    nonisolated enum Provenance: String, Hashable {
         case explicitMaterialAlias
         case implicitMissingAlias
         case dormantUnresolvedMaterialAlias

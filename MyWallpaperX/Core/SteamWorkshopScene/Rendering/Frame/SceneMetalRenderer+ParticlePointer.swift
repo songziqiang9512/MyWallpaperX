@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func particlePointerLocalPositions<Demands: Collection>(
         frameContext: SceneFrameContext,
         cameraFrame: SceneParticleCameraFrame,

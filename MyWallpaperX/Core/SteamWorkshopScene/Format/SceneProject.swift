@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-struct SceneProject {
+nonisolated struct SceneProject {
     let rootURL: URL
     let projectFileURL: URL
     let entryPath: String
@@ -20,7 +20,7 @@ struct SceneProject {
 }
 
 nonisolated struct SceneProjectLoader {
-    enum LoadError: LocalizedError {
+    nonisolated enum LoadError: LocalizedError {
         case missingProjectFile(URL)
         case invalidProjectJSON(URL)
         case notSceneProject

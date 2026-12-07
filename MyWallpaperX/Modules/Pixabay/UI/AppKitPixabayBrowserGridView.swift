@@ -422,7 +422,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
 
     func resetSelection() { collectionView.clearSelection() }
 
-    private static func reference(_ id: Int) -> WallpaperReference { .init(provider: .pixabay, sourceID: String(id)) }
+    private nonisolated static func reference(_ id: Int) -> WallpaperReference { .init(provider: .pixabay, sourceID: String(id)) }
 
     private func applySelection(to card: AppKitPixabayBrowserItem, id: Int, state: WallpaperLibrarySelectionState) {
         let reference = Self.reference(id)

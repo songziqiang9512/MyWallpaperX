@@ -9,8 +9,8 @@ import Foundation
 /// auditable third-party player interpretation and was cross-checked against
 /// real Workshop puppet assets. It is NOT an official public format contract;
 /// anything outside the verified shape fails closed.
-struct SceneMdlPuppetMesh {
-    struct Vertex {
+nonisolated struct SceneMdlPuppetMesh {
+    nonisolated struct Vertex {
         let x: Float
         let y: Float
         let z: Float
@@ -18,7 +18,7 @@ struct SceneMdlPuppetMesh {
         let v: Float
     }
 
-    struct DrawPart: Equatable {
+    nonisolated struct DrawPart: Equatable {
         let ordinal: Int
         // Authored words are retained without identifying them as bone IDs.
         let id: UInt32
@@ -27,7 +27,7 @@ struct SceneMdlPuppetMesh {
         let indexCount: Int
     }
 
-    struct ClipRecord: Equatable {
+    nonisolated struct ClipRecord: Equatable {
         let id: UInt32
         let flags: UInt32
         let reserved: UInt32
@@ -65,7 +65,7 @@ struct SceneMdlPuppetMesh {
     }
 }
 
-enum SceneMdlPuppetMeshReadError: Error, CustomStringConvertible, Equatable {
+nonisolated enum SceneMdlPuppetMeshReadError: Error, CustomStringConvertible, Equatable {
     case fileTooSmall
     case unsupportedMagic(String)
     case meshBlockNotFound
@@ -103,7 +103,7 @@ enum SceneMdlPuppetMeshReadError: Error, CustomStringConvertible, Equatable {
 /// Parses the single bind-pose mesh block out of a puppet `.mdl`. Skeleton
 /// ("MDLS"), animation ("MDLA") and attachment ("MDAT") blocks are read-only
 /// bounds here; this reader never interprets them.
-enum SceneMdlPuppetMeshReader {
+nonisolated enum SceneMdlPuppetMeshReader {
     private static let vertexStridesByMagic = [
         "MDLV0013": [52],
         "MDLV0014": [52],
@@ -161,7 +161,7 @@ enum SceneMdlPuppetMeshReader {
         return try decode(block: block, magic: magic, data: data, meshBound: searchBound)
     }
 
-    private struct MeshBlock {
+    nonisolated private struct MeshBlock {
         let offset: Int
         let stride: Int
         let vertexCount: Int

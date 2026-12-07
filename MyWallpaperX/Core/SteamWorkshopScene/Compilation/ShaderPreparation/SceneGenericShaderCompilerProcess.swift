@@ -4,13 +4,13 @@ import Foundation
 /// Runs one fixed, bundled compiler helper outside the App process. Author
 /// source never selects the executable or its arguments outside this type.
 nonisolated enum SceneGenericShaderCompilerProcess {
-    struct Output {
+    nonisolated struct Output {
         let stdout: Data
         let stderr: Data
         let durationMilliseconds: Double
     }
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case spawn
         case timeout
         case diagnosticBudget
@@ -19,7 +19,7 @@ nonisolated enum SceneGenericShaderCompilerProcess {
         case rejected(exitCode: Int32, diagnostic: String = "")
     }
 
-    private final class DataBox: @unchecked Sendable {
+    nonisolated private final class DataBox: @unchecked Sendable {
         private let lock = NSLock()
         private var value = Data()
 

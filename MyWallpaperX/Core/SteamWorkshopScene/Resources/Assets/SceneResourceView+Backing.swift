@@ -151,7 +151,7 @@ nonisolated extension SceneResourceView.Root {
             try prepare(identity)
             // Preserve caller failures rather than turning cancellation or a
             // materializer failure into a changed source.
-            struct CallbackFailure: Error { let underlying: any Error }
+            nonisolated struct CallbackFailure: Error { let underlying: any Error }
             let cancellation: (() throws -> Void)? = checkCancellation.map { callback in
                 { do { try callback() } catch { throw CallbackFailure(underlying: error) } }
             }

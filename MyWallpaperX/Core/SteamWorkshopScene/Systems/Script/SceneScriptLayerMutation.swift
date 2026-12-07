@@ -15,9 +15,9 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         text.utf8.count <= maximumTextUTF8Bytes && !text.utf8.contains(0)
     }
 
-    enum Kind: Equatable, Sendable { case upsert, destroy }
+    nonisolated enum Kind: Equatable, Sendable { case upsert, destroy }
 
-    struct Fields: OptionSet, Equatable, Sendable {
+    nonisolated struct Fields: OptionSet, Equatable, Sendable {
         let rawValue: UInt32
 
         static let origin = Self(rawValue: UInt32(

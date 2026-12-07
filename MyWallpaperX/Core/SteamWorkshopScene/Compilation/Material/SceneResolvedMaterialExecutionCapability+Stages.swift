@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability {
     var subject: SceneEffectExactRuntimeSubject? {
         guard let key = product.graph.effects.first?.key else { return nil }
         switch execution {
@@ -14,7 +14,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability {
     }
 }
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability.Execution {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability.Execution {
     var activationPolicy: SceneResolvedMaterialStageActivationPolicy? {
         guard case let .resolved(_, activation) = self else { return nil }
         return activation
@@ -42,7 +42,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability.Execut
     }
 }
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     static func stageActivationPolicy(
         product: SceneGraphAdmissionProduct,
         materials: [MaterialKey: MaterialCapability],
@@ -218,7 +218,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
         }
     }
 
-    struct CompiledStages {
+    nonisolated struct CompiledStages {
         typealias Stage = (
             product: SceneGraphAdmissionProduct,
             execution: StageCapability.Execution,

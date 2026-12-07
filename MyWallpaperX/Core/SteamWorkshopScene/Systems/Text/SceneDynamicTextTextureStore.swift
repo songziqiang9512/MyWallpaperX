@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import Metal
 
-final class SceneDynamicTextTextureStore: @unchecked Sendable {
-    struct Snapshot {
+nonisolated final class SceneDynamicTextTextureStore: @unchecked Sendable {
+    nonisolated struct Snapshot {
         let layerSources: [Int: SceneLayerSourcePublication]
     }
 

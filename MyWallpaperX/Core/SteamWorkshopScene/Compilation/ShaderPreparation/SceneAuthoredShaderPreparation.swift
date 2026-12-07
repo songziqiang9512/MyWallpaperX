@@ -76,12 +76,12 @@ nonisolated extension SceneShaderCacheCost {
 }
 
 nonisolated struct SceneAuthoredShaderPreparationFailure {
-    enum Phase: String {
+    nonisolated enum Phase: String {
         case shaderPreprocessor = "shader-preprocessor"
         case invariant
     }
 
-    enum Code: String {
+    nonisolated enum Code: String {
         case shaderStageMissing = "shader-stage-missing"
         case shaderSourceGraphMissing = "shader-source-graph-missing"
         case shaderSourceIdentityMismatch = "shader-source-identity-mismatch"
@@ -110,18 +110,18 @@ nonisolated enum SceneAuthoredShaderPreparationResult<Value> {
 }
 
 nonisolated enum SceneAuthoredShaderPreparation {
-    private struct PreparationCacheKey: Codable, Hashable {
-        struct Combo: Codable, Hashable {
+    nonisolated private struct PreparationCacheKey: Codable, Hashable {
+        nonisolated struct Combo: Codable, Hashable {
             let name: String
             let value: Int
         }
 
-        struct Readiness: Codable, Hashable {
+        nonisolated struct Readiness: Codable, Hashable {
             let slot: Int
             let isReady: Bool
         }
 
-        struct TextureFormat: Codable, Hashable {
+        nonisolated struct TextureFormat: Codable, Hashable {
             let slot: Int
             let format: SceneShaderTextureFormat
         }
@@ -188,7 +188,7 @@ nonisolated enum SceneAuthoredShaderPreparation {
     /// preparation. Both successful and rejected results are cached so a bad
     /// variant cannot repeatedly consume launch CPU. The complete key carries
     /// every preparation input and the current frontend schema version.
-    private final class PreparationCache: @unchecked Sendable {
+    nonisolated private final class PreparationCache: @unchecked Sendable {
         typealias Result = SceneAuthoredShaderPreparationResult<
             SceneShaderPreparedProgram
         >
@@ -253,8 +253,8 @@ nonisolated enum SceneAuthoredShaderPreparation {
     /// failures remain process-local so a repaired cache/input is never held by
     /// a stale negative entry. Full source-graph, combo, readiness, format and
     /// frontend-schema identity lives in the filename digest.
-    private final class PersistentPreparationCache: @unchecked Sendable {
-        private struct Envelope: Codable {
+    nonisolated private final class PersistentPreparationCache: @unchecked Sendable {
+        nonisolated private struct Envelope: Codable {
             let schemaVersion: Int
             let key: PreparationCacheKey
             let keySHA256: String

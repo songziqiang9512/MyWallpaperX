@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneShaderPreprocessor.State {
+nonisolated extension SceneShaderPreprocessor.State {
     /// Some shipped authored sources contain one duplicated top-level
     /// `#endif` in an otherwise balanced conditional layout: directly
     /// between two balanced blocks, or dangling in the trailing region where

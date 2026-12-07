@@ -4,12 +4,12 @@ import Foundation
 /// Converts one terminal executor transition into an immutable telemetry atom.
 /// A failed candidate is described against the last committed state and never
 /// publishes candidate mapping, pair movement, or output.
-enum SceneResolvedMaterialGraphObservationBuilder {
+nonisolated enum SceneResolvedMaterialGraphObservationBuilder {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias State = SceneGraphExecutionState
     typealias Prepared = SceneResolvedMaterialGraphExecutor.PreparedStage
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case invalidGraph = "invalid-graph"
         case invalidProgram = "invalid-program"
         case invalidFinalPublication = "invalid-final-publication"

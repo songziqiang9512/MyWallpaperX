@@ -5,17 +5,17 @@ import Foundation
 /// this pass only canonicalizes compiler input when the observable result is
 /// fully determined by static source facts.
 nonisolated enum SceneAuthoredShaderBackendCanonicalizer {
-    struct Pair: Equatable {
+    nonisolated struct Pair: Equatable {
         let vertex: String
         let fragment: String
     }
 
-    private struct VaryingArray: Equatable {
+    nonisolated private struct VaryingArray: Equatable {
         let type: String
         let count: Int
     }
 
-    private struct LoopBody {
+    nonisolated private struct LoopBody {
         let content: String
         let replacementRange: Range<String.Index>
     }
@@ -417,7 +417,7 @@ nonisolated enum SceneAuthoredShaderBackendCanonicalizer {
         at opening: String.Index,
         in source: String
     ) -> String.Index? {
-        enum LexicalState {
+        nonisolated enum LexicalState {
             case code
             case lineComment
             case blockComment

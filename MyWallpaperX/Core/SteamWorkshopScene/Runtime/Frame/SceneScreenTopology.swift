@@ -36,6 +36,7 @@ nonisolated struct SceneScreenTopology: Equatable, Sendable {
         }
     }
 
+    @MainActor
     static func capture(screens: [NSScreen] = NSScreen.screens) -> [Self] {
         screens.compactMap { screen in
             guard let displayID = (

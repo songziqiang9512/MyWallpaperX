@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-final class SceneParticleDepthTargetLease: @unchecked Sendable {
+nonisolated final class SceneParticleDepthTargetLease: @unchecked Sendable {
     let texture: MTLTexture
 
     private weak var pool: SceneParticleDepthTargetPool?
@@ -11,7 +11,7 @@ final class SceneParticleDepthTargetLease: @unchecked Sendable {
     private let lock = NSLock()
     private var disposition: Disposition = .reserved
 
-    private enum Disposition {
+    nonisolated private enum Disposition {
         case reserved
         case completionOwned
         case released
@@ -59,8 +59,8 @@ final class SceneParticleDepthTargetLease: @unchecked Sendable {
     }
 }
 
-final class SceneParticleDepthTargetPool: @unchecked Sendable {
-    enum Acquisition {
+nonisolated final class SceneParticleDepthTargetPool: @unchecked Sendable {
+    nonisolated enum Acquisition {
         case acquired(SceneParticleDepthTargetLease)
         case busyOtherFrame
         case currentFrameCapacityExceeded
@@ -68,7 +68,7 @@ final class SceneParticleDepthTargetPool: @unchecked Sendable {
         case allocationFailed
     }
 
-    private struct Slot {
+    nonisolated private struct Slot {
         var texture: MTLTexture
         var byteCost: Int
         var reservations: [ObjectIdentifier: MTLCommandBuffer] = [:]

@@ -1,9 +1,9 @@
 import Foundation
 import Metal
-import QuartzCore
+@preconcurrency import QuartzCore
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Installs both resolution closures without running them. The caller
     /// transfers rollback ownership only after this candidate is returned.
     func makePreparedFrame(

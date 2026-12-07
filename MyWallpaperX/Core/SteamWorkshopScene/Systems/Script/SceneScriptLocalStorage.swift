@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 
 nonisolated struct SceneScriptStorageMutation: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case set, delete, clear }
+    nonisolated enum Kind: Equatable, Sendable { case set, delete, clear }
 
     let kind: Kind
     let globalScope: Bool
@@ -13,7 +13,7 @@ nonisolated struct SceneScriptStorageMutation: Equatable, Sendable {
 }
 
 nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
-    private struct Envelope: Codable, Equatable, Sendable {
+    nonisolated private struct Envelope: Codable, Equatable, Sendable {
         let version: Int
         var global: [String: String]
         var screens: [String: [String: String]]
@@ -22,21 +22,21 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
         var hasValues: Bool { !global.isEmpty || screens.values.contains { !$0.isEmpty } }
     }
 
-    private enum LoadState {
+    nonisolated private enum LoadState {
         case unloaded
         case loaded(Envelope)
         case unavailable(String)
     }
 
-    private enum PersistenceMode {
+    nonisolated private enum PersistenceMode {
         case active, candidate, retired, reset
     }
 
     /// A single process-wide writer serializes replacement of a wallpaper's
     /// envelope. It keeps only the newest snapshot per file, so a script that
     /// writes every frame cannot turn the render thread into a disk-I/O loop.
-    private final class PersistenceCoordinator: @unchecked Sendable {
-        private struct Pending {
+    nonisolated private final class PersistenceCoordinator: @unchecked Sendable {
+        nonisolated private struct Pending {
             var envelope: Envelope
             var revision: UInt64
             var scheduled: Bool
@@ -179,11 +179,11 @@ nonisolated final class SceneScriptLocalStorageSession: @unchecked Sendable {
     private var frameTransactionBase: Envelope?
     private var frameTransactionCandidate: Envelope?
 
-    private enum Scope: Hashable {
+    nonisolated private enum Scope: Hashable {
         case global
         case screen(String?)
     }
-    private struct Batch {
+    nonisolated private struct Batch {
         let owner: UInt
         let mutations: [SceneScriptStorageMutation]
     }

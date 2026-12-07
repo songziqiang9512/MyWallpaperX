@@ -1,8 +1,8 @@
 import Foundation
 import Metal
 
-final class ScenePipelineSlot<Value>: @unchecked Sendable {
-    private enum State {
+nonisolated final class ScenePipelineSlot<Value>: @unchecked Sendable {
+    nonisolated private enum State {
         case unresolved
         case resolved(Value?)
     }
@@ -41,8 +41,8 @@ final class ScenePipelineSlot<Value>: @unchecked Sendable {
 /// One launch owns one repository. Immutable Metal states are shared by every
 /// surface. Required direct-draw state is prepared before activation; optional
 /// effect states are resolved on demand.
-final class SceneImageEffectPipelineRepository {
-    struct PointVolume {
+nonisolated final class SceneImageEffectPipelineRepository {
+    nonisolated struct PointVolume {
         let fourPoint: ScenePointVolumePipeline?
         let sixPoint: ScenePointVolumePipeline?
 

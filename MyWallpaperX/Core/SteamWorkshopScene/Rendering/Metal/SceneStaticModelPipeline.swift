@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneStaticModelMesh {
+nonisolated struct SceneStaticModelMesh {
     let vertexBuffer: MTLBuffer
     fileprivate let indexBuffer: MTLBuffer
     let boundsMinimum: SIMD3<Float>
@@ -23,13 +23,13 @@ struct SceneStaticModelMesh {
     }
 }
 
-private struct SceneModelTubeUniforms {
+nonisolated private struct SceneModelTubeUniforms {
     var positionRadius: SIMD4<Float>
     var directionLength: SIMD4<Float>
     var colorIntensity: SIMD4<Float>
 }
 
-private struct SceneStaticModelUniforms {
+nonisolated private struct SceneStaticModelUniforms {
     var modelMatrix: simd_float4x4
     var viewProjectionMatrix: simd_float4x4
     var normalMatrix: simd_float3x3
@@ -104,7 +104,7 @@ private struct SceneStaticModelUniforms {
 /// Fixed, bounded pipeline for decoded static-model triangles. It consumes the
 /// caller's current encoder and projection; target lifetime and publication
 /// stay with the renderer that owns that encoder.
-struct SceneStaticModelPipeline {
+nonisolated struct SceneStaticModelPipeline {
     typealias ShadowBinding = (shadow: SceneStaticModelShadow, lightIndex: Int)
     typealias ShadowBindingObserver = (ArraySlice<ShadowBinding>) -> Void
 

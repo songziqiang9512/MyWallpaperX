@@ -6,8 +6,8 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
     typealias Uniform = SceneResolvedMaterialPreparedUniformSchema
     typealias Sampler = SceneResolvedMaterialPreparedSamplerSchema
 
-    struct MixedProviderSlot: Hashable {
-        enum OptionalInput: Hashable {
+    nonisolated struct MixedProviderSlot: Hashable {
+        nonisolated enum OptionalInput: Hashable {
             case system(String)
             case userProperty(String)
 
@@ -45,14 +45,14 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
         }
     }
 
-    struct TextureSelectionFacts {
-        struct Candidate {
+    nonisolated struct TextureSelectionFacts {
+        nonisolated struct Candidate {
             let graphInputSourceFact: SceneResolvedMaterialGraphInputSourceSlotFact?
             let preservesAbsentOverride: Bool
             let defersUnreadyOptionalPromotion: Bool
         }
 
-        struct DefaultReference {
+        nonisolated struct DefaultReference {
             let reference: SceneResolvedMaterialTemplate.TextureReference
             let purpose: SceneTextureLoadPurpose?
             let graphInputSourceFact: SceneResolvedMaterialGraphInputSourceSlotFact?
@@ -60,7 +60,7 @@ nonisolated struct SceneResolvedMaterialCompiledVariant {
             let requiresPresenceIndependentAllowance: Bool
         }
 
-        enum DefaultSource {
+        nonisolated enum DefaultSource {
             case reference(DefaultReference)
             case internalTarget(String)
         }

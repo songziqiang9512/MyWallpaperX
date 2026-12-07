@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let textureSlot: Int
         let sampleCount: Int
     }
@@ -150,7 +150,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         return .init(textureSlot: slot, sampleCount: outputFact.sampleCount)
     }
 
-    private struct OutputFact {
+    nonisolated private struct OutputFact {
         let accumulator: String
         let sampleCount: Int
         let firstOutput: Int
@@ -213,7 +213,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         )
     }
 
-    private struct MemberOutput {
+    nonisolated private struct MemberOutput {
         let expression: [Token]
         let statementEnd: Int
     }
@@ -241,7 +241,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         )
     }
 
-    private struct RGBNormalizationFact {
+    nonisolated private struct RGBNormalizationFact {
         let accumulator: String
         let weight: String
     }
@@ -264,7 +264,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         return .init(accumulator: values[0].text, weight: values[8].text)
     }
 
-    private struct AlphaOutputFact {
+    nonisolated private struct AlphaOutputFact {
         let accumulator: String
         let sampleCount: Int
     }
@@ -280,7 +280,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         return .init(accumulator: values[0].text, sampleCount: count)
     }
 
-    private struct WholeOutputFact {
+    nonisolated private struct WholeOutputFact {
         let accumulator: String
         let sampleCount: Int
     }
@@ -301,7 +301,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
         return .init(accumulator: values[2].text, sampleCount: count)
     }
 
-    private struct NormalizationFact {
+    nonisolated private struct NormalizationFact {
         let weight: String
         let statementIndex: Int
     }

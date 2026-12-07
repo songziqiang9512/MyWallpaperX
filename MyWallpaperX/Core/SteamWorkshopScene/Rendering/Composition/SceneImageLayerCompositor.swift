@@ -1,8 +1,8 @@
 import Metal
 import simd
 
-struct SceneImageLayerCompositor {
-    enum DrawOutcome: Equatable {
+nonisolated struct SceneImageLayerCompositor {
+    nonisolated enum DrawOutcome: Equatable {
         case normal(consumedDependency: Bool)
         case layerSourcePassthrough
         case geometryEncoded(consumedDependency: Bool)

@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct SceneScriptOwnerEffectsRuntimeFailure: Sendable {
-    enum Subsystem: String, Sendable {
+    nonisolated enum Subsystem: String, Sendable {
         case animation = "animationCommands"
         case mediaPlayback = "mediaPlaybackCommands"
         case textureAnimation = "textureAnimationCommands"

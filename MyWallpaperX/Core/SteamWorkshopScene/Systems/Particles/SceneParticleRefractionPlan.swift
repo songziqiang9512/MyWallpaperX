@@ -14,7 +14,7 @@ nonisolated struct SceneParticleRefractionDeclaration: Equatable, Sendable {
 }
 
 nonisolated enum SceneParticleRefractionPlanner {
-    struct Plan: Equatable, Sendable {
+    nonisolated struct Plan: Equatable, Sendable {
         let colorReference: String
         let normalReference: String?
         let amount: Float

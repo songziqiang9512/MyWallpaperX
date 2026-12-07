@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     nonisolated func randomScalar(
         _ plan: SceneParticleRandomScalarPlan
     ) -> Double {
@@ -136,7 +136,7 @@ extension SceneParticleSimulator {
     }
 }
 
-extension SceneParticleSimulationMath {
+nonisolated extension SceneParticleSimulationMath {
     nonisolated static func hsvToRGB(
         hue: Double, saturation: Double, value: Double
     ) -> SIMD3<Double> {

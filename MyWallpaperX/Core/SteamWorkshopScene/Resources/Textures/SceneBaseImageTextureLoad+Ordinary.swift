@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneBaseImageTextureLoad {
+nonisolated extension SceneBaseImageTextureLoad {
     static func colorMipPreparation(for selection: SceneOrdinaryImageMipSelection, nativeBC: Bool)
         -> SceneTexContainerReader.ColorMipPreparation {
         let rawRGBA: SceneTexContainerReader.ColorMipPreparation.RawRGBA? = switch selection {

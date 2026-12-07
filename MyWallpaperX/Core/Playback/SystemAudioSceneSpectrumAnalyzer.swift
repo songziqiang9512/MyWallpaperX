@@ -283,7 +283,7 @@ nonisolated final class SystemAudioSceneSpectrumAnalyzer {
     }
 }
 
-private extension SystemAudioSceneSpectrumAnalyzer {
+private nonisolated extension SystemAudioSceneSpectrumAnalyzer {
     struct AuthorAnalysis {
         private static let onsetDenominator: Float = 0.1144
         private static let quietPeak: Float = 0.00002

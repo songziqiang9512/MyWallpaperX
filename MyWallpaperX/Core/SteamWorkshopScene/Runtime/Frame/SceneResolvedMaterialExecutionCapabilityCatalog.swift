@@ -1,30 +1,30 @@
 import Foundation
 
 /// Launch-scoped prepared execution capabilities with one claim authority.
-final class SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated final class SceneResolvedMaterialExecutionCapabilityCatalog {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias MaterialKey = SceneResolvedMaterialKey
     typealias ExactEffectSubject = SceneEffectExactRuntimeSubject
 
-    enum SourceRoute: Equatable {
+    nonisolated enum SourceRoute: Equatable {
         case capturedLayerTexture
         case capturedMainTargetTexture
         case transparentDirectDraw
     }
 
-    struct Token: Hashable {
+    nonisolated struct Token: Hashable {
         fileprivate let ownerID: UUID
         let capabilityID: UUID
         fileprivate let layerID: Int
     }
 
-    struct ClaimedLayer {
+    nonisolated struct ClaimedLayer {
         let token: Token
         let layerID: Int
     }
 
-    struct SceneBackgroundRequirement: Equatable {
-        struct Consumer: Equatable {
+    nonisolated struct SceneBackgroundRequirement: Equatable {
+        nonisolated struct Consumer: Equatable {
             let key: MaterialKey
             let slot: Int
         }
@@ -35,7 +35,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         var capturesTextSourcePrefixRGB: Bool { textSourceCapture != nil }
     }
 
-    struct RuntimeDispositionOwnership {
+    nonisolated struct RuntimeDispositionOwnership {
         let layerID: Int
         let subjects: [ExactEffectSubject]
 
@@ -45,8 +45,8 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
         }
     }
 
-    struct StageCapability {
-        enum Execution {
+    nonisolated struct StageCapability {
+        nonisolated enum Execution {
             case resolved(
                 materials: [MaterialKey: MaterialCapability],
                 activation: SceneResolvedMaterialStageActivationPolicy?
@@ -55,7 +55,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
             case initiallyInactivePassthrough(reasonCode: String)
         }
 
-        enum PassthroughTopology: Hashable {
+        nonisolated enum PassthroughTopology: Hashable {
             case dependencyStage
             case preEncodeGraph
         }
@@ -72,7 +72,7 @@ final class SceneResolvedMaterialExecutionCapabilityCatalog {
 
     typealias FrameInputContract = SceneResolvedMaterialFrameInputContract
 
-    final class LayerCapability {
+    nonisolated final class LayerCapability {
         let layerID: Int
         let admittedProducts: [SceneGraphAdmissionProduct]
         let stages: [StageCapability]

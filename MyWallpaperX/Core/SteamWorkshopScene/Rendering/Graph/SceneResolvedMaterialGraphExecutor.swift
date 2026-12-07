@@ -5,12 +5,12 @@ import Metal
 /// Prepares one complete R4 layer transaction before appending any Metal
 /// command. The layer full-frame pair is captured once and shared by every
 /// admitted effect; persistent state remains limited to authored FBOs.
-final class SceneResolvedMaterialGraphExecutor {
+nonisolated final class SceneResolvedMaterialGraphExecutor {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias State = SceneGraphExecutionState
     typealias Pair = SceneLayerFullFramePairPlan
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case invalidClaim
         case invalidFrame
         case invalidLease
@@ -50,7 +50,7 @@ final class SceneResolvedMaterialGraphExecutor {
         case stalePreparation
     }
 
-    struct PreparedStage {
+    nonisolated struct PreparedStage {
         let effect: Graph.EffectKey
         let graph: Graph
         let pairStep: Pair.EffectStep
@@ -95,7 +95,7 @@ final class SceneResolvedMaterialGraphExecutor {
 #endif
     }
 
-    struct PreparedGraph {
+    nonisolated struct PreparedGraph {
         var stages: [PreparedStage]
         let finalTexture: MTLTexture
         let finalResource: SceneFrameTextureResource
@@ -119,13 +119,13 @@ final class SceneResolvedMaterialGraphExecutor {
         let terminalInputPins: [SceneGraphRenderTargetResidencyPin]
     }
 
-    struct PairAtom {
+    nonisolated struct PairAtom {
         let member: Pair.Member
         let resource: SceneFrameTextureResource
         let representation: SceneShaderColorRepresentation
     }
 
-    enum Command {
+    nonisolated enum Command {
         case resource(SceneGraphResourcePassEncoder.PreparedCommand)
         case functionClear(
             SceneGraphResourcePassEncoder.PreparedCommand,

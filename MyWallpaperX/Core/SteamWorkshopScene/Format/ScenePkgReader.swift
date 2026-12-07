@@ -19,7 +19,7 @@ nonisolated struct ScenePkgIndex: Equatable, Sendable {
     let dataStartOffset: Int
     let fileSize: Int
 
-    struct Entry: Identifiable, Hashable, Sendable {
+    nonisolated struct Entry: Identifiable, Hashable, Sendable {
         let path: String
         let offset: UInt32
         let size: UInt32
@@ -29,7 +29,7 @@ nonisolated struct ScenePkgIndex: Equatable, Sendable {
 }
 
 nonisolated struct ScenePkgReader {
-    enum ReadError: LocalizedError {
+    nonisolated enum ReadError: LocalizedError {
         case fileTooSmall
         case invalidMagic(String)
         case truncatedTable
@@ -61,7 +61,7 @@ nonisolated struct ScenePkgReader {
     /// A caller policy, not a claim about the PKGV format's maximum sizes.
     /// Mount callers select the index parsing budget. Root bounds selected
     /// entry ranges and consumer bytes before handing them to the reader.
-    struct IndexLimits: Sendable {
+    nonisolated struct IndexLimits: Sendable {
         let maximumTableBytes: Int?
         let maximumEntries: Int?
         let maximumPathBytes: Int?
@@ -75,7 +75,7 @@ nonisolated struct ScenePkgReader {
 
     /// Owns one opened file and its parsed index. pread keeps concurrent reads
     /// independent; a strong borrower keeps the FD open through every read.
-    final class OpenPackage: Sendable {
+    nonisolated final class OpenPackage: Sendable {
         let index: ScenePkgIndex
         private let descriptor: Int32
         private let identity: FileIdentity
@@ -149,7 +149,7 @@ nonisolated struct ScenePkgReader {
         }
     }
 
-    private struct FileIdentity: Equatable, Sendable {
+    nonisolated private struct FileIdentity: Equatable, Sendable {
         let device: dev_t
         let inode: ino_t
         let size: off_t

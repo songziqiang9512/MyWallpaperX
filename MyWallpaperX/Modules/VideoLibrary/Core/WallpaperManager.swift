@@ -117,19 +117,19 @@ class WallpaperManager: ObservableObject {
 
     let deletionQueue = DispatchQueue(label: "com.mywallpaper.delete", qos: .utility)
     
-    let thumbnailQueue = DispatchQueue(label: "com.mywallpaper.thumbnail", qos: .utility, attributes: .concurrent)
+    nonisolated let thumbnailQueue = DispatchQueue(label: "com.mywallpaper.thumbnail", qos: .utility, attributes: .concurrent)
     let staticFrameQueue = DispatchQueue(label: "com.mywallpaper.staticframe", qos: .background)
-    let thumbnailGenerationLimiter = DispatchSemaphore(value: 2)
-    var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
+    nonisolated let thumbnailGenerationLimiter = DispatchSemaphore(value: 2)
+    nonisolated(unsafe) var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
     var scheduledStaticFramePaths = Set<String>()
     let staticFrameScheduleLock = NSLock()
-    var cacheGeneration: UInt64 = 0
-    let cacheGenerationLock = NSLock()
+    nonisolated(unsafe) var cacheGeneration: UInt64 = 0
+    nonisolated let cacheGenerationLock = NSLock()
     var missingIndexedFilePaths = Set<String>()
     var pendingMissingIndexedTitles = Set<String>()
     var missingIndexedAlertWorkItem: DispatchWorkItem?
     var missingIndexedSourceScanWorkItem: DispatchWorkItem?
-    var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
+    nonisolated(unsafe) var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
     var wallpapersAutoSaveWorkItem: DispatchWorkItem?
     struct WallpaperIndexSaveSnapshot {
         let wallpapers: [VideoWallpaper]

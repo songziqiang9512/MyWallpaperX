@@ -1,8 +1,8 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderBuiltInVectorConversion {
-    struct Conversion: Hashable {
-        enum Operation: Hashable {
+    nonisolated struct Conversion: Hashable {
+        nonisolated enum Operation: Hashable {
             case narrow(String)
             case broadcast(Int)
             case floatingLiteral
@@ -27,7 +27,7 @@ nonisolated enum SceneAuthoredShaderBuiltInVectorConversion {
         }
     }
 
-    struct Expression {
+    nonisolated struct Expression {
         let range: Range<Int>
         let type: SceneAuthoredShaderValueType
         let conversions: [Conversion]
@@ -35,7 +35,7 @@ nonisolated enum SceneAuthoredShaderBuiltInVectorConversion {
         let directlyNarrowable: Bool
     }
 
-    private struct Wrapping: Hashable {
+    nonisolated private struct Wrapping: Hashable {
         let range: Range<Int>
         let prefix: String
         let suffix: String

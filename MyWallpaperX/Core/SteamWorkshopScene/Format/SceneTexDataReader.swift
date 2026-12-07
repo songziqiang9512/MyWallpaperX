@@ -29,7 +29,7 @@ nonisolated extension Data {
 nonisolated extension SceneTexContainerReader {
     typealias ConditionalDeclaration = (id: UInt32, condition: SceneTexContainer.Condition)
 
-    private struct ConditionalPatchRecord {
+    nonisolated private struct ConditionalPatchRecord {
         let mipLevel: Int
         let x: Int
         let y: Int
@@ -38,7 +38,7 @@ nonisolated extension SceneTexContainerReader {
         let payload: Range<Int>
     }
 
-    struct MipRecord {
+    nonisolated struct MipRecord {
         let width: Int
         let height: Int
         let depth: Int
@@ -100,7 +100,7 @@ nonisolated extension SceneTexContainerReader {
 
     private static let pngSignature: [UInt8] = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
-    private enum SpriteVersion: String {
+    nonisolated private enum SpriteVersion: String {
         case texs0001 = "TEXS0001"
         case texs0002 = "TEXS0002"
         case texs0003 = "TEXS0003"

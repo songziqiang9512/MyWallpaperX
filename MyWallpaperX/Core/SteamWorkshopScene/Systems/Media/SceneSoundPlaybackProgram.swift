@@ -5,21 +5,21 @@ import Foundation
 /// the shared, observable subset whose playback and failure boundary are known;
 /// unsupported authored forms remain in `SceneDocument` and reject only their
 /// own Sound layer.
-struct SceneSoundPlaybackProgram {
-    struct Resource {
+nonisolated struct SceneSoundPlaybackProgram {
+    nonisolated struct Resource {
         /// Nil retains a selected but ordinarily unreadable source slot. It
         /// must not trigger another authored path or lower-priority Root.
         let file: SceneVideoOwnedFile?
         let displayPath: String
     }
 
-    enum PlaybackMode: Equatable {
+    nonisolated enum PlaybackMode: Equatable {
         case loop
         case single
         case random(minimumTime: Double, maximumTime: Double)
     }
 
-    struct Binding {
+    nonisolated struct Binding {
         let layerID: Int
         let resources: [Resource]
         let playbackMode: PlaybackMode
@@ -32,8 +32,8 @@ struct SceneSoundPlaybackProgram {
         }
     }
 
-    struct Diagnostic: Equatable {
-        enum Reason: String {
+    nonisolated struct Diagnostic: Equatable {
+        nonisolated enum Reason: String {
             case malformedSourceList
             case playbackModeUnsupported
             case intervalInvalid
@@ -53,7 +53,7 @@ struct SceneSoundPlaybackProgram {
     let diagnostics: [Diagnostic]
     private(set) var scriptVolumeTargets: Set<SceneDynamicTarget> = []
 
-    private struct AdmissionFailure: Error {
+    nonisolated private struct AdmissionFailure: Error {
         let reason: Diagnostic.Reason
         let detail: String
     }

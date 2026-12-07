@@ -4,7 +4,7 @@ import Foundation
 /// filter proof. Color values may only be added/subtracted or scaled by a
 /// scalar; color-by-color and scalar-divided-by-color operations are rejected.
 nonisolated enum SceneAuthoredShaderWholeVectorAffineParser {
-    enum ValueKind {
+    nonisolated enum ValueKind {
         case scalar
         case color
     }
@@ -22,7 +22,7 @@ nonisolated enum SceneAuthoredShaderWholeVectorAffineParser {
         return parser.parse()
     }
 
-    private struct Parser {
+    nonisolated private struct Parser {
         let tokens: [SceneAuthoredShaderToken]
         let scalarNames: Set<String>
         let colorNames: Set<String>

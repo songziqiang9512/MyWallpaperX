@@ -8,18 +8,18 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
     typealias PairPlan = SceneLayerFullFramePairPlan
     typealias TargetPlan = SceneGraphRenderTargetPlan
 
-    enum FullFramePairStorage: Equatable, Hashable {
+    nonisolated enum FullFramePairStorage: Equatable, Hashable {
         case owned
         case shared
     }
 
-    struct Key: Hashable {
+    nonisolated struct Key: Hashable {
         let layerID: Int
         let effects: [Graph.EffectKey]
         let pairStorage: FullFramePairStorage
     }
 
-    struct Descriptor: Equatable {
+    nonisolated struct Descriptor: Equatable {
         let extent: TargetPlan.PixelExtent
         let format: TargetPlan.TextureFormat
         let addressMode: TargetPlan.UVAddressMode
@@ -28,14 +28,14 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
     /// Owner-scoped projection of the verified client cache-key shape. The
     /// cache scope remains this layer graph until cross-owner aliasing is
     /// dynamically proven; `unique` adds effect identity inside that scope.
-    struct FramebufferCacheIdentity: Equatable {
+    nonisolated struct FramebufferCacheIdentity: Equatable {
         let authoredName: String
         let descriptor: Descriptor
         let uniqueEffect: Graph.EffectKey?
     }
 
-    struct Slot: Equatable {
-        enum Kind: Equatable {
+    nonisolated struct Slot: Equatable {
+        nonisolated enum Kind: Equatable {
             case fullFrame(PairPlan.Member)
             case framebuffer(
                 cacheIdentity: FramebufferCacheIdentity,
@@ -62,7 +62,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
         }
     }
 
-    struct FullFramePair: Equatable {
+    nonisolated struct FullFramePair: Equatable {
         let descriptor: Descriptor
         let zeroSlot: Int
         let oneSlot: Int
@@ -72,7 +72,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
         }
     }
 
-    struct Stage: Equatable {
+    nonisolated struct Stage: Equatable {
         let plan: TargetPlan
         let pairStep: PairPlan.EffectStep
         let slotByIdentity: [Graph.TextureIdentity: Int]
@@ -85,7 +85,7 @@ nonisolated struct SceneLayerGraphTargetPlan: Equatable {
         let preparedExecution: SceneGraphExecutionState.PreparedExecution?
     }
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case invalidBudget
         case invalidGraph
         case invalidPlan

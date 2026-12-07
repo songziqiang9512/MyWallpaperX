@@ -644,7 +644,7 @@ nonisolated enum SceneFrameTextureLookupStatus {
 /// (a wrong memo hit) below 2^-128 per compared pair, with the frame
 /// variant-selection invariant as the downstream backstop.
 nonisolated struct SceneFrameTextureSelectionDigest: Hashable {
-    fileprivate enum Fact: Hashable {
+    nonisolated fileprivate enum Fact: Hashable {
         case absent(SceneFrameTextureIdentity)
         case pending(SceneFrameTextureIdentity)
         case unavailable(SceneFrameTextureIdentity)

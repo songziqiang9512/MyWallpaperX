@@ -11,7 +11,7 @@ nonisolated struct SceneAuthoredShaderLightingInputs: Sendable {
     let worldFromRenderWorld: simd_float4x4?
     var directLights: DirectLights = .empty
 
-    struct DirectLights: Sendable {
+    nonisolated struct DirectLights: Sendable {
         fileprivate static let stride = MemoryLayout<SIMD4<Float>>.stride
         static let empty = Self(pointCount: 0, spotCount: 0)
 
@@ -45,7 +45,7 @@ nonisolated struct SceneAuthoredShaderLightingInputs: Sendable {
 
     /// Accumulated only by SceneLightSnapshot's existing author-ordered walk.
     /// Native admission, light budgets and payloads do not consume this value.
-    struct Builder {
+    nonisolated struct Builder {
         private let worldFromRenderWorld: simd_float4x4?
         private let ambient: SIMD3<Float>?
         private var positions = SceneAuthoredShaderLightingInputs.emptyPositions

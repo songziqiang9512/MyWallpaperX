@@ -1,12 +1,12 @@
 import simd
 
 nonisolated extension ScenePuppetAnimationEvaluator {
-    struct PlanarControlPose {
+    nonisolated struct PlanarControlPose {
         var goal: SIMD3<Float>
         var guide: SIMD2<Float>
     }
 
-    struct QueryAnchor {
+    nonisolated struct QueryAnchor {
         let index: Int
         let local: simd_float4x4
     }

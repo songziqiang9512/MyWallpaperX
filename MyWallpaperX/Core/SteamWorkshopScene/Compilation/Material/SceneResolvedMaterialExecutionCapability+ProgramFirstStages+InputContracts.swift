@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     /// Product Timeline admission conserves the exact typed definition and
     /// author fallback. Identity-only catalogs remain available to legacy
     /// standalone harnesses, but product launch always supplies definitions.

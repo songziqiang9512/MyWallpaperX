@@ -10,8 +10,8 @@ import Combine
     private let startupPopup = NSPopUpButton()
     var playlists: () -> [(id: UUID, name: String)] = { [] }
 
-    init(settings: WallpaperInterfaceSettings = .shared) {
-        self.settings = settings
+    init(settings: WallpaperInterfaceSettings? = nil) {
+        self.settings = settings ?? .shared
         super.init()
     }
 

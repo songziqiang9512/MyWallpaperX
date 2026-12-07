@@ -10,7 +10,7 @@ nonisolated struct SceneAuthoredShaderNeutralTextureResolutionFact: Hashable {
 }
 
 nonisolated struct SceneAuthoredShaderFrontendDiagnostic: Equatable {
-    enum Code: String {
+    nonisolated enum Code: String {
         case invalidEncoding
         case sourceTooLarge
         case tokenBudgetExceeded
@@ -235,7 +235,7 @@ nonisolated enum SceneAuthoredShaderValueType: String, CaseIterable, Codable, Ha
 
 /// Declaration shape only. The material host schema proves producer availability.
 nonisolated enum SceneAuthoredShaderHostArrayShape {
-    enum ModernLightField: String, Codable, Equatable, Hashable, Sendable {
+    nonisolated enum ModernLightField: String, Codable, Equatable, Hashable, Sendable {
         case pointColor = "g_LPoint_Color"
         case pointOrigin = "g_LPoint_Origin"
         case spotColor = "g_LSpot_Color"
@@ -247,7 +247,7 @@ nonisolated enum SceneAuthoredShaderHostArrayShape {
         }
     }
 
-    struct Shape {
+    nonisolated struct Shape {
         let type: SceneAuthoredShaderValueType
         let counts: ClosedRange<Int>
 
@@ -280,7 +280,7 @@ nonisolated enum SceneAuthoredShaderHostArrayShape {
 nonisolated struct SceneAuthoredShaderUniformLayout: Codable, Equatable, Hashable, Sendable {
     static let maximumByteSize = 4_096
 
-    struct Field: Codable, Equatable, Hashable, Sendable {
+    nonisolated struct Field: Codable, Equatable, Hashable, Sendable {
         /// Metal ABI name. It is stage-qualified only when the authored name
         /// is declared by both stages and therefore denotes two stage-local
         /// constant bindings.
@@ -423,7 +423,7 @@ nonisolated enum SceneShaderColorTransfer: Codable, Equatable, Hashable, Sendabl
 /// PMA bits (0...7) and independent-signal bits (8...15) as typed frame data;
 /// source/profile identity never guesses them.
 nonisolated struct SceneShaderColorBoundary: Codable, Hashable, Sendable {
-    enum OutputRepresentation: String, Codable, Hashable, Sendable {
+    nonisolated enum OutputRepresentation: String, Codable, Hashable, Sendable {
         case opaque
         case straightAlpha = "straight-alpha"
         case premultipliedAlpha = "premultiplied-alpha"
@@ -447,7 +447,7 @@ nonisolated struct SceneShaderColorBoundary: Codable, Hashable, Sendable {
         self.signalPassthroughSlot = signalPassthroughSlot
     }
 
-    private enum CodingKeys: String, CodingKey {
+    nonisolated private enum CodingKeys: String, CodingKey {
         case colorInputSlots, alphaInputSlots, outputRepresentation, signalPassthroughSlot
     }
 
@@ -482,7 +482,7 @@ nonisolated struct SceneAuthoredShaderProgram: Codable {
     /// Optional derivative of the validated ordinary compiler artifact. The
     /// logical input/Resolution ABI stays on the ordinary Program; this list
     /// describes only the texture reads of the attachment entry.
-    struct AttachmentReadVariant: Codable, Equatable, Sendable {
+    nonisolated struct AttachmentReadVariant: Codable, Equatable, Sendable {
         let schemaVersion: Int
         let sourceSlot: Int
         let metalSource: String
@@ -492,19 +492,19 @@ nonisolated struct SceneAuthoredShaderProgram: Codable {
         var isFragmentLocal: Bool? = nil
     }
 
-    enum VertexPositionInput: String, Codable, Hashable, Sendable {
+    nonisolated enum VertexPositionInput: String, Codable, Hashable, Sendable {
         case clipSpace, targetPixels
     }
 
     static let sourceRasterProjectionUniformName = "mwxSourceRasterProjection"
 
-    enum Backend: String, Codable, Equatable, Hashable, Sendable {
+    nonisolated enum Backend: String, Codable, Equatable, Hashable, Sendable {
         case boundedSwift
         case genericCompilerArtifact
     }
 
-    struct TextureBinding: Codable, Equatable, Hashable, Sendable {
-        enum ChannelUse: String, Codable, Equatable, Hashable, Sendable {
+    nonisolated struct TextureBinding: Codable, Equatable, Hashable, Sendable {
+        nonisolated enum ChannelUse: String, Codable, Equatable, Hashable, Sendable {
             /// Every active sample result observes only red (`.r` / `.x`).
             case redOnly
             /// Every active sample result observes only green (`.g` / `.y`).
@@ -530,7 +530,7 @@ nonisolated struct SceneAuthoredShaderProgram: Codable {
         let channelUse: ChannelUse
     }
 
-    enum FragmentOutputChannelUse: String, Codable, Equatable, Hashable, Sendable {
+    nonisolated enum FragmentOutputChannelUse: String, Codable, Equatable, Hashable, Sendable {
         /// Every reachable fragment exit defines the attachment channels through
         /// one root-level, unconditional whole-output write. The historical case
         /// name is retained because it participates in stable shader identities.
@@ -644,7 +644,7 @@ nonisolated struct SceneAuthoredShaderFrontendOutput {
 }
 
 nonisolated struct SceneAuthoredShaderToken: Hashable {
-    enum Kind: Hashable {
+    nonisolated enum Kind: Hashable {
         case identifier
         case number
         case symbol

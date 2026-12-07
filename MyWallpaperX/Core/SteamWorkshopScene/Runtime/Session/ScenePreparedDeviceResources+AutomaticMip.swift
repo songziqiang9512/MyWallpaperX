@@ -1,27 +1,27 @@
 import Foundation
-import Metal
+@preconcurrency import Metal
 import simd
 
-extension ScenePreparedBaseImageResources {
-    typealias AutomaticMipPublication = @MainActor (
+nonisolated extension ScenePreparedBaseImageResources {
+    typealias AutomaticMipPublication = @MainActor @Sendable (
         [Int: SceneBaseImageTextureLoad.Loaded], [Int: SceneParticleAutomaticColor], Bool
     ) -> Void
 
-    struct ImagePlanning {
+    nonisolated struct ImagePlanning {
         let models: Set<String>
         var retainsModelDefaultAliases = false
         var automaticMipConstraints: AutomaticMipConstraints?
         var scalablePlannedColorLayerIDs: Set<Int> = []
     }
 
-    struct AutomaticMipConstraints {
+    nonisolated struct AutomaticMipConstraints {
         var preservedLayerIDs: Set<Int>
         let exactSources: Set<SceneTextureLoader.SourceKey>
         var animatedTransformIDs: Set<Int> = []
         var particleColorUses: [SceneResourceView.FileInput: [Int: SceneParticleColorProjection]] = [:]
     }
 
-    struct AutomaticMipGroupPlacement {
+    nonisolated struct AutomaticMipGroupPlacement {
         let worldFrame: simd_float4x4
         let ancestors: [Int]
     }
@@ -84,7 +84,7 @@ extension ScenePreparedBaseImageResources {
         }
     }
 
-    struct AutomaticParticleColorSource {
+    nonisolated struct AutomaticParticleColorSource {
         let input: SceneResourceView.FileInput
         var projections: [Int: SceneParticleColorProjection]
     }
@@ -181,7 +181,7 @@ extension ScenePreparedBaseImageResources {
                     ?? CGSize(width: container.textureWidth, height: container.textureHeight))
     }
 
-    struct AutomaticMipTail {
+    nonisolated struct AutomaticMipTail {
         let use: SceneAutomaticTextureProjection.Source
         let input: SceneResourceView.FileInput
         // A planned dormant source has no uploaded texture to promote.
@@ -514,7 +514,7 @@ extension ScenePreparedBaseImageResources {
         }
     }
 
-    enum AutomaticMipProduct {
+    nonisolated enum AutomaticMipProduct {
         case baseImage(SceneBaseImageTextureLoad.Loaded)
         case particle(SceneTextureCandidate)
 

@@ -4,7 +4,7 @@ import Metal
 /// A one-use cache-managed preparation handle. Selection contains original input indices;
 /// history/discard arrays align with the selected inputs, in original order.
 /// The cache lock is the sole authority for inputs/consume/cancel/deinit.
-final class SceneGraphPreparationHandle {
+nonisolated final class SceneGraphPreparationHandle {
     typealias Prepared = ScenePreparedPersistentGraphTargets
     fileprivate let cache: SceneOffscreenTextureAllocationCache
     fileprivate let identity: UUID
@@ -35,7 +35,7 @@ final class SceneGraphPreparationHandle {
     deinit { cache.cancelPreparation(self) }
 }
 
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     /// Consumes prepared inputs without making any history decision. Failure
     /// terminates already-taken inputs, exactly as a failed one-shot commit does.
     func admitPreparedTargets(

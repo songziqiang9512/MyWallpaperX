@@ -1,6 +1,6 @@
 import Foundation
 
-struct SceneMdlPuppetAttachment {
+nonisolated struct SceneMdlPuppetAttachment {
     let boneIndex: Int
     let name: String
     let isNamedBinding: Bool
@@ -17,7 +17,7 @@ struct SceneMdlPuppetAttachment {
     }
 }
 
-enum SceneMdlPuppetAttachmentReadError: Error, CustomStringConvertible, Equatable, Sendable {
+nonisolated enum SceneMdlPuppetAttachmentReadError: Error, CustomStringConvertible, Equatable, Sendable {
     case unsupportedMagic(String)
     case skeletonBlockMissing
     case invalidSkeletonBounds

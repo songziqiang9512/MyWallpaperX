@@ -23,7 +23,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
     private static let lock = NSLock()
     private static var pruned = false
 
-    struct Record {
+    nonisolated struct Record {
         let canonicalVertex: String
         let canonicalFragment: String
         let activeSamplerNames: Set<String>
@@ -41,23 +41,23 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         let colorBlendFact: ColorBlendCarrierMirror?
     }
 
-    struct SpatialWeightedColorBlendMirror: Codable, Equatable {
+    nonisolated struct SpatialWeightedColorBlendMirror: Codable, Equatable {
         let sourceSlot: Int
         let straightColorSlot: Int
         let preservedRedAlphaSlot: Int
         let optionalMaskSlot: Int?
     }
 
-    struct SourceCarriedRGBAMirror: Codable, Equatable {
-        enum Transfer: String, Codable, Equatable { case preserving, straight }
-        enum Shape: String, Codable, Equatable { case existing, generatedCarrier }
+    nonisolated struct SourceCarriedRGBAMirror: Codable, Equatable {
+        nonisolated enum Transfer: String, Codable, Equatable { case preserving, straight }
+        nonisolated enum Shape: String, Codable, Equatable { case existing, generatedCarrier }
         let sourceSlot: Int
         let transfer: Transfer
         let shape: Shape
         let auxiliaryDataSlots: Set<Int>
     }
 
-    struct ConditionalGeneratedRGBMirror: Codable, Equatable {
+    nonisolated struct ConditionalGeneratedRGBMirror: Codable, Equatable {
         let alphaCarrierSlot: Int
         let generatedOpaqueColorSlots: Set<Int>
         let scalarRedSlots: Set<Int>
@@ -66,23 +66,23 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         let scalarAlphaSlots: Set<Int>
     }
 
-    struct SameAlphaReconstructedMirror: Codable, Equatable {
+    nonisolated struct SameAlphaReconstructedMirror: Codable, Equatable {
         let sourceSlot: Int
         let auxiliarySlots: Set<Int>
         let preservesSnapshotAlpha: Bool
     }
 
-    struct NeutralTextureResolutionMirror: Codable, Equatable {
+    nonisolated struct NeutralTextureResolutionMirror: Codable, Equatable {
         let resolutionSlot: Int
     }
 
-    struct AuxiliaryRedCarrierMirror: Codable, Equatable {
+    nonisolated struct AuxiliaryRedCarrierMirror: Codable, Equatable {
         let sourceSlot: Int
         let auxiliaryRedSlots: Set<Int>
     }
 
-    struct ColorBlendCarrierMirror: Codable, Equatable {
-        enum AlphaOutput: String, Codable, Equatable { case preserved, opaque }
+    nonisolated struct ColorBlendCarrierMirror: Codable, Equatable {
+        nonisolated enum AlphaOutput: String, Codable, Equatable { case preserved, opaque }
         let sourceSlot: Int
         let auxiliaryRedSlots: Set<Int>
         let alphaOutput: AlphaOutput
@@ -90,7 +90,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
 
     // Preserve legacy Set array order until its original digest is verified.
     // Only newly projected Set fields are sorted; other arrays keep their order.
-    private struct SourceCarriedRGBAWire: Codable {
+    nonisolated private struct SourceCarriedRGBAWire: Codable {
         let sourceSlot: Int
         let transfer: SourceCarriedRGBAMirror.Transfer
         let shape: SourceCarriedRGBAMirror.Shape
@@ -107,7 +107,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         }
     }
 
-    private struct ConditionalGeneratedRGBWire: Codable {
+    nonisolated private struct ConditionalGeneratedRGBWire: Codable {
         let alphaCarrierSlot: Int
         let generatedOpaqueColorSlots: [Int]
         let scalarRedSlots: [Int]
@@ -130,7 +130,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         }
     }
 
-    private struct SameAlphaReconstructedWire: Codable {
+    nonisolated private struct SameAlphaReconstructedWire: Codable {
         let sourceSlot: Int
         let auxiliarySlots: [Int]
         let preservesSnapshotAlpha: Bool
@@ -145,7 +145,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         }
     }
 
-    private struct AuxiliaryRedCarrierWire: Codable {
+    nonisolated private struct AuxiliaryRedCarrierWire: Codable {
         let sourceSlot: Int
         let auxiliaryRedSlots: [Int]
         init(_ value: AuxiliaryRedCarrierMirror) {
@@ -157,7 +157,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         }
     }
 
-    private struct ColorBlendCarrierWire: Codable {
+    nonisolated private struct ColorBlendCarrierWire: Codable {
         let sourceSlot: Int
         let auxiliaryRedSlots: [Int]
         let alphaOutput: ColorBlendCarrierMirror.AlphaOutput
@@ -172,7 +172,7 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         }
     }
 
-    private struct PersistedRecord: Codable {
+    nonisolated private struct PersistedRecord: Codable {
         let canonicalVertex: String
         let canonicalFragment: String
         let activeSamplerNames: [String]
@@ -190,12 +190,12 @@ nonisolated enum SceneResolvedMaterialVariantAnalysisCache {
         let colorBlendFact: ColorBlendCarrierWire?
     }
 
-    private struct ComboPair: Codable {
+    nonisolated private struct ComboPair: Codable {
         let name: String
         let value: Int
     }
 
-    private struct Envelope: Codable {
+    nonisolated private struct Envelope: Codable {
         let schemaVersion: Int
         let keySHA256: String
         let recordSHA256: String

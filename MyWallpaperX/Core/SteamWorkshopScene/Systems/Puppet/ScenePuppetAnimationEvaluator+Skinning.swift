@@ -1,7 +1,7 @@
 import simd
 
-extension ScenePuppetAnimationEvaluator {
-    enum DirectSkinningFailure: Error, Equatable {
+nonisolated extension ScenePuppetAnimationEvaluator {
+    nonisolated enum DirectSkinningFailure: Error, Equatable {
         case vertexCountMismatch
         case nonAffineBindTransform
         case nonAffinePoseTransform(Int)

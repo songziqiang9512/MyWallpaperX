@@ -4,7 +4,7 @@ import Foundation
 /// into one deterministic macro environment. Macro spelling remains case
 /// sensitive because authored shaders use distinct `VERSION` and `version` keys.
 nonisolated enum SceneShaderVariantResolver {
-    enum FailureCode: String, Codable, Equatable, Sendable {
+    nonisolated enum FailureCode: String, Codable, Equatable, Sendable {
         case invalidAnnotation = "invalid-annotation"
         case disabledComboAnnotation = "disabled-combo-annotation"
         case missingDefault = "missing-default"
@@ -21,7 +21,7 @@ nonisolated enum SceneShaderVariantResolver {
         case resolutionDidNotConverge = "resolution-did-not-converge"
     }
 
-    struct Failure: Error, Codable, Equatable, Sendable {
+    nonisolated struct Failure: Error, Codable, Equatable, Sendable {
         let code: FailureCode
         let combo: String?
         let message: String
@@ -416,7 +416,7 @@ nonisolated enum SceneShaderVariantResolver {
         return macro.expressionValue ?? 0
     }
 
-    private struct ResolutionState: Equatable {
+    nonisolated private struct ResolutionState: Equatable {
         var definitions: [String: SceneShaderMacroDefinition]
         var provenance: [String: SceneShaderComboProvenance]
         var validatedSlots: [String: Set<Int>]

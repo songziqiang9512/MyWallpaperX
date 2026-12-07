@@ -9,7 +9,7 @@ import Foundation
 /// register there, and both consuming backends hand main a mutable local
 /// copy of the linked value, so the mutation never rewrites the link.
 nonisolated enum SceneAuthoredShaderVaryingPrefixLink {
-    enum Direction: Equatable {
+    nonisolated enum Direction: Equatable {
         /// The vertex stage publishes a wider value and the fragment stage
         /// consumes its leading prefix.  Bare fragment references are lowered
         /// to the proven prefix by the emitter.
@@ -20,7 +20,7 @@ nonisolated enum SceneAuthoredShaderVaryingPrefixLink {
         case fragmentDeclarationWider
     }
 
-    struct Fact {
+    nonisolated struct Fact {
         let name: String
         let vertexWidth: Int
         let fragmentWidth: Int

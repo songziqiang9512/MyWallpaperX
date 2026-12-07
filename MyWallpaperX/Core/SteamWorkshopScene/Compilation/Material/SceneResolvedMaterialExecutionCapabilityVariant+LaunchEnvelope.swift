@@ -31,7 +31,7 @@ nonisolated struct SceneResolvedMaterialVariantKey: Hashable {
     }
 }
 
-extension SceneResolvedMaterialVariantCache {
+nonisolated extension SceneResolvedMaterialVariantCache {
     typealias ChannelUse = SceneAuthoredShaderProgram.TextureBinding.ChannelUse
 
     /// A singular effect projection is usable only when no prepared launch
@@ -149,7 +149,7 @@ extension SceneResolvedMaterialVariantCache {
     }
 
 #if DEBUG || SCENE_GRAPH_TESTING
-    struct Counters: Equatable {
+    nonisolated struct Counters: Equatable {
         let cachedVariantCount: Int
         let shaderPreparationCount: Int
         /// Bounded Swift frontend invocations; generic artifact hits do not increment.
@@ -159,8 +159,8 @@ extension SceneResolvedMaterialVariantCache {
 
 #endif
 
-    enum LaunchEnvelopeFailure: Error {
-        enum Kind: String {
+    nonisolated enum LaunchEnvelopeFailure: Error {
+        nonisolated enum Kind: String {
             case capacity
             case shaderPreparation = "shader-preparation"
             case frontend
@@ -195,7 +195,7 @@ extension SceneResolvedMaterialVariantCache {
         }
     }
 
-    struct LaunchReadinessProjection {
+    nonisolated struct LaunchReadinessProjection {
         let requiredMask: UInt8
         let optionalMask: UInt8
 
@@ -204,7 +204,7 @@ extension SceneResolvedMaterialVariantCache {
         }
     }
 
-    enum LaunchAuthoredReference {
+    nonisolated enum LaunchAuthoredReference {
         case none
         case selected(
             Template.TextureReference,

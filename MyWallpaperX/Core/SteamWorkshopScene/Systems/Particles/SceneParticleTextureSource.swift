@@ -6,7 +6,7 @@ typealias SceneParticleTextureSampling = SceneTextureSampling
 /// Interpret color formats as straight RGBA before filtering and sprite-frame
 /// interpolation. Views preserve native storage and authored mips; data texture
 /// consumers keep their original channels. The fragment applies coverage once.
-enum SceneParticleColorTextureAdapter {
+nonisolated enum SceneParticleColorTextureAdapter {
     nonisolated static func adapt(_ texture: MTLTexture) -> MTLTexture? {
         let channels: MTLTextureSwizzleChannels
         switch texture.pixelFormat {

@@ -9,7 +9,7 @@
 /// 三个模式与"mix(A, f(A,B), o)"的通式不同，照官方原样保留：
 /// - 模式 5 `min(A,B)` 与模式 10 `max(A,B)` 完全忽略 opacity；
 /// - 模式 31 是 `A + B*o`，不是 mix。
-enum SceneBlendModeShaderSource {
+nonisolated enum SceneBlendModeShaderSource {
     static let blendFunctions = """
     #include <metal_stdlib>
     using namespace metal;

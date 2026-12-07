@@ -25,7 +25,7 @@ nonisolated struct SceneParticleCollisionBoundsFrame: Sendable {
     }
 }
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     nonisolated func applyCollisionBounds(_ frame: SceneParticleCollisionBoundsFrame) {
         for index in particles.indices {
             let localPosition = particles[index].position

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDocumentLoader {
+nonisolated extension SceneDocumentLoader {
     /// Parses Wallpaper Engine vector strings ("x y z" or "x y") and JSON arrays.
     nonisolated static func floatVector(_ value: Any?) -> [Float]? {
         if let array = value as? [Any] {

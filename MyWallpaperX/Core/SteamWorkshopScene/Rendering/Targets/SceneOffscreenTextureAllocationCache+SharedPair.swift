@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-struct SceneGraphCommandQueueOrderingContext {
+nonisolated struct SceneGraphCommandQueueOrderingContext {
     let commandBuffer: MTLCommandBuffer
     var isPending: Bool { commandBuffer.status == .notEnqueued }
 
@@ -11,7 +11,7 @@ struct SceneGraphCommandQueueOrderingContext {
     }
 }
 
-struct SceneOffscreenTextureAllocationCandidate {
+nonisolated struct SceneOffscreenTextureAllocationCandidate {
     let key: SceneOffscreenTextureAllocationCache.Key
     let allocation: SceneOffscreenTextureAllocationCache.Allocation
     let byteCost: Int
@@ -59,8 +59,8 @@ struct SceneOffscreenTextureAllocationCandidate {
     }
 }
 
-extension SceneOffscreenTextureAllocationCache {
-    struct SharedPair {
+nonisolated extension SceneOffscreenTextureAllocationCache {
+    nonisolated struct SharedPair {
         let key: Key
         let pair: SceneOffscreenTexturePool.SharedGraphPair
         let identity: PhysicalIdentity
@@ -149,7 +149,7 @@ extension SceneOffscreenTextureAllocationCache {
     }
 }
 
-extension SceneOffscreenTextureAllocationCache.Entry {
+nonisolated extension SceneOffscreenTextureAllocationCache.Entry {
     func permitsFrameTextureReuse(on commandBuffer: MTLCommandBuffer?) -> Bool {
         guard case .composition(let texture, _) = allocation,
               !isResetInvalidated, preparationPins.isEmpty,
@@ -182,7 +182,7 @@ extension SceneOffscreenTextureAllocationCache.Entry {
     }
 }
 
-extension SceneOffscreenTexturePool {
+nonisolated extension SceneOffscreenTexturePool {
     func requiredSharedPairKeys(
         for plans: [ScenePersistentGraphTargetFramePlan]
     ) -> Set<SceneOffscreenTextureAllocationCache.Key>? {

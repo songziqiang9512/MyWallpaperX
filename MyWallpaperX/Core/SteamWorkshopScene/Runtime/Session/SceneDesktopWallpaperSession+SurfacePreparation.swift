@@ -548,9 +548,11 @@ extension SceneDesktopWallpaperSession {
             cameraChanged: cameraChanged, publish: automaticTexturePublisher(for: images))
     }
 
-    private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
-        -> ScenePreparedBaseImageResources.AutomaticMipPublication {
-        { [weak self, weak images] updates, colors, resumesScriptFrame in
+    nonisolated private func automaticTexturePublisher(for images: ScenePreparedBaseImageResources)
+        -> @MainActor @Sendable ([Int: SceneBaseImageTextureLoad.Loaded],
+            [Int: SceneParticleAutomaticColor], Bool) -> Void {
+        let publisher: @MainActor @Sendable ([Int: SceneBaseImageTextureLoad.Loaded],
+            [Int: SceneParticleAutomaticColor], Bool) -> Void = { [weak self, weak images] updates, colors, resumesScriptFrame in
             guard let self, let images, self.launchContext?.preparedDeviceResources.baseImages === images else { return }
             let redrawFrozenColor = self.sceneClock.isPaused
             var affectsOutput = false
@@ -577,6 +579,7 @@ extension SceneDesktopWallpaperSession {
                 self.startFrameDriver()
             }
         }
+        return publisher
     }
 
     private func prepareSurfaceFrame(

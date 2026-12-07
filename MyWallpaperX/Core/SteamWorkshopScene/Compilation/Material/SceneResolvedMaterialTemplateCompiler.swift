@@ -5,7 +5,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
     typealias Template = SceneResolvedMaterialTemplate
     typealias Failure = SceneResolvedMaterialFailure
 
-    struct GraphScope {
+    nonisolated struct GraphScope {
         let effect: Graph.Effect
         let textureUniverse: Set<Graph.TextureIdentity>
 

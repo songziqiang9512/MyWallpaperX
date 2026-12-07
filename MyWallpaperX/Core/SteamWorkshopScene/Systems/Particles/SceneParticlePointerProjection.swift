@@ -1,6 +1,6 @@
 import simd
 
-enum SceneParticlePointerProjection {
+nonisolated enum SceneParticlePointerProjection {
     static func localPosition(
         mouseNormalized: SIMD2<Float>,
         isInside: Bool,

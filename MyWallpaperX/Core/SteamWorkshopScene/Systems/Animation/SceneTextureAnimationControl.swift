@@ -19,7 +19,7 @@ nonisolated struct SceneTextureAnimationSnapshot: Equatable, Sendable {
 /// every surface submits.  The existing playback runtime applies it for the
 /// following frame.
 nonisolated struct SceneTextureAnimationCommand: Equatable, Sendable {
-    enum Action: Equatable, Sendable {
+    nonisolated enum Action: Equatable, Sendable {
         case play
         case pause
         case stop

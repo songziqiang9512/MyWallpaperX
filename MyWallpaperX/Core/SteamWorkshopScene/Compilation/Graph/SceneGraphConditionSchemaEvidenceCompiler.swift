@@ -7,7 +7,7 @@ nonisolated enum SceneGraphConditionSchemaEvidenceCompiler {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias Evidence = SceneGraphConditionSchemaEvidence
 
-    private struct ContractFacts {
+    nonisolated private struct ContractFacts {
         let stableZeroKeys: Set<String>
         let unsafeKeys: Set<String>
     }
@@ -117,7 +117,7 @@ nonisolated enum SceneGraphConditionSchemaEvidenceCompiler {
     /// even when a later independent requirement directive is not part of the
     /// shader preprocessor's bootstrap vocabulary. Structural uncertainty still
     /// rejects the contract, and conditional annotations remain probe-only.
-    private struct UnconditionalEvidenceCollector {
+    nonisolated private struct UnconditionalEvidenceCollector {
         let graph: SceneShaderSourceGraph
         var visited: Set<String> = []
         var annotations: [String: [SceneShaderContract.Annotation]] = [:]

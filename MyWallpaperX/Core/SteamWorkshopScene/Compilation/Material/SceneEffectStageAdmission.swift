@@ -5,14 +5,14 @@ import Foundation
 nonisolated struct SceneEffectStageAdmission {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
 
-    enum Activity: String, CaseIterable {
+    nonisolated enum Activity: String, CaseIterable {
         case authorDisabled = "author-disabled"
         case propertyInactive = "property-inactive"
         case layerHidden = "layer-hidden"
         case active
     }
 
-    enum Admission: String, CaseIterable {
+    nonisolated enum Admission: String, CaseIterable {
         case inactive
         /// Retained only so schema-1 diagnostic readers can decode historical
         /// reports. The product admission builder no longer emits this state.
@@ -23,7 +23,7 @@ nonisolated struct SceneEffectStageAdmission {
         case notAdmitted = "not-admitted"
     }
 
-    enum Coverage: String, CaseIterable {
+    nonisolated enum Coverage: String, CaseIterable {
         case inactive
         case complete
         case rejectedMissingGraph = "rejected-missing-graph"
@@ -58,13 +58,13 @@ nonisolated struct SceneEffectStageAdmission {
     }
 }
 
-extension SceneEffectStageAdmission.Activity {
+nonisolated extension SceneEffectStageAdmission.Activity {
     nonisolated var participatesInUnifiedRoute: Bool {
         self == .active || self == .propertyInactive
     }
 }
 
-enum SceneEffectStageAdmissionBuilder {
+nonisolated enum SceneEffectStageAdmissionBuilder {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias Admission = SceneEffectStageAdmission
 

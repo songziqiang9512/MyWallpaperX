@@ -4,7 +4,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
     /// frame is an interval between two authored poses rather than a single
     /// integer lookup.  Keeping both endpoints also lets mirror playback
     /// preserve the authored terminal pose and direction.
-    struct FrameSample: Equatable {
+    nonisolated struct FrameSample: Equatable {
         let frameA: Int
         let frameB: Int
         let fraction: Float
@@ -16,13 +16,13 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         }
     }
 
-    struct Pose {
+    nonisolated struct Pose {
         var translation: SIMD3<Float>
         var rotation: simd_quatf
         var scale: SIMD3<Float>
     }
 
-    private struct PreparedAnimation {
+    nonisolated private struct PreparedAnimation {
         // Empty prepared tracks are exact references, never sampled poses.
         let posesByBone: [[Pose]]
         let lastFrame: Int
@@ -41,7 +41,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
     /// The source reader has already validated the four influences and their
     /// sum, so normalize once at load instead of repeating four additions and
     /// divisions for every animated frame.
-    private struct PreparedVertex {
+    nonisolated private struct PreparedVertex {
         let bindPoint: SIMD3<Float>
         let boneIndices: SIMD4<UInt32>
         let normalizedWeights: SIMD4<Float>
@@ -927,7 +927,7 @@ nonisolated struct ScenePuppetAnimationEvaluator {
         }
     }
 
-    struct SkinnedVertex {
+    nonisolated struct SkinnedVertex {
         let position: SIMD3<Float>
         let linear: simd_float3x3
     }

@@ -8,7 +8,7 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let alphaCarrierSlot: Int
         let generatedOpaqueColorSlots: Set<Int>
         let scalarRedSlots: Set<Int>
@@ -288,19 +288,19 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
         )
     }
 
-    private struct Write {
+    nonisolated private struct Write {
         let nameIndex: Int
         let member: String?
         let operation: String
         let expression: ArraySlice<Token>
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let slot: Int
         let range: Range<Int>
     }
 
-    private struct FunctionCall {
+    nonisolated private struct FunctionCall {
         let name: String
         let arguments: [ArraySlice<Token>]
     }

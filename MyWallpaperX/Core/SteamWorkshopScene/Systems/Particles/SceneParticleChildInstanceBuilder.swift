@@ -3,7 +3,7 @@ import Foundation
 /// Builds child instances from the current display-callback sample set. Rope
 /// systems stay on persistent topology so particles from separate event/static
 /// systems can never become adjacent rope nodes.
-enum SceneParticleChildInstanceBuilder {
+nonisolated enum SceneParticleChildInstanceBuilder {
     /// Rebuild all templates in authored system order using the prepared index
     /// and reusable per-renderer instance storage.
     static func rebuildAll(

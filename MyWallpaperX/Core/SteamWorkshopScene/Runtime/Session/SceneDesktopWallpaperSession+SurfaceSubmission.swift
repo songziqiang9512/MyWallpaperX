@@ -120,7 +120,7 @@ extension SceneDesktopWallpaperSession {
             ? SceneFramePerformanceTelemetry.debugEvidence
             : SceneFramePerformanceTelemetry.productEvidence(sessionID: lifecycleID)
 #else
-        let performanceTelemetry = SceneFramePerformanceTelemetry.debugEvidence
+        let performanceTelemetry: SceneFramePerformanceTelemetry? = SceneFramePerformanceTelemetry.debugEvidence
 #endif
         let authoredBloom = launchContext?.runtimeInput.renderDescriptor.camera.bloom ?? .disabled
         let outputBloom = scenePostProcessing.appliesBloom ? authoredBloom : authoredBloom.suppressed

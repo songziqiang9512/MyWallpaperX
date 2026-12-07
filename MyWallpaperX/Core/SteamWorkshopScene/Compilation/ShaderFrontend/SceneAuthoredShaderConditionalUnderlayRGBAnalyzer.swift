@@ -9,12 +9,12 @@ nonisolated enum SceneAuthoredShaderConditionalUnderlayRGBAnalyzer {
     typealias Unit = SceneAuthoredShaderSyntaxUnit
     typealias Fact = SceneAuthoredShaderConditionalGeneratedRGBAnalyzer.Fact
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let arguments: [ArraySlice<Token>]
     }
 
-    private struct MemberWrite {
+    nonisolated private struct MemberWrite {
         let root: Int
         let component: String
         let expression: ArraySlice<Token>

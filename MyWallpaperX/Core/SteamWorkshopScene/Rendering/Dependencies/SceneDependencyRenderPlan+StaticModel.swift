@@ -13,7 +13,7 @@ nonisolated struct SceneStaticModelNamedTextureBinding: Hashable {
     let requiresForwardCapture: Bool
 }
 
-extension SceneDependencyRenderPlan {
+nonisolated extension SceneDependencyRenderPlan {
     nonisolated struct StaticModelBindingCompilation {
         let bindings: [Int: SceneStaticModelNamedTextureBinding]
         let issues: [Issue]

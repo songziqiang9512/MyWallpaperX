@@ -2,7 +2,7 @@ import Foundation
 import simd
 
 nonisolated struct SceneScriptCameraCommand: Equatable, Sendable {
-    struct Fields: OptionSet, Equatable, Sendable {
+    nonisolated struct Fields: OptionSet, Equatable, Sendable {
         let rawValue: UInt32
         static let eye = Fields(rawValue: 1)
         static let center = Fields(rawValue: 2)

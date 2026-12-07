@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDependencyRenderPlan {
+nonisolated extension SceneDependencyRenderPlan {
     /// Separates the current product dependency from author-disabled named
     /// alternatives without dropping any unexplained descriptor metadata.
     /// If an inactive effect becomes executable later, its own frame-stage

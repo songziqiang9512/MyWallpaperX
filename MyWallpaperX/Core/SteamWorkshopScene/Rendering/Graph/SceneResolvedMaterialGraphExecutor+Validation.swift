@@ -1,8 +1,8 @@
 import Metal
 import simd
 
-extension SceneResolvedMaterialGraphExecutor {
-    struct HistoryContext {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
+    nonisolated struct HistoryContext {
         let rehydration: [State.PhysicalToken: State.PhysicalToken]
         let commands: [SceneGraphResourcePassEncoder.PreparedCommand]
         let reads: [Graph.TextureIdentity: SceneFrameTextureResource]
@@ -589,7 +589,7 @@ extension SceneResolvedMaterialGraphExecutor {
     }
 }
 
-extension SceneResolvedMaterialGraphExecutor.Failure {
+nonisolated extension SceneResolvedMaterialGraphExecutor.Failure {
     /// A color proof miss is an ordinary pre-encode visual failure. It may be
     /// localized by a caller that can independently prove a safe
     /// previous-current output; all identity, state, resource, and invariant

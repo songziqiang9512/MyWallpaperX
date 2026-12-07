@@ -3,8 +3,8 @@ import simd
 /// Surface-scoped projection cache for the small descriptor delta produced by
 /// SceneScript dynamic layers. Dynamic values stay outside this cache; only
 /// the descriptor indexes and static world frames are reused by revision.
-final class SceneDynamicLayerRenderTopologyCache {
-    struct Projection {
+nonisolated final class SceneDynamicLayerRenderTopologyCache {
+    nonisolated struct Projection {
         let descriptor: SceneRenderDescriptor
         let layersByID: [Int: SceneRenderDescriptor.Layer]
         let staticWorldFrames: [Int: simd_float4x4]

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     static func preparePassthroughTopologies(
         graph: Graph,
         pairStep: SceneLayerFullFramePairPlan.EffectStep?

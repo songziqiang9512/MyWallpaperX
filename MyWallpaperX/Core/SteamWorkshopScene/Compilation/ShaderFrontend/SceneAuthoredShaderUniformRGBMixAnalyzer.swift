@@ -7,7 +7,7 @@ nonisolated enum SceneAuthoredShaderUniformRGBMixAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    enum ScalarFact {
+    nonisolated enum ScalarFact {
         case finite
         case positive
         case bounded01
@@ -15,12 +15,12 @@ nonisolated enum SceneAuthoredShaderUniformRGBMixAnalyzer {
         var isStrictlyPositive: Bool { self == .positive }
     }
 
-    struct ScalarValue {
+    nonisolated struct ScalarValue {
         let fact: ScalarFact
         let dependencies: Set<String>
     }
 
-    struct ScalarContext {
+    nonisolated struct ScalarContext {
         let fragment: Unit
         let variables: [String: ScalarValue]
         let globals: [String: String]

@@ -4,21 +4,21 @@ import simd
 // Quad vertex laid out to match the MSL struct QuadVertex below.
 // Position is in model space (unit quad centered at origin); the model
 // matrix scales it to the layer's size and places it in world space.
-struct SceneQuadVertex {
+nonisolated struct SceneQuadVertex {
     var position: SIMD2<Float>
     var texcoord: SIMD2<Float>
     var vertexCoverage: Float = 1
     var modelZ: Float = 0
 }
 
-enum SceneLayerBlendMode {
+nonisolated enum SceneLayerBlendMode {
     case sourceOver
     case alphaWeightedAdditive
 }
 
 // Only visible world-space composition receives Fog; raw/source captures
 // retain this disabled value. Layout matches SceneDistanceFog.metalh.
-struct SceneImageDistanceFogUniforms {
+nonisolated struct SceneImageDistanceFogUniforms {
     var color: SIMD4<Float> = .zero
     var range: SIMD4<Float> = .zero
     var cameraRelativeOrigin: SIMD4<Float> = .zero
@@ -28,7 +28,7 @@ struct SceneImageDistanceFogUniforms {
 
 // Per-layer uniform packed for setFragmentBytes. Layout matches MSL struct
 // LayerFragmentUniforms below; all vector fields stay 16-byte aligned.
-struct SceneLayerFragmentUniforms {
+nonisolated struct SceneLayerFragmentUniforms {
     var time: Float
     var alpha: Float
     var dependencyBlendMode: UInt32
@@ -44,8 +44,8 @@ struct SceneLayerFragmentUniforms {
     var sourceCaptureProjection: simd_float4x4 = matrix_identity_float4x4
 }
 
-struct ScenePuppetReflectionBinding {
-    struct Uniforms {
+nonisolated struct ScenePuppetReflectionBinding {
+    nonisolated struct Uniforms {
         let model: simd_float4x4
         let viewProjection: simd_float4x4
         let normalAxis: SIMD4<Float>
@@ -58,7 +58,7 @@ struct ScenePuppetReflectionBinding {
         let sampling: SIMD4<UInt32>
     }
 
-    struct Material {
+    nonisolated struct Material {
         let pipeline: MTLRenderPipelineState
         let normal: MTLTexture
         let map: MTLTexture?
@@ -95,13 +95,13 @@ struct ScenePuppetReflectionBinding {
     }
 }
 
-struct SceneImageLayerPipeline {
+nonisolated struct SceneImageLayerPipeline {
     let pixelFormat: MTLPixelFormat
     let state: MTLRenderPipelineState
     private let multisampleState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
     private let multisampleColorOnlyState: (sampleCount: Int, pipeline: MTLRenderPipelineState)?
     private let multisampleSeedState: MTLRenderPipelineState?
-    private enum DepthMode: Hashable {
+    nonisolated private enum DepthMode: Hashable {
         case readOnly, readWrite, writeOnly
     }
     private let multisampleDepthWriter: MTLRenderPipelineState?

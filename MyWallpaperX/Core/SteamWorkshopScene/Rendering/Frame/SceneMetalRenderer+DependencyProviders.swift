@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Resolves available dependency inputs for one image draw. Missing
     /// aggregate supply stays local; actual resource drift remains a failure.
     func resolveDependencyEffectInputs(

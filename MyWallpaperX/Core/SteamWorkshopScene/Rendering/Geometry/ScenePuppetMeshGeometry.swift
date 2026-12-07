@@ -3,21 +3,21 @@ import simd
 
 /// Per-layer/surface GPU storage. CPU pose preparation publishes immutable
 /// vertices; clipping reads exactly the bytes selected for this publication.
-final class ScenePuppetMeshGeometry {
-    struct Output {
+nonisolated final class ScenePuppetMeshGeometry {
+    nonisolated struct Output {
         let product: SceneGeometryProduct
         let geometry: ScenePuppetMeshGeometry
         let vertexCount: Int
         let triangleCount: Int
     }
 
-    struct Outcome {
+    nonisolated struct Outcome {
         let geometryProduct: SceneGeometryProduct?
         let allowsMissingMeshTextureProduct: Bool
         let message: String
     }
 
-    enum Failure: Error, CustomStringConvertible {
+    nonisolated enum Failure: Error, CustomStringConvertible {
         case degenerateLayerSize
         case resourceAllocationFailed
 
@@ -29,12 +29,12 @@ final class ScenePuppetMeshGeometry {
         }
     }
 
-    private struct ImageSubmission {
+    nonisolated private struct ImageSubmission {
         var revision: UInt64?
         var nextVertexBufferIndex = 0
     }
 
-    private final class ImageGeometry {
+    nonisolated private final class ImageGeometry {
         let mesh: SceneMdlPuppetMesh
         let vertexBuffers: [MTLBuffer]
         let indexBuffer: MTLBuffer
@@ -69,7 +69,7 @@ final class ScenePuppetMeshGeometry {
         }
     }
 
-    private final class DirectModelGeometry {
+    nonisolated private final class DirectModelGeometry {
         let stream: SceneStaticModelVertexStream
         weak var publicationCommandBuffer: MTLCommandBuffer?
         var binding: SceneStaticModelVertexStream.Binding?
@@ -88,7 +88,7 @@ final class ScenePuppetMeshGeometry {
         }
     }
 
-    private enum Geometry {
+    nonisolated private enum Geometry {
         case image(ImageGeometry)
         case direct(DirectModelGeometry)
     }
@@ -264,6 +264,8 @@ final class ScenePuppetMeshGeometry {
                 guard let index = image.preparedVertexBufferIndex else { return false }
 #if DEBUG
                 recordWorldDraw(image, index: index, mvp: mvp)
+#else
+                _ = self // Release has no world-draw recording; keep the capture intentional.
 #endif
                 if let bindColorBlend {
                     bindColorBlend(encoder, sourceTexture, mvp)

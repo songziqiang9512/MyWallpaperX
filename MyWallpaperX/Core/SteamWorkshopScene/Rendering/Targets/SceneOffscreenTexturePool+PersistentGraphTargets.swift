@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-enum ScenePersistentGraphTargetPlanningFailure: Error {
+nonisolated enum ScenePersistentGraphTargetPlanningFailure: Error {
     case unsupportedPixelFormat
     case invalidRequest
     case invalidExtent
@@ -24,13 +24,13 @@ enum ScenePersistentGraphTargetPlanningFailure: Error {
     }
 }
 
-struct ScenePersistentGraphTargetFramePlan {
+nonisolated struct ScenePersistentGraphTargetFramePlan {
     let residencyDomainID: UUID
     let graphPlan: SceneLayerGraphTargetPlan
     let orderingContext: SceneGraphCommandQueueOrderingContext?
 }
 
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     func preflightGraphs(
         _ plans: [SceneLayerGraphTargetPlan],
         orderingContext: SceneGraphCommandQueueOrderingContext? = nil,
@@ -184,7 +184,7 @@ extension SceneOffscreenTextureAllocationCache {
     }
 }
 
-extension SceneOffscreenTexturePool {
+nonisolated extension SceneOffscreenTexturePool {
     /// Allocates the two-texture pair shared by history-free graph graphs.
     /// This is a generic persistent-target resource shared by graph executions.
     func sharedPairCandidate(

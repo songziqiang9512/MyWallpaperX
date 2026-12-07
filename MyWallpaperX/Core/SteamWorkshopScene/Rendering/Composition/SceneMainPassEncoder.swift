@@ -1,14 +1,14 @@
 import Metal
 import simd
 
-final class SceneMainPassEncoder {
-    struct CanvasBackdrop {
+nonisolated final class SceneMainPassEncoder {
+    nonisolated struct CanvasBackdrop {
         let color: MTLClearColor
         let supports: (_ sampleCount: Int, _ hasDepth: Bool) -> Bool
         let drawAuthorCanvas: (MTLClearColor, Int, Bool, MTLRenderCommandEncoder) -> Void
     }
 
-    struct MultisampleAttachments {
+    nonisolated struct MultisampleAttachments {
         let color: MTLTexture
         let depth: MTLTexture
 

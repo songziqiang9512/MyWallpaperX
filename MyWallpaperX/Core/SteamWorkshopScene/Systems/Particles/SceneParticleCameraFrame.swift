@@ -5,7 +5,7 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
     static let perspectiveEyeDistance: Float = 1_000
     static let orthographicCanvasDefaultFOVDegrees: Float = 95
 
-    struct NativePerspectiveOverride: Sendable {
+    nonisolated struct NativePerspectiveOverride: Sendable {
         let eye: SIMD3<Float>
         let center: SIMD3<Float>
         let up: SIMD3<Float>
@@ -522,7 +522,7 @@ nonisolated struct SceneParticleCameraFrame: Sendable {
         return degrees * .pi / 180
     }
 
-    private struct NativePerspectiveCamera {
+    nonisolated private struct NativePerspectiveCamera {
         let eye: SIMD3<Float>
         let center: SIMD3<Float>
         let up: SIMD3<Float>

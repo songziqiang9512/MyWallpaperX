@@ -7,12 +7,12 @@ nonisolated enum SceneVideoCommandApplicationFailure: Error, Equatable {
 }
 
 final class SceneVideoTextureSourceRegistry {
-    fileprivate struct SourceIdentity: Hashable {
+    nonisolated fileprivate struct SourceIdentity: Hashable {
         let owner: SceneVideoTexturePlaybackOwner
         let source: SceneTextureLoader.SourceKey
         let deviceRegistryID: UInt64
     }
-    private struct RegisteredSource {
+    nonisolated private struct RegisteredSource {
         let source: SceneVideoTextureSource
         var observationIndex: Int?
         var consumerCount = 0
@@ -53,11 +53,14 @@ final class SceneVideoTextureSourceRegistry {
         }
 
         deinit {
-            if !transferred && !cancelled { source.stop() }
+            if !transferred && !cancelled {
+                let source = source
+                DispatchQueue.main.async { source.stop() }
+            }
         }
     }
 
-    private final class PendingCandidate {
+    nonisolated private final class PendingCandidate {
         weak var value: UserPropertyCandidate?
         init(_ value: UserPropertyCandidate) { self.value = value }
     }
@@ -518,6 +521,7 @@ final class SceneVideoTextureSourceRegistry {
     }
 
     deinit {
-        stop()
+        // Owner teardown stops the registry on the main actor before releasing it. Releasing the
+        // dictionaries here is safe; this deinit must not touch main-actor decoder state.
     }
 }

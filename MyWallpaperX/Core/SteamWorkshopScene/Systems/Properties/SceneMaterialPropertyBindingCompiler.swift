@@ -6,7 +6,7 @@ import Foundation
 nonisolated enum SceneMaterialPropertyBindingCompiler {
     /// Material opacity belongs to the source before its effect chain. The
     /// property Program remains the sole owner of its current frame value.
-    enum SourceMaterialAlpha: Equatable, Sendable {
+    nonisolated enum SourceMaterialAlpha: Equatable, Sendable {
         case constant(Float)
         case property(target: SceneDynamicTarget, fallback: Float)
 

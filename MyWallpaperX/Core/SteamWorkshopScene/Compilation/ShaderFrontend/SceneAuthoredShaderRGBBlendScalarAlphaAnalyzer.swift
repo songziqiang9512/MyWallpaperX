@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderRGBBlendScalarAlphaAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let scalarAuxiliarySlots: Set<Int>
         let maskSlot: Int?
@@ -204,7 +204,7 @@ nonisolated enum SceneAuthoredShaderRGBBlendScalarAlphaAnalyzer {
         return (tokens[0].text, tokens[1].text, Array(tokens.dropFirst(2)))
     }
 
-    private struct ScalarExpression {
+    nonisolated private struct ScalarExpression {
         let dependencies: Set<String>
         let auxiliarySlots: [Int]
     }
@@ -236,14 +236,14 @@ nonisolated enum SceneAuthoredShaderRGBBlendScalarAlphaAnalyzer {
         return .init(dependencies: dependencies, auxiliarySlots: slots)
     }
 
-    private struct RGBBlend {
+    nonisolated private struct RGBBlend {
         let mode: Int
         let baseMultiplier: String
         let blendMultiplier: String
         let factorName: String
     }
 
-    private struct MaskBlend {
+    nonisolated private struct MaskBlend {
         let slot: Int
         let factorName: String
     }

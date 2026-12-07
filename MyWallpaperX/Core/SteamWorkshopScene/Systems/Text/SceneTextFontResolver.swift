@@ -2,7 +2,7 @@ import CoreText
 import Foundation
 
 nonisolated enum SceneTextFontResolver {
-    struct Resolution {
+    nonisolated struct Resolution {
         let font: CTFont
         let source: String
         let diagnostic: String?
@@ -30,7 +30,7 @@ nonisolated enum SceneTextFontResolver {
         }
     }
 
-    private struct SystemAlias {
+    nonisolated private struct SystemAlias {
         let family: String
         let fallbackFamily: String
     }
@@ -38,7 +38,7 @@ nonisolated enum SceneTextFontResolver {
     /// 官方客户端自带字体的形态类别。作者写 `fonts/X` 时官方先找壁纸包内文件，找不到再用
     /// 客户端 `assets/fonts` 里的 stock 字体；本项目在 app bundle 内随包同名字体，缺字体
     /// 文件时才退到最接近的本机家族近似。
-    private enum StockCategory: String {
+    nonisolated private enum StockCategory: String {
         case display
         case emoji
         case mono
@@ -68,7 +68,7 @@ nonisolated enum SceneTextFontResolver {
         "systemfont_segoe": SystemAlias(family: "Segoe UI", fallbackFamily: "Helvetica"),
         "systemfont_verdana": SystemAlias(family: "Verdana", fallbackFamily: "Helvetica")
     ]
-    private struct StockFont {
+    nonisolated private struct StockFont {
         let category: StockCategory
         let substituted: Bool
     }

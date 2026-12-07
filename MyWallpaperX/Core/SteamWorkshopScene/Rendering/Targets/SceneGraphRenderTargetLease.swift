@@ -4,12 +4,12 @@ import Metal
 /// Binds one immutable physical allocation to the logical graph identities that
 /// may reference it. Metal objects stay in the lease and never enter the pure
 /// `SceneGraphExecutionState` value.
-struct SceneGraphRenderTargetLease {
+nonisolated struct SceneGraphRenderTargetLease {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias Plan = SceneGraphRenderTargetPlan
     typealias State = SceneGraphExecutionState
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case invalidGeneration
         case invalidPlan
         case missingTexture
@@ -18,11 +18,11 @@ struct SceneGraphRenderTargetLease {
         case physicalAlias
     }
 
-    enum FullFramePairStorage: Equatable {
+    nonisolated enum FullFramePairStorage: Equatable {
         case owned, shared
     }
 
-    struct FullFramePair {
+    nonisolated struct FullFramePair {
         let first: State.PhysicalToken
         let second: State.PhysicalToken
     }
@@ -231,7 +231,7 @@ struct SceneGraphRenderTargetLease {
 
 /// Shared bound for logical in-flight submissions and their physical chain
 /// generations. Residency admission and the runtime coordinator use one value.
-enum SceneResolvedMaterialInFlightCapacity {
+nonisolated enum SceneResolvedMaterialInFlightCapacity {
     static let maximumSubmissions = 2
 
     static func admitsNewSubmission(_ pinCounts: some Sequence<Int>) -> Bool {

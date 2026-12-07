@@ -99,14 +99,14 @@ nonisolated enum SceneUserPropertyValue: Codable, Equatable, Hashable {
         String(format: "%.15g", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 
-    private enum CodingKeys: String, CodingKey {
+    nonisolated private enum CodingKeys: String, CodingKey {
         case kind
         case string
         case number
         case bool
     }
 
-    private enum EncodedKind: String, Codable {
+    nonisolated private enum EncodedKind: String, Codable {
         case string
         case number
         case bool

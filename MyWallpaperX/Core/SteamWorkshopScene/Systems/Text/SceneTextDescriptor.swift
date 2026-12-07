@@ -1,13 +1,13 @@
 import Foundation
 
-struct SceneTextDescriptor: Codable {
-    struct Outline: Codable {
+nonisolated struct SceneTextDescriptor: Codable {
+    nonisolated struct Outline: Codable {
         static let miterLimit: Float = 3
         let thickness: Float
         let colorRGB: [Float]
     }
 
-    struct DropShadow: Codable {
+    nonisolated struct DropShadow: Codable {
         let offset: [Float]
         let size: Float
         let opacity: Float

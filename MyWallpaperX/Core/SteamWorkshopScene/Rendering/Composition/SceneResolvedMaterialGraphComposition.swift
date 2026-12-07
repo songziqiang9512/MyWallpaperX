@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneResolvedMaterialFrameTargetPlan {
+nonisolated struct SceneResolvedMaterialFrameTargetPlan {
     let token: SceneResolvedMaterialExecutionCapabilityCatalog.Token
     let allocation: ScenePersistentGraphTargetFramePlan
     let consumesExternalPrimaryDependency: Bool
@@ -29,8 +29,8 @@ struct SceneResolvedMaterialFrameTargetPlan {
 
 /// The compositor-facing claim handshake. Only a static `notMigrated` result may
 /// remain unclaimed; every capability-owned failure stays closed.
-enum SceneResolvedMaterialGraphComposition {
-    enum FramePreflightResult {
+nonisolated enum SceneResolvedMaterialGraphComposition {
+    nonisolated enum FramePreflightResult {
         case ready(
             plans: [Int: SceneResolvedMaterialFrameTargetPlan],
             preparationSchedule: SceneDependencyRenderPlan.PreparationSchedule,
@@ -43,7 +43,7 @@ enum SceneResolvedMaterialGraphComposition {
         case rejected(reasonCode: String)
     }
 
-    enum Result {
+    nonisolated enum Result {
         case encoded(
             texture: MTLTexture,
             ticket: SceneResolvedMaterialRuntimeBridge.ExecutionTicket
@@ -178,7 +178,7 @@ enum SceneResolvedMaterialGraphComposition {
 
 }
 
-enum SceneResolvedMaterialClaimRoute {
+nonisolated enum SceneResolvedMaterialClaimRoute {
     case unclaimed
     case localFallback(reasonCode: String)
     case rejected(reasonCode: String)
@@ -204,7 +204,7 @@ enum SceneResolvedMaterialClaimRoute {
     }
 }
 
-extension SceneImageLayerCompositor {
+nonisolated extension SceneImageLayerCompositor {
     func drawResolvedDirectDrawQuad(
         layer: SceneRenderDescriptor.Layer,
         alpha: Float,

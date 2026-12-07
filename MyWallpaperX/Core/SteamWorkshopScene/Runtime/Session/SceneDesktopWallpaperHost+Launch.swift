@@ -934,7 +934,7 @@ extension SceneDesktopWallpaperHost {
                 sceneScriptScalarProgram: sceneScriptScalarProgram,
                 sceneScriptStringProgram: sceneScriptStringProgram,
                 propertyDefinitions: model.project.userProperties.definitions,
-                conditionalAtlasPropertyKeys: preparedDeviceResources.baseImages.conditionalPropertyKeys
+                conditionalAtlasPropertyKeys: preparedDeviceResources.baseImages.conditionalPropertyKeySnapshot
             ),
             privateMediaCacheDirectory: privateMediaCacheDirectory,
             resourceView: model.resourceView,

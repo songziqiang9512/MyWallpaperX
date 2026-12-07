@@ -4,20 +4,20 @@ import Foundation
 /// applying the shared straight/premultiplied color boundary. Data samplers
 /// stay byte-semantic and are never unpremultiplied.
 nonisolated enum SceneGenericShaderTypedDataRGBFilterLowering {
-    private enum Projection {
+    nonisolated private enum Projection {
         case fullVector
         case rgb
         case red
         case redGreen
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let range: NSRange
         let slot: Int
         let projection: Projection
     }
 
-    private struct TerminalOutput {
+    nonisolated private struct TerminalOutput {
         let match: NSTextCheckingResult
         let indent: String
         let expression: String

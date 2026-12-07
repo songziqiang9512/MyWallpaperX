@@ -4,14 +4,14 @@ import Foundation
 /// The single product owner for admitted authored Sound layer playback.
 /// Visual surfaces and the compositor never depend on this registry: a decode
 /// or playback failure is contained to the corresponding Sound layer.
-final class SceneSoundPlaybackRegistry {
-    enum CommandFailure: Error, Equatable {
+nonisolated final class SceneSoundPlaybackRegistry {
+    nonisolated enum CommandFailure: Error, Equatable {
         case commandBudgetExceeded
         case unavailableLayer(Int)
         case invalidCommand(Int)
     }
 
-    private final class Source {
+    nonisolated private final class Source: @unchecked Sendable {
         let binding: SceneSoundPlaybackProgram.Binding
         private let epoch: UInt64
         private let player = AVQueuePlayer()

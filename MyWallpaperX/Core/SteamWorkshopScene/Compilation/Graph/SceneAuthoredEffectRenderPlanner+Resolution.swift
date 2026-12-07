@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneAuthoredEffectRenderPlanner {
+nonisolated extension SceneAuthoredEffectRenderPlanner {
     nonisolated static func resolvedBindings(
         _ authored: [SceneEffectDefinition.Binding],
         chainInput: Plan.TextureIdentity,

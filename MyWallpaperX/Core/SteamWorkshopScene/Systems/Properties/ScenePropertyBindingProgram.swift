@@ -237,7 +237,7 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
             && lhs.rebuildRequiredPropertyKeys == rhs.rebuildRequiredPropertyKeys
     }
 
-    private enum CodingKeys: String, CodingKey {
+    nonisolated private enum CodingKeys: String, CodingKey {
         case definitions
         case instructions
         case conditionalValueDomainsByPropertyKey
@@ -347,7 +347,7 @@ nonisolated struct ScenePropertyBindingProgram: Codable, Equatable {
         return .success(.vector3(numbers[0], numbers[1], numbers[2]))
     }
 
-    enum ValueError: Error {
+    nonisolated enum ValueError: Error {
         case typeMismatch
         case invalidFormat
         case nonFinite
@@ -808,7 +808,7 @@ nonisolated struct ScenePropertyBindingCompiler {
 
 }
 
-private extension SceneUserPropertyBindingTarget {
+nonisolated private extension SceneUserPropertyBindingTarget {
     nonisolated var isShaderValue: Bool {
         switch self {
         case .shaderValue, .materialShaderValue: true

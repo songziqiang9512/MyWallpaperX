@@ -1,6 +1,6 @@
 import Foundation
 
-enum SceneLayerVisibility {
+nonisolated enum SceneLayerVisibility {
     nonisolated static func visibleLayerIDs(in descriptor: SceneRenderDescriptor) -> Set<Int> {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
         return Set(descriptor.layers.compactMap { layer in

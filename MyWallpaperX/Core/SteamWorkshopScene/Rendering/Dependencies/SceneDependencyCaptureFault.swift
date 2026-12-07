@@ -7,7 +7,7 @@ import Foundation
 /// never by sample, layer, path, asset, or screenshot identity. Each runtime
 /// instance drops at most one capture and then permits the next frame to prove
 /// recovery through the unchanged product dependency path.
-struct SceneDependencyCaptureFault {
+nonisolated struct SceneDependencyCaptureFault {
     static let environmentKey =
         "MWX_SCENE_DEBUG_DROP_NAMED_PROVIDER_CAPTURE_ONCE"
 

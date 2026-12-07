@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-struct SceneOffscreenTexturePhysicalIdentity {
+nonisolated struct SceneOffscreenTexturePhysicalIdentity {
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
     let generation: UInt64
@@ -14,7 +14,7 @@ struct SceneOffscreenTexturePhysicalIdentity {
 
 /// Issues monotonic allocation generations and fresh physical tokens. History
 /// copy-on-write never reuses a committed token in a new writable generation.
-final class SceneOffscreenTextureIdentityIssuer {
+nonisolated final class SceneOffscreenTextureIdentityIssuer {
     typealias Token = SceneGraphExecutionState.PhysicalToken
 
     private let namespace = UUID().uuidString.lowercased()
@@ -50,8 +50,8 @@ final class SceneOffscreenTextureIdentityIssuer {
     }
 }
 
-extension SceneGraphRenderTargetLease {
-    enum PublicationFailure: String, Error {
+nonisolated extension SceneGraphRenderTargetLease {
+    nonisolated enum PublicationFailure: String, Error {
         case invalidLogicalIdentity
         case invalidGeneration
         case unknownPhysicalToken

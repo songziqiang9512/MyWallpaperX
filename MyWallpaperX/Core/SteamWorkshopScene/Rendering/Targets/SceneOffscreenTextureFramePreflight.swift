@@ -4,21 +4,21 @@ import Metal
 /// Pure whole-frame residency simulation. It mirrors graph replacement,
 /// history demotion, the two-generation ceiling, and LRU pressure before any
 /// Metal texture is allocated or any capability-owned layer is claimed.
-enum SceneOffscreenTextureFramePreflight {
-    enum Result: Equatable {
+nonisolated enum SceneOffscreenTextureFramePreflight {
+    nonisolated enum Result: Equatable {
         case ready
         case temporarilyBlocked
         case rejected(reasonCode: String)
     }
 
-    enum Location: Equatable {
+    nonisolated enum Location: Equatable {
         case currentGraph(SceneLayerGraphTargetPlan.Key)
         case currentOther
         case retired
         case history
     }
 
-    struct Resident {
+    nonisolated struct Resident {
         let id: Int
         var location: Location
         var graphPlan: SceneLayerGraphTargetPlan?

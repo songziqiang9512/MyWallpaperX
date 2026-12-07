@@ -4,7 +4,7 @@ import Foundation
 /// The existing expression proof owns types and purity; this pass only finds
 /// operator spans and emits a helper whose arguments are each evaluated once.
 nonisolated enum SceneGenericShaderFloatingModuloNormalizer {
-    private struct Operation {
+    nonisolated private struct Operation {
         let left: Range<Int>
         let right: Range<Int>
         var isAssignment = false

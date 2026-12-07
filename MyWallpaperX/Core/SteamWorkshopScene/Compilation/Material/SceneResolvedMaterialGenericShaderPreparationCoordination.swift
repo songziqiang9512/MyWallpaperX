@@ -3,7 +3,7 @@ import Foundation
 /// Pure analysis outcome of the generic-shader route admission that can be
 /// reused across processes. It carries only derived admission facts; route
 /// state, artifact lookup and compilation stay per-process decisions.
-struct SceneGenericShaderAnalysis {
+nonisolated struct SceneGenericShaderAnalysis {
     let profile: SceneGenericShaderCapabilityProfile
     let colorTransfer: SceneShaderColorTransfer
     let expectedColorTransfer: SceneGenericShaderExpectedColorTransfer?
@@ -33,12 +33,12 @@ nonisolated enum SceneGenericShaderAnalysisCache {
     private static let lock = NSLock()
     private static var pruned = false
 
-    struct ExpectedTransferMirror: Codable, Equatable {
+    nonisolated struct ExpectedTransferMirror: Codable, Equatable {
         let cacheKey: String
         let accumulatorLoopWork: Int?
     }
 
-    private struct Envelope: Codable {
+    nonisolated private struct Envelope: Codable {
         let schemaVersion: Int
         let inputSHA256: String
         let analysisSHA256: String
@@ -290,7 +290,7 @@ nonisolated enum SceneGenericShaderAnalysisCache {
 nonisolated final class SceneResolvedMaterialGenericShaderResolutionCache:
     @unchecked Sendable
 {
-    struct Input: Hashable {
+    nonisolated struct Input: Hashable {
         let vertexSource: String
         let fragmentSource: String
         let alphaAttenuationSourceSlot: Int?
@@ -350,7 +350,7 @@ nonisolated final class SceneResolvedMaterialGenericShaderResolutionCache:
         }
     }
 
-    struct Outcome {
+    nonisolated struct Outcome {
         let resolution: SceneResolvedMaterialGenericShaderArtifactCache.Resolution
         let cacheHit: Bool
     }
@@ -428,7 +428,7 @@ nonisolated final class SceneResolvedMaterialGenericShaderCompilationCoordinator
 
     /// An accepted Program belongs to its actual consumption contract, which
     /// can be more specific than the compiler's persistent artifact key.
-    struct Key: Hashable, Sendable {
+    nonisolated struct Key: Hashable, Sendable {
         let requestKey: String
         let outputSemantics: SceneGenericShaderOutputSemantics
         let premultipliedColorInputSlots: Set<Int>
@@ -438,12 +438,12 @@ nonisolated final class SceneResolvedMaterialGenericShaderCompilationCoordinator
             SceneAuthoredShaderProgram.FragmentOutputChannelUse
     }
 
-    enum Source: String {
+    nonisolated enum Source: String {
         case spawn
         case joinedFlight = "joined-flight"
     }
 
-    struct Outcome {
+    nonisolated struct Outcome {
         let result: ProductResult
         let source: Source
     }

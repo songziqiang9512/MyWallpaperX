@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneLayerFragmentUniforms {
+nonisolated extension SceneLayerFragmentUniforms {
     mutating func projectSourceCapture(_ projection: simd_float4x4?) {
         guard let projection else { return }
         sourceSampling.y |= 8
@@ -18,7 +18,7 @@ extension SceneLayerFragmentUniforms {
     }
 }
 
-extension SceneImageLayerCompositor {
+nonisolated extension SceneImageLayerCompositor {
     var shouldDeferResolvedMaterialFrame: Bool {
         resolvedMaterialRuntime?.shouldDeferFrame == true
     }

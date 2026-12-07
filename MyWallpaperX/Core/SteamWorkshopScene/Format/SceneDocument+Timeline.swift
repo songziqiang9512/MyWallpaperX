@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDocumentLoader {
+nonisolated extension SceneDocumentLoader {
     /// 逐个扫描 layer 级宿主属性上的 `animation`。宿主名同时是 target 身份的一部分，
     /// 所以按 `Host.allCases` 的固定顺序遍历，保证同一份 scene.json 每次得到同一顺序。
     nonisolated static func objectTimelines(

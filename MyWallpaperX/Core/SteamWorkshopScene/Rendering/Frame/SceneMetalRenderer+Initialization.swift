@@ -3,7 +3,7 @@ import Metal
 import QuartzCore
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     var hasPreparedReflectionConsumers: Bool {
         if !staticModelResources.reflectiveLayerIDs.isEmpty { return true }
         if baseMaterialProviderBindings.lightingProfileByLayerID.values.contains(where: {

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     private nonisolated static func explicitPurpose(for mode: TextureMode) -> SceneTextureLoadPurpose? {
         switch mode {
         case .regular: nil
@@ -13,7 +13,7 @@ extension SceneResolvedMaterialShaderSchema {
     }
 }
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     /// Authored `format` is loss-preserved metadata. It cannot establish a
     /// texture purpose or Metal storage ABI; those facts come from the typed
     /// candidate/target contract. Keep the value well-formed, retaining the
@@ -173,7 +173,7 @@ extension SceneResolvedMaterialShaderSchema {
     }
 }
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     nonisolated static func usesGraphInputMaterialAlias(_ sampler: Sampler) -> Bool {
         switch sampler.materialKey?.lowercased() {
         case "framebuffer", "previous":
@@ -374,7 +374,7 @@ extension SceneResolvedMaterialShaderSchema {
     }
 }
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     typealias GraphInputFact = SceneResolvedMaterialGraphInputSourceSlotFact
 
     /// Canonical classification for explicit aliases, the historical missing

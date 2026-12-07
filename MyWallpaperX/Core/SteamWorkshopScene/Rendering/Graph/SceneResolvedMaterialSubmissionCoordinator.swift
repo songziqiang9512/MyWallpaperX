@@ -3,7 +3,7 @@ import Metal
 
 /// Owns the atomic boundary from a prepared graph candidate through GPU
 /// completion. Only the terminalizer removes a prepared ledger.
-final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
+nonisolated final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     typealias Bridge = SceneResolvedMaterialRuntimeBridge
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias State = SceneGraphExecutionState
@@ -13,7 +13,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
     static let maximumTransactionsPerSubmission = 1_024
     static let maximumPendingSubmissions =
         SceneResolvedMaterialInFlightCapacity.maximumSubmissions
-    struct Tail {
+    nonisolated struct Tail {
         let state: State
         /// Exactly the readable history closure; pair and scratch resources
         /// never survive GPU completion in a tail.
@@ -22,7 +22,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         let mappingGeneration: UInt64
     }
 
-    struct CandidateBlueprint {
+    nonisolated struct CandidateBlueprint {
         let states: [Graph.EffectKey: State]
         let resources: [
             Graph.EffectKey: [Graph.TextureIdentity: SceneFrameTextureResource]
@@ -33,11 +33,11 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
 #endif
     }
 
-    enum LedgerPhase: Int {
+    nonisolated enum LedgerPhase: Int {
         case prepared, allocationCommitted, encoded, outputConsumed, sealed
     }
 
-    struct PreparationContext {
+    nonisolated struct PreparationContext {
         let request: Bridge.FramePreparationRequest
         let targets: ScenePreparedPersistentGraphTargets
         let previousTails: [Graph.EffectKey: Tail]
@@ -45,7 +45,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         let executionTrace: SceneEffectExecutionFrameTrace?
     }
 
-    struct PreparedLedger {
+    nonisolated struct PreparedLedger {
         let identity, epoch, frameIndex: UInt64
         let layerID: Int
         let capabilityToken:
@@ -70,7 +70,7 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         var submissionID: UInt64?
     }
 
-    struct PendingSubmission {
+    nonisolated struct PendingSubmission {
         let identity: UInt64
         let ledgerIDs: [UInt64]
         let commandBufferIdentities: Set<ObjectIdentifier>
@@ -83,14 +83,14 @@ final class SceneResolvedMaterialSubmissionCoordinator: @unchecked Sendable {
         var namedGraphOutputs: [Int: SceneNamedGraphOutput] = [:]
     }
 
-    struct CommandBufferRecord {
+    nonisolated struct CommandBufferRecord {
         let observationID: UInt64
         let sourceObservationID = UUID()
         let buffer: MTLCommandBuffer
         var terminalStatus: SceneGraphExecutionGPUCompletionStatus?
     }
 
-    struct Emission {
+    nonisolated struct Emission {
         var reflectionSnapshotPublications: [() -> Void] = []
 #if DEBUG
         var observations: [SceneGraphExecutionObservation] = []

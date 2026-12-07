@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneDependencyRenderPlan {
+nonisolated extension SceneDependencyRenderPlan {
     nonisolated init(
         descriptor: SceneRenderDescriptor,
         visibleLayerIDs: Set<Int>,

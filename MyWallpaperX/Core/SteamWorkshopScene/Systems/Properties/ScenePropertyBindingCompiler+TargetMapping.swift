@@ -1,6 +1,6 @@
 import Foundation
 
-extension ScenePropertyBindingCompiler {
+nonisolated extension ScenePropertyBindingCompiler {
     nonisolated static func map(
         _ binding: SceneUserPropertyBinding,
         propertyKind: SceneUserPropertyKind?

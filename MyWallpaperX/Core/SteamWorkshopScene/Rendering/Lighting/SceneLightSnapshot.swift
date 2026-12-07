@@ -3,10 +3,10 @@ import simd
 
 /// Immutable light publication consumed by lit material producers in the
 /// shared frame. It carries scene data only; it owns no renderer or targets.
-struct SceneLightSnapshot {
+nonisolated struct SceneLightSnapshot {
     static let maximumLightCount = 4
 
-    struct Directional {
+    nonisolated struct Directional {
         var layerID: Int? = nil
         var castsShadow: Bool = false
         let directionTowardLight: SIMD3<Float>
@@ -14,7 +14,7 @@ struct SceneLightSnapshot {
         let intensity: Float
     }
 
-    struct Point {
+    nonisolated struct Point {
         var layerID: Int? = nil
         var castsShadow: Bool = false
         /// Raw `lpoint` class for modern static models and LightingV1 imagery.
@@ -28,7 +28,7 @@ struct SceneLightSnapshot {
         var volume: ScenePointLightDefinition.Volume? = nil
     }
 
-    struct Spot {
+    nonisolated struct Spot {
         var layerID: Int? = nil
         var castsShadow: Bool = false
         let position: SIMD3<Float>
@@ -43,7 +43,7 @@ struct SceneLightSnapshot {
         var falloffExponent: Float = 2
     }
 
-    struct Tube {
+    nonisolated struct Tube {
         var layerID: Int? = nil
         let position: SIMD3<Float>
         let direction: SIMD3<Float>
@@ -54,7 +54,7 @@ struct SceneLightSnapshot {
         var falloffExponent: Float = 2
     }
 
-    enum ShadowLight {
+    nonisolated enum ShadowLight {
         case directional(Directional)
         case spot(Spot)
         case point(Point)
@@ -268,7 +268,7 @@ struct SceneLightSnapshot {
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["MWX_SCENE_DEBUG_LIGHT_TRACE"] == "1" {
-            struct LightTraceThrottle {
+            nonisolated struct LightTraceThrottle {
                 static var count: Int = 0
                 static var lock = NSLock()
             }

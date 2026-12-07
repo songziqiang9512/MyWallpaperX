@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct SceneEffectTextureInput: Codable, Hashable {
-    enum Kind: String, Codable {
+    nonisolated enum Kind: String, Codable {
         case path
         case system
         case property

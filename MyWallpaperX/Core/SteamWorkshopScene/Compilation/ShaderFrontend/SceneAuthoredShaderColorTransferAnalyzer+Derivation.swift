@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneAuthoredShaderColorTransferAnalyzer {
-    struct DirectCarrierFact {
+    nonisolated struct DirectCarrierFact {
         let slot: Int
         let rgbWrites: Int
         let alphaWrites: Int

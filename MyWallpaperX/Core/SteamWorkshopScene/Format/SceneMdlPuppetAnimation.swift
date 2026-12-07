@@ -1,35 +1,35 @@
 nonisolated struct SceneMdlPuppetAnimation {
-    enum TransformTrackState: UInt32 {
+    nonisolated enum TransformTrackState: UInt32 {
         case sampled = 0
         case referenceCandidate = 1
     }
 
-    enum ReferenceTrackPolicy: Equatable {
+    nonisolated enum ReferenceTrackPolicy: Equatable {
         case bindEquivalentOnly
         case denseBindReference
     }
 
-    struct Event: Equatable, Sendable {
+    nonisolated struct Event: Equatable, Sendable {
         let name: String
         let frame: Int
         /// Preserves the recorded field without assigning it a time unit.
         let recordedTime: Float
     }
 
-    struct Transform: Equatable, Sendable {
+    nonisolated struct Transform: Equatable, Sendable {
         let translation: SIMD3<Float>
         let rotation: SIMD3<Float>
         let scale: SIMD3<Float>
     }
 
     /// Authored clip metadata, not a replacement for current deformed bounds.
-    struct Bounds: Equatable, Sendable {
+    nonisolated struct Bounds: Equatable, Sendable {
         let minimum: SIMD3<Float>
         let maximum: SIMD3<Float>
     }
 
     /// Source coordinates describe already materialized samples, not another slice to apply.
-    struct DerivedSource: Equatable, Sendable {
+    nonisolated struct DerivedSource: Equatable, Sendable {
         let sourceRecordOrdinal: Int
         let firstFrame: Int
         let endFrame: Int
@@ -37,18 +37,18 @@ nonisolated struct SceneMdlPuppetAnimation {
         let rootSelector: Int32
     }
 
-    struct MorphTarget: Sendable {
+    nonisolated struct MorphTarget: Sendable {
         let weights: [Float]
         let positions: [SIMD3<Float>]
         let coverages: [Float]?
     }
 
-    struct PlanarControls {
+    nonisolated struct PlanarControls {
         let goals: [SIMD3<Float>]
         let guides: [SIMD2<Float>]
     }
 
-    enum LegacyControls {
+    nonisolated enum LegacyControls {
         case unconsumed
         case planar(PlanarControls)
     }
@@ -135,7 +135,7 @@ nonisolated struct SceneMdlPuppetAnimation {
 }
 
 nonisolated struct SceneMdlPuppetAnimationSet {
-    struct ImageMorphLayout {
+    nonisolated struct ImageMorphLayout {
         let vertexOffset: Int
         let stride: Int
         let count: Int

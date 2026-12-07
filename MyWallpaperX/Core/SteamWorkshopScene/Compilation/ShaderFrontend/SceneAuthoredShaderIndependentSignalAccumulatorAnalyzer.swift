@@ -10,26 +10,26 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let slot: Int
         let closing: Int
     }
 
-    private struct LoopFact {
+    nonisolated private struct LoopFact {
         let indexName: String
         let boundName: String
         let iterations: Int
         let body: Range<Int>
     }
 
-    private struct HelperFact {
+    nonisolated private struct HelperFact {
         let name: String
         let textureSlot: Int
         let loopIterations: Int
     }
 
-    private enum OutputConstraint {
+    nonisolated private enum OutputConstraint {
         case explicitAlphaClamp
         case rgba8UnormAttachment
     }
@@ -745,7 +745,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
         return nil
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let arguments: [[Token]]
     }

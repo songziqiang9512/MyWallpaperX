@@ -3,15 +3,15 @@ import Metal
 
 /// Resolves source producer state and registered storage with one submission.
 /// Producers remain speculative until that command buffer completes.
-final class SceneSourceUpdateTransaction: @unchecked Sendable {
-    private enum State {
+nonisolated final class SceneSourceUpdateTransaction: @unchecked Sendable {
+    nonisolated private enum State {
         case pending
         case armed
         case submitted
         case resolved
     }
 
-    private struct ResolutionAction {
+    nonisolated private struct ResolutionAction {
         let completed: (() -> Void)?
         let rollback: () -> Void
     }
@@ -120,10 +120,10 @@ final class SceneSourceUpdateTransaction: @unchecked Sendable {
 
 /// Maintains one speculative state chain for a source producer. Submitted
 /// ancestors stay intact when a later unsubmitted candidate is cancelled.
-final class SceneSourceUpdateStateFIFO<Value>: @unchecked Sendable {
-    private final class Token {}
+nonisolated final class SceneSourceUpdateStateFIFO<Value>: @unchecked Sendable {
+    nonisolated private final class Token {}
 
-    private struct Pending {
+    nonisolated private struct Pending {
         let token: Token
         let candidate: Value
         var completed = false

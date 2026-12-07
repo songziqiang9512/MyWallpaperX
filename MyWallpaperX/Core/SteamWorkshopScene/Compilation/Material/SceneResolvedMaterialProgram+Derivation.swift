@@ -3,7 +3,7 @@ import Foundation
 nonisolated extension SceneResolvedMaterialProgram {
     /// Validated immutable ABI projection. The existing CompiledVariant owns
     /// this value; live textures, graph roles and uniform bytes never enter it.
-    struct PreparedAssembly {
+    nonisolated struct PreparedAssembly {
         typealias Failure = SceneResolvedMaterialFailure
         let preparedShader: SceneShaderPreparedProgram
         let frontendProgram: SceneAuthoredShaderProgram
@@ -186,7 +186,7 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
         )
     }
 
-    private struct OutputProjection {
+    nonisolated private struct OutputProjection {
         let contract: Program.OutputContract
         let identity: Program.OutputContractIdentity
     }
@@ -292,12 +292,12 @@ nonisolated enum SceneResolvedMaterialProgramDerivation {
             })
     }
 
-    private struct TextureProjection {
+    nonisolated private struct TextureProjection {
         let semantic: [Program.TextureSemanticIdentity?]
         let exact: [Program.ExactTextureIdentity?]
     }
 
-    private struct UniformProjection {
+    nonisolated private struct UniformProjection {
         let bytes: Data
         let dynamic: [Program.ExactDynamicUniformIdentity]
     }

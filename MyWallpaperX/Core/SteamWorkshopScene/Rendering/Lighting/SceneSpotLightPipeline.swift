@@ -1,8 +1,8 @@
 import Metal
 import simd
 
-final class SceneSpotLightPipeline {
-    private struct Uniforms {
+nonisolated final class SceneSpotLightPipeline {
+    nonisolated private struct Uniforms {
         var color: SIMD4<Float>
         var innerRatio: Float
         var density: Float
@@ -95,7 +95,7 @@ final class SceneSpotLightPipeline {
     }
 }
 
-private extension SIMD4 where Scalar == Float {
+nonisolated private extension SIMD4 where Scalar == Float {
     var allFinite: Bool {
         x.isFinite && y.isFinite && z.isFinite && w.isFinite
     }

@@ -3,8 +3,8 @@ import CoreGraphics
 import Metal
 import simd
 
-struct SceneUtilityLayerRuntimePlan {
-    enum Disposition: String {
+nonisolated struct SceneUtilityLayerRuntimePlan {
+    nonisolated enum Disposition: String {
         case capture
         case projectColorBlend
         case skippedHidden
@@ -29,13 +29,13 @@ struct SceneUtilityLayerRuntimePlan {
     var usesIsolatedGroupTarget: Bool { isolatedGroupMembers != nil }
 }
 
-enum SceneUtilityLayerRuntimePlanner {
-    enum BackgroundSource {
+nonisolated enum SceneUtilityLayerRuntimePlanner {
+    nonisolated enum BackgroundSource {
         case enclosing
         case scenePrefix
     }
 
-    struct Execution {
+    nonisolated struct Execution {
         let orderedLayerIDs: [Int]
         let plansByTriggerLayerID: [Int: [SceneUtilityLayerRuntimePlan]]
         let captureLayerIDs: Set<Int>
@@ -376,7 +376,7 @@ enum SceneUtilityLayerRuntimePlanner {
 /// are skipped entirely and never leak uncomposited content into the parent
 /// target. Nested groups resolve innermost-first; an inner group whose
 /// parent pass is degraded skips its own composite for the same reason.
-final class SceneCompositionGroupFrameRuntime {
+nonisolated final class SceneCompositionGroupFrameRuntime {
     private let parentPass: SceneMainPassEncoder
     private let commandBuffer: MTLCommandBuffer
     private let offscreenTexturePool: SceneOffscreenTexturePool
@@ -712,7 +712,7 @@ final class SceneCompositionGroupFrameRuntime {
     }
 }
 
-extension SceneRenderDescriptor {
+nonisolated extension SceneRenderDescriptor {
     func requiresReadableFramebuffer(
         sceneBackgroundLayerIDs: Set<Int>,
         utilityCaptureLayerIDs: Set<Int>,

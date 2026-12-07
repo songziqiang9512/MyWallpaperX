@@ -29,7 +29,7 @@ nonisolated enum SceneShaderMacroReplacement {
 }
 
 nonisolated struct SceneShaderFunctionMacro: Equatable, Sendable {
-    struct ParseFailure: Error { let message: String }
+    nonisolated struct ParseFailure: Error { let message: String }
 
     let name: String
     let parameters: [String]
@@ -86,14 +86,14 @@ nonisolated struct SceneShaderFunctionMacro: Equatable, Sendable {
 }
 
 nonisolated struct SceneShaderMacroExpansionError: Error {
-    enum Kind { case unsupported, budgetExceeded }
+    nonisolated enum Kind { case unsupported, budgetExceeded }
     let kind: Kind
     let message: String
 }
 
 nonisolated enum SceneShaderLexicalExpander {
-    struct OutputLine { let sourceLine: Int; let text: String }
-    enum Progress {
+    nonisolated struct OutputLine { let sourceLine: Int; let text: String }
+    nonisolated enum Progress {
         case complete([OutputLine])
         case pending([OutputLine])
 
@@ -104,7 +104,7 @@ nonisolated enum SceneShaderLexicalExpander {
 
     /// One ordinary logical line, extended only while a known macro needs input.
     /// Its environment and expansion budget are fixed until completion.
-    struct Stream {
+    nonisolated struct Stream {
         private var state: State
         private var run = Run()
         private var lines: [Int: String] = [:]
@@ -194,8 +194,8 @@ nonisolated enum SceneShaderLexicalExpander {
 }
 
 private nonisolated extension SceneShaderLexicalExpander {
-    struct Token {
-        enum Kind { case code, identifier, whitespace, quoted, comment, lineBreak, boundary }
+    nonisolated struct Token {
+        nonisolated enum Kind { case code, identifier, whitespace, quoted, comment, lineBreak, boundary }
         let kind: Kind
         let text: String
         let line: Int
@@ -209,7 +209,7 @@ private nonisolated extension SceneShaderLexicalExpander {
         var argumentText: String { isTrivia ? " " : text }
     }
 
-    struct Invocation {
+    nonisolated struct Invocation {
         let name: Token
         let macro: SceneShaderFunctionMacro
         var opened = false
@@ -221,8 +221,8 @@ private nonisolated extension SceneShaderLexicalExpander {
         var current: [Token] = []
     }
 
-    struct Run {
-        struct Frame { let tokens: [Token]; var cursor = 0 }
+    nonisolated struct Run {
+        nonisolated struct Frame { let tokens: [Token]; var cursor = 0 }
         var frames: [Frame] = []
         var pending: Invocation?
         var output: [Token] = []
@@ -243,7 +243,7 @@ private nonisolated extension SceneShaderLexicalExpander {
         }
     }
 
-    struct State {
+    nonisolated struct State {
         let objectMacros: [String: SceneShaderMacroValue]
         let functionMacros: [String: SceneShaderFunctionMacro]
         let limits: SceneShaderPreprocessor.Limits

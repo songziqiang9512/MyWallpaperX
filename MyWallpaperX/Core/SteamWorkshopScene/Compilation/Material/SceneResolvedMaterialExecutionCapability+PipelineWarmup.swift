@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     func launchPipelineWarmupPlans(
         device: MTLDevice, terminalSamples: Int = 1
     ) -> [SceneResolvedMaterialPassEncoder.WarmupPlan] {

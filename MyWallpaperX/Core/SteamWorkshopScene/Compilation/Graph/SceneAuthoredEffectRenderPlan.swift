@@ -1,20 +1,20 @@
 import Foundation
 
 nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
-    struct EffectKey: Codable, Hashable {
+    nonisolated struct EffectKey: Codable, Hashable {
         let layerID: Int
         let effectIndex: Int
         let descriptorID: String
     }
 
-    enum TextureKind: String, Codable, Equatable {
+    nonisolated enum TextureKind: String, Codable, Equatable {
         case layerSource
         case effectOutput
         case framebuffer
         case unresolved
     }
 
-    struct TextureIdentity: Codable, Hashable {
+    nonisolated struct TextureIdentity: Codable, Hashable {
         let kind: TextureKind
         let layerID: Int
         let effect: EffectKey?
@@ -40,7 +40,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         }
     }
 
-    enum TargetExtentKind: String, Codable {
+    nonisolated enum TargetExtentKind: String, Codable {
         case input
         case scale
         case fit
@@ -49,8 +49,8 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         case unsupported
     }
 
-    struct TargetExtent: Codable, Equatable {
-        private enum CodingKeys: String, CodingKey {
+    nonisolated struct TargetExtent: Codable, Equatable {
+        nonisolated private enum CodingKeys: String, CodingKey {
             case kind
             case first
             case second
@@ -186,7 +186,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         }
     }
 
-    struct RenderTarget: Codable, Equatable {
+    nonisolated struct RenderTarget: Codable, Equatable {
         let texture: TextureIdentity
         let extent: TargetExtent
         let format: String?
@@ -196,21 +196,21 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         let conditions: SceneJSONValue?
     }
 
-    struct Binding: Codable, Equatable {
+    nonisolated struct Binding: Codable, Equatable {
         let slot: Int?
         let authoredName: String?
         let texture: TextureIdentity
         let conditions: SceneJSONValue?
     }
 
-    enum NodeKind: String, Codable, Equatable {
+    nonisolated enum NodeKind: String, Codable, Equatable {
         case material
         case copy
         case swap
         case unknownCommand
     }
 
-    struct Node: Codable, Equatable {
+    nonisolated struct Node: Codable, Equatable {
         let nodeIndex: Int
         let effect: EffectKey
         let definitionPassIndex: Int
@@ -227,7 +227,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         let conditions: SceneJSONValue?
     }
 
-    struct Effect: Codable, Equatable {
+    nonisolated struct Effect: Codable, Equatable {
         let key: EffectKey
         let definitionPath: String
         let input: TextureIdentity
@@ -235,7 +235,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         let nodeIndices: [Int]
     }
 
-    enum BlockerReason: String, Codable, Equatable {
+    nonisolated enum BlockerReason: String, Codable, Equatable {
         case missingDefinition
         case ambiguousDefinition
         case instancePassCountMismatch
@@ -260,7 +260,7 @@ nonisolated struct SceneAuthoredEffectRenderPlan: Codable, Equatable {
         case unknownDefinitionFields
     }
 
-    struct Blocker: Codable, Equatable {
+    nonisolated struct Blocker: Codable, Equatable {
         let effect: EffectKey
         let definitionPassIndex: Int?
         let reason: BlockerReason

@@ -3,7 +3,7 @@ import Foundation
 import Metal
 import simd
 
-extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
+nonisolated extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
     func replacingSource(
         original: SceneBaseImageTextureSnapshot,
         prepared: SceneBaseImageTextureSnapshot
@@ -35,8 +35,8 @@ extension SceneResolvedMaterialRuntimeBridge.FramePreparationRequest {
     }
 }
 
-extension SceneResolvedMaterialRuntimeBridge {
-    struct PreparedSourceMaterial {
+nonisolated extension SceneResolvedMaterialRuntimeBridge {
+    nonisolated struct PreparedSourceMaterial {
         /// VM admission includes declarations inactive in the current variants.
         let declaredDynamicTargets: Set<SceneDynamicTarget>
         let hasAudioSpectrumConsumer: Bool
@@ -44,7 +44,7 @@ extension SceneResolvedMaterialRuntimeBridge {
         let bindFrame: (SceneResolvedMaterialFinalizationInput)
             -> Result<SceneResolvedMaterialProgram, SceneResolvedMaterialFailure>
         let pixelFormat: MTLPixelFormat
-        enum OutputDomain: Equatable {
+        nonisolated enum OutputDomain: Equatable {
             case sampledAsset(SceneAssetTextureIdentity)
             case baseImage
             case capturedMain
@@ -68,13 +68,13 @@ extension SceneResolvedMaterialRuntimeBridge {
 
     /// A prepared material and the exact ordered main attachment it reads.
     /// This is a frame input, never a published asset or persistent source cache.
-    struct FramebufferSourceMaterial {
+    nonisolated struct FramebufferSourceMaterial {
         let material: PreparedSourceMaterial
         let source: SceneFrameTextureResource
         let unitModelMatrix: simd_float4x4
     }
 
-    struct SourceMaterialConsumer {
+    nonisolated struct SourceMaterialConsumer {
         let layerID: Int
         let prototypeLayerID: Int
     }
@@ -116,7 +116,7 @@ extension SceneResolvedMaterialRuntimeBridge {
             return prepareOptionalEnvironment?() == false ? nil : imageTextures
         }
         var sources: [Int: SceneLayerSourcePublication] = [:]
-        struct SourceDraw {
+        nonisolated struct SourceDraw {
             let layerID: Int
             let layerIDs: [Int]
             let material: PreparedSourceMaterial

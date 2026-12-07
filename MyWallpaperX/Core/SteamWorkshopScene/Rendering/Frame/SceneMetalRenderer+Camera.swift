@@ -1,7 +1,7 @@
 import CoreGraphics
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func makeCameraFrame(
         frameContext: SceneFrameContext,
         descriptor: SceneRenderDescriptor,

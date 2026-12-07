@@ -130,7 +130,7 @@ nonisolated enum SceneAuthoredShaderStaticLoopAdmission {
         )
     }
 
-    private struct BoundedCondition {
+    nonisolated private struct BoundedCondition {
         let end: Int
         let inclusive: Bool
     }

@@ -43,7 +43,7 @@ nonisolated extension SceneAuthoredShaderUniformRGBMixAnalyzer {
         }
     }
 
-    private struct ScalarParser {
+    nonisolated private struct ScalarParser {
         let tokens: [Token]
         let context: ScalarContext
         var index = 0

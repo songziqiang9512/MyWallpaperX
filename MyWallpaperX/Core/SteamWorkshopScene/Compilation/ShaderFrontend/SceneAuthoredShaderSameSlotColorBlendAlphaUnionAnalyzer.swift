@@ -8,7 +8,7 @@ nonisolated enum SceneAuthoredShaderSameSlotColorBlendAlphaUnionAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let maskSlot: Int?
         let blendMode: Int
@@ -93,19 +93,19 @@ nonisolated enum SceneAuthoredShaderSameSlotColorBlendAlphaUnionAnalyzer {
         )
     }
 
-    private struct Sample {
+    nonisolated private struct Sample {
         let name: String
         let slot: Int
         let statement: Range<Int>
     }
 
-    private struct Mask {
+    nonisolated private struct Mask {
         let name: String
         let slot: Int?
         let statement: Range<Int>
     }
 
-    private struct RGBOutput {
+    nonisolated private struct RGBOutput {
         let base: String
         let reflected: String
         let factor: [Token]
@@ -113,7 +113,7 @@ nonisolated enum SceneAuthoredShaderSameSlotColorBlendAlphaUnionAnalyzer {
         let mode: Int
     }
 
-    private struct AlphaOutput {
+    nonisolated private struct AlphaOutput {
         let base: String
         let reflected: String
         let factorNames: Set<String>

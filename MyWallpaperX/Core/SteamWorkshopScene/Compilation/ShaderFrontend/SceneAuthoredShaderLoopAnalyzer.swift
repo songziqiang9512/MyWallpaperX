@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated enum SceneAuthoredShaderLoopAnalyzer {
-    struct Output {
+    nonisolated struct Output {
         let work: Int
         let boundedUniformReferences: [SceneAuthoredShaderToken: Int]
         let constantParameterArraysByFunctionIndex: [Int: Set<String>]
@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }
 
-    private struct FunctionWork {
+    nonisolated private struct FunctionWork {
         var loopWork = 0
         var calls: [Int: Int] = [:]
         var boundedUniformReferences: [SceneAuthoredShaderToken: Int] = [:]
@@ -17,7 +17,7 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
         var exactRuntimeLoopUniformArrays: Set<String> = []
     }
 
-    private struct MutableParameterFacts {
+    nonisolated private struct MutableParameterFacts {
         let count: Int
         let ordinals: Set<Int>
     }
@@ -160,7 +160,7 @@ nonisolated enum SceneAuthoredShaderLoopAnalyzer {
         )
     }
 
-    private struct FunctionWorkOutput {
+    nonisolated private struct FunctionWorkOutput {
         let work: FunctionWork
         let diagnostics: [SceneAuthoredShaderFrontendDiagnostic]
     }

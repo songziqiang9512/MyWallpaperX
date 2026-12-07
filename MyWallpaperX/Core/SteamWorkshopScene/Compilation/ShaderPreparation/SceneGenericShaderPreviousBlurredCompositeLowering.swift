@@ -6,7 +6,7 @@ import Foundation
 /// shape is checked independently so a source fact cannot authorize a rewrite
 /// after SPIRV-Cross output drifts.
 nonisolated enum SceneGenericShaderPreviousBlurredCompositeLowering {
-    private struct Match {
+    nonisolated private struct Match {
         let range: NSRange
         let captures: [String]
     }

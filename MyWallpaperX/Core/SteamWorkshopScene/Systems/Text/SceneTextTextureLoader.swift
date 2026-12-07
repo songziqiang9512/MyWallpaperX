@@ -2,13 +2,13 @@ import CoreText
 import Foundation
 import Metal
 
-struct SceneTextTextureLoadResult {
+nonisolated struct SceneTextTextureLoadResult {
     let rasters: [Int: SceneTextTextureLoader.RasterizedTexture]
     let messages: [String]
 }
 
-enum SceneTextTextureLoader {
-    struct RasterizedTexture {
+nonisolated enum SceneTextTextureLoader {
+    nonisolated struct RasterizedTexture {
         let texture: MTLTexture
         let renderSizeWH: [Float]
         let centerOffsetY: Float
@@ -16,13 +16,13 @@ enum SceneTextTextureLoader {
         let sourceFont: SceneTextFontResolver.Resolution
     }
 
-    private struct RenderedTexture {
+    nonisolated private struct RenderedTexture {
         let raster: RasterizedTexture
         let font: SceneTextFontResolver.Resolution
         let lineBounds: SceneTextRowLimit.LineBounds
     }
 
-    private struct PrimaryLineBox {
+    nonisolated private struct PrimaryLineBox {
         let ascent: CGFloat
         let stride: CGFloat
         let finalDescent: CGFloat

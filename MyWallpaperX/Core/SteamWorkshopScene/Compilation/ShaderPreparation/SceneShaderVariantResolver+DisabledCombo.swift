@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneShaderVariantResolver {
+nonisolated extension SceneShaderVariantResolver {
     nonisolated static func disabledComboSchema(
         annotation: SceneShaderContract.Annotation,
         object: [String: SceneShaderAnnotationValue],

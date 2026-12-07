@@ -6,7 +6,7 @@ import Foundation
 nonisolated enum SceneGenericShaderCompiler {
     typealias Output = (artifact: SceneGenericShaderProgramArtifact, encodedData: Data)
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case configuration(String)
         case normalization(String)
         case workspace
@@ -14,7 +14,7 @@ nonisolated enum SceneGenericShaderCompiler {
         case artifact(String)
     }
 
-    private struct CompiledStage {
+    nonisolated private struct CompiledStage {
         let name: String
         let source: String
         let authoredSource: String

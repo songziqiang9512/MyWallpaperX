@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import simd
 
-private let sceneLayerColorBlendShaderSource = SceneBlendModeShaderSource.blendFunctions + """
+nonisolated private let sceneLayerColorBlendShaderSource = SceneBlendModeShaderSource.blendFunctions + """
 
 struct SceneLayerBlendVertex {
     float2 position;
@@ -78,7 +78,7 @@ fragment float4 sceneLayerColorBlendFrag(
 }
 """
 
-private let sceneLayerColorBlendAttachmentSource = """
+private nonisolated let sceneLayerColorBlendAttachmentSource = """
 
 fragment float4 sceneLayerColorBlendAttachmentFrag(
     SceneLayerBlendVaryings input [[stage_in]],
@@ -93,7 +93,7 @@ fragment float4 sceneLayerColorBlendAttachmentFrag(
 }
 """
 
-final class SceneLayerColorBlendPipelineState {
+nonisolated final class SceneLayerColorBlendPipelineState {
     let renderPipeline: MTLRenderPipelineState
     let attachmentPipeline: MTLRenderPipelineState?
     let pixelFormat: MTLPixelFormat
@@ -141,8 +141,8 @@ final class SceneLayerColorBlendPipelineState {
     }
 }
 
-final class SceneLayerColorBlendPipeline {
-    enum Background {
+nonisolated final class SceneLayerColorBlendPipeline {
+    nonisolated enum Background {
         case snapshot(MTLTexture)
         case attachment(MTLRenderPipelineState)
     }
@@ -279,7 +279,7 @@ final class SceneLayerColorBlendPipeline {
     ]
 }
 
-enum SceneLayerColorBlendRenderer {
+nonisolated enum SceneLayerColorBlendRenderer {
     static func supports(_ blendMode: Int) -> Bool {
         (0 ... SceneBlendModeShaderSource.maximumMode).contains(blendMode)
     }

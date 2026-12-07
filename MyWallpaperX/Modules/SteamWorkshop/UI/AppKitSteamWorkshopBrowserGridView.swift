@@ -717,7 +717,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
 
     func resetSelection() { collectionView.clearSelection() }
 
-    private static func reference(_ id: String) -> WallpaperReference { .init(provider: .steamWorkshop, sourceID: id) }
+    private nonisolated static func reference(_ id: String) -> WallpaperReference { .init(provider: .steamWorkshop, sourceID: id) }
 
     private func isHighlighted(_ id: String, in state: WallpaperLibrarySelectionState) -> Bool {
         state.isSelecting ? state.references.contains(Self.reference(id)) : state.focusedReference?.sourceID == id

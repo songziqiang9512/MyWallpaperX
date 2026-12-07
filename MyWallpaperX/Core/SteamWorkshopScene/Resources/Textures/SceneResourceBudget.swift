@@ -12,7 +12,7 @@ nonisolated final class SceneResourceBudget: @unchecked Sendable {
             : Int(min(recommended / 4, 3 * 1_024 * 1_024 * 1_024))
     }())
 
-    enum Kind { case gpu, decoded }
+    nonisolated enum Kind { case gpu, decoded }
     private let lock = NSLock()
     let maximumBytes: Int
     private var reserved = 0
@@ -115,7 +115,7 @@ nonisolated enum SceneResourceAllocation {
     }
 }
 
-extension MTLDevice {
+nonisolated extension MTLDevice {
     nonisolated func makeSceneTexture(
         descriptor: MTLTextureDescriptor, budget: SceneResourceBudget = .shared
     ) -> MTLTexture? {

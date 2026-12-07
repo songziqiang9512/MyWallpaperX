@@ -4,7 +4,7 @@ nonisolated enum SceneResolvedMaterialTextureSlotPurpose {
     typealias Sampler = SceneResolvedMaterialShaderSchema.Sampler
     typealias Template = SceneResolvedMaterialTemplate
 
-    struct Fact: Hashable {
+    nonisolated struct Fact: Hashable {
         let slot: Int
         let ordinal: Int
         let reference: Template.TextureReference

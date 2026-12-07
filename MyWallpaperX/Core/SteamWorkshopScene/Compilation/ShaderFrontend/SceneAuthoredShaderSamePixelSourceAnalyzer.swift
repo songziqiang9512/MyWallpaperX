@@ -3,7 +3,7 @@ import Foundation
 /// An optional source-domain proof, not shader execution or color admission.
 /// The caller still owns engine-uniform binding and source/output raster agreement.
 nonisolated enum SceneAuthoredShaderSamePixelSourceAnalyzer {
-    struct Fact: Codable, Equatable, Sendable {
+    nonisolated struct Fact: Codable, Equatable, Sendable {
         let textureSlot: Int
         let sampleCallCount: Int
         let coordinateVaryingName: String
@@ -15,18 +15,18 @@ nonisolated enum SceneAuthoredShaderSamePixelSourceAnalyzer {
     private typealias Token = SceneAuthoredShaderToken
     private typealias Scanner = SceneAuthoredShaderTokenScanner
 
-    private enum Lane: Equatable {
+    nonisolated private enum Lane: Equatable {
         case input(String, Int)
         case scalar(Double)
     }
 
-    private enum IdentityTask {
+    nonisolated private enum IdentityTask {
         case expression(Range<Int>)
         case construct(arguments: Int, width: Int)
         case select([Int])
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let range: Range<Int>
         let arguments: [Range<Int>]

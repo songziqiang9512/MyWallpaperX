@@ -1,9 +1,9 @@
 import Foundation
 
-extension SceneResolvedMaterialShaderSchema {
+nonisolated extension SceneResolvedMaterialShaderSchema {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    private struct ReachabilityVariantKey: Hashable {
+    nonisolated private struct ReachabilityVariantKey: Hashable {
         let readinessMask: UInt8
         let textureFormats: [SceneShaderTextureFormat?]
     }
@@ -115,7 +115,7 @@ extension SceneResolvedMaterialShaderSchema {
         return reachable
     }
 
-    enum SourceFormatFact: Hashable {
+    nonisolated enum SourceFormatFact: Hashable {
         case texture(SceneShaderTextureFormat)
         case unbound
     }

@@ -1,4 +1,4 @@
-let sceneParticleShaderSource = """
+nonisolated let sceneParticleShaderSource = """
 #include <metal_stdlib>
 using namespace metal;
 
@@ -380,7 +380,7 @@ fragment float4 sceneParticleRefractFrag(
 
 /// Added to the same library only for prepared coverage consumers. The old
 /// fragment entries retain their premultiplied tint and output operations.
-let sceneParticleCoverageShaderSource = """
+nonisolated let sceneParticleCoverageShaderSource = """
 vertex Varyings sceneParticleCoverageVert(
     uint vertexID [[vertex_id]], uint instanceID [[instance_id]],
     constant QuadVertex *quad [[buffer(0)]],

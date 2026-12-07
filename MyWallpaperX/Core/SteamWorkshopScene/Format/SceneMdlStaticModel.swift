@@ -5,20 +5,20 @@ import simd
 /// profile. Rendering admission remains outside Format; this IR keeps the
 /// authored material identity, vertex channels, indices and bounds together.
 nonisolated struct SceneMdlStaticModel: Equatable {
-    enum GeometryState: String {
+    nonisolated enum GeometryState: String {
         case authoredStatic
         /// Only the immutable mesh is admitted; no authored animation was read.
         case bindOnlyAnimationUnqualified
     }
 
-    struct Vertex: Equatable {
+    nonisolated struct Vertex: Equatable {
         let position: SIMD3<Float>
         let normal: SIMD3<Float>
         let tangent: SIMD4<Float>
         let uv: SIMD2<Float>
     }
 
-    struct Bounds: Equatable {
+    nonisolated struct Bounds: Equatable {
         let minimum: [Float]
         let maximum: [Float]
     }

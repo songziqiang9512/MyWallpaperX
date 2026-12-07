@@ -63,7 +63,7 @@ nonisolated extension SceneShaderCacheCost {
 }
 
 nonisolated enum SceneAuthoredShaderFrontend {
-    private struct ProgramCacheKey: Codable, Hashable {
+    nonisolated private struct ProgramCacheKey: Codable, Hashable {
         let cacheSchemaVersion: Int
         let compilerIdentity: String
         let vertexSourceSHA256: String
@@ -114,8 +114,8 @@ nonisolated enum SceneAuthoredShaderFrontend {
         }
     }
 
-    private final class ProgramCache: @unchecked Sendable {
-        private struct Envelope: Codable {
+    nonisolated private final class ProgramCache: @unchecked Sendable {
+        nonisolated private struct Envelope: Codable {
             let schemaVersion: Int
             let key: ProgramCacheKey
             let keySHA256: String
@@ -250,7 +250,7 @@ nonisolated enum SceneAuthoredShaderFrontend {
         }
     }
 
-    private enum ProgramCacheDigest {
+    nonisolated private enum ProgramCacheDigest {
         static func hash<T: Encodable>(_ value: T) -> String {
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
@@ -271,7 +271,7 @@ nonisolated enum SceneAuthoredShaderFrontend {
 
     static var completedCacheSnapshot: SceneShaderCompletedCacheSnapshot { programCache.snapshot }
 
-    private struct Validation {
+    nonisolated private struct Validation {
         let uniforms: [SceneAuthoredShaderUniformDeclaration]
         let textures: [SceneAuthoredShaderProgram.TextureBinding]
         let varyings: [(String, SceneAuthoredShaderValueType, Int?)]

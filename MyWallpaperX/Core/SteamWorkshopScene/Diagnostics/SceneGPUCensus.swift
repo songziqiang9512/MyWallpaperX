@@ -14,7 +14,7 @@ import Metal
 /// records draws and pipeline binds. Nothing here measures GPU duration; Metal
 /// exposes per-command-buffer GPU time only, so pass-level attribution must come
 /// from counting what was encoded and confirming with a before/after GPU number.
-enum SceneGPUCensus {
+nonisolated enum SceneGPUCensus {
     /// The reusable main composite pass. Each creation is one pass split, so the
     /// count is the pass-merge target for AS3.
     static func recordMainPassRender(usesDepth: Bool) {

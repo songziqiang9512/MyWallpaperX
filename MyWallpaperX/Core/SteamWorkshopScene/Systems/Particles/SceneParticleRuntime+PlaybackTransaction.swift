@@ -3,7 +3,7 @@ import Foundation
 /// Borrowed for one author cadence. Every mutation is executed by an existing
 /// surface simulator; this value only retains checkpoints until owner admission.
 nonisolated final class SceneParticlePlaybackTransaction {
-    struct Instance {
+    nonisolated struct Instance {
         let surfaceID: UInt32
         let layerID: Int
         let simulator: SceneParticleSimulator
@@ -18,14 +18,14 @@ nonisolated final class SceneParticlePlaybackTransaction {
             self.install = install ?? { state, _ in simulator.restoreFrame(state) }
         }
     }
-    struct CommandIdentity: Hashable {
+    nonisolated struct CommandIdentity: Hashable {
         let epoch: UInt64
         let ordinal: UInt32
         init(_ transition: SceneParticlePlaybackTransition) {
             epoch = transition.callbackEpoch; ordinal = transition.ordinal
         }
     }
-    private struct Context {
+    nonisolated private struct Context {
         let values: [SceneParticleSimulator.EmissionContext]
         let bytes: Int
         let owner: UInt

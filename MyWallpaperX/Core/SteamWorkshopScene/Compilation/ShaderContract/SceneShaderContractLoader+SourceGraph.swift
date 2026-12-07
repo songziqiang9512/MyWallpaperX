@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneShaderContractLoader {
+nonisolated extension SceneShaderContractLoader {
     nonisolated func load(
         shaderReferences: [String],
         rootURL: URL,

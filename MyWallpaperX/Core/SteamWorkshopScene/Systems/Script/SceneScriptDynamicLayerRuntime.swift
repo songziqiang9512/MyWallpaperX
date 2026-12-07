@@ -155,7 +155,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         return apply(mutations, publishingTopologyRevision: true).map { _ in () }
     }
 
-    private struct AppliedChanges {
+    nonisolated private struct AppliedChanges {
         let requiresRetirement: Bool
     }
 

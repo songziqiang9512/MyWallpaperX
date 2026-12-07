@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     typealias OrdinaryRasterProjection = (layerID: Int, model: simd_float4x4, mvp: simd_float4x4)
     typealias BoundedColorSuffix = (region: MTLRegion, attachment: MTLSize,
                                    projections: [Int: OrdinaryRasterProjection])

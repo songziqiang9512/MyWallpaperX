@@ -3,7 +3,7 @@ import Metal
 import QuartzCore
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func hasWorldOrderDependency(_ id: Int, utility: SceneUtilityLayerRuntimePlanner.Execution) -> Bool {
         utility.memberRootsByLayerID[id] != nil || utility.plansByTriggerLayerID[id] != nil
             || utility.captureLayerIDs.contains(id) || hasWorldOrderTextureDependency(id)

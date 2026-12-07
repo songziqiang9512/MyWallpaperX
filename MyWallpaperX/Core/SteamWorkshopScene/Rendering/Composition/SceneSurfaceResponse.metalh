@@ -3,7 +3,7 @@
 #include <metal_stdlib>
 using namespace metal;
 
-static float sceneRadialFalloff(float distance, float radius, float exponent) {
+__attribute__((unused)) static float sceneRadialFalloff(float distance, float radius, float exponent) {
     if (exponent == 0.0) return 1.0;
     if (distance >= radius) return 0.0;
     const float remaining = max(0.0, 1.0 - distance / radius);
@@ -25,7 +25,7 @@ struct SceneSurfaceWeights {
     float3 specular;
 };
 
-static SceneSurfaceWeights sceneSurfaceResponse(float3 normal, float3 view,
+__attribute__((unused)) static SceneSurfaceWeights sceneSurfaceResponse(float3 normal, float3 view,
     float3 light, float3 reflectance, float metallic, float roughness,
     bool materialEnabled, SceneSurfaceVisibility visibility,
     float noL, float3 diffuseCosine) {
@@ -79,7 +79,7 @@ struct SceneImageEnvironmentResponse {
     float3 fresnel;
 };
 
-static SceneImageEnvironmentResponse sceneImageEnvironmentResponse(
+__attribute__((unused)) static SceneImageEnvironmentResponse sceneImageEnvironmentResponse(
     texture2d<float> environment, sampler sampling, float4x4 viewProjection,
     float3 world, float3 normal, float3 view, float distance, float roughness,
     float3 straightAlbedo, float metallic

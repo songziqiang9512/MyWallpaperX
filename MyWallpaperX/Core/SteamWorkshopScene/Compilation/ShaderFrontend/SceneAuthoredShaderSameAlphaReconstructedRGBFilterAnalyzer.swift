@@ -47,14 +47,14 @@ nonisolated enum SceneAuthoredShaderSameAlphaReconstructedRGBFilterAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let close: Int
         let slot: Int
         let projection: Projection
     }
 
-    private struct Assignment {
+    nonisolated private struct Assignment {
         let member: String?
         let operation: String
         let expression: ArraySlice<Token>

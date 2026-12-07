@@ -74,7 +74,7 @@ enum SceneFrameLayerTextureAssembly {
 /// Both typed material consumers and the legacy key lookup read the same atom.
 /// A prepared video file alone cannot satisfy a surface's first-frame gate.
 enum SceneFrameUserPropertyTextureAssembly {
-    struct Snapshot {
+    nonisolated struct Snapshot {
         let textures: [String: MTLTexture]
         let states: [SceneUserPropertyTextureIdentity: SceneTextureProviderState]
     }

@@ -3,7 +3,7 @@ import Metal
 
 /// Materializes one already-budgeted graph plan. The reservation and retained
 /// history seed are validated before the first texture factory call.
-struct ScenePersistentGraphTargetAllocator {
+nonisolated struct ScenePersistentGraphTargetAllocator {
     typealias GraphPlan = SceneLayerGraphTargetPlan
     typealias Token = SceneGraphExecutionState.PhysicalToken
     typealias TextureFactory = (MTLTextureDescriptor, String) -> MTLTexture?

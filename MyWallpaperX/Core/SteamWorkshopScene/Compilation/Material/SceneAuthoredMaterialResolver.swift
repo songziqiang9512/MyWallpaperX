@@ -1,25 +1,25 @@
 import Foundation
 
 nonisolated struct SceneResolvedMaterialNode {
-    enum TextureProvenance: String, Codable, Hashable, Sendable {
+    nonisolated enum TextureProvenance: String, Codable, Hashable, Sendable {
         case material
         case instance
         case userTexture
         case explicitBinding
     }
 
-    enum TextureSource {
+    nonisolated enum TextureSource {
         case asset(String)
         case userTexture(SceneEffectTextureInput)
         case graph(SceneAuthoredEffectRenderPlan.TextureIdentity)
     }
 
-    struct TextureCandidate {
+    nonisolated struct TextureCandidate {
         let source: TextureSource
         let provenance: TextureProvenance
     }
 
-    struct TextureSlot {
+    nonisolated struct TextureSlot {
         let index: Int
         let candidates: [TextureCandidate]
 
@@ -27,7 +27,7 @@ nonisolated struct SceneResolvedMaterialNode {
         var provenance: TextureProvenance { candidates[candidates.count - 1].provenance }
     }
 
-    struct RenderState: Hashable, Sendable {
+    nonisolated struct RenderState: Hashable, Sendable {
         let blending: String?
         let depthTest: String?
         let depthWrite: String?
@@ -54,7 +54,7 @@ nonisolated struct SceneAuthoredMaterialResolution {
 nonisolated enum SceneAuthoredMaterialResolver {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    private struct InstanceOverlay {
+    nonisolated private struct InstanceOverlay {
         let textureSlots: [String?]
         let userTextureInputs: [SceneEffectTextureInput?]
         let combos: [String: Int]

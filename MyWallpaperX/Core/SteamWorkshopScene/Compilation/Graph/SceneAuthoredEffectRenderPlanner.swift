@@ -1,6 +1,6 @@
 import Foundation
 
-enum SceneAuthoredEffectRenderPlanner {
+nonisolated enum SceneAuthoredEffectRenderPlanner {
     typealias Plan = SceneAuthoredEffectRenderPlan
 
     nonisolated static func plans(

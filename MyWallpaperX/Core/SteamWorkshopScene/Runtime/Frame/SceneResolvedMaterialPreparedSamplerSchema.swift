@@ -4,7 +4,7 @@ import Foundation
 nonisolated struct SceneResolvedMaterialPreparedSamplerSchema: Hashable {
     typealias ChannelUse = SceneAuthoredShaderProgram.TextureBinding.ChannelUse
 
-    enum TextureMode: String, Hashable {
+    nonisolated enum TextureMode: String, Hashable {
         case regular
         case opacityMask = "opacity-mask"
         case rgbMask = "rgb-mask"
@@ -13,12 +13,12 @@ nonisolated struct SceneResolvedMaterialPreparedSamplerSchema: Hashable {
         case depth
     }
 
-    enum DefaultTexture: Hashable {
+    nonisolated enum DefaultTexture: Hashable {
         case asset(SceneVFSAssetPath)
         case internalTarget(RenderTargetDefault)
     }
 
-    struct RenderTargetDefault: Hashable {
+    nonisolated struct RenderTargetDefault: Hashable {
         let authoredName: String
         let admission: SceneRenderTargetReferenceKind
     }

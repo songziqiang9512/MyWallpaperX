@@ -547,9 +547,9 @@ private final class DebugSceneStartupRun {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self, !self.finished else { return }
             self.captureLifecycleFrame("a-paused-first", row: self.rows[0]) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                    guard let self, !self.finished else { return }
-                    self.captureLifecycleFrame("a-paused-second", row: self.rows[0]) { [weak self] in self?.resumeLifecycle() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    guard !self.finished else { return }
+                    self.captureLifecycleFrame("a-paused-second", row: self.rows[0]) { self.resumeLifecycle() }
                 }
             }
         }

@@ -111,7 +111,7 @@ nonisolated enum SceneDependencyGraphAnalysis {
     nonisolated static func cyclicLayerIDs(
         edges: [Int: Set<Int>]
     ) -> Set<Int> {
-        enum VisitState { case visiting, visited }
+        nonisolated enum VisitState { case visiting, visited }
         var states: [Int: VisitState] = [:]
         var stack: [Int] = []
         var cyclic: Set<Int> = []

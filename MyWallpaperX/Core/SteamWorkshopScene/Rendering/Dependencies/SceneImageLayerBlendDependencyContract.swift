@@ -15,7 +15,7 @@ nonisolated struct SceneImageLayerBlendDependencyDeclaration: Hashable {
 /// the resolved MaterialProgram; this contract only grants the referenced
 /// texture a named-target binding.
 nonisolated enum SceneImageLayerBlendDependencyContract {
-    private struct ConstantContract {
+    nonisolated private struct ConstantContract {
         let requiresResolvedMaterialProgram: Bool
     }
 

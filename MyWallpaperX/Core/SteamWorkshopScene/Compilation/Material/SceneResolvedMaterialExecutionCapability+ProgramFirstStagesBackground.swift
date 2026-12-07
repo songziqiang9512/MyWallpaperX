@@ -1,7 +1,7 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
-    struct SceneBackgroundCandidate {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
+    nonisolated struct SceneBackgroundCandidate {
         let product: SceneGraphAdmissionProduct
         let key: MaterialKey
         let slot: Int

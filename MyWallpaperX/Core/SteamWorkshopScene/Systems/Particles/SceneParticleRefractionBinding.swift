@@ -1,12 +1,12 @@
 import Metal
 
-struct SceneParticleRefractionBinding {
-    enum ColorEncoding: UInt32 {
+nonisolated struct SceneParticleRefractionBinding {
+    nonisolated enum ColorEncoding: UInt32 {
         case rgba = 0
         case luminanceAlpha = 1
     }
 
-    struct NormalArguments {
+    nonisolated struct NormalArguments {
         let texture: MTLTexture
         let usesParticleFrames: Bool
         let uvScale: SIMD2<Float>
@@ -14,7 +14,7 @@ struct SceneParticleRefractionBinding {
         let authoredFormat: SceneShaderTextureFormat?
     }
 
-    private enum NormalSource {
+    nonisolated private enum NormalSource {
         case staticCandidate(SceneTextureCandidate)
         case baseV1(
             texture: MTLTexture,

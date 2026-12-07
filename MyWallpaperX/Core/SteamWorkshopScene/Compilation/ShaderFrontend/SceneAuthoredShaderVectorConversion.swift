@@ -4,12 +4,12 @@ nonisolated enum SceneAuthoredShaderVectorConversion {
         "round", "saturate", "sign", "smoothstep", "step", "trunc",
     ]
 
-    private struct Conversion: Hashable {
+    nonisolated private struct Conversion: Hashable {
         let range: Range<Int>
         let suffix: String
     }
 
-    private struct Operand: Hashable {
+    nonisolated private struct Operand: Hashable {
         let range: Range<Int>
         let type: SceneAuthoredShaderValueType
     }

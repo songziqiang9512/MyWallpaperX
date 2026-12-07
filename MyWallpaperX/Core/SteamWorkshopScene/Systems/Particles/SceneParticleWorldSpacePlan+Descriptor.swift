@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-extension SceneRenderDescriptor {
+nonisolated extension SceneRenderDescriptor {
     func particleControlPointForceEnvironment(
         for layer: Layer, definition: SceneParticleDefinition
     ) -> SceneParticleControlPointForceEnvironment {
@@ -97,7 +97,7 @@ extension SceneRenderDescriptor {
     }
 }
 
-extension SceneRenderDescriptor.Layer {
+nonisolated extension SceneRenderDescriptor.Layer {
     func hasTransformWriter(_ host: SceneDocument.SceneObjectTimeline.Host) -> Bool {
         let script: Bool
         switch host {

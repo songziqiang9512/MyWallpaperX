@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-struct SceneMetalRendererDiagnostic {
+nonisolated struct SceneMetalRendererDiagnostic {
     let imageLayerCount: Int
     let particleLayerCount: Int
     let textLayerCount: Int

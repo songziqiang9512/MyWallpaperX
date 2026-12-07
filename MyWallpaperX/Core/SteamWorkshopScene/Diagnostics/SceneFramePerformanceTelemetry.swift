@@ -110,13 +110,13 @@ nonisolated final class SceneFramePerformanceTelemetry: @unchecked Sendable {
     func withGPUStageTimestampLock<T>(_ operation: () -> T) -> T {
         withLock(operation)
     }
-    private struct ParticleFrame: Sendable {
+    nonisolated private struct ParticleFrame: Sendable {
         var batches = 0
         var instances = 0
         var refractionBatches = 0
     }
 
-    private struct ParticleLayerAccumulator: Sendable {
+    nonisolated private struct ParticleLayerAccumulator: Sendable {
         var submittedFrames = 0
         var completedFrames = 0
         var failedFrames = 0
@@ -135,13 +135,13 @@ nonisolated final class SceneFramePerformanceTelemetry: @unchecked Sendable {
         productSessionID == sessionID ? debugEvidence : nil
     }
 
-    private struct PresentationStream {
+    nonisolated private struct PresentationStream {
         var presented = 0
         var lastPresentation: TimeInterval = 0
         var intervals: [TimeInterval] = []
     }
 
-    struct DrawablePresentationCounts: Sendable {
+    nonisolated struct DrawablePresentationCounts: Sendable {
         var armed = 0
         var raw = 0
         var stale = 0

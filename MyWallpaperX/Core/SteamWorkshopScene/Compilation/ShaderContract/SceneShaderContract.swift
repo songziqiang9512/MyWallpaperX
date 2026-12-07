@@ -2,23 +2,23 @@ import CryptoKit
 import Foundation
 
 nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
-    enum SourceKind: String, Codable, Equatable, Sendable {
+    nonisolated enum SourceKind: String, Codable, Equatable, Sendable {
         case authoredSource
         case hostBuiltin
     }
 
-    enum StageKind: String, Codable, Equatable, Sendable {
+    nonisolated enum StageKind: String, Codable, Equatable, Sendable {
         case vertex
         case fragment
     }
 
-    enum DeclarationKind: String, Codable, Equatable, Sendable {
+    nonisolated enum DeclarationKind: String, Codable, Equatable, Sendable {
         case uniform
         case attribute
         case varying
     }
 
-    enum DiagnosticCode: String, Codable, Equatable, Sendable {
+    nonisolated enum DiagnosticCode: String, Codable, Equatable, Sendable {
         case duplicateIdentity
         case invalidReference
         case pathEscape
@@ -31,13 +31,13 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
         case unterminatedBlockComment
     }
 
-    struct Include: Codable, Equatable, Sendable {
+    nonisolated struct Include: Codable, Equatable, Sendable {
         let relativePath: String
         let raw: String
         let line: Int
     }
 
-    struct Annotation: Codable, Equatable, Sendable {
+    nonisolated struct Annotation: Codable, Equatable, Sendable {
         let marker: String?
         let value: SceneJSONValue
         /// Exact numeric view used by the variant compiler. `value` remains
@@ -46,7 +46,7 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
         let raw: String
         let line: Int
 
-        private enum CodingKeys: String, CodingKey {
+        nonisolated private enum CodingKeys: String, CodingKey {
             case marker, value, raw, line
         }
 
@@ -85,7 +85,7 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
         }
     }
 
-    struct Declaration: Codable, Equatable, Sendable {
+    nonisolated struct Declaration: Codable, Equatable, Sendable {
         let kind: DeclarationKind
         let type: String
         let name: String
@@ -95,7 +95,7 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
         let line: Int
     }
 
-    struct Stage: Codable, Equatable, Sendable {
+    nonisolated struct Stage: Codable, Equatable, Sendable {
         let kind: StageKind
         let relativePath: String
         let source: String
@@ -105,7 +105,7 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
         let declarations: [Declaration]
     }
 
-    struct Diagnostic: Codable, Equatable, Sendable {
+    nonisolated struct Diagnostic: Codable, Equatable, Sendable {
         let code: DiagnosticCode
         let message: String
         let relativePath: String?
@@ -126,7 +126,7 @@ nonisolated struct SceneShaderContract: Codable, Equatable, Sendable {
     /// This derived identity is never encoded or accepted from decoded input.
     let sourceGraphCacheSHA256: String
 
-    private enum CodingKeys: String, CodingKey {
+    nonisolated private enum CodingKeys: String, CodingKey {
         case identity, sourceKind, stages, diagnostics, canonicalSHA256, sourceGraph
     }
 
@@ -264,7 +264,7 @@ nonisolated indirect enum SceneShaderAnnotationValue: Decodable, Equatable, Send
 }
 
 nonisolated struct SceneShaderContractSourceParser {
-    struct Result {
+    nonisolated struct Result {
         let includes: [SceneShaderContract.Include]
         let annotations: [SceneShaderContract.Annotation]
         let declarations: [SceneShaderContract.Declaration]

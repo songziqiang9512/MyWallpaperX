@@ -35,7 +35,7 @@ nonisolated struct SceneDynamicCameraPropertyProjection: Equatable, Sendable {
     let shakeSpeed: Float?
 }
 
-extension SceneDynamicSnapshot {
+nonisolated extension SceneDynamicSnapshot {
     /// Converts the typed snapshot into the bounded render-camera payload. Double values that
     /// cannot be represented by Metal's Float matrices fail closed to the identity component.
     nonisolated func cameraTransform() -> SceneDynamicCameraTransform {

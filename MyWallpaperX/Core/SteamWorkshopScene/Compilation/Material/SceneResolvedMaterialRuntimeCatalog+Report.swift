@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialRuntimeCatalog {
+nonisolated extension SceneResolvedMaterialRuntimeCatalog {
     var reportLines: [String] {
         let failures = entries.values.compactMap { entry -> Failure? in
             guard case let .failure(failure) = entry else { return nil }

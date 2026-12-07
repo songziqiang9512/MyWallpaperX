@@ -2,11 +2,11 @@ import CoreGraphics
 import simd
 
 nonisolated enum SceneCameraProjection {
-    enum Layout: Equatable, Sendable {
+    nonisolated enum Layout: Equatable, Sendable {
         case cover, fit, stretch, center, free
     }
 
-    struct Adjustment: Equatable, Sendable {
+    nonisolated struct Adjustment: Equatable, Sendable {
         var position = 50
         var zoom = 100
         var layout: Layout = .cover

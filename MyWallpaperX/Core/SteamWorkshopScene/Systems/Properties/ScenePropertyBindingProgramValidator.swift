@@ -97,13 +97,13 @@ nonisolated struct ScenePropertyBindingProgramValidator {
 }
 
 nonisolated struct ScenePropertyBindingDiagnostic: Codable, Equatable {
-    enum Stage: String, Codable {
+    nonisolated enum Stage: String, Codable {
         case compile
         case structure
         case runtime
     }
 
-    enum Code: String, Codable {
+    nonisolated enum Code: String, Codable {
         case malformedInputBinding
         case unsupportedTarget
         case conditionalBinding
@@ -198,7 +198,7 @@ nonisolated struct ScenePropertyBindingDiagnostic: Codable, Equatable {
     }
 }
 
-extension ScenePropertyBindingCompiler {
+nonisolated extension ScenePropertyBindingCompiler {
     nonisolated static func inputDiagnostic(
         _ diagnostic: SceneUserPropertyBindingDiagnostic
     ) -> ScenePropertyBindingDiagnostic? {

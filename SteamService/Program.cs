@@ -99,6 +99,8 @@ internal static class Program
             {
 #if DEBUG
                 writer.SendDiagnostic($"frame read failed: {error.Message}");
+#else
+                _ = error;
 #endif
                 return 1;
             }

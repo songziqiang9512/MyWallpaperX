@@ -5,7 +5,7 @@ import Foundation
 ///
 /// Parsing preserves incomplete declarations; the rendering plan owns strict
 /// admission so malformed or unsupported lights remain fail-closed.
-struct SceneSpotLightDefinition: Codable, Equatable {
+nonisolated struct SceneSpotLightDefinition: Codable, Equatable {
     let kind: String
     let colorRGB: [Float]?
     let intensity: Float?

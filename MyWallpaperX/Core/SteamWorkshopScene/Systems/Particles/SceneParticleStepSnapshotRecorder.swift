@@ -43,7 +43,7 @@ nonisolated struct SceneParticleStepSnapshot: Equatable, Sendable {
 }
 
 nonisolated struct SceneParticleStepSnapshotRecorder: Sendable {
-    private struct Stream: Sendable {
+    nonisolated private struct Stream: Sendable {
         let policy: SceneParticleStepSnapshotPolicy
         var snapshots: [SceneParticleStepSnapshot] = []
         var pendingDuration: TimeInterval = 0

@@ -2,14 +2,14 @@ import CryptoKit
 import Foundation
 
 nonisolated struct SceneShaderContractLoader {
-    private struct NormalizedReference {
+    nonisolated private struct NormalizedReference {
         let identity: String
         let sourceKind: SceneShaderContract.SourceKind
         let isLoadable: Bool
         let diagnostics: [SceneShaderContract.Diagnostic]
     }
 
-    private struct ContractDraft {
+    nonisolated private struct ContractDraft {
         let identity: String
         let sourceKind: SceneShaderContract.SourceKind
         var isLoadable: Bool
@@ -17,7 +17,7 @@ nonisolated struct SceneShaderContractLoader {
         var isDuplicate = false
     }
 
-    private struct CanonicalPayload: Encodable {
+    nonisolated private struct CanonicalPayload: Encodable {
         let identity: String
         let sourceKind: SceneShaderContract.SourceKind
         let stages: [SceneShaderContract.Stage]

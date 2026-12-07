@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneGraphRenderTargetTable {
+nonisolated extension SceneGraphRenderTargetTable {
     /// Checked disjoint-endpoint entry: semantic input and output own both pair members and
     /// therefore must remain physically distinct.
     static func makeMapped(

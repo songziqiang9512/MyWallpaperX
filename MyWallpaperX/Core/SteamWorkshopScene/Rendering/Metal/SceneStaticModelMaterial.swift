@@ -1,14 +1,14 @@
 import Metal
 import simd
 
-struct SceneStaticModelGradient {
+nonisolated struct SceneStaticModelGradient {
     let texture: MTLTexture
     let sampleLine: SIMD4<Float>
     let sampling: SceneTextureSampling
     let replicatesRed: Bool
 }
 
-struct SceneStaticModelPigment {
+nonisolated struct SceneStaticModelPigment {
     let texture: MTLTexture
     let pixelFrame: SceneTextureUVTransform
     let framePixels: SIMD4<Float>
@@ -17,7 +17,7 @@ struct SceneStaticModelPigment {
 }
 
 /// One slot-local data binding shared by the prepared material components.
-struct SceneStaticModelMaterialMap {
+nonisolated struct SceneStaticModelMaterialMap {
     let texture: MTLTexture
     let textureFrame: SceneTextureUVTransform
     let sampling: SceneTextureSampling
@@ -25,8 +25,8 @@ struct SceneStaticModelMaterialMap {
 }
 
 /// Slot-local data prepared with the model material, independent of albedo.
-struct SceneStaticModelNormalMap {
-    enum Encoding: UInt32 {
+nonisolated struct SceneStaticModelNormalMap {
+    nonisolated enum Encoding: UInt32 {
         case rgb = 1, rg, alphaGreen, compressedAlphaGreen, signedRG
 
         init(authoredFormat: SceneShaderTextureFormat?, pixelFormat: MTLPixelFormat) {
@@ -48,8 +48,8 @@ struct SceneStaticModelNormalMap {
 
 /// Stock surface parameters, prepared once for all model light kinds.
 /// Materials without this admitted profile retain their legacy response.
-struct SceneStaticModelSurfaceProfile: Equatable, Sendable {
-    enum Kind: String, Sendable {
+nonisolated struct SceneStaticModelSurfaceProfile: Equatable, Sendable {
+    nonisolated enum Kind: String, Sendable {
         case generic4, chroma4
     }
 
@@ -64,7 +64,7 @@ struct SceneStaticModelSurfaceProfile: Equatable, Sendable {
     var pigmentAmount: Float = 0
 }
 
-struct SceneStaticModelViewTint {
+nonisolated struct SceneStaticModelViewTint {
     let front: SIMD3<Float>
     let back: SIMD3<Float>
     let exponent: Float
@@ -84,8 +84,8 @@ struct SceneStaticModelViewTint {
 /// Small material contract shared by direct static-model shader families.
 /// Authored alpha meaning is kept separate from storage alpha so tint masks
 /// cannot accidentally punch holes through otherwise opaque geometry.
-struct SceneStaticModelMaterial {
-    struct LegacyLighting {
+nonisolated struct SceneStaticModelMaterial {
+    nonisolated struct LegacyLighting {
         let halfLambert: Float
         let rimStrength: Float
         let highlightExponent: Float

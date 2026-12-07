@@ -1,8 +1,8 @@
 import Foundation
 import Metal
 
-enum SceneParticleRefractionTextureLoader {
-    struct Loaded {
+nonisolated enum SceneParticleRefractionTextureLoader {
+    nonisolated struct Loaded {
         let color: MTLTexture
         let colorAnimation: SceneSpriteAnimation?
         let staticSpriteAspect: Float

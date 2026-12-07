@@ -236,7 +236,7 @@ nonisolated extension SceneGenericShaderArtifactBuilder {
 }
 
 nonisolated enum SceneGenericShaderDefaultStraightColorBoundaryLowering {
-    struct Lowered: Equatable {
+    nonisolated struct Lowered: Equatable {
         let msl: String
         /// Sorted color slots whose sample calls were unpremultiplied. Slots
         /// in the boundary set that the fragment never samples are omitted.
@@ -311,7 +311,7 @@ nonisolated enum SceneGenericShaderDefaultStraightColorBoundaryLowering {
         return transformed
     }
 
-    private struct OrdinaryFunctionScope {
+    nonisolated private struct OrdinaryFunctionScope {
         let name: String
         let parameters: NSRange
         let body: NSRange
@@ -340,7 +340,7 @@ nonisolated enum SceneGenericShaderDefaultStraightColorBoundaryLowering {
         if boundary.signalPassthroughSlot != nil {
             needed.formUnion(scopes.indices.filter { scopes[$0].entryStage == .fragment })
         }
-        struct Call { let caller: Int; let target: Int; let arguments: NSRange }
+        nonisolated struct Call { let caller: Int; let target: Int; let arguments: NSRange }
         var calls: [Call] = []
         for target in scopes.indices {
             let pattern = #"\b"# + SceneShaderSourceTextFacts.escaped(scopes[target].name) + #"\s*\("#

@@ -305,7 +305,7 @@ final class SceneDesktopWallpaperHost {
         return true
     }
 #endif
-    static var usesDebugEvidenceWindow: Bool {
+    nonisolated static var usesDebugEvidenceWindow: Bool {
 #if DEBUG
         ProcessInfo.processInfo.arguments.contains("--mwx-debug-scene-evidence-dir")
 #else

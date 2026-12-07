@@ -527,7 +527,7 @@ nonisolated struct SceneParticleLayerUniforms: Sendable {
     }
 }
 
-extension SIMD3 where Scalar == Double {
+nonisolated extension SIMD3 where Scalar == Double {
     var particleFloatValue: SIMD3<Float> {
         SIMD3<Float>(Float(x), Float(y), Float(z))
     }

@@ -215,13 +215,13 @@ nonisolated extension SceneScriptCursorProgram {
     }
 
 
-    private struct OwnerIdentity {
+    nonisolated private struct OwnerIdentity {
         let layerID: Int
         let authoredOrdinal: Int
         let target: SceneDynamicTarget
     }
 
-    private struct StandaloneCandidate {
+    nonisolated private struct StandaloneCandidate {
         let source: String
         let identity: OwnerIdentity
     }

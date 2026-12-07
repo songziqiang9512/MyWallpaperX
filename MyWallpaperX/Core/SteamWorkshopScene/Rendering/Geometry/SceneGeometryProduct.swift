@@ -4,7 +4,7 @@ import simd
 /// Prepared geometry whose vertex positions remain in authored model space.
 /// The encoder consumes the caller's live model-to-clip transform directly;
 /// auxiliary coverage never replaces its atlas or color output.
-struct SceneGeometryProduct {
+nonisolated struct SceneGeometryProduct {
     typealias AuxiliaryRetainer = (@escaping () -> Void) -> Void
     typealias ColorBlendBinder = (
         MTLRenderCommandEncoder,

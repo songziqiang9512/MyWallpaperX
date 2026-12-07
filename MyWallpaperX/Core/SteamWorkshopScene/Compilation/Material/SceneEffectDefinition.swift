@@ -1,14 +1,14 @@
 import Foundation
 
-struct SceneEffectDefinition: Codable, Equatable, Identifiable, Sendable {
-    struct Binding: Codable, Equatable, Sendable {
+nonisolated struct SceneEffectDefinition: Codable, Equatable, Identifiable, Sendable {
+    nonisolated struct Binding: Codable, Equatable, Sendable {
         let name: String?
         let index: Int?
         let conditions: SceneJSONValue?
         let extraFields: [String: SceneJSONValue]
     }
 
-    struct Pass: Codable, Equatable, Identifiable, Sendable {
+    nonisolated struct Pass: Codable, Equatable, Identifiable, Sendable {
         let passIndex: Int
         let materialPath: String?
         let target: String?
@@ -22,7 +22,7 @@ struct SceneEffectDefinition: Codable, Equatable, Identifiable, Sendable {
         var id: Int { passIndex }
     }
 
-    struct Framebuffer: Codable, Equatable, Identifiable, Sendable {
+    nonisolated struct Framebuffer: Codable, Equatable, Identifiable, Sendable {
         let name: String
         let scale: SceneJSONValue?
         let width: SceneJSONValue?
@@ -61,7 +61,7 @@ struct SceneEffectDefinition: Codable, Equatable, Identifiable, Sendable {
         passes.filter { $0.materialPath != nil }.count
     }
 
-    enum PerspectiveUVRole: Equatable {
+    nonisolated enum PerspectiveUVRole: Equatable {
         case absent
         case quad(materialKeys: [String])
         case invalid
@@ -125,8 +125,8 @@ struct SceneEffectDefinition: Codable, Equatable, Identifiable, Sendable {
 }
 
 #if DEBUG
-struct SceneEffectDefinitionDiagnostic: Codable, Equatable, Identifiable, Sendable {
-    enum Code: String, Codable, Sendable {
+nonisolated struct SceneEffectDefinitionDiagnostic: Codable, Equatable, Identifiable, Sendable {
+    nonisolated enum Code: String, Codable, Sendable {
         case invalidDefinition
         case missingDefinition
         case passCountMismatch
@@ -145,11 +145,11 @@ struct SceneEffectDefinitionDiagnostic: Codable, Equatable, Identifiable, Sendab
     }
 }
 #else
-enum SceneEffectDefinitionDiagnostic {}
+nonisolated enum SceneEffectDefinitionDiagnostic {}
 #endif
 
-struct SceneEffectDefinitionLoader {
-    enum LoadError: LocalizedError {
+nonisolated struct SceneEffectDefinitionLoader {
+    nonisolated enum LoadError: LocalizedError {
         case invalidRoot(String)
 
         var errorDescription: String? {

@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func commitResolvedMaterialAssetFrame() {
         imageCompositor.commitResolvedMaterialAssetFrame()
     }

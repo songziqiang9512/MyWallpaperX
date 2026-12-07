@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import simd
 
-struct SceneMetalRendererFrameWorldProjection {
+nonisolated struct SceneMetalRendererFrameWorldProjection {
     let descriptor: SceneRenderDescriptor
     let layersByID: [Int: SceneRenderDescriptor.Layer]
     let orderedLayers: [SceneRenderDescriptor.Layer]
@@ -16,7 +16,7 @@ struct SceneMetalRendererFrameWorldProjection {
     var imageMaterialStateLayerIDs: Set<Int> = []
 }
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func resolveFrameTopology(
         layerTopology: SceneScriptLayerTopologySnapshot?
     ) -> SceneDynamicLayerRenderTopologyCache.Projection {

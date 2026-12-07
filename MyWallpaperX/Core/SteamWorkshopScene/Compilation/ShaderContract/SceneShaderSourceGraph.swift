@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 
 nonisolated struct SceneShaderLexicalLine {
-    enum SegmentKind { case code, quoted, blockComment, lineComment }
-    struct Segment { let kind: SegmentKind; var text: String }
+    nonisolated enum SegmentKind { case code, quoted, blockComment, lineComment }
+    nonisolated struct Segment { let kind: SegmentKind; var text: String }
 
     let segments: [Segment]
 

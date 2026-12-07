@@ -39,7 +39,7 @@ nonisolated enum SceneDeferredBaseImageStatus: Equatable {
 /// Device-bound ordinary base images shared across AppKit surfaces. The same owner
 /// prepares visible entries before activation and publishes dormant alternatives on demand.
 /// Puppet models and atlases are shared; poses and GPU geometry remain surface-scoped.
-final class ScenePreparedBaseImageResources {
+nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
     var automaticMipTails: [SceneTextureLoader.SourceKey: AutomaticMipTail]
     var automaticMipDemand: Double
     var automaticParticleColors: [Int: SceneParticleAutomaticColor] = [:]
@@ -48,7 +48,7 @@ final class ScenePreparedBaseImageResources {
     private(set) var watchesScriptMipProjection: Bool
     var automaticMipSourcesByAncestor: [Int: Set<SceneTextureLoader.SourceKey>]
 
-    struct Entry {
+    nonisolated struct Entry {
         let input: SceneResourceView.FileInput
         let source: SceneTextureLoader.SourceKey
         var outcome: SceneBaseImageTextureLoad.Outcome?
@@ -56,31 +56,31 @@ final class ScenePreparedBaseImageResources {
         var deferredMip: (selection: SceneOrdinaryImageMipSelection?, reason: SceneTextureUse.Reason)?
     }
 
-    private struct ConditionalAtlas {
+    nonisolated private struct ConditionalAtlas {
         let input: SceneResourceView.FileInput
         let conditions: SceneTextureAtlasConditions
         var layerIDs: Set<Int> = []
         var assetIdentities: Set<SceneAssetTextureIdentity> = []
     }
 
-    private struct ConditionalProduct {
+    nonisolated private struct ConditionalProduct {
         let selection: Set<UInt32>
         let loaded: SceneBaseImageTextureLoad.Loaded?
     }
 
-    struct ConditionalUpdates {
+    nonisolated struct ConditionalUpdates {
         var baseImages: [Int: SceneBaseImageTextureLoad.Loaded] = [:]
         var assets: [SceneAssetTextureIdentity: SceneTextureProviderState] = [:]
     }
 
-    private struct PreparedConditionalTransaction {
+    nonisolated private struct PreparedConditionalTransaction {
         var products: [SceneTextureLoader.SourceKey: ConditionalProduct] = [:]
         var assets: [SceneAssetTextureIdentity: SceneTextureProviderState] = [:]
     }
 
     typealias ConditionalSelections = [SceneTextureLoader.SourceKey: Set<UInt32>]
 
-    private struct ConditionalRequest {
+    nonisolated private struct ConditionalRequest {
         let generation: UInt64
         var selections: ConditionalSelections
         var result: Result<PreparedConditionalTransaction, Error>?
@@ -640,15 +640,23 @@ final class ScenePreparedBaseImageResources {
             destroyedAuthoredLayerIDs: destroyedIDs)
     }
 
+    /// Lock-protected snapshot for launch consumers that read the property keys
+    /// outside the deferred worker.
+    var conditionalPropertyKeySnapshot: Set<String> {
+        deferredLock.withLock { conditionalPropertyKeys }
+    }
+
     private func conditionalOutcome(for source: SceneTextureLoader.SourceKey) -> SceneBaseImageTextureLoad.Loaded? {
-        guard conditionalAtlases[source] != nil else { return nil }
         deferredLock.lock()
         defer { deferredLock.unlock() }
+        guard conditionalAtlases[source] != nil else { return nil }
         return conditionalProducts[source]?.loaded
     }
 
     // Joins the independently prepared launch inputs before any Surface starts.
     func addConditionalAssets(_ assets: [SceneTextureLoader.SourceKey: SceneMaterialAssetTextureCatalog.ConditionalAsset]) {
+        deferredLock.lock()
+        defer { deferredLock.unlock() }
         for (source, asset) in assets {
             conditionalAtlases[source, default: .init(input: asset.input, conditions: asset.conditions)]
                 .assetIdentities.formUnion(asset.identities)
@@ -662,9 +670,9 @@ final class ScenePreparedBaseImageResources {
     func conditionalSelections(
         values: [String: SceneUserPropertyValue], changedKeys: Set<String>
     ) -> ConditionalSelections {
-        guard !conditionalPropertyKeys.isDisjoint(with: changedKeys) else { return [:] }
         deferredLock.lock()
         defer { deferredLock.unlock() }
+        guard !conditionalPropertyKeys.isDisjoint(with: changedKeys) else { return [:] }
         return conditionalAtlases.reduce(into: [:]) { result, entry in
             let (source, atlas) = entry
             guard atlas.conditions.bindings.values.contains(where: { changedKeys.contains($0.propertyKey) }) else { return }
@@ -730,7 +738,7 @@ final class ScenePreparedBaseImageResources {
             let loader = deferredTextureLoader
             var transaction = PreparedConditionalTransaction()
             for (source, selection) in request.selections {
-                let atlas = conditionalAtlases[source]!
+                let atlas = deferredLock.withLock { conditionalAtlases[source] }!
                 defer { loader.evictDecodedCaches() }
                 guard let prepared = try loader.prepareTexSource(
                     from: atlas.input, source: source, checkCancellation: checkCancellation)
@@ -767,7 +775,7 @@ final class ScenePreparedBaseImageResources {
         }
     }
 
-    private enum ConditionalAtlasPreparationError: Error { case unavailable }
+    nonisolated private enum ConditionalAtlasPreparationError: Error { case unavailable }
 
     @discardableResult
     func requestDeferredBaseImage(

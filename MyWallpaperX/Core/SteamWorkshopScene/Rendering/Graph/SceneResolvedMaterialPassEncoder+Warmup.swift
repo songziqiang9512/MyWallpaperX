@@ -1,8 +1,8 @@
 import Foundation
 import Metal
 
-extension SceneResolvedMaterialPassEncoder {
-    struct WarmupPlan {
+nonisolated extension SceneResolvedMaterialPassEncoder {
+    nonisolated struct WarmupPlan {
         let identity: String
         let preparedKey: String
 
@@ -52,8 +52,8 @@ extension SceneResolvedMaterialPassEncoder {
         }
     }
 
-    struct WarmupReport {
-        struct Failure {
+    nonisolated struct WarmupReport {
+        nonisolated struct Failure {
             let identity: String
             let preparedKey: String
             let reasonCode: String

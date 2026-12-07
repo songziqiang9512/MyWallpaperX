@@ -3,20 +3,20 @@ import Metal
 
 /// A one-use resource transfer, never a claim or a history/publication owner.
 /// cancel after take cannot reach the local possession held by prepareFrame.
-final class SceneResolvedMaterialFrameResourceBundle {
-    enum PreparationResult {
+nonisolated final class SceneResolvedMaterialFrameResourceBundle {
+    nonisolated enum PreparationResult {
         case ready(SceneResolvedMaterialFrameResourceBundle)
         case temporarilyBlocked
         case rejected(reasonCode: String)
     }
 
-    struct FrameIdentity {
+    nonisolated struct FrameIdentity {
         let runtimeInstanceIdentity: String
         let executionEpoch: UInt64
         let frameEpoch: UInt64
         let frameIndex: UInt64
     }
-    struct Possession {
+    nonisolated struct Possession {
         let identity: FrameIdentity
         let plans: [SceneResolvedMaterialFrameTargetPlan]
         let pool: SceneOffscreenTexturePool
@@ -89,7 +89,7 @@ final class SceneResolvedMaterialFrameResourceBundle {
     deinit { cancel() }
 }
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     /// Called in the renderer's resource phase. The short lock only captures
     /// this original coordinator/frame identity; actual pool work is outside it.
     /// No capability claim is granted until prepareFrame validates its requests.
@@ -121,7 +121,7 @@ extension SceneResolvedMaterialSubmissionCoordinator {
     }
 }
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     /// Transfer only an explicit ready/unavailable environment atom. A missing
     /// entry means no update; absent/pending/incomplete are not this protocol.
     /// Rejecting an invalid atom leaves the original frozen frame untouched.

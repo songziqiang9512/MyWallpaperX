@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneAuthoredShaderPreparation {
+nonisolated extension SceneAuthoredShaderPreparation {
     nonisolated static func failure(
         phase: SceneAuthoredShaderPreparationFailure.Phase,
         code: SceneAuthoredShaderPreparationFailure.Code,

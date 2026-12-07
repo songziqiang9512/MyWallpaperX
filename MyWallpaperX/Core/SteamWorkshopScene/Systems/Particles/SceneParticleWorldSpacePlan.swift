@@ -128,11 +128,11 @@ nonisolated enum SceneParticleStaticWorldSpacePlan {
     }
 }
 
-private extension SIMD4 where Scalar == Float {
+nonisolated private extension SIMD4 where Scalar == Float {
     nonisolated var allFinite: Bool { x.isFinite && y.isFinite && z.isFinite && w.isFinite }
 }
 
-private extension SIMD3 where Scalar == Double {
+nonisolated private extension SIMD3 where Scalar == Double {
     nonisolated var allFinite: Bool {
         x.isFinite && y.isFinite && z.isFinite
     }

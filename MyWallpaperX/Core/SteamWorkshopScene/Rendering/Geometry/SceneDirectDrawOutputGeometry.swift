@@ -4,8 +4,8 @@ import simd
 /// Source-less quads use equal world units on both texture axes. The authored
 /// canvas height sets their unit extent; layer scale and shader control points
 /// remain responsible for the author's shape. Canvas aspect must not stretch it.
-enum SceneDirectDrawOutputGeometry {
-    struct Resolved {
+nonisolated enum SceneDirectDrawOutputGeometry {
+    nonisolated struct Resolved {
         let frameIndex: UInt64
         let generation: UInt64
         let coordinates: SceneShaderQuadCoordinates
@@ -94,6 +94,6 @@ enum SceneDirectDrawOutputGeometry {
     }
 }
 
-private extension SIMD4 where Scalar == Float {
+nonisolated private extension SIMD4 where Scalar == Float {
     var allFinite: Bool { x.isFinite && y.isFinite && z.isFinite && w.isFinite }
 }

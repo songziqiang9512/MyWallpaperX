@@ -1,8 +1,8 @@
 import Foundation
 import simd
 
-final class ScenePuppetPlaybackState {
-    private struct FrameSignature: Equatable {
+nonisolated final class ScenePuppetPlaybackState {
+    nonisolated private struct FrameSignature: Equatable {
         let frameA: Int
         let frameB: Int
         let fractionBits: UInt32
@@ -26,8 +26,8 @@ final class ScenePuppetPlaybackState {
         }
     }
 
-    struct RenderFrame {
-        enum Geometry {
+    nonisolated struct RenderFrame {
+        nonisolated enum Geometry {
             case image(vertices: [SceneQuadVertex], vertexCoverageVaries: Bool)
             case direct(vertices: [SceneMdlStaticModel.Vertex], status: DirectModelPoseStatus)
         }
@@ -40,7 +40,7 @@ final class ScenePuppetPlaybackState {
 #endif
     }
 
-    struct PoseConfiguration {
+    nonisolated struct PoseConfiguration {
         let bones: ScenePuppetLayerLoad.BoneConfiguration
         let queryLocalMatrices: [Double]
         let queryWorldAnchor: Int?
@@ -48,7 +48,7 @@ final class ScenePuppetPlaybackState {
         let meshToWorld: simd_float4x4
     }
 
-    enum Failure: Error, CustomStringConvertible {
+    nonisolated enum Failure: Error, CustomStringConvertible {
         case directModelVertexCountMismatch
         case directAttachmentBasisUnqualified
 
@@ -62,7 +62,7 @@ final class ScenePuppetPlaybackState {
         }
     }
 
-    final class ImagePose {
+    nonisolated final class ImagePose {
         let mesh: SceneMdlPuppetMesh
         let tracksBackgroundBounds: Bool
         var backgroundBounds: SIMD4<Float>?
@@ -96,7 +96,7 @@ final class ScenePuppetPlaybackState {
         }
     }
 
-    enum Geometry {
+    nonisolated enum Geometry {
         case image(ImagePose)
         case direct(DirectModelPose)
     }

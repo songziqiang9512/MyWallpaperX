@@ -267,13 +267,13 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         SIMD3(Float(value.x), Float(value.y), Float(value.z))
     }
 
-    private struct Node {
+    nonisolated private struct Node {
         let particle: SceneParticleState
         let position: SIMD3<Double>
         let size: Double
     }
 
-    private struct Sample {
+    nonisolated private struct Sample {
         let position: SIMD3<Double>
         let size: Double
         let color: SIMD3<Double>

@@ -87,7 +87,7 @@ nonisolated enum SceneGenericShaderIndependentSignalLowering {
         transformed.insert(contentsOf: helper, at: namespace.upperBound)
         return transformed
     }
-    private struct SampleFact {
+    nonisolated private struct SampleFact {
         let slot: Int
         let projection: String?
     }

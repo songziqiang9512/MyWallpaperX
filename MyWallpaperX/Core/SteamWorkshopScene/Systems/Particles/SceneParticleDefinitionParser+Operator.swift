@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneParticleDefinitionParser {
+nonisolated extension SceneParticleDefinitionParser {
     nonisolated func parseOperator(
         _ root: [String: Any],
         diagnostics: inout [SceneParticleDiagnostic]

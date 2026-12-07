@@ -1,6 +1,6 @@
 import Metal
 
-extension SceneGraphRenderTargetPlan.TextureFormat {
+nonisolated extension SceneGraphRenderTargetPlan.TextureFormat {
     /// Deterministic texel payload used by graph admission and cache accounting.
     /// This is not the device-specific physical allocation footprint; Metal may
     /// add row, page, or heap alignment around the texture.

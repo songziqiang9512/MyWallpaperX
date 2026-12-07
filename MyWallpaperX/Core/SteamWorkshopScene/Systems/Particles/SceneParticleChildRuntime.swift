@@ -2,9 +2,9 @@ import Foundation
 import Metal
 
 /// Executes prepared child systems in their original scopes up to depth two.
-final class SceneParticleChildRuntime {
-    struct FrameSnapshot {
-        struct SystemSnapshot {
+nonisolated final class SceneParticleChildRuntime {
+    nonisolated struct FrameSnapshot {
+        nonisolated struct SystemSnapshot {
             let id: UInt64
             let templateIndex: Int
             let depth: Int
@@ -32,7 +32,7 @@ final class SceneParticleChildRuntime {
 
     private let sceneIsOrthographic: Bool
 
-    private struct FrameInputs {
+    nonisolated private struct FrameInputs {
         let delta: TimeInterval
         let timing: SceneParticleFrameTiming
         let dynamicInstanceValues: SceneDynamicParticleValues?
@@ -46,7 +46,7 @@ final class SceneParticleChildRuntime {
         let allowsEmission: Bool
     }
 
-    private struct TemplateSelectionKey: Hashable {
+    nonisolated private struct TemplateSelectionKey: Hashable {
         let trigger: SceneParticleChildTrigger
         let depth: Int
         let parentAssetPath: String?

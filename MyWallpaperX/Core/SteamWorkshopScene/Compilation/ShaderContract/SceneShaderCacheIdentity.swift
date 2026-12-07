@@ -3,7 +3,7 @@ import Foundation
 /// The build hashes producer sources and helpers. Reading one small resource
 /// once per process replaces manual semantic-version maintenance at each tier.
 nonisolated enum SceneShaderCacheIdentity {
-    private struct Identity: Decodable {
+    nonisolated private struct Identity: Decodable {
         let schemaVersion: Int
         let semantics: String
         let toolchain: String

@@ -4,13 +4,13 @@ import Darwin
 /// Read-only Scene resource namespace. Earlier roots win when the same authored
 /// relative path exists in more than one source.
 nonisolated struct SceneResourceView: Sendable {
-    enum Source: String, Hashable, Sendable {
+    nonisolated enum Source: String, Hashable, Sendable {
         case package
         case loose
         case stock
     }
 
-    enum ReadError: Error, Equatable {
+    nonisolated enum ReadError: Error, Equatable {
         case invalidHandle
         case invalidPath
         case missing
@@ -22,7 +22,7 @@ nonisolated struct SceneResourceView: Sendable {
 
     /// A physical file revision for directory backing or an explicitly external
     /// user file. This is not a trusted package receipt or a content digest.
-    struct FileIdentity: Hashable, Sendable {
+    nonisolated struct FileIdentity: Hashable, Sendable {
         let path: String
         let size: UInt64
         let modifiedAtBits: UInt64
@@ -70,7 +70,7 @@ nonisolated struct SceneResourceView: Sendable {
     /// source values. Neither depends on a historical import digest.
     typealias PackageIdentity = ScenePackageContentIdentity
 
-    enum ContentIdentity: Hashable, Sendable {
+    nonisolated enum ContentIdentity: Hashable, Sendable {
         case file(FileIdentity)
         case package(PackageIdentity)
 
@@ -82,14 +82,14 @@ nonisolated struct SceneResourceView: Sendable {
         }
     }
 
-    struct ReadSnapshot: Sendable {
+    nonisolated struct ReadSnapshot: Sendable {
         let data: Data
         let identity: ContentIdentity
     }
 
     /// The selected authored resource and an independently authorized user file
     /// are explicit inputs. An external URL never guesses an authored Root.
-    enum FileInput: Hashable, Sendable {
+    nonisolated enum FileInput: Hashable, Sendable {
         case resource(Handle)
         case externalFile(URL)
 
@@ -172,7 +172,7 @@ nonisolated struct SceneResourceView: Sendable {
 
     /// A selected namespace reference, not a file URL. Keeping its Root alive
     /// retains the directory boundary or the opened package descriptor.
-    struct Handle: Sendable {
+    nonisolated struct Handle: Sendable {
         let owner: Root
         let indexedResource: SceneResourceIndex.Resource?
         let isLiteralEntry: Bool
@@ -603,7 +603,7 @@ nonisolated struct SceneResourceView: Sendable {
             return .file(identity)
         }
 
-        struct FileStamp: Equatable {
+        nonisolated struct FileStamp: Equatable {
             let device: dev_t
             let inode: ino_t
             let size: Int
@@ -738,7 +738,7 @@ nonisolated struct SceneResourceView: Sendable {
             packageRoot: packageRootURL.map { Root(source: .package, url: $0.standardizedFileURL) }, stockRoot: stockRoot)
     }
 
-    enum EntrySelection: Sendable {
+    nonisolated enum EntrySelection: Sendable {
         case authoredLiteral
         case indexedReference
     }

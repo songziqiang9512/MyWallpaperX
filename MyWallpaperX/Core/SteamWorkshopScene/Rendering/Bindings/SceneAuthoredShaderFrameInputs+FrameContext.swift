@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneAuthoredShaderFrameInputs {
+nonisolated extension SceneAuthoredShaderFrameInputs {
     init(
         frameContext: SceneFrameContext,
         lighting: SceneAuthoredShaderLightingInputs = .unavailable

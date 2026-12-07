@@ -6,7 +6,7 @@ nonisolated struct SceneParticleColorProjection {
     let ancestors: Set<Int>
 }
 
-extension SceneParticleAssetGraph {
+nonisolated extension SceneParticleAssetGraph {
     nonisolated func automaticColorProjections(
         in descriptor: SceneRenderDescriptor, preserving layerIDs: Set<Int>,
         changingTransforms: Set<Int>
@@ -61,7 +61,7 @@ extension SceneParticleAssetGraph {
     }
 }
 
-private extension SceneParticleDefinition {
+nonisolated private extension SceneParticleDefinition {
     nonisolated func automaticSpriteSizeUpperBound(instance: SceneParticleInstanceOverride?) -> Double? {
         guard !flags.usesPerspective, flags.rawValue & ~0xFF == 0, children.isEmpty,
               !emitters.isEmpty, emitters.allSatisfy({ $0.kind == .sphereRandom || $0.kind == .boxRandom })
@@ -109,7 +109,7 @@ private extension SceneParticleDefinition {
     }
 }
 
-extension SceneParticleRuntime {
+nonisolated extension SceneParticleRuntime {
     var playbackSimulators: [(Int, SceneParticleSimulator)] {
         layers.compactMap { layer in layer.rootRender.map { (layer.layerID, $0.simulator) } }
     }
@@ -378,7 +378,7 @@ extension SceneParticleRuntime {
     }
 }
 
-extension SceneParticleRopeTrailParticle {
+nonisolated extension SceneParticleRopeTrailParticle {
     nonisolated init(state: SceneParticleState) {
         id = state.id
         position = SIMD3(
@@ -396,7 +396,7 @@ extension SceneParticleRopeTrailParticle {
     }
 }
 
-extension SceneParticleRopeTrailHistory {
+nonisolated extension SceneParticleRopeTrailHistory {
     mutating func advance(
         snapshots: [SceneParticleStepSnapshot],
         currentParticles: some Collection<SceneParticleState>,
@@ -416,7 +416,7 @@ extension SceneParticleRopeTrailHistory {
     }
 }
 
-extension SceneParticleRopeTrailParticle {
+nonisolated extension SceneParticleRopeTrailParticle {
     nonisolated init(_ value: SceneParticleStepParticle) {
         id = value.id
         position = value.position

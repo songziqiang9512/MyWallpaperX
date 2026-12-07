@@ -1,5 +1,5 @@
 #if DEBUG
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func installResolvedMaterialExecutionEvidence(
         reportLines: [String],
         resolvedMaterialLayerIDs: Set<Int>,

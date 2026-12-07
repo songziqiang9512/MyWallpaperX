@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated extension SceneGenericShaderArtifactBuilder {
-    struct UniformMemberAccess {
+    nonisolated struct UniformMemberAccess {
         let name: String
         let range: NSRange
     }

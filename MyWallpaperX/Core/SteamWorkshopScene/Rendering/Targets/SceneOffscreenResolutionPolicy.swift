@@ -1,7 +1,7 @@
 import CoreGraphics
 
 nonisolated struct SceneFullFrameExtentPolicy: Equatable, Hashable, Sendable {
-    enum MaximumDimensionClass: String, Equatable, Hashable, Sendable {
+    nonisolated enum MaximumDimensionClass: String, Equatable, Hashable, Sendable {
         case standard
         case poolLimit = "pool-limit"
     }
@@ -39,7 +39,7 @@ nonisolated enum SceneEffectSourceExtentContract: Equatable, Hashable, Sendable 
     }
 }
 
-enum SceneOffscreenResolutionPolicy {
+nonisolated enum SceneOffscreenResolutionPolicy {
     static let standardMaximumDimension = 2048
 
     static func maximumDimension(hardLimit: Int, includesAuthoredShader: Bool) -> Int {

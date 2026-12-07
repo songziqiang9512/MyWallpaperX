@@ -6,7 +6,7 @@ import Foundation
 nonisolated enum SceneAuthoredShaderColorTransferAnalyzer {
     /// One strict, default-bound fragment parse for related proofs in the same
     /// call. This value neither proves a transfer nor persists across calls.
-    struct SourceAnalysis {
+    nonisolated struct SourceAnalysis {
         let fragment: SceneAuthoredShaderSyntaxUnit
         let main: SceneAuthoredShaderSyntaxUnit.Function
         let outputUses: [Int]

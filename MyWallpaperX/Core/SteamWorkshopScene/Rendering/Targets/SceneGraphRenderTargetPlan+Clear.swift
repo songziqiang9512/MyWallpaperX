@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneGraphRenderTargetPlan {
+nonisolated extension SceneGraphRenderTargetPlan {
     nonisolated static func authoredClear(_ clear: SceneJSONValue) -> ClearColor? {
         let components: [Double]
         switch clear {

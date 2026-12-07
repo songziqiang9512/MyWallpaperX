@@ -9,7 +9,7 @@ nonisolated struct SceneDependencyRenderPlan {
     }
 
     nonisolated struct Binding: Hashable {
-        enum Kind: Hashable {
+        nonisolated enum Kind: Hashable {
             case resolvedMaterial
             case solidLayer
             case imageLayerBlend

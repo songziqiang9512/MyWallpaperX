@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-struct SceneMultiImageSpriteTextureCost {
+nonisolated struct SceneMultiImageSpriteTextureCost {
     let source: Int
     let destination: Int
 
@@ -68,8 +68,8 @@ struct SceneMultiImageSpriteTextureCost {
     }
 }
 
-final class SceneMultiImageSpriteResidentBudget {
-    final class Reservation {
+nonisolated final class SceneMultiImageSpriteResidentBudget {
+    nonisolated final class Reservation {
         private var owner: SceneMultiImageSpriteResidentBudget?
         let cost: Int
 

@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 import CryptoKit
 
 nonisolated struct SceneResourceIndex: Sendable {
-    enum ResourceKind: String, Sendable {
+    nonisolated enum ResourceKind: String, Sendable {
         case sceneJSON
         case package
         case shader
@@ -18,7 +18,7 @@ nonisolated struct SceneResourceIndex: Sendable {
         case other
     }
 
-    struct Resource: Identifiable, Sendable {
+    nonisolated struct Resource: Identifiable, Sendable {
         let relativePath: String
         /// Only directory-backed entries have a physical file location.
         let directoryURL: URL?
@@ -66,7 +66,7 @@ nonisolated struct SceneResourceIndexBuilder {
         let sha256: String
     }
 
-    struct BuildResult {
+    nonisolated struct BuildResult {
         let index: SceneResourceIndex
         let isComplete: Bool
     }

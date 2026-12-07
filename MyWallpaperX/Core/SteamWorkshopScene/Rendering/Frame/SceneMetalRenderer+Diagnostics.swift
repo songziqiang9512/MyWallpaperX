@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Debug stage timings mirror the telemetry-gated stages of
     /// renderFrame; each is bypass-only accumulation with no control-flow
     /// effect. Formerly a local function of renderFrame; self-contained

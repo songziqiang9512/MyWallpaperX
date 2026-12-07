@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-enum SceneLitCaptureMissReason: String, Hashable {
+nonisolated enum SceneLitCaptureMissReason: String, Hashable {
     case geometryUnsupported = "receiver-geometry-unsupported"
     case profileMissing = "profile-missing"
     case snapshotUnavailable = "frame-light-snapshot-unavailable"
@@ -13,7 +13,7 @@ enum SceneLitCaptureMissReason: String, Hashable {
 /// At most one entry per fixed reason for the process lifetime. Layer IDs are
 /// diagnostic context only, so changing scenes cannot grow a global ID set.
 #if DEBUG
-enum SceneBaseMaterialLitCaptureMissLog {
+nonisolated enum SceneBaseMaterialLitCaptureMissLog {
     private static let lock = NSLock()
     private static var reported = Set<SceneLitCaptureMissReason>()
 
@@ -29,18 +29,18 @@ enum SceneBaseMaterialLitCaptureMissLog {
     }
 }
 #endif
-enum SceneLitCapturePayloadResolution {
+nonisolated enum SceneLitCapturePayloadResolution {
     case payload(SceneBaseMaterialLitCapturePayload)
     case miss(SceneLitCaptureMissReason)
 }
 
-extension SceneBaseMaterialLightingProfile {
+nonisolated extension SceneBaseMaterialLightingProfile {
     func drawsSurface(allowsSceneReflection: Bool) -> Bool {
         lightingEnabled || allowsSceneReflection && reflection != nil
     }
 }
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Plain receivers use the same typed source producer as prepared graphs;
     /// optional reflection absence leaves the original direct route available.
     func preparePlainSourceLighting(request: inout SceneImageLayerDrawRequest,

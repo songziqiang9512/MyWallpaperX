@@ -1,6 +1,6 @@
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     /// Executes the lossless source prefix of an otherwise unsupported
     /// composition. Later effects remain omitted; the first neutral Blend
     /// input is drawn through the normal compositor pipeline at the

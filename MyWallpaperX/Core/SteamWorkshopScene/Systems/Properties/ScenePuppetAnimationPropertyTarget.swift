@@ -1,5 +1,5 @@
 nonisolated enum ScenePuppetAnimationPropertyTarget {
-    enum Field: String { case visibility = "visible", rate, blend }
+    nonisolated enum Field: String { case visibility = "visible", rate, blend }
 
     nonisolated static func visibility(
         layerID: Int,

@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneStaticModelShadowUniforms {
+nonisolated struct SceneStaticModelShadowUniforms {
     static let hasExpectedABI =
         MemoryLayout<Self>.stride == 288
         && MemoryLayout<Self>.offset(of: \.modelMatrix) == 64
@@ -22,7 +22,7 @@ struct SceneStaticModelShadowUniforms {
     var coverage: SIMD4<Float>
 }
 
-struct SceneModelShadowUniforms {
+nonisolated struct SceneModelShadowUniforms {
     static let hasExpectedABI =
         MemoryLayout<Self>.stride == 112
         && MemoryLayout<Self>.offset(of: \.positionRadius) == 64
@@ -56,11 +56,11 @@ struct SceneModelShadowUniforms {
 
 /// Fit the existing light map to visible receivers without dropping offscreen
 /// occluders that can cast into that region.
-struct SceneDirectionalShadowProjection {
+nonisolated struct SceneDirectionalShadowProjection {
     let worldToClip: simd_float4x4
     let depthBias: Float
 
-    private enum Region {
+    nonisolated private enum Region {
         case bounds(SIMD3<Double>, SIMD3<Double>)
         case outsideView
         case invalid
@@ -264,7 +264,7 @@ struct SceneDirectionalShadowProjection {
 
 /// Finite perspective XY with fragment-written forward axial depth. The
 /// relative position is formed on the GPU before applying this rotation.
-struct SceneSpotShadowProjection {
+nonisolated struct SceneSpotShadowProjection {
     let worldToLight: simd_float4x4
     let position: SIMD3<Float>
     let tanHalfAngle: Float
@@ -301,7 +301,7 @@ struct SceneSpotShadowProjection {
 
 /// Six axis faces cover the complete finite point-light sphere. Each basis
 /// has right cross up == forward; Metal's viewport supplies the Y inversion.
-struct ScenePointShadowProjection {
+nonisolated struct ScenePointShadowProjection {
     let position: SIMD3<Float>
     let radius: Float
     let depthBias: Float
@@ -324,7 +324,7 @@ struct ScenePointShadowProjection {
     }
 }
 
-enum SceneStaticModelShadowProjection {
+nonisolated enum SceneStaticModelShadowProjection {
     static let pointAtlasColumns = 3
 
     case directional(SceneDirectionalShadowProjection)
@@ -351,8 +351,8 @@ enum SceneStaticModelShadowProjection {
     }
 }
 
-struct SceneStaticModelShadow {
-    enum ResolutionLimit { case ceiling, reduced }
+nonisolated struct SceneStaticModelShadow {
+    nonisolated enum ResolutionLimit { case ceiling, reduced }
 
     let texture: MTLTexture
     let frameEpoch: UInt64

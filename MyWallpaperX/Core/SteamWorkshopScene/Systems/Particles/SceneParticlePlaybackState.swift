@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import simd
 
-final class SceneParticlePlaybackState {
+nonisolated final class SceneParticlePlaybackState {
     private nonisolated static let realtimeSimulationStep: TimeInterval = 1.0 / 60.0
 
     let lifecycleIdentity = UUID()

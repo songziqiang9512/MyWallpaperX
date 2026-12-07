@@ -4,7 +4,7 @@ import Metal
 /// `general` bloom keys (user-directed 2026-09-26; reference: the
 /// MirageWallpaper `__bloom` LDR post-process chain).
 nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
-    enum Preparation {
+    nonisolated enum Preparation {
         case disabled, zeroContribution, pipeline
     }
 
@@ -128,7 +128,7 @@ nonisolated struct SceneBloomConfiguration: Codable, Equatable, Sendable {
 /// multiscale pipeline, preserving superwhite energy until terminal display.
 /// Both routes add to the completed source only after all intermediates succeed.
 /// Pipeline and resource failures skip this optional effect.
-final class SceneBloomPostProcess {
+nonisolated final class SceneBloomPostProcess {
     private let device: MTLDevice
     private let brightPipeline: MTLRenderPipelineState
     private let blurPipeline: MTLRenderPipelineState
@@ -270,13 +270,13 @@ final class SceneBloomPostProcess {
         return entry
     }
 
-    private struct BrightUniforms {
+    nonisolated private struct BrightUniforms {
         var strength: Float
         var threshold: Float
         var tint: SIMD3<Float>
     }
 
-    private struct BlurUniforms {
+    nonisolated private struct BlurUniforms {
         var stepUV: SIMD2<Float>
         var pairedHorizontal: UInt32 = 0
     }
@@ -386,7 +386,7 @@ final class SceneBloomPostProcess {
         return true
     }
 
-    private struct HDRTargets {
+    nonisolated private struct HDRTargets {
         let dimensions: [SIMD2<Int>]
         let down: [MTLTexture]
         let up: [MTLTexture]
@@ -444,7 +444,7 @@ final class SceneBloomPostProcess {
         return result
     }
 
-    private struct HDRUniforms {
+    nonisolated private struct HDRUniforms {
         var threshold: Float
         var feather: Float
         var reconstructionScale: Float
@@ -452,7 +452,7 @@ final class SceneBloomPostProcess {
         var tint: SIMD3<Float>
     }
 
-    private struct HDRReconstructionUniforms {
+    nonisolated private struct HDRReconstructionUniforms {
         var fineWeight: Float
         var coarseWeight: Float
     }

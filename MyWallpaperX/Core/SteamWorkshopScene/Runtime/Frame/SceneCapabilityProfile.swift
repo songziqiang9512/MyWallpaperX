@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-struct SceneCapabilityProfile {
+nonisolated struct SceneCapabilityProfile {
     let supportsAudioProcessing: Bool
     let usesEffects: Bool
     let usesMaterials: Bool
@@ -71,5 +71,5 @@ nonisolated struct SceneCapabilityProfileBuilder {
     }
 }
 #else
-enum SceneCapabilityProfile {}
+nonisolated enum SceneCapabilityProfile {}
 #endif

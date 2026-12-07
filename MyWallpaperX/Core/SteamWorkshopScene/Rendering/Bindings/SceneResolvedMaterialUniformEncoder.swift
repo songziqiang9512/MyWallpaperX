@@ -4,7 +4,7 @@ import simd
 nonisolated enum SceneResolvedMaterialUniformEncoder {
     typealias Program = SceneResolvedMaterialProgram
 
-    enum HostResolution: Equatable {
+    nonisolated enum HostResolution: Equatable {
         case encoded(Data)
         case inputUnavailable
         case invalid

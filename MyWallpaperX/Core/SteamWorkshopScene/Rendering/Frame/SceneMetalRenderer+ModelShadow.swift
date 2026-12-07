@@ -2,7 +2,7 @@ import Foundation
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func prepareModelShadow(
         state: StaticModelFrame, candidates: [Int: [StaticModelDraw]], lights: [SceneLightSnapshot.ShadowLight],
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
@@ -188,7 +188,7 @@ extension SceneMetalRenderer {
     }
 }
 
-extension SceneMetalRenderer.StaticModelFrame {
+nonisolated extension SceneMetalRenderer.StaticModelFrame {
     func finishShadowUse(drewCompleteMainColor: Bool) {
         if drewCompleteMainColor {
             shadowUse = shadowUse ?? (hadEligibleShadowReceiver ? .unavailable : .noReceiver)

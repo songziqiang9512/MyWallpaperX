@@ -8,24 +8,24 @@ nonisolated enum SceneAuthoredShaderConditionalOpaqueAlphaWeightedRGBAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let sourceSlot: Int
         let sampleCount: Int
     }
 
-    private struct Locals {
+    nonisolated private struct Locals {
         let weight: String
         let accumulator: String
         let sample: String
         let unusedVector: String?
     }
 
-    private struct Block {
+    nonisolated private struct Block {
         let body: Range<Int>
         let closing: Int
     }
 
-    private struct OutputFact {
+    nonisolated private struct OutputFact {
         let radius: String
     }
 
@@ -428,7 +428,7 @@ nonisolated enum SceneAuthoredShaderConditionalOpaqueAlphaWeightedRGBAnalyzer {
         return .init(radius: output.arguments[0][4].text)
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let arguments: [[Token]]
     }

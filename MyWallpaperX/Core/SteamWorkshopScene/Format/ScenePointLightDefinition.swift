@@ -5,7 +5,7 @@ import Foundation
 /// snapshot. `lpoint` and `point` parse identically here; consumers split by
 /// kind (official: `lpoint` lights static models, `point` lights 2D lit
 /// images only — own-fixture black-box, 2026-10-06).
-struct ScenePointLightDefinition: Codable, Equatable {
+nonisolated struct ScenePointLightDefinition: Codable, Equatable {
     nonisolated struct Volume: Codable, Equatable, Sendable {
         let density: Float
         let exponent: Float

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneEffectRuntimeDispositionCatalog {
+nonisolated extension SceneEffectRuntimeDispositionCatalog {
     nonisolated static func groupsAreConserved(
         dispositions: [Disposition],
         groups: [SceneEffectStaticRouteGroup]

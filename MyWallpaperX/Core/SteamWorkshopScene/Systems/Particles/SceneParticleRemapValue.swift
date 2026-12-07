@@ -4,14 +4,14 @@ nonisolated enum SceneParticleRemapPlan: Equatable, Sendable {
     case velocityNoise(VectorNoise)
     case scalar(Scalar)
 
-    struct VectorNoise: Equatable, Sendable {
+    nonisolated struct VectorNoise: Equatable, Sendable {
         let minimum: SIMD3<Double>
         let maximum: SIMD3<Double>
         let inputScale: Double
     }
 
-    struct Scalar: Equatable, Sendable {
-        enum Consumer: Equatable, Sendable {
+    nonisolated struct Scalar: Equatable, Sendable {
+        nonisolated enum Consumer: Equatable, Sendable {
             case speedNoise(inputScale: Double)
             case opacity(TimeInput, Operation)
         }
@@ -25,12 +25,12 @@ nonisolated enum SceneParticleRemapPlan: Equatable, Sendable {
         }
     }
 
-    enum Operation: String, Equatable, Sendable {
+    nonisolated enum Operation: String, Equatable, Sendable {
         case remap
         case multiply
     }
 
-    struct TimeInput: Equatable, Sendable {
+    nonisolated struct TimeInput: Equatable, Sendable {
         let minimum: Double
         let span: Double
         let sineScale: Double?

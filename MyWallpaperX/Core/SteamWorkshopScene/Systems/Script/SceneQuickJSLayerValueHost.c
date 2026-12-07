@@ -740,7 +740,7 @@ static JSValue set_image_alignment(JSContext *context, JSValueConst receiver, in
             break;
         }
     }
-    const JSValue value = JS_NewUint32(context, code);
+    JSValue value = JS_NewUint32(context, code);
     return layer_set(context, receiver, 1, &value, magic, NULL);
 }
 

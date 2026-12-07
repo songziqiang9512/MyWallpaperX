@@ -140,7 +140,7 @@ nonisolated enum SceneGenericShaderSingleSampleStraightAlphaPreservingLowering {
             + #"\s*\.\s*(?:w|a)\s*\))\s*;[ \t]*$"#
     }
 
-    private struct RGBMutation {
+    nonisolated private struct RGBMutation {
         let statementRanges: [NSRange]
         let firstLocation: Int
         let lastLocation: Int
@@ -354,7 +354,7 @@ nonisolated enum SceneGenericShaderSingleSampleStraightAlphaPreservingLowering {
 
 }
 
-extension SceneGenericShaderStraightAlphaPreservingLowering {
+nonisolated extension SceneGenericShaderStraightAlphaPreservingLowering {
     nonisolated static func lowerSingleSample(
         _ source: String,
         expectedSlot: Int

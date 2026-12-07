@@ -207,7 +207,7 @@ nonisolated enum SceneParticleOperatorKind: Equatable, Sendable {
     case unsupported(String)
 }
 
-extension SceneParticleDefinition {
+nonisolated extension SceneParticleDefinition {
     nonisolated var hasCanvasCollision: Bool {
         !flags.isWorldSpace && !flags.usesPerspective
             && operators.contains { $0.kind == .collisionBounds(defaultResponse: true) }

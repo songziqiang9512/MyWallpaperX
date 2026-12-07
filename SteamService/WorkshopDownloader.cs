@@ -222,6 +222,8 @@ internal sealed partial class SteamSession
                         {
 #if DEBUG
                             writer.SendDiagnostic($"unacknowledged staging cleanup failed: {cleanupError.Message}");
+#else
+                            _ = cleanupError;
 #endif
                         }
                     }

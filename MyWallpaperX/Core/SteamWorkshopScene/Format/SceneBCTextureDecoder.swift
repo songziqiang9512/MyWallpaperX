@@ -14,14 +14,14 @@ import Foundation
 /// against raw pointers because unoptimized Debug builds run this on the
 /// wallpaper load path for multi-megapixel backgrounds.
 nonisolated enum SceneBCTextureDecoder {
-    struct DecodedImage {
+    nonisolated struct DecodedImage {
         let width: Int
         let height: Int
         /// Tightly packed RGBA8, straight alpha.
         let rgba: Data
     }
 
-    enum Format: Equatable {
+    nonisolated enum Format: Equatable {
         case bc1
         case bc2
         case bc3
@@ -87,7 +87,7 @@ nonisolated enum SceneBCTextureDecoder {
     /// Non-Sendable pointers handed to the row-parallel loop. Rows write
     /// disjoint ranges, so sharing these across `concurrentPerform` lanes is
     /// data-race-free by construction.
-    private struct GridPointers: @unchecked Sendable {
+    nonisolated private struct GridPointers: @unchecked Sendable {
         let input: UnsafePointer<UInt8>
         let output: UnsafeMutablePointer<UInt8>
     }

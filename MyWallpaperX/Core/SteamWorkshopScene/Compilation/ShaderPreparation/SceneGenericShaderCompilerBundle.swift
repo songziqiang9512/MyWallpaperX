@@ -4,7 +4,7 @@ import Security
 /// Resolves only the Developer-ID-signed helpers copied into this App bundle.
 /// Environment variables and authored paths cannot replace these executables.
 nonisolated enum SceneGenericShaderCompilerBundle {
-    struct Limits: Decodable, Equatable, Sendable {
+    nonisolated struct Limits: Decodable, Equatable, Sendable {
         let maximumStageSourceBytes: Int
         let maximumDiagnosticBytes: Int
         let maximumArtifactBytes: Int
@@ -12,14 +12,14 @@ nonisolated enum SceneGenericShaderCompilerBundle {
         let timeoutMilliseconds: Int
     }
 
-    struct Configuration: Sendable {
+    nonisolated struct Configuration: Sendable {
         let backendID: String
         let glslang: URL
         let spirvCross: URL
         let limits: Limits
     }
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case licenseBundleUnavailable
         case manifestUnavailable
         case manifestInvalid
@@ -29,14 +29,14 @@ nonisolated enum SceneGenericShaderCompilerBundle {
         case helperSignatureInvalid(String)
     }
 
-    private struct Manifest: Decodable {
-        struct Helper: Decodable {
+    nonisolated private struct Manifest: Decodable {
+        nonisolated struct Helper: Decodable {
             let fileName: String
             let revision: String
             let sourceArtifactSHA256: String
         }
 
-        struct Helpers: Decodable {
+        nonisolated struct Helpers: Decodable {
             let glslang: Helper
             let spirvCross: Helper
         }

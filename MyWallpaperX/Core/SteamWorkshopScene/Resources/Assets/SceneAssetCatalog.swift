@@ -1,8 +1,8 @@
 import CryptoKit
 import Foundation
 
-struct SceneAssetCatalog {
-    struct ModelAsset: Identifiable {
+nonisolated struct SceneAssetCatalog {
+    nonisolated struct ModelAsset: Identifiable {
         let relativePath: String
         let materialPath: String?
         let autosize: Bool?
@@ -21,8 +21,8 @@ struct SceneAssetCatalog {
         var id: String { relativePath }
     }
 
-    struct MaterialAsset: Identifiable {
-        struct Pass {
+    nonisolated struct MaterialAsset: Identifiable {
+        nonisolated struct Pass {
             let shader: String?
             let textures: [String]
             let textureSlots: [String?]
@@ -85,7 +85,7 @@ struct SceneAssetCatalog {
 }
 
 nonisolated struct SceneAssetCatalogLoader {
-    private struct ParseRoles: OptionSet {
+    nonisolated private struct ParseRoles: OptionSet {
         let rawValue: UInt8
         static let material = Self(rawValue: 1)
         static let effect = Self(rawValue: 2)

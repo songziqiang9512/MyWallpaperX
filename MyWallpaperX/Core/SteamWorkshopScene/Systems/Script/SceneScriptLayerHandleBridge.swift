@@ -32,8 +32,8 @@ nonisolated struct SceneScriptVideoFrameSnapshot: Equatable, Sendable {
 }
 
 nonisolated struct SceneScriptMediaPlaybackCommand: Equatable, Sendable {
-    enum Destination: Equatable, Sendable { case videoTexture, soundLayer }
-    enum Action: Equatable, Sendable {
+    nonisolated enum Destination: Equatable, Sendable { case videoTexture, soundLayer }
+    nonisolated enum Action: Equatable, Sendable {
         case play
         case pause
         case stop
@@ -61,7 +61,7 @@ nonisolated struct SceneScriptMediaPlaybackCommand: Equatable, Sendable {
 }
 
 nonisolated struct SceneScriptPuppetBoneMutation: Equatable, Sendable {
-    enum Operation: Equatable, Sendable {
+    nonisolated enum Operation: Equatable, Sendable {
         case matrix([Double])
         case impulse(SIMD3<Double>)
     }

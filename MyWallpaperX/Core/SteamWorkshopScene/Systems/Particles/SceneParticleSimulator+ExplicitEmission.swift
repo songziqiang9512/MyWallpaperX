@@ -9,7 +9,7 @@ nonisolated extension SceneParticleSimulator {
     }
 
 
-    struct FrameSnapshot {
+    nonisolated struct FrameSnapshot {
         let playback: SceneParticlePlaybackSnapshot
         var particles: SceneParticleBuffer
 #if DEBUG
@@ -60,7 +60,7 @@ nonisolated extension SceneParticleSimulator {
         restoreFrame(state)
     }
 
-    struct EmissionContext: Equatable, Sendable {
+    nonisolated struct EmissionContext: Equatable, Sendable {
         var sceneTime: Double = 0
         var controlPoints: [Int: SIMD3<Double>] = [:]
         var controlPointAngles: [Int: SIMD3<Double>] = [:]
@@ -83,7 +83,7 @@ nonisolated extension SceneParticleSimulator {
         4096 + ((instanceOverride?.controlPoints.capacity ?? 0)
                 + (instanceOverride?.controlPointAngles.capacity ?? 0)) * 512
     }
-    struct PlaybackCandidate {
+    nonisolated struct PlaybackCandidate {
         let state: FrameSnapshot
         let reservedBytes: Int
     }

@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable, Sendable {
+    nonisolated struct Fact: Equatable, Sendable {
         let sourceSlot: Int
         let sampleCount: Int
     }
@@ -162,7 +162,7 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
         return Fact(sourceSlot: sourceSlot, sampleCount: 2)
     }
 
-    private struct Call {
+    nonisolated private struct Call {
         let name: String
         let arguments: [ArraySlice<Token>]
     }

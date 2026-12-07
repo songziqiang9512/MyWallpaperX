@@ -3,7 +3,7 @@ import Foundation
 /// Typed projection of one admitted catalog template. Wrapper equality and
 /// trusted bytecode stay in the original C domain; this is its input metadata.
 nonisolated struct SceneScriptPreparedTextTemplate {
-    enum Kind: UInt32 { case value = 1, user = 2, script = 3 }
+    nonisolated enum Kind: UInt32 { case value = 1, user = 2, script = 3 }
     let identity: UInt64
     let kind: Kind
     let sourceTarget: SceneDynamicTarget

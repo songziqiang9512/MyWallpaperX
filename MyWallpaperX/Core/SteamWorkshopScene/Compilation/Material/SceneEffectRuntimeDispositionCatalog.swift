@@ -1,6 +1,6 @@
 import Foundation
 
-struct SceneEffectRuntimeDispositionCatalog {
+nonisolated struct SceneEffectRuntimeDispositionCatalog {
     typealias Admission = SceneEffectStageAdmission
     typealias Disposition = SceneEffectStageRuntimeDisposition
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey

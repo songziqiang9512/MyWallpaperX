@@ -2,12 +2,12 @@ import Foundation
 import simd
 
 /// Prepares immutable MDL, animation selections and pose evaluation data.
-enum ScenePuppetLayerLoad {
+nonisolated enum ScenePuppetLayerLoad {
     /// Launch-time payload installed into any existing SceneScript owner for
     /// the same authored layer.  The rig reader remains the sole source of
     /// names, parent order, and bind-local matrices; no sample-specific
     /// routing is involved.
-    struct BoneConfiguration {
+    nonisolated struct BoneConfiguration {
         let names: [String]
         let parentIndices: [Int]
         let worldMatrices: [Double]
@@ -17,7 +17,7 @@ enum ScenePuppetLayerLoad {
 
     /// A launch may retain this result by its existing mesh resource identity.
     /// No source layer's selected clips, mutable playback or raw Data live here.
-    struct PreparedAsset {
+    nonisolated struct PreparedAsset {
         let meshPath: String
         let mesh: SceneMdlPuppetMesh
         let attachments: [SceneMdlPuppetAttachment]
@@ -35,7 +35,7 @@ enum ScenePuppetLayerLoad {
         }
     }
 
-    enum AssetPreparation {
+    nonisolated enum AssetPreparation {
         case ready(PreparedAsset)
         case unavailable(allowsMissingMeshTextureProduct: Bool, message: String)
     }
@@ -43,8 +43,8 @@ enum ScenePuppetLayerLoad {
     /// Opaque immutable configuration, prepared separately for an authored
     /// source and for each admitted creation template. An empty configuration
     /// never acquires the source layer's animation selection or script state.
-    struct PreparedPose {
-        enum PlaybackKind {
+    nonisolated struct PreparedPose {
+        nonisolated enum PlaybackKind {
             case animation
             case reference
             case script
@@ -57,7 +57,7 @@ enum ScenePuppetLayerLoad {
             }
         }
 
-        enum Geometry {
+        nonisolated enum Geometry {
             case unavailable(allowsMissingMeshTextureProduct: Bool, message: String)
             case bind(PreparedAsset, fallbackMessage: String?)
             case evaluated(PreparedAsset, ScenePuppetAnimationSelection,

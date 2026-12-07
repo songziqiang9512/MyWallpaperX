@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderPreviousBlurredCompositeAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let blurredSlot: Int
         let previousSlot: Int
         let maskSlot: Int?
@@ -83,11 +83,11 @@ nonisolated enum SceneAuthoredShaderPreviousBlurredCompositeAnalyzer {
         )
     }
 
-    private struct SampledDeclaration { let name: String; let slot: Int }
+    nonisolated private struct SampledDeclaration { let name: String; let slot: Int }
 
-    private struct CoordinateAlias { let name: String }
+    nonisolated private struct CoordinateAlias { let name: String }
 
-    private struct MaskDeclaration { let name: String; let slot: Int? }
+    nonisolated private struct MaskDeclaration { let name: String; let slot: Int? }
 
     private static func coordinateDeclaration(
         _ statement: Range<Int>, fragment: Unit

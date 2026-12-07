@@ -1,22 +1,22 @@
 import Foundation
 
 nonisolated extension SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
-    private struct ExhaustiveBranches {
+    nonisolated private struct ExhaustiveBranches {
         let thenBody: Range<Int>
         let elseBody: Range<Int>
     }
 
-    private struct WriteRoles {
+    nonisolated private struct WriteRoles {
         let alphaExpression: ArraySlice<Token>
         let rgbExpressionRanges: [Range<Int>]
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let slot: Int
         let range: Range<Int>
     }
 
-    private struct SampleRoles {
+    nonisolated private struct SampleRoles {
         let generatedSlots: Set<Int>
         let scalarRedSlots: Set<Int>
         let scalarGreenSlots: Set<Int>

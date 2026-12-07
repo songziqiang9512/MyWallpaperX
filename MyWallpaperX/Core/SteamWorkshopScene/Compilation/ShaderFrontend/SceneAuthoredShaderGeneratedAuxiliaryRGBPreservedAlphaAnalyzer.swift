@@ -8,12 +8,12 @@ nonisolated enum SceneAuthoredShaderGeneratedAuxiliaryRGBPreservedAlphaAnalyzer 
     private typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private enum Projection {
+    nonisolated private enum Projection {
         case fullVector
         case rgb
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let close: Int
         let slot: Int

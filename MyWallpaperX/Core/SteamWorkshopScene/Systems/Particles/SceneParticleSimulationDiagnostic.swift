@@ -80,7 +80,7 @@ nonisolated struct SceneParticleComponentObservation: Hashable, Sendable {
 }
 
 nonisolated struct SceneParticleComponentObservationState: Sendable {
-    struct Identity: Hashable, Sendable {
+    nonisolated struct Identity: Hashable, Sendable {
         let category: String
         let componentIndex: Int
         let stage: String
@@ -129,7 +129,7 @@ nonisolated struct SceneParticleComponentObservationState: Sendable {
 }
 #endif
 
-extension SceneParticleInitializer {
+nonisolated extension SceneParticleInitializer {
     nonisolated var boundedColorList: [SIMD3<Double>]? {
         guard case .colorList = kind, !hasMalformedColorList,
               let colors, (1 ... 10).contains(colors.count) else { return nil }
@@ -147,7 +147,7 @@ extension SceneParticleInitializer {
 }
 
 #if DEBUG
-extension SceneParticleSimulationMath {
+nonisolated extension SceneParticleSimulationMath {
     nonisolated static func diagnostics(
         _ definition: SceneParticleDefinition,
         _ instanceOverride: SceneParticleInstanceOverride?,

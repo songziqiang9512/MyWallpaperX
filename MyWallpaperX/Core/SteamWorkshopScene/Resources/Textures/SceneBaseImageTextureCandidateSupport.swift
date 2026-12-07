@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-struct SceneBaseImageTextureSample {
+nonisolated struct SceneBaseImageTextureSample {
     let textureFrame: SceneTextureUVTransform
     let sampling: SceneTextureSampling
     let representation: SceneShaderColorRepresentation
@@ -42,7 +42,7 @@ struct SceneBaseImageTextureSample {
     }
 }
 
-enum SceneBaseImageTextureCandidateResolver {
+nonisolated enum SceneBaseImageTextureCandidateResolver {
     static func sample(
         candidate: SceneTextureCandidate,
         sourceTexture: MTLTexture

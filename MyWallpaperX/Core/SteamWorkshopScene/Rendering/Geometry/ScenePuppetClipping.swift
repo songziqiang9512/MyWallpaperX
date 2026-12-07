@@ -3,8 +3,8 @@ import simd
 
 /// Geometry-only auxiliaries. Color stays in the ordinary image/compositor
 /// pipeline; allocation is delegated to the view's existing target pool.
-final class ScenePuppetClipping {
-    struct Allocation {
+nonisolated final class ScenePuppetClipping {
+    nonisolated struct Allocation {
         let texture: MTLTexture
         let release: () -> Void
     }
@@ -56,11 +56,11 @@ final class ScenePuppetClipping {
     }
     """
 
-    private struct Mask {
+    nonisolated private struct Mask {
         let texture: MTLTexture
         let transform: SIMD4<Float>
     }
-    private struct Target {
+    nonisolated private struct Target {
         let recordIndex: Int
         let partOrdinal: Int
         let sourceParts: [Int]
@@ -249,7 +249,7 @@ final class ScenePuppetClipping {
         SceneImageLayerPipeline.bindClipMask(encoder: encoder, texture: sourceTexture)
     }
 
-    private struct Region {
+    nonisolated private struct Region {
         let width: Int
         let height: Int
         /// UV = local position * zw + xy; model Y is up, texture Y down.

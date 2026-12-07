@@ -4,7 +4,7 @@ import Foundation
 /// Loss-preserving inputs needed by lit material programs for authored
 /// directional lights. Dynamic wrappers contribute their authored fallback;
 /// the live typed-input owner can replace it without changing this shape.
-enum SceneShadowCastIntent: String, Codable, Equatable {
+nonisolated enum SceneShadowCastIntent: String, Codable, Equatable {
     case omitted, enabled, disabled, invalid
 
     nonisolated static func parse(_ raw: Any?) -> Self {
@@ -18,7 +18,7 @@ enum SceneShadowCastIntent: String, Codable, Equatable {
     var modelCastsShadow: Bool { self == .omitted || self == .enabled }
 }
 
-struct SceneDirectionalLightDefinition: Codable, Equatable {
+nonisolated struct SceneDirectionalLightDefinition: Codable, Equatable {
     let colorRGB: [Float]?
     let intensity: Float?
     var shadowCastIntent: SceneShadowCastIntent? = nil

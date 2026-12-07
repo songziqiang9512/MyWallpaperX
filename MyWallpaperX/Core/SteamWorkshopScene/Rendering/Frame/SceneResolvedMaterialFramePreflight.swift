@@ -2,8 +2,8 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneMetalRenderer {
-    struct ResolvedMaterialFrameSourceFacts {
+nonisolated extension SceneMetalRenderer {
+    nonisolated struct ResolvedMaterialFrameSourceFacts {
         let claim: SceneResolvedMaterialRuntimeBridge.ClaimedExecution
         let requestedWidth: Int
         let requestedHeight: Int

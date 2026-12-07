@@ -3,7 +3,7 @@ import Metal
 
 /// Shared byte-accounted residency for graph target tables and ordered layer graphs
 /// transactions. R4 history entries retain only dynamically mapped tokens.
-final class SceneOffscreenTextureAllocationCache {
+nonisolated final class SceneOffscreenTextureAllocationCache {
     private let byteBudget: Int
     let lock = NSLock()
     private let identityIssuer = SceneOffscreenTextureIdentityIssuer()
@@ -221,7 +221,7 @@ final class SceneOffscreenTextureAllocationCache {
     }
 }
 
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     typealias EffectKey = SceneAuthoredEffectRenderPlan.EffectKey
     typealias Token = SceneGraphExecutionState.PhysicalToken
     typealias PhysicalIdentity = SceneOffscreenTexturePhysicalIdentity
@@ -332,7 +332,7 @@ extension SceneOffscreenTextureAllocationCache {
     }
 }
 
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     var residentTextureCount: Int {
         locked { residents.values.reduce(0) { $0 + $1.allocation.textureCount } }
     }
@@ -368,7 +368,7 @@ extension SceneOffscreenTextureAllocationCache {
         case layerGraph(SceneLayerGraphTargetPlan.Key)
     }
 
-    enum Allocation {
+    nonisolated enum Allocation {
         case composition(MTLTexture, PhysicalIdentity)
         case sceneColor(SceneOffscreenTexturePool.SceneColorTargets)
         case sharedGraphPair(
@@ -402,11 +402,11 @@ extension SceneOffscreenTextureAllocationCache {
         }
     }
 
-    struct Entry {
-        struct SubmissionPin {
+    nonisolated struct Entry {
+        nonisolated struct SubmissionPin {
             let orderingContext: SceneGraphCommandQueueOrderingContext?
         }
-        struct HistoryPin {
+        nonisolated struct HistoryPin {
             let effect: EffectKey
             let tokens: Set<Token>
         }
@@ -482,7 +482,7 @@ extension SceneOffscreenTextureAllocationCache {
         }
     }
 
-    enum ResidentKey: Hashable {
+    nonisolated enum ResidentKey: Hashable {
         case pending(UUID, SceneLayerGraphTargetPlan.Key)
         case current(Key)
         case history(SceneLayerGraphTargetPlan.Key, UInt64)
@@ -490,7 +490,7 @@ extension SceneOffscreenTextureAllocationCache {
     }
 }
 
-extension SceneOffscreenTextureAllocationCache {
+nonisolated extension SceneOffscreenTextureAllocationCache {
     func consumeRetired(
         _ reservation: GraphReservation,
         candidate: SceneLayerGraphTargetAllocation,

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
     static func dynamicUniformExecutionRejection(
         _ template: Template,
         node: Graph.Node,

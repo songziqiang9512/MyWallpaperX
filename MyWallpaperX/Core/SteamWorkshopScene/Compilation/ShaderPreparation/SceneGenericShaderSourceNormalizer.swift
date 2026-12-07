@@ -4,7 +4,7 @@ import Foundation
 /// linked Vulkan GLSL. Every accepted rule is structural and source-driven;
 /// unknown declarations or interface shapes fail closed before a helper runs.
 nonisolated enum SceneGenericShaderSourceNormalizer {
-    struct Pair {
+    nonisolated struct Pair {
         let vertex: String
         let fragment: String
         let localizedMutableFragmentVaryings: Set<String>
@@ -12,7 +12,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         let vertexPositionInput: SceneAuthoredShaderProgram.VertexPositionInput
     }
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case sourceTooLarge
         case declarationUnsupported
         case declarationDuplicate
@@ -26,19 +26,19 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         case vertexMain
     }
 
-    struct Shape: Equatable {
+    nonisolated struct Shape: Equatable {
         let type: String
         let count: Int?
     }
 
-    private struct Declaration {
+    nonisolated private struct Declaration {
         let storage: String
         let type: String
         let name: String
         let count: Int?
     }
 
-    private struct ParsedStage {
+    nonisolated private struct ParsedStage {
         var body: String
         let declarations: [Declaration]
 

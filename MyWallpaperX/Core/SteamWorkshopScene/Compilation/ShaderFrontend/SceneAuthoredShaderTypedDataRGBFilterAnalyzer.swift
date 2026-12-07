@@ -42,20 +42,20 @@ nonisolated enum SceneAuthoredShaderTypedDataRGBFilterAnalyzer {
     private typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private enum Projection {
+    nonisolated private enum Projection {
         case fullVector
         case red
         case redGreen
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let close: Int
         let slot: Int
         let projection: Projection
     }
 
-    private struct TerminalCarrier {
+    nonisolated private struct TerminalCarrier {
         let name: String
         let transform: SceneAuthoredShaderTypedDataRGBFilterTerminalTransform
         let useIndices: Set<Int>

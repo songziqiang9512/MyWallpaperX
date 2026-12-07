@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-extension SceneOffscreenTexturePool {
+nonisolated extension SceneOffscreenTexturePool {
     nonisolated enum SceneColorIntent: Hashable {
         case persistence
         case snapshot
@@ -26,7 +26,7 @@ extension SceneOffscreenTexturePool {
 
     /// Surface-local storage in the existing residency domain. Only the
     /// submission coordinator decides which raw member is completed/current.
-    struct SceneColorTargets {
+    nonisolated struct SceneColorTargets {
         let first: MTLTexture
         let second: MTLTexture
         let display: MTLTexture?
@@ -36,7 +36,7 @@ extension SceneOffscreenTexturePool {
         func raw(_ member: Int) -> MTLTexture { member == 0 ? first : second }
     }
 
-    struct SceneColorLease {
+    nonisolated struct SceneColorLease {
         let targets: SceneColorTargets
         let key: CacheKey
         let resetEpoch: UUID

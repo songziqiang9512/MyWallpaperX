@@ -2,7 +2,7 @@ import Metal
 
 /// One frame-local base source selected from an authored material slot. A
 /// provider resource remains its own atom; it is not republished as layerSource.
-struct SceneBaseMaterialTextureSource {
+nonisolated struct SceneBaseMaterialTextureSource {
     let texture: MTLTexture
     let candidate: SceneTextureCandidate?
     let usesSystemProvider: Bool
@@ -12,13 +12,13 @@ struct SceneBaseMaterialTextureSource {
     var spriteFrame: SceneBaseImageTextureSample? = nil
 }
 
-enum SceneBaseMaterialTextureResolution {
+nonisolated enum SceneBaseMaterialTextureResolution {
     case ready(SceneTextureCandidate)
     case authoredFallback
     case rejected(reasonCode: String)
 }
 
-enum SceneBaseMaterialTextureSelection {
+nonisolated enum SceneBaseMaterialTextureSelection {
     case source(SceneBaseMaterialTextureSource)
     case missing
     case pendingAuthoredVideo(rejectedProviderReason: String?)
@@ -44,7 +44,7 @@ enum SceneBaseMaterialTextureSelection {
     }
 }
 
-enum SceneBaseMaterialTextureResolver {
+nonisolated enum SceneBaseMaterialTextureResolver {
     static func resolveFallback(
         binding: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding,
         registry: SceneFrameTextureRegistry
@@ -119,7 +119,7 @@ enum SceneBaseMaterialTextureResolver {
     }
 }
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func baseMaterialTextureSelection(
         for layer: SceneRenderDescriptor.Layer,
         imageTextures: SceneBaseImageTextureSnapshot,

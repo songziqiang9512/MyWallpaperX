@@ -5,14 +5,14 @@ import simd
 /// Surface-scoped facade for the resolved-material graph runtime. The
 /// submission coordinator owns all mutable frame/GPU state; this type only
 /// exposes the renderer and provider-facing contract.
-final class SceneResolvedMaterialRuntimeBridge {
+nonisolated final class SceneResolvedMaterialRuntimeBridge {
     typealias Graph = SceneAuthoredEffectRenderPlan
     typealias State = SceneGraphExecutionState
     typealias LogSink = @Sendable (String) -> Void
     typealias ExactEffectSubject =
         SceneResolvedMaterialExecutionCapabilityCatalog.ExactEffectSubject
 
-    struct ClaimedExecution {
+    nonisolated struct ClaimedExecution {
         let layerID: Int
         let admittedGraphs: [Graph]
         let clearFunctionsByEffect: [Graph.EffectKey: SceneGraphClearFunctionRegistry]
@@ -66,14 +66,14 @@ final class SceneResolvedMaterialRuntimeBridge {
         }
     }
 
-    enum Claim {
+    nonisolated enum Claim {
         case notMigrated
         case rejected(reasonCode: String)
         case claimed(ClaimedExecution)
     }
 
-    struct ExecutionTicket: Hashable {
-        struct EffectFailure: Hashable {
+    nonisolated struct ExecutionTicket: Hashable {
+        nonisolated struct EffectFailure: Hashable {
             let layerID: Int
             let effectIndex: Int
             let descriptorID: String
@@ -115,23 +115,23 @@ final class SceneResolvedMaterialRuntimeBridge {
         }
     }
 
-    enum ExecutionResult {
+    nonisolated enum ExecutionResult {
         case encoded(texture: MTLTexture, ticket: ExecutionTicket)
         case failed(reasonCode: String)
     }
 
-    enum CompositeOutcome {
+    nonisolated enum CompositeOutcome {
         case consumed
         case failed(reasonCode: String)
     }
 
-    enum TerminalMaterialReplayOutcome {
+    nonisolated enum TerminalMaterialReplayOutcome {
         case notApplicable
         case consumed
         case failed(reasonCode: String)
     }
 
-    struct FramePreparationRequest {
+    nonisolated struct FramePreparationRequest {
         let claim: ClaimedExecution
         var targetPlan: SceneResolvedMaterialFrameTargetPlan
         let materialFunctionInvocations:
@@ -186,8 +186,8 @@ final class SceneResolvedMaterialRuntimeBridge {
         }
     }
 
-    struct FrameInputs {
-        enum DependencyUnavailability: String, Hashable {
+    nonisolated struct FrameInputs {
+        nonisolated enum DependencyUnavailability: String, Hashable {
             case providerSourceUnavailable =
                 "external-primary-provider-source-unavailable"
         }
@@ -282,7 +282,7 @@ final class SceneResolvedMaterialRuntimeBridge {
         }
     }
 
-    enum FramePreparationResult {
+    nonisolated enum FramePreparationResult {
         case ready
         case rejected(reasonCode: String)
     }
@@ -324,7 +324,7 @@ final class SceneResolvedMaterialRuntimeBridge {
     private var executionEvidenceByKey: [Graph.EffectKey: String] = [:]
     private var executionEvidenceIssues: [String: Int] = [:]
 
-    enum ExecutionEvidenceOutcome {
+    nonisolated enum ExecutionEvidenceOutcome {
         case encodedOutput
         case failed(reasonCode: String)
     }
@@ -376,11 +376,14 @@ final class SceneResolvedMaterialRuntimeBridge {
                 if case let .bool(value)? = dynamicValues[target]?.value { return value }
                 return nil
             }
-            let frame = source.prepareFrame(for: timing, effectVisibility: visible)
+            let frame = MainActor.assumeIsolated {
+                source.prepareFrame(for: timing, effectVisibility: visible)
+            }
             if visible == false { continue }
             guard let frame else {
-                states[identity] = source.initialFrameReadiness(preparedFrame: nil)
-                    == .unavailable ? .unavailable : .pending
+                states[identity] = MainActor.assumeIsolated {
+                    source.initialFrameReadiness(preparedFrame: nil)
+                } == .unavailable ? .unavailable : .pending
                 continue
             }
             if let publication = frame.assetPublication(for: identity),
@@ -780,7 +783,7 @@ final class SceneResolvedMaterialRuntimeBridge {
     }
 }
 
-extension SceneResolvedMaterialSubmissionCoordinator {
+nonisolated extension SceneResolvedMaterialSubmissionCoordinator {
     /// M2.3 Patch C：ClaimedExecution 按 capability token 缓存（独立
     /// NSLock；catalog 不可变，缓存随实例生存即正确）。消除每 claimed
     /// 层每帧 2 次（preflight+claim）的 graph 数组 map + 字典重建。

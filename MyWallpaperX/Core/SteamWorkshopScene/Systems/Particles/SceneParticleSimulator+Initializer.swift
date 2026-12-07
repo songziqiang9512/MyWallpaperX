@@ -106,7 +106,7 @@ nonisolated enum SceneParticleInitializerExecutionPlan: Sendable {
     }
 }
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     nonisolated func applyInitializers(
         to particle: inout SceneParticleState, sceneTime: Double, rate: Double, strict: Bool,
         emitterControlPointOrigin: SIMD3<Double> = .zero

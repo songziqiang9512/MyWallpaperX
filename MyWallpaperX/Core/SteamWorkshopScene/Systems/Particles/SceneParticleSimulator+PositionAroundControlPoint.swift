@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneParticleSimulator {
+nonisolated extension SceneParticleSimulator {
     /// Executes an already admitted authored plan. The dynamic control-point
     /// value is still resolved for this frame by the single simulator owner.
     nonisolated func applyPositionAroundControlPoint(

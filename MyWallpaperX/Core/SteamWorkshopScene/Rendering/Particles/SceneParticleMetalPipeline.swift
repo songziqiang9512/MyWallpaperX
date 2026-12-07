@@ -24,7 +24,7 @@ nonisolated struct SceneParticleAutomaticColor {
     }
 }
 
-struct SceneParticleDrawBatch {
+nonisolated struct SceneParticleDrawBatch {
     let layerID: Int
     let particlePath: String
     var texture: MTLTexture
@@ -60,7 +60,7 @@ struct SceneParticleDrawBatch {
 #endif
 }
 
-extension Array where Element == SceneParticleDrawBatch {
+nonisolated extension Array where Element == SceneParticleDrawBatch {
     @discardableResult
     mutating func replaceAutomaticColors(_ updates: [Int: SceneParticleAutomaticColor]) -> Bool {
         guard !updates.isEmpty else { return false }
@@ -77,31 +77,31 @@ extension Array where Element == SceneParticleDrawBatch {
     }
 }
 
-private struct SceneParticleQuadVertex {
+nonisolated private struct SceneParticleQuadVertex {
     var position: SIMD2<Float>
     var texcoord: SIMD2<Float>
 }
 
-final class SceneParticleMetalPipeline {
-    struct PreparedBatch {
+nonisolated final class SceneParticleMetalPipeline {
+    nonisolated struct PreparedBatch {
         let draw: SceneParticleDrawBatch
         let instanceBuffer: SceneParticleMetalInstanceBuffer
     }
 
-    private struct RefractionFragmentUniforms {
+    nonisolated private struct RefractionFragmentUniforms {
         let material: SIMD4<Float>
         let uvScales: SIMD4<Float>
         var ambientLighting: SIMD4<Float> = .zero
         var cutout: SIMD4<Float> = .zero
     }
 
-    private struct InstanceBufferKey: Hashable {
+    nonisolated private struct InstanceBufferKey: Hashable {
         let layerID: Int
         let childTemplateIndex: Int?
         let rendererIndex: Int
     }
 
-    struct BlendConfiguration {
+    nonisolated struct BlendConfiguration {
         let sourceRGB: MTLBlendFactor
         let destinationRGB: MTLBlendFactor
         let sourceAlpha: MTLBlendFactor

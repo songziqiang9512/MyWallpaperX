@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-enum SceneUtilityPlanFrameRenderer {
+nonisolated enum SceneUtilityPlanFrameRenderer {
     /// Returns `false` when a typed identity rejection claimed the frame, so
     /// the caller stops the layer loop exactly like the other `.invalid`
     /// consumers instead of encoding layers whose frame is already sealed as

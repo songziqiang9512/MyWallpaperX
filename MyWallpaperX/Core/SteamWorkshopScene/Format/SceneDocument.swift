@@ -1,16 +1,16 @@
 import Foundation
 import CryptoKit
 
-struct SceneDocument {
+nonisolated struct SceneDocument {
     // Camera node from scene.json; defaults look along -Z with Y up.
-    struct CameraDescriptor: Codable {
+    nonisolated struct CameraDescriptor: Codable {
         let eye: [Float]      // [x, y, z], default [0, 0, 0]
         let center: [Float]   // [x, y, z], default [0, 0, -1]
         let up: [Float]       // [x, y, z], default [0, 1, 0]
     }
 
-    struct SceneEffect: Identifiable {
-        struct Pass: Identifiable {
+    nonisolated struct SceneEffect: Identifiable {
+        nonisolated struct Pass: Identifiable {
             let id: Int?
             /// Original authored pass object, retained beside the typed
             /// projection so future material/provider fields are not erased.
@@ -53,7 +53,7 @@ struct SceneDocument {
     var sourceWitness: String? = nil
 }
 
-extension SceneDocument {
+nonisolated extension SceneDocument {
     var materialInstancesByLayerID: [Int: SceneLayerMaterialInstance] {
         Dictionary(uniqueKeysWithValues: objects.compactMap { object in
             object.materialInstance.map { (object.id, $0) }
@@ -62,7 +62,7 @@ extension SceneDocument {
 }
 
 nonisolated struct SceneDocumentLoader {
-    enum LoadError: LocalizedError {
+    nonisolated enum LoadError: LocalizedError {
         case missingSceneJSON
         case invalidSceneJSON(String)
         case duplicateObjectIDs(String, [Int])

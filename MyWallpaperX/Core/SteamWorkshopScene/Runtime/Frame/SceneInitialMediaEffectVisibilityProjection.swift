@@ -5,7 +5,7 @@ import Foundation
 /// published thumbnail, so these effects are inactive until a future unified
 /// dynamic-topology owner supports their event lifecycle.
 nonisolated enum SceneInitialMediaEffectVisibilityProjection {
-    struct EffectOwner: Hashable {
+    nonisolated struct EffectOwner: Hashable {
         let layerID: Int
         let effectIndex: Int
     }

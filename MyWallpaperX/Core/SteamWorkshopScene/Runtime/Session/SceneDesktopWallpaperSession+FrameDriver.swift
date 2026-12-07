@@ -198,7 +198,7 @@ extension SceneDesktopWallpaperSession {
             : SceneFramePerformanceTelemetry.productEvidence(sessionID: lifecycleID)
         performanceTelemetry?.recordDriverCallback()
 #else
-        let performanceTelemetry = SceneFramePerformanceTelemetry.debugEvidence
+        let performanceTelemetry: SceneFramePerformanceTelemetry? = SceneFramePerformanceTelemetry.debugEvidence
 #endif
         updateMouseLocations()
 #if DEBUG

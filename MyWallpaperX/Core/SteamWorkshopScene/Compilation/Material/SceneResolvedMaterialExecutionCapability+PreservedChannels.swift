@@ -1,7 +1,7 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
-    struct PreservedChannelGraphRejection {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
+    nonisolated struct PreservedChannelGraphRejection {
         let target: Graph.TextureIdentity
         let reasonCode: String
         let detailCode: String
@@ -597,7 +597,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
     }
 }
 
-private struct PreservedChannelTarget {
+private nonisolated struct PreservedChannelTarget {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
     let declaration: Graph.RenderTarget
@@ -638,6 +638,6 @@ private struct PreservedChannelTarget {
     }
 }
 
-private extension Array {
+private nonisolated extension Array {
     var only: Element? { count == 1 ? self[0] : nil }
 }

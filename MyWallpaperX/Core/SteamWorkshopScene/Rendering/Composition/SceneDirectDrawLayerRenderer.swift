@@ -1,4 +1,4 @@
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func drawQuadLayer(
         layer: SceneRenderDescriptor.Layer,
         resolvedFramePlan: SceneResolvedMaterialFrameTargetPlan?,

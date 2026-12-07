@@ -62,7 +62,7 @@ extension WallpaperManager {
         DispatchQueue.main.async { consumers.forEach { $0.completion(nil) } }
     }
 
-    func removeThumbnailInFlight(for normalizedPath: String) {
+    nonisolated func removeThumbnailInFlight(for normalizedPath: String) {
         if let retired = thumbnailInFlight.removeValue(forKey: normalizedPath) {
             let consumers = retired.consumers
             DispatchQueue.main.async { consumers.forEach { $0.completion(nil) } }
@@ -96,7 +96,7 @@ extension WallpaperManager {
         return revision
     }
 
-    private func isCurrentThumbnailGeneration(_ source: VideoThumbnailGeneration) -> Bool {
+    private nonisolated func isCurrentThumbnailGeneration(_ source: VideoThumbnailGeneration) -> Bool {
         cacheGenerationLock.withLock { thumbnailInFlight[source.path] === source }
     }
 
@@ -244,7 +244,7 @@ extension WallpaperManager {
         return .pending
     }
 
-    func thumbnailPixelSize(at path: String) -> CGSize? {
+    nonisolated func thumbnailPixelSize(at path: String) -> CGSize? {
         guard let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL,
             [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -253,7 +253,7 @@ extension WallpaperManager {
         return CGSize(width: width.doubleValue, height: height.doubleValue)
     }
 
-    private func generateThumbnailAsset(_ source: VideoThumbnailGeneration, request: ThumbnailRequest?,
+    private nonisolated func generateThumbnailAsset(_ source: VideoThumbnailGeneration, request: ThumbnailRequest?,
                                         storedPixels: CGSize? = nil, asset: AVURLAsset? = nil, nativeSize: CGSize? = nil) {
         thumbnailQueue.async {
             guard self.isCurrentThumbnailGeneration(source) else { return }
@@ -314,7 +314,7 @@ extension WallpaperManager {
         }
     }
 
-    private func thumbnailNativeSize(for asset: AVAsset) async -> CGSize? {
+    private nonisolated func thumbnailNativeSize(for asset: AVAsset) async -> CGSize? {
         guard let tracks = try? await asset.loadTracks(withMediaType: .video), let track = tracks.first,
               let size = try? await track.load(.naturalSize),
               let transform = try? await track.load(.preferredTransform) else { return nil }
@@ -330,7 +330,7 @@ extension WallpaperManager {
         return asset
     }
 
-    private func finishThumbnailAsset(_ source: VideoThumbnailGeneration, asset: AVURLAsset, nativeSize: CGSize?,
+    private nonisolated func finishThumbnailAsset(_ source: VideoThumbnailGeneration, asset: AVURLAsset, nativeSize: CGSize?,
                                       pixels: CGSize?, jpeg: Data? = nil) {
         let staged = jpeg.map { _ in
             thumbnailCacheDirectory.appendingPathComponent(".thumbnail-\(UUID().uuidString).pending", isDirectory: false)
@@ -375,9 +375,11 @@ extension WallpaperManager {
         let deliveries = completed
         let wroteJPEG = published && staged != nil
         DispatchQueue.main.async {
-            let current = self.thumbnailForDelivery(output, forSource: source.path, generation: source.generation)
-            if wroteJPEG, current != nil { self.notifyThumbnailReady(forPath: source.path) }
-            deliveries.forEach { $0.completion(current) }
+            MainActor.assumeIsolated {
+                let current = self.thumbnailForDelivery(output, forSource: source.path, generation: source.generation)
+                if wroteJPEG, current != nil { self.notifyThumbnailReady(forPath: source.path) }
+                deliveries.forEach { $0.completion(current) }
+            }
         }
         if let pixels, let request = remaining.compactMap(\.request).max(by: {
             $0.scale(for: nativeSize ?? pixels) < $1.scale(for: nativeSize ?? pixels)
@@ -386,7 +388,7 @@ extension WallpaperManager {
         }
     }
 
-    private func publishThumbnailJPEG(_ staged: URL, source: VideoThumbnailGeneration) -> Bool {
+    private nonisolated func publishThumbnailJPEG(_ staged: URL, source: VideoThumbnailGeneration) -> Bool {
         let files = FileManager.default
         let slot = source.outputURL.deletingLastPathComponent()
         do { try files.createDirectory(at: slot, withIntermediateDirectories: true) }

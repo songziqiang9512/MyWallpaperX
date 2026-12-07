@@ -3,7 +3,7 @@ import Foundation
 /// Launch-owned animation positions. The existing SceneClock supplies cadence;
 /// surfaces retain pose/physics/GPU resources and consume this one sample frame.
 nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable {
-    struct LayerFrame {
+    nonisolated struct LayerFrame {
         let samples: [ScenePuppetAnimationEvaluator.FrameSample?]
         let blends: [Double]?
         let selection: ScenePuppetAnimationSelection?
@@ -18,7 +18,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         }
     }
 
-    struct FrameSnapshot {
+    nonisolated struct FrameSnapshot {
         let frameIndex: UInt64
         let sceneTime: Double
         fileprivate let layers: [Int: LayerFrame]
@@ -29,7 +29,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         subscript(layerID: Int) -> LayerFrame? { layers[layerID] }
     }
 
-    enum Failure: Error, Equatable {
+    nonisolated enum Failure: Error, Equatable {
         case conflictingDefinition(layerID: Int)
         case unmatchedAnimationLayer(layerID: Int)
         case unconsumedCadence(frameIndex: UInt64)
@@ -43,7 +43,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         case unknownSingleAnimation(layerID: Int, animationID: Int)
     }
 
-    private struct ClipDefinition: Equatable {
+    nonisolated private struct ClipDefinition: Equatable {
         let identity: ScenePuppetAnimationIdentity
         let layer: ScenePuppetAnimationLayer
         let animation: SceneMdlPuppetAnimation
@@ -73,7 +73,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         }
     }
 
-    private struct LayerDefinition: Equatable {
+    nonisolated private struct LayerDefinition: Equatable {
         let composition: String
         let clips: [ClipDefinition]
         let availableSingleAnimations: [SceneMdlPuppetAnimation]
@@ -86,7 +86,7 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         }
     }
 
-    private struct ClipState {
+    nonisolated private struct ClipState {
         var playbackTime: Double?
         var phaseOffset: Double = 0
         var explicitFrame: Double?
@@ -113,24 +113,24 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         }
     }
 
-    private struct EventCrossing {
+    nonisolated private struct EventCrossing {
         let clipIndex: Int
         let eventIndex: Int
         let fraction: Double
     }
 
-    private struct Member {
+    nonisolated private struct Member {
         let clip: ClipDefinition
         var state: ClipState
     }
 
-    private struct LayerState {
+    nonisolated private struct LayerState {
         var members: [Member]
         var selection: ScenePuppetAnimationSelection
         var membershipRevision: UInt64 = 0
     }
 
-    private struct CommandKey: Hashable, Comparable {
+    nonisolated private struct CommandKey: Hashable, Comparable {
         let epoch: UInt64
         let ordinal: UInt32
         static func < (lhs: Self, rhs: Self) -> Bool {

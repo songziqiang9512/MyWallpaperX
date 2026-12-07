@@ -25,14 +25,14 @@ nonisolated extension SceneTexContainer {
 }
 
 nonisolated struct SceneTexContainer {
-    enum ContainerVersion: String {
+    nonisolated enum ContainerVersion: String {
         case texb0001 = "TEXB0001"
         case texb0002 = "TEXB0002"
         case texb0003 = "TEXB0003"
         case texb0004 = "TEXB0004"
     }
 
-    struct Mip {
+    nonisolated struct Mip {
         let width: Int
         let height: Int
         let depth: Int
@@ -46,11 +46,11 @@ nonisolated struct SceneTexContainer {
         }
     }
 
-    struct Image {
+    nonisolated struct Image {
         let mips: [Mip]
     }
 
-    enum Condition: Hashable, Sendable {
+    nonisolated enum Condition: Hashable, Sendable {
         case boolean(propertyKey: String)
         case equals(propertyKey: String, value: String)
 
@@ -61,7 +61,7 @@ nonisolated struct SceneTexContainer {
         }
     }
 
-    struct ConditionalPatch: Sendable {
+    nonisolated struct ConditionalPatch: Sendable {
         let mipLevel: Int
         let x: Int
         let y: Int
@@ -70,7 +70,7 @@ nonisolated struct SceneTexContainer {
         let data: Data
     }
 
-    struct ConditionalVariant: Sendable {
+    nonisolated struct ConditionalVariant: Sendable {
         let id: UInt32
         let condition: Condition
         let mipPatches: [ConditionalPatch]
@@ -107,7 +107,7 @@ nonisolated struct SceneTexContainer {
         return CGSize(width: mapped.width / 2, height: mapped.height / 2)
     }
 
-    struct SpriteFrame {
+    nonisolated struct SpriteFrame {
         let imageIndex: Int
         let duration: Float
         let origin: SIMD2<Float>
@@ -211,8 +211,8 @@ nonisolated struct SceneTexContainer {
 }
 
 nonisolated struct SceneTexContainerReader {
-    struct ColorMipPreparation {
-        enum RawRGBA {
+    nonisolated struct ColorMipPreparation {
+        nonisolated enum RawRGBA {
             case maximumLongEdge(Int, projectsWithinLimit: Bool = false)
             case projection(minimumExtent: SIMD2<Int>?)
 
@@ -263,12 +263,12 @@ nonisolated struct SceneTexContainerReader {
         }
     }
 
-    enum Prepared {
+    nonisolated enum Prepared {
         case full(SceneTexContainer)
         case indexedColor(ColorMipIndex)
     }
 
-    struct ColorMipIndex {
+    nonisolated struct ColorMipIndex {
         let format: UInt32
         let flags: UInt32
         let textureWidth: Int
@@ -298,7 +298,7 @@ nonisolated struct SceneTexContainerReader {
         }
     }
 
-    enum ReadError: LocalizedError {
+    nonisolated enum ReadError: LocalizedError {
         case invalidHeader
         case invalidMipTable
         case invalidSpriteTable

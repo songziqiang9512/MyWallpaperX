@@ -1,7 +1,7 @@
 import Foundation
 
 nonisolated struct SceneGraphAdmissionFailure: Error, Equatable {
-    enum Code: String, Equatable {
+    nonisolated enum Code: String, Equatable {
         case invalidGraph
         case graphBlocked
         case descriptorMismatch
@@ -36,8 +36,8 @@ nonisolated struct SceneGraphConditionSchemaEvidence: Equatable, Sendable {
 }
 
 nonisolated struct SceneGraphConditionComboSnapshot: Equatable, Sendable {
-    struct Provider: Equatable, Sendable {
-        enum Source: String, Equatable, Sendable {
+    nonisolated struct Provider: Equatable, Sendable {
+        nonisolated enum Source: String, Equatable, Sendable {
             case material
             case instance
         }
@@ -48,7 +48,7 @@ nonisolated struct SceneGraphConditionComboSnapshot: Equatable, Sendable {
         let value: Int64
     }
 
-    struct Binding: Equatable, Sendable {
+    nonisolated struct Binding: Equatable, Sendable {
         let name: String
         let value: Int64
         let providers: [Provider]
@@ -196,8 +196,8 @@ nonisolated struct SceneGraphConditionProviderSet {
 }
 
 nonisolated struct SceneGraphConditionEvaluator {
-    private struct Clause {
-        enum Comparison { case equal, ge, gt, le, lt }
+    nonisolated private struct Clause {
+        nonisolated enum Comparison { case equal, ge, gt, le, lt }
         let name: String
         let expected: Int64
         let comparison: Comparison

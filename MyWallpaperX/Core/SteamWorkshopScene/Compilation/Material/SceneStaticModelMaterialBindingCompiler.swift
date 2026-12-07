@@ -3,7 +3,7 @@ import Foundation
 /// Addresses the fixed model renderer's existing channels through a strict
 /// authored interface proof. This does not execute a custom shader program.
 nonisolated struct SceneStaticModelMaterialBindingCompiler {
-    private struct Interface {
+    nonisolated private struct Interface {
         let channel: SceneStaticModelMaterialBindings.Channel
         let name: String
         let type: SceneAuthoredShaderValueType
@@ -22,7 +22,7 @@ nonisolated struct SceneStaticModelMaterialBindingCompiler {
         )
     }
 
-    private struct InterfaceKey: Hashable {
+    nonisolated private struct InterfaceKey: Hashable {
         let shader: String
         let combos: [String: Int]
     }

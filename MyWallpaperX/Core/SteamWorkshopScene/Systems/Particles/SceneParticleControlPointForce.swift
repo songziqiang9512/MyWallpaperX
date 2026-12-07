@@ -82,7 +82,7 @@ nonisolated enum SceneParticleControlPointForceAdmission {
 }
 
 nonisolated struct SceneParticleControlPointForcePlan {
-    enum SourceSpace: Sendable { case local, world }
+    nonisolated enum SourceSpace: Sendable { case local, world }
     let controlPoint: Int
     let origin: SIMD3<Double>
     let acceleration: Double

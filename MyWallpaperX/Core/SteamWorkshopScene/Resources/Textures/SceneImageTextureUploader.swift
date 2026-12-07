@@ -233,7 +233,7 @@ nonisolated final class SceneTextureUploadCommandQueue: @unchecked Sendable {
 nonisolated enum SceneImageTextureUploader {
     static let pngSignature: [UInt8] = [137, 80, 78, 71, 13, 10, 26, 10]
 
-    private struct SourceImageLayout {
+    nonisolated private struct SourceImageLayout {
         let width: Int
         let height: Int
         let orientation: Int
@@ -371,7 +371,7 @@ nonisolated enum SceneImageTextureUploader {
             provider: provider, decode: nil, shouldInterpolate: false, intent: image.renderingIntent)
     }
 
-    private enum PNGSourcePixels {
+    nonisolated private enum PNGSourcePixels {
         case still(Data)
         case animated
     }
@@ -543,17 +543,17 @@ nonisolated enum SceneImageTextureUploader {
         (1...16_384).contains(width) && (1...16_384).contains(height)
     }
 
-    enum MipmapGeneration {
+    nonisolated enum MipmapGeneration {
         case fullChain
         case baseLevelOnly
     }
 
-    private enum UploadFailure: Error {
+    nonisolated private enum UploadFailure: Error {
         case allocation
         case mipmapGeneration(String)
     }
 
-    enum EncodedPreservedChannelsError: Error, Equatable {
+    nonisolated enum EncodedPreservedChannelsError: Error, Equatable {
         case emptySource
         case imageSourceUnavailable
         case metadataUnavailable

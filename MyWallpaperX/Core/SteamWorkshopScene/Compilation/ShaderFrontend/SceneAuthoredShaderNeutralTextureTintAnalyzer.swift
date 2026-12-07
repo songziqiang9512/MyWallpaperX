@@ -11,7 +11,7 @@ nonisolated enum SceneAuthoredShaderNeutralTextureTintAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let textureSlot: Int
         let positionMatrixUniformName: String
         let tintUniformName: String

@@ -40,7 +40,7 @@ nonisolated struct SceneParticleCollisionPlanePlan: Equatable, Sendable {
     let bounceFactor: Double
 }
 
-extension SceneParticleOperator {
+nonisolated extension SceneParticleOperator {
     nonisolated var collisionPlanePlan: SceneParticleCollisionPlanePlan? {
         guard case let .collisionPlane(value) = kind,
               rawFlags == 0,

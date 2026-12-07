@@ -6,12 +6,12 @@ nonisolated private struct SceneGraphExecutionSignatureEnvelope: Encodable {
 }
 
 nonisolated private struct SceneGraphExecutionPlanSignature: Encodable {
-    struct Extent: Encodable {
+    nonisolated struct Extent: Encodable {
         let width: Int
         let height: Int
     }
 
-    struct Lifetime: Encodable {
+    nonisolated struct Lifetime: Encodable {
         let firstWrite: Int
         let lastWrite: Int
         let firstRead: Int?
@@ -19,7 +19,7 @@ nonisolated private struct SceneGraphExecutionPlanSignature: Encodable {
         let requiresHistorySeed: Bool
     }
 
-    struct LogicalTarget: Encodable {
+    nonisolated struct LogicalTarget: Encodable {
         let identity: SceneAuthoredEffectRenderPlan.TextureIdentity
         let extent: Extent?
         let format: String?
@@ -29,7 +29,7 @@ nonisolated private struct SceneGraphExecutionPlanSignature: Encodable {
         let initialClear: [Double]?
     }
 
-    struct Command: Encodable {
+    nonisolated struct Command: Encodable {
         let nodeIndex: Int
         let kind: String
         let source: SceneAuthoredEffectRenderPlan.TextureIdentity
@@ -92,12 +92,12 @@ nonisolated private struct SceneGraphExecutionPlanSignature: Encodable {
 }
 
 nonisolated extension SceneGraphExecutionState {
-    struct PersistentProjection {
+    nonisolated struct PersistentProjection {
         let mapping: [Identity: VersionedResource]
         let initialized: Set<PhysicalToken>
     }
 
-    struct ExecutionSignatures {
+    nonisolated struct ExecutionSignatures {
         let topology: Data
         let complete: Data
     }

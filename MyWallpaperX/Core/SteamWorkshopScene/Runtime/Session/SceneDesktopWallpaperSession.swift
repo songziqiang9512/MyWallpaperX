@@ -375,7 +375,9 @@ final class SceneDesktopWallpaperSession {
         mediaThumbnailTextures = SceneMediaThumbnailTextureStore(
             device: context.preparedDeviceResources.device,
             textureUploadCommandQueue: context.preparedDeviceResources.baseImages.textureLoader.uploadCommandQueue,
-            onPublication: { [weak self] store in self?.enqueueMediaThumbnailPublication(store) }
+            onPublication: { [weak self] store in
+                Task { @MainActor [weak self] in self?.enqueueMediaThumbnailPublication(store) }
+            }
         )
         installUserShortcuts(context.userShortcuts)
         self.userPropertyTextureLoad = userPropertyTextureLoad

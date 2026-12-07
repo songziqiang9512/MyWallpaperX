@@ -4,17 +4,17 @@ import Foundation
 /// analyzers decline them. The proof separates one color source from auxiliary
 /// scalar/data samplers and never selects by effect or shader identity.
 nonisolated extension SceneAuthoredShaderGeneratedStraightRGBAAnalyzer {
-    enum SourceCarriedTransfer: Equatable {
+    nonisolated enum SourceCarriedTransfer: Equatable {
         case preserving
         case straight
     }
 
-    enum SourceCarriedShape: Equatable {
+    nonisolated enum SourceCarriedShape: Equatable {
         case existing
         case generatedCarrier
     }
 
-    struct SourceCarriedFact: Equatable {
+    nonisolated struct SourceCarriedFact: Equatable {
         let sourceSlot: Int
         let transfer: SourceCarriedTransfer
         let shape: SourceCarriedShape

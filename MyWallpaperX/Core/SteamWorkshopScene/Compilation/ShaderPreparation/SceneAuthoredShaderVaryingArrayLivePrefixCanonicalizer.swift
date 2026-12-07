@@ -7,12 +7,12 @@ import Foundation
 /// keeps the authored source as truth while avoiding interface locations that
 /// no stage can observe.
 nonisolated enum SceneAuthoredShaderVaryingArrayLivePrefixCanonicalizer {
-    struct Pair {
+    nonisolated struct Pair {
         let vertex: String
         let fragment: String
     }
 
-    private struct Shape: Equatable {
+    nonisolated private struct Shape: Equatable {
         let type: String
         let count: Int
     }
@@ -22,7 +22,7 @@ nonisolated enum SceneAuthoredShaderVaryingArrayLivePrefixCanonicalizer {
     /// liveness is insufficient when a packed varying is compacted. Keep the
     /// mask deliberately small and exact: an element access covers all four
     /// components, while a proven `.x`/`.y`/`.z`/`.w` access covers one.
-    private struct ComponentMask: OptionSet, Hashable {
+    nonisolated private struct ComponentMask: OptionSet, Hashable {
         let rawValue: UInt8
 
         static let x = ComponentMask(rawValue: 1 << 0)
@@ -32,13 +32,13 @@ nonisolated enum SceneAuthoredShaderVaryingArrayLivePrefixCanonicalizer {
         static let all: ComponentMask = [.x, .y, .z, .w]
     }
 
-    private struct ReferenceFacts {
+    nonisolated private struct ReferenceFacts {
         let indices: Set<Int>
         let writes: [Int: ComponentMask]
         let reads: [Int: ComponentMask]
     }
 
-    private struct LoopReplacement {
+    nonisolated private struct LoopReplacement {
         let range: Range<String.Index>
         let source: String
         let bodyRange: Range<String.Index>

@@ -51,12 +51,12 @@ nonisolated enum SceneShaderColorRepresentationResolution: Codable, Hashable, Se
 }
 
 nonisolated struct SceneTextureSampling: Equatable, Hashable, Sendable {
-    enum Filter: String, Equatable, Sendable {
+    nonisolated enum Filter: String, Equatable, Sendable {
         case linear
         case nearest
     }
 
-    enum AddressMode: String, Equatable, Sendable {
+    nonisolated enum AddressMode: String, Equatable, Sendable {
         case clampToEdge
         case repeatWrap
     }
@@ -156,7 +156,7 @@ nonisolated struct SceneTextureSampling: Equatable, Hashable, Sendable {
     }
 }
 
-struct SceneTextureSamplerStateSet {
+nonisolated struct SceneTextureSamplerStateSet {
     private let linearClamp: MTLSamplerState
     private let linearRepeat: MTLSamplerState
     private let nearestClamp: MTLSamplerState

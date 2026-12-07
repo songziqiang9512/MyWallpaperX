@@ -33,16 +33,16 @@ nonisolated enum SceneTimelinePlaybackFailure: Error, Equatable, Sendable {
 /// 唯一的 Timeline 播放状态。每个已编译 playback owner 只保一份本地播放位置，并消费
 /// 现有 SceneClock 的绝对时间；不创建第二套 clock、property registry 或 animation IR。
 nonisolated final class SceneTimelinePlaybackRuntime: @unchecked Sendable {
-    private enum Playback: Equatable {
+    nonisolated private enum Playback: Equatable {
         case playing(anchorSceneTime: Double, anchorElapsedFrames: Double)
         case paused(elapsedFrames: Double)
     }
-    private struct State: Equatable {
+    nonisolated private struct State: Equatable {
         var playback: Playback
         var publishedFrame: Double = 0
         var rate: Double = 1
     }
-    fileprivate struct PublicationPosition {
+    nonisolated fileprivate struct PublicationPosition {
         let stateIndex: Int
         let end: Double
     }

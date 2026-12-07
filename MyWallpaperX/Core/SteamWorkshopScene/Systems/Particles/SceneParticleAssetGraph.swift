@@ -68,7 +68,7 @@ nonisolated struct SceneParticleAssetGraph: Sendable {
 }
 
 nonisolated struct SceneParticleAssetDiagnostic: Codable, Equatable, Hashable, Sendable {
-    enum Kind: String, Codable, Sendable {
+    nonisolated enum Kind: String, Codable, Sendable {
         case missingDefinition
         case invalidDefinition
         case cyclicChildReference
@@ -90,7 +90,7 @@ nonisolated struct SceneParticleAssetDiagnostic: Codable, Equatable, Hashable, S
 nonisolated struct SceneParticleAssetGraphLoader {
     /// Captured once for this launch, including failed leaves. Discovery may
     /// inspect a hidden root; its hard read failure belongs to actual adoption.
-    enum PreparedDefinition {
+    nonisolated enum PreparedDefinition {
         case parsed(SceneParticleDefinition)
         case missing
         case invalid

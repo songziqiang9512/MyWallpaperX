@@ -4,7 +4,7 @@ import Foundation
 /// scalars lower to the image compositor; scrolling, non-neutral, host or
 /// user-bound scalars retain the complete source Program and typed producers.
 nonisolated enum SceneBaseMaterialColorModulationCompiler {
-    struct Binding: Sendable {
+    nonisolated struct Binding: Sendable {
         let modelPath: String
         /// First authored reference supplies the shared material's context;
         /// all admitted references and dynamic instances consume this target.

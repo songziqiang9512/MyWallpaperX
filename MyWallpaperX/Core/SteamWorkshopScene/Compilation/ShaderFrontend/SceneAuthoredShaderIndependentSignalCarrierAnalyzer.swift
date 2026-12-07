@@ -7,7 +7,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalCarrierAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct AuxiliaryValue: Equatable {
+    nonisolated private struct AuxiliaryValue: Equatable {
         let slot: Int
         let sampleIndex: Int
         let width: Int
@@ -15,17 +15,17 @@ nonisolated enum SceneAuthoredShaderIndependentSignalCarrierAnalyzer {
         var rgbUsesAlpha = false
         var hasSourceAlpha = false
     }
-    private enum ValueRole: Equatable {
+    nonisolated private enum ValueRole: Equatable {
         case carrier, bounded01, scalar, other
         case auxiliary(AuxiliaryValue)
         case rgbaInjection(Int)
     }
-    private struct ScalarContext {
+    nonisolated private struct ScalarContext {
         let state: SceneAuthoredShaderIndependentSignalScalarContract.State
         let dataSlots: Set<Int>
     }
-    private struct Call { let name: String; let arguments: [[Token]] }
-    private struct Sample { let index: Int; let slot: Int; let projection: String? }
+    nonisolated private struct Call { let name: String; let arguments: [[Token]] }
+    nonisolated private struct Sample { let index: Int; let slot: Int; let projection: String? }
 
     static func analyze(_ fragment: Unit) -> Int? {
         guard fragment.stage == .fragment,

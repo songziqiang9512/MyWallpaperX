@@ -2,7 +2,7 @@ import CoreGraphics
 import Metal
 import simd
 
-extension SceneMetalRenderer {
+nonisolated extension SceneMetalRenderer {
     func firstNativeModelLayer(_ precomputed: [Int: [StaticModelDraw]]?,
         orderedLayers: [SceneRenderDescriptor.Layer], visible: Set<Int>,
         worldFrames: [Int: simd_float4x4], snapshot: SceneDynamicSnapshot,
@@ -36,7 +36,7 @@ extension SceneMetalRenderer {
         return first
     }
 
-    struct StaticModelDraw {
+    nonisolated struct StaticModelDraw {
         let entry: ScenePreparedStaticModelResources.Entry
         let mesh: SceneStaticModelMesh
         let texture: MTLTexture
@@ -52,15 +52,15 @@ extension SceneMetalRenderer {
 
     /// Pass-scoped scene depth in one command buffer. Models and qualified
     /// terminals share first-clear/resource decisions, including failed leases.
-    final class StaticModelFrame {
-        struct VolumeOccluder {
+    nonisolated final class StaticModelFrame {
+        nonisolated struct VolumeOccluder {
             let mesh: SceneStaticModelMesh
             let modelToClip: simd_float4x4
             let cullMode: MTLCullMode
             let testsDepth: Bool
         }
 
-        struct Depth {
+        nonisolated struct Depth {
             let acquisition: SceneParticleDepthTargetPool.Acquisition
             /// Particle depth retains its original independent clear policy.
             let clears: Bool
@@ -70,9 +70,9 @@ extension SceneMetalRenderer {
                 return nil
             }
         }
-        private enum RootModelProjection { case unwritten, perspective, incompatible }
+        nonisolated private enum RootModelProjection { case unwritten, perspective, incompatible }
 
-        private final class SceneDepthDomain {
+        nonisolated private final class SceneDepthDomain {
             // Keep the pass alive while its ObjectIdentifier is a domain key.
             let pass: SceneMainPassEncoder
             let depth: Depth
@@ -84,7 +84,7 @@ extension SceneMetalRenderer {
             }
         }
         private let commandBuffer: MTLCommandBuffer
-        enum VolumeOcclusion { case inactive, replay, witness, witnessed }
+        nonisolated enum VolumeOcclusion { case inactive, replay, witness, witnessed }
 
         var volumeOcclusion: VolumeOcclusion
         var volumeOccluders: [VolumeOccluder] = []

@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-extension SceneParticleMetalPipeline {
+nonisolated extension SceneParticleMetalPipeline {
     func drawBatches(
         _ batches: [PreparedBatch],
         model: simd_float4x4,

@@ -5,14 +5,14 @@ import simd
 /// Immutable launch-prepared resources for direct `objects[].model` layers.
 /// Geometry production joins the existing renderer/main pass; this type owns
 /// no command queue, frame target, compositor, or mutable playback state.
-struct ScenePreparedStaticModelResources {
-    enum AlbedoSource: Equatable {
+nonisolated struct ScenePreparedStaticModelResources {
+    nonisolated enum AlbedoSource: Equatable {
         case asset(SceneAssetTextureIdentity)
         case named(SceneNamedTextureReference)
     }
 
-    struct MaterialPlan {
-        struct Item {
+    nonisolated struct MaterialPlan {
+        nonisolated struct Item {
             let pass: SceneRenderDescriptor.MaterialPassDescriptor
             let material: SceneStaticModelMaterial
             let albedoSource: AlbedoSource?
@@ -32,14 +32,14 @@ struct ScenePreparedStaticModelResources {
             colorOnlyAlbedoAssets: [], shadowConstrainedAlbedoAssets: [], hasPotentialShadowLights: false)
     }
 
-    enum FutureVisibilityFailure: Equatable {
+    nonisolated enum FutureVisibilityFailure: Equatable {
         case selection(ScenePuppetAnimationSelectionFailure)
         case evaluation(ScenePuppetAnimationEvaluationFailure)
     }
 
     /// Immutable preparation shared by instances. Playback and vertex storage
     /// are allocated by the existing surface-owned Puppet state.
-    struct Animation {
+    nonisolated struct Animation {
         let vertices: [SceneMdlStaticModel.Vertex]
         let selection: ScenePuppetAnimationSelection
         let evaluator: ScenePuppetAnimationEvaluator
@@ -48,13 +48,13 @@ struct ScenePreparedStaticModelResources {
         let futureVisibilityFailure: FutureVisibilityFailure?
     }
 
-    private struct AnimationAsset {
+    nonisolated private struct AnimationAsset {
         let model: SceneMdlStaticModel
         let animations: Result<SceneMdlPuppetAnimationSet?, Error>
         let attachments: Result<[SceneMdlPuppetAttachment], Error>
     }
 
-    struct Entry {
+    nonisolated struct Entry {
         let modelPath: String
         let materialPath: String
         let dynamicMaterialPath: String
@@ -259,7 +259,7 @@ struct ScenePreparedStaticModelResources {
                 return .init(pipeline: nil, preparesShadows: false, entriesByLayerID: [:], hasNoPotentialShadowMaps: true)
             }
 
-            struct PreparedGeometry {
+            nonisolated struct PreparedGeometry {
                 let materialPath: String
                 let mesh: SceneStaticModelMesh
                 let geometryState: SceneMdlStaticModel.GeometryState

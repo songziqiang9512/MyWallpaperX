@@ -7,7 +7,7 @@ typealias SceneScriptUserShortcutDispatch = @Sendable (
 ) -> Int32
 
 nonisolated enum SceneScriptUserShortcutBridge {
-    private final class Context {
+    nonisolated private final class Context {
         let gesture: ScenePlaybackShortcutGesture
         let dispatch: SceneScriptUserShortcutDispatch
 

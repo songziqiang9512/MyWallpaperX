@@ -4,7 +4,7 @@ import Foundation
 /// indexes fixed-size function-parameter arrays. The emitter clamps both bound
 /// uniforms to the proven array extent before the loop can execute.
 nonisolated enum SceneAuthoredShaderBoundedLoopAdmission {
-    struct Result {
+    nonisolated struct Result {
         let iterations: Int
         let boundedUniformReferences: [SceneAuthoredShaderToken: Int]
         let constantParameterArrays: Set<String>

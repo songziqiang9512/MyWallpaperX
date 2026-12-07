@@ -381,7 +381,7 @@ internal static class ProbeHost
     /// 标签命中统计：核对服务端过滤语义（AND/OR/组）——有 requiredtags 时
     /// 全命中行占比应为 100%（AND）或部分（OR 未生效）；taggroups 逐组报告
     /// 组内任意命中占比。每项都统计 requiredtags 的 anyHit/allHit。
-    private static object TagStats(
+    private static object? TagStats(
         IReadOnlyList<PublishedFileDetails> files,
         IReadOnlyList<string> requiredTags,
         IReadOnlyList<string> excludedTags,

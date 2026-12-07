@@ -1,7 +1,7 @@
 import Metal
 import simd
 
-enum SceneOffscreenEffectRenderer {
+nonisolated enum SceneOffscreenEffectRenderer {
     static func beginEncoder(
         commandBuffer: MTLCommandBuffer,
         target: MTLTexture

@@ -1,6 +1,6 @@
 import Metal
 
-enum SceneSolidLayerTexture {
+nonisolated enum SceneSolidLayerTexture {
     static func make(device: MTLDevice) -> MTLTexture? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba8Unorm,

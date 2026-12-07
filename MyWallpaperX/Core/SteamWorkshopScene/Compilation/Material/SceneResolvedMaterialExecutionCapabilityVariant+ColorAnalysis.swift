@@ -327,7 +327,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         return nil
     }
 
-    private enum LaunchColorProfiles {
+    nonisolated private enum LaunchColorProfiles {
         case profiles([[LaunchColorFact?]])
         case unknownInternalGraph
         case invalid
@@ -408,7 +408,7 @@ nonisolated extension SceneResolvedMaterialVariantCache {
         return .profiles(profiles)
     }
 
-    private enum LaunchReference {
+    nonisolated private enum LaunchReference {
         case selected(
             Template.TextureReference,
             purpose: SceneTextureLoadPurpose?

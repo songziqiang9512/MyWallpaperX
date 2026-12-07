@@ -8,7 +8,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBHelperFilterAnalyzer {
     private typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let index: Int
         let close: Int
         let slot: Int
@@ -436,7 +436,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBHelperFilterAnalyzer {
         return true
     }
 
-    private struct ParsedCall {
+    nonisolated private struct ParsedCall {
         let name: String
         let arguments: [ArraySlice<Token>]
     }

@@ -145,7 +145,7 @@ nonisolated enum SceneResolvedMaterialColorBlendEligibility {
 }
 
 nonisolated extension SceneResolvedMaterialVariantCache {
-    enum SceneEnvironmentDemand {
+    nonisolated enum SceneEnvironmentDemand {
         case absent
         case unresolved
         case required

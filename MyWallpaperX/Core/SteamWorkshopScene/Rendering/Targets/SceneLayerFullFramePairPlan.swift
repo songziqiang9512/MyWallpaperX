@@ -6,20 +6,20 @@ import Foundation
 nonisolated struct SceneLayerFullFramePairPlan: Equatable {
     typealias Graph = SceneAuthoredEffectRenderPlan
 
-    enum Member: Int, CaseIterable, Hashable {
+    nonisolated enum Member: Int, CaseIterable, Hashable {
         case zero = 0
         case one = 1
 
         var opposite: Self { self == .zero ? .one : .zero }
     }
 
-    enum NodeKind: String, Equatable {
+    nonisolated enum NodeKind: String, Equatable {
         case material
         case copy
         case swap
     }
 
-    enum Failure: String, Error {
+    nonisolated enum Failure: String, Error {
         case emptyChain = "empty-chain"
         case graphBlocked = "graph-blocked"
         case invalidLayer = "invalid-layer"
@@ -36,7 +36,7 @@ nonisolated struct SceneLayerFullFramePairPlan: Equatable {
         case terminalMemberInvariant = "terminal-member-invariant"
     }
 
-    struct NodeStep: Equatable {
+    nonisolated struct NodeStep: Equatable {
         let nodeIndex: Int
         let definitionPassIndex: Int
         let kind: NodeKind
@@ -47,7 +47,7 @@ nonisolated struct SceneLayerFullFramePairPlan: Equatable {
         let currentMemberAfterNode: Member
     }
 
-    struct EffectStep: Equatable {
+    nonisolated struct EffectStep: Equatable {
         let effect: Graph.EffectKey
         let inputIdentity: Graph.TextureIdentity
         let outputIdentity: Graph.TextureIdentity
@@ -168,7 +168,7 @@ nonisolated struct SceneLayerFullFramePairPlan: Equatable {
         ))
     }
 
-    private struct ValidatedNode {
+    nonisolated private struct ValidatedNode {
         let nodeIndex: Int
         let definitionPassIndex: Int
         let kind: NodeKind
@@ -177,7 +177,7 @@ nonisolated struct SceneLayerFullFramePairPlan: Equatable {
         let compose: Bool
     }
 
-    private struct ValidatedEffect {
+    nonisolated private struct ValidatedEffect {
         let key: Graph.EffectKey
         let inputIdentity: Graph.TextureIdentity
         let outputIdentity: Graph.TextureIdentity

@@ -1,6 +1,6 @@
 import Foundation
 
-extension SceneEffectAdmissionCatalog {
+nonisolated extension SceneEffectAdmissionCatalog {
     nonisolated static func validResolvedMaterialKeys(
         descriptor: SceneRenderDescriptor,
         authoredPlansByLayerID: [Int: [SceneAuthoredEffectRenderPlan]],

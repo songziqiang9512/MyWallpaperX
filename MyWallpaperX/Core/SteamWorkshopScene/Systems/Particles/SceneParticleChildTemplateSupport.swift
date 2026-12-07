@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-enum SceneParticleChildControlPointCopyAdmission {
+nonisolated enum SceneParticleChildControlPointCopyAdmission {
     case disabled
     case ignoredUnused(count: Int)
     case authoredFallback(count: Int)
@@ -11,7 +11,7 @@ enum SceneParticleChildControlPointCopyAdmission {
 
 /// Common size remains separate from the prepared Sprite plane-shape ratio.
 /// Mirroring, rotation, nested scaling, and world movement keep their existing bounds.
-struct SceneParticleChildTransform: Equatable {
+nonisolated struct SceneParticleChildTransform: Equatable {
     private static let minimumScale = 1.0 / 1_024.0
     private static let maximumScale = 1_024.0
 
@@ -64,7 +64,7 @@ struct SceneParticleChildTransform: Equatable {
     }
 }
 
-enum SceneParticleChildTemplateSupport {
+nonisolated enum SceneParticleChildTemplateSupport {
     static func consumesControlPointValues(_ definition: SceneParticleDefinition) -> Bool {
         if definition.emitters.contains(where: {
             definition.emitterControlPointSource(for: $0) != nil
@@ -294,7 +294,7 @@ enum SceneParticleChildTemplateSupport {
     }
 }
 
-extension SceneParticleChildTemplate {
+nonisolated extension SceneParticleChildTemplate {
     func eventValueContext(
         for parent: SceneParticleState
     ) -> SceneParticleEventValueContext {

@@ -140,7 +140,7 @@ nonisolated enum SceneShaderDirective {
     }
 }
 
-extension SceneShaderPreprocessor {
+nonisolated extension SceneShaderPreprocessor {
     nonisolated struct Limits: Codable, Equatable, Sendable {
         let maximumIncludeDepth: Int
         let maximumDependencies: Int
@@ -175,7 +175,7 @@ extension SceneShaderPreprocessor {
     }
 }
 
-extension SceneShaderPreprocessor {
+nonisolated extension SceneShaderPreprocessor {
     nonisolated struct PreparedDigestPayload: Encodable {
         let frontendSchemaVersion: Int
         let sourceDialect: SceneShaderSourceDialect

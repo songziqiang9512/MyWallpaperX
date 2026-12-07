@@ -9,12 +9,12 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
     typealias Variant = SceneResolvedMaterialCompiledVariant
     typealias OutputStorage = SceneResolvedMaterialProgram.OutputStorage
 
-    private struct Reachability {
+    nonisolated private struct Reachability {
         let samplers: [Int: Set<SceneResolvedMaterialShaderSchema.Sampler>]
         let candidatePurposes: [Int: [SceneTextureLoadPurpose?]]
     }
 
-    private enum Entry {
+    nonisolated private enum Entry {
         case ready(Variant)
         case failed(Failure)
     }
@@ -54,7 +54,7 @@ nonisolated final class SceneResolvedMaterialVariantCache: @unchecked Sendable {
         SelectionMemoKey: Result<Variant, Failure>
     ] = [:]
 
-    private struct SelectionMemoKey: Hashable {
+    nonisolated private struct SelectionMemoKey: Hashable {
         let selectionDigest: SceneFrameTextureSelectionDigest
         let implicitFramebufferIdentity: Graph.TextureIdentity?
     }

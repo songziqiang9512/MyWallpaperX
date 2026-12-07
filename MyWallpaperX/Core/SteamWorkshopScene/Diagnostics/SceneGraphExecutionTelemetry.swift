@@ -48,7 +48,7 @@ nonisolated final class SceneGraphExecutionTelemetry: @unchecked Sendable {
         (ProcessInfo.processInfo.environment["MYWALLPAPERX_SCENE_DEBUG_PUPPET_BONE_EVIDENCE"] ?? "")
             .split(separator: ",").compactMap { Int($0) })
 
-    private enum Trigger: String {
+    nonisolated private enum Trigger: String {
         case firstFrame = "first-frame", nextFrame = "next-frame", reset
         case firstSuccess = "first-success", firstFailure = "first-failure"
         case compositorConsume = "compositor-consume"
@@ -70,13 +70,13 @@ nonisolated final class SceneGraphExecutionTelemetry: @unchecked Sendable {
         }
     }
 
-    private enum Reduction {
+    nonisolated private enum Reduction {
         case emit([Trigger])
         case diagnostic(String)
         case none
     }
 
-    private struct SubjectKey: Hashable {
+    nonisolated private struct SubjectKey: Hashable {
         let runtimeInstanceIdentity: String
         let effect: SceneGraphExecutionEffectIdentity
         let graphIdentity: String
@@ -93,13 +93,13 @@ nonisolated final class SceneGraphExecutionTelemetry: @unchecked Sendable {
         }
     }
 
-    private struct ResetSignature: Equatable {
+    nonisolated private struct ResetSignature: Equatable {
         let reason: SceneGraphExecutionResetReason
         let allocationGeneration: UInt64
         let mappingGeneration: UInt64
     }
 
-    private struct TransactionSignature: Equatable {
+    nonisolated private struct TransactionSignature: Equatable {
         let frameIndex, allocationGeneration, mappingGeneration: UInt64
         let nodeSequence, mappingBefore, mappingAfter: String
         let targetDescriptors: String?
@@ -138,7 +138,7 @@ nonisolated final class SceneGraphExecutionTelemetry: @unchecked Sendable {
         }
     }
 
-    private struct TransactionRecord {
+    nonisolated private struct TransactionRecord {
         let identity: String
         let signature: TransactionSignature
         var consumed: Bool
@@ -146,7 +146,7 @@ nonisolated final class SceneGraphExecutionTelemetry: @unchecked Sendable {
         var conflictDiagnosed = false
     }
 
-    private struct SubjectState {
+    nonisolated private struct SubjectState {
         let firstFrame: UInt64
         var nextFrameRecorded = false
         var resetIsActive = false

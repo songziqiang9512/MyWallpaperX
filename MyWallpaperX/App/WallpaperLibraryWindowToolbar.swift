@@ -189,10 +189,12 @@ import Combine
                         outgoing.animator().alphaValue = 0
                         header.animator().alphaValue = 1
                     } completionHandler: { [weak self, weak outgoing, weak header] in
-                        guard let self, generation == self.headerCrossfadeGeneration else { return }
-                        self.isHeaderCrossfading = false
-                        outgoing?.removeFromSuperview()
-                        header?.alphaValue = 1
+                        MainActor.assumeIsolated {
+                            guard let self, generation == self.headerCrossfadeGeneration else { return }
+                            self.isHeaderCrossfading = false
+                            outgoing?.removeFromSuperview()
+                            header?.alphaValue = 1
+                        }
                     }
                 } else {
                     let reducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -204,9 +206,11 @@ import Combine
                             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
                             header.animator().alphaValue = 1
                         } completionHandler: { [weak self, weak header] in
-                            guard let self, generation == self.headerCrossfadeGeneration else { return }
-                            self.isHeaderCrossfading = false
-                            header?.alphaValue = 1
+                            MainActor.assumeIsolated {
+                                guard let self, generation == self.headerCrossfadeGeneration else { return }
+                                self.isHeaderCrossfading = false
+                                header?.alphaValue = 1
+                            }
                         }
                     } else {
                         isHeaderCrossfading = false

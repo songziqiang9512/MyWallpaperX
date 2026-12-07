@@ -3,7 +3,7 @@ import CoreVideo
 import Metal
 
 final class SceneVideoTextureSource {
-    struct Frame {
+    nonisolated struct Frame {
         let texture: MTLTexture
         let content: SceneTextureContent
         let contentGeneration: UInt64
@@ -87,7 +87,9 @@ final class SceneVideoTextureSource {
     let owner: SceneVideoTexturePlaybackOwner
     let sourceIncarnation = UUID()
     private let capturesLifecycleObservations: Bool
-    private var endObserver: NSObjectProtocol?
+    // Deinit fallback removes this token from any thread; the player itself is owned and
+    // stopped on the main actor (see stop()), so only the observer needs cross-thread access.
+    nonisolated(unsafe) private var endObserver: NSObjectProtocol?
     private var itemPreparation: Task<Void, Never>?
     private var itemPreparationID: UUID?
     private var itemPreparationFailed = false
@@ -96,7 +98,7 @@ final class SceneVideoTextureSource {
     private var lastFrame: Frame?
     private var pendingFrame: Frame?
     private var pendingFrameIndex: UInt64?
-    private struct DecodedFrame {
+    nonisolated private struct DecodedFrame {
         let texture: MTLTexture
         let content: SceneTextureContent
         let requestedItemTime: TimeInterval
@@ -107,7 +109,7 @@ final class SceneVideoTextureSource {
     private var primeOperationID: UUID?
     private var primeSeekResult: Bool?
     private var primePrerollResult: Bool?
-    private struct InitialPreparationSnapshot {
+    nonisolated private struct InitialPreparationSnapshot {
         let lifecycle: SceneVideoProviderLifecycleState
         let endedGeneration: UInt64
         let itemTime: TimeInterval
@@ -117,7 +119,7 @@ final class SceneVideoTextureSource {
     private var needsPlayerAnchor = true
     // Backend positioning outlives a rejected frame. The Scene clock and
     // publication still belong to lifecycle and the host commit barrier.
-    private enum PlayerPositionState {
+    nonisolated private enum PlayerPositionState {
         case unchanged
         case required(TimeInterval?)
         case pending(UUID, AVPlayerItem, CMTime, TimeInterval?)
@@ -233,7 +235,7 @@ final class SceneVideoTextureSource {
         let preparationID = UUID()
         itemPreparationID = preparationID
         if payloadWriter == nil { installItem(file) }
-        itemPreparation = Task { [weak self] in
+        itemPreparation = Task { @MainActor [weak self] in
             defer { withExtendedLifetime(file) {} }
             do {
                 if let payloadWriter {
@@ -278,8 +280,9 @@ final class SceneVideoTextureSource {
     }
 
     private func installItem(_ file: SceneVideoOwnedFile) {
-        let item = AVPlayerItem(url: file.url)
-        file.retainForLifetime(of: item.asset)
+        let asset = AVURLAsset(url: file.url)
+        let item = AVPlayerItem(asset: asset)
+        file.retainForLifetime(of: asset)
         item.add(videoOutput)
         self.item = item
         player.replaceCurrentItem(with: item)
@@ -317,7 +320,11 @@ final class SceneVideoTextureSource {
     }
 
     deinit {
-        stop()
+        // Owners stop the source on the main actor. AVPlayer/AVPlayerItem release is automatic;
+        // only the notification token needs explicit cleanup and it is thread-safe.
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
     }
 
     func adoptLifecycleEpoch(_ epoch: UInt64) {

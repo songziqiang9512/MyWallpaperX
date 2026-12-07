@@ -1,6 +1,6 @@
 import Metal
 
-struct SceneStaticModelNamedAlbedoInput {
+nonisolated struct SceneStaticModelNamedAlbedoInput {
     let texture: MTLTexture
     let frameEpoch: UInt64
     let textureFrame: SceneTextureUVTransform
@@ -8,7 +8,7 @@ struct SceneStaticModelNamedAlbedoInput {
     let isPremultiplied: Bool
 }
 
-extension SceneDependencyFrameRuntime {
+nonisolated extension SceneDependencyFrameRuntime {
     static func staticModelProviderSource(
         layer: SceneRenderDescriptor.Layer,
         texture: MTLTexture,

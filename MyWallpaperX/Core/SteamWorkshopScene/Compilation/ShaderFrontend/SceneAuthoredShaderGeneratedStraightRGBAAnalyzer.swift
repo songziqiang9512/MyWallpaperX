@@ -9,7 +9,7 @@ nonisolated enum SceneAuthoredShaderGeneratedStraightRGBAAnalyzer {
     typealias Token = SceneAuthoredShaderToken
     typealias Unit = SceneAuthoredShaderSyntaxUnit
 
-    struct Fact: Equatable {
+    nonisolated struct Fact: Equatable {
         let rgbName: String
         let alphaName: String
     }

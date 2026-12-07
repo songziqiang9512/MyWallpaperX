@@ -133,7 +133,7 @@ nonisolated struct SceneAudioSpectrumCaptureToken: Equatable, Sendable {
 
 /// One bounded latest-only handoff. Producers can submit while the consumer
 /// queue is blocked without accumulating one closure/value pair per frame.
-final class LatestValueHandoff<Value: Sendable>: @unchecked Sendable {
+nonisolated final class LatestValueHandoff<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var latestValue: Value?
     private var drainScheduled = false

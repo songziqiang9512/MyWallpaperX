@@ -27,7 +27,7 @@ nonisolated struct SceneShaderPreprocessor {
     }
 }
 
-extension SceneShaderPreprocessor {
+nonisolated extension SceneShaderPreprocessor {
     nonisolated struct State {
         let graph: SceneShaderSourceGraph
         let environment: SceneShaderVariantEnvironment

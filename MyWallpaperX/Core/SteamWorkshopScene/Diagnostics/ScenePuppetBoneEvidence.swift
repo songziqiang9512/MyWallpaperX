@@ -8,7 +8,7 @@ import simd
 /// the surface command buffer. Never enabled by normal playback or a sample
 /// ID. Direct Puppet rendering deforms vertices while the atlas remains
 /// immutable, so a texture readback cannot prove an interactive pose change.
-final class ScenePuppetBoneEvidence {
+nonisolated final class ScenePuppetBoneEvidence {
     private static let layerIDs: Set<Int> = Set(
         (ProcessInfo.processInfo.environment["MYWALLPAPERX_SCENE_DEBUG_PUPPET_BONE_EVIDENCE"] ?? "")
             .split(separator: ",").compactMap { Int($0) })

@@ -4,12 +4,12 @@ import Foundation
 /// Isolated groups collect their descendants; Fullscreen can read a child
 /// block already drawn into the enclosing main target.
 nonisolated enum SceneUtilityLayerSourceRoute {
-    enum Failure: String, Error, Equatable {
+    nonisolated enum Failure: String, Error, Equatable {
         case utilityShape = "utility-shape"
         case compositionSubtreeShape = "utility-composition-subtree-shape"
     }
 
-    struct Resolution: Equatable {
+    nonisolated struct Resolution: Equatable {
         let triggerLayerID: Int
         let capturesCompositionSubtree: Bool
         let orderedCompositionSubtreeLayerIDs: [Int]

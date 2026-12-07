@@ -1,10 +1,10 @@
 import Metal
 
-final class SceneNamedRenderTargetPool {
+nonisolated final class SceneNamedRenderTargetPool {
     static let maximumDimension = 2_048
     static let defaultByteBudget = 64 * 1_024 * 1_024
 
-    private struct Entry {
+    nonisolated private struct Entry {
         var primary: MTLTexture
         var alternate: MTLTexture?
         let width: Int
@@ -15,7 +15,7 @@ final class SceneNamedRenderTargetPool {
         var members: [MTLTexture] { alternate.map { [primary, $0] } ?? [primary] }
     }
 
-    private struct RetiredEntry {
+    nonisolated private struct RetiredEntry {
         weak var texture: MTLTexture?
         let byteCost: Int
     }

@@ -3,15 +3,15 @@ import Foundation
 import Metal
 import simd
 
-extension SceneResolvedMaterialGraphExecutor {
-    enum StagePreparationResult {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
+    nonisolated enum StagePreparationResult {
         case prepared
         case placement(SceneResolvedMaterialPassEncoder.PreparedPass)
         case passthrough(StagePassthrough)
         case failure(Failure)
     }
 
-    enum StagePassthrough {
+    nonisolated enum StagePassthrough {
         case activation(reasonCode: String, bypassProven: Bool)
         case visualFailure(reasonCode: String, boundedDetail: String?, rejection: Failure)
     }
@@ -767,7 +767,7 @@ extension SceneResolvedMaterialGraphExecutor {
 }
 
 #if DEBUG
-extension SceneResolvedMaterialGraphExecutor {
+nonisolated extension SceneResolvedMaterialGraphExecutor {
     func attachCompositionObservation(to graph: inout PreparedGraph,
                                      trace: SceneEffectExecutionFrameTrace?, layerID: Int) {
         guard let trace, trace.isCompositionSelected else { return }

@@ -191,20 +191,20 @@ nonisolated enum SceneResolvedMaterialDependencyOwnershipCompiler {
 
 }
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
-    struct ResolvedExternalDependency: Equatable {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
+    nonisolated struct ResolvedExternalDependency: Equatable {
         let consumerLayerID: Int
         let providerLayerID: Int
         let slot: SceneEffectPassSlot
     }
 
-    private struct ResolvedNamedCandidate {
+    nonisolated private struct ResolvedNamedCandidate {
         let key: MaterialKey
         let slot: Int
         let reference: SceneNamedTextureReference
     }
 
-    enum ResolvedExternalDependencyAnalysis {
+    nonisolated enum ResolvedExternalDependencyAnalysis {
         case none
         case exact([ResolvedExternalDependency])
         case invalid

@@ -4,7 +4,7 @@ import Foundation
 /// conditional generated-RGB flow, then inserts exactly one straight-color
 /// boundary around its sampled alpha carrier.
 nonisolated enum SceneGenericShaderConditionalGeneratedRGBLowering {
-    private enum Projection: Equatable {
+    nonisolated private enum Projection: Equatable {
         case fullVector
         case rgb
         case red
@@ -13,7 +13,7 @@ nonisolated enum SceneGenericShaderConditionalGeneratedRGBLowering {
         case alpha
     }
 
-    private struct SampleCall {
+    nonisolated private struct SampleCall {
         let range: NSRange
         let slot: Int
         let projection: Projection

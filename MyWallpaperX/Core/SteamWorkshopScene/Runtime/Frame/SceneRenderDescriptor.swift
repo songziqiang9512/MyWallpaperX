@@ -1,7 +1,7 @@
 import Foundation
 
-struct SceneRenderDescriptor: Codable {
-    struct LightingDescriptor: Codable {
+nonisolated struct SceneRenderDescriptor: Codable {
+    nonisolated struct LightingDescriptor: Codable {
         let ambientColorRGB: [Float]?
         let skylightColorRGB: [Float]?
         var lightClasses: SceneDocument.GeneralDescriptor.LightClassesDescriptor = .init()
@@ -12,8 +12,8 @@ struct SceneRenderDescriptor: Codable {
     // `general.orthogonalprojection`. eye/center/up are in world coords.
     // ortho dimensions define the view volume (centered on the camera in
     // view space). clearColor is the scene background (0..1 RGB).
-    struct CameraDescriptor: Codable {
-        struct ShakeDescriptor: Codable {
+    nonisolated struct CameraDescriptor: Codable {
+        nonisolated struct ShakeDescriptor: Codable {
             let enabled: Bool?
             let amplitude: Float?
             let roughness: Float?

@@ -1,7 +1,7 @@
 import Foundation
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog {
-    final class MaterialCapability {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog {
+    nonisolated final class MaterialCapability {
         let key: MaterialKey
         let template: Template
         let variants: SceneResolvedMaterialVariantCache
@@ -51,7 +51,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog {
     }
 }
 
-extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
+nonisolated extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
     private static func terminalColorNode(
         in stage: SceneResolvedMaterialExecutionCapabilityCatalog.StageCapability
     ) -> SceneAuthoredEffectRenderPlan.Node? {
@@ -64,7 +64,7 @@ extension SceneResolvedMaterialExecutionCapabilityCatalog.LayerCapability {
         return node
     }
 
-    private enum OrdinaryColorRoute {
+    nonisolated private enum OrdinaryColorRoute {
         case independent, possible, sampled
     }
 

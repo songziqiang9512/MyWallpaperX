@@ -6,12 +6,12 @@ import Foundation
 nonisolated enum SceneResolvedMaterialScriptBindingClassifier {
     typealias Template = SceneResolvedMaterialTemplate
 
-    struct Binding {
+    nonisolated struct Binding {
         let valueContributors: [Template.DynamicUniformSource]
         let scriptAttachments: [Template.DynamicUniformScriptAttachment]
     }
 
-    enum Projection {
+    nonisolated enum Projection {
         case value(Template.DynamicUniformSource)
         case scriptAttachment(Template.DynamicUniformScriptAttachment)
     }
