@@ -242,7 +242,8 @@ String(localized: "menu.file.open", defaultValue: "Open", comment: "File menu it
 | Video | 视频 | 模块名与类型名 |
 | Web wallpaper | 网页壁纸 | 不译作 HTML wallpaper |
 | playlist | 播放列表 | |
-| Favorites / favorite | 收藏 / 收藏 | 中文按语境统一为"收藏" |
+| Favorites / favorite | 收藏 / 收藏 | 中文动作按语境统一为"收藏" |
+| Favorites（特殊页面） | 全部收藏 | 页面名与动作同形异义，使用稳定 key `library.page.favorites` |
 | Subscribe / subscription | 订阅 | Steam 订阅语义 |
 | Downloads / download | 下载 | 区域与动作同名 |
 | Properties | 属性 | 场景属性面板 |
@@ -379,6 +380,7 @@ Xcode 的 catalog 自动同步发生在 IDE 内。已核对 Xcode 27.2 的构建
 | `MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialShaderSchema+SamplerPurpose.swift` | `case "ui_editor_properties_framebuffer", "上一个"` | 内容兼容匹配 | 匹配 Wallpaper Engine 作者脚本中的属性标识 |
 | `MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopLibraryContentProjection.swift` | `case "video", "视频", "视频壁纸"` 等分类 | 内容兼容匹配 | 匹配第三方内容元数据 |
 | `MyWallpaperX/Core/PlaybackControl/PlaybackDesktopInputAdmission.swift` | `ownerName == "Finder" \|\| ownerName == "访达"` | 内容兼容匹配 | 系统应用显示名随系统语言变化，按多值集合匹配 |
+| `MyWallpaperX/Models/WallpaperLibraryPage.swift` | `library.page.favorites` / `defaultValue: "Favorite"` | 稳定 key | 页面名「全部收藏」与收藏动作「收藏」同形异义，不能共用原文 key |
 
 <a id="revision"></a>
 ## 16. 修订规则
