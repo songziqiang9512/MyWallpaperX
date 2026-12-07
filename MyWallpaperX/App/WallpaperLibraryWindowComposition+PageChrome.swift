@@ -45,7 +45,6 @@ import AppKit
                 canEdit: commands.canOrganize, resetEpoch: workspace.relationships.resetEpoch,
                 relationshipsRevision: workspace.presentation.relationshipsRevision)
         }
-        if case .playlist = state.page { updateHeader(state) }
     }
 
     func updateHeader(_ state: WallpaperLibraryPresentationState) {

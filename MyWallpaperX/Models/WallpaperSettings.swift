@@ -47,6 +47,7 @@ public struct WallpaperSettings: Codable, Equatable {
     var systemAudioSpectrumBarCount: Int = 28
     var systemAudioSpectrumPeakCapsEnabled: Bool = true
     var libraryBackgroundStyle: LibraryBackgroundStyle = .macOSNative
+    var libraryListTransitions: Bool = true
     var libraryCardClickAction: LibraryCardClickAction = .selectOnly
     var keepDockIconVisible = true
     var webWallpaperAudioListening = true
@@ -120,6 +121,7 @@ public struct WallpaperSettings: Codable, Equatable {
         systemAudioSpectrumPeakCapsEnabled = try container.decodeIfPresent(Bool.self, forKey: .systemAudioSpectrumPeakCapsEnabled) ?? defaults.systemAudioSpectrumPeakCapsEnabled
         libraryBackgroundStyle = (try? container.decode(String.self, forKey: .libraryBackgroundStyle))
             .flatMap(LibraryBackgroundStyle.init(rawValue:)) ?? defaults.libraryBackgroundStyle
+        libraryListTransitions = try container.decodeIfPresent(Bool.self, forKey: .libraryListTransitions) ?? defaults.libraryListTransitions
         libraryCardClickAction = (try? container.decode(String.self, forKey: .libraryCardClickAction))
             .flatMap(LibraryCardClickAction.init(rawValue:)) ?? defaults.libraryCardClickAction
         keepDockIconVisible = try container.decodeIfPresent(Bool.self, forKey: .keepDockIconVisible) ?? defaults.keepDockIconVisible
@@ -171,6 +173,7 @@ public struct WallpaperSettings: Codable, Equatable {
         case systemAudioSpectrumBarCount
         case systemAudioSpectrumPeakCapsEnabled
         case libraryBackgroundStyle
+        case libraryListTransitions
         case libraryCardClickAction
         case keepDockIconVisible
         case webWallpaperAudioListening

@@ -7,10 +7,15 @@ import Combine
 @MainActor final class BackgroundSettingsDependency {
     @Published var settings = WallpaperSettings()
 }
+final class FixtureSettingsToggle: NSButton {
+    var symbolName: String?
+}
+
 @MainActor final class BackgroundSettingsControls: NSObject {
     let dependency = BackgroundSettingsDependency()
     var isUpdatingUI = false
     let libraryBackgroundPopup = NSPopUpButton()
+    let libraryListTransitionsSwitch = FixtureSettingsToggle()
     let libraryCardClickPopup = NSPopUpButton()
     // ACTUAL_LIBRARY_APPEARANCE_SETUP
     // ACTUAL_STYLE_ACTION

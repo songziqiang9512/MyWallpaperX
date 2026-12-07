@@ -64,6 +64,7 @@ private final class DirectoryUnifiedToolbarProbe: NSObject, NSToolbarDelegate {
         checks["unified-directory-prepublication-starts-without-window-or-native-insets"] = unified.view.window == nil
             && descendants(unified.view, of: NSScrollView.self).first!.contentInsets.top == 0
         let unifiedHost = AppKitDetailHostViewController()
+        unifiedHost.animatesPageTransitions = false
         unifiedHost.loadViewIfNeeded()
         unifiedHost.view.frame = unified.view.frame
         unifiedHost.present(unified)

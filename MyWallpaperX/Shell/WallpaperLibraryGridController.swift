@@ -43,7 +43,7 @@ import AppKit
     let collection = WallpaperLibraryCollectionView()
     let scrollView = WallpaperGridScrollView()
     private let layout = NSCollectionViewFlowLayout()
-    private var headerContent: Header?
+    var headerContent: Header?
     private var headerHeight: CGFloat = 0
     private let footerLabel = NSTextField(labelWithString: "")
     private static let footerID = NSUserInterfaceItemIdentifier("WallpaperLibraryPageFooter")
@@ -77,6 +77,11 @@ import AppKit
     private var isPageDisplayed = true
     private var hasViewportDemand = false
     private var page: WallpaperLibraryPage?
+    var pageTransitionGeneration: UInt64 = 0
+    var preparesCardsForPageTransition = false
+    var isPageTransitioning = false
+    var onPageTransitionFinished: (() -> Void)?
+    var pageTransitionPreparedCells: [NSCollectionViewItem] = []
     private lazy var coverClick = NSClickGestureRecognizer(target: self, action: #selector(clickCover(_:)))
     private lazy var selectionPan = NSPanGestureRecognizer(target: self, action: #selector(panSelection(_:)))
 
@@ -84,7 +89,6 @@ import AppKit
         self.makeCell = makeCell
         super.init(nibName: nil, bundle: nil)
     }
-
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
@@ -158,13 +162,11 @@ import AppKit
             self?.reportScrollAnchor(); self?.onScrollSettled?(); self?.scheduleViewport()
         }
     }
-
     deinit {
         viewportWork?.cancel()
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
         viewportWindowObservers.forEach(NotificationCenter.default.removeObserver)
     }
-
     override func viewWillLayout() {
         // Native resizing can reflow the old item size before didLayout. Keep
         // the last real viewport in the existing pending position first.
@@ -177,7 +179,6 @@ import AppKit
         }
         super.viewWillLayout()
     }
-
     override func viewDidLayout() {
         super.viewDidLayout()
         guard !applying, !isAnimatingChanges else { return }
@@ -193,20 +194,17 @@ import AppKit
         if geometryChanged { refreshVisibleCells() }
         scheduleViewport()
     }
-
     override func viewWillDisappear() {
         super.viewWillDisappear()
         reportScrollAnchor()
         isPageDisplayed = false
         cancelViewport()
     }
-
     override func viewDidAppear() {
         super.viewDidAppear()
         isPageDisplayed = true
         synchronizeViewportVisibility()
     }
-
     func update(page: WallpaperLibraryPage, items: [WallpaperContentItem], selection: WallpaperLibrarySelectionState,
                 preferredColumns: Int, permitsDragging: Bool, scrollAnchor: WallpaperReference?,
                 scrollOffset: Double? = nil, scrollAtTop: Bool? = nil, resetScroll: Bool = false,
@@ -269,13 +267,16 @@ import AppKit
                 } else { cancelViewport() }
                 return
             }
+
         }
+
         if orderChanged { lastViewportOffsetY = nil }
         if entering {
             if !resetScroll { reportScrollAnchor() }
             cancelViewport()
             pendingScroll = (scrollAnchor, scrollOffset, scrollAtTop)
         }
+
         let oldAnchor = visibleAnchor()
         let wasAtTop = scrollView.isGridAtTop
         var replacedCells = Set(zip(self.items, items).enumerated().compactMap { index, pair in
@@ -287,8 +288,11 @@ import AppKit
                 if let cell = collection.item(at: path), needsCellReplacement(cell, items[path.item]) {
                     replacedCells.insert(path)
                 }
+
             }
+
         }
+
         var changedProvider = false
         if orderChanged {
             let previous = Dictionary(uniqueKeysWithValues: self.items.map { ($0.reference, $0.providerReference.provider) })
@@ -299,8 +303,11 @@ import AppKit
                     guard let reference = cell.representedObject as? WallpaperReference, let value = incoming[reference] else { return false }
                     return needsCellReplacement(cell, value)
                 }
+
             }
+
         }
+
         let animateStructure = animatesStructure && orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
             && !changedProvider && !self.items.isEmpty && viewportIsVisible
         let difference = animateStructure ? items.map(\.reference).difference(from: self.items.map(\.reference)).inferringMoves() : nil
@@ -312,11 +319,13 @@ import AppKit
             for cell in collection.visibleItems() where (cell.representedObject as? WallpaperReference).map(retained.contains) != true {
                 invalidateAccessibilityActivation(cell); setCellVisible?(cell, nil)
             }
+
         } else if orderChanged || entering || headerChanged || footerChanged {
             collection.visibleItems().forEach { invalidateAccessibilityActivation($0); setCellVisible?($0, nil) }
         } else if !replacedCells.isEmpty {
             replacedCells.compactMap { collection.item(at: $0) }.forEach(invalidateAccessibilityActivation)
         }
+
         if !animateStructure { self.items = items }
         headerContent = header
         acceptsScrollReceipts = true
@@ -343,7 +352,9 @@ import AppKit
                             self.collection.insertItems(at: [IndexPath(item: destination, section: 0)])
                         default: break
                         }
+
                     }
+
                 }, completionHandler: { [weak self] _ in
                     guard let self else { return }
                     self.isAnimatingChanges = false
@@ -352,6 +363,7 @@ import AppKit
                         queued.apply()
                         return
                     }
+
                     self.applying = true
                     self.applyNativeSelection()
                     self.scrollView.layoutSubtreeIfNeeded()
@@ -362,6 +374,7 @@ import AppKit
                     } else if !self.scrollView.isGridScrolling, let oldAnchor {
                         _ = self.restoreScroll(reference: oldAnchor.reference, offset: Double(oldAnchor.offset), atTop: wasAtTop)
                     }
+
                     self.applying = false
                     self.centerPendingSelection()
                     self.lastViewportOffsetY = nil
@@ -388,15 +401,25 @@ import AppKit
         centerPendingSelection()
         scheduleViewport()
     }
-
     func collectionView(_ collectionView: NSCollectionView, viewForSupplementaryElementOfKind kind: NSCollectionView.SupplementaryElementKind,
                         at indexPath: IndexPath) -> NSView {
         let isFooter = kind == NSCollectionView.elementKindSectionFooter
         let host = collectionView.makeSupplementaryView(ofKind: kind, withIdentifier: isFooter ? Self.footerID : Self.headerID, for: indexPath)
-        (host as? WallpaperLibraryGridHeader)?.setContent(isFooter ? footerLabel : headerContent?.view)
+        let headerView = isFooter ? footerLabel : headerContent?.view
+        (host as? WallpaperLibraryGridHeader)?.setContent(headerView)
+        if let headerView {
+            headerView.wantsLayer = true
+            headerView.layer?.removeAllAnimations()
+            if preparesCardsForPageTransition {
+                headerView.layer?.opacity = 0
+                headerView.layer?.transform = centeredScale(for: headerView, scale: 0.92)
+            } else {
+                headerView.layer?.opacity = 1
+                headerView.layer?.transform = CATransform3DIdentity
+            }
+        }
         return host
     }
-
     @discardableResult private func updateLayout(measureHeader: Bool = false) -> Bool {
         let width = scrollView.contentView.bounds.width
         guard width.isFinite, width > 0 else { return false }
@@ -427,14 +450,12 @@ import AppKit
         if changed || widthChanged { lastViewportOffsetY = nil }
         return changed
     }
-
     private var hasRestorableViewport: Bool {
         let viewport = scrollView.gridViewportRect
         guard !viewport.isEmpty else { return false }
         guard let window = view.window else { return true }
         return !collection.convert(viewport, to: nil).intersection(window.contentLayoutRect).isEmpty
     }
-
     private func restoreScroll(reference: WallpaperReference?, offset: Double?, atTop: Bool?) -> Bool {
         let width = scrollView.contentView.bounds.width
         guard width.isFinite, width > 0, hasRestorableViewport else { return false }
@@ -451,7 +472,6 @@ import AppKit
         scrollView.scrollGrid(to: NSPoint(x: 0, y: max(scrollView.gridDocumentTopY, y)), animated: false) {}
         return true
     }
-
     private func applyPendingScroll() {
         guard let pendingScroll else { return }
         let previousApplying = applying
@@ -461,14 +481,12 @@ import AppKit
             self.pendingScroll = nil
         }
     }
-
     private func reportScrollAnchor() {
         guard acceptsScrollReceipts, !applying, isPageDisplayed, !scrollView.isAnimatingScroll,
               let page, !items.isEmpty, pendingScroll == nil, boxSelection == nil else { return }
         let anchor = visibleAnchor()
         onScrollAnchor?(page, anchor?.reference, Double(anchor?.offset ?? 0), scrollView.isGridAtTop)
     }
-
     /// The existing reset owner revoked the old projection. A native scroll
     /// settlement after detachment must not recreate its saved view position.
     func invalidateScrollReceipt() { acceptsScrollReceipts = false }
@@ -477,13 +495,11 @@ import AppKit
         let side = WallpaperLibraryGridMetrics(clipWidth: scrollView.contentView.bounds.width, preferredColumns: preferredColumns).coverSide
         return scrollView.gridThumbnailRequest(coverSide: side)
     }
-
     private func state(for item: WallpaperContentItem) -> CellState {
         CellState(isSelected: selection.references.contains(item.reference), isSelecting: selection.isSelecting,
             isFocused: selection.focusedReference == item.reference,
             thumbnailRequest: thumbnailRequest)
     }
-
     func numberOfSections(in collectionView: NSCollectionView) -> Int { 1 }
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
 
@@ -494,9 +510,21 @@ import AppKit
         bindAccessibilityActivation(cell, content: value)
         return cell
     }
-
     func collectionView(_ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
                         forRepresentedObjectAt indexPath: IndexPath) {
+        if preparesCardsForPageTransition {
+            item.view.wantsLayer = true
+            item.view.layer?.removeAllAnimations()
+            item.view.layer?.opacity = 0
+            item.view.layer?.transform = centeredScale(for: item.view, scale: 0.92)
+            if !pageTransitionPreparedCells.contains(where: { $0 === item }) {
+                pageTransitionPreparedCells.append(item)
+            }
+        } else {
+            item.view.layer?.removeAllAnimations()
+            item.view.layer?.opacity = 1
+            item.view.layer?.transform = CATransform3DIdentity
+        }
         let frame = layout.layoutAttributesForItem(at: indexPath)?.frame ?? .zero
         let matches = self.item(at: indexPath)?.reference == (item.representedObject as? WallpaperReference)
         if matches, let value = self.item(at: indexPath) {
@@ -505,17 +533,21 @@ import AppKit
         } else { setCellVisible?(item, nil) }
         scheduleViewport()
     }
+    func centeredScale(for target: NSView, scale: CGFloat) -> CATransform3D {
+        let center = CGPoint(x: target.bounds.midX, y: target.bounds.midY)
+        var transform = CATransform3DMakeTranslation(center.x, center.y, 0)
+        transform = CATransform3DScale(transform, scale, scale, 1)
+        return CATransform3DTranslate(transform, -center.x, -center.y, 0)
+    }
     func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
                         forRepresentedObjectAt indexPath: IndexPath) {
         invalidateAccessibilityActivation(item)
         setCellVisible?(item, nil)
     }
-
     private func item(at index: IndexPath?) -> WallpaperContentItem? {
         guard let index, items.indices.contains(index.item) else { return nil }
         return items[index.item]
     }
-
     private func refreshVisibleCells() {
         let values = isAnimatingChanges ? Dictionary(uniqueKeysWithValues: items.map { ($0.reference, $0) }) : [:]
         for path in collection.indexPathsForVisibleItems() {
@@ -527,12 +559,10 @@ import AppKit
             bindAccessibilityActivation(cell, content: value)
         }
     }
-
     private func invalidateAccessibilityActivation(_ cell: NSCollectionViewItem) {
         guard let root = cell.view as? WallpaperCardInteractionView else { return }
         root.onAccessibilityActivate = { false }
     }
-
     private func bindAccessibilityActivation(_ cell: NSCollectionViewItem, content: WallpaperContentItem) {
         guard let root = cell.view as? WallpaperCardInteractionView, let page, !page.isRemoteBrowse || page == .wallhaven || page == .pixiv else { return }
         root.setAccessibilityElement(true)
@@ -548,12 +578,10 @@ import AppKit
             return self.activateCover(current)
         }
     }
-
-    private var viewportIsVisible: Bool {
+    var viewportIsVisible: Bool {
         inputLeaseIsCurrent && isViewLoaded && isPageDisplayed && view.window?.isVisible == true
             && view.window?.isMiniaturized == false && !view.isHiddenOrHasHiddenAncestor
     }
-
     private func synchronizeViewportVisibility() {
         guard isViewLoaded else { return }
         if viewportWindow !== view.window {
@@ -579,7 +607,6 @@ import AppKit
             scheduleViewport()
         } else { cancelViewport() }
     }
-
     private func scheduleViewport() {
         guard viewportIsVisible else { cancelViewport(); return }
         // Leading coalescing retains one deadline while continued scrolling
@@ -593,7 +620,6 @@ import AppKit
         viewportWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.03, execute: work)
     }
-
     private func cancelViewport() {
         scrollView.cancelAnimatedScroll()
         viewportWork?.cancel()
@@ -605,7 +631,6 @@ import AppKit
             onViewport?([], [], thumbnailRequest)
         }
     }
-
     private func publishViewport() {
         guard viewportIsVisible else { cancelViewport(); return }
         let indices = scrollView.gridItemIndices(in: collection, itemCount: items.count)
@@ -640,14 +665,12 @@ import AppKit
         onViewport?(indices.map { items[$0] }, nearby.map { items[$0] },
                     thumbnailRequest)
     }
-
     func scrollToTop(animated: Bool = true) {
         pendingScroll = nil
         scrollView.scrollGridToTop(animated: animated) { [weak self] in
             self?.reportScrollAnchor(); self?.scheduleViewport()
         }
     }
-
     func centerSelection(_ reference: WallpaperReference, page: WallpaperLibraryPage, session: UUID,
                          transitioning: Bool) {
         if transitioning && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -660,7 +683,6 @@ import AppKit
         pendingCenter = (reference, page, session)
         centerPendingSelection()
     }
-
     private func centerPendingSelection() {
         guard let pendingCenter, !isAnimatingChanges else { return }
         defer { self.pendingCenter = nil }
@@ -678,7 +700,6 @@ import AppKit
         }
         collection.window?.makeFirstResponder(collection)
     }
-
     @discardableResult
     func select(_ references: Set<WallpaperReference>, focus: WallpaperReference?, extendingFrom anchor: WallpaperReference? = nil) -> Bool {
         guard inputLeaseIsCurrent else { return false }
@@ -708,12 +729,10 @@ import AppKit
         if let window = collection.window, window.firstResponder !== collection { window.makeFirstResponder(collection) }
         return true
     }
-
     private func extendSelection(to index: Int) -> Bool {
         let range = selection.range(to: index, in: items.lazy.map(\.reference), from: rangeAnchor)
         return select(range.references, focus: items[index].reference, extendingFrom: range.anchor)
     }
-
     private func selectOnMouseDown(at path: IndexPath?, event: NSEvent) -> Bool {
         guard !applying, inputLeaseIsCurrent else { return false }
         mouseDownSelectionReceipt = nil
@@ -734,7 +753,6 @@ import AppKit
         mouseDownSelectionReceipt = (value.reference, page, selection.sessionID)
         return true
     }
-
     private func applyNativeSelection() {
         let previousApplying = applying
         applying = true
@@ -745,7 +763,6 @@ import AppKit
         applying = previousApplying
         refreshVisibleCells()
     }
-
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer, shouldAttemptToRecognizeWith event: NSEvent) -> Bool {
         guard inputLeaseIsCurrent else { return false }
         if gestureRecognizer === selectionPan, event.type == .leftMouseDown,
@@ -764,12 +781,10 @@ import AppKit
         }
         return true
     }
-
     func gestureRecognizer(_ gestureRecognizer: NSGestureRecognizer,
                            shouldRequireFailureOf otherGestureRecognizer: NSGestureRecognizer) -> Bool {
         selection.isSelecting && gestureRecognizer === coverClick && otherGestureRecognizer === selectionPan
     }
-
     @objc private func clickCover(_ sender: NSClickGestureRecognizer) {
         guard sender.state == .ended else { return }
         defer { gestureSessionID = nil; mouseDownSelectionReceipt = nil; selectionOrigin = nil; pendingRangeClick = false }
@@ -800,7 +815,6 @@ import AppKit
             _ = activateCover(value, opensDetails: opensDetailsOnSingleClick())
         }
     }
-
     @discardableResult
     private func activateCover(_ content: WallpaperContentItem, opensDetails: Bool = true) -> Bool {
         if selection.isSelecting {
@@ -810,7 +824,6 @@ import AppKit
         if opensDetails { onInspect?(content) }
         return true
     }
-
     @objc private func panSelection(_ sender: NSPanGestureRecognizer) {
         guard selection.isSelecting, !collection.cancelSelectionTracking,
               gestureSessionID == selection.sessionID else { return }
@@ -830,18 +843,15 @@ import AppKit
         default: break
         }
     }
-
     func collectionView(_ collectionView: NSCollectionView, shouldSelectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
         !applying && (selection.isSelecting || trackingShiftRange) ? [] : indexPaths
     }
-
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         guard !applying else { return }
         let references = Set(collectionView.selectionIndexPaths.compactMap { item(at: $0)?.reference })
         let focus = indexPaths.sorted().last.flatMap { item(at: $0)?.reference }
         select(references, focus: focus)
     }
-
     func collectionView(_ collectionView: NSCollectionView, shouldDeselectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
         guard !applying else { return indexPaths }
         if selection.isSelecting || trackingShiftRange { return [] }
@@ -851,13 +861,11 @@ import AppKit
         // NSApp.currentEvent can change inside that native tracking loop.
         return Set(indexPaths.filter { item(at: $0)?.reference != selection.focusedReference })
     }
-
     func collectionView(_ collectionView: NSCollectionView, didDeselectItemsAt indexPaths: Set<IndexPath>) {
         guard !applying else { return }
         let references = Set(collectionView.selectionIndexPaths.compactMap { item(at: $0)?.reference })
         select(references, focus: selection.focusedReference.flatMap { references.contains($0) ? $0 : nil })
     }
-
     private func boxSelect(_ index: IndexPath?, rect: NSRect, finished: Bool) {
         guard selection.isSelecting, !collection.cancelSelectionTracking else { return }
         if boxSelection == nil {
@@ -880,7 +888,6 @@ import AppKit
             reportScrollAnchor()
         }
     }
-
     private func menu(at index: IndexPath?) -> NSMenu? {
         guard inputLeaseIsCurrent else { return nil }
         if let value = item(at: index), !selection.references.contains(value.reference) {
@@ -889,12 +896,10 @@ import AppKit
         let targets = index == nil ? [] : items.filter { selection.references.contains($0.reference) }
         return menuProvider?(targets)
     }
-
     private func selectAllInSelectionMode() {
         guard selection.isSelecting else { return }
         select(Set(items.map(\.reference)), focus: selection.focusedReference)
     }
-
     private var trackingShiftRange: Bool { pendingRangeClick && collection.isTrackingShiftPress }
 
     private func handleKey(_ event: NSEvent) -> Bool {
@@ -937,7 +942,6 @@ import AppKit
         }
         return true
     }
-
     private func visibleAnchor() -> (reference: WallpaperReference, offset: CGFloat)? {
         let viewport = scrollView.gridViewportRect
         let paths = layout.layoutAttributesForElements(in: collection.visibleRect.intersection(viewport)).compactMap { attribute -> (IndexPath, NSRect)? in
@@ -947,7 +951,6 @@ import AppKit
         guard let first = paths.first, let value = item(at: first.0) else { return nil }
         return (value.reference, first.1.minY - viewport.minY)
     }
-
     func collectionView(_ collectionView: NSCollectionView, pasteboardWriterForItemAt indexPath: IndexPath) -> NSPasteboardWriting? {
         guard inputLeaseIsCurrent, permitsDragging, let page, !page.isRemoteBrowse, page != .playlists,
               !selection.isSelecting, let value = item(at: indexPath), value.capabilities.contains(.organize) else { return nil }
@@ -960,7 +963,6 @@ import AppKit
         pasteboard.setString(selection.sessionID.uuidString, forType: Self.playlistSessionType)
         return pasteboard
     }
-
     func collectionView(_ collectionView: NSCollectionView, draggingSession session: NSDraggingSession,
                         willBeginAt screenPoint: NSPoint, forItemsAt indexPaths: Set<IndexPath>) {
         mouseDownSelectionReceipt = nil
@@ -979,14 +981,12 @@ import AppKit
               let content = items.first(where: { $0.reference == reference }), content.capabilities.contains(.organize) else { return nil }
         return [reference]
     }
-
     func collectionView(_ collectionView: NSCollectionView, validateDrop draggingInfo: NSDraggingInfo,
                         proposedIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                         dropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
         guard draggingInfo.draggingSource as? NSCollectionView !== collection else { return [] }
         return onImportFiles != nil && !fileURLs(from: draggingInfo).isEmpty ? .copy : []
     }
-
     func collectionView(_ collectionView: NSCollectionView, acceptDrop draggingInfo: NSDraggingInfo,
                         indexPath: IndexPath, dropOperation: NSCollectionView.DropOperation) -> Bool {
         guard draggingInfo.draggingSource as? NSCollectionView !== collection else { return false }

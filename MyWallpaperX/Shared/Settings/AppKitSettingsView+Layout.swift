@@ -200,14 +200,17 @@ extension AppKitSettingsContainerView {
     }
 
     private func setupLibraryAppearance(in form: SettingsFormView) {
-        form.addSection(String(localized: "Library Background"))
+        form.addSection(String(localized: "Library"))
         for (index, style) in LibraryBackgroundStyle.allCases.enumerated() {
             libraryBackgroundPopup.addItem(withTitle: style.title)
             libraryBackgroundPopup.lastItem?.tag = index
             libraryBackgroundPopup.lastItem?.representedObject = style
         }
         libraryBackgroundPopup.setAccessibilityLabel(String(localized: "Library Background"))
-        form.addGroup(String(localized: "Library Background"), controls: [libraryBackgroundPopup], symbol: "photo")
+        libraryListTransitionsSwitch.title = String(localized: "List Transition Animation")
+        libraryListTransitionsSwitch.symbolName = "rectangle.on.rectangle"
+        libraryListTransitionsSwitch.toolTip = String(localized: "Animate cards when switching library or playlist grids")
+        form.addGroup(String(localized: "Library"), controls: [libraryBackgroundPopup, libraryListTransitionsSwitch], symbol: "photo")
 
         for (index, action) in LibraryCardClickAction.allCases.enumerated() {
             libraryCardClickPopup.addItem(withTitle: action.title)

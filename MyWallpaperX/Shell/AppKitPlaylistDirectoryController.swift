@@ -600,7 +600,7 @@ private final class PlaylistDirectoryItem: NSCollectionViewItem, WallpaperGridHo
             artwork.imageScaling = .scaleNone
             artwork.symbolConfiguration = .init(pointSize: 44, weight: .regular)
         }
-        artwork.showsCreateSurface = isCreate
+        artwork.showsCreateSurface = isCreate || cover?.image == nil
         updateSelectionAppearance()
     }
 
@@ -664,10 +664,10 @@ private final class PlaylistDirectoryArtworkView: NSImageView {
 
     private func updateSurface() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = (showsCreateSurface ? NSColor.labelColor.withAlphaComponent(0.055)
+            layer?.backgroundColor = (showsCreateSurface
+                ? NSColor.labelColor.withAlphaComponent(0.04)
                 : NSColor.controlBackgroundColor).cgColor
-            layer?.borderColor = NSColor.separatorColor.cgColor
-            layer?.borderWidth = showsCreateSurface ? 1 / (window?.backingScaleFactor ?? 2) : 0
+            layer?.borderWidth = 0
         }
     }
 }

@@ -56602,6 +56602,74 @@
           }
         }
       }
+    },
+    "List Transition Animation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "List Transition Animation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表切换动画"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Анимация смены списков"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animation beim Listenwechsel"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animation de changement de liste"
+          }
+        }
+      }
+    },
+    "Animate cards when switching library or playlist grids": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animate cards when switching library or playlist grids"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换资料库或播放列表网格时播放卡片动画"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Анимировать карточки при переключении сетки библиотеки или списков"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Karten beim Wechseln der Bibliotheks- oder Playlist-Raster animieren"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animer les cartes lors du changement de grille de bibliothèque ou de liste de lecture"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

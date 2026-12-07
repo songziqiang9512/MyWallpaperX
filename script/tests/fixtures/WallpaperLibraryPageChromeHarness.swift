@@ -109,6 +109,7 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let grid = WallpaperLibraryGridController { collection, path, _, _ in collection.makeItem(withIdentifier: reuse, for: path) }
         grid.loadViewIfNeeded(); grid.collection.register(ChromeCell.self, forItemWithIdentifier: reuse)
         let detail = AppKitDetailHostViewController(), directory = AppKitPlaylistDirectoryController()
+        detail.animatesPageTransitions = false
         let chrome = WallpaperLibraryPageChrome(content: detail)
         let probe = WallpaperLibraryWindowComposition(chrome, grid: grid, directory: directory)
         probe.workspace.catalog.catalog.loadedProviders = Set(WallpaperProvider.allCases)

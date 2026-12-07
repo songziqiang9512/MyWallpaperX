@@ -238,6 +238,9 @@ import Combine
         manager.$settings.map(\.libraryBackgroundStyle).removeDuplicates()
             .sink { [weak self] style in self?.applyBackgroundStyle(style) }
             .store(in: &subscriptions)
+        manager.$settings.map(\.libraryListTransitions).removeDuplicates()
+            .sink { [weak self] enabled in self?.detail.animatesPageTransitions = enabled }
+            .store(in: &subscriptions)
         if let window = split.view.window {
             windowVisibility = window.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
                 MainActor.assumeIsolated { self?.render() }
@@ -311,6 +314,12 @@ import Combine
             self?.workspace.presentation.setDirectoryScrollAnchor(id, offset: offset, atTop: atTop)
         }
         grid.onClipWidthChange = { [weak self] _ in self?.onGridLayoutChanged?() }
+        grid.onPageTransitionFinished = { [weak self] in
+            guard let self, !self.isSuspended else { return }
+            let state = self.workspace.presentation.state
+            self.render()
+            if case .playlist = state.page { self.updateHeader(state) }
+        }
         directory.onClipWidthChange = { [weak self] _ in self?.onGridLayoutChanged?() }
         steamBrowserContent.onClipWidthChange = { [weak self] _ in self?.onGridLayoutChanged?() }
         pixabayBrowserContent.onClipWidthChange = { [weak self] _ in self?.onGridLayoutChanged?() }
@@ -336,7 +345,11 @@ import Combine
         artwork.onCoversChanged = { [weak self] covers in
             guard let self else { return }
             self.covers = covers
-            if !isSuspended { renderCovers() }
+            guard !isSuspended else { return }
+            renderCovers()
+            guard !grid.isPageTransitioning,
+                  case .playlist = workspace.presentation.state.page else { return }
+            updateHeader(workspace.presentation.state)
         }
         commands.onInspect = { [weak self] in self?.inspector.inspect(content: $0, tracksSelection: $1) }
         commands.onPreview = { [weak self] in _ = self?.inspector.preview(content: $0, tracksSelection: $1) }
@@ -404,14 +417,14 @@ import Combine
 
     private func locatePlayingWallpaper() {
         guard permitsInput else { return }
-        let model = workspace.presentation
-        let previousPage = model.page
+        let previousPage = workspace.presentation.page
         guard let reference = workspace.locatePlayingWallpaper() else { return }
+        let page = workspace.presentation.page
         directoryReturnContext = nil
         render()
         detail.view.layoutSubtreeIfNeeded()
-        grid.centerSelection(reference, page: model.page, session: model.selectionState.sessionID,
-                             transitioning: model.page != previousPage)
+        grid.centerSelection(reference, page: page, session: workspace.presentation.selectionState.sessionID,
+                             transitioning: false)
     }
 
     private func navigatePage(to page: WallpaperLibraryPage, reselectedFromSidebar: Bool = false) {
@@ -488,6 +501,10 @@ import Combine
         // A scroll anchor is a receipt from the already-scrolled native view.
         // Its echo persists the anchor without rebuilding every visible card.
         guard signature != lastRenderSignature else { return }
+        // A local page transition owns the midpoint update. Letting a normal
+        // render replace its header/items early would expose new content
+        // before the outgoing cards finish; refresh once it completes.
+        if grid.isPageTransitioning, state.page == lastPage { return }
         if signature.visible != lastRenderSignature?.visible { playbackBar.setWindowVisible(signature.visible) }
         let previousSignature = lastRenderSignature
         let didReset = lastRenderSignature.map { $0.resetEpoch != relationships.resetEpoch } ?? false
@@ -508,8 +525,8 @@ import Combine
         if case .playlist(let id) = state.page, isVisible { headerIDs = [id] } else { headerIDs = [] }
         artwork.setDemand(sourceToken: headerDemand, playlistIDs: headerIDs)
         renderCovers()
-        updatePageChrome(state)
         if state.page == .playlists {
+            updatePageChrome(state)
             detail.present(directory)
             if entering {
                 directory.restoreScrollAnchor(state.directoryScrollAnchor, offset: state.directoryScrollOffset,
@@ -521,6 +538,7 @@ import Combine
         prepareCardState(state, catalog: catalog, relationships: relationships, signature: signature, previousSignature: previousSignature)
         if state.page.isRemoteBrowse {
             if let browser = onlineImages.browser(for: state.page) {
+                updatePageChrome(state)
                 onlineImages.window = split.view.window
                 onlineImages.onClipWidthChange = { [weak self] in self?.onGridLayoutChanged?() }
                 browser.preferredColumns = state.query.preferredColumns
@@ -532,6 +550,7 @@ import Combine
             }
             if state.page == .pixabay { pixabayBrowserContent.preferredColumns = state.query.preferredColumns }
             else { steamBrowserContent.preferredColumns = state.query.preferredColumns }
+            updatePageChrome(state)
             let browser = state.page == .pixabay ? pixabayBrowser : steamBrowser
             detail.present(browser)
             if state.page == .pixabay { pixabayBrowserContent.refreshOrganization() }
@@ -540,11 +559,24 @@ import Combine
             return
         }
         let hasHeader = if case .playlist = state.page { true } else { false }
-        grid.update(page: state.page, items: state.queryResult.items, selection: state.selectionState,
-            preferredColumns: state.query.preferredColumns, permitsDragging: commands.canOrganize,
-            scrollAnchor: state.query.scrollAnchor, scrollOffset: state.query.scrollOffset, scrollAtTop: state.query.scrollAtTop,
-            resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil,
-            animatesStructure: previousSignature?.query.hasSameFacets(as: state.query) != false)
+        let animatesStructure = previousSignature?.query.hasSameFacets(as: state.query) != false
+        let updateGrid = { [self] in
+            grid.update(page: state.page, items: state.queryResult.items, selection: state.selectionState,
+                preferredColumns: state.query.preferredColumns, permitsDragging: commands.canOrganize,
+                scrollAnchor: state.query.scrollAnchor, scrollOffset: state.query.scrollOffset, scrollAtTop: state.query.scrollAtTop,
+                resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil,
+                animatesStructure: entering ? false : animatesStructure)
+        }
+        let updateHeaderAndGrid = { [self] in
+            updatePageChrome(state)
+            if case .playlist = state.page { updateHeader(state) }
+            updateGrid()
+        }
+        if entering, detail.hostedController === grid, detail.animatesPageTransitions {
+            grid.transitionPage(updateHeaderAndGrid)
+        } else {
+            updateHeaderAndGrid()
+        }
         detail.present(grid)
         let selected = state.selectionState.references.count == 1 ? state.queryResult.items.first { state.selectionState.references.contains($0.reference) } : nil
         inspector.syncSelection(content: state.selectionState.isSelecting ? nil : selected)

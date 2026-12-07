@@ -130,6 +130,7 @@ final class AppKitSettingsContainerView: NSView {
     let keepDockIconSwitch = AppKitSettingsContainerView.toggle()
     let multiDisplaySwitch = AppKitSettingsContainerView.toggle()
     let libraryBackgroundPopup = NSPopUpButton()
+    let libraryListTransitionsSwitch = AppKitSettingsContainerView.toggle()
     let libraryCardClickPopup = NSPopUpButton()
     let fillModeFitButton = NSButton(radioButtonWithTitle: String(localized: "Fit"), target: nil, action: nil)
     let fillModeFillButton = NSButton(radioButtonWithTitle: String(localized: "Fill Screen"), target: nil, action: nil)
@@ -267,6 +268,7 @@ final class AppKitSettingsContainerView: NSView {
         multiDisplaySwitch.state = settings.multiDisplayEnabled ? .on : .off
         selectFillMode(settings.videoFillMode)
         libraryBackgroundPopup.selectItem(withTag: LibraryBackgroundStyle.allCases.firstIndex(of: settings.libraryBackgroundStyle) ?? 0)
+        libraryListTransitionsSwitch.state = settings.libraryListTransitions ? .on : .off
         libraryCardClickPopup.selectItem(withTag: LibraryCardClickAction.allCases.firstIndex(of: settings.libraryCardClickAction) ?? 0)
 
         if layoutVisibilitySignature() != visibilityBefore {
@@ -419,6 +421,8 @@ final class AppKitSettingsContainerView: NSView {
         multiDisplaySwitch.action = #selector(handleMultiDisplayToggle)
         libraryBackgroundPopup.target = self
         libraryBackgroundPopup.action = #selector(handleLibraryBackgroundChange)
+        libraryListTransitionsSwitch.target = self
+        libraryListTransitionsSwitch.action = #selector(handleLibraryListTransitionsToggle)
         libraryCardClickPopup.target = self
         libraryCardClickPopup.action = #selector(handleLibraryCardClickChange)
         fillModeFitButton.target = self
@@ -761,6 +765,11 @@ final class AppKitSettingsContainerView: NSView {
     @objc private func handleLibraryBackgroundChange() {
         guard !isUpdatingUI, let style = libraryBackgroundPopup.selectedItem?.representedObject as? LibraryBackgroundStyle else { return }
         dependency.settings.libraryBackgroundStyle = style
+    }
+
+    @objc private func handleLibraryListTransitionsToggle() {
+        guard !isUpdatingUI else { return }
+        dependency.settings.libraryListTransitions = libraryListTransitionsSwitch.state == .on
     }
 
     @objc private func handleLibraryCardClickChange() {

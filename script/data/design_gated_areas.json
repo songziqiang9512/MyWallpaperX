@@ -2442,7 +2442,10 @@
         "MyWallpaperX/App/WallpaperLibraryWindowToolbar.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet+Observation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailText.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopAuthorAvatarLoader.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopAuthorAvatarLoader.swift",
+        "MyWallpaperX/Shell/AppKitDetailHostViewController.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController*.swift",
+        "MyWallpaperX/Shell/AppKitPlaylistDirectoryController.swift"
       ]
     },
     {
