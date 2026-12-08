@@ -16,6 +16,7 @@ final class AppKitDetailHostViewController: NSViewController {
     private var contentRevealTimer: Timer?
     private var contentRevealGeneration = 0
     private var pendingDisplayedItems: [NSCollectionViewItem] = []
+    private var pendingCollection: NSCollectionView?
     private var pendingCommitScheduled = false
 
     override func loadView() {
@@ -31,6 +32,7 @@ final class AppKitDetailHostViewController: NSViewController {
         contentRevealTimer = nil
         contentRevealGeneration &+= 1
         pendingDisplayedItems.removeAll()
+        pendingCollection = nil
         pendingCommitScheduled = false
         // A committed transition clears its ticket but may leave the outgoing
         // snapshot in the host. The next page starts from a clean host.
@@ -69,8 +71,9 @@ final class AppKitDetailHostViewController: NSViewController {
         outgoing?.view.removeFromSuperview()
         outgoing?.removeFromParent()
         if let grid = controller as? WallpaperLibraryGridController {
+            let generation = contentRevealGeneration
             grid.onCardWillDisplay = { [weak self, weak grid] item in
-                guard let self, let grid else { return }
+                guard let self, let grid, generation == self.contentRevealGeneration else { return }
                 self.incomingCardWillDisplay(item, collection: grid.collection)
             }
         }
@@ -78,8 +81,9 @@ final class AppKitDetailHostViewController: NSViewController {
         if let incomingCollection = collectionViews(in: child).first {
             commitIncomingCardsIfReady(collection: incomingCollection, displayedItems: pendingDisplayedItems)
         }
-        if animated { monitorIncomingContent(in: child) }
-        else { finishTransition(in: child) }
+        if animated {
+            if transitionTicket != nil { monitorIncomingContent(in: child) }
+        } else { finishTransition(in: child) }
     }
 
     private func collectionViews(in root: NSView) -> [NSCollectionView] {
@@ -100,7 +104,18 @@ final class AppKitDetailHostViewController: NSViewController {
     }
 
     private func receiveIncomingDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
-        guard transitionTicket != nil else { return }
+        guard let ticket = transitionTicket else { return }
+        guard let root = hostedController?.view,
+              collection === root || collection.isDescendant(of: root) else { return }
+        guard shouldAnimateIncoming else {
+            currentTransitionController.cancel(ticket)
+            transitionTicket = nil
+            pendingDisplayedItems.removeAll()
+            pendingCollection = nil
+            pendingCommitScheduled = false
+            contentRevealTimer?.invalidate(); contentRevealTimer = nil
+            return
+        }
         // A local grid's willDisplay already prepared the cell on the shared
         // controller. Pixabay's grid does not, so prepare only for non-grid hosts.
         if !(hostedController is WallpaperLibraryGridController) {
@@ -109,13 +124,15 @@ final class AppKitDetailHostViewController: NSViewController {
         if !pendingDisplayedItems.contains(where: { $0 === item }) {
             pendingDisplayedItems.append(item)
         }
+        if pendingCollection == nil { pendingCollection = collection }
         guard !pendingCommitScheduled else { return }
         pendingCommitScheduled = true
         let generation = contentRevealGeneration
         DispatchQueue.main.async { [weak self] in
             guard let self, generation == self.contentRevealGeneration else { return }
             self.pendingCommitScheduled = false
-            self.commitIncomingCardsIfReady(displayedItems: self.pendingDisplayedItems)
+            self.commitIncomingCardsIfReady(collection: self.pendingCollection,
+                                            displayedItems: self.pendingDisplayedItems)
         }
     }
 
@@ -126,16 +143,18 @@ final class AppKitDetailHostViewController: NSViewController {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
             pendingDisplayedItems.removeAll()
+            pendingCollection = nil
             pendingCommitScheduled = false
             contentRevealTimer?.invalidate(); contentRevealTimer = nil
             return
         }
         guard let root = hostedController?.view, root.window != nil else { return }
-        let collection = collection ?? collectionViews(in: root).first
+        let collection = collection ?? pendingCollection ?? collectionViews(in: root).first
         guard let collection, !collection.visibleItems().isEmpty || !displayedItems.isEmpty else { return }
         currentTransitionController.commit(ticket, collection: collection, displayedItems: displayedItems)
         transitionTicket = nil
         pendingDisplayedItems.removeAll()
+        pendingCollection = nil
         pendingCommitScheduled = false
         contentRevealTimer?.invalidate(); contentRevealTimer = nil
     }
@@ -149,7 +168,6 @@ final class AppKitDetailHostViewController: NSViewController {
 
     private func monitorIncomingContent(in root: NSView) {
         guard animatesPageTransitions else { finishTransition(in: root); return }
-        contentRevealGeneration &+= 1
         let generation = contentRevealGeneration
         contentRevealTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
             guard let self, generation == self.contentRevealGeneration,
@@ -172,6 +190,7 @@ final class AppKitDetailHostViewController: NSViewController {
             currentTransitionController.cancel(ticket)
         }
         transitionTicket = nil
+        pendingCollection = nil
     }
 }
 
