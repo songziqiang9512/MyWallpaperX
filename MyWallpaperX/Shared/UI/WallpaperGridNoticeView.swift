@@ -223,13 +223,15 @@ import QuartzCore
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             animator().alphaValue = 0
         } completionHandler: { [weak self] in
-            guard let self, self.fadeGeneration == generation else { return }
-            self.isHidden = true
-            self.alphaValue = 1
-            self.isDismissing = false
-            let finished = self.onDismiss
-            self.onDismiss = nil
-            finished?()
+            Task { @MainActor [weak self] in
+                guard let self, self.fadeGeneration == generation else { return }
+                self.isHidden = true
+                self.alphaValue = 1
+                self.isDismissing = false
+                let finished = self.onDismiss
+                self.onDismiss = nil
+                finished?()
+            }
         }
     }
     @objc private func invoke(_ button: NSButton) {

@@ -179,12 +179,14 @@ final class AppKitDetailHostViewController: NSViewController {
         guard animatesPageTransitions else { finishTransition(in: root); return }
         let generation = contentRevealGeneration
         contentRevealTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
-            guard let self, generation == self.contentRevealGeneration,
-                  let ticket = self.transitionTicket else { return }
-            self.currentTransitionController.cancel(ticket)
-            self.transitionTicket = nil
-            self.clearPendingHandoff()
-            self.contentRevealTimer = nil
+            Task { @MainActor [weak self] in
+                guard let self, generation == self.contentRevealGeneration,
+                      let ticket = self.transitionTicket else { return }
+                self.currentTransitionController.cancel(ticket)
+                self.transitionTicket = nil
+                self.clearPendingHandoff()
+                self.contentRevealTimer = nil
+            }
         }
     }
 
