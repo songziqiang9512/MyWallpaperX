@@ -270,6 +270,14 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
         defer { preservedFirstResponder = nil }
 
         guard let window = view.window else { return }
+        // The user may have moved focus to the search field or another control
+        // while the panel was sliding out. Do not pull it back into the grid.
+        if let current = window.firstResponder as? NSView,
+           current.window === window,
+           !current.isHiddenOrHasHiddenAncestor,
+           !detailContainerController.containsPanelView(current) {
+            return
+        }
         if let responder = preservedFirstResponder {
             switch responder {
             case let responderView as NSView where responderView.window === window
@@ -444,6 +452,10 @@ private final class InspectorDetailContainerViewController: NSViewController {
         )
         overlayAnimationHostView.layer?.setAffineTransform(.identity)
         overlayView.panelHitFrame = .zero
+    }
+
+    func containsPanelView(_ candidate: NSView) -> Bool {
+        candidate === overlayAnimationHostView || candidate.isDescendant(of: overlayAnimationHostView)
     }
 
     func setOverlayVisible(
