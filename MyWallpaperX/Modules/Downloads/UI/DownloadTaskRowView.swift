@@ -154,10 +154,9 @@ import Combine
         if let existing = buttons[action] { return existing }
         let button = NSButton(title: Self.title(action), target: self, action: #selector(invoke(_:)))
         button.controlSize = .small
-        button.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
         if [.cancel, .removeHistory].contains(action) {
             button.title = ""
-            button.isBordered = false
             button.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: Self.title(action))?
                 .withSymbolConfiguration(.init(pointSize: 10, weight: .medium))
             button.contentTintColor = .secondaryLabelColor
