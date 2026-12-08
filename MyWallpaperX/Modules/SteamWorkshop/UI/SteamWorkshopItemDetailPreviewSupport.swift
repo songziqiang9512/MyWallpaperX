@@ -62,8 +62,11 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
     }
 
     private func updateAnimationDemand() {
-        previewState.setAnimationActive(window != nil && !isHiddenOrHasHiddenAncestor
+        let active = window != nil && !isHiddenOrHasHiddenAncestor
+        previewState.setImageDemandActive(active)
+        previewState.setAnimationActive(active
             && !TrailingPanelMotion.isMoving
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && WallpaperInterfaceSettings.shared.values.workshopPreview != .staticCover)
     }
 
