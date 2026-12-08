@@ -292,7 +292,41 @@ import AppKit
         let nextRevision = Revision(ticket: session.ticket, pending: sequence.pending?.ticket,
                                     source: session.snapshot.revision, catalog: catalog.revision,
                                     relationships: relationships.revision, mode: mode)
+        let previousRevision = revision
         guard revision != nextRevision else { return }
+        let pendingReference = sequence.pending?.proposal.entry.reference
+        if let previousRevision, previousRevision.ticket == nextRevision.ticket,
+           previousRevision.source == nextRevision.source, previousRevision.catalog == nextRevision.catalog,
+           previousRevision.relationships == nextRevision.relationships, previousRevision.mode == nextRevision.mode,
+           previousRevision.pending != nextRevision.pending {
+            let identifiers = dataSource.snapshot().itemIdentifiers
+            let firstUpcoming = identifiers.first { identifier in
+                if case .upcoming = identifier { return true }
+                return false
+            }
+            let preparing = identifiers.compactMap { identifier -> WallpaperReference? in
+                guard case .wallpaper(_, .upcoming(let reference, true))? = rows[identifier] else { return nil }
+                return reference
+            }.first
+            let firstUpcomingReference: WallpaperReference? = firstUpcoming.flatMap { identifier in
+                guard case .wallpaper(_, .upcoming(let reference, _))? = rows[identifier] else { return nil }
+                return reference
+            }
+            if let firstUpcoming, let firstUpcomingReference,
+               preparing == nil || preparing == firstUpcomingReference,
+               pendingReference == nil || pendingReference == firstUpcomingReference {
+                revision = nextRevision
+                if case .wallpaper(let item, .upcoming(_, let wasPreparing))? = rows[firstUpcoming],
+                   wasPreparing != (pendingReference == firstUpcomingReference) {
+                    rows[firstUpcoming] = .wallpaper(item, .upcoming(firstUpcomingReference,
+                        preparing: pendingReference == firstUpcomingReference))
+                    if let index = dataSource.row(forItemIdentifier: firstUpcoming) {
+                        table.reloadData(forRowIndexes: IndexSet(integer: index), columnIndexes: IndexSet(integer: 0))
+                    }
+                }
+                return
+            }
+        }
         let goToUpcoming = revision?.ticket != session.ticket
         let scrollOrigin = scroll.contentView.bounds.origin
         let restoringHistory = !goToUpcoming && scroll.showsHistory
