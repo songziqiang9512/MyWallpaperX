@@ -76,7 +76,6 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         view.layoutSubtreeIfNeeded()
         if let incomingCollection = collectionViews(in: child).first {
-            currentTransitionController.prepareVisible(in: incomingCollection, for: transitionTicket!)
             commitIncomingCardsIfReady(collection: incomingCollection, displayedItems: pendingDisplayedItems)
         }
         if animated { monitorIncomingContent(in: child) }
@@ -102,7 +101,11 @@ final class AppKitDetailHostViewController: NSViewController {
 
     private func receiveIncomingDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
         guard transitionTicket != nil else { return }
-        currentTransitionController.prepare(item)
+        // A local grid's willDisplay already prepared the cell on the shared
+        // controller. Pixabay's grid does not, so prepare only for non-grid hosts.
+        if !(hostedController is WallpaperLibraryGridController) {
+            currentTransitionController.prepare(item)
+        }
         if !pendingDisplayedItems.contains(where: { $0 === item }) {
             pendingDisplayedItems.append(item)
         }
@@ -130,7 +133,6 @@ final class AppKitDetailHostViewController: NSViewController {
         guard let root = hostedController?.view, root.window != nil else { return }
         let collection = collection ?? collectionViews(in: root).first
         guard let collection, !collection.visibleItems().isEmpty || !displayedItems.isEmpty else { return }
-        currentTransitionController.prepareVisible(in: collection, for: ticket)
         currentTransitionController.commit(ticket, collection: collection, displayedItems: displayedItems)
         transitionTicket = nil
         pendingDisplayedItems.removeAll()
@@ -164,7 +166,6 @@ final class AppKitDetailHostViewController: NSViewController {
         if !shouldAnimateIncoming {
             currentTransitionController.cancel(ticket)
         } else if let collection = collectionViews(in: root).first {
-            currentTransitionController.prepareVisible(in: collection, for: ticket)
             currentTransitionController.commit(ticket, collection: collection,
                                                displayedItems: pendingDisplayedItems)
         } else {

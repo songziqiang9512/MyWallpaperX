@@ -172,7 +172,7 @@ import Combine
         let view = PixabayBrowserView(selection: workspace.presentation.selectionBinding(for: .pixabay))
         view.onCardWillDisplay = { [weak self, weak view] item, collection in
             guard let self, let view, workspace.presentation.page == .pixabay,
-                  detail.hostedController === view else { return }
+                  detail.hostedController?.view === view else { return }
             detail.incomingCardWillDisplay(item, collection: collection)
         }
         view.makeOrganization = { [weak self] in self?.pixabayOrganization(for: $0) }
