@@ -482,12 +482,37 @@ import Foundation
         settle(measuredDetail)
         let managerPulseMilliseconds = (CFAbsoluteTimeGetCurrent() - managerStart) * 1000
 
+        let onlineService = SteamWorkshopService()
+        let onlineItem = makeItem(id: "online-probe", title: "Online detail", previewImageURL: URL(string: "https://example.invalid/online.gif"))
+        onlineService.selectedDownloadDetailItem = onlineItem
+        onlineService.selectedBrowserItem = onlineItem
+        let onlineDetail = AppKitSteamWorkshopItemDetailView(item: onlineItem, service: onlineService)
+        window.contentView = onlineDetail
+        onlineDetail.frame = detail.frame
+        settle(onlineDetail)
+        let onlineBefore = roots(onlineDetail)
+        let onlinePulseStart = CFAbsoluteTimeGetCurrent()
+        onlineService.objectWillChange.send()
+        settle(onlineDetail)
+        let onlinePulseMilliseconds = (CFAbsoluteTimeGetCurrent() - onlinePulseStart) * 1000
+        checks["ordinaryOnlineNoChangeNotificationSkipsBodyRebuild"] = same(onlineBefore, roots(onlineDetail))
+        let onlineUpdateStart = CFAbsoluteTimeGetCurrent()
+        onlineService.selectedDownloadDetailItem = makeItem(id: onlineItem.id, title: "Online completed",
+            summary: "Completed summary", description: "Completed description")
+        onlineService.objectWillChange.send()
+        settle(onlineDetail)
+        let onlineUpdateMilliseconds = (CFAbsoluteTimeGetCurrent() - onlineUpdateStart) * 1000
+        checks["ordinaryOnlineRealCompletionRebuildsBody"] =
+            labels(onlineDetail).contains("Online completed") && labels(onlineDetail).contains("Completed description")
+
         let output: [String: Any] = ["checks": checks, "ordinaryUpdates": 20, "propertyPulses": pulses,
             "timings": ["coldInitialDetailMilliseconds": coldMilliseconds,
                 "deferredMotionEndMilliseconds": deferredEndMilliseconds,
                 "measuredColdDetailMilliseconds": measuredColdMilliseconds,
                 "fullRebuildMilliseconds": fullRebuildMilliseconds,
-                "footerOnlyManagerPulseMilliseconds": managerPulseMilliseconds],
+                "footerOnlyManagerPulseMilliseconds": managerPulseMilliseconds,
+                "ordinaryOnlineNoChangeMilliseconds": onlinePulseMilliseconds,
+                "ordinaryOnlineCompletionMilliseconds": onlineUpdateMilliseconds],
             "propertyDispatches": PlaybackCommandMultiplexer.shared.propertyDispatches,
             "previewInitial": initialPreviewState, "previewAfterMetadata": rebuiltPreviewState,
             "scope": "actual ordinary store/update leaf, detail observation/rebuild and AppKit views; external service/account/playback/inspection leaves"]

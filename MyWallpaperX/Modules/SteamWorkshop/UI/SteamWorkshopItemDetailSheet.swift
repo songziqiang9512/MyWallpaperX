@@ -40,8 +40,24 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private var loadingAuthorAvatarURL: URL?
     private var authorAvatarTask: Task<Void, Never>?
     private var renderedDisplayState: DisplayState?
+    private var renderedOnlineState: OnlineBodyState?
     private var renderedFooterState: FooterState?
     private var footerRefreshScheduled = false
+
+    /// Ordinary online items have no published download record. Their body
+    /// inputs are still complete enough to skip unrelated service pulses.
+    private struct OnlineBodyState: Equatable {
+        let item: SteamWorkshopBrowserItem
+        let hasCompletedInstalledLibraryLoad: Bool
+        let isRefreshingDetail: Bool
+        let detailError: String?
+        let previewReloadToken: Int
+        let isDownloading: Bool
+        let isQueued: Bool
+        let isOnline: Bool
+        let subscriptionState: SteamWorkshopSubscriptionStore.State
+        let subscriptionHint: String?
+    }
 
     private struct FooterState: Equatable {
         let isCurrentWallpaper: Bool
@@ -306,12 +322,33 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         )
     }
 
+    private func onlineBodyState() -> OnlineBodyState? {
+        guard service.latestDownloadRecord(for: currentItem.id) == nil else { return nil }
+        return OnlineBodyState(
+            item: currentItem,
+            hasCompletedInstalledLibraryLoad: service.hasCompletedInstalledLibraryLoad,
+            isRefreshingDetail: isRefreshingDetail,
+            detailError: currentDetailError,
+            previewReloadToken: service.previewReloadToken,
+            isDownloading: service.isDownloading(itemID: currentItem.id),
+            isQueued: service.isQueuedForDownload(itemID: currentItem.id),
+            isOnline: service.steamAuth.isOnline,
+            subscriptionState: service.steamSubscriptions.state(for: currentItem.id),
+            subscriptionHint: subscriptionHint
+        )
+    }
+
     /// Notifications remain coalesced; only a previously rendered, complete
     /// display state can suppress their redundant view reconstruction.
     func rebuildIfDisplayChanged() {
         currentItem = resolvedCurrentItem(fallback: currentItem)
         guard !needsDeferredRebuild else { return }
-        if let state = displayState(), state == renderedDisplayState { return }
+        if let state = displayState() {
+            if state == renderedDisplayState { return }
+            rebuild()
+            return
+        }
+        if let online = onlineBodyState(), online == renderedOnlineState { return }
         rebuild()
     }
 
@@ -340,6 +377,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         restoreScrollPositionIfNeeded(preservedOrigin
             ?? NSPoint(x: 0, y: -scrollView.contentInsets.top))
         renderedDisplayState = displayState
+        renderedOnlineState = onlineBodyState()
     }
 
 
