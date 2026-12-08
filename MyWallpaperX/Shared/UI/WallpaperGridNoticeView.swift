@@ -88,6 +88,7 @@ import QuartzCore
         self.onDismiss = onDismiss
         let titles = actions.map(\.0)
         guard messages != shownMessages || titles != actionTitles || event != self.event else { return }
+        let actionsChanged = titles != actionTitles
         self.event = event
         shownMessages = messages
         actionTitles = titles
@@ -107,14 +108,16 @@ import QuartzCore
             preferredWidth.priority = .dragThatCannotResizeWindow
             NSLayoutConstraint.activate([label.widthAnchor.constraint(equalTo: labels.widthAnchor), preferredWidth])
         }
-        focusedActionCount = 0
-        buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
-        for (index, action) in actions.enumerated() {
-            let button = FocusAwareActionButton(title: action.0, target: self, action: #selector(invoke(_:)))
-            WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
-            button.tag = index
-            button.onFocusChange = { [weak self] focused in self?.actionFocusDidChange(focused) }
-            buttons.addArrangedSubview(button)
+        if actionsChanged {
+            focusedActionCount = 0
+            buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
+            for (index, action) in actions.enumerated() {
+                let button = FocusAwareActionButton(title: action.0, target: self, action: #selector(invoke(_:)))
+                WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
+                button.tag = index
+                button.onFocusChange = { [weak self] focused in self?.actionFocusDidChange(focused) }
+                buttons.addArrangedSubview(button)
+            }
         }
         buttons.isHidden = actions.isEmpty
         fadeGeneration &+= 1
@@ -128,7 +131,7 @@ import QuartzCore
                     .announcement: messages.joined(separator: "\n"), .priority: NSAccessibilityPriorityLevel.high.rawValue
                 ])
             }
-            scheduleDismissal(after: 5)
+            if !isDismissalPaused { scheduleDismissal(after: 5) }
         }
     }
 
@@ -136,6 +139,8 @@ import QuartzCore
         guard shownMessages.first == message else { return }
         update(messages: [])
     }
+
+    private var isDismissalPaused: Bool { mouseInside || focusedActionCount > 0 }
 
     func permitsInteraction(at windowPoint: NSPoint) -> Bool {
         guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor, !isDismissing else { return false }
@@ -152,7 +157,7 @@ import QuartzCore
 
     override func mouseExited(with event: NSEvent) {
         mouseInside = false
-        if !isHidden, !isDismissing, focusedActionCount == 0 {
+        if !isHidden, !isDismissing, !isDismissalPaused {
             scheduleDismissal(after: 1.5)
         }
     }
@@ -163,7 +168,7 @@ import QuartzCore
             dismissal?.cancel()
         } else {
             focusedActionCount = max(0, focusedActionCount - 1)
-            if focusedActionCount == 0, !mouseInside, !isHidden, !isDismissing {
+            if !isHidden, !isDismissing, !isDismissalPaused {
                 scheduleDismissal(after: 5)
             }
         }
@@ -179,7 +184,7 @@ import QuartzCore
     }
     private func closeNotice() {
         dismissal?.cancel(); dismissal = nil
-        guard !isHidden, !isDismissing else { return }
+        guard !isHidden, !isDismissing, !isDismissalPaused else { return }
         isDismissing = true
         fadeGeneration &+= 1
         let generation = fadeGeneration

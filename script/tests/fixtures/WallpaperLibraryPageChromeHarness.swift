@@ -244,6 +244,18 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
 
         if let noticeView = descendants(chrome.view, WallpaperGridNoticeView.self).first {
             let hadNotice = noticeView.isHidden == false
+            // The fixture's last click may have left the pointer over the
+            // notice. Leave it before measuring the five-second countdown.
+            window.ignoresMouseEvents = true
+            defer { window.ignoresMouseEvents = false }
+            if let exit = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: -100, y: -100),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 0, pressure: 0) {
+                noticeView.mouseExited(with: exit)
+            }
+            probe.workspace.recoveryMessage = recovery + "（更新）"
+            probe.apply(state(.pixabay)); settle()
             try await Task.sleep(nanoseconds: 5_100_000_000)
             let fadingAlpha = noticeView.alphaValue
             let visibleDuringFade = noticeView.isHidden == false
