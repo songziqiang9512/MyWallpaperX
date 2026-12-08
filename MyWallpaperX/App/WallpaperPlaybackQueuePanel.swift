@@ -40,6 +40,11 @@ import AppKit
         }
     }
 
+    private struct ResolverRevision: Equatable {
+        let catalog: UInt64
+        let relationships: Int64
+    }
+
     private struct Revision: Equatable {
         let ticket: PlaybackSwitchTicket
         let pending: PlaybackSwitchTicket?
@@ -73,6 +78,8 @@ import AppKit
     }
     private var rows: [RowID: Row] = [:]
     private var revision: Revision?
+    private var resolverRevision: ResolverRevision?
+    private var resolver: WallpaperLibraryQuery.Resolver?
     private var upcomingExtent: CGFloat = 0
 
     init(manager: WallpaperManager, workspace: WallpaperLibraryWorkspace, artwork: @escaping WallpaperLibraryArtworkProvider.Loader) {
@@ -292,7 +299,12 @@ import AppKit
         let visibleRow = visibleRows.length > 0 ? visibleRows.location : -1
         let anchor = goToUpcoming ? nil : itemIdentifier(at: visibleRow)
         let anchorOffset = anchor == nil ? 0 : scrollOrigin.y - table.rect(ofRow: visibleRow).minY
-        let resolver = try? WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships)
+        let resolverKey = ResolverRevision(catalog: catalog.revision, relationships: relationships.revision)
+        if resolverRevision != resolverKey {
+            resolver = try? WallpaperLibraryQuery.Resolver(catalog: catalog, relationships: relationships)
+            resolverRevision = resolverKey
+        }
+        let resolver = resolver
         let history = resolver.flatMap { index in
             try? WallpaperLibraryQuery.recentReferences(relationships, resolver: index).map(index.resolve)
         } ?? []
