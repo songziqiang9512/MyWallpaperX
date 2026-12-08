@@ -3826,6 +3826,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewState.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailPreviewSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopDetailText.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopPreviewImageSupport.swift",
         "MyWallpaperX/Modules/Downloads/UI/DownloadTasksPopover.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopDownloadThumbnailPipeline.swift",

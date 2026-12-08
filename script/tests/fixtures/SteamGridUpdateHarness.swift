@@ -5,6 +5,8 @@ struct GridEntry: Equatable { let id: String; var title: String = "Wallpaper" }
 typealias SteamWorkshopBrowserItem = GridEntry
 typealias SteamWorkshopDownloadRecord = GridEntry
 @MainActor final class GridService {
+    enum BrowserState { case loaded }
+    var browserState = BrowserState.loaded
     var previewReloadToken = 0
     func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { nil }
     @Published var displayedBrowserItems: [GridEntry] = []

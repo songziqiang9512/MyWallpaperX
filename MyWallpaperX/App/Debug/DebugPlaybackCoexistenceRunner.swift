@@ -40,7 +40,6 @@ enum DebugPlaybackCoexistenceRunner {
     static func prepareIfRequested() {
         guard isRequested else { return }
         let scene = SceneDaemonClient.shared
-        // Use the existing child launch flag that includes clocks and window IDs in capture replies.
         scene.debugStartupPrefixObserver = { _ in }
         scene.debugStartupWireObserver = { _, _, _, payload in
             if let capture = payload["debugCapture"] as? [String: Any] { sceneCapture = capture }
@@ -138,11 +137,10 @@ enum DebugPlaybackCoexistenceRunner {
             return
         }
         guard let videoURL = DebugVideoFixture.videoURL(named: "A"),
-              let alternateVideoURL = DebugVideoFixture.videoURL(named: "B") else {
-            throw Failure("debug videos unavailable")
-        }
-        manager.processImportedVideos(from: [videoURL, alternateVideoURL], presentingIn: nil,
-                                      context: .library, presentsSummary: false)
+              let alternateVideoURL = DebugVideoFixture.videoURL(named: "B")
+        else { throw Failure("debug videos unavailable") }
+        manager.processImportedVideos(from: [videoURL, alternateVideoURL],
+            presentingIn: nil, context: .library, presentsSummary: false)
         let video = try await wait("real video index") {
             manager.wallpapers.first { URL(fileURLWithPath: $0.path).standardizedFileURL == videoURL.standardizedFileURL }
         }

@@ -97,7 +97,7 @@ WebKit 允许一次交付完整正文。当前小资源已经只读一块，但�
 
 唯一生产入口切换后，原 host 类仅由 Web 子进程和明确测试 harness 构造；不保留用户可切换的双生产宿主。若独立宿主并未改善主窗口动画停顿，回退整个生产路由并保留诊断证据，不继续叠加无依据的 WebKit 私有设置。
 
-运行门：`script/web/playback_process_isolation_benchmark.py --app <Debug可执行文件> --runtime-home <全新目录> --output-dir <全新目录> --scene-root <只读样本副本>`。native runner 对主 App 主线程阻塞 1.25s；检查真实音乐、Web RAF/本地 run loop、失败保留、进程恢复、六方向交接、Web 同类型替换和实际退出。冷 Scene 准备可等待至 60s，整体门默认上限 240s，包含实际 31s 采用存活及 30s 空宿主退出检查；不能据此宣称即时启动。内存压力导致未创建预备进程时，缺前提记为 notCovered、总门 INCOMPLETE，不能作为全项 PASS；实际已创建者仍检查 PID 真实退出。实际物理 Space/窗口操作用 `--mwx-debug-web-continuity-log <jsonl>` 单独记录；`--mwx-debug-web-disable-policy-pauses` 仅供排除暂停策略，既有策略与产品默认值不改。此测量记录含暂停转换及页面频谱到达/变化计数，RAF 探针不等于作者画面逐帧验证。空目录须在 URL 构造前拒绝，不能隐式扫描进程当前目录；空属性不建立轮询，实际选择的目录与缺失后恢复仍保持原语义。`test_web_directory_sync` 以非空 cwd、属性/文件改名、清空与合法路径为反例。
+运行门：`script/web/playback_process_isolation_benchmark.py --app <Debug可执行文件> --runtime-home <新目录> --output-dir <新目录> --scene-root <样本副本> --video-a <含音轨的视频> --video-b <文件名不同的视频>`。主线程阻塞 1.25s，检查真实音乐、Web RAF 和 run loop、失败保留、进程恢复、六方向交接、Web 同类型替换和退出。冷 Scene 准备上限 60s，整门默认 240s，含 31s 采用存活及 30s 空宿主退出。内存压力造成预备进程未创建记 notCovered，整门为 INCOMPLETE；已创建的进程检查 PID 退出。物理 Space/窗口操作用 `--mwx-debug-web-continuity-log <jsonl>` 单独记录，`--mwx-debug-web-disable-policy-pauses` 仅排除默认暂停策略。日志含暂停和页面频谱到达/变化计数，RAF 不代表作者画面逐帧。URL 构造前拒绝空目录，空属性不轮询，合法目录与文件缺失后恢复沿原语义。反例归 `test_web_directory_sync`。
 
 <a id="web-media-source-playback-rate"></a>
 ### 媒体换源后的倍速

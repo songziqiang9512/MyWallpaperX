@@ -191,7 +191,7 @@ extension SteamWorkshopService {
             if record.status == .ready {
                 let target = readySnapshot?.commit == nil ? standaloneVideo ?? record.folderURL : record.folderURL
                 let expected = readySnapshot?.commit
-                try await Task.detached(priority: .utility) {
+                _ = try await Task.detached(priority: .utility) {
                     try SteamWorkshopLibraryTransaction.removeContent(at: target, itemID: itemID,
                         libraryRoot: library, expectedCommit: expected)
                 }.value

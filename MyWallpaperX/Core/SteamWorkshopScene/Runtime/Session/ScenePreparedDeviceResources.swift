@@ -640,30 +640,24 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
             destroyedAuthoredLayerIDs: destroyedIDs)
     }
 
-    /// Lock-protected snapshot for launch consumers that read the property keys
-    /// outside the deferred worker.
     var conditionalPropertyKeySnapshot: Set<String> {
         deferredLock.withLock { conditionalPropertyKeys }
     }
 
     private func conditionalOutcome(for source: SceneTextureLoader.SourceKey) -> SceneBaseImageTextureLoad.Loaded? {
-        deferredLock.lock()
-        defer { deferredLock.unlock() }
-        guard conditionalAtlases[source] != nil else { return nil }
-        return conditionalProducts[source]?.loaded
+        deferredLock.withLock { conditionalProducts[source]?.loaded }
     }
 
-    // Joins the independently prepared launch inputs before any Surface starts.
     func addConditionalAssets(_ assets: [SceneTextureLoader.SourceKey: SceneMaterialAssetTextureCatalog.ConditionalAsset]) {
-        deferredLock.lock()
-        defer { deferredLock.unlock() }
-        for (source, asset) in assets {
-            conditionalAtlases[source, default: .init(input: asset.input, conditions: asset.conditions)]
-                .assetIdentities.formUnion(asset.identities)
-            if conditionalProducts[source] == nil {
-                conditionalProducts[source] = .init(selection: asset.selection, loaded: nil)
+        deferredLock.withLock {
+            for (source, asset) in assets {
+                conditionalAtlases[source, default: .init(input: asset.input, conditions: asset.conditions)]
+                    .assetIdentities.formUnion(asset.identities)
+                if conditionalProducts[source] == nil {
+                    conditionalProducts[source] = .init(selection: asset.selection, loaded: nil)
+                }
+                conditionalPropertyKeys.formUnion(asset.conditions.bindings.values.map(\.propertyKey))
             }
-            conditionalPropertyKeys.formUnion(asset.conditions.bindings.values.map(\.propertyKey))
         }
     }
 
@@ -774,7 +768,6 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
             return transaction
         }
     }
-
     nonisolated private enum ConditionalAtlasPreparationError: Error { case unavailable }
 
     @discardableResult

@@ -32,6 +32,8 @@ enum SteamWorkshopItemMenu {
     @Published var steamId: String? = "A"
 }
 @MainActor final class SteamWorkshopService {
+    enum BrowserState { case loading, loaded }
+    var browserState = BrowserState.loaded
     var navigationVersion = 0
     @Published var displayedBrowserItems: [SteamWorkshopBrowserItem] = []
     @Published var activeDownloadItemIDs: Set<String> = []
@@ -506,6 +508,36 @@ private final class SteamTopGapClip: NSClipView {
                 try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: directory).appendingPathComponent("native-grid.png"))
             }
         }
+        service.browserState = .loading
+        var authorContentCommitted = false
+        grid.onContentCommitted = { authorContentCommitted = true }
+        grid.beginRouteTransition(overlayHost: resizeHost)
+        grid.clearForRouteTransition()
+        service.displayedBrowserItems = []
+        service.hasMoreBrowserItems = true
+        service.isLoadingMoreBrowserItems = true
+        settle()
+        let loadingFooter = grid.collectionView.visibleItems().first { $0 is AppKitSteamWorkshopBrowserFooterItem }
+        if !grid.cardTransitions.isActive || authorContentCommitted
+            || loadingFooter == nil || loadingFooter?.view.layer?.opacity == 0 {
+            failures.append("loading placeholder must preserve the route transition and keep the pagination footer visible")
+        }
+        service.browserState = .loaded
+        service.isLoadingMoreBrowserItems = false
+        service.browserLoadMoreFailureMessage = "empty author-page continuation failed"
+        service.displayedBrowserItems = []
+        settle()
+        let failedFooter = grid.collectionView.visibleItems().first { $0 is AppKitSteamWorkshopBrowserFooterItem }
+        if grid.cardTransitions.isActive || !authorContentCommitted
+            || grid.footerState != .failed("empty author-page continuation failed")
+            || failedFooter == nil || failedFooter?.view.layer?.opacity == 0 {
+            failures.append("a loaded author page with only pagination failure must settle and leave its feedback visible")
+        }
+        grid.onContentCommitted = nil
+        service.displayedBrowserItems = all
+        service.browserLoadMoreFailureMessage = nil
+        settle()
+
         let prefetchBeforeOrderOut = grid.previewPrefetch.replacements
         window.orderOut(nil)
         grid.prioritizeVisibleItemsForHydration()

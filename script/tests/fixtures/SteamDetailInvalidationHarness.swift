@@ -25,6 +25,9 @@ import Foundation
         detail.frame = NSRect(x: 0, y: 0, width: 400, height: 760)
         settle(detail)
         var checks: [String: Bool] = [:]
+        checks["bbcodeInlineTagsPreserveOriginalSpacing"] =
+            SteamWorkshopDetailText.plainText("[b]High quality[/b] wallpaper\n[i]Music[/i]\nNext line")
+                == "High quality wallpaper\nMusic\nNext line"
         func same(_ old: [NSView], _ new: [NSView]) -> Bool {
             old.count == new.count && zip(old, new).allSatisfy { $0 === $1 }
         }

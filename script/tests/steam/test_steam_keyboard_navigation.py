@@ -18,7 +18,7 @@ class SteamKeyboardNavigationTests(unittest.TestCase):
         fragments = {
             "// ACTUAL_CLICK_WIRING": declaration(browser, "        collectionView.primaryClickHandler = "),
             "// ACTUAL_REFERENCE_WIRING": declaration(browser, "        collectionView.referenceAt ="),
-            "// ACTUAL_REFERENCE": declaration(browser, "    private static func reference("),
+            "// ACTUAL_REFERENCE": declaration(browser, "    private nonisolated static func reference("),
             "// ACTUAL_OPEN_ITEM": declaration(browser, "    private func openItem(").replace("private func", "func", 1),
             "// ACTUAL_SELECTED_ITEM": declaration(browser, "    var selectedItem:"),
             "// ACTUAL_PRIMARY_CAPABILITY": declaration(browser, "    var selectedPrimaryAction:"),

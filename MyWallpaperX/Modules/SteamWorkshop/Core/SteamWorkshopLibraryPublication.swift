@@ -211,8 +211,15 @@ nonisolated extension SteamWorkshopLibraryTransaction {
 
     /// Move the current source as one entry. Recursive cleanup of a project can
     /// remove playable files before failing in a protected child directory.
-    static func removeContent(at url: URL, itemID: String, libraryRoot: URL,
-                              expectedCommit: SteamWorkshopLibraryCommit?, trashDirectory: URL? = nil) throws {
+    @discardableResult
+    static func removeContent(
+        at url: URL, itemID: String, libraryRoot: URL, expectedCommit: SteamWorkshopLibraryCommit?,
+        recycle: (URL) throws -> URL? = { source in
+            var result: NSURL?
+            try FileManager.default.trashItem(at: source, resultingItemURL: &result)
+            return result as URL?
+        }
+    ) throws -> URL? {
         let library = try configuredRoot(libraryRoot)
         let parentURL = url.deletingLastPathComponent().standardizedFileURL
         try require(publicTypeDirectories.values.contains(parentURL.lastPathComponent)
@@ -221,7 +228,7 @@ nonisolated extension SteamWorkshopLibraryTransaction {
         let name = url.lastPathComponent
         var value = stat()
         guard fstatat(parent.value, name, &value, AT_SYMLINK_NOFOLLOW) == 0 else {
-            if errno == ENOENT { return }
+            if errno == ENOENT { return nil }
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
         let isDirectory = (value.st_mode & S_IFMT) == S_IFDIR
@@ -248,24 +255,15 @@ nonisolated extension SteamWorkshopLibraryTransaction {
         if let identity { try require(try validatedFilesystemIdentity(pinned) == identity) }
         else { try require(samePinnedFileSnapshot(pinned, value)) }
 
-        let destination = try trashDirectory ?? FileManager.default.url(
-            for: .trashDirectory, in: .userDomainMask, appropriateFor: url, create: true)
-        let trash = try absoluteDirectory(configuredRoot(destination))
-        func move(to target: String) throws -> Bool {
-            var current = stat()
-            let changed = String(localized: "The download version changed. Refresh and try deleting again.")
-            try require(fstatat(parent.value, name, &current, AT_SYMLINK_NOFOLLOW) == 0, changed)
-            if let identity { try require(try validatedFilesystemIdentity(current) == identity, changed) }
-            else { try require(samePinnedFileSnapshot(current, pinned), changed) }
-            if renameatx_np(parent.value, name, trash.value, target, UInt32(RENAME_EXCL)) == 0 { return true }
-            if errno == EEXIST { return false }
-            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
-        }
-        if try !move(to: name) {
-            let suffix = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
-            guard try move(to: UUID().uuidString + suffix) else { throw POSIXError(.EEXIST) }
-        }
-        _ = fsync(trash.value)
-        _ = fsync(parent.value)
+        let source = library.appendingPathComponent(parentURL.lastPathComponent, isDirectory: true)
+            .appendingPathComponent(name, isDirectory: isDirectory)
+        var current = stat()
+        let changed = String(localized: "The download version changed. Refresh and try deleting again.")
+        try require(fstatat(parent.value, name, &current, AT_SYMLINK_NOFOLLOW) == 0, changed)
+        if let identity { try require(try validatedFilesystemIdentity(current) == identity, changed) }
+        else { try require(samePinnedFileSnapshot(current, pinned), changed) }
+
+        // The system can recycle this entry even when it denies direct Trash access.
+        return try recycle(source)
     }
 }

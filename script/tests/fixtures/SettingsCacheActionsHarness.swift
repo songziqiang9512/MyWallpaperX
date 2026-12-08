@@ -3,7 +3,7 @@ import Foundation
 import ServiceManagement
 import UniformTypeIdentifiers
 
-struct WallpaperSettings { var startOnBoot = false }
+struct WallpaperSettings { var startOnBoot = true }
 extension Notification.Name {
     static let wallpaperManagerDidResetToFreshInstallState = Self("fixture.reset.finished")
     static let wallpaperManagerLoginItemSyncFailed = Self("fixture.login.failed")
@@ -107,7 +107,11 @@ enum PersonalSettingsError: Error { case recoveryRequired(String) }
         Trace.events.append("login.status")
         return observed
     }
-    func register() throws { preconditionFailure("A fresh reset never registers its main app") }
+    func register() throws {
+        Trace.events.append("login.register")
+        if let failure { throw failure }
+        observed = .enabled
+    }
     func unregister() throws {
         Trace.events.append("login.unregister")
         if observed == .notRegistered {
@@ -224,6 +228,15 @@ enum PersonalSettingsError: Error { case recoveryRequired(String) }
     }
 }
 
+@MainActor struct StartupDefaultsProbe {
+    static let domain = "MyWallpaperX.tests.startup-defaults.\(UUID())"
+    private enum UserDefaults {
+        static let standard = Foundation.UserDefaults(suiteName: domain)!
+    }
+    static func clear() { UserDefaults.standard.removePersistentDomain(forName: domain) }
+    // ACTUAL_STARTUP_DEFAULTS
+}
+
 @main enum Checks {
     @MainActor static func main() async throws {
         _ = NSApplication.shared
@@ -254,9 +267,9 @@ enum PersonalSettingsError: Error { case recoveryRequired(String) }
         ) { note in
             MainActor.assumeIsolated {
                 guard note.object as? WallpaperManager === manager,
-                      note.userInfo?["operation"] as? String == "unregister",
+                      let operation = note.userInfo?["operation"] as? String,
                       let error = note.userInfo?["error"] as? NSError else { return }
-                Trace.events.append("login.failure.\(error.code)")
+                Trace.events.append("login.failure.\(operation).\(error.code)")
             }
         }
         let resetFinished = NotificationCenter.default.addObserver(
@@ -267,30 +280,58 @@ enum PersonalSettingsError: Error { case recoveryRequired(String) }
             }
         }
         controller.resetAction = { manager.finishFreshInstallReset() }
+        let finished = ["fresh-install.flush", "fresh-install.finished"]
+        manager.settings.startOnBoot = false
         Trace.reset()
         view.resetSettingsButton.performClick(nil)
-        check("fresh-reset-skips-unregistration-when-system-already-not-registered",
-              Trace.events == ["login.status", "fresh-install.flush", "fresh-install.finished"] && !manager.settings.startOnBoot)
+        check("fresh-reset-registers-a-previously-unregistered-login-item",
+              Trace.events == ["login.status", "login.register"] + finished
+              && service.observed == .enabled && manager.settings.startOnBoot)
 
-        let registeredStates: [(SMAppService.Status, String)] = [(.enabled, "enabled"), (.requiresApproval, "pending")]
-        for (status, name) in registeredStates {
+        for status in [SMAppService.Status.enabled, .requiresApproval] {
             service.observed = status
             Trace.reset()
             view.resetSettingsButton.performClick(nil)
-            check("fresh-reset-unregisters-\(name)-system-item-even-with-saved-off",
-                  Trace.events == ["login.status", "login.unregister", "fresh-install.flush", "fresh-install.finished"]
-                  && service.observed == .notRegistered && !manager.settings.startOnBoot)
+            check("fresh-reset-keeps-existing-registration-\(status)",
+                  Trace.events == ["login.status"] + finished && service.observed == status
+                  && manager.settings.startOnBoot)
         }
         service.failure = NSError(domain: SMAppServiceErrorDomain, code: 1)
-        for (status, name) in [(SMAppService.Status.notFound, "lookup-failure"), (.enabled, "active-failure")] {
-            service.observed = status
-            Trace.reset()
-            view.resetSettingsButton.performClick(nil)
-            check("fresh-reset-keeps-original-reporting-for-\(name)",
-                  Trace.events == ["login.status", "login.unregister", "login.status", "login.failure.1",
-                                   "fresh-install.flush", "fresh-install.finished"]
-                  && manager.settings.startOnBoot == (status == .enabled))
-        }
+        service.observed = .notRegistered
+        Trace.reset()
+        view.resetSettingsButton.performClick(nil)
+        check("register-failure-reconciles-preference-and-is-reported-before-flush",
+              Trace.events == ["login.status", "login.register", "login.status", "login.failure.register.1"] + finished
+              && !manager.settings.startOnBoot)
+        service.failure = nil
+        service.observed = .requiresApproval
+        Trace.reset()
+        manager.updateLoginItemStatus()
+        check("explicit-opt-out-still-unregisters-a-pending-login-item",
+              Trace.events == ["login.status", "login.unregister"] && service.observed == .notRegistered
+              && !manager.settings.startOnBoot)
+        Trace.reset()
+        manager.updateLoginItemStatus()
+        check("explicit-opt-out-of-unregistered-item-is-idempotent", Trace.events == ["login.status"])
+        let startup = StartupDefaultsProbe()
+        defer { StartupDefaultsProbe.clear() }
+        manager.settings.startOnBoot = true
+        Trace.reset()
+        startup.applyStartupDefaultsIfNeeded()
+        check("first-launch-seeds-system-registration",
+              Trace.events == ["login.status", "login.register"] && service.observed == .enabled)
+        service.observed = .notRegistered
+        Trace.reset()
+        startup.applyStartupDefaultsIfNeeded()
+        check("next-launch-preserves-a-system-opt-out", Trace.events.isEmpty && service.observed == .notRegistered)
+        StartupDefaultsProbe.clear()
+        service.failure = NSError(domain: SMAppServiceErrorDomain, code: 1)
+        Trace.reset()
+        startup.applyStartupDefaultsIfNeeded()
+        check("first-launch-failure-runs-the-same-reconciliation-as-settings",
+              Trace.events == ["login.status", "login.register", "login.status", "login.failure.register.1"]
+              && !manager.settings.startOnBoot)
+        service.failure = nil
         NotificationCenter.default.removeObserver(loginFailure)
         NotificationCenter.default.removeObserver(resetFinished)
         Trace.reset()

@@ -136,12 +136,12 @@ class SteamGridUpdateTests(unittest.TestCase):
         browser = (UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text()
         browser_methods = '\n'.join(method(browser, signature) for signature in [
             '    private func applyItems(', '    private func applyPendingItemsIfReady(',
-            '    private func commitItems(', '    private func refreshFooterState(',
+            '    private func commitItems(', '    private func finishContentCommit(', '    private func refreshFooterState(',
             '    private func publishListThumbnailTint(',
             '    func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath)',
-            '    private func ensureKeyboardFocus(', '    private func focusItem(', '    private static func reference(',
+            '    private func ensureKeyboardFocus(', '    private func focusItem(', '    private nonisolated static func reference(',
             '    private func restoreScrollOffset(',
-            '    private func restorePendingScrollOffsetIfReady(']).replace('private static func reference(', 'static func reference(')
+            '    private func restorePendingScrollOffsetIfReady(']).replace('private nonisolated static func reference(', 'nonisolated static func reference(')
         # Use the two production publishers/sinks, including receive(on:), so
         # restoring data and offset in one turn exercises their real ordering.
         start = browser.index('        service.$displayedBrowserItems')

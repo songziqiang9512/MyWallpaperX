@@ -4,7 +4,6 @@
 //
 
 import Foundation
-import ServiceManagement
 
 extension WallpaperManager {
     var defaults: UserDefaults { .standard }
@@ -309,9 +308,7 @@ extension WallpaperManager {
 
         libraryPlaybackResetRequested?()
         applyEngineSettings(reloadWallpaper: false)
-        if SMAppService.mainApp.status != .notRegistered {
-            updateLoginItemStatus()
-        }
+        updateLoginItemStatus()
         flushPersistentState()
         NotificationCenter.default.post(name: .wallpaperManagerDidResetToFreshInstallState, object: self)
     }

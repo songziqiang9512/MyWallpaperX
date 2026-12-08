@@ -567,7 +567,7 @@ import Combine
                 preferredColumns: state.query.preferredColumns, permitsDragging: commands.canOrganize,
                 scrollAnchor: state.query.scrollAnchor, scrollOffset: state.query.scrollOffset, scrollAtTop: state.query.scrollAtTop,
                 resetScroll: didReset, header: hasHeader ? (header, header.preferredHeight(forWidth:)) : nil,
-                animatesStructure: !entering)
+                animatesStructure: !entering && previousSignature?.query.hasSameFacets(as: state.query) != false)
         }
         let updateHeaderAndGrid = { [self] in
             updatePageChrome(state)

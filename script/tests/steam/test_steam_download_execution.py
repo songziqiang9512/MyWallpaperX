@@ -73,9 +73,13 @@ class SteamDownloadExecutionTests(unittest.TestCase):
             if signature == '    private func deleteDownloadIfPossible(':
                 boundary = 'libraryRoot: library, expectedCommit: expected)'
                 if method.count(boundary) != 1:
-                    raise AssertionError('expected the source removal destination boundary')
-                method = method.replace(boundary, 'libraryRoot: library, expectedCommit: expected, '
-                                        'trashDirectory: library.appendingPathComponent(".test-trash", isDirectory: true))')
+                    raise AssertionError('expected the system recycle boundary')
+                method = method.replace(boundary, '''libraryRoot: library, expectedCommit: expected, recycle: { source in
+                        let destination = library.appendingPathComponent(".test-trash", isDirectory: true)
+                            .appendingPathComponent(UUID().uuidString + "-" + source.lastPathComponent)
+                        try FileManager.default.moveItem(at: source, to: destination)
+                        return destination
+                    })''')
             methods.append(method.replace('    private func ', '    func ', 1))
         records = (CORE / 'SteamWorkshopService+LibraryRecords.swift').read_text()
         accessors = (CORE / 'SteamWorkshopService+DownloadAccessors.swift').read_text()

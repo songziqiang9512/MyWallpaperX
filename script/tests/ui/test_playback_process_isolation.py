@@ -399,6 +399,7 @@ final class WallpaperEngine {
     final class Session { let process = ProcessState(); let transport = 1 }
     var displaySessions: [Int: Session] = [:]
     var currentSystemAudioSpectrumEnabled = true, currentWebAudioSpectrumRequested = false
+    var webWallpaperAudioListening = true, sceneWallpaperAudioListening = true
     var currentWebRequestID: UUID?
     var currentSystemAudioSpectrumBarCount = 28
     var sceneDaemonAudioSpectrumDemand = SceneAudioSpectrumCaptureDemand.none

@@ -21,7 +21,7 @@ enum SteamWorkshopDetailText {
         options: [.caseInsensitive, .dotMatchesLineSeparators])
     private static let formatTag = try! NSRegularExpression(
         pattern:
-            #"\[/?(?:b|i|u|s|strike|spoiler|noparse|center|left|right|color(?:=[^\]]*)?|size(?:=[^\]]*)?|font(?:=[^\]]*)?)\]\s*"#,
+            #"\[/?(?:b|i|u|s|strike|spoiler|noparse|center|left|right|color(?:=[^\]]*)?|size(?:=[^\]]*)?|font(?:=[^\]]*)?)\]"#,
         options: [.caseInsensitive, .dotMatchesLineSeparators])
     private static let breakTag = try! NSRegularExpression(
         pattern: #"(?i)<br\s*/?>|</(?:p|div|h[1-6])\s*>"#,

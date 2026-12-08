@@ -7,7 +7,6 @@ import Foundation
 import AppKit
 import Combine
 import QuartzCore
-import ServiceManagement
 
 class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  private var dockPreferenceObserver: AnyCancellable?
@@ -110,15 +109,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
  }
  }
 
- // 默认偏好是开机自启动；首次启动把它落到系统登录项一次。
- // 用户之后在设置或系统设置里关闭后，标记已存在，不会再次注册。
+ // Only seed the system login item once so subsequent system-side opt-outs stick.
  private func applyStartupDefaultsIfNeeded() {
+#if DEBUG
+     if DebugWebPlaybackRunner.shouldSuppressInitialMainWindow { return }
+#endif
      let key = "MyWallpaperX.startupDefaultsApplied"
      guard !UserDefaults.standard.bool(forKey: key) else { return }
+     let manager = WallpaperManager.shared
+     if manager.settings.startOnBoot { manager.updateLoginItemStatus() }
      UserDefaults.standard.set(true, forKey: key)
-     guard WallpaperManager.shared.settings.startOnBoot,
-           SMAppService.mainApp.status != .enabled else { return }
-     try? SMAppService.mainApp.register()
  }
 
  @objc func showAboutMenuAction(_ sender: Any?) {

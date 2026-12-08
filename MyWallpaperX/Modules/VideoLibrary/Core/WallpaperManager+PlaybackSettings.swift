@@ -342,17 +342,21 @@ extension WallpaperManager {
     }
 
     func updateLoginItemStatus() {
-        // 登录项状态只和 settings.startOnBoot 绑定，不和窗口显示状态绑定。
+        let service = SMAppService.mainApp
+        let status = service.status
+        let enable = settings.startOnBoot
         do {
-            if settings.startOnBoot {
-                try SMAppService.mainApp.register()
+            if enable {
+                guard status != .enabled, status != .requiresApproval else { return }
+                try service.register()
             } else {
-                try SMAppService.mainApp.unregister()
+                guard status != .notRegistered else { return }
+                try service.unregister()
             }
         } catch {
             // 注册/注销失败必须留痕：静默吞掉会让面板与系统登录项
             // 状态永久漂移且无从排查。
-            let failedOperation = settings.startOnBoot ? "register" : "unregister"
+            let failedOperation = enable ? "register" : "unregister"
 #if DEBUG
             NSLog(
                 "MWX LoginItem: SMAppService %@ failed: %@",
@@ -363,7 +367,7 @@ extension WallpaperManager {
             // 失败后把 startOnBoot 回写为系统真实注册状态：不落盘
             // 未生效的期望值，持久化与 SMAppService 保持一致，面板
             // 回填不再和系统脱节。回写经 $settings sink 自动落盘。
-            let systemEnabled = SMAppService.mainApp.status == .enabled
+            let systemEnabled = service.status == .enabled
             if settings.startOnBoot != systemEnabled {
                 settings.startOnBoot = systemEnabled
             }

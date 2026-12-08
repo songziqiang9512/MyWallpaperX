@@ -439,12 +439,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             checkLoadMore()
             ensureKeyboardFocus()
             restorePendingScrollOffsetIfReady()
-            let ownsTicket = cardTransitionTicket == applyTicket
-            if !orderedIDs.isEmpty, let ticket = applyTicket, ownsTicket {
-                cardTransitions.commit(ticket, collection: collectionView)
-                cardTransitionTicket = nil
-            }
-            if ownsTicket { onContentCommitted?() }
+            finishContentCommit(applyTicket)
             return
         }
 
@@ -456,7 +451,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             snapshot.appendItems([SteamWorkshopBrowserFooterSupport.itemID], toSection: .status)
         }
         applyingSnapshotCount += 1
-        let keepRouteTransition = orderedIDs.isEmpty && applyTicket != nil
         let isPaginationAppend = !previousOrderedIDs.isEmpty && orderedIDs.count > previousOrderedIDs.count && orderedIDs.prefix(previousOrderedIDs.count).elementsEqual(previousOrderedIDs)
         let animate = !isPaginationAppend && !cardTransitions.isActive
             && SteamWorkshopGridLayoutSupport.shouldAnimateChange(
@@ -475,22 +469,27 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
             self.prioritizeVisibleItemsForHydration()
             self.checkLoadMore()
             self.ensureKeyboardFocus()
-            self.applyPendingItemsIfReady()
             if isPaginationAppend { scrollView.clampOverscrollToOldBottom(oldDocumentHeight: oldDocumentHeight, oldViewportHeight: oldViewportHeight, oldOriginY: oldOriginY) }
             self.restorePendingScrollOffsetIfReady()
-            let ownsTicket = self.cardTransitionTicket == applyTicket
-            if !keepRouteTransition, !self.orderedIDs.isEmpty,
-               let ticket = applyTicket, ownsTicket {
-                self.cardTransitions.commit(ticket, collection: self.collectionView)
-                self.cardTransitionTicket = nil
-            }
-            if ownsTicket { self.onContentCommitted?() }
+            self.finishContentCommit(applyTicket)
+            self.applyPendingItemsIfReady()
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.collectionView.collectionViewLayout?.invalidateLayout(); self.collectionView.layoutSubtreeIfNeeded()
                 self.updateBrowserScrollMetrics(); self.checkLoadMore()
             }
         }
+    }
+
+    private func finishContentCommit(_ ticket: GridCardTransitionController.Ticket?) {
+        guard cardTransitionTicket == ticket else { return }
+        if let ticket {
+            guard !orderedIDs.isEmpty || service.browserState == .loaded else { return }
+            if orderedIDs.isEmpty { cardTransitions.cancel(ticket) }
+            else { cardTransitions.commit(ticket, collection: collectionView) }
+            cardTransitionTicket = nil
+        }
+        onContentCommitted?()
     }
 
     func beginRouteTransition(overlayHost: NSView, animated: Bool = true) {
@@ -946,7 +945,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         willDisplay item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        cardTransitions.prepare(item)
         guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
         if id == SteamWorkshopBrowserFooterSupport.itemID {
             if let footerItem = item as? AppKitSteamWorkshopBrowserFooterItem {
@@ -956,6 +954,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
 
         guard let item = item as? AppKitSteamWorkshopBrowserItem else { return }
+        cardTransitions.prepare(item)
         let state = selection.current()
         item.updateBrowseSelection(highlighted: isHighlighted(id, in: state), selecting: state.isSelecting)
         item.setPreviewVisible(thumbnailDemandIsVisible)

@@ -120,7 +120,8 @@ class SettingsCacheActionsTests(unittest.TestCase):
         manager = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core"
         playback = manager / "WallpaperManager+PlaybackSettings.swift"
         persistence = manager / "WallpaperManager+Persistence.swift"
-        paths = [controller, settings, dependency, fixture, playback, persistence, SHORTCUT, Path(__file__).resolve()]
+        app_delegate = ROOT / "MyWallpaperX/App/AppDelegate.swift"
+        paths = [controller, settings, dependency, fixture, playback, persistence, app_delegate, SHORTCUT, Path(__file__).resolve()]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
         source = fixture.read_text().replace("// ACTUAL_ACTION_FACTORY", declaration(
             controller.read_text(), "    private lazy var settingsActions:") + "()")
@@ -136,6 +137,8 @@ class SettingsCacheActionsTests(unittest.TestCase):
             settings.read_text(), "    @objc private func handleResetSettings("))
         source = source.replace("// ACTUAL_LOGIN_ITEM_SYNC", declaration(
             playback.read_text(), "    func updateLoginItemStatus("))
+        startup = declaration(app_delegate.read_text(), " private func applyStartupDefaultsIfNeeded(")
+        source = source.replace("// ACTUAL_STARTUP_DEFAULTS", startup.replace("private func", "func", 1))
         reset = declaration(persistence.read_text(), "    func resetToFreshInstallState(")
         default = next(line for line in reset.splitlines() if line.strip() == "settings = defaultSettings")
         settlement = reset[reset.index("        applyEngineSettings(reloadWallpaper: false)"):]

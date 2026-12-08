@@ -15,6 +15,11 @@ import Darwin
         typealias T = SteamWorkshopLibraryTransaction
         let trash = library.appendingPathComponent(".test-trash", isDirectory: true)
         try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: false)
+        func moveToFixtureTrash(_ source: URL) throws -> URL? {
+            let destination = trash.appendingPathComponent(source.lastPathComponent)
+            try FileManager.default.moveItem(at: source, to: destination)
+            return destination
+        }
         let legacyHint = mode.hasSuffix("legacy-hint")
         let entryName = legacyHint ? "scene.json" : "index.html"
         let contentType = mode == "delete-protected" ? "unknown" : legacyHint ? "scene" : "web"
@@ -91,7 +96,7 @@ import Darwin
                 struct Metadata: Encodable { let commit: SteamWorkshopLibraryCommit }
                 var removed = next; removed.removed = true
                 try T.publish(metadata: JSONEncoder().encode(Metadata(commit: removed)), itemID: "123456", libraryRoot: library)
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, recycle: moveToFixtureTrash)
                 try T.recoverPublications(libraryRoot: library)
                 precondition(!FileManager.default.fileExists(atPath: target.path), "recovery resurrected deleted content")
                 let third = try prepare("third")
@@ -154,7 +159,7 @@ import Darwin
                 } catch {}
                 var removed = next; removed.removed = true
                 try T.publish(metadata: data(removed), itemID: "123456", libraryRoot: library)
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, recycle: moveToFixtureTrash)
                 try T.recoverPublications(libraryRoot: library)
                 let third = try prepare("third")
                 let thirdCurrent = try T.canonicalCommit(third)
@@ -166,10 +171,10 @@ import Darwin
                 precondition(T.isAvailable(thirdCurrent, libraryRoot: library))
             }
             if mode == "delete" {
-                do { try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: canonical, trashDirectory: trash)
+                do { try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: canonical, recycle: moveToFixtureTrash)
                     fatalError("stale identity deleted current content") } catch {}
                 precondition(T.isAvailable(next, libraryRoot: library))
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
+                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, recycle: moveToFixtureTrash)
                 precondition(!FileManager.default.fileExists(atPath: target.path))
             }
             if mode == "delete-protected" {
@@ -180,17 +185,25 @@ import Darwin
                 let neighbor = target.deletingLastPathComponent().appendingPathComponent("654321", isDirectory: true)
                 try FileManager.default.createDirectory(at: neighbor, withIntermediateDirectories: false)
                 let collision = trash.appendingPathComponent(target.lastPathComponent)
+                let files = FileManager.default
                 try Data([43]).write(to: collision)
-                try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: protected.path)
-                defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: protected.path) }
-                try T.removeContent(at: target, itemID: "123456", libraryRoot: library, expectedCommit: next, trashDirectory: trash)
-                guard let moved = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
-                    .first(where: { $0 != collision }) else { throw CocoaError(.fileReadNoSuchFile) }
+                var recycledCollision: NSURL?
+                try files.trashItem(at: collision, resultingItemURL: &recycledCollision)
+                guard let recycledCollision = recycledCollision as URL? else { throw CocoaError(.fileReadNoSuchFile) }
+                defer { try? files.moveItem(at: recycledCollision, to: collision) }
+
+                try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: protected.path)
+                defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: protected.path) }
+                guard let recycled = try T.removeContent(at: target, itemID: "123456", libraryRoot: library,
+                    expectedCommit: next) else { throw CocoaError(.fileReadNoSuchFile) }
+                precondition(recycled != recycledCollision, "recycle must preserve an existing item with the same name")
+                let moved = trash.appendingPathComponent("verified-project", isDirectory: true)
+                try files.moveItem(at: recycled, to: moved)
                 let movedProtected = moved.appendingPathComponent("shaders", isDirectory: true)
                 try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: movedProtected.path)
                 let movedEntry = try String(contentsOf: moved.appendingPathComponent(entryName), encoding: .utf8)
                 let movedShader = try Data(contentsOf: movedProtected.appendingPathComponent("compiled"))
-                let earlierTrash = try Data(contentsOf: collision)
+                let earlierTrash = try Data(contentsOf: recycledCollision)
                 precondition(movedEntry == "second" && movedShader == Data([42]) && earlierTrash == Data([43]))
                 precondition(!FileManager.default.fileExists(atPath: target.path) && FileManager.default.fileExists(atPath: neighbor.path))
             }
