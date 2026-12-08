@@ -79,7 +79,7 @@ import AppKit
     private var retryDeadline = Date.distantPast
     private let loaders: Loaders
     private let seedUpgrade: Bool
-    private var seededSource: Source?
+    private var cacheOnlyUpgrade = false
 
     var videoSourceKey: String? { request?.video?.key }
     var image: NSImage? { animatedImage ?? staticImage }
@@ -116,7 +116,7 @@ import AppKit
         start(next)
     }
 
-    private func start(_ next: Request) {
+    private func start(_ next: Request, allowSeed: Bool = true) {
         generation += 1
         let expected = generation
         imageCancellation?.cancel()
@@ -132,12 +132,14 @@ import AppKit
         isRetrying = false
         retryDeadline = Date().addingTimeInterval(35)
         currentImageCandidate = 0
-        if seedUpgrade, staticImage == nil {
+        let keepsCurrentImage = staticImage != nil && resolvedSource.map(next.contains) == true
+        cacheOnlyUpgrade = allowSeed && seedUpgrade && keepsCurrentImage
+        if allowSeed, seedUpgrade, staticImage == nil {
             for (index, source) in next.images.enumerated() {
                 if let seed = loaders.seedImage(source.url) {
                     staticImage = seed
                     resolvedSource = .image(source)
-                    seededSource = source
+                    cacheOnlyUpgrade = true
                     currentImageCandidate = index
                     break
                 }
@@ -155,7 +157,7 @@ import AppKit
         // Recompute local content versions after explicit refresh, too.
         let next = Request(images: request.images.map { Source($0.url) },
                            video: request.video.map { Source($0.url) }, maxPixelSize: request.maxPixelSize, refreshToken: request.refreshToken)
-        start(next)
+        start(next, allowSeed: false)
     }
 
     func reset() {
@@ -164,7 +166,7 @@ import AppKit
         imageCancellation?.cancel()
         imageCancellation = nil
         request = nil
-        seededSource = nil
+        cacheOnlyUpgrade = false
         resolvedSource = nil
         staticImage = nil
         wantsAnimation = false
@@ -219,7 +221,7 @@ import AppKit
         let source = request.images[candidate]
         let cancellation = SteamWorkshopPreviewLoadCancellation()
         imageCancellation = cancellation
-        let seeded = seedUpgrade && seededSource == source
+        let seeded = seedUpgrade && cacheOnlyUpgrade && staticImage != nil && resolvedSource == .image(source)
         let loaders = self.loaders
         let load: (@escaping (NSImage?) -> Void) -> Void = seeded
             ? { done in loaders.imageUpgrade(source.url, request.maxPixelSize, cancellation, done) }

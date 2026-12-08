@@ -227,5 +227,50 @@ import AppKit
     checks["gridFallbackUpgradeUsesTheDisplayedSource"] = fallbackNetwork == 0 && fallbackUpgrades == [b]
     seedState.setAnimationActive(true)
     checks["detailAnimationRequestIsSeparateFromStillUpgrade"] = seedAnimations == 1
+
+    var ownerNetwork = 0
+    var ownerUpgrades = 0
+    var ownerSeedA = true
+    let owner = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in ownerNetwork += 1; done(still) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in ownerSeedA && url == a ? still : nil },
+        imageUpgrade: { _, _, _, done in ownerUpgrades += 1; done(animation) }
+    ), seedUpgrade: true)
+    owner.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["ownedStillUpgradesCacheOnly"] = owner.image === animation && ownerNetwork == 0 && ownerUpgrades == 1
+    owner.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["ordinarySameRequestAddsNoImageRequest"] = ownerNetwork == 0 && ownerUpgrades == 1
+    ownerSeedA = false
+    owner.configure(previewURL: b, fallbackVideoURL: nil)
+    let afterB = ownerNetwork
+    owner.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["aBAAfterEvictionFallsBackToNormalLoad"] = ownerNetwork == afterB + 1 && ownerUpgrades == 1
+
+    var retryNetwork = 0
+    var retryUpgrades = 0
+    let retryOwner = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in retryNetwork += 1; done(still) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in url == a ? still : nil },
+        imageUpgrade: { _, _, _, done in retryUpgrades += 1; done(animation) }
+    ), seedUpgrade: true)
+    retryOwner.configure(previewURL: a, fallbackVideoURL: nil)
+    retryOwner.reload()
+    checks["sameSourceExplicitReloadUsesNormalLoad"] = retryNetwork == 1 && retryUpgrades == 1
+
+    var emptyNetwork = 0
+    var emptyUpgrades = 0
+    let emptyOwner = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in emptyNetwork += 1; done(still) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { _ in nil },
+        imageUpgrade: { _, _, _, done in emptyUpgrades += 1; done(nil) }
+    ), seedUpgrade: true)
+    emptyOwner.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["noCurrentStillUsesNormalLoad"] = emptyOwner.image === still && emptyNetwork == 1 && emptyUpgrades == 0
     return checks
 }
