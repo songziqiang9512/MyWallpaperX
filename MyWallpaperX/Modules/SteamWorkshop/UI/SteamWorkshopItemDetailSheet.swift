@@ -337,7 +337,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         buildContentSection()
         pinContentSectionsToFullWidth()
         buildFooterActions()
-        restoreScrollPositionIfNeeded(preservedOrigin ?? .zero)
+        restoreScrollPositionIfNeeded(preservedOrigin
+            ?? NSPoint(x: 0, y: -scrollView.contentInsets.top))
         renderedDisplayState = displayState
     }
 

@@ -430,6 +430,7 @@ import Foundation
             summary: "B summary", description: "B body content that is clearly different from A.")
         let aTitle = "Motion-updated detail"
         let switchScroll = views(detail).compactMap { $0 as? NSScrollView }.first!
+        switchScroll.contentInsets.top = 24
         func footerPrimary() -> InspectorFooterButton? {
             views(footer(detail)).compactMap { $0 as? InspectorFooterButton }.first
         }
