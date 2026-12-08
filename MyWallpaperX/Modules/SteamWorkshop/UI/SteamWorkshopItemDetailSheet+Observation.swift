@@ -39,7 +39,7 @@ extension AppKitSteamWorkshopItemDetailView {
     func observeService() {
         WallpaperManager.shared.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.refreshActionControls() }
+            .sink { [weak self] _ in self?.scheduleFooterRefresh() }
             .store(in: &cancellables)
         NotificationCenter.default.publisher(for: .sceneWallpaperLaunchStateDidChange)
             .receive(on: DispatchQueue.main)

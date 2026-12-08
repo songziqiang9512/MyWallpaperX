@@ -271,6 +271,13 @@ import Foundation
                 && !detail.isRebuildScheduled && !detail.isForcedRebuildScheduled
         checks["wallpaperManagerPulseKeepsReadyPreview"] = wallpaperPreview.previewState.image === FixturePreview.image
             && FixturePreview.localLoads.count == wallpaperLocalLoads
+        let footerButtonsBefore = views(footer(detail)).compactMap { $0 as? NSButton }
+        let focusedFooterButton = footerButtonsBefore.first
+        if let focusedFooterButton { window.makeFirstResponder(focusedFooterButton) }
+        for _ in 0..<5 { WallpaperManager.shared.objectWillChange.send() }
+        settle(detail)
+        let footerButtonsAfter = views(footer(detail)).compactMap { $0 as? NSButton }
+        checks["unrelatedManagerPulsesPreserveFooterInstances"] = same(footerButtonsBefore, footerButtonsAfter)
         let forceSources: [(String, () -> Void)] = [
             ("scene-launch", { NotificationCenter.default.post(name: .sceneWallpaperLaunchStateDidChange, object: nil) }),
             ("auth", { service.steamAuth.objectWillChange.send() }),

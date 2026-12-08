@@ -40,6 +40,26 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
     private var loadingAuthorAvatarURL: URL?
     private var authorAvatarTask: Task<Void, Never>?
     private var renderedDisplayState: DisplayState?
+    private var renderedFooterState: FooterState?
+    private var footerRefreshScheduled = false
+
+    private struct FooterState: Equatable {
+        let isCurrentWallpaper: Bool
+        let actions: WallpaperInspectorActions.State?
+        let progressPhase: SteamWorkshopDownloadProgressSnapshot.Phase?
+        let jobID: String?
+        let jobState: String?
+        let latestRecord: SteamWorkshopDownloadRecord?
+        let record: SteamWorkshopDownloadRecord?
+        let hasCompletedInstalledLibraryLoad: Bool
+        let isDownloadingItem: Bool
+        let isQueuedForItem: Bool
+        let isLaunchPending: Bool
+        let canLaunch: Bool
+        let dependencyItemID: String?
+        let dependencyDownloading: Bool
+        let dependencyQueued: Bool
+    }
 
     private struct VideoTrackSource: Equatable, Sendable {
         let itemID: String
@@ -667,6 +687,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         if !service.hasCompletedInstalledLibraryLoad { properties.toolTip = String(localized: "Loading local wallpaper") }
         else if latestDownloadRecord?.status != .ready { properties.toolTip = String(localized: "Properties are available after the download finishes") }
         footerView.configure(primary: primary, webpage: webpage, properties: properties)
+        renderedFooterState = footerState()
     }
 
 
@@ -682,7 +703,41 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
 
     func refreshActionControls() {
         guard didBuildInitialContent else { return }
+        guard footerState() != renderedFooterState else { return }
         buildFooterActions()
+    }
+
+    func scheduleFooterRefresh() {
+        guard !footerRefreshScheduled else { return }
+        footerRefreshScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.footerRefreshScheduled = false
+            self.refreshActionControls()
+        }
+    }
+
+    private func footerState() -> FooterState {
+        let currentRecord = latestDownloadRecord
+        let job = service.currentAccountDownloadJob(for: currentItem.id)
+        let dependencyID = currentRecord?.requiredWebDependencyID
+        return FooterState(
+            isCurrentWallpaper: isCurrentWallpaper,
+            actions: libraryActions?.state,
+            progressPhase: downloadProgressSnapshot?.phase,
+            jobID: job?.id,
+            jobState: job.map { String(describing: $0.state) },
+            latestRecord: currentRecord,
+            record: downloadRecord,
+            hasCompletedInstalledLibraryLoad: service.hasCompletedInstalledLibraryLoad,
+            isDownloadingItem: service.isDownloading(itemID: currentItem.id),
+            isQueuedForItem: service.isQueuedForDownload(itemID: currentItem.id),
+            isLaunchPending: currentRecord.map { service.isLaunchPending($0.id) } ?? false,
+            canLaunch: currentRecord.map { service.cachedCanLaunchDownloadRecord($0) } ?? false,
+            dependencyItemID: dependencyID,
+            dependencyDownloading: dependencyID.map { service.isDownloading(itemID: $0) } ?? false,
+            dependencyQueued: dependencyID.map { service.isQueuedForDownload(itemID: $0) } ?? false
+        )
     }
 
     private var isCurrentWallpaper: Bool {
