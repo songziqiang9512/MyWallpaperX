@@ -4,12 +4,11 @@ import Foundation
 /// Responses deliberately ignore task cancellation. The real Session must
 /// reject an obsolete response even when a transport completes after cancel.
 @MainActor final class ControlledBrowseClient {
-    private(set) var authorInvalidations = 0
-    func invalidateAuthorSnapshot() async { authorInvalidations += 1 }
     struct Request {
         let query: OnlineImageBrowserSession.Query
         let page: OnlineImagePageRequest
         let scope: String
+        let refreshAuthorSnapshot: Bool
     }
     var scope = "pixiv-anonymous"
     private(set) var requests: [Request] = []
@@ -17,14 +16,17 @@ import Foundation
     private var pending: [Int: CheckedContinuation<OnlineImagePage, Error>] = [:]
 
     func page(query: WallhavenQuery, request: OnlineImagePageRequest) async throws -> OnlineImagePage {
-        try await fetch(.wallhaven(query), page: request)
+        try await fetch(.wallhaven(query), page: request, refreshAuthorSnapshot: false)
     }
-    func page(query: PixivQuery, request: OnlineImagePageRequest) async throws -> OnlineImagePage {
-        try await fetch(.pixiv(query), page: request)
+    func page(query: PixivQuery, request: OnlineImagePageRequest,
+              refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
+        try await fetch(.pixiv(query), page: request, refreshAuthorSnapshot: refreshAuthorSnapshot)
     }
-    private func fetch(_ query: OnlineImageBrowserSession.Query, page: OnlineImagePageRequest) async throws -> OnlineImagePage {
+    private func fetch(_ query: OnlineImageBrowserSession.Query, page: OnlineImagePageRequest,
+                       refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
         let index = requests.count
-        requests.append(.init(query: query, page: page, scope: scope))
+        requests.append(.init(query: query, page: page, scope: scope,
+                              refreshAuthorSnapshot: refreshAuthorSnapshot))
         defer { completed.insert(index) }
         return try await withCheckedThrowingContinuation { pending[index] = $0 }
     }
@@ -327,7 +329,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     case .wallhaven(var value): value.search = ""; value.authorUsername = "77"; authorQuery = .wallhaven(value)
     }
     checks[prefix + "author-entry-captures-one-origin-and-clears-only-source-search"] = captures == 1 && session.hasReturnContext
-        && library.client.requests[author].query == authorQuery && library.client.authorInvalidations == 0
+        && library.client.requests[author].query == authorQuery && !library.client.requests[author].refreshAuthorSnapshot
         && session.state.author == authorIdentity && session.state.query.authorIdentifier == authorIdentity.id
     try await respond(library, index: author, result: .success(.init(items: [artwork(source, "53")], next: .init(page: 2))))
     try await waitFor("author page") { !session.state.isLoading }
@@ -339,7 +341,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.setQuery(filteredQuery)
     let filtered = try await request(library, count: 4)
     checks[prefix + "author-filter-preserves-label-snapshot-and-original-return-context"] = session.hasReturnContext && captures == 1
-        && library.client.requests[filtered].query == filteredQuery && library.client.authorInvalidations == 0
+        && library.client.requests[filtered].query == filteredQuery && !library.client.requests[filtered].refreshAuthorSnapshot
         && session.state.author == authorIdentity
     try await respond(library, index: filtered, result: .success(.init(items: [artwork(source, "54")], next: nil)))
     try await waitFor("author filtered page") { !session.state.isLoading }
@@ -536,19 +538,20 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("author initial snapshot") { !session.state.isLoading }
     session.fixtureExpireCache(); session.enter()
     let background = try await request(library, count: 2)
-    checks["author-background-check-does-not-replace-id-snapshot-under-saved-offset"] = library.client.authorInvalidations == 0
+    checks["author-background-check-does-not-replace-id-snapshot-under-saved-offset"] =
+        !library.client.requests[background].refreshAuthorSnapshot
     try await respond(library, index: background, result: .success(.init(items: [artwork(.pixiv, "101")], next: next)))
     try await waitFor("author background snapshot") { !session.state.isLoading }
     session.loadMore()
     let more = try await request(library, count: 3)
     checks["author-background-check-keeps-exact-continuation-and-snapshot"] = library.client.requests[more].page == next
-        && library.client.authorInvalidations == 0
+        && !library.client.requests[more].refreshAuthorSnapshot
     try await respond(library, index: more, result: .success(.init(items: [artwork(.pixiv, "102")], next: nil)))
     try await waitFor("author continuation") { !session.state.isLoading }
     session.refresh()
     let refresh = try await request(library, count: 4)
-    checks["author-explicit-refresh-starts-new-id-snapshot-at-first-page"] = library.client.authorInvalidations == 1
-        && library.client.requests[refresh].page == .init()
+    checks["author-explicit-refresh-starts-new-id-snapshot-at-first-page"] =
+        library.client.requests[refresh].refreshAuthorSnapshot && library.client.requests[refresh].page == .init()
     try await respond(library, index: refresh, result: .success(.init(items: [artwork(.pixiv, "103")], next: nil)))
     try await waitFor("author explicit refresh") { !session.state.isLoading }
     session.leave()

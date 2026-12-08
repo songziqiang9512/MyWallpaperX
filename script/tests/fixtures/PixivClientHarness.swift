@@ -38,6 +38,12 @@ private final class FixtureProtocol: URLProtocol, @unchecked Sendable {
     // ACTUAL_PIXIV_ACCOUNT_STATUS
 }
 
+extension PixivClient {
+    /// Fixture-only actor hop: it lets queued actor work observe the held
+    /// transport without touching the author snapshot.
+    func fixtureActorYield() {}
+}
+
 @main
 private struct Checks {
     static func expect(_ value: @autoclosure () -> Bool, _ message: String) {
@@ -74,7 +80,7 @@ private struct Checks {
         }
         // Let the actor accept B's call while A remains held. This synchronous
         // actor operation does not release A or create another HTTP request.
-        await client.invalidateAuthorSnapshot()
+        await client.fixtureActorYield()
         let cancellationDeadline = Task {
             do { try await Task.sleep(nanoseconds: 2_000_000_000) } catch { return }
             fatalError("queued B cancellation waited for slow A")
@@ -96,7 +102,7 @@ private struct Checks {
                 return try await client.detail(id: "803")
             }
         }
-        await client.invalidateAuthorSnapshot()
+        await client.fixtureActorYield()
         expect(FixtureProtocol.requests.count == before + 1, "C also waits for the single active transport")
         held.complete()
         FixtureProtocol.held = nil
@@ -368,14 +374,13 @@ private struct Checks {
         }
         let old = try await failureClient.page(query: query)
         expect(old.items.count == 24 && old.next?.offset == 24, "author refresh fixture old first page")
-        await failureClient.invalidateAuthorSnapshot()
         let newIDs = Array(101...124)
         FixtureProtocol.responder = { request in
             if request.url!.path.hasSuffix("/all") { return profile(newIDs) }
             return (500, "application/json", "{}")
         }
         do {
-            _ = try await failureClient.page(query: query)
+            _ = try await failureClient.page(query: query, refreshAuthorSnapshot: true)
             fatalError("failed author refresh should throw")
         } catch {}
         FixtureProtocol.responder = { request in works(requestedIDs(request)) }
@@ -393,13 +398,12 @@ private struct Checks {
         let successOld = try await successClient.page(query: successQuery)
         expect(successOld.items.count == 24 && successOld.next?.offset == 24,
             "author refresh fixture success old first page")
-        await successClient.invalidateAuthorSnapshot()
         let successNewIDs = Array(101...129)
         FixtureProtocol.responder = { request in
             if request.url!.path.hasSuffix("/all") { return profile(successNewIDs) }
             return works(requestedIDs(request))
         }
-        let refreshed = try await successClient.page(query: successQuery)
+        let refreshed = try await successClient.page(query: successQuery, refreshAuthorSnapshot: true)
         expect(refreshed.items.count == 24 && refreshed.items.first?.artworkID == "129"
             && refreshed.next?.offset == 24, "successful author refresh commits the new first slice")
         let refreshedContinuation = try await successClient.page(query: successQuery, request: refreshed.next!)
@@ -571,15 +575,13 @@ private struct Checks {
         let mixedSearch = try await client.page(query: nonAuthor)
         expect(mixedSearch.items.map(\.artworkID) == ["100", "101", "102"] && mixedSearch.next?.page == 2,
             "search retains source-scoped adult and unknown results without the author-only narrowing")
-        await client.invalidateAuthorSnapshot()
         FixtureProtocol.responder = { _ in (200, "application/json", #"{"error":false,"body":{"illusts":[],"manga":{}}}"#) }
-        let emptyAuthorCategory = try await client.page(query: query)
+        let emptyAuthorCategory = try await client.page(query: query, refreshAuthorSnapshot: true)
         expect(emptyAuthorCategory.items.isEmpty && emptyAuthorCategory.next == nil && emptyAuthorCategory.total == 0,
             "empty array author category is a valid empty snapshot")
 
         let bigAuthorID = "99999999999999999999999999999999"
         let opaqueNewest = [bigAuthorID, "0001"] + (100...125).reversed().map(String.init) + ["1"]
-        await client.invalidateAuthorSnapshot()
         FixtureProtocol.responder = { request in
             if request.url!.path.hasSuffix("/all") {
                 let keys = (100...125).map { "\"\($0)\":null" } + [
@@ -593,7 +595,7 @@ private struct Checks {
         let beforeOpaqueAuthor = FixtureProtocol.requests.count
         for order in [PixivOrder.newest, .oldest] {
             query.order = order
-            let first = try await client.page(query: query)
+            let first = try await client.page(query: query, refreshAuthorSnapshot: order == .newest)
             let second = try await client.page(query: query, request: first.next!)
             let expected = order == .newest ? opaqueNewest : Array(opaqueNewest.reversed())
             expect(first.items.count == 24 && first.next?.offset == 24 && first.total == 29,

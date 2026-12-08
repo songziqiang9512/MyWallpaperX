@@ -137,8 +137,8 @@ import Foundation
                 case .pixiv(let value):
                     let client = await library.preparePixiv()
                     fetchPage = { request, refreshesSnapshot in
-                        if refreshesSnapshot, value.authorID != nil { await client.invalidateAuthorSnapshot() }
-                        return try await client.page(query: value, request: request)
+                        try await client.page(query: value, request: request,
+                                              refreshAuthorSnapshot: refreshesSnapshot)
                     }
                 }
                 guard let self, !Task.isCancelled, generation == id, state.query == query else { return }

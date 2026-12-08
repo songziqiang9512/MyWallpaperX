@@ -71,6 +71,7 @@ actor OnlineImageThumbnailCache {
     var prefetched: [String: Prefetch] = [:]
     var artworks: [String: PagingArtwork] = [:]
     var autoLoadedCursor: OnlineImagePageRequest?
+    var autoLoadRequestInFlight = false
     func artwork(_ content: WallpaperContentItem) -> PagingArtwork? { artworks[content.reference] }
     func bind() {
         // PRODUCTION_REFRESH

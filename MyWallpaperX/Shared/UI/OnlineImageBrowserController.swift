@@ -27,6 +27,7 @@ import Combine
     private let localThumbnails = SILThumbnailProvider()
     private var prefetched: [WallpaperReference: Prefetch] = [:]
     private var autoLoadedCursor: OnlineImagePageRequest?
+    private var autoLoadRequestInFlight = false
     private var projectedItems: [WallpaperContentItem] = []
     private var projectedArtworks: [OnlineImageArtwork] = []
     private var artworkByReference: [WallpaperReference: OnlineImageArtwork] = [:]
@@ -154,7 +155,11 @@ import Combine
             if let columns = returnAnchor?.1 { onRestoreColumns?(columns) }
             returnAnchor = nil; resetScroll = true; autoLoadedCursor = nil
         }
-        session.$state.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render(); self?.onStateChange?() }.store(in: &subscriptions)
+        session.$state.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self else { return }
+            if !self.session.state.isLoading { self.autoLoadRequestInFlight = false }
+            self.render(); self.onStateChange?()
+        }.store(in: &subscriptions)
         library.$snapshot.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }.store(in: &subscriptions)
         library.$progress.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.refreshVisibleTransfers() }.store(in: &subscriptions)
         render()
@@ -175,8 +180,10 @@ import Combine
         guard shown != value else { return }
         shown = value
         if value { session.enter(); render(); return }
+        let canceledAutoLoad = autoLoadRequestInFlight && session.state.isLoading
         session.leave()
-        autoLoadedCursor = nil
+        if canceledAutoLoad { autoLoadedCursor = nil }
+        autoLoadRequestInFlight = false
         cancelPrefetch()
     }
 
@@ -381,6 +388,7 @@ import Combine
         if !session.state.isLoading, let next = session.state.next, autoLoadedCursor != next,
            (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
             autoLoadedCursor = next
+            autoLoadRequestInFlight = true
             session.loadMore()
         }
     }

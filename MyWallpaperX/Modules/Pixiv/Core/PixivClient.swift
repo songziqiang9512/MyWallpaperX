@@ -10,7 +10,6 @@ actor PixivClient {
     private var retryNotBefore: TimeInterval = 0
     private let minimumRequestInterval: TimeInterval
     private var authorSnapshot: (author: String, type: PixivWorkType, ids: [String])?
-    private var authorSnapshotNeedsRefresh = false
 
     init(session: WallpaperNetworkSession? = nil, minimumRequestInterval: TimeInterval = 1) {
         self.session = session ?? Self.anonymousSession()
@@ -23,17 +22,14 @@ actor PixivClient {
         for operation in operations.values { operation.cancel() }
         self.session = session
         authorSnapshot = nil
-        authorSnapshotNeedsRefresh = false
     }
 
-    /// Keep the committed IDs until a refreshed first page succeeds. A failed
-    /// or canceled detail batch must leave the old list and offset consistent.
-    func invalidateAuthorSnapshot() { authorSnapshotNeedsRefresh = true }
-
-    func page(query: PixivQuery, request: OnlineImagePageRequest = .init()) async throws -> OnlineImagePage {
+    func page(query: PixivQuery, request: OnlineImagePageRequest = .init(),
+              refreshAuthorSnapshot: Bool = false) async throws -> OnlineImagePage {
         guard request.page > 0 else { throw OnlineImageError.invalidResponse }
         if let author = query.authorID, !author.isEmpty {
-            return try await authorPage(author: author, query: query, request: request)
+            return try await authorPage(author: author, query: query, request: request,
+                                        refreshAuthorSnapshot: refreshAuthorSnapshot)
         }
         if !query.searchWord.isEmpty {
             let url = try PixivRequestURL.search(query.searchWord, type: query.workType, page: request.page,
@@ -85,14 +81,13 @@ actor PixivClient {
         }
     }
 
-    private func authorPage(author: String, query: PixivQuery, request: OnlineImagePageRequest) async throws -> OnlineImagePage {
+    private func authorPage(author: String, query: PixivQuery, request: OnlineImagePageRequest,
+                            refreshAuthorSnapshot: Bool) async throws -> OnlineImagePage {
         guard PixivRequestURL.validID(author), (request.offset ?? 0) >= 0 else { throw OnlineImageError.invalidResponse }
         let capturedGeneration = generation
-        let needsRefresh = authorSnapshotNeedsRefresh
-        authorSnapshotNeedsRefresh = false
         let snapshotIDs: [String]
         let pendingSnapshot: (author: String, type: PixivWorkType, ids: [String])?
-        if !needsRefresh, let snapshot = authorSnapshot,
+        if !refreshAuthorSnapshot, let snapshot = authorSnapshot,
            snapshot.author == author, snapshot.type == query.workType {
             snapshotIDs = snapshot.ids
             pendingSnapshot = nil
