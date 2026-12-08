@@ -300,29 +300,38 @@ import AppKit
            previousRevision.relationships == nextRevision.relationships, previousRevision.mode == nextRevision.mode,
            previousRevision.pending != nextRevision.pending {
             let identifiers = dataSource.snapshot().itemIdentifiers
-            let firstUpcoming = identifiers.first { identifier in
-                if case .upcoming = identifier { return true }
-                return false
+            var firstUpcoming: RowID?
+            var firstUpcomingReference: WallpaperReference?
+            var preparing: WallpaperReference?
+            for identifier in identifiers {
+                guard case .wallpaper(_, .upcoming(let reference, let isPreparing))? = rows[identifier] else { continue }
+                if firstUpcoming == nil {
+                    firstUpcoming = identifier
+                    firstUpcomingReference = reference
+                }
+                if previousRevision.pending != nil, isPreparing {
+                    preparing = reference
+                    break
+                }
+                if previousRevision.pending == nil { break }
             }
-            let preparing = identifiers.compactMap { identifier -> WallpaperReference? in
-                guard case .wallpaper(_, .upcoming(let reference, true))? = rows[identifier] else { return nil }
-                return reference
-            }.first
-            let firstUpcomingReference: WallpaperReference? = firstUpcoming.flatMap { identifier in
-                guard case .wallpaper(_, .upcoming(let reference, _))? = rows[identifier] else { return nil }
-                return reference
-            }
-            if let firstUpcoming, let firstUpcomingReference,
-               preparing == nil || preparing == firstUpcomingReference,
-               pendingReference == nil || pendingReference == firstUpcomingReference {
+            let isNaturalFirst = previousRevision.pending == nil
+                && pendingReference == firstUpcomingReference
+            let isSamePreparing = previousRevision.pending != nil
+                && preparing == firstUpcomingReference && pendingReference == preparing
+            if let firstUpcoming, let firstUpcomingReference, isNaturalFirst || isSamePreparing {
                 revision = nextRevision
+                let selected = itemIdentifier(at: table.selectedRow)
                 if case .wallpaper(let item, .upcoming(_, let wasPreparing))? = rows[firstUpcoming],
-                   wasPreparing != (pendingReference == firstUpcomingReference) {
-                    rows[firstUpcoming] = .wallpaper(item, .upcoming(firstUpcomingReference,
-                        preparing: pendingReference == firstUpcomingReference))
+                   wasPreparing != true {
+                    rows[firstUpcoming] = .wallpaper(item, .upcoming(firstUpcomingReference, preparing: true))
                     if let index = dataSource.row(forItemIdentifier: firstUpcoming) {
                         table.reloadData(forRowIndexes: IndexSet(integer: index), columnIndexes: IndexSet(integer: 0))
                     }
+                }
+                if let selected, let index = dataSource.row(forItemIdentifier: selected),
+                   !tableView(table, shouldSelectRow: index) {
+                    table.deselectAll(nil)
                 }
                 return
             }
