@@ -4,6 +4,10 @@ import UniformTypeIdentifiers
 
 // Only transport, source values and geometry are leaves. The production viewport,
 // footer and scroll-settled callback bodies are injected unmodified below.
+struct OnlineImagePageRequest: Equatable {
+    var page: Int
+}
+
 struct WallpaperContentItem {
     let reference: String
     var publishedAvailability: Availability = .remote
@@ -22,7 +26,7 @@ struct PagingArtwork {
 @MainActor final class OnlineImageBrowserSession {
     struct State {
         var items: [PagingArtwork] = []
-        var next: Int? = 2
+        var next: OnlineImagePageRequest? = .init(page: 2)
         var notice: String?, error: String?
         var isLoading = false, hasLoaded = true
     }
@@ -66,7 +70,7 @@ actor OnlineImageThumbnailCache {
     let localThumbnails = SILThumbnailProvider()
     var prefetched: [String: Prefetch] = [:]
     var artworks: [String: PagingArtwork] = [:]
-    var autoLoadedCount: Int?
+    var autoLoadedCursor: OnlineImagePageRequest?
     func artwork(_ content: WallpaperContentItem) -> PagingArtwork? { artworks[content.reference] }
     func bind() {
         // PRODUCTION_REFRESH
@@ -98,26 +102,34 @@ actor OnlineImageThumbnailCache {
         checks["failed-page-cannot-self-trigger-a-render-retry-loop"] = probe.session.calls == 1
         probe.grid.onScrollSettled?(); probe.viewport([b], [], request: request)
         checks["next-real-scroll-retries-failed-last-page"] = probe.session.calls == 2
-        probe.session.state.isLoading = false; probe.session.state.error = nil; probe.session.state.next = 3
+        probe.session.state.isLoading = false; probe.session.state.error = nil
+        probe.session.state.next = .init(page: 3)
+        let beforeNewCursor = probe.session.calls
         probe.viewport([b], [], request: request)
-        checks["zero-new-items-do-not-self-drain-continuation"] = probe.session.calls == 2
+        checks["duplicate-page-with-new-cursor-auto-continues"] = probe.session.calls == beforeNewCursor + 1
+        probe.session.state.isLoading = false
+        probe.viewport([b], [], request: request)
+        checks["repeated-cursor-does-not-auto-loop"] = probe.session.calls == beforeNewCursor + 1
         probe.grid.onScrollSettled?(); probe.viewport([b], [], request: request)
-        checks["zero-new-items-retain-user-scroll-continuation"] = probe.session.calls == 3
-        probe.session.state.items = []; probe.session.state.isLoading = false; probe.autoLoadedCount = nil
+        checks["duplicate-page-next-gesture-continues"] = probe.session.calls == beforeNewCursor + 2
+        probe.session.state.items = []; probe.session.state.isLoading = false; probe.autoLoadedCursor = nil
         probe.viewport([], [], request: request)
-        let emptyCalls = probe.session.calls
-        probe.session.state.isLoading = false; probe.session.state.next = 4; probe.viewport([], [], request: request)
-        checks["filtered-empty-page-auto-continues-once-without-draining"] = emptyCalls == 4 && probe.session.calls == emptyCalls
+        let beforeEmptyAuto = probe.session.calls
+        probe.session.state.isLoading = false; probe.session.state.next = .init(page: 4)
+        probe.viewport([], [], request: request)
+        checks["empty-page-with-new-cursor-auto-continues"] = probe.session.calls == beforeEmptyAuto + 1
+        probe.session.state.isLoading = false
         probe.grid.onScrollSettled?(); probe.viewport([], [], request: request)
-        checks["filtered-empty-page-can-continue-on-next-gesture"] = probe.session.calls == emptyCalls + 1
+        checks["empty-page-next-gesture-continues"] = probe.session.calls == beforeEmptyAuto + 2
         probe.session.state.isLoading = false; probe.session.state.next = nil; probe.session.state.error = "initial failure"
         probe.grid.onScrollSettled?()
         checks["first-page-failure-can-retry-by-scrolling-with-no-button"] = probe.session.refreshes == 1
         probe.acceptsInput = false; probe.grid.onScrollSettled?()
         checks["modal-scroll-cannot-retry-underlying-page"] = probe.session.refreshes == 1
-        probe.shown = false; probe.session.state.isLoading = false; probe.session.state.next = 5
+        let callsBeforeHidden = probe.session.calls
+        probe.shown = false; probe.session.state.isLoading = false; probe.session.state.next = .init(page: 5)
         probe.viewport([], [], request: request)
-        checks["hidden-browser-does-not-paginate"] = probe.session.calls == emptyCalls + 1
+        checks["hidden-browser-does-not-paginate"] = probe.session.calls == callsBeforeHidden
         probe.session.state.error = nil; probe.session.state.isLoading = true
         checks["initial-loading-has-no-pagination-footer"] = probe.footerText(probe.session.state, count: 0) == nil
         checks["loading-footer-is-passive-status"] = probe.footerText(probe.session.state, count: 2) == "正在加载更多项目"

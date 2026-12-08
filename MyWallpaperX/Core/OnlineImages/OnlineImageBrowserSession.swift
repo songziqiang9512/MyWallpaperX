@@ -17,6 +17,7 @@ import Foundation
         var items: [OnlineImageArtwork] = []
         var firstPageIDs: [String] = []
         var next: OnlineImagePageRequest?
+        var seenCursors: Set<OnlineImagePageRequest> = []
         var total: Int?
         var notice: String?
         var error: String?
@@ -112,7 +113,11 @@ import Foundation
         state.refreshToken = UUID()
         fetch(request: .init(), background: false, reset: true, refreshAuthorSnapshot: true)
     }
-    func loadMore() { if let next = state.next { fetch(request: next, background: false) } }
+    func loadMore() {
+        guard let next = state.next, !state.isLoading else { return }
+        guard !state.seenCursors.contains(next) else { state.next = nil; return }
+        fetch(request: next, background: false)
+    }
 
     private func fetch(request: OnlineImagePageRequest, background: Bool, reset: Bool = false,
                        refreshAuthorSnapshot: Bool = false) {
@@ -120,6 +125,7 @@ import Foundation
         if reset, state.isLoading { leave() }
         let id = UUID(); generation = id
         let query = state.query, source = self.source
+        if reset { state.seenCursors.removeAll() }
         state.isLoading = true; state.error = nil
         task = Task { [weak self, library] in
             var preparedScope: String?
@@ -150,6 +156,10 @@ import Foundation
                 let page = try await fetchPage(replacesScope ? .init() : request, refreshAuthorSnapshot && !replacesScope)
                 guard !Task.isCancelled, generation == id, state.query == query else { return }
                 guard library.requestScope(source) == currentScope else { resetScope(); return }
+                state.seenCursors.insert(request)
+                let next = page.next.flatMap { candidate in
+                    candidate == request || self.state.seenCursors.contains(candidate) ? nil : candidate
+                }
                 if background && !replacesScope {
                     let byID = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
                     state.items = state.items.map { byID[$0.id] ?? $0 }
@@ -157,7 +167,7 @@ import Foundation
                 } else if reset || replacesScope {
                     state.items = Self.unique(page.items)
                     state.firstPageIDs = page.items.map(\.id)
-                    state.next = page.next; state.notice = page.notice
+                    state.next = next; state.notice = page.notice
                     onResetScroll?()
                 } else {
                     var merged = state.items
@@ -168,7 +178,7 @@ import Foundation
                         else { indices[value.id] = merged.count; merged.append(value) }
                     }
                     if !page.items.isEmpty { state.items = merged }
-                    state.next = page.next; state.notice = page.notice
+                    state.next = next; state.notice = page.notice
                     if state.items.count == previousCount, state.query.authorIdentifier != nil {
                         state.notice = page.notice ?? String(localized: "No more content yet")
                     }

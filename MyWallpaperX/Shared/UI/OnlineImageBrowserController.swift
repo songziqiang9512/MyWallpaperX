@@ -26,7 +26,7 @@ import Combine
     }
     private let localThumbnails = SILThumbnailProvider()
     private var prefetched: [WallpaperReference: Prefetch] = [:]
-    private var autoLoadedCount: Int?
+    private var autoLoadedCursor: OnlineImagePageRequest?
     private var projectedItems: [WallpaperContentItem] = []
     private var projectedArtworks: [OnlineImageArtwork] = []
     private var artworkByReference: [WallpaperReference: OnlineImageArtwork] = [:]
@@ -127,7 +127,7 @@ import Combine
         grid.onClipWidthChange = { [weak self] in self?.onClipWidthChange?($0) }
         grid.onScrollSettled = { [weak self] in
             guard let self, acceptsInput else { return }
-            autoLoadedCount = nil
+            autoLoadedCursor = nil
             if session.state.next == nil, session.state.error != nil { session.refresh() }
         }
         grid.onViewport = { [weak self] visible, prefetch, request in self?.viewport(visible, prefetch, request: request) }
@@ -142,7 +142,7 @@ import Combine
             if commitSelection(.init(sessionID: current.sessionID)) != nil { onSelectionChange?(nil) }
         }
         session.onResetScroll = { [weak self] in
-            self?.resetScroll = true; self?.anchor = (nil, nil, true); self?.autoLoadedCount = nil
+            self?.resetScroll = true; self?.anchor = (nil, nil, true); self?.autoLoadedCursor = nil
             self?.cancelPrefetch()
         }
         session.onCaptureReturnScroll = { [weak self] in
@@ -152,7 +152,7 @@ import Combine
             guard let self else { return }
             anchor = returnAnchor?.0 ?? (nil, nil, true)
             if let columns = returnAnchor?.1 { onRestoreColumns?(columns) }
-            returnAnchor = nil; resetScroll = true; autoLoadedCount = nil
+            returnAnchor = nil; resetScroll = true; autoLoadedCursor = nil
         }
         session.$state.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render(); self?.onStateChange?() }.store(in: &subscriptions)
         library.$snapshot.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.render() }.store(in: &subscriptions)
@@ -377,9 +377,9 @@ import Combine
                 prefetched.removeValue(forKey: content.reference)?.cancel()
             }
         }
-        if !session.state.isLoading, session.state.next != nil, autoLoadedCount != session.state.items.count,
+        if !session.state.isLoading, let next = session.state.next, autoLoadedCursor != next,
            (session.state.items.isEmpty || visible.contains(where: { $0.reference == session.state.items.last?.firstAssetID.reference })) {
-            autoLoadedCount = session.state.items.count
+            autoLoadedCursor = next
             session.loadMore()
         }
     }

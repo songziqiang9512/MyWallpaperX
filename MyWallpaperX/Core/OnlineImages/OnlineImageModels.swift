@@ -81,7 +81,7 @@ nonisolated struct OnlineImageAsset: Equatable, Sendable {
 }
 
 /// Named response continuation facts; each source consumes only its own seed/date.
-nonisolated struct OnlineImagePageRequest: Equatable, Sendable {
+nonisolated struct OnlineImagePageRequest: Hashable, Sendable {
     var page: Int = 1
     var seed: String? = nil
     var date: String? = nil

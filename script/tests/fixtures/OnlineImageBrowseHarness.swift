@@ -517,6 +517,30 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.leave()
 }
 
+@MainActor private func cursorDeduplication(_ checks: inout [String: Bool]) async throws {
+    let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: .wallhaven, library: library)
+    session.enter()
+    let first = try await request(library, count: 1)
+    let second = OnlineImagePageRequest(page: 2, seed: "cursor-seed")
+    try await respond(library, index: first, result: .success(.init(items: [artwork(.wallhaven, "61")], next: second)))
+    try await waitFor("cursor initial") { !session.state.isLoading }
+    session.loadMore(); let duplicatePage = try await request(library, count: 2)
+    let third = OnlineImagePageRequest(page: 3, seed: "cursor-seed")
+    try await respond(library, index: duplicatePage, result: .success(.init(items: [artwork(.wallhaven, "61")], next: third)))
+    try await waitFor("cursor duplicate page") { !session.state.isLoading }
+    checks["duplicate-page-with-new-cursor-keeps-continuation"] =
+        session.state.items.map(\.artworkID) == ["61"] && session.state.next == third
+    session.loadMore(); let repeatedPage = try await request(library, count: 3)
+    try await respond(library, index: repeatedPage, result: .success(.init(items: [artwork(.wallhaven, "61")], next: third)))
+    try await waitFor("cursor repeated page") { !session.state.isLoading }
+    checks["repeated-next-cursor-is-rejected"] = session.state.next == nil
+        && session.state.items.map(\.artworkID) == ["61"]
+    session.loadMore()
+    await Task.yield()
+    checks["rejected-next-cursor-does-not-issue-another-request"] = library.client.requests.count == 3
+    session.leave()
+}
+
 @MainActor private func authorEmptyContinuation(_ checks: inout [String: Bool], source: OnlineImageSource) async throws {
     let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: source, library: library)
     session.openAuthor(.init(source: source, id: "77", name: "作者"))
@@ -552,6 +576,7 @@ private struct BrowseFixtureFailure: LocalizedError {
         try await queryAndCancellation(&checks)
         try await refreshFailure(&checks)
         try await emptyFilteredPages(&checks)
+        try await cursorDeduplication(&checks)
         try await authorReturn(&checks, source: .wallhaven)
         try await authorReturn(&checks, source: .pixiv)
         try await authorReturnToUnloadedOrigin(&checks, source: .wallhaven)
