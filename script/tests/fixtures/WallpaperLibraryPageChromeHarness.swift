@@ -266,6 +266,47 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             checks["shared-notices-auto-dismiss-after-five-seconds-with-a-fade"] = false
         }
 
+        // The online-image retry must be identified by its failed source set,
+        // not by the shared button title. Keep the focused button and its
+        // original command for a text-only update; rebuild and drop focus when
+        // the failed source set changes.
+        probe.workspace.catalog.catalog.loadedProviders = Set(WallpaperProvider.allCases)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+            phase: .failed(message: "Wallhaven failed"), hasSuccessfulScan: true)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
+            phase: .ready(warnings: []), hasSuccessfulScan: true)
+        probe.apply(state(.downloads)); settle()
+        let onlineRetry = button("重试载入在线图片")!
+        _ = window.makeFirstResponder(onlineRetry)
+        let focusBeforeTextUpdate = window.firstResponder === onlineRetry
+        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+            phase: .failed(message: "Wallhaven failed with more detail"), hasSuccessfulScan: true)
+        probe.apply(state(.downloads)); settle()
+        let sameRetry = button("重试载入在线图片")!
+        checks["online-image-retry-keeps-focus-and-command-when-source-set-unchanged"] =
+            focusBeforeTextUpdate && sameRetry === onlineRetry && window.firstResponder === onlineRetry
+        send(onlineRetry)
+        checks["online-image-retry-failed-sources-remain-the-action-identity"] =
+            OnlineImageLibrary.shared.lastRefreshSources == [.wallhaven]
+
+        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+            phase: .ready(warnings: []), hasSuccessfulScan: true)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
+            phase: .failed(message: "Pixiv failed"), hasSuccessfulScan: true)
+        probe.apply(state(.downloads)); settle()
+        let switchedRetry = button("重试载入在线图片")!
+        let oldRetryStillMounted = descendants(chrome.view, NSButton.self).contains { $0 === onlineRetry }
+        send(onlineRetry)
+        let afterOldFocusAttempt = OnlineImageLibrary.shared.lastRefreshSources
+        send(switchedRetry)
+        checks["online-image-retry-old-focus-cannot-run-new-source-set"] =
+            !oldRetryStillMounted && afterOldFocusAttempt == [.wallhaven]
+            && OnlineImageLibrary.shared.lastRefreshSources == [.pixiv]
+        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+            phase: .ready(warnings: []), hasSuccessfulScan: true)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
+            phase: .ready(warnings: []), hasSuccessfulScan: true)
+
         detail.present(grid)
         var populated = state(.downloads)
         populated.queryResult = .init(items: values, unfilteredCount: values.count)

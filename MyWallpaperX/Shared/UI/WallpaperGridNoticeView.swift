@@ -10,6 +10,7 @@ import QuartzCore
     private let buttons = NSStackView()
     private var shownMessages: [String] = []
     private var actionTitles: [String] = []
+    private var actionIdentity: AnyHashable?
     private var event: UInt64 = 0
     private var centerConstraint: NSLayoutConstraint?
     private var trailingConstraint: NSLayoutConstraint?
@@ -82,16 +83,18 @@ import QuartzCore
     }
 
     func update(messages: [String], actions: [(String, () -> Void)] = [],
-                event: UInt64 = 0, onDismiss: (() -> Void)? = nil) {
+                event: UInt64 = 0, actionIdentity: AnyHashable? = nil,
+                onDismiss: (() -> Void)? = nil) {
         let messages = messages.filter { !$0.isEmpty }
         commands = actions.map(\.1)
         self.onDismiss = onDismiss
         let titles = actions.map(\.0)
-        guard messages != shownMessages || titles != actionTitles || event != self.event else { return }
-        let actionsChanged = titles != actionTitles
+        let actionsChanged = titles != actionTitles || actionIdentity != self.actionIdentity
+        guard messages != shownMessages || actionsChanged || event != self.event else { return }
         self.event = event
         shownMessages = messages
         actionTitles = titles
+        self.actionIdentity = actionIdentity
         labels.arrangedSubviews.forEach { labels.removeArrangedSubview($0); $0.removeFromSuperview() }
         let font = NSFont.systemFont(ofSize: 12)
         for message in messages {
