@@ -1,6 +1,14 @@
 import AppKit
 import UniformTypeIdentifiers
 
+nonisolated private struct PreparedImport: Sendable {
+    let imageURLs: [URL]
+    let videoURLs: [URL]
+    let rejectedURLs: [URL]
+    let fileRanks: [String: Int]
+    let directoryRanks: [String: Int]
+}
+
 /// Organizes only the actual successful receipts of the existing importers.
 /// A page change cannot redirect a command to a different list or favorite set.
 @MainActor final class WallpaperLibraryImportCoordinator {
@@ -48,29 +56,31 @@ import UniformTypeIdentifiers
         guard Self.permitsImport(to: page), workspace.presentation.canEditCollections,
               let collections = workspace.collections, !urls.isEmpty else { return }
         let epoch = collections.snapshot.resetEpoch
+        let admitted = collections.snapshot
         let acceptsImages = page != .videos && page != .recent
-        var imageURLs: [URL] = [], videoURLs: [URL] = []
-        var rejected: [WallpaperSourceImportResult.Item] = []
-        var order: [(path: String, isDirectory: Bool)] = []
-        order.reserveCapacity(urls.count)
-        for url in urls {
-            let directory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            order.append((url.resolvingSymlinksInPath().standardizedFileURL.path, directory))
-            guard url.isFileURL else { continue }
-            let type = UTType(filenameExtension: url.pathExtension)
-            if directory {
-                if acceptsImages { imageURLs.append(url) }
-                else { videoURLs.append(url) }
-            } else if acceptsImages, type?.conforms(to: .image) == true {
-                imageURLs.append(url)
-            } else if page != .images, type?.conforms(to: .movie) == true || type?.conforms(to: .video) == true {
-                videoURLs.append(url)
-            } else {
-                rejected.append(.init(sourceURL: url, disposition: .failed, organizationItem: nil, failureMessage: String(localized: "This page doesn’t accept this file type")))
-            }
+        let acceptsVideo = page != .images
+        Task { @MainActor [weak self] in
+            let prepared = await Task.detached(priority: .userInitiated) {
+                Self.prepare(urls, acceptsImages: acceptsImages, acceptsVideo: acceptsVideo)
+            }.value
+            guard let self else { return }
+            self.beginImport(prepared, page: page, collections: collections, epoch: epoch, admitted: admitted)
         }
-        let batch = Batch(order: order, remaining: (imageURLs.isEmpty ? 0 : 1) + (videoURLs.isEmpty ? 0 : 1),
-                          admittedRelationships: collections.snapshot)
+    }
+
+    private func beginImport(_ prepared: PreparedImport, page: WallpaperLibraryPage,
+                             collections: UserCollectionsController, epoch: UUID,
+                             admitted: UserCollectionsSnapshot) {
+        guard let current = workspace.collections, current === collections,
+              collections.snapshot.resetEpoch == epoch, !collections.isResetting,
+              workspace.presentation.canEditCollections else { return }
+        let rejected = prepared.rejectedURLs.map {
+            WallpaperSourceImportResult.Item(sourceURL: $0, disposition: .failed, organizationItem: nil,
+                failureMessage: String(localized: "This page doesn’t accept this file type"))
+        }
+        let batch = Batch(fileRanks: prepared.fileRanks, directoryRanks: prepared.directoryRanks,
+                          remaining: (prepared.imageURLs.isEmpty ? 0 : 1) + (prepared.videoURLs.isEmpty ? 0 : 1),
+                          admittedRelationships: admitted)
         batch.results = [WallpaperSourceImportResult(items: rejected)]
         guard batch.remaining > 0 else {
             finish(batch, page: page, collections: collections, epoch: epoch)
@@ -83,13 +93,41 @@ import UniformTypeIdentifiers
             guard batch.remaining == 0 else { return }
             self.finish(batch, page: page, collections: collections, epoch: epoch)
         }
-        if !videoURLs.isEmpty {
-            manager.processImportedVideos(from: videoURLs, presentingIn: hostWindow(), context: .library,
+        if !prepared.videoURLs.isEmpty {
+            manager.processImportedVideos(from: prepared.videoURLs, presentingIn: hostWindow(), context: .library,
                 presentsSummary: false, completion: accept)
         }
-        if !imageURLs.isEmpty {
-            images.importImages(from: imageURLs, presentingIn: hostWindow(), presentsSummary: false, completion: accept)
+        if !prepared.imageURLs.isEmpty {
+            images.importImages(from: prepared.imageURLs, presentingIn: hostWindow(), presentsSummary: false, completion: accept)
         }
+    }
+
+    nonisolated private static func prepare(_ urls: [URL], acceptsImages: Bool,
+                                            acceptsVideo: Bool) -> PreparedImport {
+        var imageURLs: [URL] = [], videoURLs: [URL] = [], rejectedURLs: [URL] = []
+        var fileRanks: [String: Int] = [:], directoryRanks: [String: Int] = [:]
+        imageURLs.reserveCapacity(urls.count); videoURLs.reserveCapacity(urls.count)
+        for (index, url) in urls.enumerated() {
+            guard url.isFileURL else { continue }
+            let isDirectory = (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+            let normalized = url.resolvingSymlinksInPath().standardizedFileURL.path
+            if isDirectory {
+                directoryRanks[normalized] = min(directoryRanks[normalized] ?? Int.max, index)
+                if acceptsImages { imageURLs.append(url) } else { videoURLs.append(url) }
+                continue
+            }
+            fileRanks[normalized] = min(fileRanks[normalized] ?? Int.max, index)
+            let type = UTType(filenameExtension: url.pathExtension)
+            if acceptsImages, type?.conforms(to: .image) == true {
+                imageURLs.append(url)
+            } else if acceptsVideo, type?.conforms(to: .movie) == true || type?.conforms(to: .video) == true {
+                videoURLs.append(url)
+            } else {
+                rejectedURLs.append(url)
+            }
+        }
+        return PreparedImport(imageURLs: imageURLs, videoURLs: videoURLs, rejectedURLs: rejectedURLs,
+            fileRanks: fileRanks, directoryRanks: directoryRanks)
     }
 
     static func canRelocate(_ content: WallpaperContentItem, relationships: UserCollectionsSnapshot) -> Bool {
@@ -206,38 +244,42 @@ import UniformTypeIdentifiers
     }
 
     private final class Batch {
-        let order: [(path: String, isDirectory: Bool)]
+        let fileRanks: [String: Int]
+        let directoryRanks: [String: Int]
         let admittedRelationships: UserCollectionsSnapshot
         var remaining: Int
         var results: [WallpaperSourceImportResult] = []
-        init(order: [(path: String, isDirectory: Bool)], remaining: Int, admittedRelationships: UserCollectionsSnapshot) {
-            self.order = order
-            self.remaining = remaining
-            self.admittedRelationships = admittedRelationships
+        init(fileRanks: [String: Int], directoryRanks: [String: Int], remaining: Int,
+             admittedRelationships: UserCollectionsSnapshot) {
+            self.fileRanks = fileRanks; self.directoryRanks = directoryRanks
+            self.remaining = remaining; self.admittedRelationships = admittedRelationships
         }
     }
 
+    nonisolated private static func rank(for path: String?, fileRanks: [String: Int],
+                                         directoryRanks: [String: Int]) -> Int {
+        guard let path else { return Int.max }
+        let normalized = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
+        var rank = fileRanks[normalized] ?? Int.max
+        var prefix = normalized
+        while let slash = prefix.lastIndex(of: "/") {
+            prefix = String(prefix[..<slash])
+            if let directoryRank = directoryRanks[prefix] { rank = min(rank, directoryRank) }
+        }
+        return rank
+    }
+
     private func finish(_ batch: Batch, page: WallpaperLibraryPage, collections: UserCollectionsController, epoch: UUID) {
-        // Source receipts preserve their own recursive order. Top-level mixed
-        // files follow the user's original selection, never Set enumeration.
-        func rank(_ item: WallpaperOrganizationItem) -> Int {
-            guard let path = item.locator.path else { return Int.max }
-            let normalized = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
-            return batch.order.firstIndex { input in
-                input.path == normalized || input.isDirectory && normalized.hasPrefix(input.path.hasSuffix("/") ? input.path : input.path + "/")
-            } ?? Int.max
-        }
-        // Resolve each imported path once; sorting must not repeat filesystem
-        // normalization for every comparison in a large mixed import.
         let imported = batch.results.flatMap(\.organizationItems)
-        var ranked: [(item: WallpaperOrganizationItem, rank: Int, offset: Int)] = imported.enumerated().map {
-            (item: $0.element, rank: rank($0.element), offset: $0.offset)
-        }
-        ranked.sort {
-            $0.rank == $1.rank ? $0.offset < $1.offset : $0.rank < $1.rank
-        }
-        let ordered = ranked.map { $0.item }
+        let paths = imported.map { $0.locator.path }
+        let fileRanks = batch.fileRanks
+        let directoryRanks = batch.directoryRanks
         Task { @MainActor [self] in
+            let order = await Task.detached(priority: .userInitiated) {
+                let ranks = paths.map { Self.rank(for: $0, fileRanks: fileRanks, directoryRanks: directoryRanks) }
+                return paths.indices.sorted { ranks[$0] == ranks[$1] ? $0 < $1 : ranks[$0] < ranks[$1] }
+            }.value
+            let ordered = order.map { imported[$0] }
             guard collections.snapshot.resetEpoch == epoch, !collections.isResetting else { return }
             do {
                 if !ordered.isEmpty {
