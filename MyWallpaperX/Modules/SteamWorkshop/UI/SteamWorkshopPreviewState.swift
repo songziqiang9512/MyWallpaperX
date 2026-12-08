@@ -105,7 +105,8 @@ import AppKit
         }
         let next = Request(images: images, video: fallbackVideoURL.map(Source.init), maxPixelSize: maxPixelSize, refreshToken: refreshToken)
         guard next != request else { return }
-        let refreshChanged = request.map { $0.refreshToken != next.refreshToken } ?? false
+        let sameSource = request.map { $0.images == next.images && $0.video == next.video } ?? false
+        let refreshChanged = sameSource && request?.refreshToken != next.refreshToken
         // Download completion may only add/remove a video fallback. A ready
         // primary image remains authoritative and needs no reload or GIF restart.
         if !refreshChanged, let previous = request, previous.refreshToken == next.refreshToken,

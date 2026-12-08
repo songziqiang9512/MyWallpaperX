@@ -285,5 +285,22 @@ import AppKit
     refreshOwner.configure(previewURL: a, fallbackVideoURL: nil, refreshToken: 0)
     refreshOwner.configure(previewURL: a, fallbackVideoURL: nil, refreshToken: 1)
     checks["refreshTokenChangeUsesOneNormalLoad"] = refreshNetwork == 1 && refreshUpgrades == 1
+
+    var crossNetwork = 0
+    var crossUpgrades: [URL] = []
+    var crossSeedB = true
+    let crossOwner = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in crossNetwork += 1; done(still) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in crossSeedB && url == b ? still : nil },
+        imageUpgrade: { url, _, _, done in crossUpgrades.append(url); done(nil) }
+    ), seedUpgrade: true)
+    crossOwner.configure(previewURL: a, fallbackVideoURL: nil, refreshToken: 0)
+    let networkBeforeB = crossNetwork
+    crossSeedB = true
+    crossOwner.configure(previewURL: b, fallbackVideoURL: nil, refreshToken: 1)
+    checks["otherItemRetryTokenDoesNotDisableBSeed"] = crossOwner.image === still
+        && crossNetwork == networkBeforeB && crossUpgrades == [b]
     return checks
 }
