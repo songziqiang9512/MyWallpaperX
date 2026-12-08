@@ -50,7 +50,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let jobID: String?
         let jobState: String?
         let latestRecord: SteamWorkshopDownloadRecord?
-        let record: SteamWorkshopDownloadRecord?
         let hasCompletedInstalledLibraryLoad: Bool
         let isDownloadingItem: Bool
         let isQueuedForItem: Bool
@@ -125,7 +124,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
 
     func configure(item: SteamWorkshopBrowserItem) {
         let isSameItem = prepare(item: item)
-        rebuild(preservingScrollPosition: isSameItem)
+        if !isSameItem { needsDeferredRebuild = false }
+        rebuild(preservingScrollPosition: isSameItem, deferDuringMotion: isSameItem)
     }
 
     /// Re-opening or re-selecting the same item must not rebuild every section.
@@ -135,7 +135,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         if prepare(item: item) {
             rebuildIfDisplayChanged()
         } else {
-            rebuild(preservingScrollPosition: false)
+            needsDeferredRebuild = false
+            rebuild(preservingScrollPosition: false, deferDuringMotion: false)
         }
     }
 
@@ -314,11 +315,12 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         rebuild()
     }
 
-    func rebuild(preservingScrollPosition: Bool = true) {
-        if isPanelMotionActive, didBuildInitialContent {
+    func rebuild(preservingScrollPosition: Bool = true, deferDuringMotion: Bool = true) {
+        if deferDuringMotion, isPanelMotionActive, didBuildInitialContent {
             needsDeferredRebuild = true
             return
         }
+        if !deferDuringMotion { needsDeferredRebuild = false }
         let preservedOrigin = preservingScrollPosition ? scrollView.contentView.bounds.origin : nil
         currentItem = resolvedCurrentItem(fallback: currentItem)
         let displayState = displayState()
@@ -728,7 +730,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             jobID: job?.id,
             jobState: job.map { String(describing: $0.state) },
             latestRecord: currentRecord,
-            record: downloadRecord,
             hasCompletedInstalledLibraryLoad: service.hasCompletedInstalledLibraryLoad,
             isDownloadingItem: service.isDownloading(itemID: currentItem.id),
             isQueuedForItem: service.isQueuedForDownload(itemID: currentItem.id),

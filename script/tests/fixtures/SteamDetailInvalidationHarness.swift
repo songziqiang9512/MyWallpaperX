@@ -18,12 +18,14 @@ import Foundation
         service.selectedDownloadDetailItem = item
         service.selectedDownloadInspectorItem = item
         SceneDaemonClient.shared.activeRecordID = item.id
+        let coldStart = CFAbsoluteTimeGetCurrent()
         let detail = AppKitSteamWorkshopItemDetailView(item: item)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 760), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = detail
         detail.frame = NSRect(x: 0, y: 0, width: 400, height: 760)
         settle(detail)
+        let coldMilliseconds = (CFAbsoluteTimeGetCurrent() - coldStart) * 1000
         var checks: [String: Bool] = [:]
         checks["bbcodeInlineTagsPreserveOriginalSpacing"] =
             SteamWorkshopDetailText.plainText("[b]High quality[/b] wallpaper\n[i]Music[/i]\nNext line")
@@ -414,11 +416,77 @@ import Foundation
         service.objectWillChange.send()
         settle(detail)
         checks["panelMotionDefersTheMetadataRebuild"] = !labels(detail).contains("Motion-updated detail")
+        let deferredStart = CFAbsoluteTimeGetCurrent()
         TrailingPanelMotion.end()
         settle(detail)
+        let deferredEndMilliseconds = (CFAbsoluteTimeGetCurrent() - deferredStart) * 1000
         checks["panelMotionEndAppliesTheDeferredRebuild"] = labels(detail).contains("Motion-updated detail")
 
+        // The actual detail view changes item while the panel is still moving.
+        // The new body/preview/footer must not wait for motion end; the same
+        // item metadata path must still defer and preserve the reading origin.
+        let bItem = makeItem(id: "detail-probe-b", title: "B distinct card",
+            previewImageURL: URL(string: "https://example.invalid/b-preview.gif"),
+            summary: "B summary", description: "B body content that is clearly different from A.")
+        let aTitle = "Motion-updated detail"
+        let switchScroll = views(detail).compactMap { $0 as? NSScrollView }.first!
+        func footerPrimary() -> InspectorFooterButton? {
+            views(footer(detail)).compactMap { $0 as? InspectorFooterButton }.first
+        }
+        let aFooterTitle = footerPrimary()?.accessibilityLabel()
+        switchScroll.contentView.scroll(to: NSPoint(x: 0, y: 80))
+        switchScroll.reflectScrolledClipView(scroll.contentView)
+        TrailingPanelMotion.begin()
+        service.selectedDownloadDetailItem = bItem
+        service.selectedBrowserItem = bItem
+        detail.update(item: bItem)
+        settle(detail)
+        checks["itemSwitchDuringMotionReplacesBodyBeforeEnd"] =
+            labels(detail).contains(bItem.title) && !labels(detail).contains(aTitle)
+        checks["itemSwitchDuringMotionUsesBPreview"] =
+            FixturePreview.remoteKeys.last == bItem.previewImageURL?.absoluteString
+        checks["itemSwitchDuringMotionUpdatesFooter"] =
+            footerPrimary()?.accessibilityLabel() != nil
+                && footerPrimary()?.accessibilityLabel() != aFooterTitle
+        checks["itemSwitchDuringMotionStartsAtTop"] = scroll.contentView.bounds.origin.y <= 0.5
+        TrailingPanelMotion.end()
+        settle(detail)
+        checks["itemSwitchDuringMotionRemainsBAfterEnd"] = labels(detail).contains(bItem.title)
+        switchScroll.contentView.scroll(to: NSPoint(x: 0, y: 80))
+        switchScroll.reflectScrolledClipView(scroll.contentView)
+        let sameItemOrigin = scroll.contentView.bounds.origin.y
+        TrailingPanelMotion.begin()
+        service.selectedDownloadDetailItem = makeItem(id: bItem.id, title: "B same item metadata")
+        service.objectWillChange.send()
+        settle(detail)
+        checks["sameItemMetadataStillDefersDuringMotion"] = !labels(detail).contains("B same item metadata")
+        TrailingPanelMotion.end()
+        settle(detail)
+        checks["sameItemMetadataPreservesReadingPosition"] =
+            labels(detail).contains("B same item metadata")
+                && abs(scroll.contentView.bounds.origin.y - sameItemOrigin) <= 1
+
+        let measureStart = CFAbsoluteTimeGetCurrent()
+        let measuredDetail = AppKitSteamWorkshopItemDetailView(item: service.selectedDownloadDetailItem ?? item)
+        window.contentView = measuredDetail
+        measuredDetail.frame = detail.frame
+        settle(measuredDetail)
+        let measuredColdMilliseconds = (CFAbsoluteTimeGetCurrent() - measureStart) * 1000
+        let fullStart = CFAbsoluteTimeGetCurrent()
+        measuredDetail.rebuild()
+        settle(measuredDetail)
+        let fullRebuildMilliseconds = (CFAbsoluteTimeGetCurrent() - fullStart) * 1000
+        let managerStart = CFAbsoluteTimeGetCurrent()
+        WallpaperManager.shared.objectWillChange.send()
+        settle(measuredDetail)
+        let managerPulseMilliseconds = (CFAbsoluteTimeGetCurrent() - managerStart) * 1000
+
         let output: [String: Any] = ["checks": checks, "ordinaryUpdates": 20, "propertyPulses": pulses,
+            "timings": ["coldInitialDetailMilliseconds": coldMilliseconds,
+                "deferredMotionEndMilliseconds": deferredEndMilliseconds,
+                "measuredColdDetailMilliseconds": measuredColdMilliseconds,
+                "fullRebuildMilliseconds": fullRebuildMilliseconds,
+                "footerOnlyManagerPulseMilliseconds": managerPulseMilliseconds],
             "propertyDispatches": PlaybackCommandMultiplexer.shared.propertyDispatches,
             "previewInitial": initialPreviewState, "previewAfterMetadata": rebuiltPreviewState,
             "scope": "actual ordinary store/update leaf, detail observation/rebuild and AppKit views; external service/account/playback/inspection leaves"]
@@ -471,12 +539,18 @@ import Foundation
         }
         return condition()
     }
-    static func makeItem(id: String = "detail-probe", title: String = "Synthetic Scene detail") -> SteamWorkshopBrowserItem {
+    static func makeItem(
+        id: String = "detail-probe",
+        title: String = "Synthetic Scene detail",
+        previewImageURL: URL? = URL(string: "https://example.invalid/remote-metadata.gif"),
+        summary: String = "Synthetic detail fixture",
+        description: String = "Fixed wrapping description. 固定中文描述检查实际布局。"
+    ) -> SteamWorkshopBrowserItem {
         SteamWorkshopBrowserItem(id: id, title: title, author: "Author", authorProfileURL: nil,
             authorWorkshopURL: URL(string: "https://example.invalid/author"), hasAdultContent: false,
-            summary: "Synthetic detail fixture", descriptionText: "Fixed wrapping description. 固定中文描述检查实际布局。",
+            summary: summary, descriptionText: description,
             tags: ["Scene", "Customizable", "Audio responsive"], workshopTypeText: "Scene", ageRatingText: "Everyone", genreText: "Fantasy",
-            categoryText: "Scene", dependencyIDs: [], previewImageURL: URL(string: "https://example.invalid/remote-metadata.gif"), previewVideoURL: nil, previewAssetKind: .stillImage,
+            categoryText: "Scene", dependencyIDs: [], previewImageURL: previewImageURL, previewVideoURL: nil, previewAssetKind: .stillImage,
             fileSizeText: "2 MB", resolutionText: "1920 x 1080", postedText: "2026-01-01", updatedText: "2026-10-15",
             favoritesText: "200", subscriptionsText: "1000", scoreText: "浏览 3000", lifetimeFavoritesText: "400", lifetimeSubscriptionsText: "5000",
             visibilityText: "Public", moderationText: "Approved", detailFields: [], detailURL: URL(string: "https://example.invalid/detail")!)
