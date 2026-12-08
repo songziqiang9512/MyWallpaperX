@@ -148,6 +148,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         controlBar.apply(title: "", metadata: "")
         previewImageView.image = nil
         onOpen = nil
+        controlBar.inspectorCardID = nil
         controlBar.onInspect = nil; controlBar.onPlay = nil
         view.setAccessibilityCustomActions([])
         onDownload = nil
@@ -212,6 +213,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
     ) {
         organizationPresentation = organization
         self.onOpen = onOpen
+        controlBar.inspectorCardID = item.id
         controlBar.detailButton.isEnabled = onOpen != nil
         self.onDownload = onDownload
         self.onSetAsWallpaper = onSetAsWallpaper

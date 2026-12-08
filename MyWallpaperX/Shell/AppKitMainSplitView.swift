@@ -160,9 +160,15 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
 
     @objc func toggleInspectorFromCard(_ sender: NSView) {
         guard let source = sender as? WallpaperInspectorCardSource else { return }
-        if detailContainerController.isOverlayPresented {
+        let currentID = inspectorStore.currentRequest?.token.cardID
+        if detailContainerController.isOverlayPresented,
+           let cardID = source.inspectorCardID, cardID == currentID {
             NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
-        } else { source.openInspectorFromCard() }
+        } else if detailContainerController.isOverlayPresented, source.inspectorCardID == nil {
+            NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
+        } else {
+            source.openInspectorFromCard()
+        }
     }
 
     private func handleInspectorOpen(_ notification: Notification) {
@@ -400,12 +406,35 @@ private final class InspectorDetailContainerViewController: NSViewController {
             guard overlayFrame.contains(windowPoint) else { return event }
             let panelFrame = self.overlayView.convert(self.overlayView.panelHitFrame, to: nil)
             if panelFrame.contains(windowPoint) { return event }
+            if self.isVisibleCardInspectorButton(at: windowPoint) { return event }
             if self.permitsOutsideInteraction?(windowPoint) == true { return event }
             self.onDismissPanel?()
             return nil
         }
     }
 
+
+    /// Only a real, visible, enabled inspector button hit through the content
+    /// wins over outside-close. Card bodies, title text and grid blanks keep the
+    /// existing dismissal behavior; the hit test also excludes any view that
+    /// sits above the card.
+    private func isVisibleCardInspectorButton(at windowPoint: NSPoint) -> Bool {
+        guard let contentView = view.window?.contentView else { return false }
+        let point = contentView.convert(windowPoint, from: nil)
+        guard let hit = contentView.hitTest(point) else { return false }
+        var candidate: NSView? = hit
+        while let current = candidate {
+            if let source = current as? WallpaperInspectorCardSource {
+                let button = source.inspectorCardButton
+                if hit === button, button.isEnabled, !button.isHiddenOrHasHiddenAncestor,
+                   button.window === view.window {
+                    return true
+                }
+            }
+            candidate = current.superview
+        }
+        return false
+    }
 
     func installOverlayIfNeeded() {
         guard !didInstallOverlay else { return }
