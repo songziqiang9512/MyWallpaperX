@@ -67,7 +67,7 @@ final class Handler: PlaybackEngineControlling {
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: SceneMediaSourcePreference.key)
         defaults.set("music", forKey: "sceneMediaPlayerSource")
-        precondition(!SceneMediaSourcePreference.isEnabled, "retired source selection cannot enable current media info")
+        precondition(SceneMediaSourcePreference.isEnabled, "current media info defaults on; the retired source key has no effect")
         defaults.set(true, forKey: SceneMediaSourcePreference.key)
         precondition(SceneMediaSourcePreference.isEnabled)
         defaults.set(false, forKey: SceneMediaSourcePreference.key)

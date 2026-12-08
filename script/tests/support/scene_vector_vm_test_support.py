@@ -470,7 +470,7 @@ extension SceneRenderDescriptor.Layer {
 
 # Keep the camera profile's external Timeline carrier aligned with production.
 _document_models = (SCENE / "Format/SceneDocumentObject.swift").read_text(encoding="utf-8")
-_timeline_start = _document_models.index("    struct SceneObjectTimeline:")
+_timeline_start = _document_models.index("    nonisolated struct SceneObjectTimeline:")
 _timeline_end = _document_models.index("\n    /// Particle", _timeline_start)
 _bloom_source = (SCENE / "Rendering/Composition/SceneBloomPostProcess.swift").read_text(encoding="utf-8")
 _playback_source = (SCENE / "Systems/Timeline/SceneTimelinePlaybackRuntime.swift").read_text(encoding="utf-8")
@@ -537,7 +537,7 @@ def compile_vector_harness(
     fixture = preamble.rstrip() + "\n\n" + harness_source.lstrip()
     evaluator_source = SCENE / "Systems/Puppet/ScenePuppetAnimationEvaluator.swift"
     if evaluator_source.resolve() not in {source.resolve() for source in swift_sources}:
-        sample = swift_declaration(evaluator_source.read_text(encoding="utf-8"), "    struct FrameSample:")
+        sample = swift_declaration(evaluator_source.read_text(encoding="utf-8"), "    nonisolated struct FrameSample:")
         fixture += f"\nnonisolated struct ScenePuppetAnimationEvaluator {{\n{sample}\n}}\n"
     text_descriptor = SCENE / "Systems/Text/SceneTextDescriptor.swift"
     if text_descriptor.resolve() not in {source.resolve() for source in swift_sources}:

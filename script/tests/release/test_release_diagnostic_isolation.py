@@ -466,7 +466,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 precondition(!interaction.contains("media.event"))
                 precondition(media.contains("__mwxOriginalMediaPause"))
                 precondition(media.contains("applyWallpaperMediaVolume(node, wallpaperHostVolume())"))
-                precondition(media.contains("node.playbackRate = hostPlaybackRate"))
+                precondition(media.contains("applyWallpaperMediaRate(node, hostPlaybackRate)"))
                 precondition(media.contains("attachWallpaperMediaNodesFromRoot"))
                 precondition(interaction.contains("originalPlay.apply(this, args)"))
                 precondition(properties.contains("callback.call(listener, singleProperty)"))

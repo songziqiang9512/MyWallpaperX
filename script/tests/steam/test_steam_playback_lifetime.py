@@ -73,6 +73,11 @@ extension Notification.Name {
     func discardIdleTransport() {}
     var retiringTransports: [UInt64: DaemonProcessTransport] = [:]
     var sessionGeneration: UInt64 = 0
+    struct ScriptStorageReset { var transportGeneration: UInt64 }
+    var scriptStorageResets: [String: ScriptStorageReset] = [:]
+    func advanceScriptStorageResets() {}
+    func resumeScriptStorageResets(afterDisconnect generation: UInt64) {}
+    func replayPendingIntent() {}
     var expectedTerminationGenerations: Set<UInt64> = []
     var restartWorkItem: DispatchWorkItem?
     var handshakeWorkItem: DispatchWorkItem?

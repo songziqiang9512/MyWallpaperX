@@ -78,7 +78,7 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonRuntime.swift"
         ).read_text(encoding="utf-8")
         host = (
-            ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift"
+            ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+LiveConsumers.swift"
         ).read_text(encoding="utf-8")
         self.assertIn("resolvingBookmarkData: bookmarkData", runtime)
         self.assertIn("options: [.withSecurityScope]", runtime)

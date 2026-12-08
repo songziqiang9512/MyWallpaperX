@@ -11,7 +11,7 @@ SOURCE = Path(__file__).resolve().parents[3] / (
 
 
 def _declaration(source: str, name: str, *, marker: str | None = None) -> str:
-    marker = marker or f"    struct {name} {{"
+    marker = marker or f"    nonisolated struct {name} {{"
     if source.count(marker) != 1:
         raise AssertionError(f"expected one production declaration: {name}")
     start = source.index(marker)

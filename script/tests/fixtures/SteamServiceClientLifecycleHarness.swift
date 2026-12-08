@@ -474,7 +474,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
                                         "manifestId": "18446744073709551615", "stagingPath": path,
                                         "stagingDevice": "1", "stagingInode": "2",
                                         "stagingBirthSeconds": "100", "stagingBirthNanoseconds": "200",
-                                        "projectJsonPresent": true, "totalBytes": 2, "verifiedBytes": 2]])
+                                        "totalBytes": 2, "verifiedBytes": 2]])
         let receipt = try await receiptTask.value
         precondition(receipt.manifestId == "18446744073709551615" && receipt.verifiedBytes == 2,
                      "download intent must recover a reaped helper at its owner")
@@ -893,8 +893,8 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             "accountSteamId": "76561198000000000", "stagedComplete": true, "manifestId": "18446744073709551615",
             "stagingPath": path, "stagingDevice": "1", "stagingInode": "2",
             "stagingBirthSeconds": "100", "stagingBirthNanoseconds": "200",
-            "projectJsonPresent": true, "totalBytes": 2, "verifiedBytes": 2]
-        func run(_ data: [String: Any], accept: Bool, epochDelta: Int = 0) async throws {
+            "totalBytes": 2, "verifiedBytes": 2]
+        func run(_ data: [String: Any], accept: Bool, epochDelta: Int = 0, label: String = "") async throws {
             let before = transport.requests.count
             let task = Task { try await query.startStagedDownload(jobId: "job", workshopId: "123456",
                 accountSteamId: "76561198000000000", stagingRoot: base) }
@@ -904,7 +904,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
                 "accountEpoch": client.accountEpoch + epochDelta, "data": data])
             do {
                 let receipt = try await task.value
-                precondition(accept, "invalid receipt accepted")
+                precondition(accept, "invalid receipt accepted [\(label)]: \(data)")
                 precondition(receipt.stagingURL.path == path && receipt.verifiedBytes == 2)
                 precondition(receipt.manifestId == "18446744073709551615", "64-bit ID preserved")
                 precondition(receipt.stagingLeaseIdentity == SteamWorkshopStagingLeaseIdentity(
@@ -912,10 +912,10 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
                     "helper descriptor identity preserved")
             } catch { if accept { throw error } }
         }
-        try await run(valid, accept: true)
+        try await run(valid, accept: true, label: "valid")
         for key in valid.keys {
             var missing = valid; missing.removeValue(forKey: key)
-            try await run(missing, accept: false)
+            try await run(missing, accept: false, label: "missing \(key)")
         }
         let mutations: [(String, Any)] = [
             ("receiptVersion", 1), ("jobId", "other"), ("workshopId", "654321"),
@@ -926,7 +926,7 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             ("stagingBirthSeconds", "0"), ("stagingBirthSeconds", "x"),
             ("stagingBirthNanoseconds", "-1"), ("stagingBirthNanoseconds", "1000000000"),
             ("stagingBirthNanoseconds", "x"),
-            ("projectJsonPresent", false), ("verifiedBytes", 1), ("totalBytes", -1),
+            ("verifiedBytes", 1), ("totalBytes", -1),
             ("totalBytes", 9 * 1024 * 1024 * 1024), ("verifiedBytes", "2"),
             ("stagingPath", "/outside/" + String(repeating: "a", count: 32)),
             ("stagingPath", base + "-other/job-" + String(repeating: "a", count: 32)),
@@ -935,9 +935,9 @@ final class FakeSteamIdleReapTiming: SteamIdleReapTiming {
             ("stagingPath", path + "/child"), ("stagingPath", path + "\0")]
         for (key, value) in mutations {
             var changed = valid; changed[key] = value
-            try await run(changed, accept: false)
+            try await run(changed, accept: false, label: "mutation \(key)")
         }
-        try await run(valid, accept: false, epochDelta: -1)
+        try await run(valid, accept: false, epochDelta: -1, label: "wrong epoch")
         await client.stop(shutdownTimeout: 0)
         print("Staged receipt: valid, every required field, wrong identity/epoch, numeric bounds and path rejection PASS")
     }
