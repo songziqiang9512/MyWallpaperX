@@ -406,7 +406,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             guard overlayFrame.contains(windowPoint) else { return event }
             let panelFrame = self.overlayView.convert(self.overlayView.panelHitFrame, to: nil)
             if panelFrame.contains(windowPoint) { return event }
-            if self.isVisibleCardInspectorButton(at: windowPoint) { return event }
+            if self.isVisibleCardActionButton(at: windowPoint) { return event }
             if self.permitsOutsideInteraction?(windowPoint) == true { return event }
             self.onDismissPanel?()
             return nil
@@ -414,22 +414,20 @@ private final class InspectorDetailContainerViewController: NSViewController {
     }
 
 
-    /// Only a real, visible, enabled inspector button hit through the content
+    /// Only a real, visible, enabled card action button hit through the content
     /// wins over outside-close. Card bodies, title text and grid blanks keep the
     /// existing dismissal behavior; the hit test also excludes any view that
     /// sits above the card.
-    private func isVisibleCardInspectorButton(at windowPoint: NSPoint) -> Bool {
+    private func isVisibleCardActionButton(at windowPoint: NSPoint) -> Bool {
         guard let contentView = view.window?.contentView else { return false }
         let point = contentView.convert(windowPoint, from: nil)
-        guard let hit = contentView.hitTest(point) else { return false }
+        guard let hit = contentView.hitTest(point), let button = hit as? NSButton else { return false }
         var candidate: NSView? = hit
         while let current = candidate {
-            if let source = current as? WallpaperInspectorCardSource {
-                let button = source.inspectorCardButton
-                if hit === button, button.isEnabled, !button.isHiddenOrHasHiddenAncestor,
-                   button.window === view.window {
-                    return true
-                }
+            if let controls = current as? WallpaperCardControlsView {
+                guard button === controls.detailButton || button === controls.playButton else { return false }
+                return button.isEnabled && !button.isHiddenOrHasHiddenAncestor
+                    && button.window === view.window
             }
             candidate = current.superview
         }
