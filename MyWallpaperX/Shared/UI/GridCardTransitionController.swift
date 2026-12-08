@@ -96,13 +96,17 @@ final class GridCardTransitionController {
         cancelAll()
     }
 
-    func cancelAll() {
+    func clearSnapshots() {
         cleanup?.cancel()
         cleanup = nil
-        active = nil
         snapshots.forEach { $0.removeFromSuperview() }
         snapshots = []
         snapshotHost = nil
+    }
+
+    func cancelAll() {
+        active = nil
+        clearSnapshots()
         restorePrepared()
     }
 

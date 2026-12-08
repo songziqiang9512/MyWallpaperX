@@ -18,7 +18,7 @@ final class AppKitDetailHostViewController: NSViewController {
 
     override func loadView() {
         let root = PageTransitionHostView()
-        root.onWillDraw = { [weak self] in self?.commitIncomingCardsIfReady() }
+        root.onWillDraw = { [weak self] in self?.commitIncomingCardsIfReadyFromHostDisplay() }
         view = root
     }
 
@@ -28,13 +28,17 @@ final class AppKitDetailHostViewController: NSViewController {
         contentRevealTimer?.invalidate()
         contentRevealTimer = nil
         contentRevealGeneration &+= 1
+        // A committed transition clears its ticket but may leave the outgoing
+        // snapshot in the host. The next page starts from a clean host.
+        currentTransitionController.clearSnapshots()
         if let ticket = transitionTicket {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
         }
         let outgoing = hostedController
+        (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
         let outgoingCollection = outgoing.flatMap { collectionViews(in: $0.view).first }
-        let animated = animatesPageTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let animated = shouldAnimateIncoming
         hostedController = controller
         addChild(controller)
         let child = controller.view
@@ -64,6 +68,12 @@ final class AppKitDetailHostViewController: NSViewController {
         if let incomingCollection = collectionViews(in: child).first {
             currentTransitionController.prepareVisible(in: incomingCollection, for: transitionTicket!)
         }
+        if let grid = controller as? WallpaperLibraryGridController {
+            grid.onCardWillDisplay = { [weak self, weak grid] in
+                guard let self, let grid else { return }
+                self.commitIncomingCardsIfReady(collection: grid.collection)
+            }
+        }
         if animated { monitorIncomingContent(in: child) }
         else { finishTransition(in: child) }
     }
@@ -74,56 +84,53 @@ final class AppKitDetailHostViewController: NSViewController {
         return result
     }
 
-    /// Commit on the host's pre-draw callback so the first displayed cards are
-    /// already prepared. The monitor below remains a timeout fallback and also
-    /// covers content that never triggers a display pass.
-    private func commitIncomingCardsIfReady() {
-        guard animatesPageTransitions, let ticket = transitionTicket,
-              let root = hostedController?.view, root.window != nil else { return }
-        view.layoutSubtreeIfNeeded()
-        guard let collection = collectionViews(in: root).first,
-              !collection.visibleItems().isEmpty else { return }
+    private var shouldAnimateIncoming: Bool {
+        animatesPageTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    /// Local grids drive this from `willDisplay`, before their first card is
+    /// drawn. Other sources use the host's pre-draw callback below.
+    private func commitIncomingCardsIfReady(collection: NSCollectionView? = nil) {
+        guard let ticket = transitionTicket else { return }
+        guard shouldAnimateIncoming else {
+            currentTransitionController.cancel(ticket)
+            transitionTicket = nil
+            contentRevealTimer?.invalidate(); contentRevealTimer = nil
+            return
+        }
+        guard let root = hostedController?.view, root.window != nil else { return }
+        let collection = collection ?? collectionViews(in: root).first
+        guard let collection, !collection.visibleItems().isEmpty else { return }
         currentTransitionController.prepareVisible(in: collection, for: ticket)
         currentTransitionController.commit(ticket, collection: collection)
         transitionTicket = nil
+        contentRevealTimer?.invalidate(); contentRevealTimer = nil
+    }
+
+    private func commitIncomingCardsIfReadyFromHostDisplay() {
+        guard !(hostedController is WallpaperLibraryGridController) else { return }
+        commitIncomingCardsIfReady()
     }
 
     private func monitorIncomingContent(in root: NSView) {
         guard animatesPageTransitions else { finishTransition(in: root); return }
         contentRevealGeneration &+= 1
         let generation = contentRevealGeneration
-        let deadline = Date().addingTimeInterval(4)
-        func poll() {
-            guard generation == contentRevealGeneration, let ticket = transitionTicket else { return }
-            guard root.window != nil else {
-                currentTransitionController.cancel(ticket)
-                transitionTicket = nil
-                return
-            }
-            guard animatesPageTransitions else { finishTransition(in: root); return }
-            view.layoutSubtreeIfNeeded()
-            if let collection = collectionViews(in: root).first,
-               !collection.visibleItems().isEmpty {
-                currentTransitionController.prepareVisible(in: collection, for: ticket)
-                currentTransitionController.commit(ticket, collection: collection)
-                transitionTicket = nil
-                return
-            }
-            guard Date() < deadline else {
-                currentTransitionController.cancel(ticket)
-                transitionTicket = nil
-                return
-            }
-            contentRevealTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: false) { _ in
-                poll()
-            }
+        contentRevealTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: false) { [weak self] _ in
+            guard let self, generation == self.contentRevealGeneration,
+                  let ticket = self.transitionTicket else { return }
+            self.currentTransitionController.cancel(ticket)
+            self.transitionTicket = nil
+            self.contentRevealTimer = nil
         }
-        poll()
     }
 
     private func finishTransition(in root: NSView) {
+        contentRevealTimer?.invalidate(); contentRevealTimer = nil
         guard let ticket = transitionTicket else { return }
-        if let collection = collectionViews(in: root).first {
+        if !shouldAnimateIncoming {
+            currentTransitionController.cancel(ticket)
+        } else if let collection = collectionViews(in: root).first {
             currentTransitionController.prepareVisible(in: collection, for: ticket)
             currentTransitionController.commit(ticket, collection: collection)
         } else {

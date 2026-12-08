@@ -81,6 +81,7 @@ import AppKit
     var pageTransitionGeneration: UInt64 = 0
     var isPageTransitioning = false
     let cardTransitionController = GridCardTransitionController()
+    var onCardWillDisplay: (() -> Void)?
     var onPageTransitionFinished: (() -> Void)?
     private lazy var coverClick = NSClickGestureRecognizer(target: self, action: #selector(clickCover(_:)))
     private lazy var selectionPan = NSPanGestureRecognizer(target: self, action: #selector(panSelection(_:)))
@@ -511,6 +512,7 @@ import AppKit
             item.view.layer?.removeAllAnimations(); item.view.layer?.opacity = 1; item.view.layer?.transform = CATransform3DIdentity
         }
         cardTransitionController.prepare(item)
+        onCardWillDisplay?()
         let frame = layout.layoutAttributesForItem(at: indexPath)?.frame ?? .zero
         let matches = self.item(at: indexPath)?.reference == (item.representedObject as? WallpaperReference)
         if matches, let value = self.item(at: indexPath) {

@@ -315,6 +315,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
     /// a 0-height slot; the first real layout replaces it.
     private static let initialPanelLayoutHeight: CGFloat = 200
     private var reveal: CGFloat = 0
+    private var visiblePanelWidth: CGFloat = 0
     private var reportedWidth: CGFloat = -1
     var onPanelGeometryChange: ((CGFloat, NSView?) -> Void)?
 
@@ -472,7 +473,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
         if isVisible, let motion, motion.target == 1 {
             self.panelWidth = targetWidth
             placePanel()
-            report(width: panelWidth * reveal)
+            report()
             completion?()
             return
         }
@@ -489,7 +490,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             reveal = target
             placePanel()
             layoutPanelContent()
-            report(width: self.panelWidth * reveal)
+            report()
             if !isVisible {
                 hideOverlay()
             }
@@ -506,7 +507,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
         startMotionClock()
         placePanel()
         layoutPanelContent()
-        report(width: panelWidth * reveal)
+        report()
     }
 
     /// Lay the hosted detail out at its final width before the surface enters
@@ -548,7 +549,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
         }
         reveal = motion.from + (motion.target - motion.from) * TrailingPanelMetrics.motionEase(CGFloat(elapsed))
         placePanel()
-        report(width: panelWidth * reveal)
+        report()
     }
 
     private func finishMotion(_ finished: Motion) {
@@ -557,7 +558,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
         stopMotionClock()
         reveal = finished.target
         placePanel()
-        report(width: panelWidth * reveal)
+        report()
         if finished.hidesOnFinish {
             hideOverlay()
         }
@@ -573,6 +574,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
     private func placePanel() {
         let width = panelSurfaceWidth
         let visible = max(0, min(width, width * reveal))
+        visiblePanelWidth = visible
         let height = max(overlayView.bounds.height, view.bounds.height,
                          Self.initialPanelLayoutHeight)
         // Match the playback queue: keep the hosted content at its final width
@@ -605,12 +607,13 @@ private final class InspectorDetailContainerViewController: NSViewController {
         )
         overlayAnimationHostView.layer?.setAffineTransform(.identity)
         overlayView.panelHitFrame = .zero
+        visiblePanelWidth = 0
         contentController.view.refreshLibraryGridHover()
-        report(width: 0)
+        report()
     }
 
-    private func report(width: CGFloat) {
-        let visible = max(0, min(panelWidth, width))
+    private func report() {
+        let visible = max(0, min(panelWidth, visiblePanelWidth))
         guard abs(visible - reportedWidth) > 0.5 else { return }
         reportedWidth = visible
         onNoticeOcclusionChange?(visible)
@@ -630,12 +633,14 @@ private final class InspectorDetailContainerViewController: NSViewController {
             }
             overlayAnimationHostView.layer?.setAffineTransform(.identity)
             overlayView.panelHitFrame = .zero
+            visiblePanelWidth = 0
+            report()
             return
         }
         guard requestedPanelWidth > 0 else { return }
         let target = TrailingPanelMetrics.width(preferred: requestedPanelWidth, available: overlayView.bounds.width)
         let height = overlayView.bounds.height
-        let expectedX = overlayView.bounds.maxX - panelSurfaceWidth * reveal
+        let expectedX = overlayView.bounds.maxX - visiblePanelWidth
         let widthChanged = abs(panelWidth - target) > 0.5
         let heightChanged = abs(overlayAnimationHostView.frame.height - height) > 0.5
         guard widthChanged || heightChanged
@@ -643,7 +648,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
         panelWidth = target
         placePanel()
         if widthChanged || heightChanged { layoutPanelContent() }
-        report(width: panelWidth * reveal)
+        report()
     }
 
     private func installContentIfNeeded() {
