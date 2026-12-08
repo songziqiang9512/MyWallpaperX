@@ -125,7 +125,6 @@ import Foundation
         if reset, state.isLoading { leave() }
         let id = UUID(); generation = id
         let query = state.query, source = self.source
-        if reset { state.seenCursors.removeAll() }
         state.isLoading = true; state.error = nil
         task = Task { [weak self, library] in
             var preparedScope: String?
@@ -153,12 +152,17 @@ import Foundation
                     onBrowseContextChange?()
                     onResetScroll?()
                 }
-                let page = try await fetchPage(replacesScope ? .init() : request, refreshAuthorSnapshot && !replacesScope)
+                let sentRequest = replacesScope ? OnlineImagePageRequest() : request
+                let page = try await fetchPage(sentRequest, refreshAuthorSnapshot && !replacesScope)
                 guard !Task.isCancelled, generation == id, state.query == query else { return }
                 guard library.requestScope(source) == currentScope else { resetScope(); return }
-                state.seenCursors.insert(request)
+                if reset || replacesScope {
+                    state.seenCursors = [sentRequest]
+                } else {
+                    state.seenCursors.insert(sentRequest)
+                }
                 let next = page.next.flatMap { candidate in
-                    candidate == request || self.state.seenCursors.contains(candidate) ? nil : candidate
+                    candidate == sentRequest || self.state.seenCursors.contains(candidate) ? nil : candidate
                 }
                 if background && !replacesScope {
                     let byID = Dictionary(page.items.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })

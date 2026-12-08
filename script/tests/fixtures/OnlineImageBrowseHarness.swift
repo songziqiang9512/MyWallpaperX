@@ -243,6 +243,35 @@ private struct BrowseFixtureFailure: LocalizedError {
     session.leave()
 }
 
+@MainActor private func refreshFailureRetainsCursors(_ checks: inout [String: Bool]) async throws {
+    let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: .wallhaven, library: library)
+    session.enter()
+    let first = try await request(library, count: 1)
+    let second = OnlineImagePageRequest(page: 2, seed: "refresh-cursor-seed")
+    try await respond(library, index: first, result: .success(.init(items: [artwork(.wallhaven, "71")], next: second)))
+    try await waitFor("refresh cursor initial") { !session.state.isLoading }
+    session.loadMore()
+    let more = try await request(library, count: 2)
+    let third = OnlineImagePageRequest(page: 3, seed: "refresh-cursor-seed")
+    try await respond(library, index: more, result: .success(.init(items: [artwork(.wallhaven, "72")], next: third)))
+    try await waitFor("refresh cursor second page") { !session.state.isLoading }
+    let oldItems = session.state.items
+    session.refresh()
+    let failed = try await request(library, count: 3)
+    try await respond(library, index: failed, result: .failure(OnlineImageError.message("controlled refresh failure")))
+    try await waitFor("refresh cursor failure") { !session.state.isLoading }
+    checks["failed-manual-refresh-retains-old-pages-and-next"] =
+        session.state.items == oldItems && session.state.next == third
+    session.loadMore()
+    let thirdPage = try await request(library, count: 4)
+    try await respond(library, index: thirdPage,
+        result: .success(.init(items: [artwork(.wallhaven, "73")], next: .init())))
+    try await waitFor("refresh cursor third page") { !session.state.isLoading }
+    checks["failed-manual-refresh-keeps-old-cursor-dedupe"] =
+        session.state.next == nil && session.state.items.map(\.artworkID) == ["71", "72", "73"]
+    session.leave()
+}
+
 @MainActor private func emptyFilteredPages(_ checks: inout [String: Bool]) async throws {
     let library = OnlineImageLibrary(), session = OnlineImageBrowserSession(source: .pixiv, library: library)
     let query = PixivQuery(search: "filtered", ranking: .weekly, workType: .manga)
@@ -466,7 +495,7 @@ private struct BrowseFixtureFailure: LocalizedError {
         && session.state.items.isEmpty && session.state.error == nil && !session.state.hasLoaded && library.client.requests.count == 4
     session.enter()
     let nextHome = try await request(library, count: 5)
-    let nextC = OnlineImagePageRequest(page: 2, seed: "scope-c-seed", offset: 24)
+    let nextC = OnlineImagePageRequest(page: 2, seed: "shared-scope-page-2", offset: 24)
     try await respond(library, index: nextHome, result: .success(.init(items: [artwork(source, "94")], next: nextC)))
     try await waitFor("scope c home") { !session.state.isLoading }
     changeScopeDuringPreparation("scope-d")
@@ -474,19 +503,27 @@ private struct BrowseFixtureFailure: LocalizedError {
     let rebuilt = try await request(library, count: 6)
     checks[prefix + "scope-change-during-load-more-preparation-replaces-old-continuation-with-home"] = library.client.requests[rebuilt].page == .init()
         && library.client.requests[rebuilt].scope == "scope-d" && session.state.isLoading && session.state.items.isEmpty && session.state.next == nil
-    let nextD = OnlineImagePageRequest(page: 2, seed: "scope-d-seed", offset: 24)
+    let nextD = nextC
     try await respond(library, index: rebuilt, result: .success(.init(items: [artwork(source, "95")], next: nextD)))
     try await waitFor("scope d rebuilt home") { !session.state.isLoading }
     session.leave(); session.enter(); await Task.yield()
     checks[prefix + "rebuilt-scope-home-publishes-alone-and-retains-fresh-cache"] = session.state.items.map(\.artworkID) == ["95"]
         && session.state.next == nextD && library.client.requests.count == 6 && !session.state.isLoading
+    session.loadMore()
+    let continuedD = try await request(library, count: 7)
+    checks[prefix + "new-scope-continues-with-same-old-page-2-cursor"] =
+        library.client.requests[continuedD].page == nextD
+        && library.client.requests[continuedD].scope == "scope-d"
+    try await respond(library, index: continuedD,
+        result: .success(.init(items: [artwork(source, "96")], next: nil)))
+    try await waitFor("scope d continued") { !session.state.isLoading }
     session.openAuthor(.init(source: source, id: "77", name: "作者"))
-    let author = try await request(library, count: 7)
+    let author = try await request(library, count: 8)
     try await respond(library, index: author, result: .success(.init(items: [artwork(source, "96")], next: nil)))
     try await waitFor("scope d author") { !session.state.isLoading }
     changeScope("scope-e"); session.goBack()
     checks[prefix + "author-back-cannot-restore-previous-account-cache-without-ui-reset"] = !session.hasReturnContext
-        && session.state.items.isEmpty && !session.state.isLoading && library.client.requests.count == 7
+        && session.state.items.isEmpty && !session.state.isLoading && library.client.requests.count == 8
     session.leave()
 }
 
@@ -575,6 +612,7 @@ private struct BrowseFixtureFailure: LocalizedError {
         try await cacheAndPagination(&checks, source: .pixiv)
         try await queryAndCancellation(&checks)
         try await refreshFailure(&checks)
+        try await refreshFailureRetainsCursors(&checks)
         try await emptyFilteredPages(&checks)
         try await cursorDeduplication(&checks)
         try await authorReturn(&checks, source: .wallhaven)
