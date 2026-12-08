@@ -41,9 +41,6 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         let outgoing = hostedController
         (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
-        if let outgoing, let pixabay = pixabayGrid(in: outgoing.view) {
-            pixabay.onCardWillDisplay = nil
-        }
         let outgoingCollection = outgoing.flatMap { collectionViews(in: $0.view).first }
         let animated = shouldAnimateIncoming
         hostedController = controller
@@ -74,12 +71,7 @@ final class AppKitDetailHostViewController: NSViewController {
         if let grid = controller as? WallpaperLibraryGridController {
             grid.onCardWillDisplay = { [weak self, weak grid] item in
                 guard let self, let grid else { return }
-                self.receiveIncomingDisplay(item, collection: grid.collection)
-            }
-        }
-        if let pixabay = pixabayGrid(in: child) {
-            pixabay.onCardWillDisplay = { [weak self] item, collection in
-                self?.receiveIncomingDisplay(item, collection: collection)
+                self.incomingCardWillDisplay(item, collection: grid.collection)
             }
         }
         view.layoutSubtreeIfNeeded()
@@ -97,13 +89,6 @@ final class AppKitDetailHostViewController: NSViewController {
         return result
     }
 
-    private func pixabayGrid(in root: NSView) -> AppKitPixabayBrowserContainerView? {
-        if let grid = root as? AppKitPixabayBrowserContainerView { return grid }
-        for child in root.subviews {
-            if let grid = pixabayGrid(in: child) { return grid }
-        }
-        return nil
-    }
 
     private var shouldAnimateIncoming: Bool {
         animatesPageTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -111,8 +96,13 @@ final class AppKitDetailHostViewController: NSViewController {
 
     /// Local grids drive this from `willDisplay`, before their first card is
     /// drawn. Other sources use the host's pre-draw callback below.
+    func incomingCardWillDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
+        receiveIncomingDisplay(item, collection: collection)
+    }
+
     private func receiveIncomingDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
         guard transitionTicket != nil else { return }
+        currentTransitionController.prepare(item)
         if !pendingDisplayedItems.contains(where: { $0 === item }) {
             pendingDisplayedItems.append(item)
         }
@@ -149,9 +139,10 @@ final class AppKitDetailHostViewController: NSViewController {
     }
 
     private func commitIncomingCardsIfReadyFromHostDisplay() {
-        guard !(hostedController is WallpaperLibraryGridController) else { return }
-        if let root = hostedController?.view, pixabayGrid(in: root) != nil { return }
-        commitIncomingCardsIfReady(displayedItems: pendingDisplayedItems)
+        guard transitionTicket != nil else { return }
+        guard let root = hostedController?.view, root.window != nil,
+              let collection = collectionViews(in: root).first else { return }
+        commitIncomingCardsIfReady(collection: collection, displayedItems: pendingDisplayedItems)
     }
 
     private func monitorIncomingContent(in root: NSView) {

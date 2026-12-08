@@ -40,6 +40,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
     private let contentHost = NSView()
     private var currentState: PixabayBrowserContentState?
     private weak var currentGrid: AppKitPixabayBrowserContainerView?
+    var onCardWillDisplay: ((NSCollectionViewItem, NSCollectionView) -> Void)?
     func scrollToTop() { currentGrid?.scrollToTop() }
     private let notice = WallpaperGridNoticeView()
     private var lastGridError: String?
@@ -293,6 +294,10 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
                 }
             }
         )
+        grid.onCardWillDisplay = { [weak self, weak grid] item, collection in
+            guard let self, let grid, self.currentGrid === grid else { return }
+            self.onCardWillDisplay?(item, collection)
+        }
         grid.makeOrganization = makeOrganization
         grid.onInspect = onInspect
         grid.onSelectionChange = onSelectionChange

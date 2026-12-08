@@ -170,6 +170,11 @@ import Combine
     private lazy var steamBrowser = WallpaperLibraryViewController(steamBrowserContent)
     private lazy var pixabayBrowserContent: PixabayBrowserView = {
         let view = PixabayBrowserView(selection: workspace.presentation.selectionBinding(for: .pixabay))
+        view.onCardWillDisplay = { [weak self, weak view] item, collection in
+            guard let self, let view, workspace.presentation.page == .pixabay,
+                  detail.hostedController === view else { return }
+            detail.incomingCardWillDisplay(item, collection: collection)
+        }
         view.makeOrganization = { [weak self] in self?.pixabayOrganization(for: $0) }
         view.onInspect = { [weak self] in self?.inspector.inspectPixabayItem($0) }
         view.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
