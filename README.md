@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconDark.png">
-    <source media="(prefers-color-scheme: light)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png">
-    <img src="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png" width="112" height="112" alt="MyWallpaperX 应用图标">
-  </picture>
+  <img src="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png" width="112" height="112" alt="MyWallpaperX 应用图标">
 </p>
 
 <h1 align="center">MyWallpaperX</h1>
@@ -25,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/songziqiang9512/MyWallpaperX/releases/latest">下载正式版</a> ·
-  <a href="docs/releases/2.13.0.md">2.13.0 更新说明</a> ·
+  <a href="docs/releases/2.14.0.md">2.14.0 更新说明</a> ·
   <a href="https://www.mwpx.me">官方网站</a> ·
   <a href="https://github.com/songziqiang9512/MyWallpaperX/issues">问题反馈</a>
 </p>

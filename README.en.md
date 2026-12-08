@@ -1,9 +1,5 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconDark.png">
-    <source media="(prefers-color-scheme: light)" srcset="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png">
-    <img src="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png" width="112" height="112" alt="MyWallpaperX app icon">
-  </picture>
+  <img src="MyWallpaperX/AppIcon.icon/Assets/MyWallpaperXIconLight.png" width="112" height="112" alt="MyWallpaperX app icon">
 </p>
 
 <h1 align="center">MyWallpaperX</h1>
@@ -25,7 +21,7 @@
 
 <p align="center">
   <a href="https://github.com/songziqiang9512/MyWallpaperX/releases/latest">Download</a> ·
-  <a href="docs/releases/2.13.0.md">What's new in 2.13.0</a> ·
+  <a href="docs/releases/2.14.0.md">What's new in 2.14.0</a> ·
   <a href="https://www.mwpx.me">Website</a> ·
   <a href="https://github.com/songziqiang9512/MyWallpaperX/issues">Issues</a>
 </p>
