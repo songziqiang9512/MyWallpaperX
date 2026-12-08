@@ -310,24 +310,14 @@ import AppKit
             let identifiers = dataSource.snapshot().itemIdentifiers
             var firstUpcoming: RowID?
             var firstUpcomingReference: WallpaperReference?
-            var preparing: WallpaperReference?
             for identifier in identifiers {
-                guard case .wallpaper(_, .upcoming(let reference, let isPreparing))? = rows[identifier] else { continue }
-                if firstUpcoming == nil {
-                    firstUpcoming = identifier
-                    firstUpcomingReference = reference
-                }
-                if previousRevision.pending != nil, isPreparing {
-                    preparing = reference
-                    break
-                }
-                if previousRevision.pending == nil { break }
+                guard case .wallpaper(_, .upcoming(let reference, _))? = rows[identifier] else { continue }
+                firstUpcoming = identifier
+                firstUpcomingReference = reference
+                break
             }
-            let isNaturalFirst = previousRevision.pending == nil
-                && pendingReference == firstUpcomingReference
-            let isSamePreparing = previousRevision.pending != nil
-                && preparing == firstUpcomingReference && pendingReference == preparing
-            if let firstUpcoming, let firstUpcomingReference, isNaturalFirst || isSamePreparing {
+            if let firstUpcoming, let firstUpcomingReference,
+               previousRevision.pending == nil, pendingReference == firstUpcomingReference {
                 revision = nextRevision
                 let selected = itemIdentifier(at: table.selectedRow)
                 if case .wallpaper(let item, .upcoming(_, let wasPreparing))? = rows[firstUpcoming],
@@ -384,7 +374,7 @@ import AppKit
             nextRows += upcomingRows
         }
         revision = nextRevision
-        applyRows(nextRows, animatingAfter: anchor == nil ? nil : visibleRow)
+        let previousIdentifiers = applyRows(nextRows, animatingAfter: anchor == nil ? nil : visibleRow)
         let selection = previousSelection.flatMap { dataSource.row(forItemIdentifier: $0) }
             .flatMap { tableView(table, shouldSelectRow: $0) ? $0 : nil }
         if table.selectedRow != (selection ?? -1) {
@@ -403,9 +393,22 @@ import AppKit
             layoutSubtreeIfNeeded()
         }
         updateBottomInset()
-        let adjacentAnchorRow = visibleRow >= 0 && visibleRow < table.numberOfRows ? visibleRow : nil
-        let anchorRow = goToUpcoming ? nil
-            : (anchor.flatMap { dataSource.row(forItemIdentifier: $0) } ?? adjacentAnchorRow)
+        let restoredAnchor: RowID?
+        if let anchor, dataSource.row(forItemIdentifier: anchor) != nil {
+            restoredAnchor = anchor
+        } else if let anchor, let oldIndex = previousIdentifiers.firstIndex(of: anchor) {
+            let history = isHistorySection(anchor)
+            let next = previousIdentifiers[(oldIndex + 1)...].first {
+                isHistorySection($0) == history && dataSource.row(forItemIdentifier: $0) != nil
+            }
+            let previous = previousIdentifiers[..<oldIndex].reversed().first {
+                isHistorySection($0) == history && dataSource.row(forItemIdentifier: $0) != nil
+            }
+            restoredAnchor = next ?? previous
+        } else {
+            restoredAnchor = nil
+        }
+        let anchorRow = goToUpcoming ? nil : restoredAnchor.flatMap { dataSource.row(forItemIdentifier: $0) }
         let anchorOrigin = anchorRow.map { table.rect(ofRow: $0).minY + (anchor == nil ? 0 : anchorOffset) }
         let fallbackOrigin = restoringHistory ? scrollOrigin.y : upcomingOrigin + max(0, scrollOrigin.y - scroll.upcomingOrigin)
         scroll.position(upcomingOrigin: upcomingOrigin, restoring: goToUpcoming ? nil : anchorOrigin ?? fallbackOrigin,
@@ -413,7 +416,7 @@ import AppKit
         updateSectionHeading(showsHistory: scroll.showsHistory)
     }
 
-    private func applyRows(_ next: [Row], animatingAfter anchor: Int?) {
+    private func applyRows(_ next: [Row], animatingAfter anchor: Int?) -> [RowID] {
         let nextIDs = next.map(\.id)
         let previousIDs = dataSource.snapshot().itemIdentifiers
         var changed = IndexSet()
@@ -424,7 +427,7 @@ import AppKit
         rows = Dictionary(uniqueKeysWithValues: zip(nextIDs, next))
         if nextIDs == previousIDs {
             if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
-            return
+            return previousIDs
         }
         // Only animate a small visible update whose prefix cannot move the reading position.
         let animate = acceptsInput && window?.isVisible == true && table.bounds.width > 0
@@ -438,10 +441,16 @@ import AppKit
         snapshot.appendItems(nextIDs, toSection: 0)
         if animate && !changed.isEmpty { snapshot.reloadItems(changed.map { nextIDs[$0] }) }
         dataSource.apply(snapshot, animatingDifferences: animate)
+        return previousIDs
     }
 
     private func itemIdentifier(at index: Int) -> RowID? {
         index >= 0 ? dataSource.itemIdentifier(forRow: index) : nil
+    }
+
+    private func isHistorySection(_ identifier: RowID) -> Bool {
+        if case .history = identifier { return true }
+        return false
     }
 
     private func updateSectionHeading(showsHistory: Bool) {
