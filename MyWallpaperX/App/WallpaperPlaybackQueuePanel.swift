@@ -49,6 +49,8 @@ import AppKit
         let ticket: PlaybackSwitchTicket
         let pending: PlaybackSwitchTicket?
         let source: UInt64
+        let playbackSource: WallpaperPlaybackSequence.Source
+        let sourceQuery: WallpaperLibraryQueryState?
         let catalog: UInt64
         let relationships: Int64
         let mode: WallpaperPlaybackSequence.Mode
@@ -290,13 +292,19 @@ import AppKit
         let catalog = workspace.catalog.catalog
         let relationships = workspace.relationships
         let nextRevision = Revision(ticket: session.ticket, pending: sequence.pending?.ticket,
-                                    source: session.snapshot.revision, catalog: catalog.revision,
+                                    source: session.snapshot.revision,
+                                    playbackSource: session.snapshot.source,
+                                    sourceQuery: session.snapshot.sourceQuery,
+                                    catalog: catalog.revision,
                                     relationships: relationships.revision, mode: mode)
         let previousRevision = revision
         guard revision != nextRevision else { return }
         let pendingReference = sequence.pending?.proposal.entry.reference
         if let previousRevision, previousRevision.ticket == nextRevision.ticket,
-           previousRevision.source == nextRevision.source, previousRevision.catalog == nextRevision.catalog,
+           previousRevision.source == nextRevision.source,
+           previousRevision.playbackSource == nextRevision.playbackSource,
+           previousRevision.sourceQuery == nextRevision.sourceQuery,
+           previousRevision.catalog == nextRevision.catalog,
            previousRevision.relationships == nextRevision.relationships, previousRevision.mode == nextRevision.mode,
            previousRevision.pending != nextRevision.pending {
             let identifiers = dataSource.snapshot().itemIdentifiers
@@ -336,7 +344,9 @@ import AppKit
                 return
             }
         }
-        let goToUpcoming = revision?.ticket != session.ticket
+        let goToUpcoming = previousRevision == nil
+            || previousRevision?.playbackSource != session.snapshot.source
+            || previousRevision?.sourceQuery != session.snapshot.sourceQuery
         let scrollOrigin = scroll.contentView.bounds.origin
         let restoringHistory = !goToUpcoming && scroll.showsHistory
         let previousSelection = goToUpcoming ? nil : itemIdentifier(at: table.selectedRow)
@@ -393,8 +403,10 @@ import AppKit
             layoutSubtreeIfNeeded()
         }
         updateBottomInset()
-        let anchorOrigin = anchor.flatMap { dataSource.row(forItemIdentifier: $0) }
-            .map { table.rect(ofRow: $0).minY + anchorOffset }
+        let adjacentAnchorRow = visibleRow >= 0 && visibleRow < table.numberOfRows ? visibleRow : nil
+        let anchorRow = goToUpcoming ? nil
+            : (anchor.flatMap { dataSource.row(forItemIdentifier: $0) } ?? adjacentAnchorRow)
+        let anchorOrigin = anchorRow.map { table.rect(ofRow: $0).minY + (anchor == nil ? 0 : anchorOffset) }
         let fallbackOrigin = restoringHistory ? scrollOrigin.y : upcomingOrigin + max(0, scrollOrigin.y - scroll.upcomingOrigin)
         scroll.position(upcomingOrigin: upcomingOrigin, restoring: goToUpcoming ? nil : anchorOrigin ?? fallbackOrigin,
                         inHistory: restoringHistory)
