@@ -352,5 +352,67 @@ class WallpaperLibraryImportTests(unittest.TestCase):
         self.assertEqual(hashes, {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs})
 
 
+    def test_path_ranking_root_and_prefix_boundaries(self):
+        coordinator = ROOT / 'MyWallpaperX/App/WallpaperLibraryImportCoordinator.swift'
+        source = coordinator.read_text()
+        marker = '    nonisolated static func rank('
+        self.assertEqual(source.count(marker), 1)
+        rank = declaration(source, marker).replace('nonisolated ', '')
+        with tempfile.TemporaryDirectory(prefix='mwx-import-rank-', dir='/private/tmp') as directory:
+            work = Path(directory)
+            checks = work / 'Checks.swift'
+            checks.write_text('''import Foundation
+enum ImportRank {
+''' + rank + '''
+}
+@main struct RankChecks {
+    static func main() throws {
+        let rootFile = ["/rank-fixture/root/file.mov": 3]
+        let root: [String: Int] = ["/": 0]
+        let nestedFile = ["/rank-fixture/library/nested/file.mov": 3]
+        let nestedDirs: [String: Int] = ["/rank-fixture/library": 2,
+            "/rank-fixture/library/nested": 5]
+        let singleFile = ["/rank-fixture/single.mov": 4]
+        let siblingFile = ["/rank-fixture/library-extra/file.mov": 3]
+        let siblingDirs: [String: Int] = ["/rank-fixture/library": 1,
+            "/rank-fixture/library-extra": 2]
+        let fileWins = ["/rank-fixture/folder/file.mov": 1]
+        let parentDirs: [String: Int] = ["/rank-fixture/folder": 2]
+        let checks: [String: Bool] = [
+            "root-directory-is-an-ancestor": ImportRank.rank(for: "/rank-fixture/root/file.mov",
+                fileRanks: rootFile, directoryRanks: root) == 0,
+            "nested-parent-precedes-deeper-directory": ImportRank.rank(for: "/rank-fixture/library/nested/file.mov",
+                fileRanks: nestedFile, directoryRanks: nestedDirs) == 2,
+            "individually-selected-file-retains-its-rank": ImportRank.rank(for: "/rank-fixture/single.mov",
+                fileRanks: singleFile, directoryRanks: [:]) == 4,
+            "same-prefix-sibling-is-not-a-parent": ImportRank.rank(for: "/rank-fixture/library-extra/file.mov",
+                fileRanks: siblingFile, directoryRanks: siblingDirs) == 2,
+            "single-file-can-precede-its-parent": ImportRank.rank(for: "/rank-fixture/folder/file.mov",
+                fileRanks: fileWins, directoryRanks: parentDirs) == 1,
+            "unmatched-path-ranks-last": ImportRank.rank(for: "/rank-fixture/other/file.mov",
+                fileRanks: nestedFile, directoryRanks: nestedDirs) == Int.max,
+        ]
+        let data = try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys])
+        print(String(decoding: data, as: UTF8.self))
+    }
+}
+''')
+            binary = work / 'checks'
+            built = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-parse-as-library',
+                str(checks), '-module-cache-path', str(work / 'modules'), '-o', str(binary)],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
+            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=20)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            result = json.loads(run.stdout)
+            self.assertEqual(set(result), {
+                'root-directory-is-an-ancestor', 'nested-parent-precedes-deeper-directory',
+                'individually-selected-file-retains-its-rank', 'same-prefix-sibling-is-not-a-parent',
+                'single-file-can-precede-its-parent', 'unmatched-path-ranks-last'})
+            for name, passed in result.items():
+                with self.subTest(name=name): self.assertIs(passed, True)
+            print(json.dumps(result, sort_keys=True))
+
+
 if __name__ == '__main__':
     unittest.main()

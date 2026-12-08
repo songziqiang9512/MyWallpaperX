@@ -256,8 +256,8 @@ nonisolated private struct PreparedImport: Sendable {
         }
     }
 
-    nonisolated private static func rank(for path: String?, fileRanks: [String: Int],
-                                         directoryRanks: [String: Int]) -> Int {
+    nonisolated static func rank(for path: String?, fileRanks: [String: Int],
+                                 directoryRanks: [String: Int]) -> Int {
         guard let path else { return Int.max }
         let normalized = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
         var rank = fileRanks[normalized] ?? Int.max
@@ -265,6 +265,11 @@ nonisolated private struct PreparedImport: Sendable {
         while let slash = prefix.lastIndex(of: "/") {
             prefix = String(prefix[..<slash])
             if let directoryRank = directoryRanks[prefix] { rank = min(rank, directoryRank) }
+        }
+        // The ancestor walk drops the leading empty component; a selected
+        // filesystem root is still an ancestor of every absolute path.
+        if normalized.hasPrefix("/"), let rootRank = directoryRanks["/"] {
+            rank = min(rank, rootRank)
         }
         return rank
     }
