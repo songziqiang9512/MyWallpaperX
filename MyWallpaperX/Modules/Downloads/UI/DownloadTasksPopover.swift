@@ -57,6 +57,7 @@ import Combine
     private var statesByID: [DownloadTaskIdentity: DownloadTaskRowPresentation] = [:]
     private var dataSource: NSTableViewDiffableDataSource<Section, Item>!
     private let countLabel = NSTextField(labelWithString: "")
+    private let actionsRow = NSStackView()
     private let retryButton = NSButton(title: String(localized: "Retry All"), target: nil, action: nil)
     private let clearButton = NSButton(title: String(localized: "Clear History"), target: nil, action: nil)
     private let emptyLabel = NSTextField(labelWithString: String(localized: "No Download Tasks"))
@@ -100,11 +101,17 @@ import Combine
         ])
         countLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         countLabel.textColor = .secondaryLabelColor
+        countLabel.alignment = .center
+        actionsRow.orientation = .horizontal
+        actionsRow.alignment = .centerY
+        actionsRow.spacing = 8
+        actionsRow.translatesAutoresizingMaskIntoConstraints = false
         for button in [retryButton, clearButton] {
-            button.bezelStyle = .inline
+            WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
             button.controlSize = .small
             button.target = self
             button.isEnabled = false
+            actionsRow.addArrangedSubview(button)
         }
         retryButton.action = #selector(handleRetryAll)
         retryButton.toolTip = String(localized: "Retry Failed Tasks via Original Source")
@@ -144,18 +151,20 @@ import Combine
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.documentView = tableView
-        for child in [countLabel, retryButton, clearButton, scrollView, emptyLabel] {
+        for child in [countLabel, actionsRow, scrollView, emptyLabel] {
             child.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(child)
         }
         NSLayoutConstraint.activate([
             countLabel.topAnchor.constraint(equalTo: root.topAnchor, constant: 14),
-            countLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-            clearButton.centerYAnchor.constraint(equalTo: countLabel.centerYAnchor),
-            clearButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            retryButton.centerYAnchor.constraint(equalTo: countLabel.centerYAnchor),
-            retryButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -8),
-            scrollView.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 10),
+            countLabel.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 16),
+            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
+            actionsRow.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 8),
+            actionsRow.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            actionsRow.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 16),
+            actionsRow.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
+            scrollView.topAnchor.constraint(equalTo: actionsRow.bottomAnchor, constant: 10),
             scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),

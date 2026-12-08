@@ -3,6 +3,7 @@ import AppKit
 /// One grid notice. Re-rendering the same source message does not
 /// restart its lifetime; source commands remain with the caller.
 @MainActor final class WallpaperGridNoticeView: NSGlassEffectView {
+    private let stack = NSStackView()
     private let row = NSStackView()
     private let labels = NSStackView()
     private let buttons = NSStackView()
@@ -31,22 +32,28 @@ import AppKit
         row.spacing = 12
         row.translatesAutoresizingMaskIntoConstraints = false
         buttons.spacing = 8
+        buttons.translatesAutoresizingMaskIntoConstraints = false
+        stack.orientation = .vertical
+        stack.alignment = .centerX
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
         closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "Close"))
         closeButton.bezelStyle = .inline
         closeButton.target = self
         closeButton.action = #selector(closeNotice)
         closeButton.toolTip = String(localized: "Close")
         row.addArrangedSubview(labels)
-        row.addArrangedSubview(buttons)
         row.addArrangedSubview(closeButton)
+        stack.addArrangedSubview(row)
+        stack.addArrangedSubview(buttons)
         let content = NSView()
-        content.addSubview(row)
+        content.addSubview(stack)
         contentView = content
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
-            row.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
-            row.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
-            row.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
             closeButton.widthAnchor.constraint(equalToConstant: 22),
             closeButton.heightAnchor.constraint(equalToConstant: 22)
         ])
@@ -108,7 +115,7 @@ import AppKit
         buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
         for (index, action) in actions.enumerated() {
             let button = NSButton(title: action.0, target: self, action: #selector(invoke(_:)))
-            button.bezelStyle = .rounded
+            WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
             button.tag = index
             buttons.addArrangedSubview(button)
         }

@@ -238,7 +238,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         message.widthAnchor.constraint(lessThanOrEqualToConstant: 360).isActive = true
 
         let button = PixabayBrowserViews.makeButton(title: String(localized: "Enter API Key"), target: self, action: #selector(presentAPIKeyEdit))
-        button.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
         button.keyEquivalent = "\r"
         stack.addArrangedSubview(button)
         return stack

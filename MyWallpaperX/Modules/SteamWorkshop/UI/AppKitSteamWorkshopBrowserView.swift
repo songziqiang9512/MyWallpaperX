@@ -368,7 +368,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
         let stack = WallpaperLibraryControlStyle.gridState(symbol: "wifi.exclamationmark",
             label: NSTextField(labelWithString: service.isBrowsingAuthorWorkshop ? String(localized: "Couldn’t Fetch Creator Workshop Info") : String(localized: "Couldn’t Fetch Workshop Info")), message: message)
         let retryButton = NSButton(title: String(localized: "Retry"), target: self, action: #selector(retryBrowserFetch))
-        retryButton.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(retryButton, bezelStyle: .glass)
         stack.addArrangedSubview(retryButton)
         return stack
     }

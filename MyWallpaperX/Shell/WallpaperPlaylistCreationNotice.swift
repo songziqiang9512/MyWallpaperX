@@ -16,18 +16,19 @@ import AppKit
         controller.view = content
         let label = NSTextField(wrappingLabelWithString: String(localized: "Created “\(name)”"))
         label.maximumNumberOfLines = 2
+        label.alignment = .center
         label.lineBreakMode = .byTruncatingTail
         label.toolTip = label.stringValue
         label.setAccessibilityLabel(label.stringValue)
         let openButton = NSButton(title: String(localized: "Open List"), target: self, action: #selector(openPlaylist(_:)))
-        openButton.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(openButton, bezelStyle: .glass)
         let closeButton = NSButton(title: String(localized: "Close"), target: self, action: #selector(closeNotice(_:)))
-        closeButton.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(closeButton, bezelStyle: .glass)
         let buttons = NSStackView(views: [openButton, closeButton])
         buttons.spacing = 8
         let stack = NSStackView(views: [label, buttons])
         stack.orientation = .vertical
-        stack.alignment = .leading
+        stack.alignment = .centerX
         stack.spacing = 12
         stack.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(stack)

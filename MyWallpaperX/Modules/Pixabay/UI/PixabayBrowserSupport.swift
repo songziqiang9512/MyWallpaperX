@@ -52,7 +52,7 @@ enum PixabayBrowserViews {
 
     static func makeButton(title: String, target: AnyObject?, action: Selector) -> NSButton {
         let button = NSButton(title: title, target: target, action: action)
-        button.bezelStyle = .rounded
+        WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
         button.font = .systemFont(ofSize: 13)
         button.translatesAutoresizingMaskIntoConstraints = false
         return button
