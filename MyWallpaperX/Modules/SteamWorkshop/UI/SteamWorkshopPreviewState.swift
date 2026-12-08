@@ -9,6 +9,9 @@ import AppKit
         var video: (URL, @escaping (NSImage?) -> Void) -> Void
         var retryDelay: (URL) -> TimeInterval?
         var invalidate: (URL) -> Void
+        /// A decoded still already available for this source version. Injected
+        /// custom loaders opt out; the live pipeline reuses the grid tier.
+        var seedImage: (URL) -> NSImage? = { _ in nil }
 
         static func live(priority: SteamWorkshopPreviewRequestPriority = .visible) -> Loaders { Loaders(
             image: { url, pixels, cancellation, completion in
@@ -24,7 +27,8 @@ import AppKit
             invalidate: { url in
                 steamWorkshopInvalidatePreview(url)
                 if !url.isFileURL { SteamWorkshopPreviewRequestCoordinator.shared.resetFailureState(for: url) }
-            }
+            },
+            seedImage: { steamWorkshopCachedPreviewSeedImage(for: $0) }
         ) }
     }
 
@@ -112,6 +116,11 @@ import AppKit
         if let resolvedSource, !next.contains(resolvedSource) {
             staticImage = nil
             self.resolvedSource = nil
+        }
+        if staticImage == nil, let primary = next.images.first,
+           let seed = loaders.seedImage(primary.url) {
+            staticImage = seed
+            resolvedSource = .image(primary)
         }
         request = next
         isLoading = true

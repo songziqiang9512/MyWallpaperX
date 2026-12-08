@@ -140,7 +140,11 @@ extension SteamWorkshopService {
               Date().timeIntervalSince(snapshot.fetchedAt) < Constants.detailCacheTTL else {
             return nil
         }
-        return snapshot
+        // Cache existence proves a successful detail response; older cache
+        // entries predate the explicit completion marker.
+        var item = snapshot.item
+        if item.detailLoaded != true { item.detailLoaded = true }
+        return SteamWorkshopDetailCacheSnapshot(fetchedAt: snapshot.fetchedAt, item: item)
     }
 
     nonisolated static func saveDetailCache(item: SteamWorkshopBrowserItem) {

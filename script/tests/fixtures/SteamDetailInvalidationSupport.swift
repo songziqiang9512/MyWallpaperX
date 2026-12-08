@@ -117,6 +117,9 @@ final class SteamWorkshopService {
 }
 extension SteamWorkshopDownloadRecord { var isDependencyBackedWeb: Bool { false } }
 func steamWorkshopPreviewCacheKey(for url: URL) -> String { url.absoluteString }
+func steamWorkshopCachedPreviewSeedImage(for url: URL) -> NSImage? {
+    SteamWorkshopPreviewImageCache.shared.cachedImage(forKey: "steam-still-v1:800:\(steamWorkshopPreviewCacheKey(for: url))")
+}
 enum FixturePreview {
     static var localLoads: [URL] = []
     static var animationLoads = 0

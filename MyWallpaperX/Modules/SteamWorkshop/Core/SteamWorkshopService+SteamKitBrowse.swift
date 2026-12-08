@@ -539,7 +539,8 @@ extension SteamWorkshopBrowserItem {
             visibilityText: nil,
             moderationText: nil,
             detailFields: [],
-            detailURL: detailURL
+            detailURL: detailURL,
+            authorAvatarURL: item.creatorAvatarUrl.flatMap(URL.init(string:))
         )
     }
 
@@ -631,7 +632,8 @@ extension SteamWorkshopBrowserItem {
                 tags: tags
             ),
             detailURL: fallback.detailURL,
-            authorAvatarURL: authorAvatarURL
+            authorAvatarURL: authorAvatarURL,
+            detailLoaded: true
         )
     }
 

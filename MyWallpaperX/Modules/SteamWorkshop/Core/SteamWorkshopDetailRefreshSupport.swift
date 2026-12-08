@@ -15,10 +15,10 @@ nonisolated enum SteamWorkshopDetailRefreshSupport {
     }
 
     static func needsRefresh(_ item: SteamWorkshopBrowserItem) -> Bool {
-        // List snapshots intentionally have no official detail fields. A
-        // successful detail response remains valid when optional metadata
-        // (resolution, preview or a public creator name) is unavailable.
-        item.detailFields.isEmpty
+        // A list projection has neither fields nor a successful-detail marker.
+        // A successful response with every optional field absent is complete
+        // and must not be fetched again just because `detailFields` is empty.
+        item.detailLoaded != true && item.detailFields.isEmpty
     }
 
     /// Downloaded-item metadata otherwise lives forever in the persisted

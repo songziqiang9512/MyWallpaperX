@@ -317,14 +317,8 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         buildFooterActions()
         restoreScrollPositionIfNeeded(preservedOrigin ?? .zero)
         renderedDisplayState = displayState
-        requestAuxiliaryLoads()
     }
 
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        guard window != nil else { return }
-        requestAuxiliaryLoads()
-    }
 
     private func finishPanelMotion() {
         guard !isPanelMotionActive, window != nil, !isHiddenOrHasHiddenAncestor else { return }
@@ -333,18 +327,6 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
             rebuild(preservingScrollPosition: true)
         }
         applyAuthorAvatar()
-        requestAuxiliaryLoads()
-    }
-
-    private func requestAuxiliaryLoads() {
-        // The visible detail is the consumer for these independent requests.
-        // A mid-slide panel must not start network or metadata publication; the
-        // motion-end handler starts them once the surface has settled.
-        guard !isPanelMotionActive else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, !self.isPanelMotionActive, self.window != nil else { return }
-            self.service.loadSelectedAuthorAvatarIfNeeded()
-        }
     }
 
     private func restoreScrollPositionIfNeeded(_ origin: NSPoint) {

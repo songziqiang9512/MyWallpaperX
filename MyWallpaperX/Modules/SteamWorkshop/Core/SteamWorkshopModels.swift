@@ -70,6 +70,10 @@ nonisolated struct SteamWorkshopBrowserItem: Identifiable, Equatable, Codable {
     let detailFields: [SteamWorkshopDetailField]
     let detailURL: URL
     var authorAvatarURL: URL? = nil
+    /// nil for a list projection or a legacy cache; true once a successful
+    /// detail response has been accepted, even when every optional field is
+    /// absent. This is distinct from `detailFields.isEmpty`.
+    var detailLoaded: Bool? = nil
 }
 
 nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable {
@@ -175,7 +179,8 @@ nonisolated struct SteamWorkshopDownloadRecord: Identifiable, Equatable, Codable
             moderationText: browserItem.moderationText,
             detailFields: browserItem.detailFields,
             detailURL: browserItem.detailURL,
-            authorAvatarURL: browserItem.authorAvatarURL
+            authorAvatarURL: browserItem.authorAvatarURL,
+            detailLoaded: browserItem.detailLoaded
         )
     }
 

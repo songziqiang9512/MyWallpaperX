@@ -1,6 +1,33 @@
 import AppKit
 import ImageIO
 
+extension AppKitSteamWorkshopBrowserItem {
+    func configureMetadataOnly(
+        displayContext: DisplayContext = .browser,
+        item: SteamWorkshopBrowserItem,
+        downloadRecord: SteamWorkshopDownloadRecord?,
+        downloadProgressStore: SteamWorkshopDownloadProgressStore,
+        isDownloading: Bool,
+        isQueued: Bool = false,
+        isDownloaded: Bool,
+        isMultiSelectMode: Bool = false,
+        isKeyboardFocused: Bool,
+        organization: OrganizationPresentation? = nil,
+        makeMenu: (() -> NSMenu?)? = nil,
+        onOpen: (() -> Void)?,
+        onDownload: @escaping () -> Void,
+        onSetAsWallpaper: @escaping () -> Void,
+        onCancelDownload: @escaping () -> Void
+    ) {
+        configure(displayContext: displayContext, item: item, downloadRecord: downloadRecord,
+            downloadProgressStore: downloadProgressStore, isDownloading: isDownloading,
+            isQueued: isQueued, isDownloaded: isDownloaded, isMultiSelectMode: isMultiSelectMode,
+            isKeyboardFocused: isKeyboardFocused, organization: organization, makeMenu: makeMenu,
+            onOpen: onOpen, onDownload: onDownload, onSetAsWallpaper: onSetAsWallpaper,
+            onCancelDownload: onCancelDownload)
+    }
+}
+
 @main struct SteamPreviewLifecycleHarness {
     @MainActor static func main() throws {
         if CommandLine.arguments.dropFirst().first == "--card-interactions" {
@@ -71,6 +98,13 @@ import ImageIO
         var checks: [String: Bool] = [:]
         checks["gridLoadsStatic"] = pump { item.previewImageView.image != nil }
         let still = item.previewImageView.image
+        // The cache still owns the visible grid tier here; show the same
+        // decoded object on a detail's first frame without a disk/network wait.
+        let earlyDetail = SteamWorkshopPreviewImageContainerView(frame: NSRect(x: 0, y: 0, width: 280, height: 156))
+        container.addSubview(earlyDetail)
+        earlyDetail.configure(itemID: "early", previewImageURL: media, fallbackVideoURL: nil, refreshToken: 0)
+        checks["detailFirstFrameUsesGridStill"] = still != nil && imageView(earlyDetail)?.image === still
+        earlyDetail.removeFromSuperview()
         // The cursor remains outside this offscreen window. Drive the same
         // presentation entry directly so real tracking events cannot race it.
         func hover(_ active: Bool) {

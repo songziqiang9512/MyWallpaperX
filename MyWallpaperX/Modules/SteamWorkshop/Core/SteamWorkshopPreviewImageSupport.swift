@@ -42,6 +42,20 @@ nonisolated func steamWorkshopLocalPreviewCacheKey(for url: URL) -> String {
     return "steam-local-preview:\(fileURL.path):\(device):\(inode):\(fileSize):\(modificationTime)"
 }
 
+
+/// Best decoded still already available for this exact preview source, including
+/// the smaller tier a visible grid card decoded first. A detail surface can show
+/// it on its first frame while the requested tier decodes in the background.
+nonisolated func steamWorkshopCachedPreviewSeedImage(for url: URL) -> NSImage? {
+    let source = url.isFileURL ? steamWorkshopLocalPreviewCacheKey(for: url) : steamWorkshopPreviewCacheKey(for: url)
+    for tier in [800, 512, 256] {
+        if let image = SteamWorkshopPreviewImageCache.shared.cachedImage(
+            forKey: "steam-still-v1:\(tier):\(source)"
+        ) { return image }
+    }
+    return nil
+}
+
 /// 8×8 亮度采样：近全黑（均值 <0.03 且极差 <0.025，即几乎无内容起伏）
 /// 作为近黑候选评分，供视频与 GIF 择帧共用。
 nonisolated func steamWorkshopSampledLumaIsSuspicious(_ cgImage: CGImage) -> Bool {

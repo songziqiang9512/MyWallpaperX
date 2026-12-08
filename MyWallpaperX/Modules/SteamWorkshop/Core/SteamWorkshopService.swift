@@ -303,9 +303,6 @@ final class SteamWorkshopService: ObservableObject {
     @Published var isRefreshingSelectedBrowserItem = false
     @Published var selectedDownloadDetailError: String?
     @Published var selectedBrowserItemError: String?
-    var authorAvatarAttemptedIDs: Set<String> = []
-    var authorAvatarTask: Task<Void, Never>?
-    var authorAvatarInFlightItemID: String?
 
     // MARK: - Web runtime state
 
@@ -506,8 +503,6 @@ final class SteamWorkshopService: ObservableObject {
                 guard let self else { return }
                 // 账号身份变化即刷新下载页失败投影：合成与历史判定都按现役账号
                 // 隔离，旧账号的失败意图不得展示给新账号（D7 跨账号不接管）。
-                self.cancelSelectedAuthorAvatar()
-                self.authorAvatarAttemptedIDs.removeAll()
                 self.refreshDownloadIntentProjection()
                 self.processNextQueuedDownloadIfPossible()
                 self.invalidatePersonalBrowseSnapshot(discard: true)

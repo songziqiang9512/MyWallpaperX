@@ -71,7 +71,6 @@ extension SteamWorkshopService {
     /// One request serves one visible inspector consumer. End its entire
     /// transient state before changing consumer, item or browse context.
     func cancelSelectedItemDetailRefresh() {
-        cancelSelectedAuthorAvatar()
         selectedItemDetailTask?.cancel()
         selectedItemDetailTask = nil
         inFlightDetailItemID = nil
@@ -96,7 +95,6 @@ extension SteamWorkshopService {
 
     func refreshSelectedDownloadInspectorDetailIfNeeded(forceRefresh: Bool, metadataIsStale: Bool = false) {
         guard let item = selectedDownloadInspectorItem else { return }
-        cancelSelectedAuthorAvatar()
         let needsDetails = SteamWorkshopDetailRefreshSupport.needsRefresh(item)
         guard forceRefresh || needsDetails || metadataIsStale else { return }
         let showsProgress = forceRefresh || needsDetails
@@ -127,7 +125,6 @@ extension SteamWorkshopService {
                     self.persistRefreshedDownloadMetadata(refreshed)
                     self.isRefreshingSelectedDownloadDetailItem = false
                     self.selectedDownloadDetailError = nil
-                    if refreshed.authorAvatarURL == nil { self.authorAvatarAttemptedIDs.insert(item.id) }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
@@ -317,7 +314,8 @@ extension SteamWorkshopService {
             moderationText: base.moderationText,
             detailFields: base.detailFields,
             detailURL: base.detailURL,
-            authorAvatarURL: base.authorAvatarURL
+            authorAvatarURL: base.authorAvatarURL,
+            detailLoaded: base.detailLoaded
         )
     }
 
@@ -334,7 +332,6 @@ extension SteamWorkshopService {
         if !forceRefresh && !SteamWorkshopDetailRefreshSupport.needsRefresh(item) {
             return
         }
-        cancelSelectedAuthorAvatar()
         if let selectedItemDetailTask, !selectedItemDetailTask.isCancelled,
            inFlightDetailItemID == item.id, !forceRefresh {
             return
@@ -362,7 +359,6 @@ extension SteamWorkshopService {
                     self.persistRefreshedDownloadMetadata(refreshed)
                     self.isRefreshingSelectedBrowserItem = false
                     self.selectedBrowserItemError = nil
-                    if refreshed.authorAvatarURL == nil { self.authorAvatarAttemptedIDs.insert(item.id) }
                 }
             } catch {
                 guard !Task.isCancelled else { return }
