@@ -101,7 +101,7 @@ import Combine
         ])
         countLabel.font = .systemFont(ofSize: 13, weight: .semibold)
         countLabel.textColor = .secondaryLabelColor
-        countLabel.alignment = .center
+        countLabel.alignment = .left
         actionsRow.orientation = .horizontal
         actionsRow.alignment = .centerY
         actionsRow.spacing = 8
@@ -157,14 +157,11 @@ import Combine
         }
         NSLayoutConstraint.activate([
             countLabel.topAnchor.constraint(equalTo: root.topAnchor, constant: 14),
-            countLabel.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 16),
-            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
-            actionsRow.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 8),
-            actionsRow.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            actionsRow.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor, constant: 16),
-            actionsRow.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
-            scrollView.topAnchor.constraint(equalTo: actionsRow.bottomAnchor, constant: 10),
+            countLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
+            countLabel.trailingAnchor.constraint(lessThanOrEqualTo: actionsRow.leadingAnchor, constant: -8),
+            actionsRow.centerYAnchor.constraint(equalTo: countLabel.centerYAnchor),
+            actionsRow.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
+            scrollView.topAnchor.constraint(equalTo: countLabel.bottomAnchor, constant: 10),
             scrollView.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: root.bottomAnchor),
