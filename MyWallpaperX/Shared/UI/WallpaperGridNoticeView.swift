@@ -19,6 +19,8 @@ import QuartzCore
     private var dismissal: Task<Void, Never>?
     private var fadeGeneration: UInt64 = 0
     private var isDismissing = false
+    private var mouseInside = false
+    private var focusedActionCount = 0
     private var trailingOcclusion: CGFloat = 0
 
     override init(frame: NSRect) {
@@ -105,11 +107,13 @@ import QuartzCore
             preferredWidth.priority = .dragThatCannotResizeWindow
             NSLayoutConstraint.activate([label.widthAnchor.constraint(equalTo: labels.widthAnchor), preferredWidth])
         }
+        focusedActionCount = 0
         buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
         for (index, action) in actions.enumerated() {
-            let button = NSButton(title: action.0, target: self, action: #selector(invoke(_:)))
+            let button = FocusAwareActionButton(title: action.0, target: self, action: #selector(invoke(_:)))
             WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
             button.tag = index
+            button.onFocusChange = { [weak self] focused in self?.actionFocusDidChange(focused) }
             buttons.addArrangedSubview(button)
         }
         buttons.isHidden = actions.isEmpty
@@ -141,9 +145,28 @@ import QuartzCore
         }
     }
 
-    override func mouseEntered(with event: NSEvent) { dismissal?.cancel() }
+    override func mouseEntered(with event: NSEvent) {
+        mouseInside = true
+        dismissal?.cancel()
+    }
+
     override func mouseExited(with event: NSEvent) {
-        if !isHidden, !isDismissing { scheduleDismissal(after: 1.5) }
+        mouseInside = false
+        if !isHidden, !isDismissing, focusedActionCount == 0 {
+            scheduleDismissal(after: 1.5)
+        }
+    }
+
+    private func actionFocusDidChange(_ focused: Bool) {
+        if focused {
+            focusedActionCount += 1
+            dismissal?.cancel()
+        } else {
+            focusedActionCount = max(0, focusedActionCount - 1)
+            if focusedActionCount == 0, !mouseInside, !isHidden, !isDismissing {
+                scheduleDismissal(after: 5)
+            }
+        }
     }
 
     private func scheduleDismissal(after seconds: Double) {
@@ -178,5 +201,21 @@ import QuartzCore
         guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor, !isDismissing, button.isEnabled,
               buttons.arrangedSubviews.contains(where: { $0 === button }), commands.indices.contains(button.tag) else { return }
         commands[button.tag]()
+    }
+}
+
+private final class FocusAwareActionButton: NSButton {
+    var onFocusChange: ((Bool) -> Void)?
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { onFocusChange?(true) }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { onFocusChange?(false) }
+        return accepted
     }
 }
