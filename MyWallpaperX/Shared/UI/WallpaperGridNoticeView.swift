@@ -10,7 +10,7 @@ import QuartzCore
     private let buttons = NSStackView()
     private var shownMessages: [String] = []
     private var actionTitles: [String] = []
-    private var actionIdentity: AnyHashable?
+    private var actionIdentities: [AnyHashable] = []
     private var event: UInt64 = 0
     private var centerConstraint: NSLayoutConstraint?
     private var trailingConstraint: NSLayoutConstraint?
@@ -83,18 +83,24 @@ import QuartzCore
     }
 
     func update(messages: [String], actions: [(String, () -> Void)] = [],
-                event: UInt64 = 0, actionIdentity: AnyHashable? = nil,
+                event: UInt64 = 0, actionIdentities: [AnyHashable]? = nil,
                 onDismiss: (() -> Void)? = nil) {
         let messages = messages.filter { !$0.isEmpty }
         commands = actions.map(\.1)
         self.onDismiss = onDismiss
         let titles = actions.map(\.0)
-        let actionsChanged = titles != actionTitles || actionIdentity != self.actionIdentity
+        let identities: [AnyHashable]
+        if let actionIdentities, actionIdentities.count == actions.count {
+            identities = actionIdentities
+        } else {
+            identities = actions.map { AnyHashable($0.0) }
+        }
+        let actionsChanged = titles != actionTitles || identities != self.actionIdentities
         guard messages != shownMessages || actionsChanged || event != self.event else { return }
         self.event = event
         shownMessages = messages
         actionTitles = titles
-        self.actionIdentity = actionIdentity
+        self.actionIdentities = identities
         labels.arrangedSubviews.forEach { labels.removeArrangedSubview($0); $0.removeFromSuperview() }
         let font = NSFont.systemFont(ofSize: 12)
         for message in messages {
@@ -111,17 +117,38 @@ import QuartzCore
             preferredWidth.priority = .dragThatCannotResizeWindow
             NSLayoutConstraint.activate([label.widthAnchor.constraint(equalTo: labels.widthAnchor), preferredWidth])
         }
-        if actionsChanged {
-            focusedActionCount = 0
-            buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0); $0.removeFromSuperview() }
-            for (index, action) in actions.enumerated() {
-                let button = FocusAwareActionButton(title: action.0, target: self, action: #selector(invoke(_:)))
-                WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
-                button.tag = index
-                button.onFocusChange = { [weak self] focused in self?.actionFocusDidChange(focused) }
-                buttons.addArrangedSubview(button)
-            }
+        var existingButtons: [AnyHashable: FocusAwareActionButton] = [:]
+        for case let button as FocusAwareActionButton in buttons.arrangedSubviews {
+            if let identity = button.actionIdentity { existingButtons[identity] = button }
         }
+        var retainedIdentities = Set<AnyHashable>()
+        var orderedButtons: [FocusAwareActionButton] = []
+        for (index, action) in actions.enumerated() {
+            let identity = identities[index]
+            let button: FocusAwareActionButton
+            if let existing = existingButtons[identity], !retainedIdentities.contains(identity) {
+                button = existing
+            } else {
+                button = FocusAwareActionButton(title: action.0, target: self, action: #selector(invoke(_:)))
+                WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
+                button.onFocusChange = { [weak self] focused in self?.actionFocusDidChange(focused) }
+            }
+            button.actionIdentity = identity
+            button.title = action.0
+            button.tag = index
+            retainedIdentities.insert(identity)
+            orderedButtons.append(button)
+        }
+        let obsolete = buttons.arrangedSubviews.compactMap { $0 as? FocusAwareActionButton }.filter { button in
+            guard let identity = button.actionIdentity else { return true }
+            return !retainedIdentities.contains(identity)
+        }
+        for button in obsolete {
+            if window?.firstResponder === button { window?.makeFirstResponder(nil) }
+            button.removeFromSuperview()
+        }
+        buttons.arrangedSubviews.forEach { buttons.removeArrangedSubview($0) }
+        for button in orderedButtons { buttons.addArrangedSubview(button) }
         buttons.isHidden = actions.isEmpty
         fadeGeneration &+= 1
         isDismissing = false
@@ -213,6 +240,7 @@ import QuartzCore
 }
 
 private final class FocusAwareActionButton: NSButton {
+    var actionIdentity: AnyHashable?
     var onFocusChange: ((Bool) -> Void)?
 
     override func becomeFirstResponder() -> Bool {

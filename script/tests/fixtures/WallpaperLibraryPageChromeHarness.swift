@@ -266,46 +266,113 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             checks["shared-notices-auto-dismiss-after-five-seconds-with-a-fade"] = false
         }
 
-        // The online-image retry must be identified by its failed source set,
-        // not by the shared button title. Keep the focused button and its
-        // original command for a text-only update; rebuild and drop focus when
-        // the failed source set changes.
+        // The download page can show both retry actions. Each action has its
+        // own identity: Pixabay stays stable while the online-image retry is
+        // identified by its failed source set.
         probe.workspace.catalog.catalog.loadedProviders = Set(WallpaperProvider.allCases)
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixabay] = .init(
+            phase: .failed(message: "Pixabay failed"), hasSuccessfulScan: true)
         probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
             phase: .failed(message: "Wallhaven failed"), hasSuccessfulScan: true)
         probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
             phase: .ready(warnings: []), hasSuccessfulScan: true)
         probe.apply(state(.downloads)); settle()
-        let onlineRetry = button("重试载入在线图片")!
-        _ = window.makeFirstResponder(onlineRetry)
-        let focusBeforeTextUpdate = window.firstResponder === onlineRetry
-        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
-            phase: .failed(message: "Wallhaven failed with more detail"), hasSuccessfulScan: true)
-        probe.apply(state(.downloads)); settle()
-        let sameRetry = button("重试载入在线图片")!
-        checks["online-image-retry-keeps-focus-and-command-when-source-set-unchanged"] =
-            focusBeforeTextUpdate && sameRetry === onlineRetry && window.firstResponder === onlineRetry
-        send(onlineRetry)
-        checks["online-image-retry-failed-sources-remain-the-action-identity"] =
-            OnlineImageLibrary.shared.lastRefreshSources == [.wallhaven]
+        let pixabayRetry = button("重试载入")
+        let onlineRetry = button("重试载入在线图片")
+        checks["download-retry-buttons-are-available"] = pixabayRetry != nil && onlineRetry != nil
+        if let pixabayRetry, let onlineRetry {
+            let onlineBeforePixabay = OnlineImageLibrary.shared.lastRefreshSources
+            let pixabayRefreshesBefore = probe.pixabay.refreshes
+            _ = window.makeFirstResponder(pixabayRetry)
+            let pixabayFocused = window.firstResponder === pixabayRetry
 
+            probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+                phase: .failed(message: "Wallhaven failed with more detail"), hasSuccessfulScan: true)
+            probe.apply(state(.downloads)); settle()
+            let samePixabay = button("重试载入")
+            let sameOnline = button("重试载入在线图片")
+            checks["download-retry-keeps-pixabay-button-and-focus-on-online-text-update"] =
+                pixabayFocused && samePixabay === pixabayRetry && window.firstResponder === pixabayRetry
+            checks["download-retry-keeps-unchanged-online-button-on-text-update"] =
+                sameOnline === onlineRetry
+            send(pixabayRetry)
+            checks["download-retry-pixabay-command-stays-pixabay"] =
+                probe.pixabay.refreshes == pixabayRefreshesBefore + 1
+                && OnlineImageLibrary.shared.lastRefreshSources == onlineBeforePixabay
+
+            // Previous positive case: focused online retry survives a text-only
+            // update and still targets the same source set.
+            _ = window.makeFirstResponder(onlineRetry)
+            let onlineFocused = window.firstResponder === onlineRetry
+            probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+                phase: .failed(message: "Wallhaven failed with even more detail"), hasSuccessfulScan: true)
+            probe.apply(state(.downloads)); settle()
+            let sameOnlineAgain = button("重试载入在线图片")
+            checks["online-image-retry-keeps-focus-and-command-when-source-set-unchanged"] =
+                onlineFocused && sameOnlineAgain === onlineRetry && window.firstResponder === onlineRetry
+            send(onlineRetry)
+            checks["online-image-retry-failed-sources-remain-the-action-identity"] =
+                OnlineImageLibrary.shared.lastRefreshSources == [.wallhaven]
+
+            // Scenario 1: focus Pixabay, then replace the online source set.
+            // Scenario 2: the old online button is removed and cannot run Pixiv.
+            _ = window.makeFirstResponder(pixabayRetry)
+            let pixabayFocusedBeforeSwitch = window.firstResponder === pixabayRetry
+            probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
+                phase: .ready(warnings: []), hasSuccessfulScan: true)
+            probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
+                phase: .failed(message: "Pixiv failed"), hasSuccessfulScan: true)
+            probe.apply(state(.downloads)); settle()
+            let pixabayAfterSwitch = button("重试载入")
+            let newOnlineRetry = button("重试载入在线图片")
+            checks["download-retry-keeps-pixabay-button-and-focus-after-online-source-switch"] =
+                pixabayFocusedBeforeSwitch && pixabayAfterSwitch === pixabayRetry
+                && window.firstResponder === pixabayRetry
+            let oldOnlineStillMounted = descendants(chrome.view, NSButton.self).contains { $0 === onlineRetry }
+            let onlineRefreshesBeforeOldAttempt = OnlineImageLibrary.shared.refreshes
+            let onlineBeforePixabayAfterSwitch = OnlineImageLibrary.shared.lastRefreshSources
+            let pixabayRefreshesBeforeSwitchAttempt = probe.pixabay.refreshes
+            send(pixabayRetry)
+            checks["download-retry-pixabay-command-after-online-source-switch"] =
+                probe.pixabay.refreshes == pixabayRefreshesBeforeSwitchAttempt + 1
+                && OnlineImageLibrary.shared.lastRefreshSources == onlineBeforePixabayAfterSwitch
+            send(onlineRetry)
+            checks["online-image-retry-old-focus-cannot-run-new-source-set"] =
+                !oldOnlineStillMounted
+                && OnlineImageLibrary.shared.refreshes == onlineRefreshesBeforeOldAttempt
+                && OnlineImageLibrary.shared.lastRefreshSources == [.wallhaven]
+            if let newOnlineRetry {
+                send(newOnlineRetry)
+                checks["online-image-retry-new-button-is-available"] = true
+                checks["online-image-retry-new-button-only-refreshes-pixiv"] =
+                    OnlineImageLibrary.shared.lastRefreshSources == [.pixiv]
+            } else {
+                checks["online-image-retry-new-button-is-available"] = false
+                checks["online-image-retry-new-button-only-refreshes-pixiv"] = false
+            }
+        } else {
+            for name in [
+                "download-retry-keeps-pixabay-button-and-focus-on-online-text-update",
+                "download-retry-keeps-unchanged-online-button-on-text-update",
+                "download-retry-pixabay-command-stays-pixabay",
+                "online-image-retry-keeps-focus-and-command-when-source-set-unchanged",
+                "online-image-retry-failed-sources-remain-the-action-identity",
+                "download-retry-keeps-pixabay-button-and-focus-after-online-source-switch",
+                "download-retry-pixabay-command-after-online-source-switch",
+                "online-image-retry-old-focus-cannot-run-new-source-set",
+                "online-image-retry-new-button-is-available",
+                "online-image-retry-new-button-only-refreshes-pixiv",
+            ] { checks[name] = false }
+        }
+        probe.workspace.catalog.catalog.sourceScanStatuses[.pixabay] = .init(
+            phase: .ready(warnings: []), hasSuccessfulScan: true)
         probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
             phase: .ready(warnings: []), hasSuccessfulScan: true)
         probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
-            phase: .failed(message: "Pixiv failed"), hasSuccessfulScan: true)
-        probe.apply(state(.downloads)); settle()
-        let switchedRetry = button("重试载入在线图片")!
-        let oldRetryStillMounted = descendants(chrome.view, NSButton.self).contains { $0 === onlineRetry }
-        send(onlineRetry)
-        let afterOldFocusAttempt = OnlineImageLibrary.shared.lastRefreshSources
-        send(switchedRetry)
-        checks["online-image-retry-old-focus-cannot-run-new-source-set"] =
-            !oldRetryStillMounted && afterOldFocusAttempt == [.wallhaven]
-            && OnlineImageLibrary.shared.lastRefreshSources == [.pixiv]
-        probe.workspace.catalog.catalog.sourceScanStatuses[.wallhaven] = .init(
             phase: .ready(warnings: []), hasSuccessfulScan: true)
-        probe.workspace.catalog.catalog.sourceScanStatuses[.pixiv] = .init(
-            phase: .ready(warnings: []), hasSuccessfulScan: true)
+        probe.pixabay.refreshes = 0
+        OnlineImageLibrary.shared.refreshes = 0
+        OnlineImageLibrary.shared.lastRefreshSources = []
 
         detail.present(grid)
         var populated = state(.downloads)

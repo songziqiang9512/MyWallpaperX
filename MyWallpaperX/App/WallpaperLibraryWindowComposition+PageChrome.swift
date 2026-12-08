@@ -94,6 +94,7 @@ import AppKit
         var actions: [(String, () -> Void)] = []
         var notices = [workspace.recoveryMessage, state.lastError].compactMap { $0 }.filter { !$0.isEmpty }
         var noticeActions: [(String, () -> Void)] = []
+        var noticeActionIdentities: [AnyHashable] = []
         let dependencies =
             (try? WallpaperLibraryQuery.requiredProviders(
                 page: state.page, state: state.query, relationships: workspace.relationships)) ?? []
@@ -162,6 +163,7 @@ import AppKit
         let scanFailed = !failedProviders.isEmpty
         if failedProviders.contains(.pixabay) {
             noticeActions.append(action(String(localized: "Retry Loading")) { $0.pixabay.refreshDownloadedContent() })
+            noticeActionIdentities.append(WallpaperProvider.pixabay)
         }
         let failedSources = Set(OnlineImageSource.allCases.filter { failedProviders.contains($0.provider) })
         if !failedSources.isEmpty {
@@ -169,6 +171,7 @@ import AppKit
                 action(String(localized: "Retry Loading Online Image")) { _ in
                     OnlineImageLibrary.shared.refreshLocal(failedSources)
                 })
+            noticeActionIdentities.append(failedSources)
         }
         if state.page == .playlists {
             if state.directoryEntries.isEmpty,
@@ -220,7 +223,7 @@ import AppKit
         }
         chrome.update(
             notices: notices, empty: message, noticeActions: noticeActions, actions: actions,
-            errorEvent: state.lastErrorEvent, noticeActionIdentity: failedSources)
+            errorEvent: state.lastErrorEvent, noticeActionIdentities: noticeActionIdentities)
     }
 
     func publishRemoteMode(_ page: WallpaperLibraryPage) {
