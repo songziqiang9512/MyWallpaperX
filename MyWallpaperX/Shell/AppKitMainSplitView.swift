@@ -310,6 +310,10 @@ private final class InspectorDetailContainerViewController: NSViewController {
     private var motion: Motion?
     private var panelWidth: CGFloat = 0
     private var requestedPanelWidth: CGFloat = 0
+    /// Before the window has laid out, the overlay bounds are zero. Give the
+    /// hosted card a safe layout height instead of solving its constraints in
+    /// a 0-height slot; the first real layout replaces it.
+    private static let initialPanelLayoutHeight: CGFloat = 200
     private var reveal: CGFloat = 0
     private var reportedWidth: CGFloat = -1
     var onPanelGeometryChange: ((CGFloat, NSView?) -> Void)?
@@ -318,6 +322,19 @@ private final class InspectorDetailContainerViewController: NSViewController {
 
     private var panelHeader: NSView? {
         (overlayController as? TrailingPanelHeaderProviding)?.panelHeaderView
+    }
+
+    /// Final slot width for the panel surface. Kept constant during the slide
+    /// so the hosted Auto Layout card never has to reflow or solve its
+    /// constraints inside a narrow slot.
+    private var panelSurfaceWidth: CGFloat {
+        if panelWidth > 0 { return panelWidth }
+        let preferred = requestedPanelWidth > 0
+            ? requestedPanelWidth
+            : TrailingPanelMetrics.inspectorPreferredWidth
+        let available = max(overlayView.bounds.width, view.bounds.width)
+        guard available > TrailingPanelMetrics.minimumPlaybackArea else { return preferred }
+        return max(1, TrailingPanelMetrics.width(preferred: preferred, available: available))
     }
 
     var onDismissPanel: (() -> Void)?
@@ -418,6 +435,16 @@ private final class InspectorDetailContainerViewController: NSViewController {
             inspectorView.topAnchor.constraint(equalTo: overlayAnimationHostView.topAnchor),
             inspectorView.bottomAnchor.constraint(equalTo: overlayAnimationHostView.bottomAnchor)
         ])
+        overlayAnimationHostView.frame = NSRect(
+            x: overlayView.bounds.maxX - panelSurfaceWidth,
+            y: overlayView.bounds.minY,
+            width: panelSurfaceWidth,
+            height: max(overlayView.bounds.height, view.bounds.height,
+                        Self.initialPanelLayoutHeight)
+        )
+        overlayAnimationHostView.layer?.setAffineTransform(
+            CGAffineTransform(scaleX: 0.0001, y: 1)
+        )
     }
 
     func setOverlayVisible(
@@ -488,6 +515,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
     /// the window. Otherwise the first visible frames show the width-0 build
     /// reflowing into place.
     private func layoutPanelContent() {
+        guard max(overlayView.bounds.height, view.bounds.height) > 0 else { return }
         overlayAnimationHostView.layoutSubtreeIfNeeded()
         overlayController.view.layoutSubtreeIfNeeded()
     }
@@ -545,17 +573,22 @@ private final class InspectorDetailContainerViewController: NSViewController {
     }
 
     private func placePanel() {
-        guard panelWidth > 0, overlayView.bounds.width > 0, overlayView.bounds.height > 0 else {
-            overlayAnimationHostView.frame = .zero
-            return
-        }
-        let frame = NSRect(x: overlayView.bounds.maxX - panelWidth * reveal,
+        let width = panelSurfaceWidth
+        let height = max(overlayView.bounds.height, view.bounds.height,
+                         Self.initialPanelLayoutHeight)
+        // Keep the final slot and apply the reveal as a centered horizontal
+        // layer scale. Scaling the frame instead reflows the hosted card on
+        // every frame and makes its constraints unsatisfiable near zero width.
+        let frame = NSRect(x: overlayView.bounds.maxX - width,
                            y: overlayView.bounds.minY,
-                           width: panelWidth,
-                           height: overlayView.bounds.height)
+                           width: width,
+                           height: height)
         if overlayAnimationHostView.frame != frame {
             overlayAnimationHostView.frame = frame
         }
+        overlayAnimationHostView.layer?.setAffineTransform(
+            CGAffineTransform(scaleX: max(0.0001, reveal), y: 1)
+        )
     }
 
     private func hideOverlay() {
@@ -563,8 +596,16 @@ private final class InspectorDetailContainerViewController: NSViewController {
         overlayView.isHidden = true
         overlayController.view.isHidden = true
         overlayAnimationHostView.isHidden = true
-        overlayAnimationHostView.frame = NSRect(x: overlayView.bounds.maxX, y: overlayView.bounds.minY,
-                                                width: 0, height: overlayView.bounds.height)
+        overlayAnimationHostView.frame = NSRect(
+            x: overlayView.bounds.maxX - panelSurfaceWidth,
+            y: overlayView.bounds.minY,
+            width: panelSurfaceWidth,
+            height: max(overlayView.bounds.height, view.bounds.height,
+                        Self.initialPanelLayoutHeight)
+        )
+        overlayAnimationHostView.layer?.setAffineTransform(
+            CGAffineTransform(scaleX: 0.0001, y: 1)
+        )
         contentController.view.refreshLibraryGridHover()
         report(width: 0)
     }
@@ -580,10 +621,17 @@ private final class InspectorDetailContainerViewController: NSViewController {
     override func viewDidLayout() {
         super.viewDidLayout()
         guard reveal > 0 else {
-            if overlayAnimationHostView.frame.height != overlayView.bounds.height {
-                overlayAnimationHostView.frame = NSRect(x: overlayView.bounds.maxX, y: overlayView.bounds.minY,
-                                                        width: 0, height: overlayView.bounds.height)
+            let frame = NSRect(x: overlayView.bounds.maxX - panelSurfaceWidth,
+                               y: overlayView.bounds.minY,
+                               width: panelSurfaceWidth,
+                               height: max(overlayView.bounds.height, view.bounds.height,
+                                           Self.initialPanelLayoutHeight))
+            if overlayAnimationHostView.frame != frame {
+                overlayAnimationHostView.frame = frame
             }
+            overlayAnimationHostView.layer?.setAffineTransform(
+                CGAffineTransform(scaleX: 0.0001, y: 1)
+            )
             return
         }
         guard requestedPanelWidth > 0 else { return }

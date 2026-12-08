@@ -33,6 +33,10 @@ import AppKit
         let frame = header.convert(header.bounds, to: view)
         let snapshot = PageHeaderSnapshotView(image: image)
         snapshot.frame = frame
+        if let content = visualContentRect(of: header) {
+            let contentInView = header.convert(content, to: view)
+            snapshot.contentRect = contentInView.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        }
         snapshot.wantsLayer = true
         snapshot.layer?.opacity = 1
         snapshot.setAccessibilityElement(false)
@@ -42,7 +46,9 @@ import AppKit
 
     private func animateHeaderSnapshotOut(_ snapshot: NSView?) {
         guard let snapshot else { return }
-        let transform = visualCenterScale(of: snapshot, scale: 0.92)
+        let contentRect = (snapshot as? PageHeaderSnapshotView)?.contentRect
+        let anchor = (contentRect?.isEmpty == false) ? contentRect! : snapshot.bounds
+        let transform = centerScale(around: anchor, scale: 0.92)
         addHeaderAnimation(snapshot.layer, key: "opacity", from: 1, to: 0)
         addHeaderAnimation(snapshot.layer, key: "transform",
             from: NSValue(caTransform3D: CATransform3DIdentity), to: NSValue(caTransform3D: transform))
@@ -67,19 +73,30 @@ import AppKit
         header.layer?.transform = CATransform3DIdentity
     }
 
-    private func visualCenterScale(of target: NSView, scale: CGFloat) -> CATransform3D {
+    /// Cover and action buttons define the playlist header's visible span.
+    /// A text field can stretch to the full row, so including it would pull
+    /// the center into the empty right side of the header.
+    private func visualContentRect(of target: NSView) -> NSRect? {
         var rect: NSRect?
         func collect(_ current: NSView) {
             guard !current.isHidden else { return }
-            if current is NSImageView || current is NSButton || current is NSTextField {
+            if current is NSImageView || current is NSButton {
                 let candidate = current.convert(current.bounds, to: target)
                 if !candidate.isEmpty { rect = rect.map { $0.union(candidate) } ?? candidate }
             }
             current.subviews.forEach(collect)
         }
         collect(target)
-        let bounds = rect ?? target.bounds
-        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+        return rect
+    }
+
+    private func visualCenterScale(of target: NSView, scale: CGFloat) -> CATransform3D {
+        let bounds = visualContentRect(of: target) ?? target.bounds
+        return centerScale(around: bounds, scale: scale)
+    }
+
+    private func centerScale(around rect: NSRect, scale: CGFloat) -> CATransform3D {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
         var transform = CATransform3DMakeTranslation(center.x, center.y, 0)
         transform = CATransform3DScale(transform, scale, scale, 1)
         return CATransform3DTranslate(transform, -center.x, -center.y, 0)
@@ -114,5 +131,9 @@ import AppKit
 }
 
 private final class PageHeaderSnapshotView: NSImageView {
+    /// Visible content span of the header this bitmap was taken from, in the
+    /// snapshot's own coordinates. The bitmap is full-width; scaling around its
+    /// bounds center would slide the title toward the empty right side.
+    var contentRect: NSRect = .zero
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
