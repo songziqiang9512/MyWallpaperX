@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 
 /// One grid notice. Re-rendering the same source message does not
 /// restart its lifetime; source commands remain with the caller.
@@ -7,7 +8,6 @@ import AppKit
     private let row = NSStackView()
     private let labels = NSStackView()
     private let buttons = NSStackView()
-    private let closeButton = NSButton()
     private var shownMessages: [String] = []
     private var actionTitles: [String] = []
     private var event: UInt64 = 0
@@ -17,6 +17,8 @@ import AppKit
     private var commands: [() -> Void] = []
     private var onDismiss: (() -> Void)?
     private var dismissal: Task<Void, Never>?
+    private var fadeGeneration: UInt64 = 0
+    private var isDismissing = false
     private var trailingOcclusion: CGFloat = 0
 
     override init(frame: NSRect) {
@@ -36,14 +38,9 @@ import AppKit
         stack.orientation = .vertical
         stack.alignment = .centerX
         stack.spacing = 10
+        stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
-        closeButton.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: String(localized: "Close"))
-        closeButton.bezelStyle = .inline
-        closeButton.target = self
-        closeButton.action = #selector(closeNotice)
-        closeButton.toolTip = String(localized: "Close")
         row.addArrangedSubview(labels)
-        row.addArrangedSubview(closeButton)
         stack.addArrangedSubview(row)
         stack.addArrangedSubview(buttons)
         let content = NSView()
@@ -53,9 +50,7 @@ import AppKit
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 10),
-            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10),
-            closeButton.widthAnchor.constraint(equalToConstant: 22),
-            closeButton.heightAnchor.constraint(equalToConstant: 22)
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -10)
         ])
         addTrackingArea(NSTrackingArea(rect: .zero,
             options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
@@ -84,15 +79,13 @@ import AppKit
         trailingConstraint?.constant = -24 - width
     }
 
-    func update(messages: [String], actions: [(String, () -> Void)] = [], showsClose: Bool = false,
+    func update(messages: [String], actions: [(String, () -> Void)] = [],
                 event: UInt64 = 0, onDismiss: (() -> Void)? = nil) {
         let messages = messages.filter { !$0.isEmpty }
         commands = actions.map(\.1)
         self.onDismiss = onDismiss
         let titles = actions.map(\.0)
-        guard messages != shownMessages || titles != actionTitles || event != self.event
-                || showsClose == closeButton.isHidden else { return }
-        closeButton.isHidden = !showsClose
+        guard messages != shownMessages || titles != actionTitles || event != self.event else { return }
         self.event = event
         shownMessages = messages
         actionTitles = titles
@@ -119,13 +112,20 @@ import AppKit
             button.tag = index
             buttons.addArrangedSubview(button)
         }
+        buttons.isHidden = actions.isEmpty
+        fadeGeneration &+= 1
+        isDismissing = false
+        alphaValue = 1
         isHidden = messages.isEmpty && actions.isEmpty
         dismissal?.cancel()
-        if !isHidden, showsClose, let window, window.isVisible {
-            NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
-                .announcement: messages.joined(separator: "\n"), .priority: NSAccessibilityPriorityLevel.high.rawValue
-            ])
-        } else if !isHidden, !showsClose { scheduleDismissal(after: 5) }
+        if !isHidden {
+            if let window, window.isVisible {
+                NSAccessibility.post(element: window, notification: .announcementRequested, userInfo: [
+                    .announcement: messages.joined(separator: "\n"), .priority: NSAccessibilityPriorityLevel.high.rawValue
+                ])
+            }
+            scheduleDismissal(after: 5)
+        }
     }
 
     func clear(message: String) {
@@ -134,8 +134,8 @@ import AppKit
     }
 
     func permitsInteraction(at windowPoint: NSPoint) -> Bool {
-        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor else { return false }
-        return (buttons.arrangedSubviews + [closeButton]).contains { child in
+        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor, !isDismissing else { return false }
+        return buttons.arrangedSubviews.contains { child in
             guard let button = child as? NSButton, button.isEnabled, !button.isHiddenOrHasHiddenAncestor else { return false }
             return button.bounds.intersection(button.visibleRect).contains(button.convert(windowPoint, from: nil))
         }
@@ -143,7 +143,7 @@ import AppKit
 
     override func mouseEntered(with event: NSEvent) { dismissal?.cancel() }
     override func mouseExited(with event: NSEvent) {
-        if !isHidden, closeButton.isHidden { scheduleDismissal(after: 1.5) }
+        if !isHidden, !isDismissing { scheduleDismissal(after: 1.5) }
     }
 
     private func scheduleDismissal(after seconds: Double) {
@@ -154,15 +154,28 @@ import AppKit
             self?.closeNotice()
         }
     }
-    @objc private func closeNotice() {
+    private func closeNotice() {
         dismissal?.cancel(); dismissal = nil
-        isHidden = true
-        let finished = onDismiss
-        onDismiss = nil
-        finished?()
+        guard !isHidden, !isDismissing else { return }
+        isDismissing = true
+        fadeGeneration &+= 1
+        let generation = fadeGeneration
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            guard let self, self.fadeGeneration == generation else { return }
+            self.isHidden = true
+            self.alphaValue = 1
+            self.isDismissing = false
+            let finished = self.onDismiss
+            self.onDismiss = nil
+            finished?()
+        }
     }
     @objc private func invoke(_ button: NSButton) {
-        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor, button.isEnabled,
+        guard window?.isVisible == true, !isHiddenOrHasHiddenAncestor, !isDismissing, button.isEnabled,
               buttons.arrangedSubviews.contains(where: { $0 === button }), commands.indices.contains(button.tag) else { return }
         commands[button.tag]()
     }

@@ -220,7 +220,7 @@ import AppKit
         }
         chrome.update(
             notices: notices, empty: message, noticeActions: noticeActions, actions: actions,
-            errorEvent: state.lastErrorEvent, hasError: state.lastError != nil || scanFailed)
+            errorEvent: state.lastErrorEvent)
     }
 
     func publishRemoteMode(_ page: WallpaperLibraryPage) {

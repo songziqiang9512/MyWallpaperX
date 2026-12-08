@@ -239,7 +239,19 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
             checks["remote-\(page)-keeps-source-feedback-and-both-cross-page-notices"] = source.parent === detail
                 && sourceError.superview === source.view && label(recovery) != nil && label(operationError) != nil
                 && label("正在载入壁纸…") == nil
-                && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.map(\.toolTip) == [String(localized: "Close")]
+                && descendants(chrome.view, NSButton.self).filter { !$0.isHiddenOrHasHiddenAncestor }.isEmpty
+        }
+
+        if let noticeView = descendants(chrome.view, WallpaperGridNoticeView.self).first {
+            let hadNotice = noticeView.isHidden == false
+            try await Task.sleep(nanoseconds: 5_100_000_000)
+            let fadingAlpha = noticeView.alphaValue
+            let visibleDuringFade = noticeView.isHidden == false
+            try await Task.sleep(nanoseconds: 300_000_000)
+            checks["shared-notices-auto-dismiss-after-five-seconds-with-a-fade"] =
+                hadNotice && visibleDuringFade && fadingAlpha < 1 && noticeView.isHidden
+        } else {
+            checks["shared-notices-auto-dismiss-after-five-seconds-with-a-fade"] = false
         }
 
         detail.present(grid)

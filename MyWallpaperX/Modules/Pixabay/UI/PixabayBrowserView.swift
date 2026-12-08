@@ -321,7 +321,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
             } else {
                 action = (String(localized: "Retry"), { [weak self] in self?.retrySearch() })
             }
-            notice.update(messages: [message], actions: [action], showsClose: true)
+            notice.update(messages: [message], actions: [action])
         } else if let previous { notice.clear(message: previous) }
     }
 
@@ -359,7 +359,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
 
     private func presentDownloadError(_ message: String) {
         notice.update(messages: [])
-        notice.update(messages: [message], showsClose: true) { [weak self] in self?.service.downloadError = nil }
+        notice.update(messages: [message]) { [weak self] in self?.service.downloadError = nil }
     }
 
     private func presentDownloadToast(message: String) {
@@ -370,7 +370,7 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
             notice.clear(message: message)
             service.downloadSuccessMessage = nil
             service.lastDownloadedItemID = nil
-        })], showsClose: true) { [weak self] in
+        })]) { [weak self] in
             self?.service.downloadSuccessMessage = nil
             self?.service.lastDownloadedItemID = nil
         }
