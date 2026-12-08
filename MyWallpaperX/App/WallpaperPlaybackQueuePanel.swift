@@ -268,6 +268,8 @@ import AppKit
             return
         }
         revision = nil
+        resolver = nil
+        resolverRevision = nil
         scroll.resetViewport()
         rows.removeAll()
         dataSource.apply(NSDiffableDataSourceSnapshot<Int, RowID>(), animatingDifferences: false)
