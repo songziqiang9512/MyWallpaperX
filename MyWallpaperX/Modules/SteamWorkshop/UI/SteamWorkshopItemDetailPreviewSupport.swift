@@ -6,6 +6,7 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
     private let placeholderView = SteamWorkshopPreviewPlaceholderView()
     private var previewPreference: AnyCancellable?
     private var panelMotionObserver: NSObjectProtocol?
+    private var accessibilityObserver: NSObjectProtocol?
     let previewState = SteamWorkshopPreviewState(loaders: .live(priority: .userInitiated), seedUpgrade: true)
 
     override init(frame frameRect: NSRect) {
@@ -35,6 +36,9 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
         panelMotionObserver = NotificationCenter.default.addObserver(
             forName: TrailingPanelMotion.didChange, object: nil, queue: .main
         ) { [weak self] _ in self?.updateAnimationDemand() }
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in self?.updateAnimationDemand() }
     }
 
     override func viewDidMoveToWindow() {
@@ -59,6 +63,9 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
 
     deinit {
         if let panelMotionObserver { NotificationCenter.default.removeObserver(panelMotionObserver) }
+        if let accessibilityObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
+        }
     }
 
     private func updateAnimationDemand() {

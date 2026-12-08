@@ -116,9 +116,13 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
 
     private var previewPreference: AnyCancellable?
     private var panelMotionObserver: NSObjectProtocol?
+    private var accessibilityObserver: NSObjectProtocol?
 
     deinit {
         if let panelMotionObserver { NotificationCenter.default.removeObserver(panelMotionObserver) }
+        if let accessibilityObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityObserver)
+        }
     }
 
     override func loadView() {
@@ -126,6 +130,9 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
             .sink { [weak self] _ in self?.syncPreviewAnimationState() }
         panelMotionObserver = NotificationCenter.default.addObserver(
             forName: TrailingPanelMotion.didChange, object: nil, queue: .main
+        ) { [weak self] _ in self?.syncPreviewAnimationState() }
+        accessibilityObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in self?.syncPreviewAnimationState() }
         let root = SteamWorkshopCardAccessibilityView()
         root.onPress = { [weak self] in
