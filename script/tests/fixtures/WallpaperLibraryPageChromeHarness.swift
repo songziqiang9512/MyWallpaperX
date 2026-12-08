@@ -189,7 +189,13 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         checks["independent-recovery-and-operation-error-are-both-visible-and-accessible"] = label(recovery)?.accessibilityLabel() == recovery
             && label(operationError)?.accessibilityLabel() == operationError
         let oldClear = button("清空筛选")!
-        send(oldClear)
+        _ = window.makeFirstResponder(oldClear)
+        let clearHadFocus = window.firstResponder === oldClear
+        probe.apply(local); settle()
+        let refreshedClear = button("清空筛选")
+        checks["empty-clear-filter-keeps-button-and-focus-on-directory-refresh"] =
+            clearHadFocus && refreshedClear === oldClear && window.firstResponder === oldClear
+        send(refreshedClear ?? oldClear)
         checks["current-empty-filter-action-routes-through-the-original-query-owner"] = probe.workspace.presentation.queries.count == 1
             && probe.workspace.presentation.queryState.search.isEmpty && probe.commands.imports == 0
         probe.workspace.presentation.state.page = .images

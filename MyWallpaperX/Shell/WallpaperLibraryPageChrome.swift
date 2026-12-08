@@ -1,5 +1,11 @@
 import AppKit
 
+enum PageChromeEmptyActionIdentity: Hashable {
+    case importPage(WallpaperLibraryPage)
+    case clearFilters(WallpaperLibraryPage)
+    case clearSearch
+}
+
 /// Standard native labels and buttons around the content. No media, query or
 /// relationship owner lives here; every action is an injected fixed command.
 final class WallpaperLibraryPageChrome: NSViewController {
@@ -61,7 +67,8 @@ final class WallpaperLibraryPageChrome: NSViewController {
 
     func update(notices messages: [String], empty message: String?, symbol: String = "photo.on.rectangle",
                 noticeActions noticeCommands: [(String, () -> Void)] = [], actions commands: [(String, () -> Void)] = [],
-                errorEvent: UInt64 = 0, noticeActionIdentities: [AnyHashable]? = nil) {
+                errorEvent: UInt64 = 0, noticeActionIdentities: [AnyHashable]? = nil,
+                actionIdentities: [AnyHashable]? = nil) {
         loadViewIfNeeded()
         notice.update(messages: messages, actions: noticeCommands, event: errorEvent,
                       actionIdentities: noticeActionIdentities)
@@ -69,21 +76,45 @@ final class WallpaperLibraryPageChrome: NSViewController {
         emptyLabel.stringValue = message ?? ""
         emptyIcon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         handlers = commands.map(\.1)
-        replaceButtons(in: actions, commands: commands, action: #selector(invoke(_:)))
+        replaceButtons(in: actions, commands: commands, action: #selector(invoke(_:)),
+                       identities: actionIdentities)
     }
 
-    private func replaceButtons(in stack: NSStackView, commands: [(String, () -> Void)], action: Selector) {
-        stack.arrangedSubviews.forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
-        for (index, command) in commands.enumerated() {
-            let button = NSButton(title: command.0, target: self, action: action)
-            if stack === actions {
-                WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
-            } else {
-                button.bezelStyle = .rounded
-            }
-            button.tag = index
-            stack.addArrangedSubview(button)
+    private func replaceButtons(in stack: NSStackView, commands: [(String, () -> Void)], action: Selector,
+                                identities: [AnyHashable]? = nil) {
+        let identities = identities?.count == commands.count ? identities! : commands.map { AnyHashable($0.0) }
+        var existing: [AnyHashable: IdentifiedActionButton] = [:]
+        for case let button as IdentifiedActionButton in stack.arrangedSubviews {
+            if let identity = button.actionIdentity { existing[identity] = button }
         }
+        var retained = Set<AnyHashable>()
+        var ordered: [IdentifiedActionButton] = []
+        for (index, command) in commands.enumerated() {
+            let identity = identities[index]
+            let button: IdentifiedActionButton
+            if let old = existing[identity], !retained.contains(identity) {
+                button = old
+            } else {
+                button = IdentifiedActionButton(title: command.0, target: self, action: action)
+                if stack === actions {
+                    WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
+                } else {
+                    button.bezelStyle = .rounded
+                }
+            }
+            button.title = command.0
+            button.actionIdentity = identity
+            button.tag = index
+            retained.insert(identity)
+            ordered.append(button)
+        }
+        for case let button as IdentifiedActionButton in stack.arrangedSubviews
+        where button.actionIdentity.map({ !retained.contains($0) }) ?? true {
+            if view.window?.firstResponder === button { view.window?.makeFirstResponder(nil) }
+            button.removeFromSuperview()
+        }
+        stack.arrangedSubviews.forEach { stack.removeArrangedSubview($0) }
+        for button in ordered { stack.addArrangedSubview(button) }
     }
 
     /// The queue and the Inspector share one trailing slot; whichever panel is
@@ -257,4 +288,8 @@ private final class WallpaperPlaylistHeaderCoverView: NSImageView {
             layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         }
     }
+}
+
+private final class IdentifiedActionButton: NSButton {
+    var actionIdentity: AnyHashable?
 }

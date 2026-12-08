@@ -92,6 +92,7 @@ import AppKit
             !state.query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || state.query.hasFacets
         var message: String?
         var actions: [(String, () -> Void)] = []
+        var actionIdentities: [AnyHashable] = []
         var notices = [workspace.recoveryMessage, state.lastError].compactMap { $0 }.filter { !$0.isEmpty }
         var noticeActions: [(String, () -> Void)] = []
         var noticeActionIdentities: [AnyHashable] = []
@@ -185,6 +186,7 @@ import AppKit
                         _ = composition.workspace.presentation.setQueryState(query)
                     }
                 ]
+                actionIdentities = [PageChromeEmptyActionIdentity.clearSearch]
             }
         } else if !state.page.isRemoteBrowse, state.queryResult.items.isEmpty {
             if scanFailed {
@@ -201,6 +203,7 @@ import AppKit
                         _ = composition.workspace.presentation.setQueryState(query)
                     }
                 ]
+                actionIdentities = [PageChromeEmptyActionIdentity.clearFilters(state.page)]
             } else {
                 switch state.page {
                 case .videos, .images:
@@ -210,6 +213,7 @@ import AppKit
                         : String(localized: "Import videos to build your wallpaper library")
                     if commands.canImport {
                         actions = [action(String(localized: "Import")) { $0.commands.importFiles() }]
+                        actionIdentities = [PageChromeEmptyActionIdentity.importPage(state.page)]
                     }
                 case .downloads:
                     message = String(localized: "Downloaded wallpapers will appear here")
@@ -223,7 +227,8 @@ import AppKit
         }
         chrome.update(
             notices: notices, empty: message, noticeActions: noticeActions, actions: actions,
-            errorEvent: state.lastErrorEvent, noticeActionIdentities: noticeActionIdentities)
+            errorEvent: state.lastErrorEvent, noticeActionIdentities: noticeActionIdentities,
+            actionIdentities: actionIdentities)
     }
 
     func publishRemoteMode(_ page: WallpaperLibraryPage) {
