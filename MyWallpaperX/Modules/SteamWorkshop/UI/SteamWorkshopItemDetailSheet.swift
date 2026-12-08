@@ -371,11 +371,11 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         let stack = verticalStack(spacing: 8)
         let record = latestDownloadRecord
         let videoURL = record?.videoURL
+        let sources = steamWorkshopPreviewSources(item: currentItem, record: record)
         previewView.configure(
             itemID: currentItem.id,
-            previewImageURL: record?.previewURL ?? currentItem.previewImageURL,
-            fallbackImageURL: currentItem.previewImageURL.flatMap { $0.isFileURL ? nil : $0 }
-                ?? record?.browserItem?.previewImageURL,
+            previewImageURL: sources.primary,
+            fallbackImageURL: sources.fallback,
             fallbackVideoURL: videoURL,
             refreshToken: service.previewReloadToken
         )

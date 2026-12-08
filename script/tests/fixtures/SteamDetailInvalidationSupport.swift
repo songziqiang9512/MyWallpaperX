@@ -117,6 +117,10 @@ final class SteamWorkshopService {
 }
 extension SteamWorkshopDownloadRecord { var isDependencyBackedWeb: Bool { false } }
 func steamWorkshopPreviewCacheKey(for url: URL) -> String { url.absoluteString }
+func steamWorkshopLoadPreviewImageCacheOnly(from url: URL, maxPixelSize: Int = 800,
+    cancellation: SteamWorkshopPreviewLoadCancellation? = nil, completion: @escaping (NSImage?) -> Void) {
+    completion(nil)
+}
 func steamWorkshopCachedPreviewSeedImage(for url: URL) -> NSImage? {
     SteamWorkshopPreviewImageCache.shared.cachedImage(forKey: "steam-still-v1:800:\(steamWorkshopPreviewCacheKey(for: url))")
 }

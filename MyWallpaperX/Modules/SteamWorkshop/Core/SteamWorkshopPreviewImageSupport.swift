@@ -94,6 +94,29 @@ nonisolated func steamWorkshopSampledLumaIsSuspicious(_ cgImage: CGImage) -> Boo
     return meanLuma < 0.03 && (maxLuma - minLuma) < 0.025
 }
 
+/// Upgrade a visible still from cache only: the exact target decode, or a
+/// background decode of cached raw bytes. A missing raw entry never starts a
+/// network request, so the already visible lower tier remains authoritative.
+nonisolated func steamWorkshopLoadPreviewImageCacheOnly(
+    from url: URL,
+    maxPixelSize: Int = 800,
+    cancellation: SteamWorkshopPreviewLoadCancellation? = nil,
+    completion: @escaping (NSImage?) -> Void
+) {
+    let rawKey = url.isFileURL ? steamWorkshopLocalPreviewCacheKey(for: url) : steamWorkshopPreviewCacheKey(for: url)
+    let stillKey = "steam-still-v1:\(maxPixelSize):\(rawKey)"
+    if let ready = SteamWorkshopPreviewImageCache.shared.cachedImage(forKey: stillKey) {
+        if cancellation?.cancelled != true { completion(ready) }
+        return
+    }
+    SteamWorkshopPreviewImageCache.shared.loadImageDataAsync(
+        forKey: stillKey, sourceDataKey: rawKey,
+        priority: .visible,
+        loader: { nil },
+        decoder: { steamWorkshopPreviewImage(from: $0, maxPixelSize: maxPixelSize) },
+        cancellation: cancellation, completion: completion)
+}
+
 nonisolated func steamWorkshopPreviewImageIsUsable(_ image: NSImage) -> Bool {
     image.size.width > 4 && image.size.height > 4
 }

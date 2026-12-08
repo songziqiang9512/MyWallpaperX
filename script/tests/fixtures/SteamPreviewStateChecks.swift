@@ -183,5 +183,49 @@ import AppKit
     let versionLoads = candidates.count
     candidateState.configure(previewURL: localVersionURL, fallbackVideoURL: nil)
     checks["sameLocalVersionConfigurationDoesNotReload"] = candidateState.image === still && candidates.count == versionLoads
+
+    // Detail seed reuse: 256/512px grid still to an 800px detail. Upgrade is a
+    // separate cache-only lane; the normal network image loader must not run.
+    var seedNetwork = 0
+    var seedUpgrades: [URL] = []
+    var seedAnimations = 0
+    let seedState = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in seedNetwork += 1; done(nil) },
+        animation: { _, _, done in seedAnimations += 1; done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in url == a ? still : nil },
+        imageUpgrade: { url, _, _, done in seedUpgrades.append(url); done(animation) }
+    ), seedUpgrade: true)
+    seedState.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["gridStillShowsOnDetailFirstFrame"] = seedState.image === animation
+    checks["gridStillUpgradeUsesCacheOnlyLaneNotNetwork"] = seedNetwork == 0 && seedUpgrades == [a]
+
+    var missingNetwork = 0
+    var missingUpgrades = 0
+    let missingState = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in missingNetwork += 1; done(nil) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in url == a ? still : nil },
+        imageUpgrade: { _, _, _, done in missingUpgrades += 1; done(nil) }
+    ), seedUpgrade: true)
+    missingState.configure(previewURL: a, fallbackVideoURL: nil)
+    checks["missingRawDataKeepsGridStill"] = missingState.image === still && missingState.placeholder == .hidden
+    checks["missingRawDataStartsNoNetworkImage"] = missingNetwork == 0 && missingUpgrades == 1
+
+    var fallbackNetwork = 0
+    var fallbackUpgrades: [URL] = []
+    let fallbackState = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in fallbackNetwork += 1; done(nil) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in url == b ? still : nil },
+        imageUpgrade: { url, _, _, done in fallbackUpgrades.append(url); done(nil) }
+    ), seedUpgrade: true)
+    fallbackState.configure(previewURL: a, fallbackImageURL: b, fallbackVideoURL: nil)
+    checks["gridFallbackStillSeedsDetail"] = fallbackState.image === still
+    checks["gridFallbackUpgradeUsesTheDisplayedSource"] = fallbackNetwork == 0 && fallbackUpgrades == [b]
+    seedState.setAnimationActive(true)
+    checks["detailAnimationRequestIsSeparateFromStillUpgrade"] = seedAnimations == 1
     return checks
 }

@@ -39,6 +39,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
                 ui / 'SteamWorkshopDetailText.swift', ui / 'SteamWorkshopAuthorAvatarLoader.swift',
                 ui / 'SteamWorkshopDetailFooterView.swift', ui / 'SteamWorkshopPreviewPlaceholderView.swift',
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',
+                core / 'SteamWorkshopPreviewSelection.swift',
                 core / 'SteamWorkshopDownloadProgress.swift', core / 'SteamWorkshopDetailRefreshSupport.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift',
                 ROOT / 'MyWallpaperX/Shared/UI/WallpaperLibrarySheetPresentation.swift',

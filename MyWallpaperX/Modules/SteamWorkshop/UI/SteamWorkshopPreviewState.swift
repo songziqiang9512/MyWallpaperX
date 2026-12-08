@@ -12,6 +12,7 @@ import AppKit
         /// A decoded still already available for this source version. Injected
         /// custom loaders opt out; the live pipeline reuses the grid tier.
         var seedImage: (URL) -> NSImage? = { _ in nil }
+        var imageUpgrade: (URL, Int, SteamWorkshopPreviewLoadCancellation, @escaping (NSImage?) -> Void) -> Void = { _, _, _, done in done(nil) }
 
         static func live(priority: SteamWorkshopPreviewRequestPriority = .visible) -> Loaders { Loaders(
             image: { url, pixels, cancellation, completion in
@@ -28,7 +29,11 @@ import AppKit
                 steamWorkshopInvalidatePreview(url)
                 if !url.isFileURL { SteamWorkshopPreviewRequestCoordinator.shared.resetFailureState(for: url) }
             },
-            seedImage: { steamWorkshopCachedPreviewSeedImage(for: $0) }
+            seedImage: { steamWorkshopCachedPreviewSeedImage(for: $0) },
+            imageUpgrade: { url, pixels, cancellation, completion in
+                steamWorkshopLoadPreviewImageCacheOnly(from: url, maxPixelSize: pixels,
+                    cancellation: cancellation, completion: completion)
+            }
         ) }
     }
 
@@ -73,6 +78,8 @@ import AppKit
     private var retryTask: Task<Void, Never>?
     private var retryDeadline = Date.distantPast
     private let loaders: Loaders
+    private let seedUpgrade: Bool
+    private var seededSource: Source?
 
     var videoSourceKey: String? { request?.video?.key }
     var image: NSImage? { animatedImage ?? staticImage }
@@ -84,7 +91,10 @@ import AppKit
         return isLoading ? .loading : .unavailable
     }
 
-    init(loaders: Loaders? = nil) { self.loaders = loaders ?? .live() }
+    init(loaders: Loaders? = nil, seedUpgrade: Bool = false) {
+        self.loaders = loaders ?? .live()
+        self.seedUpgrade = seedUpgrade
+    }
     deinit { retryTask?.cancel(); imageCancellation?.cancel(); animationCancellation?.cancel() }
 
     func configure(previewURL: URL?, fallbackImageURL: URL? = nil, fallbackVideoURL: URL?, refreshToken: Int = 0, maxPixelSize: Int = 800) {
@@ -117,18 +127,24 @@ import AppKit
             staticImage = nil
             self.resolvedSource = nil
         }
-        if staticImage == nil, let primary = next.images.first,
-           let seed = loaders.seedImage(primary.url) {
-            staticImage = seed
-            resolvedSource = .image(primary)
-        }
         request = next
         isLoading = true
         isRetrying = false
         retryDeadline = Date().addingTimeInterval(35)
         currentImageCandidate = 0
-        if isImageDemandActive { loadImage(generation: expected) }
-        else { suspendedImageCandidate = 0 }
+        if seedUpgrade, staticImage == nil {
+            for (index, source) in next.images.enumerated() {
+                if let seed = loaders.seedImage(source.url) {
+                    staticImage = seed
+                    resolvedSource = .image(source)
+                    seededSource = source
+                    currentImageCandidate = index
+                    break
+                }
+            }
+        }
+        if isImageDemandActive { loadImage(generation: expected, candidate: currentImageCandidate) }
+        else { suspendedImageCandidate = currentImageCandidate }
         // A synchronous memory hit finishes before any loading presentation.
         if isLoading { onChange?() }
     }
@@ -148,6 +164,7 @@ import AppKit
         imageCancellation?.cancel()
         imageCancellation = nil
         request = nil
+        seededSource = nil
         resolvedSource = nil
         staticImage = nil
         wantsAnimation = false
@@ -202,11 +219,21 @@ import AppKit
         let source = request.images[candidate]
         let cancellation = SteamWorkshopPreviewLoadCancellation()
         imageCancellation = cancellation
-        loaders.image(source.url, request.maxPixelSize, cancellation) { [weak self] image in
+        let seeded = seedUpgrade && seededSource == source
+        let loaders = self.loaders
+        let load: (@escaping (NSImage?) -> Void) -> Void = seeded
+            ? { done in loaders.imageUpgrade(source.url, request.maxPixelSize, cancellation, done) }
+            : { done in loaders.image(source.url, request.maxPixelSize, cancellation, done) }
+        load { [weak self] image in
             guard let self, self.generation == expected, !cancellation.cancelled else { return }
             self.imageCancellation = nil
             if let image, steamWorkshopPreviewImageIsUsable(image) {
                 self.finish(image, source: .image(source), generation: expected)
+            } else if seeded {
+                self.isLoading = false
+                self.isRetrying = false
+                self.loadAnimationIfNeeded()
+                self.onChange?()
             } else {
                 self.loadImage(generation: expected, candidate: candidate + 1)
             }

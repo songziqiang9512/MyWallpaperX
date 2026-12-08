@@ -162,6 +162,16 @@ extension AppKitSteamWorkshopBrowserItem {
         SteamWorkshopPreviewImageCache.shared.loadRawDataAsync(forKey: remoteKey, loader: { encoded }) { _ in diskReady = true }
         checks["rawGIFDiskFixtureReady"] = pump { diskReady }
         SteamWorkshopPreviewImageCache.shared.imageCache.removeAllObjects()
+        var cacheOnlyUpgrade: NSImage?
+        steamWorkshopLoadPreviewImageCacheOnly(from: remote) { cacheOnlyUpgrade = $0 }
+        checks["cacheOnlyUpgradeDecodesCachedRawData"] = pump { cacheOnlyUpgrade != nil }
+        var missingRawDone = false
+        var missingRawImage: NSImage?
+        steamWorkshopLoadPreviewImageCacheOnly(from: URL(string: "https://example.invalid/missing-raw.gif")!) {
+            missingRawImage = $0
+            missingRawDone = true
+        }
+        checks["cacheOnlyUpgradeMissingRawKeepsNoImage"] = pump { missingRawDone } && missingRawImage == nil
         let row = SteamPopoverPreviewProbe(url: remote)
         row.load()
         checks["popoverUsesStaticDecodeForRawGIF"] = pump {

@@ -6,7 +6,7 @@ final class SteamWorkshopPreviewImageContainerView: NSView {
     private let placeholderView = SteamWorkshopPreviewPlaceholderView()
     private var previewPreference: AnyCancellable?
     private var panelMotionObserver: NSObjectProtocol?
-    let previewState = SteamWorkshopPreviewState(loaders: .live(priority: .userInitiated))
+    let previewState = SteamWorkshopPreviewState(loaders: .live(priority: .userInitiated), seedUpgrade: true)
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)

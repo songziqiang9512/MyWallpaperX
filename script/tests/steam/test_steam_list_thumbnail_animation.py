@@ -34,6 +34,7 @@ SOURCES = [
     SHARED_UI / "WallpaperLibrarySheetPresentation.swift",
     SHARED_UI / "DecodedThumbnailMemoryCache.swift",
     SHARED_UI / "GridThumbnailDecoder.swift",
+    CORE / "SteamWorkshopPreviewSelection.swift",
     CORE / "SteamWorkshopPreviewSource.swift",
     SHARED_UI / "WallpaperInterfaceSettings.swift",
     SHARED_UI / "WallpaperGridScrollView.swift",
