@@ -10,6 +10,7 @@ actor PixivClient {
     private var retryNotBefore: TimeInterval = 0
     private let minimumRequestInterval: TimeInterval
     private var authorSnapshot: (author: String, type: PixivWorkType, ids: [String])?
+    private var authorSnapshotNeedsRefresh = false
 
     init(session: WallpaperNetworkSession? = nil, minimumRequestInterval: TimeInterval = 1) {
         self.session = session ?? Self.anonymousSession()
@@ -22,9 +23,12 @@ actor PixivClient {
         for operation in operations.values { operation.cancel() }
         self.session = session
         authorSnapshot = nil
+        authorSnapshotNeedsRefresh = false
     }
 
-    func invalidateAuthorSnapshot() { authorSnapshot = nil }
+    /// Keep the committed IDs until a refreshed first page succeeds. A failed
+    /// or canceled detail batch must leave the old list and offset consistent.
+    func invalidateAuthorSnapshot() { authorSnapshotNeedsRefresh = true }
 
     func page(query: PixivQuery, request: OnlineImagePageRequest = .init()) async throws -> OnlineImagePage {
         guard request.page > 0 else { throw OnlineImageError.invalidResponse }
@@ -84,22 +88,30 @@ actor PixivClient {
     private func authorPage(author: String, query: PixivQuery, request: OnlineImagePageRequest) async throws -> OnlineImagePage {
         guard PixivRequestURL.validID(author), (request.offset ?? 0) >= 0 else { throw OnlineImageError.invalidResponse }
         let capturedGeneration = generation
+        let needsRefresh = authorSnapshotNeedsRefresh
+        authorSnapshotNeedsRefresh = false
         let snapshotIDs: [String]
-        if let snapshot = authorSnapshot, snapshot.author == author, snapshot.type == query.workType { snapshotIDs = snapshot.ids }
-        else {
+        let pendingSnapshot: (author: String, type: PixivWorkType, ids: [String])?
+        if !needsRefresh, let snapshot = authorSnapshot,
+           snapshot.author == author, snapshot.type == query.workType {
+            snapshotIDs = snapshot.ids
+            pendingSnapshot = nil
+        } else {
             let response: PixivAuthorProfile = try await envelope(PixivRequestURL.make(path: "/ajax/user/\(author)/profile/all"))
             try requireCurrent(capturedGeneration)
             let values = query.workType == .manga ? response.manga : response.illustrations
             // IDs are opaque: order numeric decimal strings without converting
             // them to a machine-width integer or changing their identity.
-            snapshotIDs = values.sorted {
-                $0.count == $1.count ? $0 > $1 : $0.count > $1.count
-            }
-            authorSnapshot = (author, query.workType, snapshotIDs)
+            let ids = values.sorted { $0.count == $1.count ? $0 > $1 : $0.count > $1.count }
+            snapshotIDs = ids
+            pendingSnapshot = (author, query.workType, ids)
         }
         let total = snapshotIDs.count
         let offset = request.offset ?? 0
-        guard offset < total else { return OnlineImagePage(items: [], next: nil, total: total) }
+        guard offset < total else {
+            if let pendingSnapshot { authorSnapshot = pendingSnapshot }
+            return OnlineImagePage(items: [], next: nil, total: total)
+        }
         let end = offset + min(24, total - offset)
         let currentIDs = query.order == .newest ? Array(snapshotIDs[offset..<end])
             : Array(snapshotIDs[(total - end)..<(total - offset)].reversed())
@@ -110,6 +122,7 @@ actor PixivClient {
         parameters += currentIDs.map { .init(name: "ids[]", value: $0) }
         let response: PixivAuthorWorks = try await envelope(PixivRequestURL.make(path: "/ajax/user/\(author)/profile/illusts", query: parameters))
         try requireCurrent(capturedGeneration)
+        if let pendingSnapshot { authorSnapshot = pendingSnapshot }
         let items = artworks(currentIDs.compactMap { id in
             guard let value = response.works[id], value.id == id else { return nil }
             return value

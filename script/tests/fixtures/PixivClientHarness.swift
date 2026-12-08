@@ -343,6 +343,70 @@ private struct Checks {
             "pending optional identity restoration cannot undo logout")
     }
 
+    static func checkAuthorRefreshSnapshot() async throws {
+        func profile(_ ids: [Int]) -> (Int, String, String) {
+            let values = ids.map { "\"\($0)\":null" }.joined(separator: ",")
+            return (200, "application/json",
+                "{\"error\":false,\"body\":{\"illusts\":{\(values)},\"manga\":null}}")
+        }
+        func works(_ ids: [String]) -> (Int, String, String) {
+            let values = ids.map { "\"\($0)\":\(Checks.item($0, extra: ",\"xRestrict\":0,\"aiType\":1"))" }
+                .joined(separator: ",")
+            return (200, "application/json", "{\"error\":false,\"body\":{\"works\":{\(values)}}}")
+        }
+        func requestedIDs(_ request: URLRequest) -> [String] {
+            URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+                .filter { $0.name == "ids[]" }.compactMap(\.value)
+        }
+
+        let failureClient = PixivClient(session: session(), minimumRequestInterval: 0)
+        var query = PixivQuery(authorID: "400"); query.content = .accountAllowed
+        let oldIDs = Array(101...125)
+        FixtureProtocol.responder = { request in
+            if request.url!.path.hasSuffix("/all") { return profile(oldIDs) }
+            return works(requestedIDs(request))
+        }
+        let old = try await failureClient.page(query: query)
+        expect(old.items.count == 24 && old.next?.offset == 24, "author refresh fixture old first page")
+        await failureClient.invalidateAuthorSnapshot()
+        let newIDs = Array(101...124)
+        FixtureProtocol.responder = { request in
+            if request.url!.path.hasSuffix("/all") { return profile(newIDs) }
+            return (500, "application/json", "{}")
+        }
+        do {
+            _ = try await failureClient.page(query: query)
+            fatalError("failed author refresh should throw")
+        } catch {}
+        FixtureProtocol.responder = { request in works(requestedIDs(request)) }
+        let oldContinuation = try await failureClient.page(query: query, request: old.next!)
+        expect(oldContinuation.items.map(\.artworkID) == ["101"] && oldContinuation.next == nil,
+            "failed author refresh keeps the old snapshot and offset")
+
+        let successClient = PixivClient(session: session(), minimumRequestInterval: 0)
+        var successQuery = PixivQuery(authorID: "401"); successQuery.content = .accountAllowed
+        let successOldIDs = Array(101...130)
+        FixtureProtocol.responder = { request in
+            if request.url!.path.hasSuffix("/all") { return profile(successOldIDs) }
+            return works(requestedIDs(request))
+        }
+        let successOld = try await successClient.page(query: successQuery)
+        expect(successOld.items.count == 24 && successOld.next?.offset == 24,
+            "author refresh fixture success old first page")
+        await successClient.invalidateAuthorSnapshot()
+        let successNewIDs = Array(101...129)
+        FixtureProtocol.responder = { request in
+            if request.url!.path.hasSuffix("/all") { return profile(successNewIDs) }
+            return works(requestedIDs(request))
+        }
+        let refreshed = try await successClient.page(query: successQuery)
+        expect(refreshed.items.count == 24 && refreshed.items.first?.artworkID == "129"
+            && refreshed.next?.offset == 24, "successful author refresh commits the new first slice")
+        let refreshedContinuation = try await successClient.page(query: successQuery, request: refreshed.next!)
+        expect(refreshedContinuation.items.map(\.artworkID) == ["105", "104", "103", "102", "101"]
+            && refreshedContinuation.next == nil, "author refresh continuation uses the new snapshot")
+    }
+
     static func main() async throws {
         let transport = session()
         let client = PixivClient(session: transport, minimumRequestInterval: 0)
@@ -603,6 +667,7 @@ private struct Checks {
         expect(isolated.originalCacheScope == "pixiv-anonymous", "logout cannot reuse the previous account original cache")
         try await checkOfficialIdentityMetadata()
         try await checkNetworkCookieBridge()
+        try await checkAuthorRefreshSnapshot()
         try await checkControlledCookieBridge()
         transport.retire()
         replacement.retire()

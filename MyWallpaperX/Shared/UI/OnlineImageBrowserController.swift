@@ -176,6 +176,7 @@ import Combine
         shown = value
         if value { session.enter(); render(); return }
         session.leave()
+        autoLoadedCursor = nil
         cancelPrefetch()
     }
 
