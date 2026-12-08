@@ -105,15 +105,17 @@ import AppKit
         }
         let next = Request(images: images, video: fallbackVideoURL.map(Source.init), maxPixelSize: maxPixelSize, refreshToken: refreshToken)
         guard next != request else { return }
+        let refreshChanged = request.map { $0.refreshToken != next.refreshToken } ?? false
         // Download completion may only add/remove a video fallback. A ready
         // primary image remains authoritative and needs no reload or GIF restart.
-        if let previous = request, previous.refreshToken == next.refreshToken, previous.maxPixelSize == next.maxPixelSize,
+        if !refreshChanged, let previous = request, previous.refreshToken == next.refreshToken,
+           previous.maxPixelSize == next.maxPixelSize,
            previous.images.first == next.images.first, let primary = next.images.first,
            resolvedSource == .image(primary), staticImage != nil {
             request = next
             return
         }
-        start(next)
+        start(next, allowSeed: !refreshChanged)
     }
 
     private func start(_ next: Request, allowSeed: Bool = true) {

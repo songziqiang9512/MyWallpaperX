@@ -272,5 +272,18 @@ import AppKit
     ), seedUpgrade: true)
     emptyOwner.configure(previewURL: a, fallbackVideoURL: nil)
     checks["noCurrentStillUsesNormalLoad"] = emptyOwner.image === still && emptyNetwork == 1 && emptyUpgrades == 0
+
+    var refreshNetwork = 0
+    var refreshUpgrades = 0
+    let refreshOwner = SteamWorkshopPreviewState(loaders: .init(
+        image: { _, _, _, done in refreshNetwork += 1; done(still) },
+        animation: { _, _, done in done(nil) },
+        video: { _, done in done(nil) }, retryDelay: { _ in nil }, invalidate: { _ in },
+        seedImage: { url in url == a ? still : nil },
+        imageUpgrade: { _, _, _, done in refreshUpgrades += 1; done(animation) }
+    ), seedUpgrade: true)
+    refreshOwner.configure(previewURL: a, fallbackVideoURL: nil, refreshToken: 0)
+    refreshOwner.configure(previewURL: a, fallbackVideoURL: nil, refreshToken: 1)
+    checks["refreshTokenChangeUsesOneNormalLoad"] = refreshNetwork == 1 && refreshUpgrades == 1
     return checks
 }
