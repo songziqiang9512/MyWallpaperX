@@ -79,11 +79,9 @@ import AppKit
     private(set) var page: WallpaperLibraryPage?
     private(set) var appliedUpdateGeneration: UInt64 = 0
     var pageTransitionGeneration: UInt64 = 0
-    var preparesCardsForPageTransition = false
     var isPageTransitioning = false
     let cardTransitionController = GridCardTransitionController()
     var onPageTransitionFinished: (() -> Void)?
-    var pageTransitionPreparedCells: [NSCollectionViewItem] = []
     private lazy var coverClick = NSClickGestureRecognizer(target: self, action: #selector(clickCover(_:)))
     private lazy var selectionPan = NSPanGestureRecognizer(target: self, action: #selector(panSelection(_:)))
 
@@ -413,13 +411,8 @@ import AppKit
         if let headerView {
             headerView.wantsLayer = true
             headerView.layer?.removeAllAnimations()
-            if preparesCardsForPageTransition {
-                headerView.layer?.opacity = 0
-                headerView.layer?.transform = centeredScale(for: headerView, scale: 0.92)
-            } else {
-                headerView.layer?.opacity = 1
-                headerView.layer?.transform = CATransform3DIdentity
-            }
+            headerView.layer?.opacity = 1
+            headerView.layer?.transform = CATransform3DIdentity
         }
         return host
     }
@@ -514,15 +507,7 @@ import AppKit
     }
     func collectionView(_ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
                         forRepresentedObjectAt indexPath: IndexPath) {
-        if preparesCardsForPageTransition {
-            item.view.wantsLayer = true
-            item.view.layer?.removeAllAnimations()
-            item.view.layer?.opacity = 0
-            item.view.layer?.transform = centeredScale(for: item.view, scale: 0.92)
-            if !pageTransitionPreparedCells.contains(where: { $0 === item }) {
-                pageTransitionPreparedCells.append(item)
-            }
-        } else if cardTransitionController.isActive != true {
+        if cardTransitionController.isActive != true {
             item.view.layer?.removeAllAnimations(); item.view.layer?.opacity = 1; item.view.layer?.transform = CATransform3DIdentity
         }
         cardTransitionController.prepare(item)
@@ -533,12 +518,6 @@ import AppKit
             setCellVisible?(item, viewportIsVisible && frame.intersects(collection.visibleRect) ? state(for: value) : nil)
         } else { setCellVisible?(item, nil) }
         scheduleViewport()
-    }
-    func centeredScale(for target: NSView, scale: CGFloat) -> CATransform3D {
-        let center = CGPoint(x: target.bounds.midX, y: target.bounds.midY)
-        var transform = CATransform3DMakeTranslation(center.x, center.y, 0)
-        transform = CATransform3DScale(transform, scale, scale, 1)
-        return CATransform3DTranslate(transform, -center.x, -center.y, 0)
     }
     func collectionView(_ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
                         forRepresentedObjectAt indexPath: IndexPath) {

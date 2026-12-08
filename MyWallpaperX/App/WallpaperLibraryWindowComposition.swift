@@ -518,7 +518,7 @@ import Combine
         configureFileDrop(for: state.page)
         let entering = state.page != lastPage || didReset
         if entering {
-            playbackBar.clearScrollGesture(); inspector.closeInspector(); inspector.closePreview()
+            playbackBar.resetScrollForPageTransition(); inspector.closeInspector(); inspector.closePreview()
             NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
             lastPage = state.page
             publishRemoteMode(state.page)

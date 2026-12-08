@@ -262,6 +262,18 @@ import Combine
         lastScrollView = nil
     }
 
+    /// A new page must not inherit the previous page's scroll-hidden state.
+    /// Short or empty pages have no downward gesture that could reveal the bar.
+    func resetScrollForPageTransition() {
+        guard scrollHidden else {
+            clearScrollGesture()
+            return
+        }
+        scrollHidden = false
+        clearScrollGesture()
+        refresh(animated: true)
+    }
+
     private func userScrolled(in source: WallpaperGridScrollView, by distance: CGFloat, at time: TimeInterval) {
         guard windowVisible, NSApp.isActive, glass.window?.isKeyWindow == true,
               WallpaperLibrarySheetPresentation.permitsInput(in: glass.window),

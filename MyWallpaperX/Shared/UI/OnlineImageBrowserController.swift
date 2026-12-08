@@ -35,7 +35,6 @@ import Combine
     private var cardTransitions: GridCardTransitionController { grid.cardTransitionController }
     private var previousAuthorIdentifier: String?
     private var authorTransitionTicket: GridCardTransitionController.Ticket?
-    private var authorTransitionPreviousReferences: [WallpaperReference] = []
     private let registeredCollections = NSHashTable<NSCollectionView>.weakObjects()
     let listThumbnailTintSource = ListThumbnailTintSource()
     var preferredColumns = WallpaperLibraryGridMetrics.defaultColumns { didSet { if oldValue != preferredColumns { render() } } }
@@ -205,7 +204,7 @@ import Combine
         let authorIdentifier = state.query.authorIdentifier
         if authorIdentifier != previousAuthorIdentifier {
             previousAuthorIdentifier = authorIdentifier
-            beginAuthorTransition(previousItems: grid.items)
+            beginAuthorTransition()
         }
         grid.scrollView.applyRefreshLoading(state.isLoading)
         var selection = currentSelection()
@@ -239,9 +238,12 @@ import Combine
             if state.error != nil {
                 cardTransitions.cancel(ticket)
                 authorTransitionTicket = nil
-            } else if !items.isEmpty, items.map(\.reference) != authorTransitionPreviousReferences {
+            } else if !items.isEmpty {
+                // The grid's actual content commit is the readiness point, not
+                // a change in the reference list: returning to an author with
+                // the same first screen must reveal the loaded cards at once.
                 waitForAuthorGridCommit(ticket, expected: items.map(\.reference))
-            } else if state.hasLoaded, !state.isLoading, state.next == nil {
+            } else if state.hasLoaded, !state.isLoading {
                 cardTransitions.cancel(ticket)
                 authorTransitionTicket = nil
             }
@@ -272,8 +274,7 @@ import Combine
         }
     }
 
-    private func beginAuthorTransition(previousItems: [WallpaperContentItem]) {
-        authorTransitionPreviousReferences = previousItems.map(\.reference)
+    private func beginAuthorTransition() {
         let ticket = cardTransitions.begin(.routeChange, collection: grid.collection,
             overlayHost: view, policy: .init(animated: animatesAuthorTransitions))
         cardTransitions.prepareVisible(in: grid.collection, for: ticket)

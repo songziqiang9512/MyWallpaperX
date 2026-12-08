@@ -389,7 +389,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
             let windowPoint = event.locationInWindow
             let overlayFrame = self.overlayView.convert(self.overlayView.bounds, to: nil)
             guard overlayFrame.contains(windowPoint) else { return event }
-            let panelFrame = self.overlayAnimationHostView.convert(self.overlayAnimationHostView.bounds, to: nil)
+            let panelFrame = self.overlayView.convert(self.overlayView.panelHitFrame, to: nil)
             if panelFrame.contains(windowPoint) { return event }
             if self.permitsOutsideInteraction?(windowPoint) == true { return event }
             self.onDismissPanel?()
@@ -419,7 +419,6 @@ private final class InspectorDetailContainerViewController: NSViewController {
         overlayAnimationHostView.wantsLayer = true
         overlayAnimationHostView.layer?.backgroundColor = NSColor.clear.cgColor
         overlayAnimationHostView.frame = .zero
-        overlayView.panelHost = overlayAnimationHostView
 
         view.addSubview(overlayView)
         overlayView.addSubview(overlayAnimationHostView)
@@ -442,9 +441,8 @@ private final class InspectorDetailContainerViewController: NSViewController {
             height: max(overlayView.bounds.height, view.bounds.height,
                         Self.initialPanelLayoutHeight)
         )
-        overlayAnimationHostView.layer?.setAffineTransform(
-            CGAffineTransform(scaleX: 0.0001, y: 1)
-        )
+        overlayAnimationHostView.layer?.setAffineTransform(.identity)
+        overlayView.panelHitFrame = .zero
     }
 
     func setOverlayVisible(
@@ -574,21 +572,23 @@ private final class InspectorDetailContainerViewController: NSViewController {
 
     private func placePanel() {
         let width = panelSurfaceWidth
+        let visible = max(0, min(width, width * reveal))
         let height = max(overlayView.bounds.height, view.bounds.height,
                          Self.initialPanelLayoutHeight)
-        // Keep the final slot and apply the reveal as a centered horizontal
-        // layer scale. Scaling the frame instead reflows the hosted card on
-        // every frame and makes its constraints unsatisfiable near zero width.
-        let frame = NSRect(x: overlayView.bounds.maxX - width,
+        // Match the playback queue: keep the hosted content at its final width
+        // and slide the fixed-width surface in from the right. The frame
+        // extends past the window while partially revealed; only the visible
+        // left slice is drawn, hit-tested and reported.
+        let frame = NSRect(x: overlayView.bounds.maxX - visible,
                            y: overlayView.bounds.minY,
                            width: width,
                            height: height)
         if overlayAnimationHostView.frame != frame {
             overlayAnimationHostView.frame = frame
         }
-        overlayAnimationHostView.layer?.setAffineTransform(
-            CGAffineTransform(scaleX: max(0.0001, reveal), y: 1)
-        )
+        overlayAnimationHostView.layer?.setAffineTransform(.identity)
+        overlayView.panelHitFrame = NSRect(x: frame.minX, y: frame.minY,
+                                           width: visible, height: frame.height)
     }
 
     private func hideOverlay() {
@@ -603,9 +603,8 @@ private final class InspectorDetailContainerViewController: NSViewController {
             height: max(overlayView.bounds.height, view.bounds.height,
                         Self.initialPanelLayoutHeight)
         )
-        overlayAnimationHostView.layer?.setAffineTransform(
-            CGAffineTransform(scaleX: 0.0001, y: 1)
-        )
+        overlayAnimationHostView.layer?.setAffineTransform(.identity)
+        overlayView.panelHitFrame = .zero
         contentController.view.refreshLibraryGridHover()
         report(width: 0)
     }
@@ -629,18 +628,21 @@ private final class InspectorDetailContainerViewController: NSViewController {
             if overlayAnimationHostView.frame != frame {
                 overlayAnimationHostView.frame = frame
             }
-            overlayAnimationHostView.layer?.setAffineTransform(
-                CGAffineTransform(scaleX: 0.0001, y: 1)
-            )
+            overlayAnimationHostView.layer?.setAffineTransform(.identity)
+            overlayView.panelHitFrame = .zero
             return
         }
         guard requestedPanelWidth > 0 else { return }
         let target = TrailingPanelMetrics.width(preferred: requestedPanelWidth, available: overlayView.bounds.width)
         let height = overlayView.bounds.height
-        guard abs(panelWidth - target) > 0.5 || abs(overlayAnimationHostView.frame.height - height) > 0.5 else { return }
+        let expectedX = overlayView.bounds.maxX - panelSurfaceWidth * reveal
+        let widthChanged = abs(panelWidth - target) > 0.5
+        let heightChanged = abs(overlayAnimationHostView.frame.height - height) > 0.5
+        guard widthChanged || heightChanged
+            || abs(overlayAnimationHostView.frame.minX - expectedX) > 0.5 else { return }
         panelWidth = target
         placePanel()
-        layoutPanelContent()
+        if widthChanged || heightChanged { layoutPanelContent() }
         report(width: panelWidth * reveal)
     }
 
@@ -662,7 +664,7 @@ private final class InspectorDetailContainerViewController: NSViewController {
 
 private final class InspectorOverlayPassthroughView: NSView {
     var isActive = false
-    weak var panelHost: NSView?
+    var panelHitFrame: NSRect = .zero
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -680,7 +682,7 @@ private final class InspectorOverlayPassthroughView: NSView {
         // Keep hover, tracking areas and scrolling on the grid. The container's
         // mouse monitor dismisses any other outside click, while forwarding the
         // controls that stay interactive behind the panel.
-        guard let panelHost, panelHost.frame.contains(point) else { return nil }
+        guard panelHitFrame.contains(convert(point, from: superview)) else { return nil }
         return super.hitTest(point)
     }
 }
