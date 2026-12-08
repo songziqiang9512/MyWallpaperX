@@ -31,9 +31,7 @@ final class AppKitDetailHostViewController: NSViewController {
         contentRevealTimer?.invalidate()
         contentRevealTimer = nil
         contentRevealGeneration &+= 1
-        pendingDisplayedItems.removeAll()
-        pendingCollection = nil
-        pendingCommitScheduled = false
+        clearPendingHandoff()
         // A committed transition clears its ticket but may leave the outgoing
         // snapshot in the host. The next page starts from a clean host.
         currentTransitionController.clearSnapshots()
@@ -110,11 +108,14 @@ final class AppKitDetailHostViewController: NSViewController {
         guard shouldAnimateIncoming else {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
-            pendingDisplayedItems.removeAll()
-            pendingCollection = nil
-            pendingCommitScheduled = false
+            clearPendingHandoff()
             contentRevealTimer?.invalidate(); contentRevealTimer = nil
             return
+        }
+        if pendingCollection !== collection {
+            pendingCollection = collection
+            pendingDisplayedItems.removeAll()
+            pendingCommitScheduled = false
         }
         // A local grid's willDisplay already prepared the cell on the shared
         // controller. Pixabay's grid does not, so prepare only for non-grid hosts.
@@ -124,16 +125,24 @@ final class AppKitDetailHostViewController: NSViewController {
         if !pendingDisplayedItems.contains(where: { $0 === item }) {
             pendingDisplayedItems.append(item)
         }
-        if pendingCollection == nil { pendingCollection = collection }
         guard !pendingCommitScheduled else { return }
         pendingCommitScheduled = true
+        let scheduledCollection = collection
         let generation = contentRevealGeneration
-        DispatchQueue.main.async { [weak self] in
-            guard let self, generation == self.contentRevealGeneration else { return }
+        DispatchQueue.main.async { [weak self, weak scheduledCollection] in
+            guard let self, let scheduledCollection,
+                  generation == self.contentRevealGeneration,
+                  self.pendingCollection === scheduledCollection else { return }
             self.pendingCommitScheduled = false
-            self.commitIncomingCardsIfReady(collection: self.pendingCollection,
+            self.commitIncomingCardsIfReady(collection: scheduledCollection,
                                             displayedItems: self.pendingDisplayedItems)
         }
+    }
+
+    private func clearPendingHandoff() {
+        pendingDisplayedItems.removeAll()
+        pendingCollection = nil
+        pendingCommitScheduled = false
     }
 
     private func commitIncomingCardsIfReady(collection: NSCollectionView? = nil,
@@ -142,28 +151,28 @@ final class AppKitDetailHostViewController: NSViewController {
         guard shouldAnimateIncoming else {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
-            pendingDisplayedItems.removeAll()
-            pendingCollection = nil
-            pendingCommitScheduled = false
+            clearPendingHandoff()
             contentRevealTimer?.invalidate(); contentRevealTimer = nil
             return
         }
         guard let root = hostedController?.view, root.window != nil else { return }
         let collection = collection ?? pendingCollection ?? collectionViews(in: root).first
-        guard let collection, !collection.visibleItems().isEmpty || !displayedItems.isEmpty else { return }
-        currentTransitionController.commit(ticket, collection: collection, displayedItems: displayedItems)
+        guard let collection, collection === root || collection.isDescendant(of: root) else { return }
+        let displayed = pendingCollection === collection ? displayedItems : []
+        guard !collection.visibleItems().isEmpty || !displayed.isEmpty else { return }
+        currentTransitionController.commit(ticket, collection: collection, displayedItems: displayed)
         transitionTicket = nil
-        pendingDisplayedItems.removeAll()
-        pendingCollection = nil
-        pendingCommitScheduled = false
+        clearPendingHandoff()
         contentRevealTimer?.invalidate(); contentRevealTimer = nil
     }
 
     private func commitIncomingCardsIfReadyFromHostDisplay() {
         guard transitionTicket != nil else { return }
-        guard let root = hostedController?.view, root.window != nil,
-              let collection = collectionViews(in: root).first else { return }
-        commitIncomingCardsIfReady(collection: collection, displayedItems: pendingDisplayedItems)
+        guard let root = hostedController?.view, root.window != nil else { return }
+        let collection = pendingCollection ?? collectionViews(in: root).first
+        guard let collection, collection === root || collection.isDescendant(of: root) else { return }
+        let displayed = pendingCollection === collection ? pendingDisplayedItems : []
+        commitIncomingCardsIfReady(collection: collection, displayedItems: displayed)
     }
 
     private func monitorIncomingContent(in root: NSView) {
@@ -174,23 +183,31 @@ final class AppKitDetailHostViewController: NSViewController {
                   let ticket = self.transitionTicket else { return }
             self.currentTransitionController.cancel(ticket)
             self.transitionTicket = nil
+            self.clearPendingHandoff()
             self.contentRevealTimer = nil
         }
     }
 
     private func finishTransition(in root: NSView) {
         contentRevealTimer?.invalidate(); contentRevealTimer = nil
-        guard let ticket = transitionTicket else { return }
+        guard let ticket = transitionTicket else {
+            clearPendingHandoff()
+            return
+        }
         if !shouldAnimateIncoming {
             currentTransitionController.cancel(ticket)
-        } else if let collection = collectionViews(in: root).first {
-            currentTransitionController.commit(ticket, collection: collection,
-                                               displayedItems: pendingDisplayedItems)
         } else {
-            currentTransitionController.cancel(ticket)
+            let collection = pendingCollection ?? collectionViews(in: root).first
+            if let collection, collection === root || collection.isDescendant(of: root) {
+                let displayed = pendingCollection === collection ? pendingDisplayedItems : []
+                currentTransitionController.commit(ticket, collection: collection,
+                                                   displayedItems: displayed)
+            } else {
+                currentTransitionController.cancel(ticket)
+            }
         }
         transitionTicket = nil
-        pendingCollection = nil
+        clearPendingHandoff()
     }
 }
 
