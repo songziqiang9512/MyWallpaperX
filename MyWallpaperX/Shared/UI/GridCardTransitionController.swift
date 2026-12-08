@@ -66,7 +66,7 @@ final class GridCardTransitionController {
         prepare(item.view)
     }
 
-    func commit(_ ticket: Ticket, collection: NSCollectionView) {
+    func commit(_ ticket: Ticket, collection: NSCollectionView, displayedItems: [NSCollectionViewItem] = []) {
         guard active == ticket else { return }
         let animated = policy.animated
         active = nil
@@ -79,8 +79,12 @@ final class GridCardTransitionController {
             restorePrepared()
             return
         }
-        let visible = Set(collection.visibleItems().map(\.view))
-        for item in collection.visibleItems() {
+        var candidates = collection.visibleItems()
+        for item in displayedItems where !candidates.contains(where: { $0 === item }) {
+            candidates.append(item)
+        }
+        let visible = Set(candidates.map(\.view))
+        for item in candidates {
             let card = item.view
             if !prepared.contains(card) { prepare(card) }
             addIncomingAnimation(to: card)

@@ -15,6 +15,8 @@ final class AppKitDetailHostViewController: NSViewController {
     }
     private var contentRevealTimer: Timer?
     private var contentRevealGeneration = 0
+    private var pendingDisplayedItems: [NSCollectionViewItem] = []
+    private var pendingCommitScheduled = false
 
     override func loadView() {
         let root = PageTransitionHostView()
@@ -28,6 +30,8 @@ final class AppKitDetailHostViewController: NSViewController {
         contentRevealTimer?.invalidate()
         contentRevealTimer = nil
         contentRevealGeneration &+= 1
+        pendingDisplayedItems.removeAll()
+        pendingCommitScheduled = false
         // A committed transition clears its ticket but may leave the outgoing
         // snapshot in the host. The next page starts from a clean host.
         currentTransitionController.clearSnapshots()
@@ -37,6 +41,9 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         let outgoing = hostedController
         (outgoing as? WallpaperLibraryGridController)?.onCardWillDisplay = nil
+        if let outgoing, let pixabay = pixabayGrid(in: outgoing.view) {
+            pixabay.onCardWillDisplay = nil
+        }
         let outgoingCollection = outgoing.flatMap { collectionViews(in: $0.view).first }
         let animated = shouldAnimateIncoming
         hostedController = controller
@@ -50,10 +57,9 @@ final class AppKitDetailHostViewController: NSViewController {
             child.topAnchor.constraint(equalTo: view.topAnchor),
             child.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        view.layoutSubtreeIfNeeded()
-        // A local grid already owns its card transition controller. Reusing it
-        // makes the grid's willDisplay prepare incoming cards before the first
-        // frame instead of the outer host polling after they have been drawn.
+        // Register the local-grid and Pixabay display hooks before laying the
+        // child out: the whole first-screen willDisplay batch can otherwise fire
+        // before the host has a callback and leave prepared cards transparent.
         transitionController = (controller as? WallpaperLibraryGridController)?.cardTransitionController
             ?? (outgoing as? WallpaperLibraryGridController)?.cardTransitionController
             ?? cardTransitions
@@ -65,14 +71,21 @@ final class AppKitDetailHostViewController: NSViewController {
         }
         outgoing?.view.removeFromSuperview()
         outgoing?.removeFromParent()
+        if let grid = controller as? WallpaperLibraryGridController {
+            grid.onCardWillDisplay = { [weak self, weak grid] item in
+                guard let self, let grid else { return }
+                self.receiveIncomingDisplay(item, collection: grid.collection)
+            }
+        }
+        if let pixabay = pixabayGrid(in: child) {
+            pixabay.onCardWillDisplay = { [weak self] item, collection in
+                self?.receiveIncomingDisplay(item, collection: collection)
+            }
+        }
+        view.layoutSubtreeIfNeeded()
         if let incomingCollection = collectionViews(in: child).first {
             currentTransitionController.prepareVisible(in: incomingCollection, for: transitionTicket!)
-        }
-        if let grid = controller as? WallpaperLibraryGridController {
-            grid.onCardWillDisplay = { [weak self, weak grid] in
-                guard let self, let grid else { return }
-                self.commitIncomingCardsIfReady(collection: grid.collection)
-            }
+            commitIncomingCardsIfReady(collection: incomingCollection, displayedItems: pendingDisplayedItems)
         }
         if animated { monitorIncomingContent(in: child) }
         else { finishTransition(in: child) }
@@ -84,32 +97,61 @@ final class AppKitDetailHostViewController: NSViewController {
         return result
     }
 
+    private func pixabayGrid(in root: NSView) -> AppKitPixabayBrowserContainerView? {
+        if let grid = root as? AppKitPixabayBrowserContainerView { return grid }
+        for child in root.subviews {
+            if let grid = pixabayGrid(in: child) { return grid }
+        }
+        return nil
+    }
+
     private var shouldAnimateIncoming: Bool {
         animatesPageTransitions && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     /// Local grids drive this from `willDisplay`, before their first card is
     /// drawn. Other sources use the host's pre-draw callback below.
-    private func commitIncomingCardsIfReady(collection: NSCollectionView? = nil) {
+    private func receiveIncomingDisplay(_ item: NSCollectionViewItem, collection: NSCollectionView) {
+        guard transitionTicket != nil else { return }
+        if !pendingDisplayedItems.contains(where: { $0 === item }) {
+            pendingDisplayedItems.append(item)
+        }
+        guard !pendingCommitScheduled else { return }
+        pendingCommitScheduled = true
+        let generation = contentRevealGeneration
+        DispatchQueue.main.async { [weak self] in
+            guard let self, generation == self.contentRevealGeneration else { return }
+            self.pendingCommitScheduled = false
+            self.commitIncomingCardsIfReady(displayedItems: self.pendingDisplayedItems)
+        }
+    }
+
+    private func commitIncomingCardsIfReady(collection: NSCollectionView? = nil,
+                                            displayedItems: [NSCollectionViewItem] = []) {
         guard let ticket = transitionTicket else { return }
         guard shouldAnimateIncoming else {
             currentTransitionController.cancel(ticket)
             transitionTicket = nil
+            pendingDisplayedItems.removeAll()
+            pendingCommitScheduled = false
             contentRevealTimer?.invalidate(); contentRevealTimer = nil
             return
         }
         guard let root = hostedController?.view, root.window != nil else { return }
         let collection = collection ?? collectionViews(in: root).first
-        guard let collection, !collection.visibleItems().isEmpty else { return }
+        guard let collection, !collection.visibleItems().isEmpty || !displayedItems.isEmpty else { return }
         currentTransitionController.prepareVisible(in: collection, for: ticket)
-        currentTransitionController.commit(ticket, collection: collection)
+        currentTransitionController.commit(ticket, collection: collection, displayedItems: displayedItems)
         transitionTicket = nil
+        pendingDisplayedItems.removeAll()
+        pendingCommitScheduled = false
         contentRevealTimer?.invalidate(); contentRevealTimer = nil
     }
 
     private func commitIncomingCardsIfReadyFromHostDisplay() {
         guard !(hostedController is WallpaperLibraryGridController) else { return }
-        commitIncomingCardsIfReady()
+        if let root = hostedController?.view, pixabayGrid(in: root) != nil { return }
+        commitIncomingCardsIfReady(displayedItems: pendingDisplayedItems)
     }
 
     private func monitorIncomingContent(in root: NSView) {
@@ -132,7 +174,8 @@ final class AppKitDetailHostViewController: NSViewController {
             currentTransitionController.cancel(ticket)
         } else if let collection = collectionViews(in: root).first {
             currentTransitionController.prepareVisible(in: collection, for: ticket)
-            currentTransitionController.commit(ticket, collection: collection)
+            currentTransitionController.commit(ticket, collection: collection,
+                                               displayedItems: pendingDisplayedItems)
         } else {
             currentTransitionController.cancel(ticket)
         }

@@ -58,6 +58,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     var selectedItem: PixabayVideoItem? {
         selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
     }
+    var onCardWillDisplay: ((NSCollectionViewItem, NSCollectionView) -> Void)?
     var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
     var selectedPrimaryAction: (() -> Void)? { selectedItem.flatMap { primaryAction(for: $0.id) } }
     private var currentColumnCount = 1
@@ -596,6 +597,7 @@ extension AppKitPixabayBrowserContainerView: NSCollectionViewDelegate {
         if let card = item as? AppKitPixabayBrowserItem, let id = dataSource.itemIdentifier(for: indexPath) {
             applySelection(to: card, id: id, state: selection.current())
         }
+        onCardWillDisplay?(item, collectionView)
         updateVisibleThumbnailPriorities()
     }
 
