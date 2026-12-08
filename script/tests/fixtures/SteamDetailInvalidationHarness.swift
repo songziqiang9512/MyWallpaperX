@@ -78,6 +78,10 @@ import Foundation
         checks["allOriginalPropertyPulsesPreserved"] = pulses == 20
         checks["eligibleContentAndFooterRetainIdentity"] = same(originalRoots, roots(detail)) && same(originalFooter, footer(detail).subviews)
         checks["eligibleNotificationsAvoidIOBearingGetters"] = service.accessorReads.values.allSatisfy { $0 == 0 }
+        let bodyBeforeManagerPulse = roots(detail)
+        WallpaperManager.shared.objectWillChange.send()
+        settle(detail)
+        checks["wallpaperManagerPulseDoesNotRebuildBody"] = same(bodyBeforeManagerPulse, roots(detail))
         checks["ordinaryUpdatesDoNotGrowConstraints"] = constraints(detail) == initialConstraints
         observer.cancel()
 
@@ -255,8 +259,19 @@ import Foundation
             !same(beforeAccountChange, roots(detail)) && service.steamSubscriptions.refreshCalls > initialUnknownRefreshes
                 && !detail.isRebuildScheduled && !detail.isForcedRebuildScheduled
         }
+        let bodyBeforeWallpaperPulse = roots(detail)
+        let subscriptionsBeforeWallpaperPulse = service.steamSubscriptions.refreshCalls
+        let wallpaperPreview = views(detail).first { $0 is SteamWorkshopPreviewImageContainerView } as! SteamWorkshopPreviewImageContainerView
+        let wallpaperLocalLoads = FixturePreview.localLoads.count
+        WallpaperManager.shared.objectWillChange.send()
+        settle(detail)
+        checks["wallpaperManagerPulseRefreshesOnlyAffectedRegion"] =
+            same(bodyBeforeWallpaperPulse, roots(detail))
+                && service.steamSubscriptions.refreshCalls == subscriptionsBeforeWallpaperPulse
+                && !detail.isRebuildScheduled && !detail.isForcedRebuildScheduled
+        checks["wallpaperManagerPulseKeepsReadyPreview"] = wallpaperPreview.previewState.image === FixturePreview.image
+            && FixturePreview.localLoads.count == wallpaperLocalLoads
         let forceSources: [(String, () -> Void)] = [
-            ("wallpaper", { WallpaperManager.shared.objectWillChange.send() }),
             ("scene-launch", { NotificationCenter.default.post(name: .sceneWallpaperLaunchStateDidChange, object: nil) }),
             ("auth", { service.steamAuth.objectWillChange.send() }),
             ("subscriptions", { service.steamSubscriptions.objectWillChange.send() }),
@@ -286,10 +301,10 @@ import Foundation
         let beforeReentrantForce = service.steamSubscriptions.refreshCalls
         service.steamSubscriptions.onRead = {
             service.steamSubscriptions.onRead = nil
-            WallpaperManager.shared.objectWillChange.send()
+            service.steamSubscriptions.objectWillChange.send()
         }
         service.objectWillChange.send()
-        WallpaperManager.shared.objectWillChange.send()
+        service.steamSubscriptions.objectWillChange.send()
         checks["forceDuringRebuildSchedulesNextTurn"] = drainUntil(detail) {
             service.steamSubscriptions.refreshCalls >= beforeReentrantForce + 2
                 && !detail.isRebuildScheduled && !detail.isForcedRebuildScheduled

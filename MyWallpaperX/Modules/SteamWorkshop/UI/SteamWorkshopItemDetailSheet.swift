@@ -680,7 +680,7 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         }
     }
 
-    private func refreshActionControls() {
+    func refreshActionControls() {
         guard didBuildInitialContent else { return }
         buildFooterActions()
     }
