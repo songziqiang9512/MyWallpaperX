@@ -419,16 +419,7 @@ import AppKit
     private func applyRows(_ next: [Row], animatingAfter anchor: Int?) -> [RowID] {
         let nextIDs = next.map(\.id)
         let previousIDs = dataSource.snapshot().itemIdentifiers
-        var changed = IndexSet()
-        for (index, row) in next.enumerated() {
-            guard let old = rows[row.id], old != row else { continue }
-            changed.insert(index)
-        }
-        rows = Dictionary(uniqueKeysWithValues: zip(nextIDs, next))
-        if nextIDs == previousIDs {
-            if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
-            return previousIDs
-        }
+        let sameOrder = nextIDs == previousIDs
         // Only animate a small visible update whose prefix cannot move the reading position.
         let animate = acceptsInput && window?.isVisible == true && table.bounds.width > 0
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -436,6 +427,18 @@ import AppKit
             && anchor.map { index in
                 nextIDs.prefix(index + 1).elementsEqual(previousIDs.prefix(index + 1))
             } == true
+        var changed = IndexSet()
+        if sameOrder || animate {
+            for (index, row) in next.enumerated() {
+                guard let old = rows[row.id], old != row else { continue }
+                changed.insert(index)
+            }
+        }
+        rows = Dictionary(uniqueKeysWithValues: zip(nextIDs, next))
+        if sameOrder {
+            if !changed.isEmpty { table.reloadData(forRowIndexes: changed, columnIndexes: IndexSet(integer: 0)) }
+            return previousIDs
+        }
         var snapshot = NSDiffableDataSourceSnapshot<Int, RowID>()
         snapshot.appendSections([0])
         snapshot.appendItems(nextIDs, toSection: 0)
