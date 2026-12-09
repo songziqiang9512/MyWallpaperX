@@ -3,7 +3,6 @@ import QuartzCore
 
 @objc protocol WallpaperInspectorCardSource {
     var inspectorCardButton: NSButton { get }
-    var inspectorCardID: String? { get }
     func openInspectorFromCard()
 }
 
@@ -16,7 +15,6 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
     let titleView = WallpaperCardMarqueeTextView()
     let detailButton = NSButton()
     let playButton = NSButton()
-    @objc var inspectorCardID: String?
     var onPlay: (() -> Void)?
     var onInspect: (() -> Void)? {
         didSet { detailButton.isEnabled = onInspect != nil }
