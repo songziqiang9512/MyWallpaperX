@@ -35,7 +35,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalCompositingAnalyzer {
         let colorRange = statements[statements.count - 4]
         let blendRange = statements[statements.count - 3]
         let alphaRange = statements[statements.count - 2]
-        guard let color = directVectorSample(
+        guard let color = SceneAuthoredShaderTokenFacts.directVectorSample(
             Array(tokens[colorRange]), fragment: fragment
         ), color.name != signalName,
               let blendColorName = signalCarrierBlend(
@@ -48,7 +48,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalCompositingAnalyzer {
               ) else { return nil }
 
         let signalDefinitions = statements.dropLast(4).compactMap { range in
-            directVectorSample(Array(tokens[range]), fragment: fragment)
+            SceneAuthoredShaderTokenFacts.directVectorSample(Array(tokens[range]), fragment: fragment)
                 .flatMap { $0.name == signalName ? (range, $0.slot) : nil }
         }
         guard signalDefinitions.count == 1,
@@ -64,24 +64,6 @@ nonisolated enum SceneAuthoredShaderIndependentSignalCompositingAnalyzer {
             signalSlot: signal.1,
             colorSlot: color.slot
         )
-    }
-
-    private static func directVectorSample(
-        _ statement: [Token],
-        fragment: Unit
-    ) -> (name: String, slot: Int)? {
-        guard statement.count >= 6,
-              ["vec4", "float4"].contains(statement[0].text),
-              statement[1].kind == .identifier,
-              statement[2].text == "=",
-              let slot = SceneAuthoredShaderColorTransferAnalyzer
-                .directTextureSampleSlot(statement[3...]),
-              fragment.declarations.filter({
-                  $0.storage == .uniform && $0.arraySize == nil
-                      && $0.typeName == "sampler2D"
-                      && $0.name == "g_Texture\(slot)"
-              }).count == 1 else { return nil }
-        return (statement[1].text, slot)
     }
 
     private static func exactOutputCarrier(_ statement: [Token]) -> String? {

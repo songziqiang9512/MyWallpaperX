@@ -84,14 +84,6 @@ nonisolated extension SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
         return values.count == 1 ? values[0] : nil
     }
 
-    static func wordCount(
-        _ name: String,
-        in range: Range<Int>,
-        tokens: [Token]
-    ) -> Int {
-        range.filter { tokens[$0].text == name }.count
-    }
-
     static func texts(
         _ range: Range<Int>,
         tokens: [Token]

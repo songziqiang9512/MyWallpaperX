@@ -109,7 +109,7 @@ nonisolated enum SceneGenericShaderSameSlotColorBlendAlphaUnionLowering {
                 < colorDeclarations[1].range.location,
               colorDeclarations[1].range.location < rgb.firstRange.location,
               NSMaxRange(rgb.lastRange) < alpha.range.location,
-              terminalTail(after: alpha.range, within: body, source: source),
+              SceneShaderSourceTextFacts.terminalTail(after: alpha.range, within: body, source: source),
               SceneShaderSourceTextFacts.matches(
                 #"(?m)^([ \t]*)return\s+out\s*;[ \t]*$"#,
                 in: source
@@ -340,19 +340,6 @@ nonisolated enum SceneGenericShaderSameSlotColorBlendAlphaUnionLowering {
         return SceneShaderSourceTextFacts.matches(#"\b(?:if|else|for|while|do|switch|discard)\b"#, in: text)
             .isEmpty
             && SceneShaderSourceTextFacts.matches(#"\breturn\b"#, in: text).count == 1
-    }
-
-    private static func terminalTail(
-        after output: NSRange,
-        within body: NSRange,
-        source: String
-    ) -> Bool {
-        guard NSMaxRange(output) <= NSMaxRange(body) else { return false }
-        let tail = (source as NSString).substring(with: NSRange(
-            location: NSMaxRange(output),
-            length: NSMaxRange(body) - NSMaxRange(output)
-        ))
-        return SceneShaderSourceTextFacts.matches(#"^\s*return\s+out\s*;\s*$"#, in: tail).count == 1
     }
 
     private static func contains(_ outer: NSRange, _ inner: NSRange) -> Bool {

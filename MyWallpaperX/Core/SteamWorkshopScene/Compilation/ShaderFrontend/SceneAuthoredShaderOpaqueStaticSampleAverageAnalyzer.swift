@@ -18,14 +18,7 @@ nonisolated enum SceneAuthoredShaderOpaqueStaticSampleAverageAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -73,7 +66,7 @@ nonisolated enum SceneAuthoredShaderOpaqueStaticSampleAverageAnalyzer {
                     && $0.typeName == "sampler2D"
                     && $0.arraySize == nil
               }).count == 1,
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   first.accumulator,
                   in: main.bodyRange,
                   tokens: tokens
@@ -188,7 +181,7 @@ nonisolated enum SceneAuthoredShaderOpaqueStaticSampleAverageAnalyzer {
               values[3].text == "(",
               values[5].text == "*",
               values[7].text == ",",
-              number(values[8]) == 1,
+              SceneAuthoredShaderTokenFacts.number(values[8]) == 1,
               values[9].text == ")" else { return false }
 
         let weightToken: Token
@@ -245,14 +238,6 @@ nonisolated enum SceneAuthoredShaderOpaqueStaticSampleAverageAnalyzer {
         return nil
     }
 
-    private static func wordCount(
-        _ name: String,
-        in range: Range<Int>,
-        tokens: [Token]
-    ) -> Int {
-        range.filter { tokens[$0].text == name }.count
-    }
-
     private static func positiveLiteral(
         _ token: Token
     ) -> (value: Double, roundingBound: Double)? {
@@ -267,10 +252,4 @@ nonisolated enum SceneAuthoredShaderOpaqueStaticSampleAverageAnalyzer {
         return (value, bound)
     }
 
-    private static func number(_ token: Token) -> Double? {
-        var text = token.text
-        if text.last.map({ "fF".contains($0) }) == true { text.removeLast() }
-        guard let value = Double(text), value.isFinite else { return nil }
-        return value
-    }
 }

@@ -15,6 +15,13 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     private let titleLabel = NSTextField(labelWithString: "")
     private var titleItem: NSToolbarItem?
     private var hasShownWindow = false
+    /// Startup must not build the settings scene. The application hands the
+    /// coordinator over here and it lands on the content controller at the
+    /// first real presentation.
+    private static var pendingPersonalSettings: (
+        coordinator: PersonalSettingsImportCoordinator,
+        reset: @MainActor () -> Void
+    )?
 
     private init() {
         let window = NSWindow(contentViewController: contentController)
@@ -87,6 +94,11 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     }
 
     func showWindow() {
+        if let pending = Self.pendingPersonalSettings {
+            contentController.personalSettings = pending.coordinator
+            contentController.resetAction = pending.reset
+            Self.pendingPersonalSettings = nil
+        }
         contentController.loadViewIfNeeded()
         contentController.refresh()
         NSApp.activate(ignoringOtherApps: true)
@@ -121,10 +133,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate, NSTo
     }
 
     /// The App supplies the same recovery owner used during startup/reset.
-    func configurePersonalSettings(_ coordinator: PersonalSettingsImportCoordinator,
-                                  reset: @escaping @MainActor () -> Void) {
-        contentController.personalSettings = coordinator
-        contentController.resetAction = reset
+    /// Deferring the handoff keeps the whole settings scene out of launch.
+    static func configurePersonalSettings(_ coordinator: PersonalSettingsImportCoordinator,
+                                          reset: @escaping @MainActor () -> Void) {
+        pendingPersonalSettings = (coordinator, reset)
     }
 
 }

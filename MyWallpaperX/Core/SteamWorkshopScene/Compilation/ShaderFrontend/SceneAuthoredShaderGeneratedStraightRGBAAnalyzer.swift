@@ -15,14 +15,7 @@ nonisolated enum SceneAuthoredShaderGeneratedStraightRGBAAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -397,34 +390,16 @@ nonisolated enum SceneAuthoredShaderGeneratedStraightRGBAAnalyzer {
     ) -> Range<Int>? {
         guard marker + 1 < functionBody.upperBound,
               tokens[marker + 1].text == "(",
-              let headerClose = matchingDelimiter(
+              let headerClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                   at: marker + 1,
                   tokens: tokens
               ), headerClose + 1 < functionBody.upperBound,
               tokens[headerClose + 1].text == "{",
-              let bodyClose = matchingDelimiter(
+              let bodyClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                   at: headerClose + 1,
                   tokens: tokens
               ), bodyClose < functionBody.upperBound else { return nil }
         return (headerClose + 1)..<(bodyClose + 1)
-    }
-
-    private static func matchingDelimiter(
-        at index: Int,
-        tokens: [Token]
-    ) -> Int? {
-        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
-        guard tokens.indices.contains(index),
-              let closing = pairs[tokens[index].text] else { return nil }
-        var depth = 0
-        for cursor in index..<tokens.count {
-            if tokens[cursor].text == tokens[index].text { depth += 1 }
-            if tokens[cursor].text == closing {
-                depth -= 1
-                if depth == 0 { return cursor }
-            }
-        }
-        return nil
     }
 
     private static func uniqueRGBDefinition(

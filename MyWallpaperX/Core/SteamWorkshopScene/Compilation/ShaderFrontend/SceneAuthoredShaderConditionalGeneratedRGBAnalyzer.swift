@@ -24,14 +24,7 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -89,7 +82,7 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
                 components: ["a", "w"]
               ),
               colorName != carrierName,
-              let carrierDefinition = uniqueDefinition(
+              let carrierDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                 carrierName,
                 types: ["vec4", "float4"],
                 before: output,
@@ -104,7 +97,7 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
                 ),
               let carrierSlot = SceneAuthoredShaderColorTransferAnalyzer
                 .directTextureSampleSlot(carrierInitializer),
-              let colorDefinition = uniqueDefinition(
+              let colorDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                 colorName,
                 types: ["vec3", "float3"],
                 before: output,
@@ -305,27 +298,6 @@ nonisolated enum SceneAuthoredShaderConditionalGeneratedRGBAnalyzer {
         let arguments: [ArraySlice<Token>]
     }
 
-    private static func uniqueDefinition(
-        _ name: String,
-        types: Set<String>,
-        before boundary: Int,
-        tokens: [Token],
-        body: Range<Int>
-    ) -> Int? {
-        let matches = body.filter { index in
-            index > body.lowerBound && index + 1 < boundary
-                && tokens[index].text == name
-                && types.contains(tokens[index - 1].text)
-                && tokens[index + 1].text == "="
-        }
-        guard matches.count == 1, let match = matches.first,
-              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
-                match,
-                tokens: tokens,
-                body: body
-              ) else { return nil }
-        return match
-    }
 
     private static func soleConditionalBody(
         before boundary: Int,

@@ -228,25 +228,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 vectorConstruction.failures,
                 vectorConstruction.deferredTargets
             ) else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript vector candidate ownership mismatch"
-                    )
-                )
+                    ))
             }
             if !vectorConstruction.failures.isEmpty {
                 record(
@@ -262,25 +246,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 }
             }
             guard vectorConstruction.deferredTargets.isEmpty else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript vector candidate deferred without failure"
-                    )
-                )
+                    ))
             }
             let scalarConstruction = SceneScriptScalarProgram.compileCandidate(
                 domain: domain,
@@ -307,25 +275,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 scalarConstruction.failures,
                 scalarConstruction.deferredTargets
             ) else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript scalar candidate ownership mismatch"
-                    )
-                )
+                    ))
             }
             if !scalarConstruction.failures.isEmpty {
                 record(
@@ -337,25 +289,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 if scalarConstruction.requiresDomainReconstruction { continue }
             }
             guard scalarConstruction.deferredTargets.isEmpty else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript scalar candidate deferred without failure"
-                    )
-                )
+                    ))
             }
             let stringConstruction = SceneScriptStringProgram.compileCandidate(
                 domain: domain,
@@ -382,25 +318,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 stringConstruction.failures,
                 stringConstruction.deferredTargets
             ) else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript string candidate ownership mismatch"
-                    )
-                )
+                    ))
             }
             if !stringConstruction.failures.isEmpty {
                 record(
@@ -412,25 +332,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 if stringConstruction.requiresDomainReconstruction { continue }
             }
             guard stringConstruction.deferredTargets.isEmpty else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript string candidate deferred without failure"
-                    )
-                )
+                    ))
             }
             let requestedPassTargets = admittedVectorPassTargets.subtracting(
                 rejectedVectorTargets
@@ -455,25 +359,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 passConstruction.failures,
                 passConstruction.deferredTargets
             ) else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript vector pass ownership mismatch"
-                    )
-                )
+                    ))
             }
             if !passConstruction.failures.isEmpty {
                 vectorPassFailures.merge(
@@ -489,25 +377,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 if passConstruction.requiresDomainReconstruction { continue }
             }
             guard passConstruction.deferredTargets.isEmpty else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript vector pass deferred without failure"
-                    )
-                )
+                    ))
             }
             // Borrow callbacks only after every value owner (including pass
             // parameters) exists, so events and updates share one VM instance.
@@ -549,25 +421,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 cursorConstruction.failures,
                 cursorConstruction.deferredTargets
             ) else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript cursor candidate ownership mismatch"
-                    )
-                )
+                    ))
             }
             if !cursorConstruction.failures.isEmpty {
                 record(
@@ -579,25 +435,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 if cursorConstruction.requiresDomainReconstruction { continue }
             }
             guard cursorConstruction.deferredTargets.isEmpty else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript cursor candidate deferred without failure"
-                    )
-                )
+                    ))
             }
             let report = SceneScriptQuickJSProgramConstructionReport(
                 expectedVectorTargets: expectedVectorTargets,
@@ -615,25 +455,9 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 cursorFailures: cursorFailures
             )
             guard report.isComplete else {
-                return unavailable(
-                    authoredDescriptor: authoredDescriptor,
-                    runtimeDescriptor: runtimeDescriptor,
-                    scriptBindings: scriptBindings,
-                    vectorProjection: vectorProjection,
-                    userPropertyDefinitions: userPropertyDefinitions,
-                    timelineTargets: timelineTargets,
-                    stringExcludedTargets: stringExcludedTargets,
-                    expectedVectorTargets: expectedVectorTargets,
-                    expectedScalarTargets: expectedScalarTargets,
-                    expectedStringTargets: expectedStringTargets,
-                    expectedCursorTargets: projectedCursorTargets,
-                    admittedVectorPassTargets: admittedVectorPassTargets,
-                    generation: generation,
-                    budget: budget,
-                    failure: .invalidArgument(
+                return makeUnavailable(.invalidArgument(
                         "SceneScript candidate publication mismatch"
-                    )
-                )
+                    ))
             }
             domain.clearConstructionBoundaryCheck()
             if let storageSession,
@@ -665,23 +489,7 @@ nonisolated struct SceneScriptQuickJSProgramCandidate: @unchecked Sendable {
                 constructionReport: report
             )
         }
-        return unavailable(
-            authoredDescriptor: authoredDescriptor,
-            runtimeDescriptor: runtimeDescriptor,
-            scriptBindings: scriptBindings,
-            vectorProjection: vectorProjection,
-            userPropertyDefinitions: userPropertyDefinitions,
-            timelineTargets: timelineTargets,
-            stringExcludedTargets: stringExcludedTargets,
-            expectedVectorTargets: expectedVectorTargets,
-            expectedScalarTargets: expectedScalarTargets,
-            expectedStringTargets: expectedStringTargets,
-            expectedCursorTargets: projectedCursorTargets,
-            admittedVectorPassTargets: admittedVectorPassTargets,
-            generation: generation,
-            budget: budget,
-            failure: .invalidArgument("SceneScript candidate retry exhausted")
-        )
+        return makeUnavailable(.invalidArgument("SceneScript candidate retry exhausted"))
     }
 
     private static func unavailable(

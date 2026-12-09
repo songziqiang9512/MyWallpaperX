@@ -226,9 +226,9 @@ final class PixabayBrowserView: NSView, ListThumbnailTintProviding {
         stack.edgeInsets = NSEdgeInsets(top: 40, left: 40, bottom: 40, right: 40)
 
         stack.addArrangedSubview(PixabayBrowserViews.makeSymbol("key.fill", pointSize: 44, color: .controlAccentColor))
-        stack.addArrangedSubview(PixabayBrowserViews.makeLabel(String(localized: "API Key Required"), font: .systemFont(ofSize: 16, weight: .semibold), color: .labelColor))
+        stack.addArrangedSubview(InspectorViewFactory.makeLabel(String(localized: "API Key Required"), font: .systemFont(ofSize: 16, weight: .semibold), color: .labelColor))
 
-        let message = PixabayBrowserViews.makeLabel(
+        let message = InspectorViewFactory.makeLabel(
             String(localized: "Get a free API key from Pixabay to start browsing Pixabay videos."),
             font: .systemFont(ofSize: 13),
             color: .secondaryLabelColor

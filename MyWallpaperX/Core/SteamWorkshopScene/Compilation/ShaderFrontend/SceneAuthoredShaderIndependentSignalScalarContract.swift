@@ -458,7 +458,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
         var prefixCursor = index
         while prefixCursor > 0, tokens[prefixCursor - 1].text == "(" {
             let opening = prefixCursor - 1
-            guard let closing = matchingDelimiter(at: opening, tokens: tokens),
+            guard let closing = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: opening, tokens: tokens),
                   closing > index else { break }
             prefixCursor = opening
         }
@@ -475,7 +475,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
                       tokens[cursor + 1].kind == .identifier else { return true }
                 cursor += 2
             case "[":
-                guard let close = matchingDelimiter(at: cursor, tokens: tokens) else {
+                guard let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: cursor, tokens: tokens) else {
                     return true
                 }
                 cursor = close + 1
@@ -505,7 +505,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
                   tokens[index].kind == .identifier,
                   tokens[index + 1].text == "(",
                   !controls.contains(tokens[index].text),
-                  let close = matchingDelimiter(at: index + 1, tokens: tokens),
+                  let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: index + 1, tokens: tokens),
                   let arguments = commaRanges(
                       (index + 2)..<close, tokens: tokens
                   ) else { return nil }
@@ -551,7 +551,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
     private static func call(_ tokens: [Token]) -> ParsedCall? {
         guard tokens.count >= 3, tokens[0].kind == .identifier,
               tokens[1].text == "(",
-              matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1,
+              SceneAuthoredShaderTokenScanner.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1,
               let ranges = commaRanges(2..<(tokens.count - 1), tokens: tokens)
         else { return nil }
         return .init(
@@ -601,23 +601,6 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
         guard depth == 0, start < range.upperBound else { return nil }
         result.append(start..<range.upperBound)
         return result
-    }
-
-    private static func matchingDelimiter(
-        at index: Int, tokens: [Token]
-    ) -> Int? {
-        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
-        guard tokens.indices.contains(index),
-              let closing = pairs[tokens[index].text] else { return nil }
-        var depth = 0
-        for cursor in index..<tokens.count {
-            if tokens[cursor].text == tokens[index].text { depth += 1 }
-            if tokens[cursor].text == closing {
-                depth -= 1
-                if depth == 0 { return cursor }
-            }
-        }
-        return nil
     }
 
     private static func hasAuthoredFunction(

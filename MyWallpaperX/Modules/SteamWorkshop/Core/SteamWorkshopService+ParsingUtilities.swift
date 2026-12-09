@@ -103,19 +103,6 @@ extension SteamWorkshopService {
         return isResolutionTag(tag)
     }
 
-    nonisolated static func firstCapture(pattern: String, in html: String) -> String? {
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else {
-            return nil
-        }
-        let range = NSRange(html.startIndex..<html.endIndex, in: html)
-        guard let match = regex.firstMatch(in: html, options: [], range: range) else {
-            return nil
-        }
-        let targetRange = match.numberOfRanges > 1 ? match.range(at: 1) : match.range(at: 0)
-        guard let swiftRange = Range(targetRange, in: html) else { return nil }
-        return String(html[swiftRange])
-    }
-
     nonisolated static func normalizeText(_ text: String) -> String {
         let noBreaks = text
             .replacingOccurrences(of: "<br>", with: "\n")
@@ -167,27 +154,5 @@ extension SteamWorkshopService {
             return String(format: "%.1fMB", mb)
         }
         return String(format: "%.2fMB", mb)
-    }
-
-    nonisolated static func parseByteCount(from text: String?) -> Int64? {
-        guard let text else { return nil }
-        let normalized = text.replacingOccurrences(of: " ", with: "").uppercased()
-        guard let value = Double(firstCapture(pattern: #"([0-9]+(?:\.[0-9]+)?)"#, in: normalized) ?? "") else {
-            return nil
-        }
-
-        if normalized.contains("GB") {
-            return Int64(value * 1024 * 1024 * 1024)
-        }
-        if normalized.contains("MB") {
-            return Int64(value * 1024 * 1024)
-        }
-        if normalized.contains("KB") {
-            return Int64(value * 1024)
-        }
-        if normalized.contains("B") {
-            return Int64(value)
-        }
-        return nil
     }
 }

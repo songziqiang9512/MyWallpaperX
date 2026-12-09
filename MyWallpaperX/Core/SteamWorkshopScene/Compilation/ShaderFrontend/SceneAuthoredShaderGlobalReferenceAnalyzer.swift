@@ -171,7 +171,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
         facts.possibleGlobals.formUnion(parameters.uncertain)
 
         func close(at index: Int, before limit: Int) -> Int? {
-            guard let closing = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+            guard let closing = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                 at: index, tokens: tokens
             ), closing < limit else { return nil }
             return closing
@@ -449,7 +449,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
         while cursor < range.upperBound {
             let text = tokens[cursor].text
             if ["(", "[", "{"].contains(text) {
-                guard let end = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+                guard let end = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                     at: cursor, tokens: tokens
                 ), end < range.upperBound else { return nil }
                 cursor = end + 1
@@ -500,7 +500,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
     private static func afterType(at index: Int, before limit: Int, tokens: [Token]) -> Int? {
         var cursor = index + 1
         while cursor < limit, tokens[cursor].text == "[" {
-            guard let end = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+            guard let end = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                 at: cursor, tokens: tokens
             ), end < limit else { return nil }
             cursor = end + 1
@@ -520,7 +520,7 @@ nonisolated enum SceneAuthoredShaderGlobalReferenceAnalyzer {
             name = nil
         }
         guard bodyStart < limit, tokens[bodyStart].text == "{",
-              let end = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+              let end = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                 at: bodyStart, tokens: tokens
               ), end < limit else { return nil }
         return (name, (bodyStart + 1)..<end, end)

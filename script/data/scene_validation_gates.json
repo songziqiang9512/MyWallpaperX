@@ -528,7 +528,10 @@
         "script/tests/fixtures/WebLaunchProfileChecks.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
-        "script/tests/fixtures/WebCompatibilityParityHarness.swift"
+        "script/tests/fixtures/WebCompatibilityParityHarness.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperHTMLTransformer.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperCSSImportTransformer.swift",
+        "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperTextMatching.swift"
       ],
       "modules": [
         "test_web_compat_parity",
@@ -4078,7 +4081,7 @@
         "test_imported_video_autoplay_gate"
       ]
     },
-        {
+    {
       "id": "shared-native-ui-equivalence",
       "patterns": [
         "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
@@ -4216,7 +4219,6 @@
         "script/tests/fixtures/SceneStaticSourceDrawOnlyHarness.swift",
         "script/tests/fixtures/SceneTerminalSealHarness.swift",
         "script/tests/fixtures/SceneSubmission*.swift",
-        "script/tests/fixtures/SceneAssetCatalogHarness.swift",
         "script/tests/fixtures/SceneTextureVFSSupport.swift",
         "script/tests/fixtures/SceneTypedDataAttachmentHarness.swift"
       ],
@@ -4652,7 +4654,8 @@
         "script/tests/fixtures/SteamGridUpdateHarness.swift",
         "script/tests/fixtures/GridViewportSizingHarness.swift",
         "script/tests/fixtures/SteamBrowserContainerHarness.swift",
-        "script/tests/fixtures/SteamBrowseFooterHarness.swift"
+        "script/tests/fixtures/SteamBrowseFooterHarness.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ParsingUtilities.swift"
       ],
       "modules": [
         "test_steam_queries",
@@ -6272,7 +6275,8 @@
         "script/tests/ui/test_wallpaper_open_with_menu.py",
         "script/tests/fixtures/WallpaperOpenWithMenuChecks.swift",
         "script/tests/fixtures/InspectorOnlineFirstTurnChecks.swift",
-        "script/tests/fixtures/SILInspectorRenderSnapshotChecks.swift"
+        "script/tests/fixtures/SILInspectorRenderSnapshotChecks.swift",
+        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift"
       ],
       "modules": [
         "test_wallpaper_library_inspector",
@@ -6627,7 +6631,8 @@
         "script/tests/fixtures/WallpaperNetworkSessionHarness.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageModels.swift",
         "MyWallpaperX/Core/OnlineImages/OnlineImageLibraryStore.swift",
-        "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift"
+        "MyWallpaperX/Core/OnlineImages/OnlineImageContentProjection.swift",
+        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift"
       ],
       "modules": [
         "test_online_image_inspector",

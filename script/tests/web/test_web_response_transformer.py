@@ -22,6 +22,7 @@ TRANSFORMER_SOURCES = [
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperResponseTransformer.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperHTMLTransformer.swift",
     ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperCSSImportTransformer.swift",
+    ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Support/WebWallpaperTextMatching.swift",
 ]
 
 

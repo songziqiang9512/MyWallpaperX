@@ -91,7 +91,7 @@ nonisolated enum SceneGenericShaderMutableFragmentVaryingNormalizer {
                tokens[cursor + 1].kind == .identifier {
                 cursor += 2
             } else if tokens[cursor].text == "[",
-                      let end = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(at: cursor, tokens: tokens) {
+                      let end = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: cursor, tokens: tokens) {
                 cursor = end + 1
             } else {
                 return ["=", "+=", "-=", "*=", "/=", "%=", "++", "--"].contains(tokens[cursor].text)

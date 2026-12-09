@@ -41,7 +41,7 @@ nonisolated enum SceneGenericShaderAttachmentReadLowering {
               tokens.filter({ $0.text == fragmentFunctionName }).count == 1,
               let close = Scanner.matchingClose(stage + 3, tokens: tokens),
               close + 1 < tokens.count, tokens[close + 1].text == "{",
-              let bodyClose = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+              let bodyClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                 at: close + 1, tokens: tokens),
               let parameters = parameters(open: stage + 3, close: close,
                 tokens: tokens, ranges: ranges) else { return nil }

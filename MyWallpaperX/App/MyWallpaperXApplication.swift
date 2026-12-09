@@ -293,7 +293,7 @@ enum MyWallpaperXApplication {
         coordinator.$isApplying.combineLatest(coordinator.$recoveryMessage).receive(on: DispatchQueue.main)
             .sink { [weak workspace] applying, recovery in workspace?.setPersonalSettingsReady(!applying && recovery == nil && !isPreparingLibraryTermination) }
             .store(in: &personalSettingsSubscriptions)
-        SettingsWindowController.shared.configurePersonalSettings(coordinator, reset: { resetLibrary() })
+        SettingsWindowController.configurePersonalSettings(coordinator, reset: { resetLibrary() })
         WallpaperManager.shared.$didFinishInitialIndexLoad.filter { $0 }.prefix(1)
             .sink { [weak coordinator, weak workspace] _ in
                 Task { @MainActor in

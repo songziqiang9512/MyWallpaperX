@@ -42,11 +42,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
     }
 
     private static func parsedFragment(_ source: String) -> Unit? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(source: source, stage: .fragment),
-            stage: .fragment
-        )
-        return syntax.diagnostics.isEmpty ? syntax.unit : nil
+        SceneAuthoredShaderFragmentSyntax.parse(source)
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
@@ -235,7 +231,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
                   tokens[index + 1].text == "(",
                   let slot = SceneShaderSourceTextFacts.textureSlot(tokens[index + 2].text),
                   tokens[index + 3].text == ",",
-                  let close = matchingDelimiter(
+                  let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                       at: index + 1,
                       tokens: tokens
                   ) else { return nil }
@@ -433,7 +429,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
               names.contains(tokens[0].text),
               tokens[1].text == "(",
               tokens.last?.text == ")",
-              matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1 else {
+              SceneAuthoredShaderTokenScanner.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1 else {
             return nil
         }
         var arguments: [[Token]] = []
@@ -485,23 +481,6 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
         })?.typeName
     }
 
-    private static func matchingDelimiter(
-        at index: Int,
-        tokens: [Token]
-    ) -> Int? {
-        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
-        guard tokens.indices.contains(index),
-              let closing = pairs[tokens[index].text] else { return nil }
-        var depth = 0
-        for cursor in index..<tokens.count {
-            if tokens[cursor].text == tokens[index].text { depth += 1 }
-            if tokens[cursor].text == closing {
-                depth -= 1
-                if depth == 0 { return cursor }
-            }
-        }
-        return nil
-    }
     // This is the two-color, alpha-preserving subcase of the same filter
     // contract. It consumes the already parsed unit and has no separate owner.
     nonisolated private struct RGBDifferenceSample {

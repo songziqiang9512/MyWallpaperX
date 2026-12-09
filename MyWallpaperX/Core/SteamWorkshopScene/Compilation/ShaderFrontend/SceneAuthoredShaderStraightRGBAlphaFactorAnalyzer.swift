@@ -22,7 +22,7 @@ nonisolated enum SceneAuthoredShaderStraightRGBAlphaFactorAnalyzer {
                   .assignmentExpression(
                       after: output, in: tokens, body: main.bodyRange
                   ), let construction = outputConstruction(expression),
-              let colorDefinition = uniqueDefinition(
+              let colorDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   construction.color,
                   types: ["vec4", "float4"],
                   before: output,
@@ -33,7 +33,7 @@ nonisolated enum SceneAuthoredShaderStraightRGBAlphaFactorAnalyzer {
                       after: colorDefinition, in: tokens, body: main.bodyRange
                   ), let slot = SceneAuthoredShaderColorTransferAnalyzer
                   .directTextureSampleSlot(colorInitializer),
-              let alphaDefinition = uniqueDefinition(
+              let alphaDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   construction.alpha,
                   types: ["float"],
                   before: output,
@@ -217,25 +217,6 @@ nonisolated enum SceneAuthoredShaderStraightRGBAlphaFactorAnalyzer {
         return (value[2].text, value[6].text)
     }
 
-    private static func uniqueDefinition(
-        _ name: String,
-        types: Set<String>,
-        before boundary: Int,
-        tokens: [Token],
-        body: Range<Int>
-    ) -> Int? {
-        let matches = body.filter { index in
-            index > body.lowerBound && index < boundary
-                && tokens[index].text == name
-                && types.contains(tokens[index - 1].text)
-                && index + 1 < tokens.count && tokens[index + 1].text == "="
-        }
-        guard matches.count == 1, let definition = matches.first,
-              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
-                  definition, tokens: tokens, body: body
-              ) else { return nil }
-        return definition
-    }
 
     private static func alphaProduct(
         _ expression: ArraySlice<Token>,

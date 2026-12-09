@@ -281,27 +281,6 @@ class WallpaperManager: ObservableObject {
         pathExists(normalizedPath(path))
     }
 
-
-    func findWallpaperIndex(forPath path: String) -> Int? {
-        // 主库索引查找只按标准化路径命中，避免同一文件被当成多份资源。
-        let normalized = normalizedPath(path)
-        return wallpapers.firstIndex { normalizedPath($0.path) == normalized }
-    }
-
-    @discardableResult
-    func upsertWallpaper(_ wallpaper: VideoWallpaper) -> String {
-        // 导入 / 恢复 / 预览资产回写都走同一条 upsert 入口，避免重复写入和多处 merge 规则分叉。
-        if let index = findWallpaperIndex(forPath: wallpaper.path) {
-            mergeWallpaper(wallpaper, into: &wallpapers[index])
-            return wallpapers[index].id
-        }
-
-        wallpapers.append(wallpaper)
-        return wallpaper.id
-    }
-
-
-
     private func mergeWallpaper(_ incoming: VideoWallpaper, into existing: inout VideoWallpaper) {
         // 合并策略只补缺不覆盖用户态数据，收藏/标签/缓存路径都尽量保留已有值。
         existing.thumbnailPath = existing.thumbnailPath ?? incoming.thumbnailPath

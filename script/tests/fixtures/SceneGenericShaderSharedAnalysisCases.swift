@@ -312,6 +312,21 @@ nonisolated enum SceneGenericShaderSharedAnalysisCases {
     }
 
     static func run() throws {
+        let prefix = "void main() { gl_FragColor = vec4(1.0); } /*"
+        let composed = prefix + String(repeating: "\u{E9}", count: 180_000) + "*/"
+        let decomposed = prefix + String(repeating: "e\u{301}", count: 180_000) + "*/"
+        precondition(composed == decomposed)
+        counter.reset()
+        for _ in 0..<2 {
+            precondition(SceneAuthoredShaderFragmentSyntax.parse(composed)?.source?.utf8
+                .elementsEqual(composed.utf8) == true)
+        }
+        precondition(counter.read() == 1, "Byte-identical fragments must reuse the strict parse")
+        precondition(SceneAuthoredShaderFragmentSyntax.parse(decomposed) == nil,
+            "A cache hit must not bypass the UTF-8 source size limit")
+        precondition(SceneAuthoredShaderFragmentSyntax.parse(composed) != nil,
+            "An oversized fragment must not suppress a valid byte-distinct fragment")
+
         var rows: [[String: Any]] = []
         for fixture in cases {
             counter.reset()
@@ -323,7 +338,10 @@ nonisolated enum SceneGenericShaderSharedAnalysisCases {
             let actual = sharedFacts(sharedAnalysis)
             let sharedParses = counter.read()
             precondition(actual == expected, "\(fixture.name): every source fact must remain identical")
-            precondition(originalParses == 7 && sharedParses == 1, "\(fixture.name): strict parse reuse")
+            // The shared fragment parse memo collapses the six stringFacts entry parses,
+            // so the old fixed total (7) is no longer meaningful. Keep the contract that
+            // the shared path parses once and the legacy path never parses less.
+            precondition(sharedParses == 1 && originalParses >= sharedParses, "\(fixture.name): strict parse reuse")
             if let index = fixture.positive { precondition(actual.present[index], "\(fixture.name): positive fact") }
             if let index = fixture.rejected { precondition(!actual.present[index], "\(fixture.name): changed semantics") }
             if fixture.requiresNilAnalysis {

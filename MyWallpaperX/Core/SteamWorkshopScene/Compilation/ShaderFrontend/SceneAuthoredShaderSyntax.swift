@@ -367,7 +367,7 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
               tokens[index].kind == .identifier,
               tokens[index + 1].kind == .identifier,
               tokens[index + 2].text == "(",
-              let close = matchingDelimiter(at: index + 2, tokens: tokens) else { return nil }
+              let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: index + 2, tokens: tokens) else { return nil }
         return (index..<(close + 1), (index + 3)..<close)
     }
 
@@ -378,7 +378,9 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
         guard let header = functionHeader(at: index, tokens: tokens),
               header.range.upperBound < tokens.count,
               tokens[header.range.upperBound].text == "{",
-              let bodyClose = matchingDelimiter(at: header.range.upperBound, tokens: tokens) else {
+              let bodyClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
+                  at: header.range.upperBound, tokens: tokens
+              ) else {
             return nil
         }
         return .init(
@@ -426,26 +428,6 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
             token: token,
             stage: stage
         )
-    }
-
-    static func matchingDelimiter(
-        at index: Int,
-        tokens: [SceneAuthoredShaderToken]
-    ) -> Int? {
-        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
-        guard tokens.indices.contains(index),
-              let closing = pairs[tokens[index].text] else {
-            return nil
-        }
-        var depth = 0
-        for cursor in index..<tokens.count {
-            if tokens[cursor].text == tokens[index].text { depth += 1 }
-            if tokens[cursor].text == closing {
-                depth -= 1
-                if depth == 0 { return cursor }
-            }
-        }
-        return nil
     }
 
     private static func recursiveFunctionDiagnostic(
@@ -509,9 +491,57 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
     }
 }
 
-/// Source-text facts shared by the authored shader frontend and the generic
-/// shader preparation. This file is compiled by every harness source subset that
-/// contains a caller, which is what lets the helpers live in exactly one place.
+/// Reuses the last fragment parse across the preparation analyzers.
+nonisolated enum SceneAuthoredShaderFragmentSyntax {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var lastParse: (source: String, unit: SceneAuthoredShaderSyntaxUnit?)?
+
+    static func parse(_ source: String) -> SceneAuthoredShaderSyntaxUnit? {
+        lock.lock()
+        let previous = lastParse
+        lock.unlock()
+        // The lexer uses UTF-8 bytes and scalar positions, unlike String equality.
+        if let previous, previous.source.utf8.elementsEqual(source.utf8) {
+            return previous.unit
+        }
+
+        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
+            lexerOutput: SceneAuthoredShaderLexer.lex(source: source, stage: .fragment),
+            stage: .fragment
+        )
+        let unit = syntax.diagnostics.isEmpty ? syntax.unit : nil
+        lock.lock()
+        lastParse = (source, unit)
+        lock.unlock()
+        return unit
+    }
+}
+
+extension SceneAuthoredShaderSyntaxAnalyzer {
+    /// The typed-declaration lookup every fragment analyzer repeats: the name is
+    /// declared exactly once with an accepted type and written unconditionally.
+    static func uniqueDefinition(
+        _ name: String,
+        types: Set<String>,
+        before boundary: Int,
+        tokens: [SceneAuthoredShaderToken],
+        body: Range<Int>
+    ) -> Int? {
+        let matches = body.filter { index in
+            index > body.lowerBound && index + 1 < boundary
+                && tokens[index].text == name
+                && types.contains(tokens[index - 1].text)
+                && tokens[index + 1].text == "="
+        }
+        guard matches.count == 1, let match = matches.first,
+              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
+                  match, tokens: tokens, body: body
+              ) else { return nil }
+        return match
+    }
+}
+
+/// Source-text facts shared by the authored shader frontend and generic preparation.
 nonisolated enum SceneShaderSourceTextFacts {
     static func escaped(_ source: String) -> String {
         NSRegularExpression.escapedPattern(for: source)
@@ -562,6 +592,38 @@ nonisolated extension SceneShaderSourceTextFacts {
         )
     }
 
+    /// A location is top-level when no unclosed brace precedes it inside `body`.
+    static func topLevel(_ location: Int, in body: NSRange, source: String) -> Bool {
+        guard body.location <= location, location <= NSMaxRange(body) else {
+            return false
+        }
+        let text = source as NSString
+        var depth = 0
+        for cursor in body.location ..< location {
+            switch text.character(at: cursor) {
+            case 123: depth += 1
+            case 125: depth -= 1
+            default: break
+            }
+            guard depth >= 0 else { return false }
+        }
+        return depth == 0
+    }
+
+    /// One terminal `return out;` tail proves a lowering did not add authority.
+    static func terminalTail(
+        after output: NSRange,
+        within body: NSRange,
+        source: String
+    ) -> Bool {
+        guard NSMaxRange(output) <= NSMaxRange(body) else { return false }
+        let tail = (source as NSString).substring(with: NSRange(
+            location: NSMaxRange(output),
+            length: NSMaxRange(body) - NSMaxRange(output)
+        ))
+        return matches(#"^\s*return\s+out\s*;\s*$"#, in: tail).count == 1
+    }
+
     static func capture(
         _ match: NSTextCheckingResult,
         _ index: Int,
@@ -579,6 +641,26 @@ nonisolated extension SceneShaderSourceTextFacts {
 nonisolated enum SceneAuthoredShaderTokenScanner {}
 
 nonisolated extension SceneAuthoredShaderTokenScanner {
+    static func matchingDelimiter(
+        at index: Int,
+        tokens: [SceneAuthoredShaderToken]
+    ) -> Int? {
+        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
+        guard tokens.indices.contains(index),
+              let closing = pairs[tokens[index].text] else {
+            return nil
+        }
+        var depth = 0
+        for cursor in index..<tokens.count {
+            if tokens[cursor].text == tokens[index].text { depth += 1 }
+            if tokens[cursor].text == closing {
+                depth -= 1
+                if depth == 0 { return cursor }
+            }
+        }
+        return nil
+    }
+
     /// Parentheses preserve an lvalue; a constructor/call creates a value.
     /// Peel only grouping around this exact reference before checking writes
     /// and indexing, so `(value.xy) += ...` cannot masquerade as a pure read.
@@ -670,7 +752,7 @@ nonisolated extension SceneAuthoredShaderTokenScanner {
         var values: [Int] = []
         for open in range.dropLast() where tokens[open].text == "["
             && tokens[open + 1].text == "[" {
-            guard let close = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+            guard let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                 at: open, tokens: tokens), close < range.upperBound,
                 close > open + 2, tokens[close - 1].text == "]" else { return nil }
             let attribute = tokens[(open + 2)..<(close - 1)]
