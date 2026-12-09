@@ -560,6 +560,7 @@ final class SceneResolvedMaterialFinalizerFixture {
             "arithmeticColorBoundary": fixture.failures.arithmeticColorBoundary,
             "preparedMaterialOwnership": preparedMaterialOwnershipCases(device),
             "preparedTextureCompanions": preparedTextureCompanionCases(),
+            "directProjectValueTypes": directUserValueTypeCases(),
             "preparedVariantFrames": scenePreparedVariantFrameCases(device),
             "preparedTextureFormats": preparedTextureFormatCases(),
         ]

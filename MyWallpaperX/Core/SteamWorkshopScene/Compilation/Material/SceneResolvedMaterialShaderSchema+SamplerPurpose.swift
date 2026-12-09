@@ -260,7 +260,14 @@ nonisolated extension SceneResolvedMaterialShaderSchema {
             guard candidatePurpose == nil || candidatePurpose == defaultPurpose else { return nil }
             return candidatePurpose ?? defaultPurpose
         }
-        return candidatePurpose ?? labelAlbedoPurpose(for: sampler)
+        if let purpose = candidatePurpose ?? labelAlbedoPurpose(for: sampler) { return purpose }
+        // An ordinary auxiliary asset read as a complete texel needs its
+        // authored channels, regardless of where the shader uses the value.
+        if sampler.slot > 0, sampler.channelUse == .wholeVector,
+           sampler.defaultTexture == nil, permitsOrdinarySourcePurpose(sampler) {
+            return .preservedChannels
+        }
+        return nil
     }
 
     /// Stock shaders can declare their only albedo slot through the editor

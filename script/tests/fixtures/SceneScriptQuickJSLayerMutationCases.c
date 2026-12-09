@@ -32,6 +32,166 @@ static MWXSceneQuickJSDomain *mutation_contract_domain(MWXSceneScriptQuickJSFixt
     return domain;
 }
 
+static void record_preloaded_material(void *opaque, const char *path, size_t length) {
+    const char name[] = "materials/procedural/renamed.json";
+    if (length == sizeof(name) - 1 && memcmp(name, path, length) == 0)
+        *(bool *)opaque = true;
+}
+
+typedef struct ModelStreamProbe {
+    uint64_t identity;
+    size_t updates, matching;
+} ModelStreamProbe;
+
+static void check_model_stream(void *opaque, const MWXSceneQuickJSModelStreams *streams) {
+    ModelStreamProbe *probe = opaque;
+    probe->updates++;
+    probe->matching += streams->identity == probe->identity && streams->vertices != NULL &&
+        streams->vertex_bytes == 21 * sizeof(float) && streams->vertices[0] == 11 &&
+        streams->vertex_revision == 2 && streams->indices == NULL;
+}
+
+static void model_data_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    MWXSceneQuickJSDomain *domain = mutation_contract_domain(fixture);
+    if (domain == NULL) return;
+    fixture->failures += mwx_fixture_check(mwx_scene_quickjs_domain_add_model_material(
+        domain, "materials/procedural/renamed.json") == MWX_SCENE_QUICKJS_OK,
+        "prepared model material", fixture->diagnostic);
+    const char *source =
+        "const renamed=engine.registerAsset(['materials','procedural','renamed.json'].join('/'),true);"
+        "const vertices=new Float32Array(30).subarray(2,23);"
+        "const indices=new Uint16Array([0,1,2]);"
+        "const format=[IModelData.POSITION,IModelData.COLOR];"
+        "let mesh,scratch,first,second;export function update(v){"
+        "if(v===1){vertices[0]=3;const shape={vertexFormat:format,vertexBuffer:vertices,"
+        "indexBuffer:indices,isVertexBufferDynamic:true,material:renamed};"
+        "if(thisScene.createModelData({shapes:[{...shape,material:'materials/missing.json'}]})!==null"
+        "||thisScene.createModelData({shapes:[{...shape,indexBuffer:new Uint16Array([8,1,2])}]})!==null)"
+        "throw new Error('invalid model admitted');"
+        "mesh=thisScene.createModelData({shapes:[shape]});"
+        "scratch=thisScene.createModelData({shapes:[shape]});"
+        "first=thisScene.createLayer({model:mesh});second=thisScene.createLayer(mesh);"
+        "shared.meshProbe=mesh;}"
+        "if(v===2){vertices[0]=11;scratch.applyData({vertexBuffer:vertices});mesh.applyData([{vertexBuffer:vertices}]);}"
+        "if(v===3){vertices[0]=19;mesh.applyData({vertexBuffer:vertices});"
+        "thisScene.destroyModelData(mesh);}"
+        "if(v===4){let failed=false;try{mesh.applyData({vertexBuffer:new Float32Array(7)});}"
+        "catch(e){failed=true;}if(!failed)throw new Error('resize accepted');"
+        "thisScene.destroyLayer(first);first=thisScene.createLayer({model:mesh});}"
+        "if(v===5){thisScene.destroyModelData(mesh);"
+        "if(thisScene.createLayer({model:mesh})!==null)throw new Error('destroyed model accepted');"
+        "second.visible=false;}return v;}";
+    bool registered = false;
+    mwx_scene_quickjs_domain_observe_asset_registrations(domain, record_preloaded_material, &registered);
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(
+        domain, source, strlen(source), 910, fixture->diagnostic, sizeof(fixture->diagnostic));
+    mwx_scene_quickjs_domain_observe_asset_registrations(domain, NULL, NULL);
+    fixture->failures += mwx_fixture_check(registered, "evaluated asset registration captured", "");
+    fixture->failures += mwx_fixture_configure_owner_layer(owner, 17, "procedural model owner");
+    fixture->failures += mwx_fixture_update(owner, 910, 1, MWX_SCENE_QUICKJS_OK, 1, "create and share model data");
+    uint64_t identity = 0;
+    const char *peer_source =
+        "export function update(v){if(thisScene.createLayer({model:shared.meshProbe})!==null)"
+        "throw new Error('foreign model attached');"
+        "try{shared.meshProbe.applyData({});}catch(e){return v;}return -1;}";
+    MWXSceneQuickJSOwner *peer = mwx_scene_quickjs_owner_create(domain, peer_source, strlen(peer_source), 911,
+        fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_configure_owner_layer(peer, 42, "separate model owner");
+    fixture->failures += mwx_fixture_update(peer, 911, 1, MWX_SCENE_QUICKJS_OK, 1, "foreign model handle rejected");
+    for (int step = 1; step <= 5; ++step) {
+        if (step == 3) {
+            fixture->failures += mwx_fixture_update(owner, 910, 3, MWX_SCENE_QUICKJS_OK, 3,
+                "stage geometry and handle destruction before frame admission");
+            mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+            continue;
+        }
+        if (step != 1) fixture->failures += mwx_fixture_update(owner, 910, step,
+            MWX_SCENE_QUICKJS_OK, step, "mutate and retire model data");
+        size_t matching = 0;
+        size_t count = mwx_scene_quickjs_owner_layer_mutation_count(owner);
+        for (size_t index = 0; index < count; ++index) {
+            MWXSceneQuickJSLayerMutation mutation = {0};
+            if (mwx_scene_quickjs_owner_layer_mutation_at(owner, index, &mutation,
+                    fixture->diagnostic, sizeof(fixture->diagnostic)) != MWX_SCENE_QUICKJS_OK) continue;
+            if (step == 1 && identity == 0) identity = mutation.model.identity;
+            if (step == 5) {
+                matching += mutation.dynamic && mutation.kind == MWX_SCENE_QUICKJS_LAYER_MUTATION_UPSERT &&
+                    mutation.visible == 0 && mutation.model.vertices == NULL;
+                continue;
+            }
+            if (mutation.model.vertices == NULL) continue;
+            matching += identity != 0 && mutation.model.identity == identity &&
+                mutation.model.vertex_bytes == 21 * sizeof(float) &&
+                mutation.model.vertices[0] == (step == 1 ? 3 : 11) &&
+                mutation.model.vertex_revision == (step == 1 ? 1 : 2) &&
+                mutation.model.index_bytes == 3 * sizeof(uint16_t) && mutation.model.indices[2] == 2;
+        }
+        ModelStreamProbe probe = {.identity = identity};
+        mwx_scene_quickjs_owner_take_model_mutations(owner, check_model_stream, &probe);
+        fixture->failures += mwx_fixture_check(matching == (step == 1 ? 2 : (step == 2 ? 0 : 1)) &&
+            (step == 2 ? count == 0 && probe.updates == 1 && probe.matching == 1 : probe.updates == 0),
+            "typed model revisions, shared topology, rollback, and layer lifetime", fixture->diagnostic);
+        ModelStreamProbe repeat = {.identity = identity};
+        mwx_scene_quickjs_owner_take_model_mutations(owner, check_model_stream, &repeat);
+        fixture->failures += mwx_fixture_check(repeat.updates == 0,
+            "untouched staged model streams are not emitted twice", fixture->diagnostic);
+        mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+    }
+    mwx_scene_quickjs_owner_destroy(peer);
+    mwx_scene_quickjs_owner_destroy(owner);
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
+static void screen_resize_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
+    MWXSceneQuickJSDomain *domain = mutation_contract_domain(fixture);
+    if (domain == NULL) return;
+    const char *source =
+        "let initialized=false;export function init(){initialized=true;}"
+        "export function resizeScreen(size){"
+        "if(!initialized||!(size instanceof Vec2)||size.x!==engine.screenResolution.x||"
+        "size.y!==engine.screenResolution.y)throw new Error('wrong resize frame');"
+        "thisLayer.origin=new Vec3(size.x,size.y,5);}";
+    MWXSceneQuickJSOwner *owner = mwx_scene_quickjs_owner_create(domain, source, strlen(source), 919,
+        fixture->diagnostic, sizeof(fixture->diagnostic));
+    fixture->failures += mwx_fixture_configure_owner_layer(owner, 17, "resize-only owner");
+    const struct { double width, height; bool event, commit; } steps[] = {
+        {3024, 1964, false, true}, {3024, 1964, false, true}, {1920, 1080, true, false},
+        {3024, 1964, false, true}, {1920, 1080, true, true}, {1920, 1080, false, true},
+        {3024, 1964, true, true},
+    };
+    for (size_t index = 0; index < sizeof(steps) / sizeof(steps[0]); ++index) {
+        MWXSceneQuickJSFrameInput frame = {
+            .time_of_day = 0.25, .frame_time = 1.0 / 60, .runtime = (double)index / 60,
+            .has_surface_input = 1, .canvas_width = 3840, .canvas_height = 2160,
+            .screen_width = index % 2 == 0 ? 2560 : 1920, .screen_height = 1440,
+            .resize_screen_width = steps[index].width, .resize_screen_height = steps[index].height,
+            .resize_canvas_width = 3840, .resize_canvas_height = 2160,
+        };
+        bool needs_resize = mwx_scene_quickjs_owner_needs_screen_resize(
+            owner, frame.resize_screen_width, frame.resize_screen_height);
+        double output = 0;
+        MWXSceneQuickJSResult status = mwx_scene_quickjs_owner_update_primitive_with_properties_mode(
+            owner, 919, 7, 0, 0, 0, &frame, NULL, 0, "{}", 2,
+            &output, fixture->diagnostic, sizeof(fixture->diagnostic), NULL);
+        size_t count = mwx_scene_quickjs_owner_layer_mutation_count(owner);
+        fixture->failures += mwx_fixture_check(status == MWX_SCENE_QUICKJS_OK && output == 7 &&
+            needs_resize == (index == 0 || steps[index].event) && count == steps[index].event,
+            "resize-only owner dispatches once per committed viewport change", fixture->diagnostic);
+        if (count != 0) {
+            MWXSceneQuickJSLayerMutation mutation = {0};
+            status = mwx_scene_quickjs_owner_layer_mutation_at(
+                owner, 0, &mutation, fixture->diagnostic, sizeof(fixture->diagnostic));
+            fixture->failures += mwx_fixture_check(status == MWX_SCENE_QUICKJS_OK &&
+                mutation.origin[0] == frame.resize_screen_width && mutation.origin[1] == frame.resize_screen_height,
+                "resize callback publishes authored side effects", fixture->diagnostic);
+        }
+        if (steps[index].commit) mwx_scene_quickjs_owner_commit_layer_mutations(owner);
+        else mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+    }
+    mwx_scene_quickjs_owner_destroy(owner);
+    mwx_scene_quickjs_domain_destroy(domain);
+}
+
 static void font_path_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
     int positive[2] = {0, 0}, same_intent[2] = {0, 0}, invalid = 0, rollback = 0;
     size_t unicode_bytes = 0;
@@ -365,6 +525,8 @@ static void layer_color_contract_cases(MWXSceneScriptQuickJSFixture *fixture) {
 
 void mwx_fixture_authored_layer_mutation_cases(MWXSceneScriptQuickJSFixture *fixture) {
     font_path_contract_cases(fixture);
+    model_data_contract_cases(fixture);
+    screen_resize_contract_cases(fixture);
     layer_color_contract_cases(fixture);
     image_alignment_cases(fixture);
     fixture->static_setter = mwx_scene_quickjs_owner_create(

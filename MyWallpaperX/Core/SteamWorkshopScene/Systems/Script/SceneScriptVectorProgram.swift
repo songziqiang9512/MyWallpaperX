@@ -423,7 +423,7 @@ nonisolated final class SceneScriptVectorProgram: @unchecked Sendable {
             if changedUserPropertiesJSON == nil,
                pendingPlaybackEvent == nil, pendingMediaEvent == nil,
                pendingPropertiesEvent == nil, pendingTimelineEvent == nil,
-               !binding.owner.requiresFrameEvaluation && !binding.hasCurrentAnimation {
+               !binding.owner.requiresFrameEvaluation(for: frame) && !binding.hasCurrentAnimation {
                 continue
             }
             // Init and callbacks share this evaluation's audio generation.

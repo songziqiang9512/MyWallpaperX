@@ -59,6 +59,12 @@ nonisolated final class SceneScriptValueOwner: @unchecked Sendable {
             || mwx_scene_quickjs_owner_has_pending_animation_events(handle)
     }
 
+    func requiresFrameEvaluation(for frame: SceneScriptFrameInput) -> Bool {
+        if requiresFrameEvaluation { return true }
+        guard let size = frame.resizeViewport?.screen else { return false }
+        return mwx_scene_quickjs_owner_needs_screen_resize(handle, size.x, size.y)
+    }
+
     /// Authored `init` runs once, before any other authored callback. A route
     /// that dispatches events ahead of the frame evaluation has to complete it
     /// first, or the callback would read pre-`init` state.

@@ -500,15 +500,16 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
             // shader source. Admit those producers only with a full-slot plan.
             guard instances[layer.id] == nil, layer.staticBaseTexturePath == nil,
                   pass.userTextureInputs.allSatisfy({ $0 == nil }),
-                  pass.userShaderValues.isEmpty,
                   pass.constantShaderValues.allSatisfy({ name, value in
                       sourceUniformIsAdmitted(name: name, value: value, proof: proof,
                           sceneScriptTargets: sceneScriptTargets, userPropertyProducers: userPropertyProducers)
                   }) else {
                 result[layer.id] = reject("dynamic-declaration-unsupported"); continue
             }
+            let directUserTypes = SceneMaterialPropertyBindingCompiler.directUserValueTypes(
+                for: pass, layerID: layer.id, producers: userPropertyProducers)
             let resolution = SceneAuthoredMaterialResolver.resolveSourceMaterial(
-                material: pass)
+                material: pass, directUserShaderValues: pass.userShaderValues.filter { directUserTypes[$0.key] != nil })
             guard let material = resolution.node, resolution.issues.isEmpty else {
                 result[layer.id] = reject("resolution:" + resolution.issues.joined(separator: ";")); continue
             }
@@ -537,6 +538,7 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 material: material, layerID: layer.id, materialPath: materialPath,
                 passIndex: pass.passIndex, shaderContract: contract, renderState: state,
                 authoredOnlyUniforms: proof?.authoredOnlyUniforms ?? [],
+                directUserValueTypes: directUserTypes,
                 bindsImageLayerColor: bindsImageLayerColor,
                 orthographicLightCounts: capturesMainTarget ? nil : orthographicLightCounts,
                 provenSceneScriptValueTargets: sceneScriptTargets
@@ -807,9 +809,6 @@ nonisolated struct SceneResolvedMaterialRuntimeCatalog {
                 SceneResolvedMaterialShaderSchema.sceneEnvironmentReference(
                     template: template, sampler: $0, slot: slot) != nil
             } == true
-        }
-        if template.bindsImageLayerColor, template.sourceLighting == nil, !readsSceneEnvironment {
-            return (.failure(.init(phase: .graph, code: .graphNodeInvalid, details: ["source-material-no-active-environment"])), [:], nil)
         }
         for slotIndex in 0 ..< 8 {
             let projection = demandProjection(

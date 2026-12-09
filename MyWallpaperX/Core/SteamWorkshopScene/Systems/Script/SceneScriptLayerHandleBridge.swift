@@ -2,6 +2,16 @@ import Foundation
 
 private nonisolated let sceneScriptMaximumOwnerLayerMutations = Int(MWX_SCENE_QUICKJS_MAX_LAYERS)
 
+private nonisolated extension SceneScriptModelGeometry {
+    init(copying streams: MWXSceneQuickJSModelStreams) {
+        self.init(identity: streams.identity,
+            vertices: streams.vertices.map { .init(revision: streams.vertex_revision,
+                bytes: Data(bytes: $0, count: streams.vertex_bytes)) },
+            indices: streams.indices.map { .init(revision: streams.index_revision,
+                bytes: Data(bytes: $0, count: streams.index_bytes)) })
+    }
+}
+
 /// Scene JSON and the renderer keep Euler angles in radians, while the public
 /// SceneScript layer API exposes degrees. Convert only at the VM boundary so
 /// authored storage, dynamic publication and world-frame math stay canonical.
@@ -479,6 +489,7 @@ nonisolated enum SceneScriptLayerMutationBridge {
         }
         var output: [SceneScriptLayerMutation] = []
         output.reserveCapacity(count)
+        var modelStreams: [UInt64: SceneScriptModelGeometry] = [:]
         for index in 0..<count {
             var raw = MWXSceneQuickJSLayerMutation()
             var diagnostic = [CChar](repeating: 0, count: 512)
@@ -574,6 +585,9 @@ nonisolated enum SceneScriptLayerMutationBridge {
                   assetPath.utf8.count <= maximumAssetPathBytes else {
                 return .failure(.invalidArgument("layer mutation string exceeds ABI limit"))
             }
+            if raw.model.identity != 0, modelStreams[raw.model.identity] == nil {
+                modelStreams[raw.model.identity] = .init(copying: raw.model)
+            }
             output.append(.init(
                 kind: kind,
                 isDynamic: raw.dynamic != 0, fields: fields,
@@ -598,11 +612,23 @@ nonisolated enum SceneScriptLayerMutationBridge {
                 imageAlignment: raw.image_alignment == 0 ? nil
                     : SceneScriptLayerMutation.imageAlignmentNames[Int(raw.image_alignment)],
                 size: raw.size_available == 0 ? nil : .init(raw.size.0, raw.size.1),
-                textTemplateIdentity: raw.text_template_identity
+                textTemplateIdentity: raw.text_template_identity, modelGeometry: modelStreams[raw.model.identity]
             ))
         }
-        return .success(output)
+        var batch: ModelMutationExport = (ownerTarget, modelStreams, output)
+        withUnsafeMutablePointer(to: &batch) { capture in
+            mwx_scene_quickjs_owner_take_model_mutations(owner, { opaque, value in
+                guard let opaque, let value else { return }
+                let capture = opaque.assumingMemoryBound(to: ModelMutationExport.self)
+                let geometry = capture.pointee.births[value.pointee.identity] ?? .init(copying: value.pointee)
+                capture.pointee.output.append(.modelUpdate(geometry, owner: capture.pointee.target))
+            }, capture)
+        }
+        return .success(batch.output)
     }
+
+    private typealias ModelMutationExport = (target: SceneDynamicTarget,
+        births: [UInt64: SceneScriptModelGeometry], output: [SceneScriptLayerMutation])
 }
 
 private nonisolated extension String {

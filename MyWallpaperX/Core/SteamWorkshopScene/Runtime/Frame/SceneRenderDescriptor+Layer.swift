@@ -25,6 +25,7 @@ nonisolated extension SceneRenderDescriptor {
         /// Prepared source semantics, never inferred from an empty pass list.
         var proceduralSolidSource: SceneMaterialRenderState.ProceduralSolidSource? = nil
         var staticModelPath: String? = nil
+        var scriptModelIdentity: UInt64? = nil
         var modelShadowCastIntent: SceneShadowCastIntent? = nil
         var usesPerspective: Bool? = nil
         let particlePath: String?

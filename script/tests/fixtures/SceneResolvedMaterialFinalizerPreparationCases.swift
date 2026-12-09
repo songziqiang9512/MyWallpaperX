@@ -222,6 +222,47 @@ func preparedTextureCompanionCases() -> [String: String] {
     return result
 }
 
+func directUserValueTypeCases() -> [String: Bool] {
+    var checks: [String: Bool] = [:]
+    let target = SceneDynamicTarget.materialConstant(layerID: fixtureLayerID, passIndex: 0,
+        name: "Surface", materialPath: "materials/renamed.json")
+    for hasDefault in [true, false] {
+        let metadata = hasDefault ? #"{"material":"Surface","default":"0.25 0.5 0.75"}"# : #"{"material":"Surface"}"#
+        let shader = contract(revision: "typed-project-value-\(hasDefault)", semanticProbes: false,
+            fragmentSourceOverride: """
+            uniform vec3 u_Surface; // \(metadata)
+            void main() { gl_FragColor = vec4(u_Surface, 1.0); }
+            """)
+        guard let shaderInput = prepared(shader), let frontend = SceneAuthoredShaderFrontend.compile(
+            vertexSource: shaderInput.vertex.source, fragmentSource: shaderInput.fragment.source).program else { return [:] }
+        let fields = frontend.uniformLayout.fields
+        let nonHost = fields.filter { SceneResolvedMaterialHostUniformSchema.resolve($0, activeTextureSlots: []) == nil }
+        guard let schema = try? SceneResolvedMaterialShaderSchema.activeUniforms(nonHost, prepared: shaderInput) else { return [:] }
+        for type in [SceneDynamicValueType.scalar, .vector3] {
+            let declaration = Template.UniformDeclaration(name: "Surface", value: .dynamic(.init(
+                target: target, valueContributors: [.userProperty("accent")], scriptAttachments: [],
+                authoredFallback: nil, authoredBindingKeys: [], directUserShaderValueType: type)))
+            let label = "\(type.rawValue)-default-\(hasDefault)"
+            do {
+                let bindings = try SceneResolvedMaterialProgramFinalizer.prepareUniformBindings(
+                    template: template(shader, uniformDeclarations: [declaration]), fields: fields,
+                    activeUniforms: schema, activeTextureSlots: [], neutralTextureResolution: nil)
+                let source = bindings.first { $0.field.authoredName == "u_Surface" }?.source
+                if type == .vector3, case .dynamic? = source {
+                    checks[label] = true
+                } else if hasDefault, let bytes = SceneResolvedMaterialUniformEncoder.encodeComponents([0.25, 0.5, 0.75], as: .float3) {
+                    checks[label] = source == .staticValue(bytes)
+                } else {
+                    checks[label] = false
+                }
+            } catch let error as SceneResolvedMaterialFailure {
+                checks[label] = type == .scalar && !hasDefault && error.code == .staticUniformBindingInvalid
+            } catch { checks[label] = false }
+        }
+    }
+    return checks
+}
+
 func reachabilityIdentityMismatchToken(_ device: MTLDevice) -> String {
     let shader = contract(revision: "reachability-identity-mismatch")
     let admitted = template(shader)

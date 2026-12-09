@@ -1230,7 +1230,8 @@ MWXSceneQuickJSDomain *mwx_scene_quickjs_domain_create(
         !mwx_scene_quickjs_install_value_host(domain) ||
         !install_input_host(domain) ||
         !mwx_scene_quickjs_install_storage_host(domain) ||
-        !mwx_scene_quickjs_install_layer_handle_class(domain)) {
+        !mwx_scene_quickjs_install_layer_handle_class(domain) ||
+        !mwx_scene_quickjs_install_model_data(domain)) {
         JS_FreeContext(domain->context);
         JS_FreeRuntime(domain->runtime);
         free(domain);
@@ -1255,6 +1256,9 @@ void mwx_scene_quickjs_domain_destroy(MWXSceneQuickJSDomain *domain) {
         free(domain->dynamic_image_resources[index].identity_key);
     }
     free(domain->dynamic_image_resources);
+    for (size_t index = 0; index < domain->model_material_count; ++index)
+        free(domain->model_materials[index]);
+    free(domain->model_materials);
     free(domain->video_observations);
     domain->asset_path_normalizer = NULL;
     if (domain->context != NULL) {
@@ -1664,6 +1668,9 @@ static MWXSceneQuickJSOwner *create_owner_with_budget(
         domain->value_only_guard_active = false;
         return NULL;
     }
+    JSValue resize = JS_GetPropertyStr(domain->context, owner->module, "resizeScreen");
+    owner->has_screen_resize_callback = JS_IsFunction(domain->context, resize);
+    JS_FreeValue(domain->context, resize);
     if (install_had_exception) JS_Throw(domain->context, install_previous_exception);
     domain->value_only_guard_active = false;
     if (result != NULL) *result = MWX_SCENE_QUICKJS_OK;
@@ -2226,6 +2233,12 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_update_primitive_with_properties_m
             user_properties_json, user_properties_length, &input, 1, boolean_value != 0,
             returned_value_field, event_value_produced, diagnostic, diagnostic_capacity);
     if (result != MWX_SCENE_QUICKJS_OK) goto failed;
+    if (!property_refresh) {
+        result = mwx_scene_quickjs_dispatch_screen_resize(owner, frame,
+            script_properties_json, script_properties_length, user_properties_json,
+            user_properties_length, diagnostic, diagnostic_capacity);
+        if (result != MWX_SCENE_QUICKJS_OK) goto failed;
+    }
     JSValue update = JS_UNDEFINED;
     if (!get_function(owner, "update", &update, diagnostic, diagnostic_capacity)) {
         result = MWX_SCENE_QUICKJS_EXCEPTION;
@@ -2491,6 +2504,10 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_update_string(
             return result;
         }
     }
+    MWXSceneQuickJSResult resize_result = mwx_scene_quickjs_dispatch_screen_resize(owner, frame,
+        script_properties_json, script_properties_length, user_properties_json,
+        user_properties_length, diagnostic, diagnostic_capacity);
+    if (resize_result != MWX_SCENE_QUICKJS_OK) return resize_result;
     JSValue update = JS_UNDEFINED;
     if (!get_function(owner, "update", &update, diagnostic, diagnostic_capacity)) {
         mwx_scene_quickjs_owner_discard_layer_mutations(owner);
@@ -2604,6 +2621,10 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_update_vector(
     result = mwx_scene_quickjs_dispatch_animation_events(owner, frame,
         script_properties_json, script_properties_length, user_properties_json, user_properties_length,
         current, dimensions, false, 0, event_value_produced, diagnostic, diagnostic_capacity);
+    if (result != MWX_SCENE_QUICKJS_OK) goto failed;
+    result = mwx_scene_quickjs_dispatch_screen_resize(owner, frame,
+        script_properties_json, script_properties_length, user_properties_json,
+        user_properties_length, diagnostic, diagnostic_capacity);
     if (result != MWX_SCENE_QUICKJS_OK) goto failed;
     JSValue update = JS_UNDEFINED;
     if (!get_function(owner, "update", &update, diagnostic, diagnostic_capacity)) {

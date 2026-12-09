@@ -107,16 +107,19 @@ nonisolated enum SceneAuthoredMaterialResolver {
     /// A source pass has no authored effect or graph bindings. The caller
     /// admits its model/material identity and rejects unsupported instances.
     nonisolated static func resolveSourceMaterial(
-        material: SceneRenderDescriptor.MaterialPassDescriptor
+        material: SceneRenderDescriptor.MaterialPassDescriptor,
+        directUserShaderValues: [String: String]? = nil
     ) -> SceneAuthoredMaterialResolution {
-        resolve(material: material, nodeIndex: 0, instance: .empty, bindings: [])
+        resolve(material: material, nodeIndex: 0, instance: .empty, bindings: [],
+                directUserShaderValues: directUserShaderValues)
     }
 
     private nonisolated static func resolve(
         material: SceneRenderDescriptor.MaterialPassDescriptor,
         nodeIndex: Int,
         instance: InstanceOverlay,
-        bindings: [Graph.Binding]
+        bindings: [Graph.Binding],
+        directUserShaderValues: [String: String]? = nil
     ) -> SceneAuthoredMaterialResolution {
         var issues: [String] = []
         guard let shaderPath = material.shaderPath, !shaderPath.isEmpty else {
@@ -150,7 +153,7 @@ nonisolated enum SceneAuthoredMaterialResolver {
             textureSlots: slots,
             combos: combos,
             constants: constants,
-            userShaderValues: material.userShaderValues,
+            userShaderValues: directUserShaderValues ?? material.userShaderValues,
             renderState: .init(
                 blending: material.blending,
                 depthTest: material.depthTest,

@@ -34,6 +34,9 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
                value.count <= 32, !value.isEmpty, value.allSatisfy({ $0 >= "0" && $0 <= "9" }) {
                 workshopID = workshopID ?? value
             }
+            if let path = registeredAssetPath(in: tokens, at: index) {
+                literals.append(path)
+            }
             guard index + 4 < tokens.count, tokens[index] == .identifier("thisScene"),
                   tokens[index + 1] == .symbol("."), tokens[index + 2] == .identifier("createLayer"),
                   tokens[index + 3] == .symbol("(") else { continue }
@@ -56,6 +59,16 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
             ))
         }
         return references
+    }
+
+    private static func registeredAssetPath(
+        in tokens: [SceneLaunchOriginTransitionToken], at index: Int
+    ) -> String? {
+        guard index + 5 < tokens.count, tokens[index] == .identifier("engine"),
+              tokens[index + 1] == .symbol("."), tokens[index + 2] == .identifier("registerAsset"),
+              tokens[index + 3] == .symbol("("), let path = tokens[index + 4].stringValue,
+              tokens[index + 5] == .symbol(",") || tokens[index + 5] == .symbol(")") else { return nil }
+        return normalizedPath(path)
     }
 
     private static func resolvedModelPath(

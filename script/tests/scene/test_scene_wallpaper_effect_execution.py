@@ -607,6 +607,16 @@ class SceneWallpaperEffectExecutionTests(unittest.TestCase):
             failures,
         )
 
+    def test_effect_execution_retains_dynamic_layer_route_identity(self) -> None:
+        route = effect_route_event(frame=16, origin="image", layer=-7,
+                                   operation="script-model")
+        metrics = benchmark.effect_execution_metrics(
+            effect_execution_log(16, [], [route])
+        )
+        self.assertEqual(metrics["validation_failures"], [])
+        self.assertEqual(len(metrics["encoded_route_operations"]), 1)
+        self.assertEqual(metrics["encoded_route_operations"][0]["layer_id"], -7)
+
     def test_effect_execution_degraded_encoded_route_is_non_pass(self) -> None:
         ordinary_route = effect_route_event(
             frame=17,

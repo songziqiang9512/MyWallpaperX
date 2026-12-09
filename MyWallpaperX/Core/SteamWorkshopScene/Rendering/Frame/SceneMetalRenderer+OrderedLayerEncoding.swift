@@ -212,6 +212,7 @@ nonisolated extension SceneMetalRenderer {
         sceneColor: SceneResolvedMaterialSubmissionCoordinator.SceneColorReservation?,
         frameProjection: SceneMetalRendererFrameWorldProjection,
         layerTopology: SceneScriptLayerTopologySnapshot?,
+        sourceUpdateTransaction: SceneSourceUpdateTransaction,
         initialVideoPresentation: inout InitialVideoPresentation?
     ) -> FrameOutcome? {
 #if DEBUG
@@ -223,6 +224,7 @@ nonisolated extension SceneMetalRenderer {
         var dynamicPassthroughLayerCount = 0
         var pointLitStaticModelLayerIDs: [Int] = []
 #endif
+        scriptModelPipeline?.beginFrame(with: layerTopology)
         var readyGraphOutputLayerIDs = preparedGraphOutputLayerIDs
         var stopsAfterClaimedFailure = initiallyStopped
         var lastLayerPass: SceneMainPassEncoder?
@@ -626,6 +628,30 @@ nonisolated extension SceneMetalRenderer {
                 }
 #if DEBUG
                 if collectsPointLightExecutionEvidence, lit { pointLitStaticModelLayerIDs.append(layer.id) }
+#endif
+            case "scriptModel":
+                guard let modelID = layer.scriptModelIdentity,
+                      let geometry = layerTopology?.modelGeometryByID[modelID],
+                      let world = frameWorldFrames[layer.id] else { continue }
+                let alpha = SceneDynamicLayerValues.alpha(
+                    layerID: layer.id, authoredValue: layer.alpha, snapshot: frameContext.dynamicValues)
+                if alpha <= 0 { continue }
+                let color = SceneDynamicLayerValues.color(
+                    layerID: layer.id, authoredValue: layer.colorRGB,
+                    snapshot: frameContext.dynamicValues)
+                let model = authoredGeometryModelMatrix(
+                    for: layer, worldFrame: world, authoredSize: .zero,
+                    usesPerspective: cameraFrame.resolvesPerspective(for: layer),
+                    dynamicValues: frameContext.dynamicValues)
+                let drawn = scriptModelPipeline?.draw(geometry,
+                    transform: cameraFrame.viewProjection(for: layer) * model,
+                    tint: SIMD4(color, alpha), pass: layerMainPass,
+                    transaction: sourceUpdateTransaction) == true
+#if DEBUG
+                effectExecutionTrace?.recordRouteOperation(
+                    layerID: layer.id, origin: Self.effectExecutionOrigin(for: layer.contentKind),
+                    operation: "script-model", outcome: drawn ? .encoded : .failed(reasonCode: "script-model-unavailable")
+                )
 #endif
             case "quad":
                 if !drawQuadLayer(

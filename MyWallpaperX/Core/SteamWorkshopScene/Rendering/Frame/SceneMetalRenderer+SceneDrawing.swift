@@ -993,7 +993,7 @@ nonisolated extension SceneMetalRenderer {
             performanceTelemetry: performanceTelemetry,
             sceneColor: sceneColor,
             frameProjection: frameProjection,
-            layerTopology: layerTopology,
+            layerTopology: layerTopology, sourceUpdateTransaction: sourceUpdateTransaction,
             initialVideoPresentation: &initialVideoPresentation
         )
     }

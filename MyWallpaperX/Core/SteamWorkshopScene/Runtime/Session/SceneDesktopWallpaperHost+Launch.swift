@@ -841,6 +841,8 @@ extension SceneDesktopWallpaperHost {
         baseMaterialProviderBindings = baseMaterialProviderBindings
             .preparingDynamicImageMaterials(resourceCatalog.lightingProfiles)
         try propertyVectorScriptProgram.domain?.configurePreparedResourceLayerCatalog(preparedResourceLayerTemplates)
+        let usesScriptModels = try propertyVectorScriptProgram.domain?.prepareModelMaterials(
+            resourceView: model.resourceView, checkCancellation: { try cancellation?.check() }) == true
 #if DEBUG
         NSLog("MWX LAUNCH-STAGE: stage=first-surface-join elapsedMs=%.0f", (CACurrentMediaTime() - resourcesStageStart) * 1000)
 #endif
@@ -852,6 +854,7 @@ extension SceneDesktopWallpaperHost {
             sceneScriptStringProgram: sceneScriptStringProgram,
             sceneScriptOwnerLayerIDs: sceneScriptOwnerLayerIDs,
             preparedResourceLayerTemplates: preparedResourceLayerTemplates,
+            usesScriptModels: usesScriptModels,
             utilitySourceRoutes: SceneUtilityLayerSourceRoute.preparedResolutions(
                 in: runtimeInput.renderDescriptor,
                 resolvedMaterialLayerIDs: firstSurfaceRuntime.executionLayerIDs

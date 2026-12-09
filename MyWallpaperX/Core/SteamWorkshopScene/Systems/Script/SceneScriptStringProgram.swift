@@ -458,7 +458,7 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
             let hasPendingCallback = changedUserPropertiesJSON != nil
                 || playback != nil || properties != nil || thumbnail != nil
                 || timeline != nil
-            guard hasPendingCallback || binding.requiresFrameEvaluation else {
+            guard hasPendingCallback || binding.requiresFrameEvaluation(for: frame) else {
                 continue
             }
             if binding.hasAudioRegistration {

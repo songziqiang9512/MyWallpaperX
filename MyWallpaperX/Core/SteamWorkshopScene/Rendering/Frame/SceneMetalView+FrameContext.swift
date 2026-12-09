@@ -2,6 +2,13 @@ import CoreGraphics
 import QuartzCore
 
 extension SceneMetalView {
+    var sceneCanvasSize: CGSize {
+        let size = metalLayer.drawableSize
+        let camera = renderer.renderDescriptor.camera
+        return .init(width: CGFloat(camera.orthoWidth ?? Float(size.width)),
+                     height: CGFloat(camera.orthoHeight ?? Float(size.height)))
+    }
+
     var shouldDeferResolvedMaterialFrame: Bool {
         renderer.imageCompositor.shouldDeferResolvedMaterialFrame
     }
@@ -28,10 +35,7 @@ extension SceneMetalView {
         return SceneFrameContext(
             timing: timing,
             dynamicValues: dynamicValues,
-            canvasSize: CGSize(
-                width: CGFloat(camera.orthoWidth ?? Float(screenSize.width)),
-                height: CGFloat(camera.orthoHeight ?? Float(screenSize.height))
-            ),
+            canvasSize: sceneCanvasSize,
             screenSize: screenSize,
             pointer: pointerState,
             cameraParallaxPosition: parallaxEnabled ? parallax : .zero,

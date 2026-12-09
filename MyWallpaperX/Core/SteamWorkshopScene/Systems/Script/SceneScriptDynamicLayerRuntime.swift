@@ -34,6 +34,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     private var authoredDefinitionsByTarget:
         [SceneDynamicTarget: SceneDynamicTargetDefinition] = [:]
     private var order: [Int]
+    private var modelGeometryByID: [UInt64: SceneScriptModelGeometry] = [:]
     private var dynamicLayersByID: [Int: SceneRenderDescriptor.Layer] = [:]
     private var dynamicLayerCreatorTargetsByID: [Int: SceneDynamicTarget] = [:]
     private var textTemplateIdentitiesByLayerID: [Int: UInt64] = [:]
@@ -138,6 +139,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         }
         return .init(
             particlePlayback: particlePlayback,
+            modelGeometryByID: modelGeometryByID,
             topologyRevision: topologyRevision,
             dynamicLayers: cachedDynamicLayers,
             renderOrderLayerIDs: order,
@@ -149,7 +151,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     func apply(
         _ mutations: [SceneScriptLayerMutation]
     ) -> Result<Void, SceneScriptScalarRuntimeFailure> {
-        guard mutations.count <= Self.maximumOwnerMutationWork else {
+        guard mutations.count(where: { $0.kind != .modelUpdate }) <= Self.maximumOwnerMutationWork else {
             return .failure(.mutationOverflow("frame layer mutation budget exceeded"))
         }
         return apply(mutations, publishingTopologyRevision: true).map { _ in () }
@@ -166,6 +168,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     ) -> Result<AppliedChanges, SceneScriptScalarRuntimeFailure> {
         var candidateOrder = order
         var candidateLayers = dynamicLayersByID
+        var candidateMeshes = modelGeometryByID
         var candidateCreators = dynamicLayerCreatorTargetsByID
         var candidateTextTemplates = textTemplateIdentitiesByLayerID
         var candidateDestroyedAuthoredLayerIDs = destroyedAuthoredLayerIDs
@@ -176,7 +179,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         // Values and membership validate locally. Only the domain journal
         // projects render order after the accepted owner set has settled.
         var requiresRetirement = false
-        for mutation in mutations {
+        for mutation in mutations where mutation.kind != .modelUpdate {
             let usesDescriptorTransform = mutation.isDynamic
                 && (mutation.kind == .upsert || mutation.isNewborn)
             let transformIsValid = [mutation.origin, mutation.scale, mutation.angles].allSatisfy {
@@ -430,7 +433,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                 continue
             }
             let pointSizeTarget = SceneDynamicTarget.text(layerID: mutation.layerID, field: .pointSize)
-            let hasPointSizeInput = mutation.assetPath == nil && (
+            let hasPointSizeInput = mutation.assetPath == nil && mutation.modelGeometry == nil && (
                 mutation.isNewborn || mutation.kind == .destroy || mutation.fields.contains(.pointSize)
                     || candidateDefinitions[pointSizeTarget] != nil
             )
@@ -492,6 +495,11 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                         return .failure(.invalidArgument("composition requires an orthographic canvas"))
                     }
                     prepared = .preparedResourceLayer(mutation, template: template)
+                } else if let geometry = mutation.modelGeometry {
+                    guard mutation.isNewborn, geometry.vertices != nil, geometry.indices != nil else {
+                        return .failure(.invalidArgument("script model geometry is unavailable"))
+                    }
+                    prepared = .scriptModel(mutation, identity: geometry.identity)
                 } else {
                     prepared = .dynamicText(mutation)
                 }
@@ -545,8 +553,16 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
                         order: &candidateDefinitionOrder, definitions: &candidateDefinitions)
                 }
             }
+            if let geometry = mutation.modelGeometry {
+                candidateMeshes[geometry.identity] = candidateMeshes[geometry.identity]?.merging(with: geometry) ?? geometry
+            }
             if existingLayer == nil {
                 candidateLayers[mutation.layerID] = layer
+            }
+        }
+        for mutation in mutations where mutation.kind == .modelUpdate {
+            if let geometry = mutation.modelGeometry, let current = candidateMeshes[geometry.identity] {
+                candidateMeshes[geometry.identity] = current.merging(with: geometry)
             }
         }
         if !deferringFinalization {
@@ -574,6 +590,9 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         )
         order = candidateOrder
         dynamicLayersByID = candidateLayers
+        modelGeometryByID = requiresRetirement
+            ? retainingModelGeometry(candidateMeshes, usedBy: candidateLayers)
+            : candidateMeshes
         dynamicLayerCreatorTargetsByID = candidateCreators
         textTemplateIdentitiesByLayerID = requiresRetirement
             ? candidateTextTemplates.filter { candidateLayers[$0.key] != nil }
@@ -654,6 +673,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
     ) -> SceneScriptLayerMutationPlan {
         let originalOrder = order
         let originalLayers = dynamicLayersByID
+        let originalMeshes = modelGeometryByID
         let originalCreators = dynamicLayerCreatorTargetsByID
         let originalTextTemplates = textTemplateIdentitiesByLayerID
         let originalDestroyedAuthoredLayerIDs = destroyedAuthoredLayerIDs
@@ -671,6 +691,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         let rejectedOwners = Set(outcome.failures.compactMap(\.ownerTarget))
         let plan = SceneScriptLayerMutationPlan(
             particlePlayback: particlePlayback,
+            modelGeometryByID: publishCandidate ? modelGeometryByID : originalMeshes,
             outcome: outcome,
             order: publishCandidate ? order : originalOrder,
             dynamicLayersByID: publishCandidate ? dynamicLayersByID : originalLayers,
@@ -696,6 +717,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         )
         order = originalOrder
         dynamicLayersByID = originalLayers
+        modelGeometryByID = originalMeshes
         dynamicLayerCreatorTargetsByID = originalCreators
         textTemplateIdentitiesByLayerID = originalTextTemplates
         destroyedAuthoredLayerIDs = originalDestroyedAuthoredLayerIDs
@@ -835,6 +857,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         particlePlayback = plan.particlePlayback
         order = plan.order
         dynamicLayersByID = plan.dynamicLayersByID
+        modelGeometryByID = plan.modelGeometryByID
         dynamicLayerCreatorTargetsByID = plan.dynamicLayerCreatorTargetsByID
         textTemplateIdentitiesByLayerID = plan.textTemplateIdentitiesByLayerID
         destroyedAuthoredLayerIDs = plan.destroyedAuthoredLayerIDs
@@ -870,7 +893,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
         var requiresRetirement = false
         for owner in ownerOrder {
             guard let callbacks = grouped[owner] else { continue }
-            guard callbacks.count <= Self.maximumOwnerMutationWork else {
+            guard callbacks.count(where: { $0.kind != .modelUpdate }) <= Self.maximumOwnerMutationWork else {
                 failures.append(.init(ownerTarget: owner,
                     failure: .mutationOverflow("owner layer mutation budget exceeded")))
                 continue
@@ -903,6 +926,7 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             definitionOrder: &authoredDefinitionOrder, definitions: &authoredDefinitionsByTarget,
             values: &authoredLayerValues)
         if requiresRetirement {
+            modelGeometryByID = retainingModelGeometry(modelGeometryByID, usedBy: dynamicLayersByID)
             textTemplateIdentitiesByLayerID = textTemplateIdentitiesByLayerID.filter { dynamicLayersByID[$0.key] != nil }
         }
         return .init(
@@ -910,6 +934,15 @@ nonisolated final class SceneScriptDynamicLayerRuntime: @unchecked Sendable {
             committedDynamicMutationCount: committedDynamicMutationCount,
             failures: failures
         )
+    }
+
+    private func retainingModelGeometry(
+        _ geometry: [UInt64: SceneScriptModelGeometry],
+        usedBy layers: [Int: SceneRenderDescriptor.Layer]
+    ) -> [UInt64: SceneScriptModelGeometry] {
+        guard !geometry.isEmpty else { return geometry }
+        let live = Set(layers.values.compactMap(\.scriptModelIdentity))
+        return geometry.filter { live.contains($0.key) }
     }
 
     private func projectedLayerOrder(for candidate: [Int], accepting owners: Set<UInt64>)

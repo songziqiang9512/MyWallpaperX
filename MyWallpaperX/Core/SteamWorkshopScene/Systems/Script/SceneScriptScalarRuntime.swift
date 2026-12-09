@@ -105,6 +105,7 @@ nonisolated final class SceneScriptQuickJSDomain: @unchecked Sendable {
     var layerCatalogSignature: String?
     var dynamicImageAvailableModelPaths: [String] = []
     var dynamicImageRequestedModelPaths: Set<String> = []
+    var preloadRegisteredAssetPaths: Set<String> = []
     var retainsModelDefaultAliases = false
     var preparedResourceLayerCatalog: [String: SceneScriptPreparedResourceLayerTemplate]?
     var layerSnapshotGeneration: UInt64 = 0
@@ -256,16 +257,23 @@ nonisolated enum SceneScriptScalarRuntimeFailure: Error, Equatable, Sendable {
 }
 
 nonisolated struct SceneScriptFrameInput: Equatable, Sendable {
+    nonisolated struct ResizeViewport: Equatable, Sendable {
+        let canvas: SIMD2<Double>
+        let screen: SIMD2<Double>
+    }
+
     let timeOfDay: Double
     let wallTimeMilliseconds: Double
     let frameTime: TimeInterval
     let runtime: TimeInterval
     let surface: SceneScriptSurfaceInput?
+    let resizeViewport: ResizeViewport?
 
     init(
         timing: SceneFrameTiming,
         timeZone: TimeZone = .current,
-        surface: SceneScriptSurfaceInput? = nil
+        surface: SceneScriptSurfaceInput? = nil,
+        resizeViewport: ResizeViewport? = nil
     ) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -283,6 +291,7 @@ nonisolated struct SceneScriptFrameInput: Equatable, Sendable {
         frameTime = max(timing.simulationFrameTime, 0)
         runtime = max(timing.sceneTime, 0)
         self.surface = surface
+        self.resizeViewport = resizeViewport
     }
     init(replacingSurfaceOf frame: SceneScriptFrameInput, with surface: SceneScriptSurfaceInput?) {
         timeOfDay = frame.timeOfDay
@@ -290,6 +299,7 @@ nonisolated struct SceneScriptFrameInput: Equatable, Sendable {
         frameTime = frame.frameTime
         runtime = frame.runtime
         self.surface = surface
+        resizeViewport = frame.resizeViewport
     }
     var quickJSValue: MWXSceneQuickJSFrameInput {
         MWXSceneQuickJSFrameInput(
@@ -307,7 +317,11 @@ nonisolated struct SceneScriptFrameInput: Equatable, Sendable {
             cursor_screen_x: surface?.cursorScreenPosition.x ?? 0,
             cursor_screen_y: surface?.cursorScreenPosition.y ?? 0,
             cursor_left_down: surface?.cursorLeftDown == true ? 1 : 0,
-            wall_time_milliseconds: wallTimeMilliseconds
+            wall_time_milliseconds: wallTimeMilliseconds,
+            resize_screen_width: resizeViewport?.screen.x ?? 0,
+            resize_screen_height: resizeViewport?.screen.y ?? 0,
+            resize_canvas_width: resizeViewport?.canvas.x ?? 0,
+            resize_canvas_height: resizeViewport?.canvas.y ?? 0
         )
     }
 }

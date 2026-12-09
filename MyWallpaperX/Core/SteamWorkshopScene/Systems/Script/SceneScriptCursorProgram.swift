@@ -202,6 +202,7 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
         var authoredMutationIndices: [
             SceneScriptCursorAuthoredMutationKey: Int
         ] = [:]
+        var modelMutationIndices: [UInt64: Int] = [:]
         func discardCandidates(ownerTarget: SceneDynamicTarget) {
             cameras.removeAll { $0.ownerTarget == ownerTarget }
             materialFunctions.removeAll { $0.ownerTarget == ownerTarget }
@@ -214,13 +215,14 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
             videos.removeAll { $0.ownerTarget == ownerTarget }
             particles.removeAll { $0.ownerTarget == ownerTarget }
             authoredMutationIndices = [:]
-            for (index, candidate) in layers.enumerated()
-                where !candidate.mutation.isDynamic
-                    && candidate.mutation.kind == .upsert {
-                authoredMutationIndices[.init(
-                    ownerTarget: candidate.ownerTarget,
-                    targetLayerID: candidate.mutation.layerID
-                )] = index
+            modelMutationIndices = [:]
+            for (index, candidate) in layers.enumerated() {
+                if let identity = candidate.mutation.modelUpdateIdentity {
+                    modelMutationIndices[identity] = index
+                } else if !candidate.mutation.isDynamic, candidate.mutation.kind == .upsert {
+                    authoredMutationIndices[.init(ownerTarget: candidate.ownerTarget,
+                        targetLayerID: candidate.mutation.layerID)] = index
+                }
             }
         }
         func appendOwnerMutations(
@@ -256,6 +258,15 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                 ownerAnimations.map { (ownerTarget, $0) }
             )
             for mutation in ownerLayers {
+                if let identity = mutation.modelUpdateIdentity {
+                    if let index = modelMutationIndices[identity] {
+                        layers[index].mutation = layers[index].mutation.merging(with: mutation)
+                    } else {
+                        modelMutationIndices[identity] = layers.count
+                        layers.append((ownerTarget, mutation))
+                    }
+                    continue
+                }
                 guard !mutation.isDynamic, mutation.kind == .upsert else {
                     layers.append((ownerTarget, mutation))
                     continue
@@ -434,13 +445,12 @@ nonisolated final class SceneScriptCursorProgram: @unchecked Sendable {
                 removeCaptureIfOrphaned(layerID: binding.layerID)
             }
         }
-        // Standalone cursor owners have no init/update value route, but their
-        // callbacks can schedule timers. Advance only that owner's existing VM
-        // cadence; borrowed owners are advanced by their value Program later.
+        // Borrowed owners advance in their value Program. Standalone owners
+        // use the same cadence to run timers and screen-size events.
         for binding in bindings where binding.ownsOwner
             && !disabledTargets.contains(binding.ownerTarget)
             && failures[binding.ownerTarget] == nil
-            && mwx_scene_quickjs_owner_active_timer_count(binding.owner.handle) > 0 {
+            && binding.owner.requiresFrameEvaluation(for: frame) {
             let ownerTarget = binding.ownerTarget
             let evaluation: Result<SceneScriptValueEvaluation, SceneScriptScalarRuntimeFailure>
             if let propertiesJSON = scriptPropertiesJSONCache.value(

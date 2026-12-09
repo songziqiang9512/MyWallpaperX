@@ -44,9 +44,42 @@ HARNESS = HARNESS.replace('let payload: [String: Any] = [', 'var payload: [Strin
     '        payload["rawLayerColors"] = rawLayerColors()\n'
     '        payload["soundHandleVolume"] = soundHandleVolume()\n'
     '        payload["imageAlignment"] = imageAlignment()\n'
+    '        payload["scriptModel"] = scriptModelGeometry()\n'
     '        let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])')
 HARNESS += r'''
 extension Harness {
+    static func scriptModelGeometry() -> [String: Bool] {
+        let descriptor = SceneRenderDescriptor(layers: [], renderOrderLayerIDs: [])
+        let runtime = SceneScriptDynamicLayerRuntime(descriptor: descriptor, authoredMutationLayerIDs: [])
+        let indices = SceneScriptModelGeometry.Stream(revision: 1, bytes: Data([0, 0, 1, 0, 2, 0]))
+        let vertex1 = SceneScriptModelGeometry.Stream(revision: 1, bytes: Data(repeating: 0, count: 84))
+        let vertex2 = SceneScriptModelGeometry.Stream(revision: 2, bytes: Data(repeating: 1, count: 84))
+        var created = mutation(-1, fields: [.created])
+        created.modelGeometry = .init(identity: 4, vertices: vertex1, indices: indices)
+        var second = mutation(-2, fields: [.created])
+        second.modelGeometry = created.modelGeometry
+        _ = runtime.apply([created, second])
+        let published = runtime.snapshot()
+        let updated = SceneScriptLayerMutation.modelUpdate(
+            .init(identity: 4, vertices: vertex2), owner: .layer(layerID: 1, field: .origin))
+        let plan = runtime.preflightIsolatingOwners([updated, mutation(-1)])
+        let isolated = runtime.snapshot().modelGeometryByID[4]?.vertices == vertex1
+        runtime.commit(plan)
+        let current = runtime.snapshot()
+        let revised = current.modelGeometryByID[4]
+        _ = runtime.apply([mutation(-1, kind: .destroy)])
+        let survives = runtime.snapshot().modelGeometryByID[4]?.vertices == vertex2
+        _ = runtime.apply([mutation(-2, kind: .destroy)])
+        return [
+            "birth": published.modelGeometryByID[4]?.vertices == vertex1,
+            "readOnlyPlan": isolated,
+            "coalescingAndStableStreams": revised?.vertices == vertex2 && revised?.indices == indices,
+            "stableTopology": current.topologyRevision == published.topologyRevision,
+            "oneSharedRecord": current.dynamicLayers.count == 2 && current.modelGeometryByID.count == 1,
+            "retirement": survives && runtime.snapshot().modelGeometryByID[4] == nil,
+        ]
+    }
+
     static func imageAlignment() -> [String: Bool] {
         let path = "models/alignment-probe.json"
         var image = SceneRenderDescriptor.Layer(id: 10, visible: true, originXYZ: nil, scaleXYZ: nil,
@@ -611,6 +644,10 @@ class SceneScriptDynamicLayerRuntimeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_model_data_uses_the_existing_owner_transaction(self) -> None:
+        for behavior, passed in self.result["scriptModel"].items():
+            self.assertTrue(passed, behavior)
 
     def test_image_alignment_is_published_as_a_live_value(self) -> None:
         for behavior, passed in self.result["imageAlignment"].items():

@@ -89,23 +89,36 @@ nonisolated extension SceneRenderDescriptor.Layer {
         )
     }
 
+    static func scriptModel(_ mutation: SceneScriptLayerMutation, identity: UInt64) -> Self {
+        var layer = scriptLayer(mutation, contentKind: "scriptModel", style: nil)
+        layer.scriptModelIdentity = identity
+        return layer
+    }
+
     static func dynamicText(_ mutation: SceneScriptLayerMutation) -> Self? {
         guard mutation.isDynamic,
               mutation.kind == SceneScriptLayerMutation.Kind.upsert || mutation.isNewborn,
               mutation.text.utf8.count <= 4_096,
               let pointSize = SceneTextDescriptor.renderedPointSize(mutation.pointSize) else { return nil }
-        let color = [mutation.color.x, mutation.color.y, mutation.color.z].map {
-            Float(max(0, min($0, 1)))
-        }
+        let color = [mutation.color.x, mutation.color.y, mutation.color.z].map(Float.init)
         let style = SceneTextDescriptor.parse([
             "font": mutation.font, "pointsize": pointSize, "color": color,
         ])
+        return scriptLayer(mutation, contentKind: "text", style: style)
+    }
+
+    private static func scriptLayer(
+        _ mutation: SceneScriptLayerMutation, contentKind: String, style: SceneTextDescriptor?
+    ) -> Self {
+        let color = [mutation.color.x, mutation.color.y, mutation.color.z].map {
+            Float(max(0, min($0, 1)))
+        }
         let origin = [mutation.origin.x, mutation.origin.y, mutation.origin.z].map(Float.init)
         let scale = [mutation.scale.x, mutation.scale.y, mutation.scale.z].map(Float.init)
         let angles = [mutation.angles.x, mutation.angles.y, mutation.angles.z].map(Float.init)
         return SceneRenderDescriptor.Layer(
             id: mutation.layerID, layerIndex: mutation.orderIndex, name: nil,
-            cameraPath: nil, contentKind: "text", imagePath: nil, usesPerspective: mutation.perspective, particlePath: nil,
+            cameraPath: nil, contentKind: contentKind, imagePath: nil, usesPerspective: mutation.perspective, particlePath: nil,
             spotLight: nil, particleInstanceOverride: nil, utilityLayer: nil,
             dependencyLayerIDs: [], authoredDependencies: [], parentID: nil,
             childLayerIDs: [], attachmentName: nil, parentAttachmentBindFrame: nil,
@@ -116,7 +129,7 @@ nonisolated extension SceneRenderDescriptor.Layer {
             scaleXYZ: scale, anglesXYZ: angles, parallaxDepthXY: [0, 0],
             disablesParallaxPropagation: false, timelines: [], timelineDiagnostics: [],
             particleTimelines: [], particleTimelineDiagnostics: [], modelCropOffsetXY: nil,
-            puppetMeshPath: nil, text: mutation.text, textStyle: style,
+            puppetMeshPath: nil, text: contentKind == "text" ? mutation.text : nil, textStyle: style,
             scriptBindings: nil, textureAnimationScripts: nil, hasInlineScript: false,
             effects: [], effectFiles: [], texturePaths: []
         )

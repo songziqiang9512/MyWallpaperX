@@ -256,6 +256,21 @@ private func coordinateFragment(
     """
 }
 
+private func auxiliaryRGBA(slot: Int, channel: String, renamed: Bool) -> Schema.Sampler? {
+    let value = renamed ? "detail" : "sampled"
+    let lookup = renamed ? "texture2DLod" : "texSample2DLod"
+    let fragment = """
+    varying vec4 v_TexCoord;
+    uniform sampler2D g_Texture0; // {"hidden":true}
+    uniform sampler2D g_Texture\(slot);
+    void main() {
+        vec4 \(value) = vec4(\(lookup)(g_Texture\(slot), v_TexCoord.xy, 1.0)\(channel));
+        gl_FragColor = texSample2D(g_Texture0, v_TexCoord.xy) * \(value);
+    }
+    """
+    return activeSamplers(fragment)[slot]
+}
+
 @main
 private enum Main {
     static func main() throws {
@@ -268,6 +283,11 @@ private enum Main {
         let renamedNormal = activeSamplers(normalFragment(slot: 6))
 
         let results: [String: Any] = [
+            "rgbaAuxiliary": [
+                "lookup": token(auxiliaryRGBA(slot: 2, channel: "", renamed: false)),
+                "renamed": token(auxiliaryRGBA(slot: 6, channel: "", renamed: true)),
+                "scalar": token(auxiliaryRGBA(slot: 2, channel: ".g", renamed: false)),
+            ],
             "phaseResources": [
                 "noise": resourcePurpose(phase[2]!, path: "util/noise"),
                 "clouds": resourcePurpose(phase[2]!, path: "util/clouds_256"),
@@ -486,6 +506,12 @@ class SceneSourceProvenAuxiliaryTexturePurposeTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_full_texel_auxiliary_preserves_channels(self) -> None:
+        for key in ("lookup", "renamed"):
+            self.assertEqual(self.result["rgbaAuxiliary"][key],
+                             "wholeVector/nil/preserved-channels")
+        self.assertEqual(self.result["rgbaAuxiliary"]["scalar"].split("/")[-1], "nil")
 
     def test_scalar_phase_consumes_data_assets_with_their_original_purpose(self) -> None:
         self.assertEqual(self.result["phaseResources"], {

@@ -10,6 +10,7 @@ nonisolated struct SceneScriptValueOwnerExports {
     let handlesUserProperties: Bool
     let handlesInit: Bool
     let handlesUpdate: Bool
+    let handlesScreenResize: Bool
     let animationEventExport: UInt32
     let exportedCursorEvents: Set<SceneScriptCursorEventKind>
     let hasAudioRegistration: Bool
@@ -35,6 +36,7 @@ nonisolated struct SceneScriptValueOwnerExports {
             handlesUserProperties: SceneScriptOwnerExportBridge.contains("applyUserProperties", owner: owner),
             handlesInit: SceneScriptOwnerExportBridge.contains("init", owner: owner),
             handlesUpdate: SceneScriptOwnerExportBridge.contains("update", owner: owner),
+            handlesScreenResize: mwx_scene_quickjs_owner_has_screen_resize(owner),
             animationEventExport: mwx_scene_quickjs_owner_animation_event_export(owner),
             exportedCursorEvents: cursorEvents,
             hasAudioRegistration: SceneScriptAudioHost.hasRegistration(owner: owner)
@@ -100,27 +102,37 @@ nonisolated extension SceneScriptValueOwner {
         var creationResult = MWX_SCENE_QUICKJS_INVALID_ARGUMENT
         let readOnly = valueType == .bool && !allowsStatefulLayerSideEffects
             && dynamicImagePathsByAuthoredIdentity.isEmpty
-        let created = source.withCString {
-            if readOnly {
-                mwx_scene_quickjs_owner_create_value_only_with_budget(
-                    domain.handle, $0, source.utf8.count, generation,
-                    budget.interruptBudget, &creationResult,
-                    &diagnostic, diagnostic.count
-                )
-            } else if valueType == .bool {
-                mwx_scene_quickjs_owner_create_effectful_bool_with_budget(
-                    domain.handle, $0, source.utf8.count, generation,
-                    budget.interruptBudget, &creationResult,
-                    &diagnostic, diagnostic.count
-                )
-            } else {
-                (valueType == .string
-                    ? mwx_scene_quickjs_owner_create_text_with_budget
-                    : mwx_scene_quickjs_owner_create_with_budget)(
-                    domain.handle, $0, source.utf8.count, generation,
-                    budget.interruptBudget, &creationResult,
-                    &diagnostic, diagnostic.count
-                )
+        var preloadPaths = Set<String>()
+        let created = withUnsafeMutablePointer(to: &preloadPaths) { capture in
+            mwx_scene_quickjs_domain_observe_asset_registrations(domain.handle, { opaque, path, length in
+                guard let opaque, let path,
+                      let value = String(bytes: UnsafeRawBufferPointer(start: path, count: length),
+                                         encoding: .utf8) else { return }
+                opaque.assumingMemoryBound(to: Set<String>.self).pointee.insert(value)
+            }, capture)
+            defer { mwx_scene_quickjs_domain_observe_asset_registrations(domain.handle, nil, nil) }
+            return source.withCString {
+                if readOnly {
+                    mwx_scene_quickjs_owner_create_value_only_with_budget(
+                        domain.handle, $0, source.utf8.count, generation,
+                        budget.interruptBudget, &creationResult,
+                        &diagnostic, diagnostic.count
+                    )
+                } else if valueType == .bool {
+                    mwx_scene_quickjs_owner_create_effectful_bool_with_budget(
+                        domain.handle, $0, source.utf8.count, generation,
+                        budget.interruptBudget, &creationResult,
+                        &diagnostic, diagnostic.count
+                    )
+                } else {
+                    (valueType == .string
+                        ? mwx_scene_quickjs_owner_create_text_with_budget
+                        : mwx_scene_quickjs_owner_create_with_budget)(
+                        domain.handle, $0, source.utf8.count, generation,
+                        budget.interruptBudget, &creationResult,
+                        &diagnostic, diagnostic.count
+                    )
+                }
             }
         }
         do {
@@ -202,7 +214,7 @@ nonisolated extension SceneScriptValueOwner {
                 )
                 let hasMediaHook = exports.handlesMediaThumbnail || exports.handlesMediaPlayback
                     || exports.handlesMediaProperties || exports.handlesMediaTimeline
-                if exports.handlesInit || exports.handlesUpdate {
+                if exports.handlesInit || exports.handlesUpdate || exports.handlesScreenResize {
                     // A stateful owner's destroy hook joins the existing
                     // exactly-once teardown dispatch (fail-soft, journal
                     // discarded); value-less lanes keep the stricter shape.
@@ -244,6 +256,7 @@ nonisolated extension SceneScriptValueOwner {
             exports: exports
         )
         domain.dynamicImageRequestedModelPaths.formUnion(imagePaths.values)
+        domain.preloadRegisteredAssetPaths.formUnion(preloadPaths)
         if !readOnly { domain.retainsModelDefaultAliases = true }
     }
 

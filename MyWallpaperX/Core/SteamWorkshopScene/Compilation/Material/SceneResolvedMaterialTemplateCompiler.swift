@@ -90,6 +90,7 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
         shaderContract: SceneShaderContract,
         renderState: SceneMaterialRenderState,
         authoredOnlyUniforms: Set<String> = [],
+        directUserValueTypes: [String: SceneDynamicValueType] = [:],
         bindsImageLayerColor: Bool = false,
         orthographicLightCounts: (point: Int, spot: Int)? = nil,
         inheritedInactiveCombos: Set<String> = [],
@@ -111,7 +112,8 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
                     )
                 },
                 provenSceneScriptValueTargets: provenSceneScriptValueTargets,
-                authoredOnlyUniforms: authoredOnlyUniforms
+                authoredOnlyUniforms: authoredOnlyUniforms,
+                directUserValueTypes: directUserValueTypes
             )
             var combos = material.combos
             var sourceLighting: Template.SourceLighting?
@@ -336,7 +338,8 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
         _ material: SceneResolvedMaterialNode,
         target targetForName: (String) -> SceneDynamicTarget?,
         provenSceneScriptValueTargets: Set<SceneDynamicTarget>,
-        authoredOnlyUniforms: Set<String> = []
+        authoredOnlyUniforms: Set<String> = [],
+        directUserValueTypes: [String: SceneDynamicValueType] = [:]
     ) throws -> UniformProjection {
         let names = Set(material.constants.keys).union(material.userShaderValues.keys).sorted()
         var values: [Template.UniformDeclaration] = []
@@ -382,7 +385,8 @@ nonisolated enum SceneResolvedMaterialTemplateCompiler {
                     valueContributors: dynamic.valueContributors,
                     scriptAttachments: dynamic.scriptAttachments,
                     authoredFallback: fallback,
-                    authoredBindingKeys: authored?.bindingKeys.sorted() ?? []
+                    authoredBindingKeys: authored?.bindingKeys.sorted() ?? [],
+                    directUserShaderValueType: directUserValueTypes[name]
                 ))
             }
             values.append(.init(name: name, value: value))

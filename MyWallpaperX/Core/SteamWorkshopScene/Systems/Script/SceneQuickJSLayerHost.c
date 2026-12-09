@@ -214,6 +214,8 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_layer_mutation_at(
         memcpy(mutation->angles, record->angles, sizeof(mutation->angles));
         memcpy(mutation->color, record->color, sizeof(mutation->color));
         memcpy(mutation->size, record->size, sizeof(mutation->size));
+        if (!record->destroyed && (mutation->fields & MWX_SCENE_QUICKJS_LAYER_MUTATION_FIELD_CREATED))
+            mwx_scene_quickjs_export_model_data(owner, record, mutation);
         return MWX_SCENE_QUICKJS_OK;
     }
     return MWX_SCENE_QUICKJS_INVALID_ARGUMENT;
@@ -251,6 +253,8 @@ void mwx_scene_quickjs_layer_release_record(
         free(record->effect_names[index]);
     free(record->effect_names); free(record->effect_visible);
     free(record->name); free(record->text); free(record->font); free(record->asset_path);
+    mwx_scene_quickjs_change_model_layer_reference(domain, record->model_data, -1);
+    JS_FreeValue(domain->context, record->model_data);
     js_free(domain->context, record->initial_configuration);
     *record = (MWXSceneQuickJSLayerRecord){0};
 }

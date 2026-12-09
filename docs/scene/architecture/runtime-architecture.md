@@ -93,6 +93,25 @@ Direct model 的冷 MaterialPlan 从 descriptor 已准备材料链接固定首�
 <a id="dynamic-layers"></a>
 动态层沿 `SceneScriptDynamicLayerRuntime`、原 C handle/journal、typed mutation 和原 compositor 接入。Layer 保存出生资源、尺寸、根关系和 seed；完整 upsert 更新当前值。资源在出生准备，值变化不伪造 topology revision。C authored/dynamic 共享总 layer slots，Swift owner 工作界限是另一种输入预算；具体常量以 [C 头](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h)与[Runtime](../../../MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptDynamicLayerRuntime.swift)为准。槽位只在原事务/快照寿命结束后回收，旧 handle 不能提前复用；journal 按需增长，不给所有 owner 预分配最大 payload。
 
+<a id="script-model-data"></a>
+### SceneScript 模型数据
+
+支持脚本创建二维、单 shape 的索引三角形，以依次排列的 `POSITION` 和 `COLOR` 跨入原图层绘制顺序。材质冷准备读取已执行模块注册的实际资产路径，经 Scene VFS 和原材质 parser 准入 flat vertex-color 状态。创建配置和直接传模型句柄使用同一所有权与寿命判定。等价材质改名保持行为，同名覆盖按实际内容判定。暂不接入多 shape、其他顶点流、自定义 shader、光照与三角形命中。
+
+QuickJS 句柄关联 owner 和实际模型对象。图层保留模型引用。销毁提交后结束句柄的调用资格并归还 VM 侧流缓冲，仍在场的图层沿已提交几何继续绘制。出生随原图层事务发布，更新只导出有图层引用、在本次回调写过的流。鼠标事件和帧准入均按模型合并最新写入。输入验证和字节复制在 TypedArray 有效期内完成。多个图层共用一份提交数据，网格修改不占图层变更预算。材质准备失败、超额或无效数据局限于对应模型。在途 GPU 保留已提交输入，暂停帧使用冻结的几何。
+
+原 Surface 按每次提交准备一对持预算缓冲，顶点和索引全部就绪才更新，暂缺容量时保留前一对。静态流复用，动态流从最多三个缓冲复用空闲位，GPU 完成或提交撤销后释放读引用。普通帧不为共享层重复准备。管线随有效附件样式准备，模型局部坐标复用作者几何与相机的轴向转换。图层编码交现有主合成器。同时保留原原生鼠标轮询和 cursor callback 事件路由，依据实际输入行为修正投影或失效。验收覆盖两个脚本和共享模型、创建/更新/销毁及失败反例、等价材质改名、同路径不同内容、完成帧中颜色与几何变化，以及原实包桌面交互与邻接样本。
+
+<a id="authored-source-image-inputs"></a>
+### 作者图像材质的输入和失败范围
+
+`usershadervalues` 进入原属性 Program，以层、pass、材质和 uniform 定位。只有 Program 的实际接口消费输入；直接属性声明若没有可用项目 producer，在准备阶段使用可编码的 shader 默认，缺合法默认时局部拒绝。无光照的透明源材质复用同一 Program 与层颜色所有权，移除无关光照许可。辅助纹理依据资源与活动采样的通道合同准备，函数位置与资源拼写不改变采样 ABI。作者源材质一旦被实际准备，原解析图像持续作为该材质的输入。已有局部失败和底图回退保持原合同，曝光、alpha、LOD 和切换事务仍归原 owner。用独立作者输入、改名、等价表达式和材质失败验证，再比较活动层、普通底图与终端结果。
+
+<a id="script-screen-resize"></a>
+### SceneScript 屏幕尺寸事件
+
+`resizeScreen(Vec2)` 由已有 owner 求值在初始化后、普通 update 前分派。脚本状态由会话的 Surface 共享，事件采用其中的主屏 Surface，主屏缺席时采用显示 ID 最小的 Surface。此回调的 `engine.screenResolution` 使用事件的像素尺寸。光标仍按原输入 Surface 路由。首次有效尺寸建立基线。尺寸改变才产生事件，即使 owner 没有 update。事件对图层、模型和存储的写入沿现有事务，失败不推进尺寸提交。暂停重绘复用冻结帧。验收包括首次、光标换屏、同尺寸、宽窄往返、事件型 owner、失败后重试及实际频谱与时钟布局。
+
 <a id="frame-order"></a>
 ## 一帧与可见时间
 

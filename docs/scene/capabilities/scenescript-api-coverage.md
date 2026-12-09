@@ -34,7 +34,8 @@ Session 在原 AppKit 入口保留每条鼠标事件的位置。有窗口的事�
 |---|---|---|
 | `thisLayer`、`thisScene`、layer 查询/枚举 | 原 LayerHost/SceneHost 与 typed snapshot | 句柄必须属于当前 domain/generation 且对象仍活；查询不取得资源或 graph 执行权 |
 | transform、visibility、alpha、color、文字等 | 原目标定义与 mutation journal | 仅已接入目标有 setter；属性类型和合法值在实际入口判定 |
-| `createLayer` | 现有动态图层模板与 Mutation Runtime | 已准备 image/solid/text 和受限 composition 形态；不是任意对象复制器 |
+| `createLayer` | 现有动态图层模板与 Mutation Runtime | 已准备 image/solid/text、受限 composition 及[脚本模型数据](../architecture/runtime-architecture.md#script-model-data) |
+| `createModelData`、`applyData`、`destroyModelData` | 原图层事务与有序合成 | 单个索引三角形集合使用交错位置和颜色；同尺寸动态流更新独立于图层拓扑 |
 | `destroyLayer` | committed topology 与原组件退休 | 不提前撤当前冻结帧/GPU 引用；重复 destroy 不复活实例 |
 | `sortLayer` | 当前拓扑排序 | 使用实际 layer handle 与合法位置；名称字符串不能代替该 handle 参数 |
 | 文字 clone/模板 | 原 String/Vector program、文本模板与 Store | definition 保留，活动实例有独立值和退出；不是复制 VM heap |

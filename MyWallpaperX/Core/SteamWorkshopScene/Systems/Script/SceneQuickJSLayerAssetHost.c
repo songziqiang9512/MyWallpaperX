@@ -63,7 +63,8 @@ static JSValue register_asset(
             context, "registerAsset is only available during module evaluation"
         );
     }
-    if (argc == 2 && JS_ToBool(context, argv[1]) < 0) return JS_EXCEPTION;
+    int preload = argc == 2 ? JS_ToBool(context, argv[1]) : 0;
+    if (preload < 0) return JS_EXCEPTION;
     size_t length = 0;
     const char *path = JS_ToCStringLen(context, &length, argv[0]);
     if (path == NULL) return JS_EXCEPTION;
@@ -71,6 +72,9 @@ static JSValue register_asset(
         JS_FreeCString(context, path);
         return JS_ThrowTypeError(context, "registerAsset path is invalid");
     }
+    MWXSceneQuickJSDomain *domain = owner->domain;
+    if (preload && !owner->value_only && domain->asset_registration_observer != NULL)
+        domain->asset_registration_observer(domain->asset_registration_opaque, path, length);
     // The public asset value is the path itself. Prepared resources and their
     // authority remain with the existing catalog, not a private JS wrapper.
     JSValue result = JS_DupValue(context, argv[0]);
@@ -91,6 +95,13 @@ bool mwx_scene_quickjs_install_asset_engine(
         owner->domain->context, engine, "registerAsset", function,
         JS_PROP_ENUMERABLE
     ) >= 0;
+}
+
+void mwx_scene_quickjs_domain_observe_asset_registrations(
+    MWXSceneQuickJSDomain *domain, MWXSceneQuickJSAssetRegistrationObserver observer, void *opaque
+) {
+    domain->asset_registration_observer = observer;
+    domain->asset_registration_opaque = opaque;
 }
 
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_asset_path_normalizer(

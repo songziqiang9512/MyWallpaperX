@@ -841,6 +841,12 @@ class SceneResolvedMaterialProgramFinalizerTests(unittest.TestCase):
         }
         self.assertEqual(self.result["preparedTextureCompanions"], expected)
 
+    def test_project_value_type_mismatch_prepares_only_a_valid_shader_default(self) -> None:
+        self.assertEqual(self.result["directProjectValueTypes"], {
+            f"{kind}-default-{fallback}": True
+            for kind in ("scalar", "vector3") for fallback in ("true", "false")
+        })
+
     def test_prepared_texture_formats_keep_empty_results_and_local_failures(self) -> None:
         self.assertEqual(self.result["preparedTextureFormats"], {
             "emptyFormatsArePrepared": True,

@@ -305,6 +305,16 @@ nonisolated enum SceneResolvedMaterialUniformEncoder {
         return encodeComponents(components, as: type)
     }
 
+    static func acceptsDynamicType(
+        _ type: SceneDynamicValueType, field: SceneAuthoredShaderUniformLayout.Field
+    ) -> Bool {
+        guard field.arrayCount == nil else { return false }
+        return switch (type, field.type) {
+        case (.scalar, .float), (.vector2, .float2), (.vector3, .float3), (.vector4, .float4): true
+        default: false
+        }
+    }
+
     static func encodeComponents(
         _ components: [Double],
         as type: SceneAuthoredShaderValueType

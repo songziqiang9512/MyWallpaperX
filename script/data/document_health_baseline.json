@@ -121,8 +121,8 @@
       "bytes": 5047
     },
     "docs/scene/architecture/runtime-architecture.md": {
-      "lines": 349,
-      "bytes": 97064
+      "lines": 368,
+      "bytes": 100615
     },
     "docs/scene/architecture/scene-dependency-boundaries.md": {
       "lines": 23,
@@ -185,8 +185,8 @@
       "bytes": 6633
     },
     "docs/scene/capabilities/scenescript-api-coverage.md": {
-      "lines": 262,
-      "bytes": 49559
+      "lines": 263,
+      "bytes": 49799
     },
     "docs/scene/development/development-workflow.md": {
       "lines": 123,
@@ -620,11 +620,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/scenescript-api-coverage.md",
-      "before": "5f9eb1bcf5a2947b5f9f2516c700c7bd5e9e570582d0549b8b1b3841dab45a70",
-      "after": "df5a06010a9ce264798a88bc6ca5452508defff8ea642cf615a89b0f7ee9239f",
-      "owner": "scene-script",
-      "reason": "同步原 LayerValueHost 的数值缩放语义与既有发布边界。",
-      "decision": "docs/scene/capabilities/scenescript-api-coverage.md#numeric-layer-scale"
+      "before": "df5a06010a9ce264798a88bc6ca5452508defff8ea642cf615a89b0f7ee9239f",
+      "after": "16c980134d8f8b1315fa03ebae878691d8d50d3bcc94d0833f1692485965f7f4",
+      "owner": "scene-runtime",
+      "reason": "登记脚本模型数据与屏幕尺寸事件当前已接通的公开行为。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#script-screen-resize"
     },
     {
       "section": "bodies",
@@ -737,11 +737,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/architecture/runtime-architecture.md",
-      "before": "45f556f413cc7eb31a508b6533bc43700954310f8b21e0285fc2ec2fb726f66b",
-      "after": "1b061b9ca8986f21d120e80b8eb80f982b49c035085eb7d2ff586a628245d8a0",
-      "owner": "wallpaper-quality",
-      "reason": "同步准备与脚本帧的普通根图投影职责。",
-      "decision": "docs/scene/architecture/runtime-architecture.md#scene-texture-quality-policy"
+      "before": "1b061b9ca8986f21d120e80b8eb80f982b49c035085eb7d2ff586a628245d8a0",
+      "after": "25b26de8c7f58a0ce6416c3167f2c8eaff66b27f68f1560664978b201353404c",
+      "owner": "scene-runtime",
+      "reason": "按模型共享脚本流、局部准备材质并明确屏幕尺寸事件的事务边界。",
+      "decision": "docs/scene/architecture/runtime-architecture.md#script-model-data"
     },
     {
       "section": "bodies",

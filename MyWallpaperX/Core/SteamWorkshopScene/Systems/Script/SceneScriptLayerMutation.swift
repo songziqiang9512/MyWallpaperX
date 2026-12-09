@@ -1,5 +1,28 @@
 import Foundation
 
+nonisolated struct SceneScriptModelGeometry: Equatable, Sendable {
+    nonisolated struct Stream: Equatable, Sendable {
+        let revision: UInt64
+        let bytes: Data
+    }
+
+    let identity: UInt64
+    var vertices: Stream?
+    var indices: Stream?
+
+    init(identity: UInt64, vertices: Stream? = nil, indices: Stream? = nil) {
+        self.identity = identity
+        self.vertices = vertices
+        self.indices = indices
+    }
+
+    func merging(with newer: Self?) -> Self {
+        guard let newer else { return self }
+        return Self(identity: identity, vertices: newer.vertices ?? vertices,
+                    indices: newer.indices ?? indices)
+    }
+}
+
 nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     static let imageAlignmentNames = ["", "center", "top", "topright", "right",
                                       "bottomright", "bottom", "bottomleft", "left", "topleft"]
@@ -15,7 +38,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         text.utf8.count <= maximumTextUTF8Bytes && !text.utf8.contains(0)
     }
 
-    nonisolated enum Kind: Equatable, Sendable { case upsert, destroy }
+    nonisolated enum Kind: Equatable, Sendable { case upsert, destroy, modelUpdate }
 
     nonisolated struct Fields: OptionSet, Equatable, Sendable {
         let rawValue: UInt32
@@ -96,6 +119,14 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     /// Identity of an admitted wrapper in the domain's prepared catalog.
     /// Zero denotes the existing literal-String dynamic layer path.
     let textTemplateIdentity: UInt64
+    var modelGeometry: SceneScriptModelGeometry?
+    var modelUpdateIdentity: UInt64? { kind == .modelUpdate ? modelGeometry?.identity : nil }
+
+    static func modelUpdate(_ geometry: SceneScriptModelGeometry, owner: SceneDynamicTarget) -> Self {
+        .init(kind: .modelUpdate, isDynamic: true, fields: [], layerID: 0, orderIndex: 0,
+              visible: false, alpha: 0, origin: .zero, scale: .zero, angles: .zero, color: .zero,
+              pointSize: 0, text: "", font: "", assetPath: nil, ownerTarget: owner, modelGeometry: geometry)
+    }
 
     init(
         kind: Kind,
@@ -124,7 +155,8 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         perspective: Bool? = nil,
         imageAlignment: String? = nil,
         size: SIMD2<Double>? = nil,
-        textTemplateIdentity: UInt64 = 0
+        textTemplateIdentity: UInt64 = 0,
+        modelGeometry: SceneScriptModelGeometry? = nil
     ) {
         self.kind = kind
         self.isDynamic = isDynamic
@@ -153,6 +185,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
         self.ownerTarget = ownerTarget
         self.effectVisibilities = effectVisibilities
         self.textTemplateIdentity = textTemplateIdentity
+        self.modelGeometry = modelGeometry
     }
 
     func owned(by target: SceneDynamicTarget) -> Self {
@@ -164,7 +197,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             assetPath: assetPath, ownerTarget: target, effectVisibilities: effectVisibilities, solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
 
@@ -177,7 +210,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             assetPath: resolved, ownerTarget: ownerTarget, effectVisibilities: effectVisibilities, solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
 
@@ -191,7 +224,7 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
             effectVisibilities: selected.contains(.effectVisibility) ? effectVisibilities : [:], solid: solid,
             particleAlpha: particleAlpha, particleRate: particleRate, particleCount: particleCount,
             particleSize: particleSize,
-            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity
+            volume: volume, perspective: perspective, imageAlignment: imageAlignment, size: size, textTemplateIdentity: textTemplateIdentity, modelGeometry: modelGeometry
         )
     }
 
@@ -201,10 +234,18 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     static func coalescing(_ mutations: [Self]) -> [Self] {
         guard mutations.count > 1 else { return mutations }
         var indices: [Int: Int] = [:]
+        var modelIndices: [UInt64: Int] = [:]
         var output: [Self] = []
         output.reserveCapacity(mutations.count)
         for mutation in mutations {
-            if let index = indices[mutation.layerID] {
+            if let identity = mutation.modelUpdateIdentity {
+                if let index = modelIndices[identity] {
+                    output[index] = output[index].merging(with: mutation)
+                } else {
+                    modelIndices[identity] = output.count
+                    output.append(mutation)
+                }
+            } else if let index = indices[mutation.layerID] {
                 output[index] = output[index].merging(with: mutation)
             } else {
                 indices[mutation.layerID] = output.count
@@ -215,10 +256,18 @@ nonisolated struct SceneScriptLayerMutation: Equatable, Sendable {
     }
 
     func merging(with newer: Self) -> Self {
+        if kind == .modelUpdate {
+            var merged = self
+            merged.modelGeometry = modelGeometry?.merging(with: newer.modelGeometry)
+            return merged
+        }
         guard kind != .destroy, kind == .upsert, newer.kind == .upsert,
               !isDynamic, !newer.isDynamic else {
             var selected = kind == .destroy ? self : newer
-            if isDynamic && newer.isDynamic { selected.fields.formUnion(fields.intersection(.created)) }
+            if isDynamic && newer.isDynamic {
+                selected.fields.formUnion(fields.intersection(.created))
+                selected.modelGeometry = modelGeometry ?? newer.modelGeometry
+            }
             return selected
         }
         let mergedFields = fields.union(newer.fields)

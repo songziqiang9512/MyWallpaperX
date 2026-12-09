@@ -4,6 +4,20 @@ import Foundation
 /// property program. The layer-scoped target preserves one consumer identity
 /// when the same material asset is reused by multiple objects.
 nonisolated enum SceneMaterialPropertyBindingCompiler {
+    static func directUserValueTypes(
+        for pass: SceneRenderDescriptor.MaterialPassDescriptor, layerID: Int,
+        producers: Set<SceneDynamicUserPropertyProducer>
+    ) -> [String: SceneDynamicValueType] {
+        let path = normalized(pass.materialPath)
+        return pass.userShaderValues.reduce(into: [:]) { types, entry in
+            let (name, rawProperty) = entry
+            let property = rawProperty.trimmingCharacters(in: .whitespacesAndNewlines)
+            let target = SceneDynamicTarget.materialConstant(layerID: layerID, passIndex: pass.passIndex,
+                name: name, materialPath: path)
+            types[name] = producers.first { $0.propertyKey == property && $0.target == target }?.valueType
+        }
+    }
+
     /// Material opacity belongs to the source before its effect chain. The
     /// property Program remains the sole owner of its current frame value.
     nonisolated enum SourceMaterialAlpha: Equatable, Sendable {
@@ -80,6 +94,19 @@ nonisolated enum SceneMaterialPropertyBindingCompiler {
             let passes = imagePasses[layer.id] ?? []
             let instance = materialInstancesByLayerID[layer.id]
             var bindings: [SceneUserPropertyBinding] = []
+            if instance == nil, layer.puppetMeshPath == nil,
+               let pass = passes.only, pass.passIndex == 0,
+               let shader = pass.shaderPath, !SceneBuiltinShaderIdentity.isImage(shader) {
+                let material = normalized(pass.materialPath)
+                for (name, property) in pass.userShaderValues.sorted(by: { $0.key < $1.key }) {
+                    let key = property.trimmingCharacters(in: .whitespacesAndNewlines)
+                    bindings.append(.init(reference: .init(key: key, condition: nil), fallbackValue: nil,
+                        path: .init(components: [.key("materials"), .key(pass.materialPath),
+                            .key("passes"), .index(pass.passIndex), .key("usershadervalues"), .key(name)]),
+                        target: .materialShaderValue(layerID: layer.id, passIndex: pass.passIndex,
+                            name: name, materialPath: material)))
+                }
+            }
             let hasProvenSource = layer.imagePath.map { provenModels.contains(normalized($0)) } ?? false
             if !hasProvenSource, let declaration = sourceMaterialAlphaDeclaration(
                 layer: layer, instance: instance, passes: passes

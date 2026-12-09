@@ -130,7 +130,6 @@ nonisolated extension ScenePreparedDeviceResources {
             reject("variant-envelope-incomplete"); return nil
         }
         var directLightSlots = (point: 0, spot: 0)
-        var usesAmbientLight = false
         var stableLightingBindings: Set<SceneResolvedMaterialProgram.HostUniform>?
         if template.sourceLighting != nil {
             for (index, variant) in envelope.variants.enumerated() {
@@ -139,7 +138,6 @@ nonisolated extension ScenePreparedDeviceResources {
                     guard case let .host(host) = binding.source else { continue }
                     switch host {
                     case .lightAmbientColor:
-                        usesAmbientLight = true
                         lightingBindings.insert(host)
                     case let .sourceDirectLight(field):
                         let count = binding.field.arrayCount ?? 0
@@ -154,10 +152,6 @@ nonisolated extension ScenePreparedDeviceResources {
             }
         }
         let requiresSceneEnvironment = cache.hasSceneEnvironmentConsumer
-        let usesLighting = usesAmbientLight || directLightSlots.point > 0 || directLightSlots.spot > 0
-        if template.bindsImageLayerColor, !requiresSceneEnvironment, !usesLighting {
-            reject("source-material-no-active-lighting-or-environment"); return nil
-        }
         guard let outputDomain = sourceOutputDomain(template: template, variants: envelope.variants,
             layerID: layerID, capturesMainTarget: capturesMainTarget, reject: reject) else { return nil }
         if let primary,

@@ -550,11 +550,21 @@ static JSValue create_layer(
         free(text); free(font); free(name); free(asset_path);
         return JS_NULL;
     }
+    JSValue model_data = JS_UNDEFINED;
+    if (JS_IsObject(argv[0]) &&
+        (!mwx_scene_quickjs_read_layer_model_data(owner, argv[0], &model_data) ||
+         (JS_IsObject(model_data) && (asset_path[0] != 0 || text_template_identity != 0)))) {
+        JS_FreeValue(context, model_data);
+        free(text); free(font); free(name); free(asset_path);
+        return JS_HasException(context) ? JS_EXCEPTION : JS_NULL;
+    }
     if (!mwx_scene_quickjs_layer_ensure_dynamic_layer_transaction(owner)) {
+        JS_FreeValue(context, model_data);
         free(text); free(font); free(name); free(asset_path);
         return JS_ThrowInternalError(context, "dynamic layer transaction unavailable");
     }
     if (domain->next_dynamic_layer_id < -9007199254740991LL) {
+        JS_FreeValue(context, model_data);
         free(text); free(font); free(name); free(asset_path);
         return JS_ThrowInternalError(context, "dynamic layer identity exhausted");
     }
@@ -563,6 +573,7 @@ static JSValue create_layer(
         ? domain->free_dynamic_layer_head : domain->layer_count;
     const int32_t insertion_order = mwx_scene_quickjs_layer_active_count(domain);
     if (!mwx_scene_quickjs_layer_journal_dynamic_layer_creation(owner, index)) {
+        JS_FreeValue(context, model_data);
         free(text); free(font); free(name); free(asset_path);
         return JS_ThrowInternalError(
             context, "dynamic layer creation journal exceeded"
@@ -572,6 +583,7 @@ static JSValue create_layer(
     if (!mwx_scene_quickjs_layer_append_dynamic_layer_topology_operation(
             owner, MWX_SCENE_QUICKJS_DYNAMIC_LAYER_CREATE,
             index, insertion_order)) {
+        JS_FreeValue(context, model_data);
         free(text); free(font); free(name); free(asset_path);
         return JS_ThrowInternalError(
             context, "dynamic layer topology operation journal exceeded"
@@ -582,7 +594,7 @@ static JSValue create_layer(
     MWXSceneQuickJSLayerRecord *record = &domain->layers[index];
     *record = (MWXSceneQuickJSLayerRecord){
         .layer_id = identity, .name = name, .text = text, .font = font,
-        .asset_path = asset_path,
+        .asset_path = asset_path, .model_data = model_data,
         .video_source_index = video_source_index,
         .current_origin = {origin[0], origin[1], origin[2]},
         .scale = {scale[0], scale[1], scale[2]},
@@ -594,6 +606,7 @@ static JSValue create_layer(
         .visible = visible, .solid = solid, .perspective = perspective, .dynamic = true, .configured = true,
         .image_alignment = image_alignment,
     };
+    mwx_scene_quickjs_change_model_layer_reference(domain, model_data, 1);
     if (!mwx_scene_quickjs_layer_mark_dirty(owner, record)) {
         cancel_created_layer(owner, record, creation_operation);
         return JS_ThrowInternalError(context, "layer mutation buffer exceeded");
@@ -905,6 +918,8 @@ bool mwx_scene_quickjs_install_scene_layer_handle(MWXSceneQuickJSOwner *owner) {
         {"getLayerCount", get_layer_count, 0},
         {"getInitialLayerConfig", get_initial_layer_config, 1},
         {"enumerateLayers", enumerate_layers, 0}, {"createLayer", create_layer, 1},
+        {"createModelData", mwx_scene_quickjs_create_model_data, 1},
+        {"destroyModelData", mwx_scene_quickjs_destroy_model_data, 1},
         {"destroyLayer", destroy_layer, 1}, {"sortLayer", sort_layer, 2},
         {"getLayerIndex", get_layer_index, 1},
         {"getCameraTransforms", get_camera_transforms, 0},

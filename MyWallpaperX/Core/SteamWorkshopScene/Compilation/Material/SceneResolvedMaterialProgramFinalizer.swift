@@ -314,6 +314,18 @@ nonisolated enum SceneResolvedMaterialProgramFinalizer {
                     dynamic.scriptAttachments,
                     name: field.name
                 )
+                if case .userProperty = contributor, let type = dynamic.directUserShaderValueType,
+                   !SceneResolvedMaterialUniformEncoder.acceptsDynamicType(type, field: field) {
+                    let authored = dynamic.authoredFallback.flatMap {
+                        SceneResolvedMaterialUniformProjection.encodeAuthoredStatic($0, schema: schema, field: field)
+                    }
+                    guard let encoded = authored ?? schema.defaultValue.flatMap({
+                        SceneResolvedMaterialUniformEncoder.encode($0, as: field.type)
+                    }) else {
+                        throw failure(.uniform, .staticUniformBindingInvalid, details: [field.name])
+                    }
+                    return .init(field: field, source: .staticValue(encoded))
+                }
                 return .init(
                     field: field,
                     source: .dynamic(SceneResolvedMaterialUniformProjection.prepareDynamic(

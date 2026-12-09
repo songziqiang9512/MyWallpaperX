@@ -115,7 +115,7 @@ struct SceneRenderDescriptor {
 '''
 STUBS = STUBS.replace("__BASE_MATERIAL_BINDING__", swift_declaration(
     (SCENE_ROOT / "Compilation/Material/SceneBaseMaterialColorModulationCompiler.swift").read_text(),
-    "    struct Binding: Sendable {",
+    "    nonisolated struct Binding: Sendable {",
 ))
 
 HARNESS = r'''

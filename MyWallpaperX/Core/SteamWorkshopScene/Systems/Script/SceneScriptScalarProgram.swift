@@ -497,7 +497,7 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
             let hasPendingCallback = changedUserPropertiesJSON != nil
                 || pendingPlaybackEvent != nil || pendingMediaEvent != nil
                 || pendingPropertiesEvent != nil || pendingTimelineEvent != nil
-            guard hasPendingCallback || binding.requiresFrameEvaluation else {
+            guard hasPendingCallback || binding.requiresFrameEvaluation(for: frame) else {
                 // A sleeping callback owner still forwards its current typed
                 // input through the prepared value lane. In particular, a
                 // Timeline must keep advancing after an init-only script.

@@ -31,7 +31,7 @@ EFFECT_CPU_INVOCATION_RE = re.compile(
 EFFECT_ROUTE_OPERATION_RE = re.compile(
     r"schema=(?P<schema>\d+) axis=effect-route-operation "
     r"frame=(?P<frame>\d+) origin=(?P<origin>\S+) "
-    r"layer=(?P<layer>\d+) operation=(?P<operation>\S+) "
+    r"layer=(?P<layer>-?\d+) operation=(?P<operation>\S+) "
     r"outcome=(?P<outcome>encoded|failed) reason=(?P<reason>\S+)"
 )
 

@@ -92,6 +92,34 @@ nonisolated struct SceneAssetCatalogLoader {
         static let imageModel = Self(rawValue: 4)
     }
 
+    /// Only actual preload registrations from admitted modules add materials.
+    nonisolated func scriptModelMaterialPaths(
+        registeredPaths: Set<String>, resourceView: SceneResourceView,
+        checkCancellation: (() throws -> Void)?
+    ) throws -> [String] {
+        guard !registeredPaths.isEmpty,
+              resourceView.resolvedResource(relativePath: "shaders/flat.vert")?.source == .stock,
+              resourceView.resolvedResource(relativePath: "shaders/flat.frag")?.source == .stock else { return [] }
+        return try registeredPaths.sorted().compactMap { path in
+            try checkCancellation?()
+            guard let resource = resourceView.resolvedResource(relativePath: path),
+                  resource.kind == .material,
+                  let material = try loadMaterial(resource, declaredTexturePropertyKeys: [],
+                                                  checkCancellation: checkCancellation),
+                  material.passes.count == 1, let pass = material.passes.first,
+                  pass.shader == "flat", pass.combos == ["vertexcolor": 1],
+                  pass.textures.isEmpty, pass.userTextureInputs.isEmpty,
+                  pass.constantShaderValues.isEmpty, pass.userShaderValues.isEmpty,
+                  let state = SceneMaterialRenderState.compile(
+                    blending: pass.blending, depthTest: pass.depthTest ?? "disabled",
+                    depthWrite: pass.depthWrite ?? "disabled", cullMode: pass.cullMode ?? "nocull",
+                    alphaWriting: pass.alphaWriting),
+                  state.blending == .translucent, !state.requiresDepthAttachment,
+                  state.cullMode == .noCull, state.alphaWriting == .unspecified else { return nil }
+            return path
+        }
+    }
+
     nonisolated func load(
         resourceView: SceneResourceView,
         referencedResourcePaths: [String],

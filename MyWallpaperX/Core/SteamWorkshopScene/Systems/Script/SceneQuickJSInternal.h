@@ -126,7 +126,10 @@ typedef struct MWXSceneQuickJSTextTemplate {
     bool inputs_available;
 } MWXSceneQuickJSTextTemplate;
 
+typedef struct MWXSceneQuickJSModelData MWXSceneQuickJSModelData;
+
 typedef struct MWXSceneQuickJSLayerRecord {
+    JSValue model_data;
     int64_t layer_id;
     int64_t parent_id;
     MWXSceneQuickJSTextTemplate *text_template;
@@ -408,6 +411,10 @@ struct MWXSceneQuickJSDomain {
     size_t user_properties_json_length;
     bool user_properties_snapshot_valid;
     JSClassID layer_handle_class_id;
+    JSClassID model_data_class_id;
+    uint64_t next_model_data_identity;
+    char **model_materials;
+    size_t model_material_count;
     MWXSceneQuickJSParticleEmission particle_emission;
     MWXSceneQuickJSParticleBoundary particle_boundary;
     void *particle_emission_opaque;
@@ -426,6 +433,8 @@ struct MWXSceneQuickJSDomain {
     int64_t next_dynamic_layer_id;
     uint32_t configured_layer_runtime_count;
     MWXSceneQuickJSAssetPathNormalizer asset_path_normalizer;
+    MWXSceneQuickJSAssetRegistrationObserver asset_registration_observer;
+    void *asset_registration_opaque;
     MWXSceneQuickJSDynamicImageRecord *dynamic_image_resources;
     uint32_t dynamic_image_resource_count;
     bool dynamic_image_catalog_configured;
@@ -519,6 +528,8 @@ struct MWXSceneQuickJSOwner {
     int64_t text_clone_layer_id;
     bool text_clone_failed;
     bool initialized;
+    bool has_screen_resize_callback;
+    double screen_size[2], pending_screen_size[2];
     bool initialization_pending;
     MWXSceneQuickJSTimerFrameSnapshot *initialization_timers;
     bool disabled;
@@ -638,6 +649,7 @@ struct MWXSceneQuickJSOwner {
     uint32_t *dynamic_layer_created_indices;
     size_t dynamic_layer_value_baseline_count;
     size_t dynamic_layer_value_baseline_capacity;
+    MWXSceneQuickJSModelData *pending_model_data;
     MWXSceneQuickJSDynamicLayerValueBaseline *dynamic_layer_value_baselines;
     size_t storage_mutation_count;
     size_t storage_mutation_bytes;
@@ -919,6 +931,23 @@ JSValue mwx_scene_quickjs_layer_make_mat4(JSContext *context, MWXSceneQuickJSDom
 JSValue mwx_scene_quickjs_layer_make_vec3(JSContext *context, MWXSceneQuickJSDomain *domain, const double v[3]);
 bool mwx_scene_quickjs_layer_mark_dirty(MWXSceneQuickJSOwner *owner, MWXSceneQuickJSLayerRecord *record);
 bool mwx_scene_quickjs_install_scene_layer_handle(MWXSceneQuickJSOwner *owner);
+bool mwx_scene_quickjs_install_model_data(MWXSceneQuickJSDomain *domain);
+JSCClosure mwx_scene_quickjs_create_model_data;
+JSCClosure mwx_scene_quickjs_destroy_model_data;
+bool mwx_scene_quickjs_read_layer_model_data(
+    MWXSceneQuickJSOwner *owner, JSValueConst config, JSValue *handle
+);
+void mwx_scene_quickjs_change_model_layer_reference(MWXSceneQuickJSDomain *domain, JSValueConst handle, int delta);
+void mwx_scene_quickjs_export_model_data(MWXSceneQuickJSOwner *owner,
+    const MWXSceneQuickJSLayerRecord *layer, MWXSceneQuickJSLayerMutation *mutation
+);
+void mwx_scene_quickjs_finish_model_data(MWXSceneQuickJSOwner *owner, bool commit);
+MWXSceneQuickJSResult mwx_scene_quickjs_dispatch_screen_resize(
+    MWXSceneQuickJSOwner *owner, const MWXSceneQuickJSFrameInput *frame,
+    const char *properties, size_t properties_length,
+    const char *user_properties, size_t user_properties_length,
+    char *diagnostic, size_t diagnostic_capacity
+);
 bool mwx_scene_quickjs_layer_read_vec3(
     JSContext *context, JSValueConst value, double output[3],
     bool *numeric_nonfinite

@@ -238,6 +238,7 @@ nonisolated struct SceneResolvedMaterialTemplate {
         let scriptAttachments: [DynamicUniformScriptAttachment]
         let authoredFallback: StaticUniformValue?
         let authoredBindingKeys: [String]
+        var directUserShaderValueType: SceneDynamicValueType? = nil
 
         var primaryValueContributor: DynamicUniformSource? {
             if valueContributors.count == 1 { return valueContributors[0] }

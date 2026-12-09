@@ -106,6 +106,10 @@ MWXSceneQuickJSResult mwx_scene_quickjs_domain_configure_layer_catalog(
     size_t diagnostic_capacity
 );
 
+typedef void (*MWXSceneQuickJSAssetRegistrationObserver)(void *opaque, const char *path, size_t length);
+void mwx_scene_quickjs_domain_observe_asset_registrations(
+    MWXSceneQuickJSDomain *domain, MWXSceneQuickJSAssetRegistrationObserver observer, void *opaque
+);
 MWXSceneQuickJSResult mwx_scene_quickjs_domain_set_asset_path_normalizer(
     MWXSceneQuickJSDomain *domain, MWXSceneQuickJSAssetPathNormalizer normalizer
 );
@@ -348,6 +352,9 @@ void mwx_scene_quickjs_owner_discard_layer_mutations(
     MWXSceneQuickJSOwner *owner
 );
 
+MWXSceneQuickJSResult mwx_scene_quickjs_domain_add_model_material(
+    MWXSceneQuickJSDomain *domain, const char *path
+);
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_layer_mutation_at(
     MWXSceneQuickJSOwner *owner,
     size_t index,
@@ -880,6 +887,13 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_initialize_string(
     size_t diagnostic_capacity
 );
 
+bool mwx_scene_quickjs_owner_has_screen_resize(const MWXSceneQuickJSOwner *owner);
+void mwx_scene_quickjs_owner_take_model_mutations(
+    const MWXSceneQuickJSOwner *owner, MWXSceneQuickJSModelMutationVisitor visitor, void *opaque
+);
+bool mwx_scene_quickjs_owner_needs_screen_resize(
+    const MWXSceneQuickJSOwner *owner, double width, double height
+);
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_thumbnail(
     MWXSceneQuickJSOwner *owner,
     uint64_t expected_generation,

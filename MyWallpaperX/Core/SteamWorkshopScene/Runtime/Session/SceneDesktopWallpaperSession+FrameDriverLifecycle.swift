@@ -28,7 +28,13 @@ extension SceneDesktopWallpaperSession {
                 String(describing: target), String(describing: failure), failure.code)
 #endif
         }
-        return .init(timing: timing, surface: surface)
+        let screenView = (surfaces[CGMainDisplayID()] ?? surfaces.keys.min().flatMap { surfaces[$0] })?.metalView
+        return .init(timing: timing, surface: surface, resizeViewport: screenView.map {
+            let canvas = $0.sceneCanvasSize
+            let screen = $0.metalLayer.drawableSize
+            return .init(canvas: .init(Double(canvas.width), Double(canvas.height)),
+                         screen: .init(Double(screen.width), Double(screen.height)))
+        })
     }
 
     func sceneScriptProgramFrameState(

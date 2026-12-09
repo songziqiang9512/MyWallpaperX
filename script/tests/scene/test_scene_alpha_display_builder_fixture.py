@@ -675,6 +675,8 @@ HARNESS_SOURCE = "\n".join(
          "nonisolated struct SceneScriptCameraCommand:"),
         ("Systems/Script/SceneScriptLayerHandleBridge.swift",
          "nonisolated struct SceneScriptOwnerEffects:"),
+        ("Systems/Script/SceneScriptLayerMutation.swift",
+         "nonisolated struct SceneScriptModelGeometry:"),
         ("Systems/Script/SceneScriptMediaEventBridge.swift",
          "nonisolated struct SceneScriptMediaEventMutations:"),
     ]
@@ -688,7 +690,7 @@ HARNESS_SOURCE = "\n".join(
     "__BASE_MATERIAL_BINDING__",
     swift_declaration(
         (SOURCE_ROOT / "Compilation/Material/SceneBaseMaterialColorModulationCompiler.swift").read_text(),
-        "    struct Binding: Sendable {",
+        "    nonisolated struct Binding: Sendable {",
     ),
 )
 

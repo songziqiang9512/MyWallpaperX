@@ -77,6 +77,24 @@ HARNESS = r'''
     }
     static func main() throws {
         var out:[String:Bool]=[:]
+        let resizing = try make(["""
+            export function cursorClick() {}
+            export function resizeScreen(size) { thisLayer.origin = new Vec3(size.x, size.y, 0); }
+            """])
+        func resize(_ width: Double, time: Double) -> SceneScriptCursorFrameResult {
+            let frame = SceneScriptFrameInput(timing: .init(wallDate: Date(timeIntervalSince1970: time),
+                simulationFrameTime: 0.1, sceneTime: time), resizeViewport: .init(
+                    canvas: .init(3840, 2160), screen: .init(width, 1080)))
+            return resizing.dispatch(batch: .init(samples: [], overflowed: false), frame: frame, userPropertiesJSON: "{}")
+        }
+        let firstSize = resize(1600, time: 0)
+        resizing.finalizeLayerMutations(committing: true)
+        let changedSize = resize(1920, time: 0.1)
+        resizing.finalizeLayerMutations(committing: true)
+        out["standaloneResizeWithoutTimer"] = firstSize.layerMutations.isEmpty && firstSize.failures.isEmpty
+            && changedSize.failures.isEmpty && changedSize.layerMutations.first?.origin == .init(1920, 1080, 0)
+            && resize(1920, time: 0.2).layerMutations.isEmpty
+        resizing.finalizeLayerMutations(committing: true)
         let p=try make([source]);let owner=p.bindings[0].owner
         out["idleDoesNotRunVM"] = dispatch(p,[],0,0).ownerEffects.isEmpty
             && !mwx_scene_quickjs_owner_is_initialized(owner.handle)
@@ -187,7 +205,7 @@ class CursorTimerCadenceTests(unittest.TestCase):
                 "pointerOverflowDoesNotStopTimer", "droppedFrameRestoresTimer", "restoredTimerConsumedOnce",
                 "timerFailureIsolatesOwner", "rollbackDoesNotReviveFailedTimerOwner",
                 "borrowedCursorDoesNotTick", "borrowedValueProgramTicksOnce", "borrowedTimerDoesNotRepeat",
-                "stillRejectsinit", "stillRejectsupdate",
+                "stillRejectsinit", "stillRejectsupdate", "standaloneResizeWithoutTimer",
             ], True))
 
 

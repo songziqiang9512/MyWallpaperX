@@ -142,7 +142,15 @@ nonisolated struct SceneRenderDescriptor: Sendable {
         var sizeWH: [Float]? = nil
         var colorRGB: [Float]?
         var childLayerIDs: [Int] = []
+        var scriptModelIdentity: UInt64? = nil
         var particleInstanceOverride: SceneParticleInstanceOverride? = nil
+
+        static func scriptModel(_ mutation: SceneScriptLayerMutation, identity: UInt64) -> Self {
+            var layer = Self(id: mutation.layerID, visible: mutation.visible, originXYZ: nil,
+                scaleXYZ: nil, anglesXYZ: nil, contentKind: "scriptModel")
+            layer.scriptModelIdentity = identity
+            return layer
+        }
 
         static func dynamicText(_ mutation: SceneScriptLayerMutation) -> Self? {
             LayerFactoryCalls.text += 1

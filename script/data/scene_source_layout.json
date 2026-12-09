@@ -455,6 +455,7 @@
           "SceneImageEffectPipelineRepository.swift",
           "SceneLitImageLayerPipeline.swift",
           "SceneMetalPipeline.swift",
+          "SceneScriptModelPipeline.swift",
           "SceneStaticModelMaterial.swift",
           "SceneStaticModelPipeline.swift",
           "SceneStaticModelShadow.swift",
@@ -594,6 +595,7 @@
         "file_globs": [
           "SceneDaemonClient+DisplayConfiguration.swift",
           "SceneDaemonClient+Events.swift",
+          "SceneDaemonClient+ScriptStorage.swift",
           "SceneDaemonClient+SystemMedia.swift",
           "SceneDaemonClient+UserShortcuts.swift",
           "SceneDaemonClient+UserTextures.swift",

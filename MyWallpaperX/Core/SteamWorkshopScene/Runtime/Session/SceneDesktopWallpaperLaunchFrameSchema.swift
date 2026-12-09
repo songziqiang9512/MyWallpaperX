@@ -60,6 +60,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
     }
 
     let dynamicLayerRuntime: SceneScriptDynamicLayerRuntime
+    let usesScriptModels: Bool
     let utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution]
     private(set) var sceneScriptStatefulTargets: Set<SceneDynamicTarget>
     let mediaFrameCoordinator: SceneScriptMediaFrameCoordinator
@@ -181,6 +182,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
         sceneScriptStringProgram: SceneScriptStringProgram,
         sceneScriptOwnerLayerIDs: Set<Int>,
         preparedResourceLayerTemplates: [String: SceneScriptPreparedResourceLayerTemplate],
+        usesScriptModels: Bool = false,
         utilitySourceRoutes: [Int: SceneUtilityLayerSourceRoute.Resolution] = [:],
         preparedSoundVolumes: [Int: Double] = [:],
         timelineProgram: SceneTimelineProgram
@@ -234,6 +236,7 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 valueType: .scalar, authoredValue: .scalar(volume))
         }
         self.utilitySourceRoutes = utilitySourceRoutes
+        self.usesScriptModels = usesScriptModels
         let dynamicLayerRuntime = SceneScriptDynamicLayerRuntime(
             descriptor: runtimeInput.renderDescriptor,
             authoredMutationLayerIDs: sceneScriptOwnerLayerIDs,
@@ -254,5 +257,24 @@ nonisolated final class SceneDesktopWallpaperLaunchFrameSchema: @unchecked Senda
                 + sceneScriptScalarProgram.bindings.map(\.target)
                 + sceneScriptStringProgram.bindings.map(\.target)
         )
+    }
+}
+
+nonisolated extension SceneScriptQuickJSDomain {
+    func prepareModelMaterials(
+        resourceView: SceneResourceView, checkCancellation: (() throws -> Void)?
+    ) throws -> Bool {
+        let paths = try SceneAssetCatalogLoader().scriptModelMaterialPaths(
+            registeredPaths: preloadRegisteredAssetPaths, resourceView: resourceView,
+            checkCancellation: checkCancellation)
+        preloadRegisteredAssetPaths.removeAll()
+        var prepared = false
+        for path in paths {
+            guard mwx_scene_quickjs_domain_add_model_material(handle, path) == MWX_SCENE_QUICKJS_OK else {
+                break
+            }
+            prepared = true
+        }
+        return prepared
     }
 }

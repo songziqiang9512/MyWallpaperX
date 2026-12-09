@@ -538,6 +538,10 @@ nonisolated struct ScenePropertyBindingCompiler {
                     inputFallback = fallback
                 }
                 seed = Self.convertAuthoredFallback(inputFallback, target: binding.target, as: mapped.valueType)
+            } else if isValid, case .materialShaderValue = binding.target,
+                      let validatedProjectDefault {
+                // A direct usershadervalues entry supplies only the property identity.
+                seed = .success(validatedProjectDefault)
             } else if isValid, binding.hasUnspecifiedEffectSeed == true,
                       case .effectConstant = mapped.target,
                       mapped.propertyKind == .slider, mapped.valueType == .scalar,

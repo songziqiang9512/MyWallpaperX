@@ -609,6 +609,11 @@ static void finish_dynamic_layer_transaction(
         restore_dynamic_layer_journal(owner);
         discard_owner_created_layers(owner);
     }
+    mwx_scene_quickjs_finish_model_data(owner, committing);
+    if (owner->pending_screen_size[0] > 0) {
+        if (committing) memcpy(owner->screen_size, owner->pending_screen_size, sizeof(owner->screen_size));
+        owner->pending_screen_size[0] = 0;
+    }
     clear_dynamic_layer_journal(owner);
 }
 

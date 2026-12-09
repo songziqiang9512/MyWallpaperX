@@ -179,6 +179,13 @@ typedef enum MWXSceneQuickJSImageAlignment {
     MWX_SCENE_QUICKJS_IMAGE_ALIGNMENT_TOPLEFT,
 } MWXSceneQuickJSImageAlignment;
 
+typedef struct MWXSceneQuickJSModelStreams {
+    uint64_t identity, vertex_revision, index_revision;
+    const float *vertices;
+    const uint16_t *indices;
+    size_t vertex_bytes, index_bytes;
+} MWXSceneQuickJSModelStreams;
+
 typedef struct MWXSceneQuickJSLayerMutation {
     uint32_t effect_count;
     const uint8_t *effect_visible; /* 0/1 writes, 2 untouched */
@@ -208,7 +215,11 @@ typedef struct MWXSceneQuickJSLayerMutation {
     const char *font;
     const char *asset_path;
     uint64_t text_template_identity; /* 0: ordinary String */
+    MWXSceneQuickJSModelStreams model;
 } MWXSceneQuickJSLayerMutation;
+
+typedef void (*MWXSceneQuickJSModelMutationVisitor)(
+    void *opaque, const MWXSceneQuickJSModelStreams *streams);
 
 typedef enum MWXSceneQuickJSPuppetBoneMutationKind {
     MWX_SCENE_QUICKJS_PUPPET_BONE_MATRIX = 0,
@@ -313,6 +324,8 @@ typedef struct MWXSceneQuickJSFrameInput {
     double cursor_screen_y;
     uint32_t cursor_left_down;
     double wall_time_milliseconds;
+    double resize_screen_width, resize_screen_height;
+    double resize_canvas_width, resize_canvas_height;
 } MWXSceneQuickJSFrameInput;
 
 typedef struct MWXSceneQuickJSLifecycleSnapshot {

@@ -28,6 +28,7 @@ nonisolated extension SceneMetalRenderer {
         allowsProjectedSpotVolume: Bool = true,
         allowsSceneReflection: Bool = true,
         hasNoReflectionReceivers: Bool,
+        usesScriptModels: Bool = false,
         preparesBloom: Bool,
         instantiatedSceneScriptTargets: Set<SceneDynamicTarget> = [],
         scriptSourceEvidence: [SceneScriptSourceEvidenceIR] = [],
@@ -64,6 +65,10 @@ nonisolated extension SceneMetalRenderer {
         self.hasNoReflectionReceivers = hasNoReflectionReceivers
         let rasterSampleCount = staticModelResources.isEmpty
             ? ordinaryRasterSampleCount : (staticModelResources.pipeline?.rasterSampleCount ?? 1)
+        self.scriptModelPipeline = usesScriptModels ? SceneScriptModelPipeline(
+            device: device, format: renderDescriptor.colorTargetFormat.metalPixelFormat,
+            sampleCount: rasterSampleCount
+        ) : nil
         self.multisampleTargets = rasterSampleCount > 1 ? MainMultisampleTargets(sampleCount: rasterSampleCount) : nil
         self.pipelineRepository = pipelineRepository
         if baseMaterialProviderBindings.hasLitImageConsumers {

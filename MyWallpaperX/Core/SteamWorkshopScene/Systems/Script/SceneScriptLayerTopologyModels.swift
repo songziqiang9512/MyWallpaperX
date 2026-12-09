@@ -5,6 +5,7 @@ nonisolated struct SceneScriptLayerTopologySnapshot: Sendable {
     /// Authored value publication stays frame-varying and does not invalidate the
     /// renderer's prepared topology projection.
     var particlePlayback: [Int: SceneParticlePlaybackSnapshot] = [:]
+    var modelGeometryByID: [UInt64: SceneScriptModelGeometry] = [:]
     let topologyRevision: UInt64
     let dynamicLayers: [SceneRenderDescriptor.Layer]
     let renderOrderLayerIDs: [Int]
@@ -42,6 +43,7 @@ nonisolated struct SceneScriptLayerMutationApplyOutcome: Sendable {
 /// typed snapshot and simulation; commit retains their values and final intent.
 nonisolated struct SceneScriptLayerMutationPlan: Sendable {
     var particlePlayback: [Int: SceneParticlePlaybackSnapshot] = [:]
+    var modelGeometryByID: [UInt64: SceneScriptModelGeometry] = [:]
     var particleTransitions: [SceneParticlePlaybackTransition] = []
     var outcome: SceneScriptLayerMutationApplyOutcome
     let order: [Int]

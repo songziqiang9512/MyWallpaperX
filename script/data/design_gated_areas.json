@@ -820,7 +820,7 @@
       "owner": "Scene material preparation / layer-source publication",
       "status": "approved",
       "designDoc": "docs/scene/architecture/runtime-architecture.md",
-      "design_notes": "",
+      "design_notes": "#authored-source-image-inputs keeps property identity, prepared sampler semantics, original color ownership and local source publication. Unprocessed shader inputs are not independent drawable sources.",
       "matchPatterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources+SourceMaterials.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialRuntimeBridge+SourceMaterials.swift"
@@ -2032,7 +2032,7 @@
       "owner": "Scene C owner journal / Swift layer bridge",
       "status": "approved",
       "designDoc": "docs/scene/architecture/runtime-architecture.md",
-      "design_notes": "",
+      "design_notes": "#script-model-data extends the existing owner and frame journal with bounded model geometry, prepared material semantics and Surface budgeted buffers. Mesh data revisions do not replace layer topology or compositor ownership.",
       "matchPatterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJS.h",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneQuickJSInternal.h",

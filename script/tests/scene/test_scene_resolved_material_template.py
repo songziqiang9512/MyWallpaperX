@@ -48,6 +48,8 @@ nonisolated enum SceneDynamicTarget: Hashable {
     case materialConstant(layerID: Int, passIndex: Int, name: String, materialPath: String)
 }
 
+nonisolated enum SceneDynamicValueType: Hashable { case scalar, vector3 }
+
 nonisolated enum SceneShaderCompatibilityTarget: String, Hashable {
     case unprofiledMetal = "unprofiled-metal"
     case windowsDX11ShaderModel4 = "windows-dx11-sm4"

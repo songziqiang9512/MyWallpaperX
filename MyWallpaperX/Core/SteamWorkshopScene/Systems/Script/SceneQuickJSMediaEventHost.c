@@ -377,6 +377,7 @@ static MWXSceneQuickJSResult dispatch_event(
     MWXSceneQuickJSOwner *owner,
     uint64_t expected_generation,
     bool property_refresh,
+    bool continuing_owner,
     const char *callback_name,
     MWXSceneQuickJSEventArgumentFactory argument_factory,
     const void *payload,
@@ -408,6 +409,8 @@ static MWXSceneQuickJSResult dispatch_event(
         );
         return MWX_SCENE_QUICKJS_DISABLED;
     }
+    MWXSceneQuickJSDomain *domain = owner->domain;
+    JSContext *context = domain->context;
     if (!mwx_scene_quickjs_assign_script_properties(
             owner, script_properties_json, script_properties_length
         )) {
@@ -420,23 +423,23 @@ static MWXSceneQuickJSResult dispatch_event(
         return MWX_SCENE_QUICKJS_EXCEPTION;
     }
 
-    MWXSceneQuickJSDomain *domain = owner->domain;
-    JSContext *context = domain->context;
-    domain->interrupted = false;
-    owner->material_function_count = 0;
-    owner->material_function_overflow = false;
-    mwx_scene_quickjs_owner_begin_layer_mutations(owner);
-    owner->animation_command_count = 0;
-    owner->animation_command_overflow = false;
-    MWXSceneQuickJSResult timer_result = property_refresh ? MWX_SCENE_QUICKJS_OK
-        : mwx_scene_quickjs_run_due_timers(
-            owner, frame, user_properties_json, user_properties_length,
-            diagnostic, diagnostic_capacity
-        );
-    if (timer_result != MWX_SCENE_QUICKJS_OK) {
-        mwx_scene_quickjs_owner_discard_layer_mutations(owner);
-        owner->disabled = true;
-        return timer_result;
+    if (!continuing_owner) {
+        domain->interrupted = false;
+        owner->material_function_count = 0;
+        owner->material_function_overflow = false;
+        mwx_scene_quickjs_owner_begin_layer_mutations(owner);
+        owner->animation_command_count = 0;
+        owner->animation_command_overflow = false;
+        MWXSceneQuickJSResult timer_result = property_refresh ? MWX_SCENE_QUICKJS_OK
+            : mwx_scene_quickjs_run_due_timers(
+                owner, frame, user_properties_json, user_properties_length,
+                diagnostic, diagnostic_capacity
+            );
+        if (timer_result != MWX_SCENE_QUICKJS_OK) {
+            mwx_scene_quickjs_owner_discard_layer_mutations(owner);
+            owner->disabled = true;
+            return timer_result;
+        }
     }
 
     JSValue function = JS_GetPropertyStr(
@@ -486,7 +489,7 @@ static MWXSceneQuickJSResult dispatch_event(
         mwx_scene_quickjs_owner_discard_layer_mutations(owner);
         return MWX_SCENE_QUICKJS_EXCEPTION;
     }
-    MWXSceneQuickJSResult ended_result = property_refresh ? MWX_SCENE_QUICKJS_OK
+    MWXSceneQuickJSResult ended_result = (property_refresh || continuing_owner) ? MWX_SCENE_QUICKJS_OK
         : mwx_scene_quickjs_dispatch_video_ended_callbacks(
             owner, diagnostic, diagnostic_capacity
         );
@@ -559,6 +562,50 @@ static MWXSceneQuickJSResult dispatch_event(
     return MWX_SCENE_QUICKJS_OK;
 }
 
+bool mwx_scene_quickjs_owner_has_screen_resize(const MWXSceneQuickJSOwner *owner) {
+    return owner->has_screen_resize_callback;
+}
+
+bool mwx_scene_quickjs_owner_needs_screen_resize(
+    const MWXSceneQuickJSOwner *owner, double width, double height
+) {
+    if (!owner->has_screen_resize_callback || !isfinite(width) || !isfinite(height) ||
+        width <= 0 || height <= 0) return false;
+    const double *known = owner->pending_screen_size[0] > 0 ? owner->pending_screen_size : owner->screen_size;
+    return known[0] != width || known[1] != height;
+}
+
+static JSValue screen_size_argument(JSContext *context, const void *payload) {
+    return mwx_scene_quickjs_make_vector(JS_GetContextOpaque(context), payload, 2);
+}
+
+MWXSceneQuickJSResult mwx_scene_quickjs_dispatch_screen_resize(
+    MWXSceneQuickJSOwner *owner, const MWXSceneQuickJSFrameInput *frame,
+    const char *properties, size_t properties_length,
+    const char *user_properties, size_t user_properties_length,
+    char *diagnostic, size_t diagnostic_capacity
+) {
+    const double size[2] = {frame->resize_screen_width, frame->resize_screen_height};
+    if (!mwx_scene_quickjs_owner_needs_screen_resize(owner, size[0], size[1]))
+        return MWX_SCENE_QUICKJS_OK;
+    if (owner->screen_size[0] > 0 || owner->pending_screen_size[0] > 0) {
+        MWXSceneQuickJSFrameInput resized = *frame;
+        resized.has_surface_input = 1;
+        resized.screen_width = size[0];
+        resized.screen_height = size[1];
+        resized.canvas_width = frame->resize_canvas_width;
+        resized.canvas_height = frame->resize_canvas_height;
+        MWXSceneQuickJSResult result = dispatch_event(
+            owner, owner->generation, false, true, "resizeScreen", screen_size_argument, size,
+            properties, properties_length, &resized, user_properties, user_properties_length,
+            diagnostic, diagnostic_capacity
+        );
+        if (result != MWX_SCENE_QUICKJS_OK) return result;
+    }
+    memcpy(owner->pending_screen_size, size, sizeof(size));
+    return MWX_SCENE_QUICKJS_OK;
+}
+
 MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_thumbnail(
     MWXSceneQuickJSOwner *owner,
     uint64_t expected_generation,
@@ -592,7 +639,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_thumbnail(
     return dispatch_event(
         owner,
         expected_generation,
-        false,
+        false, false,
         "mediaThumbnailChanged",
         thumbnail_argument,
         event,
@@ -625,7 +672,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_playback(
     return dispatch_event(
         owner,
         expected_generation,
-        false,
+        false, false,
         "mediaPlaybackChanged",
         playback_argument,
         event,
@@ -659,7 +706,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_timeline(
     return dispatch_event(
         owner,
         expected_generation,
-        false,
+        false, false,
         "mediaTimelineChanged",
         timeline_argument,
         event,
@@ -718,7 +765,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_media_properties(
     return dispatch_event(
         owner,
         expected_generation,
-        false,
+        false, false,
         "mediaPropertiesChanged",
         properties_argument,
         event,
@@ -798,7 +845,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_user_properties_mode(
     return dispatch_event(
         owner,
         expected_generation,
-        property_refresh != 0,
+        property_refresh != 0, false,
         "applyUserProperties",
         json_argument,
         &event,
@@ -852,7 +899,7 @@ MWXSceneQuickJSResult mwx_scene_quickjs_owner_dispatch_cursor(
     return dispatch_event(
         owner,
         expected_generation,
-        false,
+        false, false,
         callback,
         cursor_argument,
         event,

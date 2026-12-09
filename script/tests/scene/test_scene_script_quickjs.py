@@ -52,6 +52,7 @@ class SceneScriptQuickJSTest(unittest.TestCase):
                  if os.environ.get("MWX_SCENE_QUICKJS_ASAN") == "1" else [])
         observed = {"SceneQuickJS.c", "SceneQuickJSLayerHost.c",
                     "SceneQuickJSLayerJournalHost.c", "SceneQuickJSLayerSceneHost.c",
+                    "SceneQuickJSModelDataHost.c",
                     "SceneQuickJSLayerSnapshotHost.c"}
         sources = []
         for source in C_SOURCES:
