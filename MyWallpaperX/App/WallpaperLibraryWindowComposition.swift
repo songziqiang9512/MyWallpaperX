@@ -150,7 +150,7 @@ import Combine
         makePrimaryAction: { [weak self] in self?.makeCardPrimaryAction($0) },
         onInspect: { [weak self] content in
             guard let self, self.grid.select([content.reference], focus: content.reference) else { return }
-            self.inspector.inspect(content: content)
+            self.inspector.toggleInspect(content: content)
         })
     lazy var grid: WallpaperLibraryGridController = WallpaperLibraryGridController { [weak self] collection, path, content, state in
         guard let self else { return NSCollectionViewItem() }

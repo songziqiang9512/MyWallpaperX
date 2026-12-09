@@ -102,6 +102,20 @@ import QuickLookUI
         inspect(content: content, artwork: nil, onAuthor: nil, tracksSelection: tracksSelection)
     }
 
+    /// A local card's detail button closes an already-open panel when it shows
+    /// the same content and switches in place for another card. This runs on
+    /// the card's own inspection path, so it does not depend on the responder
+    /// chain reaching the split controller's toggle action.
+    func toggleInspect(content: WallpaperContentItem) {
+        let current = resolved(content)
+        if let inspection, inspection.content.reference == current.reference,
+           inspection.content.providerReference == current.providerReference {
+            closeInspector()
+        } else {
+            inspect(content: content)
+        }
+    }
+
     func inspectPixabayItem(_ item: PixabayVideoItem) {
         inspect(content: pixabayContent(for: item), artwork: nil, onAuthor: nil, pixabayItem: item)
     }
