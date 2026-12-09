@@ -498,12 +498,12 @@ nonisolated enum SceneAuthoredShaderFragmentSyntax {
 
     static func parse(_ source: String) -> SceneAuthoredShaderSyntaxUnit? {
         lock.lock()
-        // The lexer uses UTF-8 bytes and scalar positions, unlike String equality.
-        if let lastParse, lastParse.source.utf8.elementsEqual(source.utf8) {
-            lock.unlock()
-            return lastParse.unit
-        }
+        let previous = lastParse
         lock.unlock()
+        // The lexer uses UTF-8 bytes and scalar positions, unlike String equality.
+        if let previous, previous.source.utf8.elementsEqual(source.utf8) {
+            return previous.unit
+        }
 
         let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
             lexerOutput: SceneAuthoredShaderLexer.lex(source: source, stage: .fragment),
