@@ -42,28 +42,6 @@ nonisolated enum SceneResolvedMaterialPipelineBinaryArchive {
         var archiveRetries = 0
     }
 
-    nonisolated struct Snapshot: Equatable {
-        var absentLoads = 0
-        var invalidLoads = 0
-        var hits = 0
-        var publications = 0
-        var publicationFailures = 0
-        var archiveRetries = 0
-    }
-
-    static func counterSnapshot() -> Snapshot {
-        lock.lock()
-        defer { lock.unlock() }
-        return Snapshot(
-            absentLoads: counters.absentLoads,
-            invalidLoads: counters.invalidLoads,
-            hits: counters.hits,
-            publications: counters.publications,
-            publicationFailures: counters.publicationFailures,
-            archiveRetries: counters.archiveRetries
-        )
-    }
-
 #endif
 
     /// One launch-warmup key's archive handle. Prepared only from the launch
