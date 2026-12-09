@@ -50,7 +50,7 @@ nonisolated enum SceneScriptPuppetAnimationBridge {
         let raw = mwx_scene_quickjs_owner_configure_puppet_animation(
             owner, Int64(identity.layerID), index, Int64(identity.animationLayerID ?? 0),
             identity.animationLayerID == nil ? 0 : 1, &diagnostic, diagnostic.count)
-        guard raw == MWX_SCENE_QUICKJS_OK else { throw failure(raw, diagnostic) }
+        guard raw == MWX_SCENE_QUICKJS_OK else { throw SceneScriptQuickJSDomain.handleFailure(raw, diagnostic) }
     }
 
     static func commands(owner: OpaquePointer) -> Result<[ScenePuppetAnimationCommand], SceneScriptScalarRuntimeFailure> {
@@ -61,7 +61,7 @@ nonisolated enum SceneScriptPuppetAnimationBridge {
             var raw = MWXSceneQuickJSPuppetAnimationCommand()
             var diagnostic = [CChar](repeating: 0, count: 512)
             let result = mwx_scene_quickjs_owner_puppet_animation_command_at(owner, index, &raw, &diagnostic, diagnostic.count)
-            guard result == MWX_SCENE_QUICKJS_OK else { return .failure(failure(result, diagnostic)) }
+            guard result == MWX_SCENE_QUICKJS_OK else { return .failure(SceneScriptQuickJSDomain.handleFailure(result, diagnostic)) }
             guard let target = identity(raw.identity), raw.callback_epoch > 0,
                   raw.value.isFinite else { return .failure(.invalidArgument("invalid Puppet animation command")) }
             let action: ScenePuppetAnimationCommand.Action
@@ -119,17 +119,6 @@ nonisolated enum SceneScriptPuppetAnimationBridge {
         default: return nil
         }
     }
-
-    static func failure(_ raw: MWXSceneQuickJSResult, _ diagnostic: [CChar]) -> SceneScriptScalarRuntimeFailure {
-        let message = String(decoding: diagnostic.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
-        return switch raw {
-        case MWX_SCENE_QUICKJS_MEMORY_EXCEEDED: .memoryExceeded(message)
-        case MWX_SCENE_QUICKJS_MUTATION_OVERFLOW: .mutationOverflow(message)
-        case MWX_SCENE_QUICKJS_STALE_OWNER: .staleOwner
-        case MWX_SCENE_QUICKJS_DISABLED: .disabled(message)
-        default: .invalidArgument(message)
-        }
-    }
 }
 
 nonisolated extension SceneScriptQuickJSDomain {
@@ -177,7 +166,7 @@ nonisolated extension SceneScriptQuickJSDomain {
         let result = rawSnapshots.withUnsafeBufferPointer {
             mwx_scene_quickjs_domain_publish_puppet_animations(handle, $0.baseAddress, $0.count, &diagnostic, diagnostic.count)
         }
-        guard result == MWX_SCENE_QUICKJS_OK else { throw SceneScriptPuppetAnimationBridge.failure(result, diagnostic) }
+        guard result == MWX_SCENE_QUICKJS_OK else { throw SceneScriptQuickJSDomain.handleFailure(result, diagnostic) }
     }
 }
 

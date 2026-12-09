@@ -22,7 +22,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
             diagnostic.count
         )
         guard configured == MWX_SCENE_QUICKJS_OK else {
-            throw SceneScriptAnimationHandleBridge.failure(configured, diagnostic)
+            throw SceneScriptQuickJSDomain.handleFailure(configured, diagnostic)
         }
         for (index, name) in effectNames.enumerated() {
             guard let name, !name.isEmpty,
@@ -38,7 +38,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
                 )
             }
             guard result == MWX_SCENE_QUICKJS_OK else {
-                throw SceneScriptAnimationHandleBridge.failure(result, diagnostic)
+                throw SceneScriptQuickJSDomain.handleFailure(result, diagnostic)
             }
         }
     }
@@ -67,7 +67,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
                 diagnostic.count
             )
             guard raw == MWX_SCENE_QUICKJS_OK else {
-                return .failure(SceneScriptAnimationHandleBridge.failure(raw, diagnostic))
+                return .failure(SceneScriptQuickJSDomain.handleFailure(raw, diagnostic))
             }
             let bytes = name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
             let functionName = String(decoding: bytes, as: UTF8.self)
@@ -82,5 +82,4 @@ nonisolated enum SceneScriptEffectHandleBridge {
         }
         return .success(result)
     }
-
 }

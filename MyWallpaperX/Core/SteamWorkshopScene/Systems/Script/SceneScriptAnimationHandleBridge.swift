@@ -39,7 +39,7 @@ nonisolated enum SceneScriptAnimationHandleBridge {
             diagnostic.count
         )
         guard raw == MWX_SCENE_QUICKJS_OK else {
-            throw failure(raw, diagnostic)
+            throw SceneScriptQuickJSDomain.handleFailure(raw, diagnostic)
         }
     }
 
@@ -69,7 +69,7 @@ nonisolated enum SceneScriptAnimationHandleBridge {
                 diagnostic.count
             )
             guard raw == MWX_SCENE_QUICKJS_OK else {
-                return .failure(failure(raw, diagnostic))
+                return .failure(SceneScriptQuickJSDomain.handleFailure(raw, diagnostic))
             }
             let typed: SceneTimelinePlaybackCommand
             switch command {
@@ -94,21 +94,6 @@ nonisolated enum SceneScriptAnimationHandleBridge {
                 callbackEpoch: callbackEpoch, ordinal: ordinal))
         }
         return .success(result)
-    }
-
-    static func failure(
-        _ raw: MWXSceneQuickJSResult,
-        _ buffer: [CChar]
-    ) -> SceneScriptScalarRuntimeFailure {
-        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-        let diagnostic = String(decoding: bytes, as: UTF8.self)
-        return switch raw {
-        case MWX_SCENE_QUICKJS_MEMORY_EXCEEDED: .memoryExceeded(diagnostic)
-        case MWX_SCENE_QUICKJS_MUTATION_OVERFLOW: .mutationOverflow(diagnostic)
-        case MWX_SCENE_QUICKJS_STALE_OWNER: .staleOwner
-        case MWX_SCENE_QUICKJS_DISABLED: .disabled(diagnostic)
-        default: .invalidArgument(diagnostic)
-        }
     }
 }
 
@@ -188,7 +173,7 @@ nonisolated extension SceneScriptQuickJSDomain {
                 handle, $0.baseAddress, $0.count, &diagnostic, diagnostic.count)
         }
         guard result == MWX_SCENE_QUICKJS_OK else {
-            throw SceneScriptPuppetAnimationBridge.failure(result, diagnostic)
+            throw SceneScriptQuickJSDomain.handleFailure(result, diagnostic)
         }
     }
 

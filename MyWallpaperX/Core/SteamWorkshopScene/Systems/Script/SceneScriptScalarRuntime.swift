@@ -91,6 +91,22 @@ nonisolated struct SceneScriptScalarBudget: Equatable, Sendable {
 }
 
 nonisolated final class SceneScriptQuickJSDomain: @unchecked Sendable {
+
+    static func handleFailure(
+        _ raw: MWXSceneQuickJSResult,
+        _ buffer: [CChar]
+    ) -> SceneScriptScalarRuntimeFailure {
+        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
+        let diagnostic = String(decoding: bytes, as: UTF8.self)
+        return switch raw {
+        case MWX_SCENE_QUICKJS_MEMORY_EXCEEDED: .memoryExceeded(diagnostic)
+        case MWX_SCENE_QUICKJS_MUTATION_OVERFLOW: .mutationOverflow(diagnostic)
+        case MWX_SCENE_QUICKJS_STALE_OWNER: .staleOwner
+        case MWX_SCENE_QUICKJS_DISABLED: .disabled(diagnostic)
+        default: .invalidArgument(diagnostic)
+        }
+    }
+
     let handle: OpaquePointer
     let budget: SceneScriptScalarBudget
     var storageSession: SceneScriptLocalStorageSession? = nil
