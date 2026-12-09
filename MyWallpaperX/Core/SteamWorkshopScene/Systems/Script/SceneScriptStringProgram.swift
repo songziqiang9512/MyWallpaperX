@@ -752,20 +752,6 @@ nonisolated final class SceneScriptStringProgram: SceneScriptValueOwnerProgramRe
         return outcomes
     }
 
-    func finalizeLayerMutations(
-        committing: Bool,
-        rejectedOwnerTargets: Set<SceneDynamicTarget> = []
-    ) {
-        bindings.forEach { binding in
-            let rejected = rejectedOwnerTargets.contains(binding.target)
-            if committing && !rejected && !disabledTargets.contains(binding.target) {
-                binding.commitLayerMutations()
-            } else {
-                binding.discardLayerMutations()
-            }
-        }
-    }
-
     func teardown(
         frame: SceneScriptFrameInput,
         effectivePropertyValues: [String: SceneUserPropertyValue] = [:],

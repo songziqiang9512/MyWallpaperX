@@ -865,20 +865,6 @@ nonisolated final class SceneScriptScalarProgram: SceneScriptValueOwnerProgramRe
     func restoreTimerFrameState(_ state: SceneScriptProgramTimerFrameState) { zip(bindings, state.snapshots).forEach { if !retiredTargets.contains($0.0.target) { $0.0.restoreTimerFrame($0.1) } } }
     func discardTimerFrameState(_ state: SceneScriptProgramTimerFrameState) { zip(bindings, state.snapshots).forEach { $0.0.discardTimerFrame($0.1) } }
 
-    func finalizeLayerMutations(
-        committing: Bool,
-        rejectedOwnerTargets: Set<SceneDynamicTarget> = []
-    ) {
-        bindings.forEach { binding in
-            let rejected = rejectedOwnerTargets.contains(binding.target)
-            if committing && !rejected && !disabledTargets.contains(binding.target) {
-                binding.commitLayerMutations()
-            } else {
-                binding.discardLayerMutations()
-            }
-        }
-    }
-
     func teardown(
         frame: SceneScriptFrameInput,
         effectivePropertyValues: [String: SceneUserPropertyValue] = [:],

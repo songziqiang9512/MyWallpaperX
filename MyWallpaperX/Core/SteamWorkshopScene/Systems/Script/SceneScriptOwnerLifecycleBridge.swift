@@ -32,6 +32,22 @@ nonisolated protocol SceneScriptValueOwnerProgramRetirement: AnyObject {
 }
 
 nonisolated extension SceneScriptValueOwnerProgramRetirement {
+    /// Commit or discard each owner's pending layer mutations after the frame
+    /// transaction settles. Shared by every value-owner program.
+    func finalizeLayerMutations(
+        committing: Bool,
+        rejectedOwnerTargets: Set<SceneDynamicTarget> = []
+    ) {
+        for binding in bindings {
+            let rejected = rejectedOwnerTargets.contains(binding.target)
+            if committing && !rejected && !disabledTargets.contains(binding.target) {
+                binding.commitLayerMutations()
+            } else {
+                binding.discardLayerMutations()
+            }
+        }
+    }
+
     /// Called after the topology commit and every peer journal is finalized.
     func retire(
         layerIDs: Set<Int>, frame: SceneScriptFrameInput,
