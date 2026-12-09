@@ -491,8 +491,8 @@ extension SteamWorkshopService {
 extension SteamWorkshopBrowserItem {
     static func make(from item: SteamWorkshopQueryItem) -> SteamWorkshopBrowserItem {
         let updatedDate = item.timeUpdated.map { Date(timeIntervalSince1970: TimeInterval($0)) }
-        // 复用产品唯一的大小文本（parseByteCount 可回解、不随本机 locale
-        // 变化），不用 ByteCountFormatter 的本地化输出。
+        // 复用产品唯一的大小文本，不随本机 locale 变化；不用
+        // ByteCountFormatter 的本地化输出。
         let sizeText = item.fileSize.map {
             SteamWorkshopService.fileSizeText(forBytes: Int64($0))
         }

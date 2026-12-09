@@ -736,11 +736,6 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         return IndexPath(item: index, section: 0)
     }
 
-    private func cellForItemID(_ id: String) -> AppKitSteamWorkshopBrowserItem? {
-        guard let indexPath = indexPathForItemID(id) else { return nil }
-        return collectionView.item(at: indexPath) as? AppKitSteamWorkshopBrowserItem
-    }
-
     private func cancelPreviewPrefetch() {
         previewPrefetchWorkItem?.cancel()
         previewPrefetchWorkItem = nil
