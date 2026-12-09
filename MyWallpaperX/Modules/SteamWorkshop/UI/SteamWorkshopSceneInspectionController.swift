@@ -210,7 +210,7 @@ final class SteamWorkshopSceneInspectionController {
                                 result = .preparedProperties(context, version)
                             } else {
                                 result = try SteamWorkshopSceneInspectionController.buildPropertyInspection(source: source,
-                                    propertyOverrides: propertyOverrides,
+                                    propertyOverrides: propertyOverrides, service: self.service, record: record,
                                     checkCancellation: { try cancellation.check() })
                             }
                             try cancellation.check()
@@ -272,7 +272,8 @@ final class SteamWorkshopSceneInspectionController {
             context = service.scenePropertyContext(for: current, sourceFacts: facts)
             version = sourceVersion
         case let .preparedProperties(prepared, sourceVersion):
-            context = service.projectedScenePropertyContext(prepared, for: current)
+            context = prepared.withCallbackKeys(SceneDaemonClient.shared.preparedCallbackPropertyKeys(
+                for: current.id, source: prepared.sourceIdentity))
             version = sourceVersion
         }
         // The newly active session can have read different author bytes before
@@ -344,6 +345,8 @@ final class SteamWorkshopSceneInspectionController {
     private nonisolated static func buildPropertyInspection(
         source: ScenePlaybackSource,
         propertyOverrides: [String: SceneUserPropertyValue],
+        service: SteamWorkshopService,
+        record: SteamWorkshopDownloadRecord,
         checkCancellation: @escaping () throws -> Void
     ) throws -> InspectionResult {
         try checkCancellation()
@@ -380,7 +383,14 @@ final class SteamWorkshopSceneInspectionController {
         let stable = original != nil && before?.entries(in: preparedRoot) == original?.entries
             && before?.resolvedRootURLs.first == preparedRoot && after?.resolvedRootURLs.first == preparedRoot
             && before != nil && before == after
-        return .properties(facts, successful && stable ? after : nil)
+        let version = successful && stable ? after : nil
+        // Property binding/program compilation is the expensive half; keep it
+        // on this worker queue and let the main thread only union the daemon's
+        // active callback keys.
+        if let base = service.scenePropertyContextBase(for: record, sourceFacts: facts), let version {
+            return .preparedProperties(base, version)
+        }
+        return .properties(facts, version)
     }
 
     private static func retentionCost(

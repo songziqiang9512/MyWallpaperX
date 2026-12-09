@@ -56,6 +56,16 @@ struct SteamWorkshopScenePropertyContext {
         conditionDefinitions = catalog.definitions.map { Self.webPropertyDefinition(from: $0) }
     }
 
+    func withCallbackKeys(_ keys: Set<String>) -> Self {
+        Self(catalog: catalog, actionableKeys: staticActionableKeys,
+             effectiveValues: effectiveValues, callbackPropertyKeys: keys,
+             sourceIdentity: sourceIdentity,
+             propertyDisplayLocalization: propertyDisplayLocalization,
+             canvasAspect: canvasAspect, freeBackdropBase: freeBackdropBase,
+             supportsAudioProcessing: supportsAudioProcessing, hasSound: hasSound,
+             supportsMouseParallax: supportsMouseParallax)
+    }
+
     func hasSameEditorProjection(as other: Self) -> Bool {
         // Definitions include the authored conditions and options. The source
         // also witnesses the hidden catalog that supplies their inputs.
@@ -249,7 +259,7 @@ extension SteamWorkshopService {
         return presentation
     }
 
-    func scenePropertyOverrides(
+    nonisolated func scenePropertyOverrides(
         for record: SteamWorkshopDownloadRecord
     ) -> [String: SceneUserPropertyValue] {
         let key = ScenePropertyOverrideStore.defaultsPrefix + record.id
@@ -303,6 +313,18 @@ extension SteamWorkshopService {
 #endif
 
     func scenePropertyContext(
+        for record: SteamWorkshopDownloadRecord,
+        sourceFacts: SceneRuntimeSourceFacts
+    ) -> SteamWorkshopScenePropertyContext? {
+        guard let base = scenePropertyContextBase(for: record, sourceFacts: sourceFacts) else { return nil }
+        return base.withCallbackKeys(SceneDaemonClient.shared.preparedCallbackPropertyKeys(
+            for: record.id, source: base.sourceIdentity))
+    }
+
+    /// Everything except the daemon's active-session callback keys. The heavy
+    /// binding/program work runs off the main thread; only this last union
+    /// reads daemon state.
+    nonisolated func scenePropertyContextBase(
         for record: SteamWorkshopDownloadRecord,
         sourceFacts: SceneRuntimeSourceFacts
     ) -> SteamWorkshopScenePropertyContext? {
@@ -392,12 +414,11 @@ extension SteamWorkshopService {
            width.isFinite, height.isFinite, width > 0, height > 0 {
             canvasAspect = CGFloat(width) / CGFloat(height)
         } else { canvasAspect = nil }
-        let callbackKeys = SceneDaemonClient.shared.preparedCallbackPropertyKeys(for: record.id, source: sourceIdentity)
         return SteamWorkshopScenePropertyContext(
             catalog: catalog,
             actionableKeys: actionableKeys,
             effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
-            callbackPropertyKeys: callbackKeys,
+            callbackPropertyKeys: [],
             sourceIdentity: sourceIdentity,
             propertyDisplayLocalization: project.propertyDisplayLocalization,
             canvasAspect: canvasAspect,
@@ -581,7 +602,7 @@ extension SteamWorkshopService {
         }
     }
 
-    private func supportsScenePropertyTarget(
+    private nonisolated func supportsScenePropertyTarget(
         _ target: SceneUserPropertyBindingTarget,
         in renderDescriptor: SceneRenderDescriptor,
         materialTargets: Set<SceneUserPropertyBindingTarget>
@@ -662,7 +683,7 @@ extension SteamWorkshopService {
         }
     }
 
-    private static func hasAuthoredEffect(
+    private nonisolated static func hasAuthoredEffect(
         layerID: Int,
         effectIndex: Int,
         effectPath: String?,
