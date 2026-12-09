@@ -140,6 +140,7 @@ def prepare_sil_inspector_sources(tree, work, inspector_override=None, fixture_t
         "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
         "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostViewController.swift",
         "Shared/UI/WallpaperLibrarySheetPresentation.swift",
+        "Shared/UI/InspectorViewFactory.swift",
         "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Modules/StaticImageLibrary/UI/SILInspectorView.swift",
         "Modules/Pixabay/Core/PixabayModels.swift", "Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
         "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
@@ -171,6 +172,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
             "Shared/UI/ModuleFocusable.swift", "Shared/UI/InspectorHost.swift", "Shared/UI/InspectorHostBridge.swift",
             "Shared/UI/InspectorHostActions.swift", "Shared/UI/InspectorHostViewController.swift",
         "Shared/UI/WallpaperLibrarySheetPresentation.swift",
+            "Shared/UI/InspectorViewFactory.swift",
             "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Modules/StaticImageLibrary/UI/SILInspectorView.swift",
             "Modules/Pixabay/Core/PixabayModels.swift", "Modules/Pixabay/UI/PixabayDownloadQualityPrompt.swift",
             "Modules/Pixabay/UI/PixabayDownloadsInspectorSupport.swift", "Modules/Pixabay/UI/PixabayDownloadsInspectorView.swift")]
@@ -285,6 +287,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
         sources = list(INSPECTOR_COORDINATOR_SOURCES) + [ROOT / "MyWallpaperX" / name for name in (
             "Shared/ThumbnailRequest.swift", "Shared/UI/DecodedThumbnailMemoryCache.swift",
             "Shared/UI/InspectorFadingScrollView.swift",
+            "Shared/UI/InspectorViewFactory.swift",
             "Modules/StaticImageLibrary/UI/SILInspectorSupport.swift", "Shared/UI/OnlineImageInspectorView.swift")]
         sources += [ROOT / "script/tests/fixtures" / name for name in (
             "OnlineImageLibraryAppStub.swift", "NativeAppHarness.swift", "InspectorOnlineFirstTurnChecks.swift")]

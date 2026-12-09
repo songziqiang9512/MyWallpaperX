@@ -201,6 +201,7 @@ extension AppKitSteamWorkshopBrowserItem {
         versionState.configure(previewURL: localVersionURL, fallbackVideoURL: nil)
         checks["realSameURLReplacedFileLoadsNewCacheEntry"] = pump { versionState.image != nil && versionState.image !== oldLocalImage }
         checks.merge(try steamPreviewStateChecks(still: still!, animation: imageView(detail)!.image!, localVersionURL: localVersionURL)) { _, new in new }
+        checks.merge(steamPreviewStateSeededChecks(still: still!, animation: imageView(detail)!.image!)) { _, new in new }
         if let path = ProcessInfo.processInfo.environment["MWX_PREVIEW_PROOF_DIR"] {
             let output = URL(fileURLWithPath: path)
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

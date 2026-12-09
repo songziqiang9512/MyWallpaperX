@@ -35,6 +35,7 @@ class OnlineImageInspectorTests(unittest.TestCase):
             "MyWallpaperX/Shared/Components/WallpaperLibraryControlStyle.swift",
             "MyWallpaperX/Shared/UI/InspectorFooterMetrics.swift",
             "MyWallpaperX/Shared/UI/InspectorFadingScrollView.swift",
+            "MyWallpaperX/Shared/UI/InspectorViewFactory.swift",
             "MyWallpaperX/Modules/StaticImageLibrary/UI/SILInspectorSupport.swift",
             "MyWallpaperX/Shared/UI/OnlineImageInspectorView.swift",
             "script/tests/fixtures/OnlineImageLibraryAppStub.swift",

@@ -304,3 +304,115 @@ import AppKit
         && crossNetwork == networkBeforeB && crossUpgrades == [b]
     return checks
 }
+
+/// Seeded random event sequences over the real preview state. The oracle is
+/// object identity: after any completion the visible image must come from the
+/// latest configured source (or be the active animation), a duplicate configure
+/// must not start a second load, and reset must leave a clean presentation.
+@MainActor func steamPreviewStateSeededChecks(still: NSImage, animation: NSImage) -> [String: Bool] {
+    let a = URL(string: "https://example.invalid/seeded-a.gif")!
+    let b = URL(string: "https://example.invalid/seeded-b.gif")!
+    let stillB = NSImage(size: NSSize(width: 64, height: 64))
+    var random = SteamPreviewSeededRandom(seed: 0x5EED_2026)
+    var identityBreaks = 0
+    var placeholderBreaks = 0
+    var animationBreaks = 0
+    var coalesceBreaks = 0
+    var resetBreaks = 0
+    var demandBreaks = 0
+    for _ in 0..<48 {
+        var imagePending: [(image: NSImage?, cancellation: SteamWorkshopPreviewLoadCancellation, done: (NSImage?) -> Void)] = []
+        var animationPending: [(image: NSImage?, done: (NSImage?) -> Void)] = []
+        var loadCount = 0
+        let state = SteamWorkshopPreviewState(loaders: .init(
+            image: { url, _, cancellation, done in
+                loadCount += 1
+                imagePending.append((url == a ? still : stillB, cancellation, done))
+            },
+            animation: { _, _, done in
+                loadCount += 1
+                animationPending.append((animation, done))
+            },
+            video: { _, done in done(nil) },
+            retryDelay: { _ in nil },
+            invalidate: { _ in }))
+        var expected: NSImage?
+        var currentURL: URL?
+        for _ in 0..<20 {
+            switch random.int(8) {
+            case 0:
+                state.configure(previewURL: a, fallbackVideoURL: nil)
+                expected = still
+                currentURL = a
+            case 1:
+                state.configure(previewURL: b, fallbackVideoURL: nil)
+                expected = stillB
+                currentURL = b
+            case 2:
+                state.setAnimationActive(true)
+            case 3:
+                state.setAnimationActive(false)
+            case 4:
+                if random.int(2) == 0 {
+                    if !imagePending.isEmpty {
+                        let entry = imagePending.remove(at: random.int(imagePending.count))
+                        entry.done(random.int(2) == 0 ? entry.image : nil)
+                    }
+                } else if !animationPending.isEmpty {
+                    let entry = animationPending.remove(at: random.int(animationPending.count))
+                    entry.done(random.int(2) == 0 ? entry.image : nil)
+                }
+            case 5:
+                state.reset()
+                expected = nil
+                currentURL = nil
+            case 6:
+                let wasLoading = state.placeholder == .loading
+                let lastImage = imagePending.last
+                state.setImageDemandActive(false)
+                if wasLoading, let lastImage, !lastImage.cancellation.cancelled { demandBreaks += 1 }
+                let loadsBefore = loadCount
+                state.configure(previewURL: b, fallbackVideoURL: nil)
+                if loadCount != loadsBefore { demandBreaks += 1 }
+                expected = stillB
+                currentURL = b
+                state.setImageDemandActive(true)
+            default:
+                let before = loadCount
+                let wasCurrent = currentURL == a
+                state.configure(previewURL: a, fallbackVideoURL: nil)
+                if wasCurrent && loadCount != before { coalesceBreaks += 1 }
+                expected = still
+                currentURL = a
+            }
+            if let image = state.image {
+                if image !== animation && image !== expected { identityBreaks += 1 }
+                if state.placeholder != .hidden { placeholderBreaks += 1 }
+            }
+            if state.isAnimating && state.image !== animation { animationBreaks += 1 }
+        }
+        state.reset()
+        if state.image != nil || state.isAnimating || state.placeholder != .unavailable { resetBreaks += 1 }
+    }
+    return [
+        "seededPreviewKeepsOnlyCurrentSource": identityBreaks == 0,
+        "seededPreviewPlaceholderMatchesImage": placeholderBreaks == 0,
+        "seededPreviewAnimationFollowsHover": animationBreaks == 0,
+        "seededPreviewCoalescesDuplicateConfigure": coalesceBreaks == 0,
+        "seededPreviewResetClearsPresentation": resetBreaks == 0,
+        "seededPreviewHiddenConfigurationDoesNotLoad": demandBreaks == 0,
+    ]
+}
+
+private struct SteamPreviewSeededRandom {
+    private var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func int(_ bound: Int) -> Int {
+        state &+= 0x9E3779B97F4A7C15
+        var value = state
+        value = (value ^ (value >> 30)) &* 0xBF58476D1CE4E5B9
+        value = (value ^ (value >> 27)) &* 0x94D049BB133111EB
+        value ^= value >> 31
+        return Int(value % UInt64(bound))
+    }
+}

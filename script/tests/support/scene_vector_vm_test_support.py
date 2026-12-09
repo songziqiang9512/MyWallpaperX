@@ -470,7 +470,7 @@ extension SceneRenderDescriptor.Layer {
 
 # Keep the camera profile's external Timeline carrier aligned with production.
 _document_models = (SCENE / "Format/SceneDocumentObject.swift").read_text(encoding="utf-8")
-_timeline_start = _document_models.index("    struct SceneObjectTimeline:")
+_timeline_start = _document_models.index("struct SceneObjectTimeline:")
 _timeline_end = _document_models.index("\n    /// Particle", _timeline_start)
 _bloom_source = (SCENE / "Rendering/Composition/SceneBloomPostProcess.swift").read_text(encoding="utf-8")
 _playback_source = (SCENE / "Systems/Timeline/SceneTimelinePlaybackRuntime.swift").read_text(encoding="utf-8")
