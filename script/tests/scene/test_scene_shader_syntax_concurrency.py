@@ -26,6 +26,7 @@ import Foundation
                     SceneAuthoredShaderToken(kind: .symbol, text: value, line: 1, column: index + 1)
                 }
                 precondition(SceneAuthoredShaderTokenScanner.matchingParenthesis(tokens: tokens, opening: 0) == 8)
+                precondition(SceneAuthoredShaderTokenScanner.matchingDelimiter(at: 3, tokens: tokens) == 7)
                 precondition(SceneAuthoredShaderTokenScanner.split(1..<8, separator: ",", tokens: tokens) == [1..<2, 3..<8])
                 precondition(SceneAuthoredShaderTokenScanner.commaRanges(0..<9, tokens: tokens) == [0..<9])
             }

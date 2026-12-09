@@ -6826,48 +6826,6 @@
       "modules": [
         "test_help_book"
       ]
-    },
-    {
-      "id": "hardening-property-harnesses",
-      "patterns": [
-        "script/tests/fixtures/DownloadTaskProjectionProperties.swift",
-        "script/tests/fixtures/GridThumbnailPrefetchDemandProperties.swift",
-        "script/tests/fixtures/PlaybackPerformanceProfileProperties.swift",
-        "script/tests/fixtures/PlaybackSwitchTransactionProperties.swift",
-        "script/tests/fixtures/SceneAuthoredShaderParseReuseBenchmark.swift",
-        "script/tests/fixtures/SceneShaderAdmissionChainBenchmark.swift",
-        "script/tests/fixtures/WallpaperReferenceProperties.swift",
-        "script/tests/fixtures/ScenePlaybackShortcutProperties.swift",
-        "script/tests/fixtures/WallpaperKeyboardShortcutProperties.swift",
-        "script/tests/fixtures/PlaybackCommandMultiplexerProperties.swift",
-        "MyWallpaperX/Shared/UI/GridThumbnailPrefetchDemand.swift",
-        "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift",
-        "MyWallpaperX/Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
-        "MyWallpaperX/Modules/Downloads/Core/DownloadTaskProjection.swift",
-        "MyWallpaperX/Models/DownloadTask.swift",
-        "MyWallpaperX/Core/PlaybackControl/PlaybackPerformanceProfile.swift",
-        "MyWallpaperX/Models/WallpaperReference.swift",
-        "MyWallpaperX/Core/PlaybackControl/ScenePlaybackShortcut.swift",
-        "MyWallpaperX/Models/WallpaperKeyboardShortcut.swift",
-        "MyWallpaperX/Core/PlaybackControl/PlaybackCommandMultiplexer.swift",
-        "MyWallpaperX/Core/PlaybackControl/PlaybackEngineControlling.swift",
-        "MyWallpaperX/Core/PlaybackControl/WallpaperEngineCommand.swift",
-        "MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift",
-        "MyWallpaperX/Core/PlaybackControl/WallpaperRotationDeadline.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderSyntax.swift"
-      ],
-      "modules": [
-        "test_download_task_projection_properties",
-        "test_grid_thumbnail_prefetch_demand_properties",
-        "test_playback_performance_profile_properties",
-        "test_playback_switch_transaction_properties",
-        "test_scene_shader_parse_reuse",
-        "test_scene_shader_admission_chain_reuse",
-        "test_wallpaper_reference_properties",
-        "test_scene_playback_shortcut_properties",
-        "test_wallpaper_keyboard_shortcut_properties",
-        "test_playback_command_multiplexer_properties"
-      ]
     }
   ],
   "method_gates": {

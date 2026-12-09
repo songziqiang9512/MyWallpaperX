@@ -686,7 +686,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
         func stripped(_ initial: Range<Int>) -> Range<Int> {
             var range = initial
             while range.count >= 2, tokens[range.lowerBound].text == "(",
-                  SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(at: range.lowerBound, tokens: tokens)
+                  SceneAuthoredShaderTokenScanner.matchingDelimiter(at: range.lowerBound, tokens: tokens)
                     == range.upperBound - 1 {
                 range = (range.lowerBound + 1)..<(range.upperBound - 1)
             }
@@ -736,14 +736,14 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
             }
             guard input + 1 < function.bodyRange.upperBound,
                   tokens[input].kind == .identifier, tokens[input + 1].text == "[",
-                  let closing = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+                  let closing = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                       at: input + 1, tokens: tokens
                   ), closing < function.bodyRange.upperBound else { continue }
             var terminal = closing + 1
             var complete = true
             for opening in parentheses.reversed() {
                 guard terminal < tokens.count, tokens[terminal].text == ")",
-                      SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(at: opening, tokens: tokens)
+                      SceneAuthoredShaderTokenScanner.matchingDelimiter(at: opening, tokens: tokens)
                         == terminal else { complete = false; break }
                 terminal += 1
             }
@@ -799,9 +799,9 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                       name: declaration.name, count: count)),
                   index == 0 || tokens[index - 1].text != ".",
                   index + 1 < tokens.count, tokens[index + 1].text == "[",
-                  let rowEnd = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(at: index + 1, tokens: tokens),
+                  let rowEnd = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: index + 1, tokens: tokens),
                   rowEnd + 1 < tokens.count, tokens[rowEnd + 1].text == "[",
-                  let componentEnd = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(at: rowEnd + 1, tokens: tokens),
+                  let componentEnd = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: rowEnd + 1, tokens: tokens),
                   componentEnd + 1 >= tokens.count || tokens[componentEnd + 1].text != "[",
                   let bin = parameter(in: (index + 2)..<rowEnd, operation: "/"),
                   parameter(in: (rowEnd + 2)..<componentEnd, operation: "%") == bin,

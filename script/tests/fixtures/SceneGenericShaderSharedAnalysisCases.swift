@@ -312,6 +312,21 @@ nonisolated enum SceneGenericShaderSharedAnalysisCases {
     }
 
     static func run() throws {
+        let prefix = "void main() { gl_FragColor = vec4(1.0); } /*"
+        let composed = prefix + String(repeating: "\u{E9}", count: 180_000) + "*/"
+        let decomposed = prefix + String(repeating: "e\u{301}", count: 180_000) + "*/"
+        precondition(composed == decomposed)
+        counter.reset()
+        for _ in 0..<2 {
+            precondition(SceneAuthoredShaderFragmentSyntax.parse(composed)?.source?.utf8
+                .elementsEqual(composed.utf8) == true)
+        }
+        precondition(counter.read() == 1, "Byte-identical fragments must reuse the strict parse")
+        precondition(SceneAuthoredShaderFragmentSyntax.parse(decomposed) == nil,
+            "A cache hit must not bypass the UTF-8 source size limit")
+        precondition(SceneAuthoredShaderFragmentSyntax.parse(composed) != nil,
+            "An oversized fragment must not suppress a valid byte-distinct fragment")
+
         var rows: [[String: Any]] = []
         for fixture in cases {
             counter.reset()

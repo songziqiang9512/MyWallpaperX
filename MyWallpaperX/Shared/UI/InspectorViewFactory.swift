@@ -4,7 +4,6 @@
 //
 
 import AppKit
-import QuartzCore
 
 /// Shared inspector chrome builders used by both the video and static-image
 /// libraries. Concrete preview surfaces stay with their owning module.

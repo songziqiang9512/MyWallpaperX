@@ -93,7 +93,7 @@ nonisolated enum SceneGenericShaderRuntimeConstantNormalizer {
             if tokens[cursor].text == ";" { return cursor }
             if rejectsComma, tokens[cursor].text == "," { return nil }
             if ["(", "[", "{"].contains(tokens[cursor].text) {
-                guard let end = SceneAuthoredShaderSyntaxAnalyzer.matchingDelimiter(
+                guard let end = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                     at: cursor, tokens: tokens) else { return nil }
                 cursor = end + 1
             } else { cursor += 1 }

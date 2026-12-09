@@ -231,7 +231,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
                   tokens[index + 1].text == "(",
                   let slot = SceneShaderSourceTextFacts.textureSlot(tokens[index + 2].text),
                   tokens[index + 3].text == ",",
-                  let close = SceneAuthoredShaderTokenFacts.matchingDelimiter(
+                  let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                       at: index + 1,
                       tokens: tokens
                   ) else { return nil }
@@ -429,7 +429,7 @@ nonisolated enum SceneAuthoredShaderPreservedAlphaRGBFilterAnalyzer {
               names.contains(tokens[0].text),
               tokens[1].text == "(",
               tokens.last?.text == ")",
-              SceneAuthoredShaderTokenFacts.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1 else {
+              SceneAuthoredShaderTokenScanner.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1 else {
             return nil
         }
         var arguments: [[Token]] = []

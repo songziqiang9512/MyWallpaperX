@@ -458,7 +458,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
         var prefixCursor = index
         while prefixCursor > 0, tokens[prefixCursor - 1].text == "(" {
             let opening = prefixCursor - 1
-            guard let closing = SceneAuthoredShaderTokenFacts.matchingDelimiter(at: opening, tokens: tokens),
+            guard let closing = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: opening, tokens: tokens),
                   closing > index else { break }
             prefixCursor = opening
         }
@@ -475,7 +475,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
                       tokens[cursor + 1].kind == .identifier else { return true }
                 cursor += 2
             case "[":
-                guard let close = SceneAuthoredShaderTokenFacts.matchingDelimiter(at: cursor, tokens: tokens) else {
+                guard let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: cursor, tokens: tokens) else {
                     return true
                 }
                 cursor = close + 1
@@ -505,7 +505,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
                   tokens[index].kind == .identifier,
                   tokens[index + 1].text == "(",
                   !controls.contains(tokens[index].text),
-                  let close = SceneAuthoredShaderTokenFacts.matchingDelimiter(at: index + 1, tokens: tokens),
+                  let close = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: index + 1, tokens: tokens),
                   let arguments = commaRanges(
                       (index + 2)..<close, tokens: tokens
                   ) else { return nil }
@@ -551,7 +551,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalScalarContract {
     private static func call(_ tokens: [Token]) -> ParsedCall? {
         guard tokens.count >= 3, tokens[0].kind == .identifier,
               tokens[1].text == "(",
-              SceneAuthoredShaderTokenFacts.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1,
+              SceneAuthoredShaderTokenScanner.matchingDelimiter(at: 1, tokens: tokens) == tokens.count - 1,
               let ranges = commaRanges(2..<(tokens.count - 1), tokens: tokens)
         else { return nil }
         return .init(

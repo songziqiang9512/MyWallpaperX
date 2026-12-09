@@ -93,24 +93,6 @@ nonisolated enum SceneAuthoredShaderTokenFacts {
         return value
     }
 
-    static func matchingDelimiter(
-        at index: Int,
-        tokens: [SceneAuthoredShaderToken]
-    ) -> Int? {
-        let pairs: [String: String] = ["(": ")", "[": "]", "{": "}"]
-        guard tokens.indices.contains(index),
-              let closing = pairs[tokens[index].text] else { return nil }
-        var depth = 0
-        for cursor in index..<tokens.count {
-            if tokens[cursor].text == tokens[index].text { depth += 1 }
-            if tokens[cursor].text == closing {
-                depth -= 1
-                if depth == 0 { return cursor }
-            }
-        }
-        return nil
-    }
-
     static func topLevelStatements(
         in body: Range<Int>,
         tokens: [SceneAuthoredShaderToken]

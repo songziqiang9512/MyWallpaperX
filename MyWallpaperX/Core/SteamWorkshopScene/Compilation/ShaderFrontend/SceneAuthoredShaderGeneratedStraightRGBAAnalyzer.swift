@@ -390,12 +390,12 @@ nonisolated enum SceneAuthoredShaderGeneratedStraightRGBAAnalyzer {
     ) -> Range<Int>? {
         guard marker + 1 < functionBody.upperBound,
               tokens[marker + 1].text == "(",
-              let headerClose = SceneAuthoredShaderTokenFacts.matchingDelimiter(
+              let headerClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                   at: marker + 1,
                   tokens: tokens
               ), headerClose + 1 < functionBody.upperBound,
               tokens[headerClose + 1].text == "{",
-              let bodyClose = SceneAuthoredShaderTokenFacts.matchingDelimiter(
+              let bodyClose = SceneAuthoredShaderTokenScanner.matchingDelimiter(
                   at: headerClose + 1,
                   tokens: tokens
               ), bodyClose < functionBody.upperBound else { return nil }
