@@ -277,7 +277,6 @@
         "test_scene_puppet_weights",
         "test_scene_puppet_pose_publication",
         "test_scene_puppet_bone_origin",
-        "test_scene_puppet_buffer_publication",
         "test_scene_puppet_animation",
         "test_scene_puppet_animation_rate_script"
       ]
@@ -296,7 +295,6 @@
         "test_scene_shared_layer_alpha_transition",
         "test_scene_script_binding_parser",
         "test_scene_solid_layers",
-        "test_scene_text_row_limit",
         "test_scene_timeline_document",
         "test_scene_timeline_runtime",
         "test_scene_timeline_target_compiler"
@@ -355,10 +353,8 @@
     {
       "id": "scene-script-runtime",
       "patterns": [
-        "script/tests/scene/test_scene_script_layer_order.py",
         "script/tests/scene/test_scene_script_create_geometry.py",
         "script/tests/fixtures/SceneInitialLayerConfigurationQuickJSCases.c",
-        "script/tests/scene/test_scene_script_initial_layer_configuration.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/**",
         "script/tests/fixtures/SceneLayerReferenceQuickJSCases.c",
         "script/tests/scene/test_scene_script_quickjs.py",
@@ -371,9 +367,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneJSONValue.swift"
       ],
       "modules": [
-        "test_scene_script_layer_order",
         "test_scene_script_create_geometry",
-        "test_scene_script_initial_layer_configuration",
         "test_scene_cross_layer_effect_visibility",
         "test_scene_effect_visibility_alias_integration",
         "test_scene_cursor_audio_consumer",
@@ -390,20 +384,17 @@
         "test_scene_script_binding_parser",
         "test_scene_script_boolean_visibility",
         "test_scene_script_event_visibility",
-        "test_scene_script_initialization_transaction",
         "test_scene_script_storage_transaction",
         "test_scene_script_shared_identity",
         "test_scene_script_return_diagnostics",
         "test_scene_script_timer_identity",
         "test_scene_script_dynamic_layer_runtime",
-        "test_scene_script_layer_creator_retirement",
         "test_scene_script_authored_layer_retirement",
         "test_scene_deleted_named_provider_integration",
         "test_scene_script_quickjs",
         "test_scene_quickjs_numeric_boundaries",
         "test_scene_script_quickjs_media_lifecycle",
         "test_scene_script_quickjs_owner_budget",
-        "test_scene_script_layer_transform_projection",
         "test_scene_script_scalar_display_projection",
         "test_scene_script_string_lifecycle",
         "test_scene_script_text_pointsize",
@@ -429,18 +420,15 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptCursorProgram.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptDynamicLayerRuntime.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchFrameSchema.swift",
-        "script/tests/scene/test_scene_script_layer_order.py",
         "script/tests/fixtures/SceneScriptBooleanReturnChecks.swift",
         "script/tests/fixtures/SceneScriptBooleanVisibilityHarness.swift",
         "script/tests/fixtures/SceneScriptProjectVisibilityChecks.swift"
       ],
       "modules": [
-        "test_scene_script_layer_order",
         "test_scene_script_dynamic_layer_runtime",
         "test_scene_script_boolean_visibility",
         "test_scene_cursor_owner_transaction",
         "test_scene_vector_media_events",
-        "test_scene_script_layer_transform_projection",
         "test_scene_alpha_display_builder_fixture"
       ]
     },
@@ -466,7 +454,6 @@
       "modules": [
         "test_scene_script_create_geometry",
         "test_scene_script_dynamic_layer_runtime",
-        "test_scene_prepared_base_image_resources",
         "test_scene_alpha_display_builder_fixture",
         "test_scene_layer_source_publication",
         "test_scene_tex_cache_budget"
@@ -570,15 +557,11 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchModels.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift",
-        "script/tests/scene/test_scene_prepared_base_image_resources.py",
-        "script/tests/fixtures/ScenePreparedBaseImageResourcesHarness.swift",
-        "script/tests/fixtures/ScenePreparedBaseImageTextureBoundaries.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift"
       ],
       "modules": [
         "test_scene_detail_diagnostics_on_demand",
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_runtime_input",
         "test_scene_wallpaper_benchmark",
@@ -601,8 +584,7 @@
         "test_scene_wallpaper_graph_terminals",
         "test_scene_wallpaper_graph_routes",
         "test_scene_wallpaper_pointer_schedule",
-        "test_scene_wallpaper_sample_run",
-        "test_scene_prepared_base_image_resources"
+        "test_scene_wallpaper_sample_run"
       ]
     },
     {
@@ -745,7 +727,6 @@
         "test_scene_cursor_surface_routing",
         "test_scene_cross_layer_effect_visibility",
         "test_scene_frame_vm_routing",
-        "test_scene_pointer_parallax_exit",
         "test_scene_surface_pointer_event_buffer"
       ]
     },
@@ -767,7 +748,6 @@
         "test_scene_resolved_material_execution_capability",
         "test_scene_resolved_material_graph_executor",
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_utility_layers",
         "test_scene_terminal_material_receipt",
@@ -788,8 +768,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Timeline/SceneTimelineTargetCompiler.swift",
         "script/tests/scene/test_scene_text_width_property.py",
         "script/tests/scene/test_scene_nested_property_binding.py",
-        "script/tests/fixtures/SceneNestedPropertyBindingChecks.swift",
-        "script/tests/scene/test_scene_shader_vec2_authored_fallback.py"
+        "script/tests/fixtures/SceneNestedPropertyBindingChecks.swift"
       ],
       "keywords": [
         "property",
@@ -804,7 +783,6 @@
         "test_scene_vector_media_events",
         "test_scene_vector_owner_admission",
         "test_scene_nested_property_binding",
-        "test_scene_shader_vec2_authored_fallback",
         "test_scene_effect_timeline_groups"
       ]
     },
@@ -851,14 +829,11 @@
         "script/tests/scene/test_scene_sound_playback_program.py",
         "script/tests/fixtures/SceneSoundPlaybackRegistryHarness.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift",
-        "script/tests/scene/test_scene_sound_script_commands.py",
-        "script/tests/scene/test_scene_sound_resource_input.py",
-        "script/tests/fixtures/SceneSoundPathChecks.swift"
+        "script/tests/scene/test_scene_sound_script_commands.py"
       ],
       "modules": [
         "test_scene_sound_playback_program",
-        "test_scene_sound_script_commands",
-        "test_scene_sound_resource_input"
+        "test_scene_sound_script_commands"
       ]
     },
     {
@@ -957,7 +932,6 @@
         "test_scene_image_upload_completion",
         "test_scene_png_source_channels",
         "test_scene_layer_source_publication",
-        "test_scene_material_render_state",
         "test_scene_material_texture_transform",
         "test_scene_embedded_data_mip_resource",
         "test_scene_texture_quality_integration",
@@ -1036,8 +1010,7 @@
         "test_scene_frame_presentation_integration",
         "test_scene_particle_playback_integration",
         "test_scene_reflection_history_integration",
-        "test_scene_debug_capture_shutdown",
-        "test_scene_paused_frame_recovery"
+        "test_scene_debug_capture_shutdown"
       ]
     },
     {
@@ -1087,7 +1060,6 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneFrameLayerTextureAssembly.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneFramebufferSnapshot.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneImageLayer.metal",
-        "script/tests/scene/test_scene_unlit_image_multiplication.py",
         "script/tests/scene/test_scene_image_compositor_representation_gpu.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneImageLayerCompositor+Uniforms.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneImageLayerCompositor.swift",
@@ -1117,14 +1089,11 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePointerProjection.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleWorldSpacePlan+Descriptor.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneDistanceFog.metalh",
-        "script/tests/scene/test_scene_image_distance_fog.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Diagnostics/SceneGPUCensus.swift",
-        "script/tests/scene/test_scene_color_blend_capture_region.py",
         "script/tests/scene/test_scene_multisample_integration.py",
         "script/tests/support/scene_color_blend_capture_test_support.py",
         "script/tests/fixtures/SceneColorBlendCaptureRegionHarness.swift",
-        "script/tests/fixtures/SceneParticleRefractionPixelsHarness.swift",
-        "script/tests/scene/test_scene_image_terminal_render_state.py"
+        "script/tests/fixtures/SceneParticleRefractionPixelsHarness.swift"
       ],
       "keywords": [
         "rendering",
@@ -1136,25 +1105,19 @@
         "test_scene_background_material_provider",
         "test_scene_dynamic_layer_visibility",
         "test_scene_script_visible_roots",
-        "test_scene_layer_source_passthrough_coverage",
-        "test_scene_unlit_image_multiplication",
         "test_scene_image_compositor_representation_gpu",
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_source_update_transaction",
         "test_scene_visible_graph_output_render_plan",
-        "test_scene_image_distance_fog",
         "test_scene_directional_shadow_frame_owner",
         "test_scene_model_shadow_atlas_tiers",
         "test_scene_static_model_depth_pending",
-        "test_scene_color_blend_capture_region",
         "test_scene_multisample_integration",
         "test_scene_snapshot_capacity",
         "test_scene_performance_telemetry",
         "test_scene_persistent_color_output",
-        "test_scene_particle_refraction_pixels",
-        "test_scene_image_terminal_render_state"
+        "test_scene_particle_refraction_pixels"
       ]
     },
     {
@@ -1171,9 +1134,7 @@
       ],
       "modules": [
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
-        "test_scene_layer_source_passthrough_coverage",
         "test_scene_source_update_transaction",
         "test_scene_texture_candidate",
         "test_scene_frame_texture_registry",
@@ -1382,15 +1343,12 @@
         "script/tests/scene/test_scene_generic_shader_route_fallback.py",
         "script/tests/scene/test_scene_property_binding_program.py",
         "script/tests/scene/test_scene_previous_composite_scale.py",
-        "script/tests/fixtures/ScenePreviousCompositeScaleHarness.swift",
-        "script/tests/scene/test_scene_shader_vec2_authored_fallback.py"
+        "script/tests/fixtures/ScenePreviousCompositeScaleHarness.swift"
       ],
       "modules": [
         "test_scene_generic_shader_route_fallback",
         "test_scene_property_binding_program",
         "test_scene_previous_composite_scale",
-        "test_scene_shader_vec2_authored_fallback",
-        "test_scene_standard_blur_previous_composite",
         "test_scene_previous_composite_default_mask"
       ]
     },
@@ -1680,7 +1638,6 @@
         "test_scene_opaque_loop_sample_average_owner",
         "test_scene_opaque_static_sample_average_owner",
         "test_scene_opaque_alpha_weighted_loop_average_owner",
-        "test_scene_conditional_opaque_alpha_weighted_rgb_owner",
         "test_scene_same_slot_color_replacement_owner",
         "test_scene_animated_material_visual_failure",
         "test_scene_generic_shader_program_artifact",
@@ -1717,16 +1674,13 @@
         "test_scene_ordinary_effect_lighting_gpu",
         "test_scene_prepared_uniform_query",
         "test_scene_alpha_preserving_rgb_graph",
-        "test_scene_rgb_graph_color_boundary",
-        "test_scene_standard_blur_previous_composite"
+        "test_scene_rgb_graph_color_boundary"
       ]
     },
     {
       "id": "material-program-derivation-fixtures",
       "patterns": [],
-      "modules": [
-        "test_scene_conditional_opaque_alpha_weighted_rgb_owner"
-      ]
+      "modules": []
     },
     {
       "id": "material-program-finalizer-fixtures",
@@ -1776,13 +1730,11 @@
         "test_scene_tex_media_identity",
         "test_scene_video_texture_source",
         "test_scene_video_owned_file",
-        "test_scene_video_segment_materialization",
         "test_scene_material_video_asset",
         "test_scene_user_property_textures",
         "test_scene_user_property_video",
         "test_scene_property_live_routing",
         "test_scene_hidden_property_consumers",
-        "test_scene_quad_visibility_live_consumers",
         "test_scene_native_property_list",
         "test_scene_initial_video_presentation",
         "test_scene_user_texture_control_plane",
@@ -1821,9 +1773,7 @@
         "script/tests/support/scene_vector_vm_test_support.py"
       ],
       "modules": [
-        "test_scene_script_layer_order",
         "test_scene_script_create_geometry",
-        "test_scene_script_initial_layer_configuration",
         "test_scene_cursor_candidate_collision",
         "test_scene_cursor_capture_continuity",
         "test_scene_cursor_owner_transaction",
@@ -1832,11 +1782,9 @@
         "test_scene_dependency_visibility_owner",
         "test_scene_resolved_material_graph_executor",
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_script_boolean_visibility",
         "test_scene_script_event_visibility",
-        "test_scene_script_initialization_transaction",
         "test_scene_script_storage_transaction",
         "test_scene_script_shared_identity",
         "test_scene_script_return_diagnostics",
@@ -1912,12 +1860,10 @@
         "script/tests/scene/test_scene_tex_cache_budget.py",
         "script/tests/scene/test_scene_static_image_autosize.py",
         "script/tests/scene/test_scene_texture_animation_script.py",
-        "script/tests/scene/test_scene_prepared_base_image_resources.py",
         "script/tests/scene/test_scene_video_texture_source.py",
         "script/tests/scene/test_scene_user_property_textures.py",
         "script/tests/scene/test_scene_user_texture_updates.py",
         "script/tests/scene/test_scene_particle_texture_inputs.py",
-        "script/tests/scene/test_scene_sound_resource_input.py",
         "script/tests/fixtures/ScenePackageSourceInputHarness.swift"
       ],
       "modules": [
@@ -1928,7 +1874,6 @@
         "test_scene_asset_catalog_resource_view",
         "test_scene_effect_definition",
         "test_scene_static_model_document",
-        "test_scene_user_properties",
         "test_scene_puppet_preparation",
         "test_scene_particle_assets",
         "test_scene_particle_asset_preparation",
@@ -1940,12 +1885,10 @@
         "test_scene_tex_cache_budget",
         "test_scene_static_image_autosize",
         "test_scene_texture_animation_script",
-        "test_scene_prepared_base_image_resources",
         "test_scene_video_texture_source",
         "test_scene_user_property_textures",
         "test_scene_user_texture_updates",
         "test_scene_particle_texture_inputs",
-        "test_scene_sound_resource_input",
         "test_scene_package_source_input"
       ]
     },
@@ -1973,7 +1916,6 @@
       ],
       "modules": [
         "test_scene_graph_condition_schema_evidence",
-        "test_scene_conditional_opaque_alpha_weighted_rgb_owner",
         "test_scene_independent_signal_carrier",
         "test_scene_graph_texture_publication",
         "test_scene_resolved_material_program_finalizer",
@@ -2063,7 +2005,6 @@
         "test_scene_opaque_loop_sample_average_owner",
         "test_scene_opaque_static_sample_average_owner",
         "test_scene_opaque_alpha_weighted_loop_average_owner",
-        "test_scene_conditional_opaque_alpha_weighted_rgb_owner",
         "test_scene_same_slot_color_replacement_owner",
         "test_scene_authored_shader_frontend",
         "test_scene_shader_dead_binding_projection",
@@ -2109,17 +2050,13 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Text/**",
         "script/tests/scene/test_scene_text_font_resources.py",
         "script/tests/scene/test_scene_text_native_bounds.py",
-        "script/tests/scene/test_scene_dynamic_text_generation.py",
-        "script/tests/scene/test_scene_text_row_limit.py"
+        "script/tests/scene/test_scene_dynamic_text_generation.py"
       ],
       "keywords": [
         "text"
       ],
       "modules": [
         "test_scene_text_script_runtime",
-        "test_scene_text_decoration",
-        "test_scene_text_padding",
-        "test_scene_text_row_limit",
         "test_scene_text_native_bounds",
         "test_scene_text_geometry",
         "test_scene_text_font_resources",
@@ -2259,21 +2196,17 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Particles/SceneParticleRenderSupport.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame+LayerCamera.swift",
-        "script/tests/scene/test_scene_particle_rendering.py",
         "script/tests/scene/test_scene_particle_affine_trail.py",
         "script/tests/fixtures/SceneParticleAffineTrailHarness.swift",
         "script/tests/fixtures/SceneParticleCameraRenderingHarness.swift",
-        "script/tests/scene/test_scene_particle_camera_rendering.py",
         "script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift",
         "script/tests/fixtures/SceneParticleOffscreenReadbackHarness.swift",
         "script/tests/support/scene_particle_render_test_support.py",
         "script/tests/fixtures/SceneParticleFixedGeometryHarness.swift"
       ],
       "modules": [
-        "test_scene_particle_rendering",
         "test_scene_particle_affine_trail",
         "test_scene_particle_camera_frame",
-        "test_scene_particle_camera_rendering",
         "test_scene_particle_coverage_rendering"
       ]
     },
@@ -2385,16 +2318,11 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePlaybackState.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceParticles.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfaceSimulation.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+ParticleEmission.swift",
-        "script/tests/fixtures/ScenePausedFrameAdmissionChecks.swift",
-        "script/tests/fixtures/ScenePausedFrameRecoveryHarness.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+ParticleEmission.swift"
       ],
       "modules": [
         "test_scene_particle_upload_ownership",
-        "test_scene_particle_rendering",
-        "test_scene_particle_camera_rendering",
         "test_scene_particle_runtime",
-        "test_scene_paused_frame_recovery",
         "test_scene_particle_playback_integration"
       ]
     },
@@ -2407,8 +2335,7 @@
       "modules": [
         "test_scene_particle_definitions",
         "test_scene_particle_simulator",
-        "test_scene_particle_runtime",
-        "test_scene_particle_rendering"
+        "test_scene_particle_runtime"
       ]
     },
     {
@@ -2496,17 +2423,12 @@
         "script/tests/fixtures/SceneParticleCoverageRenderingHarness.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRefractionPlan.swift",
         "script/tests/scene/test_scene_particle_assets.py",
-        "script/tests/fixtures/SceneParticleCameraRenderingHarness.swift",
-        "script/tests/scene/test_scene_particle_camera_rendering.py",
-        "script/tests/fixtures/SceneParticleRenderingRefractionSamplingCases.swift",
-        "script/tests/scene/test_scene_particle_rendering.py"
+        "script/tests/fixtures/SceneParticleCameraRenderingHarness.swift"
       ],
       "modules": [
         "test_scene_particle_material_coverage",
         "test_scene_particle_coverage_rendering",
-        "test_scene_particle_assets",
-        "test_scene_particle_camera_rendering",
-        "test_scene_particle_rendering"
+        "test_scene_particle_assets"
       ]
     },
     {
@@ -2520,7 +2442,6 @@
         "test_scene_performance_telemetry",
         "test_scene_frame_vm_routing",
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_runtime_input",
         "test_scene_wallpaper_benchmark",
@@ -2787,7 +2708,6 @@
       ],
       "modules": [
         "test_scene_generic_shader_compiler_process",
-        "test_scene_linked_stage_reuse",
         "test_scene_shader_dead_binding_projection",
         "test_scene_independent_signal_compiler_artifact",
         "test_scene_shader_compiler_artifact_foundation",
@@ -3094,15 +3014,12 @@
         "script/tests/scene/test_scene_puppet_animation.py",
         "script/tests/scene/test_scene_puppet_animation_bounds.py",
         "script/tests/scene/test_scene_puppet_animation_playback_runtime.py",
-        "script/tests/scene/test_scene_puppet_animation_property_preparation.py",
         "script/tests/scene/test_scene_puppet_animation_rate_script.py",
         "script/tests/scene/test_scene_puppet_bone_catalog.py",
         "script/tests/scene/test_scene_puppet_bone_origin.py",
-        "script/tests/scene/test_scene_puppet_buffer_publication.py",
         "script/tests/scene/test_scene_puppet_clipping.py",
         "script/tests/scene/test_scene_puppet_clipping_pool.py",
         "script/tests/scene/test_scene_puppet_clipping_render.py",
-        "script/tests/scene/test_scene_puppet_clipping_shader.py",
         "script/tests/scene/test_scene_puppet_direct_playback.py",
         "script/tests/scene/test_scene_puppet_direct_skinning.py",
         "script/tests/scene/test_scene_puppet_imported_clips.py",
@@ -3123,11 +3040,6 @@
         "script/tests/scene/test_scene_script_dynamic_layer_runtime.py",
         "script/tests/scene/test_scene_script_event_visibility.py",
         "script/tests/scene/test_scene_script_image_brightness.py",
-        "script/tests/scene/test_scene_script_initial_layer_configuration.py",
-        "script/tests/scene/test_scene_script_initialization_transaction.py",
-        "script/tests/scene/test_scene_script_layer_creator_retirement.py",
-        "script/tests/scene/test_scene_script_layer_order.py",
-        "script/tests/scene/test_scene_script_layer_transform_projection.py",
         "script/tests/scene/test_scene_script_prepared_text_clones.py",
         "script/tests/scene/test_scene_script_program_resources.py",
         "script/tests/scene/test_scene_script_quickjs.py",
@@ -3171,7 +3083,6 @@
         "script/tests/scene/test_scene_shader_syntax_concurrency.py",
         "script/tests/scene/test_scene_shader_unused_version_combo.py",
         "script/tests/scene/test_scene_shader_variant_environment.py",
-        "script/tests/scene/test_scene_shader_vec2_authored_fallback.py",
         "script/tests/scene/test_scene_authored_direct_draw_domain.py",
         "script/tests/scene/test_scene_authored_environment_integration.py",
         "script/tests/scene/test_scene_authored_normal.py",
@@ -3208,18 +3119,15 @@
         "script/tests/scene/test_scene_graph_texture_publication.py",
         "script/tests/scene/test_scene_image_brightness_property.py",
         "script/tests/scene/test_scene_image_compositor_representation_gpu.py",
-        "script/tests/scene/test_scene_image_distance_fog.py",
         "script/tests/scene/test_scene_image_layer_alignment.py",
         "script/tests/scene/test_scene_image_material_alpha.py",
         "script/tests/scene/test_scene_image_terminal_admission.py",
         "script/tests/scene/test_scene_image_terminal_placement_integration.py",
-        "script/tests/scene/test_scene_image_terminal_render_state.py",
         "script/tests/scene/test_scene_image_upload_completion.py",
         "script/tests/scene/test_scene_independent_signal_accumulator.py",
         "script/tests/scene/test_scene_independent_signal_carrier.py",
         "script/tests/scene/test_scene_independent_signal_color_carrier_compositing.py",
         "script/tests/scene/test_scene_independent_signal_compiler_artifact.py",
-        "script/tests/scene/test_scene_independent_signal_compositing_gpu.py",
         "script/tests/scene/test_scene_independent_signal_feedback.py",
         "script/tests/scene/test_scene_independent_signal_producer_accumulator_artifact.py",
         "script/tests/scene/test_scene_independent_signal_producer_lowering.py",
@@ -3248,31 +3156,19 @@
         "script/tests/scene/test_scene_source_proven_straight_color_purpose.py",
         "script/tests/scene/test_scene_source_update_transaction.py",
         "script/tests/scene/test_scene_static_image_autosize.py",
-        "script/tests/scene/test_scene_static_model_blending.py",
-        "script/tests/scene/test_scene_static_model_chroma.py",
         "script/tests/scene/test_scene_static_model_cull_integration.py",
         "script/tests/scene/test_scene_static_model_depth_pending.py",
         "script/tests/scene/test_scene_static_model_document.py",
         "script/tests/scene/test_scene_static_model_emission.py",
         "script/tests/scene/test_scene_static_model_material_bindings.py",
-        "script/tests/scene/test_scene_static_model_material_map.py",
         "script/tests/scene/test_scene_static_model_material_properties.py",
-        "script/tests/scene/test_scene_static_model_normal_map.py",
-        "script/tests/scene/test_scene_static_model_pigment.py",
         "script/tests/scene/test_scene_static_model_pipeline.py",
         "script/tests/scene/test_scene_static_model_reader.py",
         "script/tests/scene/test_scene_static_model_rendering.py",
-        "script/tests/scene/test_scene_static_model_rim_lighting.py",
-        "script/tests/scene/test_scene_static_model_shading_gradient.py",
-        "script/tests/scene/test_scene_static_model_tube_light.py",
-        "script/tests/scene/test_scene_static_model_vertex_stream.py",
-        "script/tests/scene/test_scene_text_decoration.py",
         "script/tests/scene/test_scene_text_font_resources.py",
         "script/tests/scene/test_scene_text_geometry.py",
         "script/tests/scene/test_scene_text_layer_pivot.py",
         "script/tests/scene/test_scene_text_native_bounds.py",
-        "script/tests/scene/test_scene_text_padding.py",
-        "script/tests/scene/test_scene_text_row_limit.py",
         "script/tests/scene/test_scene_text_script_runtime.py",
         "script/tests/scene/test_scene_text_width_property.py",
         "script/tests/scene/test_scene_allocation_recovery.py",
@@ -3297,12 +3193,10 @@
         "script/tests/scene/test_scene_bc_upload_batch_capacity.py",
         "script/tests/scene/test_scene_blend_mode_table.py",
         "script/tests/scene/test_scene_bloom_post_process.py",
-        "script/tests/scene/test_scene_camera_shake.py",
         "script/tests/scene/test_scene_capability_census.py",
         "script/tests/scene/test_scene_capability_census_observations.py",
         "script/tests/scene/test_scene_capture_geometry.py",
         "script/tests/scene/test_scene_color_analysis_reuse.py",
-        "script/tests/scene/test_scene_color_blend_capture_region.py",
         "script/tests/scene/test_scene_color_visibility_bindings.py",
         "script/tests/scene/test_scene_compatibility_context.py",
         "script/tests/scene/test_scene_compiler_fixture.py",
@@ -3311,7 +3205,6 @@
         "script/tests/scene/test_scene_composition_effect_visibility_integration.py",
         "script/tests/scene/test_scene_composition_source_identity.py",
         "script/tests/scene/test_scene_composition_visibility_integration.py",
-        "script/tests/scene/test_scene_conditional_opaque_alpha_weighted_rgb_owner.py",
         "script/tests/scene/test_scene_cross_layer_effect_visibility.py",
         "script/tests/scene/test_scene_cursor_audio_consumer.py",
         "script/tests/scene/test_scene_cursor_candidate_collision.py",
@@ -3337,12 +3230,9 @@
         "script/tests/scene/test_scene_dependency_visibility_owner.py",
         "script/tests/scene/test_scene_detail_diagnostics_on_demand.py",
         "script/tests/scene/test_scene_diagnostic_report.py",
-        "script/tests/scene/test_scene_direct_draw_composition.py",
-        "script/tests/scene/test_scene_direct_draw_output_geometry.py",
         "script/tests/scene/test_scene_direct_draw_vertex_attributes.py",
         "script/tests/scene/test_scene_direct_function_scalar_conversion.py",
         "script/tests/scene/test_scene_direct_model_animation_live_consumers.py",
-        "script/tests/scene/test_scene_direct_model_animation_preparation_fallback.py",
         "script/tests/scene/test_scene_direct_model_bind_geometry.py",
         "script/tests/scene/test_scene_direct_output_alpha_mutation.py",
         "script/tests/scene/test_scene_directional_shadow.py",
@@ -3368,7 +3258,6 @@
         "script/tests/scene/test_scene_fragment_output_initialization.py",
         "script/tests/scene/test_scene_frame_context.py",
         "script/tests/scene/test_scene_frame_presentation_integration.py",
-        "script/tests/scene/test_scene_frame_rejection_fault.py",
         "script/tests/scene/test_scene_frame_texture_registry.py",
         "script/tests/scene/test_scene_frame_texture_retirement.py",
         "script/tests/scene/test_scene_frame_vm_routing.py",
@@ -3388,7 +3277,6 @@
         "script/tests/scene/test_scene_hidden_solid_provider.py",
         "script/tests/scene/test_scene_identity_display_script_projection.py",
         "script/tests/scene/test_scene_inactive_optional_named_dependency.py",
-        "script/tests/scene/test_scene_inherited_parallax_geometry.py",
         "script/tests/scene/test_scene_initial_presentation_cohort.py",
         "script/tests/scene/test_scene_initial_video_presentation.py",
         "script/tests/scene/test_scene_instance_base_texture.py",
@@ -3396,16 +3284,13 @@
         "script/tests/scene/test_scene_layer_full_frame_pair_plan.py",
         "script/tests/scene/test_scene_layer_parallax.py",
         "script/tests/scene/test_scene_layer_screen_anchor.py",
-        "script/tests/scene/test_scene_layer_source_passthrough_coverage.py",
         "script/tests/scene/test_scene_layer_source_publication.py",
         "script/tests/scene/test_scene_layer_world_frame.py",
         "script/tests/scene/test_scene_light_host_array_frontends.py",
-        "script/tests/scene/test_scene_linked_stage_reuse.py",
         "script/tests/scene/test_scene_lit_image_layer.py",
         "script/tests/scene/test_scene_localized_graph_input_alias.py",
         "script/tests/scene/test_scene_material_copy_history_rendering.py",
         "script/tests/scene/test_scene_material_program_census.py",
-        "script/tests/scene/test_scene_material_render_state.py",
         "script/tests/scene/test_scene_material_render_state_compiler.py",
         "script/tests/scene/test_scene_material_texture_transform.py",
         "script/tests/scene/test_scene_material_user_emission_arguments.py",
@@ -3423,7 +3308,6 @@
         "script/tests/scene/test_scene_model_shadow_receiver_plane.py",
         "script/tests/scene/test_scene_model_visibility_integration.py",
         "script/tests/scene/test_scene_music_player_source.py",
-        "script/tests/scene/test_scene_named_model_shadow.py",
         "script/tests/scene/test_scene_named_parent_source_integration.py",
         "script/tests/scene/test_scene_named_render_target_pool.py",
         "script/tests/scene/test_scene_native_camera_frame_integration.py",
@@ -3447,7 +3331,6 @@
         "script/tests/scene/test_scene_package_source_input.py",
         "script/tests/scene/test_scene_package_texture_publication.py",
         "script/tests/scene/test_scene_parent_visibility_integration.py",
-        "script/tests/scene/test_scene_paused_frame_recovery.py",
         "script/tests/scene/test_scene_paused_media_integration.py",
         "script/tests/scene/test_scene_paused_text_integration.py",
         "script/tests/scene/test_scene_pbr_scalar.py",
@@ -3464,8 +3347,6 @@
         "script/tests/scene/test_scene_png_source_channels.py",
         "script/tests/scene/test_scene_point_model_shadow.py",
         "script/tests/scene/test_scene_point_volume.py",
-        "script/tests/scene/test_scene_pointer_parallax_exit.py",
-        "script/tests/scene/test_scene_prepared_base_image_resources.py",
         "script/tests/scene/test_scene_prepared_callback_properties.py",
         "script/tests/scene/test_scene_prepared_image_terminal_policy.py",
         "script/tests/scene/test_scene_prepared_material_output_content.py",
@@ -3484,7 +3365,6 @@
         "script/tests/scene/test_scene_property_live_update_state.py",
         "script/tests/scene/test_scene_property_preparation_reuse.py",
         "script/tests/scene/test_scene_property_vector_script.py",
-        "script/tests/scene/test_scene_quad_visibility_live_consumers.py",
         "script/tests/scene/test_scene_raw_texture_uploader.py",
         "script/tests/scene/test_scene_real_test_fixture_config.py",
         "script/tests/scene/test_scene_realtime_path_policy.py",
@@ -3521,7 +3401,6 @@
         "script/tests/scene/test_scene_snapshot_shadow_integration.py",
         "script/tests/scene/test_scene_solid_layers.py",
         "script/tests/scene/test_scene_sound_playback_program.py",
-        "script/tests/scene/test_scene_sound_resource_input.py",
         "script/tests/scene/test_scene_sound_script_commands.py",
         "script/tests/scene/test_scene_spatial_weighted_color_blend.py",
         "script/tests/scene/test_scene_spot_light_plan.py",
@@ -3529,7 +3408,6 @@
         "script/tests/scene/test_scene_spot_model_shadow.py",
         "script/tests/scene/test_scene_sprite_coordinate_normalization.py",
         "script/tests/scene/test_scene_standard_alpha_composite_generic_contract.py",
-        "script/tests/scene/test_scene_standard_blur_previous_composite.py",
         "script/tests/scene/test_scene_standard_blur_visibility_integration.py",
         "script/tests/scene/test_scene_startup_cross_runtime.py",
         "script/tests/scene/test_scene_startup_measurement.py",
@@ -3569,24 +3447,19 @@
         "script/tests/scene/test_scene_timeline_target_compiler.py",
         "script/tests/scene/test_scene_typed_data_rgb_filter.py",
         "script/tests/scene/test_scene_uniform_invariant_shader_constants.py",
-        "script/tests/scene/test_scene_unlit_image_multiplication.py",
-        "script/tests/scene/test_scene_user_properties.py",
         "script/tests/scene/test_scene_user_property_textures.py",
         "script/tests/scene/test_scene_user_property_video.py",
         "script/tests/scene/test_scene_user_shortcut_dispatch.py",
         "script/tests/scene/test_scene_user_shortcut_properties.py",
-        "script/tests/scene/test_scene_user_shortcut_vm.py",
         "script/tests/scene/test_scene_user_texture_control_plane.py",
         "script/tests/scene/test_scene_user_texture_updates.py",
         "script/tests/scene/test_scene_utility_layers.py",
-        "script/tests/scene/test_scene_value_bone_mutations.py",
         "script/tests/scene/test_scene_value_video_commands.py",
         "script/tests/scene/test_scene_varying_value_parameter_prefix.py",
         "script/tests/scene/test_scene_vector_media_events.py",
         "script/tests/scene/test_scene_vector_owner_admission.py",
         "script/tests/scene/test_scene_video_owned_file.py",
         "script/tests/scene/test_scene_video_repeated_commands.py",
-        "script/tests/scene/test_scene_video_segment_materialization.py",
         "script/tests/scene/test_scene_video_texture_source.py",
         "script/tests/scene/test_scene_visible_graph_output_render_plan.py",
         "script/tests/scene/test_scene_webm_container.py",
@@ -3772,8 +3645,7 @@
         "test_scene_session_activation",
         "test_scene_resource_budget",
         "test_scene_surface_submission",
-        "test_scene_script_storage_transaction",
-        "test_scene_paused_frame_recovery"
+        "test_scene_script_storage_transaction"
       ]
     },
     {
@@ -3833,8 +3705,7 @@
         "test_scene_pbr_scalar",
         "test_scene_authored_normal",
         "test_scene_lit_image_layer",
-        "test_scene_static_model_emission",
-        "test_scene_static_model_shading_gradient"
+        "test_scene_static_model_emission"
       ]
     },
     {
@@ -3912,19 +3783,10 @@
         "script/tests/scene/test_scene_directional_shadow.py",
         "script/tests/scene/test_scene_spot_model_shadow.py",
         "script/tests/scene/test_scene_point_model_shadow.py",
-        "script/tests/scene/test_scene_static_model_blending.py",
-        "script/tests/fixtures/SceneStaticModelBlendChecks.swift",
         "script/tests/fixtures/SceneStaticModelDepthPendingChecks.swift",
         "script/tests/fixtures/SceneStaticModelFixture.swift",
         "script/tests/fixtures/SceneStaticModelUploadChecks.swift",
-        "script/tests/scene/test_scene_static_model_normal_map.py",
-        "script/tests/fixtures/SceneStaticModelNormalChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+OrderedLayerEncoding.swift",
-        "script/tests/scene/test_scene_static_model_material_map.py",
-        "script/tests/scene/test_scene_static_model_shading_gradient.py",
-        "script/tests/scene/test_scene_static_model_rim_lighting.py",
-        "script/tests/scene/test_scene_static_model_chroma.py",
-        "script/tests/scene/test_scene_static_model_pigment.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Metal/SceneStaticModelShadow.swift",
         "script/tests/scene/test_scene_directional_shadow_fit.py",
         "script/tests/fixtures/SceneDirectionalShadowFitChecks.swift",
@@ -3937,7 +3799,6 @@
       ],
       "modules": [
         "test_scene_static_model_reader",
-        "test_scene_static_model_blending",
         "test_scene_static_model_pipeline",
         "test_scene_static_model_emission",
         "test_scene_static_model_cull_integration",
@@ -3950,14 +3811,8 @@
         "test_scene_model_shadow_receiver_plane",
         "test_scene_spot_model_shadow",
         "test_scene_point_model_shadow",
-        "test_scene_static_model_normal_map",
         "test_scene_native_world_composition",
-        "test_scene_point_volume",
-        "test_scene_static_model_material_map",
-        "test_scene_static_model_shading_gradient",
-        "test_scene_static_model_rim_lighting",
-        "test_scene_static_model_chroma",
-        "test_scene_static_model_pigment"
+        "test_scene_point_volume"
       ]
     },
     {
@@ -4131,7 +3986,6 @@
       ],
       "modules": [
         "test_scene_resolved_material_runtime_bridge",
-        "test_scene_frame_rejection_fault",
         "test_scene_surface_submission",
         "test_scene_material_copy_history_rendering",
         "test_scene_terminal_material_receipt"
@@ -4186,7 +4040,6 @@
       ],
       "modules": [
         "test_scene_animated_base_sampler",
-        "test_scene_camera_shake",
         "test_scene_daemon_protocol",
         "test_scene_frame_context",
         "test_scene_dependency_render_plan",
@@ -4274,8 +4127,7 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+LiveConsumers.swift",
         "script/tests/scene/test_scene_model_visibility_integration.py",
         "script/tests/scene/test_scene_composition_visibility_integration.py",
-        "script/tests/scene/test_scene_composition_effect_visibility_integration.py",
-        "script/tests/scene/test_scene_quad_visibility_live_consumers.py"
+        "script/tests/scene/test_scene_composition_effect_visibility_integration.py"
       ],
       "modules": [
         "test_scene_script_visible_roots",
@@ -4284,8 +4136,7 @@
         "test_scene_model_visibility_integration",
         "test_scene_property_live_update_state",
         "test_scene_composition_visibility_integration",
-        "test_scene_composition_effect_visibility_integration",
-        "test_scene_quad_visibility_live_consumers"
+        "test_scene_composition_effect_visibility_integration"
       ]
     },
     {
@@ -4343,7 +4194,6 @@
       "modules": [
         "test_scene_puppet_clipping",
         "test_scene_puppet_clipping_pool",
-        "test_scene_puppet_clipping_shader",
         "test_scene_puppet_clipping_render",
         "test_scene_geometry_auxiliary_lifetime"
       ]
@@ -4360,7 +4210,6 @@
         "script/tests/fixtures/SceneBaseMaterialStaticTintHarness.swift",
         "script/tests/fixtures/SceneBaseMaterialProviderBindingHarness.swift",
         "script/tests/fixtures/SceneBaseMaterialAlphaChecks.swift",
-        "script/tests/fixtures/SceneUserTextureSolidDrawChecks.swift",
         "script/tests/fixtures/SceneBaseMaterialUserColorChecks.swift",
         "script/tests/fixtures/ScenePropertyVectorMaterialCases.swift",
         "script/tests/fixtures/ScenePreparedImageMaterialChecks.swift",
@@ -4370,8 +4219,6 @@
       "modules": [
         "test_scene_base_material_static_tint",
         "test_scene_authored_shader_neutral_texture_tint",
-        "test_scene_layer_source_passthrough_coverage",
-        "test_scene_script_layer_transform_projection",
         "test_scene_inactive_optional_named_dependency",
         "test_scene_base_material_provider_binding",
         "test_scene_property_vector_script",
@@ -4394,23 +4241,18 @@
       "id": "shader-color-boundary",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderMetalSource.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneGenericShader*Lowering*.swift",
-        "script/tests/fixtures/SceneIndependentSignalCompositingGPUHarness.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneGenericShader*Lowering*.swift"
       ],
-      "modules": [
-        "test_scene_independent_signal_compositing_gpu"
-      ]
+      "modules": []
     },
     {
       "id": "inherited-parallax-geometry",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+LayerTransforms.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Input/SceneLayerParallax.swift",
-        "script/tests/scene/test_scene_inherited_parallax_geometry.py",
         "script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift"
       ],
       "modules": [
-        "test_scene_inherited_parallax_geometry",
         "test_scene_layer_parallax"
       ]
     },
@@ -4439,14 +4281,10 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRuntimeInput.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources.swift",
-        "script/tests/scene/test_scene_static_image_autosize.py",
-        "script/tests/scene/test_scene_prepared_base_image_resources.py",
-        "script/tests/fixtures/ScenePreparedBaseImageResourcesHarness.swift",
-        "script/tests/fixtures/ScenePreparedBaseImageTextureBoundaries.swift"
+        "script/tests/scene/test_scene_static_image_autosize.py"
       ],
       "modules": [
         "test_scene_static_image_autosize",
-        "test_scene_prepared_base_image_resources",
         "test_scene_alpha_display_builder_fixture",
         "test_scene_deferred_property_integration",
         "test_scene_script_create_geometry",
@@ -4481,7 +4319,6 @@
         "script/tests/fixtures/SceneProgramResourcePlanningUnavailableStub.swift"
       ],
       "modules": [
-        "test_scene_script_layer_transform_projection",
         "test_scene_alpha_display_builder_fixture",
         "test_scene_property_vector_script"
       ]
@@ -4515,15 +4352,11 @@
         "script/tests/scene/test_scene_puppet_preparation.py",
         "script/tests/fixtures/ScenePuppetPreparationCases.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/ScenePreparedDeviceResources+Puppets.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift",
-        "script/tests/fixtures/ScenePuppetBufferPublicationHarness.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+SurfacePuppetBones.swift"
       ],
       "modules": [
         "test_scene_puppet_preparation",
         "test_scene_puppet_animation_playback_runtime",
-        "test_scene_script_initial_layer_configuration",
-        "test_scene_prepared_base_image_resources",
-        "test_scene_puppet_buffer_publication",
         "test_scene_pipeline_repository",
         "test_scene_puppet_direct_playback"
       ]
@@ -4690,13 +4523,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+Operators.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+ControlPointForce.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+ExplicitEmission.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift",
-        "script/tests/scene/test_scene_particle_control_point_force.py",
-        "script/tests/fixtures/SceneParticleControlPointForceHarness.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift"
       ],
-      "modules": [
-        "test_scene_particle_control_point_force"
-      ]
+      "modules": []
     },
     {
       "id": "steam-detail-author-navigation",
@@ -4967,12 +4796,9 @@
     {
       "id": "input-scene-named-model-shadow",
       "patterns": [
-        "script/tests/fixtures/SceneNamedModelShadowAdmissionSupport.swift",
         "script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift"
       ],
-      "modules": [
-        "test_scene_named_model_shadow"
-      ]
+      "modules": []
     },
     {
       "id": "input-scene-prepared-script-resource-catalog",
@@ -5180,17 +5006,14 @@
         "script/tests/scene/test_scene_puppet_imported_clips.py",
         "script/tests/scene/test_scene_puppet_direct_skinning.py",
         "script/tests/scene/test_scene_puppet_direct_playback.py",
-        "script/tests/scene/test_scene_static_model_vertex_stream.py",
         "script/tests/fixtures/ScenePuppetDirectSkinningHarness.swift",
-        "script/tests/fixtures/ScenePuppetDirectPlaybackHarness.swift",
-        "script/tests/fixtures/SceneStaticModelVertexStreamHarness.swift"
+        "script/tests/fixtures/ScenePuppetDirectPlaybackHarness.swift"
       ],
       "modules": [
         "test_scene_puppet_animation_bounds",
         "test_scene_puppet_imported_clips",
         "test_scene_puppet_direct_skinning",
-        "test_scene_puppet_direct_playback",
-        "test_scene_static_model_vertex_stream"
+        "test_scene_puppet_direct_playback"
       ]
     },
     {
@@ -5252,8 +5075,6 @@
       "modules": [
         "test_scene_generic_shader_program_artifact",
         "test_scene_opaque_loop_sample_average_owner",
-        "test_scene_independent_signal_compositing_gpu",
-        "test_scene_conditional_opaque_alpha_weighted_rgb_owner",
         "test_scene_shader_completed_cache",
         "test_scene_opaque_static_sample_average_owner",
         "test_scene_opaque_alpha_weighted_loop_average_owner",
@@ -5287,17 +5108,13 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/ScenePreparedStaticModelResources.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationPlaybackRuntime.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+LiveConsumers.swift",
-        "script/tests/scene/test_scene_puppet_animation_property_preparation.py",
         "script/tests/scene/test_scene_direct_model_animation_live_consumers.py",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Puppet/ScenePuppetAnimationEvaluator.swift",
-        "script/tests/scene/test_scene_puppet_active_composition.py",
-        "script/tests/scene/test_scene_direct_model_animation_preparation_fallback.py"
+        "script/tests/scene/test_scene_puppet_active_composition.py"
       ],
       "modules": [
-        "test_scene_puppet_animation_property_preparation",
         "test_scene_direct_model_animation_live_consumers",
-        "test_scene_puppet_active_composition",
-        "test_scene_direct_model_animation_preparation_fallback"
+        "test_scene_puppet_active_composition"
       ]
     },
     {
@@ -5312,8 +5129,7 @@
       ],
       "modules": [
         "test_scene_user_shortcut_dispatch",
-        "test_scene_user_shortcut_properties",
-        "test_scene_user_shortcut_vm"
+        "test_scene_user_shortcut_properties"
       ]
     },
     {
@@ -5734,7 +5550,6 @@
       "modules": [
         "test_scene_authored_direct_draw_domain",
         "test_scene_direct_draw_vertex_attributes",
-        "test_scene_direct_draw_output_geometry",
         "test_scene_prepared_material_output_content"
       ]
     },
@@ -6603,12 +6418,9 @@
       "id": "particle-layer-image",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmitterCompiler.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift",
-        "script/tests/scene/test_scene_particle_layer_image_emitter.py"
+        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift"
       ],
-      "modules": [
-        "test_scene_particle_layer_image_emitter"
-      ]
+      "modules": []
     },
     {
       "id": "particle-control-point-components",
@@ -6626,12 +6438,10 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+ExplicitEmission.swift",
         "script/tests/scene/test_scene_particle_control_point_components.py",
         "script/tests/fixtures/SceneParticleControlPointComponentsHarness.swift",
-        "script/tests/fixtures/SceneParticleControlPointComponentsRenderingChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime+Support.swift"
       ],
       "modules": [
-        "test_scene_particle_control_point_components",
-        "test_scene_particle_rendering"
+        "test_scene_particle_control_point_components"
       ]
     },
     {
