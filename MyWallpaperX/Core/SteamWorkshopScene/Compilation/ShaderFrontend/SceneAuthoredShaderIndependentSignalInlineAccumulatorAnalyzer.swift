@@ -60,14 +60,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
         _ source: String,
         outputConstraint: OutputConstraint = .explicitAlphaClamp
     ) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analysis(fragment, outputConstraint: outputConstraint)
@@ -153,7 +146,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
             ["texSample2D", "texture2D"].contains(tokens[$0].text)
         }
         guard sampleCalls.count == 1,
-              wordCount(tokens[sample].text, in: main.bodyRange, tokens: tokens) == 2,
+              SceneAuthoredShaderTokenFacts.wordCount(tokens[sample].text, in: main.bodyRange, tokens: tokens) == 2,
               let accumulation = uniqueRootWrite(
                   named: tokens[accumulator].text,
                   operation: "+=",
@@ -237,7 +230,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
         case .rgba8UnormAttachment: 4
         }
         guard outputIsProven,
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   tokens[accumulator].text,
                   in: main.bodyRange,
                   tokens: tokens
@@ -286,13 +279,13 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
                   function: function,
                   tokens: tokens
               ), (2 ... 64).contains(iterations),
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   index,
                   in: function.bodyRange,
                   tokens: tokens
               ) == 4,
               tokens[parts[1].lowerBound + 2].kind != .identifier
-                || wordCount(
+                || SceneAuthoredShaderTokenFacts.wordCount(
                     condition[2],
                     in: function.bodyRange,
                     tokens: tokens
@@ -689,14 +682,6 @@ nonisolated enum SceneAuthoredShaderIndependentSignalInlineAccumulatorAnalyzer {
             result = Array(result.dropFirst().dropLast())
         }
         return result
-    }
-
-    private static func wordCount(
-        _ name: String,
-        in range: Range<Int>,
-        tokens: [Token]
-    ) -> Int {
-        range.filter { tokens[$0].text == name }.count
     }
 
     private static func texts(_ value: [Token]) -> [String] { value.map(\.text) }

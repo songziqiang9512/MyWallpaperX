@@ -35,10 +35,10 @@ nonisolated enum SceneAuthoredShaderIndependentSignalColorCarrierCompositingAnal
               let statements = SceneAuthoredShaderUniformRGBMixAnalyzer
                 .topLevelStatements(in: main.bodyRange, tokens: tokens),
               statements.count == 5,
-              let first = directVectorSample(
+              let first = SceneAuthoredShaderTokenFacts.directVectorSample(
                   Array(tokens[statements[0]]), fragment: fragment
               ),
-              let second = directVectorSample(
+              let second = SceneAuthoredShaderTokenFacts.directVectorSample(
                   Array(tokens[statements[1]]), fragment: fragment
               ),
               first.name != second.name,
@@ -92,17 +92,17 @@ nonisolated enum SceneAuthoredShaderIndependentSignalColorCarrierCompositingAnal
               let statements = SceneAuthoredShaderUniformRGBMixAnalyzer
                 .topLevelStatements(in: main.bodyRange, tokens: tokens),
               statements.count == 8,
-              let first = directVectorSample(
+              let first = SceneAuthoredShaderTokenFacts.directVectorSample(
                   Array(tokens[statements[0]]), fragment: fragment
               ),
-              let second = directVectorSample(
+              let second = SceneAuthoredShaderTokenFacts.directVectorSample(
                   Array(tokens[statements[1]]), fragment: fragment
               ),
               safeCoordinateDeclaration(
                   Array(tokens[statements[2]]),
                   excluding: [first.name, second.name]
               ),
-              let third = directVectorSample(
+              let third = SceneAuthoredShaderTokenFacts.directVectorSample(
                   Array(tokens[statements[3]]), fragment: fragment
               ),
               Set([first.name, second.name, third.name]).count == 3,
@@ -178,24 +178,6 @@ nonisolated enum SceneAuthoredShaderIndependentSignalColorCarrierCompositingAnal
               arguments[2].map(\.text) == [colorName, ".", "a"],
               arguments[0][0].text != colorName else { return nil }
         return arguments[0][0].text
-    }
-
-    private static func directVectorSample(
-        _ statement: [Token],
-        fragment: Unit
-    ) -> (name: String, slot: Int)? {
-        guard statement.count >= 6,
-              ["vec4", "float4"].contains(statement[0].text),
-              statement[1].kind == .identifier,
-              statement[2].text == "=",
-              let slot = SceneAuthoredShaderColorTransferAnalyzer
-                .directTextureSampleSlot(statement[3...]),
-              fragment.declarations.filter({
-                  $0.storage == .uniform && $0.arraySize == nil
-                      && $0.typeName == "sampler2D"
-                      && $0.name == "g_Texture\(slot)"
-              }).count == 1 else { return nil }
-        return (statement[1].text, slot)
     }
 
     private static func exactBlend(

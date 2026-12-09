@@ -80,14 +80,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
         fragmentSource source: String,
         outputConstraint: OutputConstraint = .explicitAlphaClamp
     ) -> (slot: Int, work: Int)? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analysis(fragment, outputConstraint: outputConstraint)
@@ -199,22 +192,22 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
                   function: function,
                   tokens: tokens
               ),
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   tokens[accumulator].text,
                   in: function.bodyRange,
                   tokens: tokens
               ) == 3,
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   tokens[sampled].text,
                   in: function.bodyRange,
                   tokens: tokens
               ) == 2,
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   loop.indexName,
                   in: function.bodyRange,
                   tokens: tokens
               ) == 4,
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   loop.boundName,
                   in: function.bodyRange,
                   tokens: tokens
@@ -257,7 +250,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
                   tokens: tokens
               ), (1 ... 8).contains(helperWrites.count),
               helperWrites.allSatisfy({ $0 > accumulator }),
-              wordCount(helper.name, in: main.bodyRange, tokens: tokens)
+              SceneAuthoredShaderTokenFacts.wordCount(helper.name, in: main.bodyRange, tokens: tokens)
                 == helperWrites.count,
               let rgbWrite = uniqueMemberWrite(
                   tokens[accumulator].text,
@@ -295,7 +288,7 @@ nonisolated enum SceneAuthoredShaderIndependentSignalAccumulatorAnalyzer {
                   fragment: fragment,
                   constraint: outputConstraint
               ),
-              wordCount(
+              SceneAuthoredShaderTokenFacts.wordCount(
                   tokens[accumulator].text,
                   in: main.bodyRange,
                   tokens: tokens

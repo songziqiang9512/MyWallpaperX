@@ -25,7 +25,6 @@ nonisolated enum SceneGenericShaderCompilerBundle {
         case manifestInvalid
         case productExecutionUnauthorized
         case helperUnavailable(String)
-        case helperInvalid(String)
         case helperSignatureInvalid(String)
     }
 

@@ -15,14 +15,7 @@ nonisolated enum SceneAuthoredShaderAlphaWeightedSampleAverageAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)

@@ -1,17 +1,9 @@
 import AppKit
 import CoreGraphics
 import Foundation
-import OSLog
 import QuartzCore
 
 final class SceneDesktopWallpaperSession {
-#if DEBUG
-    private static let performanceLogger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "MyWallpaperX",
-        category: "ScenePerformance"
-    )
-
-#endif
     final class HostWindow: NSWindow {
         override var canBecomeKey: Bool {
             SceneDesktopWallpaperHost.usesDebugEvidenceWindow && !SceneDesktopWallpaperHost.usesBackgroundEvidenceWindow

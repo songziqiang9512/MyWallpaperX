@@ -15,14 +15,7 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -53,7 +46,7 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
               let generated = identifier(blend.arguments[0]),
               let base = identifier(blend.arguments[1]),
               member(blend.arguments[2], name: base, component: ["a", "w"]),
-              let baseDefinition = uniqueDefinition(
+              let baseDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   base,
                   types: ["vec4", "float4"],
                   before: output,
@@ -79,7 +72,7 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
                   at: alphaDefinition,
                   tokens: tokens
               ),
-              let generatedDefinition = uniqueDefinition(
+              let generatedDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   generated,
                   types: ["vec4", "float4"],
                   before: output,
@@ -225,27 +218,6 @@ nonisolated enum SceneAuthoredShaderGeneratedUnderlayBlendAnalyzer {
         return nil
     }
 
-    private static func uniqueDefinition(
-        _ name: String,
-        types: Set<String>,
-        before boundary: Int,
-        tokens: [Token],
-        body: Range<Int>
-    ) -> Int? {
-        let matches = body.filter { index in
-            index > body.lowerBound && index + 1 < boundary
-                && tokens[index].text == name
-                && types.contains(tokens[index - 1].text)
-                && tokens[index + 1].text == "="
-        }
-        guard matches.count == 1, let match = matches.first,
-              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
-                  match,
-                  tokens: tokens,
-                  body: body
-              ) else { return nil }
-        return match
-    }
 
     private static func uniqueAlphaSampleDefinition(
         sourceSlot: Int,

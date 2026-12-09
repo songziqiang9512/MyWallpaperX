@@ -27,14 +27,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
     }
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -73,7 +66,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
 
         let bodyStart = main.bodyRange.lowerBound + 1
         let bodyEnd = main.bodyRange.upperBound - 1
-        guard let declarations = statementRanges(
+        guard let declarations = SceneAuthoredShaderTokenFacts.statementRanges(
                   in: bodyStart..<loopMarker,
                   tokens: tokens
               ),
@@ -83,7 +76,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                   tokens: tokens
               ),
               loop.closingBrace + 1 == output,
-              let outputEnd = firstSemicolon(
+              let outputEnd = SceneAuthoredShaderTokenFacts.firstSemicolon(
                   from: output,
                   before: bodyEnd,
                   tokens: tokens
@@ -96,7 +89,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                   tokens: tokens
               ) else { return nil }
 
-        guard let loopStatements = statementRanges(
+        guard let loopStatements = SceneAuthoredShaderTokenFacts.statementRanges(
                   in: loop.body,
                   tokens: tokens
               ),
@@ -108,25 +101,25 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                   fragment: fragment,
                   tokens: tokens
               ),
-              weightedAccumulation(
+              SceneAuthoredShaderTokenFacts.weightedAccumulation(
                   loopStatements[1],
                   accumulator: locals.accumulator,
                   sample: locals.sample,
                   tokens: tokens
               ),
-              weightAccumulation(
+              SceneAuthoredShaderTokenFacts.weightAccumulation(
                   loopStatements[2],
                   weight: locals.weight,
                   sample: locals.sample,
                   tokens: tokens
               ),
-              wordCount(locals.weight, in: main.bodyRange, tokens: tokens) == 3,
-              wordCount(locals.accumulator, in: main.bodyRange, tokens: tokens) == 3,
-              wordCount(locals.sample, in: main.bodyRange, tokens: tokens) == 5,
-              wordCount(loop.index, in: main.bodyRange, tokens: tokens) == 4,
-              wordCount(sample.coordinate, in: main.bodyRange, tokens: tokens) == 1,
-              main.bodyRange.filter({ isTextureCall(tokens[$0].text) }).count == 1,
-              tokens.indices.filter({ isTextureCall(tokens[$0].text) }).count == 1
+              SceneAuthoredShaderTokenFacts.wordCount(locals.weight, in: main.bodyRange, tokens: tokens) == 3,
+              SceneAuthoredShaderTokenFacts.wordCount(locals.accumulator, in: main.bodyRange, tokens: tokens) == 3,
+              SceneAuthoredShaderTokenFacts.wordCount(locals.sample, in: main.bodyRange, tokens: tokens) == 5,
+              SceneAuthoredShaderTokenFacts.wordCount(loop.index, in: main.bodyRange, tokens: tokens) == 4,
+              SceneAuthoredShaderTokenFacts.wordCount(sample.coordinate, in: main.bodyRange, tokens: tokens) == 1,
+              main.bodyRange.filter({ SceneAuthoredShaderTokenFacts.isTextureCall(tokens[$0].text) }).count == 1,
+              tokens.indices.filter({ SceneAuthoredShaderTokenFacts.isTextureCall(tokens[$0].text) }).count == 1
         else { return nil }
 
         return .init(sourceSlot: sample.slot, sampleCount: loop.count)
@@ -161,7 +154,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
               ),
               (1 ... 16).contains(blocks.count),
               let firstBlock = blocks.first,
-              let declarations = statementRanges(
+              let declarations = SceneAuthoredShaderTokenFacts.statementRanges(
                   in: (main.bodyRange.lowerBound + 1)..<firstBlock.opening,
                   tokens: tokens
               ),
@@ -169,7 +162,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
               let locals = localDeclarations(declarations, tokens: tokens),
               let lastBlock = blocks.last,
               lastBlock.closing + 1 == output,
-              let outputEnd = firstSemicolon(
+              let outputEnd = SceneAuthoredShaderTokenFacts.firstSemicolon(
                   from: output,
                   before: main.bodyRange.upperBound - 1,
                   tokens: tokens
@@ -186,7 +179,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         var coordinate: String?
         for (ordinal, block) in blocks.enumerated() {
             guard ordinal == 0 || blocks[ordinal - 1].closing + 1 == block.opening,
-                  let statements = statementRanges(
+                  let statements = SceneAuthoredShaderTokenFacts.statementRanges(
                       in: block.body,
                       tokens: tokens
                   ),
@@ -201,13 +194,13 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                   ),
                   sourceSlot.map({ $0 == sample.slot }) ?? true,
                   coordinate.map({ $0 == sample.coordinate }) ?? true,
-                  weightedAccumulation(
+                  SceneAuthoredShaderTokenFacts.weightedAccumulation(
                       statements[1],
                       accumulator: locals.accumulator,
                       sample: locals.sample,
                       tokens: tokens
                   ),
-                  weightAccumulation(
+                  SceneAuthoredShaderTokenFacts.weightAccumulation(
                       statements[2],
                       weight: locals.weight,
                       sample: locals.sample,
@@ -217,17 +210,17 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
             coordinate = sample.coordinate
         }
         guard let sourceSlot, let coordinate,
-              wordCount(locals.weight, in: main.bodyRange, tokens: tokens)
+              SceneAuthoredShaderTokenFacts.wordCount(locals.weight, in: main.bodyRange, tokens: tokens)
                 == blocks.count + 2,
-              wordCount(locals.accumulator, in: main.bodyRange, tokens: tokens)
+              SceneAuthoredShaderTokenFacts.wordCount(locals.accumulator, in: main.bodyRange, tokens: tokens)
                 == blocks.count + 2,
-              wordCount(locals.sample, in: main.bodyRange, tokens: tokens)
+              SceneAuthoredShaderTokenFacts.wordCount(locals.sample, in: main.bodyRange, tokens: tokens)
                 == blocks.count * 4 + 1,
-              wordCount(coordinate, in: main.bodyRange, tokens: tokens)
+              SceneAuthoredShaderTokenFacts.wordCount(coordinate, in: main.bodyRange, tokens: tokens)
                 == blocks.count,
-              main.bodyRange.filter({ isTextureCall(tokens[$0].text) }).count
+              main.bodyRange.filter({ SceneAuthoredShaderTokenFacts.isTextureCall(tokens[$0].text) }).count
                 == blocks.count,
-              tokens.indices.filter({ isTextureCall(tokens[$0].text) }).count
+              tokens.indices.filter({ SceneAuthoredShaderTokenFacts.isTextureCall(tokens[$0].text) }).count
                 == blocks.count else { return nil }
         return .init(sourceSlot: sourceSlot, sampleCount: blocks.count)
     }
@@ -276,7 +269,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         guard values.count >= 10,
               values[0].text == sample,
               values[1].text == "=",
-              isTextureCall(values[2].text),
+              SceneAuthoredShaderTokenFacts.isTextureCall(values[2].text),
               values[3].text == "(",
               let callClose = matchingDelimiter(at: 3, tokens: values),
               callClose == values.count - 1,
@@ -293,7 +286,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
               coordinate.count == 4,
               coordinate[0].kind == .identifier,
               coordinate[1].text == "[",
-              integer(coordinate[2]) == expectedIndex,
+              SceneAuthoredShaderTokenFacts.integer(coordinate[2]) == expectedIndex,
               coordinate[3].text == "]",
               fragment.declarations.filter({
                   $0.name == sampler[0].text
@@ -323,7 +316,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                values[0].text == "float",
                values[1].kind == .identifier,
                values[2].text == "=",
-               number(values[3]) == 0 {
+               SceneAuthoredShaderTokenFacts.number(values[3]) == 0 {
                 guard weight == nil else { return nil }
                 weight = values[1].text
             } else if values.count == 7,
@@ -332,7 +325,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
                       values[2].text == "=",
                       ["CAST3", "vec3", "float3"].contains(values[3].text),
                       values[4].text == "(",
-                      number(values[5]) == 0,
+                      SceneAuthoredShaderTokenFacts.number(values[5]) == 0,
                       values[6].text == ")" {
                 guard accumulator == nil else { return nil }
                 accumulator = values[1].text
@@ -373,13 +366,13 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
               initial[0].text == "int",
               initial[1].kind == .identifier,
               initial[2].text == "=",
-              number(initial[3]) == 0 else { return nil }
+              SceneAuthoredShaderTokenFacts.number(initial[3]) == 0 else { return nil }
         let index = initial[1].text
         let condition = Array(tokens[parts[1]])
         guard condition.count == 3,
               condition[0].text == index,
               condition[1].text == "<",
-              let count = integer(condition[2]),
+              let count = SceneAuthoredShaderTokenFacts.integer(condition[2]),
               (1 ... 16).contains(count) else { return nil }
         let increment = Array(tokens[parts[2]]).map(\.text)
         guard increment == [index, "++"] || increment == ["++", index],
@@ -409,7 +402,7 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         guard values.count >= 10,
               values[0].text == sample,
               values[1].text == "=",
-              isTextureCall(values[2].text),
+              SceneAuthoredShaderTokenFacts.isTextureCall(values[2].text),
               values[3].text == "(",
               let callClose = matchingDelimiter(at: 3, tokens: values),
               callClose == values.count - 1,
@@ -443,40 +436,6 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         return (slot, coordinate[0].text)
     }
 
-    private static func weightedAccumulation(
-        _ range: Range<Int>,
-        accumulator: String,
-        sample: String,
-        tokens: [Token]
-    ) -> Bool {
-        let values = Array(tokens[range]).map(\.text)
-        return values.count == 9
-            && values[0] == accumulator
-            && values[1] == "+="
-            && values[2] == sample
-            && values[3] == "."
-            && ["rgb", "xyz"].contains(values[4])
-            && values[5] == "*"
-            && values[6] == sample
-            && values[7] == "."
-            && ["a", "w"].contains(values[8])
-    }
-
-    private static func weightAccumulation(
-        _ range: Range<Int>,
-        weight: String,
-        sample: String,
-        tokens: [Token]
-    ) -> Bool {
-        let values = Array(tokens[range]).map(\.text)
-        return values.count == 5
-            && values[0] == weight
-            && values[1] == "+="
-            && values[2] == sample
-            && values[3] == "."
-            && ["a", "w"].contains(values[4])
-    }
-
     private static func opaqueOutput(
         _ range: Range<Int>,
         accumulator: String,
@@ -495,38 +454,15 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
               values[7].text == "/",
               values[8].text == "max",
               values[9].text == "(",
-              let epsilon = number(values[10]),
+              let epsilon = SceneAuthoredShaderTokenFacts.number(values[10]),
               epsilon > 0,
               values[11].text == ",",
               values[12].text == weight,
               values[13].text == ")",
               values[14].text == ",",
-              number(values[15]) == 1,
+              SceneAuthoredShaderTokenFacts.number(values[15]) == 1,
               values[16].text == ")" else { return false }
         return true
-    }
-
-    private static func statementRanges(
-        in range: Range<Int>,
-        tokens: [Token]
-    ) -> [Range<Int>]? {
-        guard !range.isEmpty else { return [] }
-        var result: [Range<Int>] = []
-        var start = range.lowerBound
-        var depth = 0
-        for index in range {
-            let text = tokens[index].text
-            if ["(", "["].contains(text) { depth += 1 }
-            if [")", "]"].contains(text) { depth -= 1 }
-            guard depth >= 0 else { return nil }
-            if text == ";", depth == 0 {
-                guard start < index else { return nil }
-                result.append(start..<index)
-                start = index + 1
-            }
-        }
-        guard depth == 0, start == range.upperBound else { return nil }
-        return result
     }
 
     private static func matchingDelimiter(
@@ -546,37 +482,4 @@ nonisolated enum SceneAuthoredShaderOpaqueAlphaWeightedLoopAverageAnalyzer {
         return nil
     }
 
-    private static func firstSemicolon(
-        from start: Int,
-        before end: Int,
-        tokens: [Token]
-    ) -> Int? {
-        guard start < end else { return nil }
-        return (start..<end).first { tokens[$0].text == ";" }
-    }
-
-    private static func wordCount(
-        _ name: String,
-        in range: Range<Int>,
-        tokens: [Token]
-    ) -> Int {
-        range.filter { tokens[$0].text == name }.count
-    }
-
-    private static func isTextureCall(_ name: String) -> Bool {
-        ["texSample2D", "texture2D"].contains(name)
-    }
-
-    private static func integer(_ token: Token) -> Int? {
-        guard let value = number(token),
-              value.rounded(.towardZero) == value else { return nil }
-        return Int(exactly: value)
-    }
-
-    private static func number(_ token: Token) -> Double? {
-        var text = token.text
-        if text.last.map({ "fF".contains($0) }) == true { text.removeLast() }
-        guard let value = Double(text), value.isFinite else { return nil }
-        return value
-    }
 }

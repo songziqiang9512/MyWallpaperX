@@ -562,6 +562,38 @@ nonisolated extension SceneShaderSourceTextFacts {
         )
     }
 
+    /// A location is top-level when no unclosed brace precedes it inside `body`.
+    static func topLevel(_ location: Int, in body: NSRange, source: String) -> Bool {
+        guard body.location <= location, location <= NSMaxRange(body) else {
+            return false
+        }
+        let text = source as NSString
+        var depth = 0
+        for cursor in body.location ..< location {
+            switch text.character(at: cursor) {
+            case 123: depth += 1
+            case 125: depth -= 1
+            default: break
+            }
+            guard depth >= 0 else { return false }
+        }
+        return depth == 0
+    }
+
+    /// One terminal `return out;` tail proves a lowering did not add authority.
+    static func terminalTail(
+        after output: NSRange,
+        within body: NSRange,
+        source: String
+    ) -> Bool {
+        guard NSMaxRange(output) <= NSMaxRange(body) else { return false }
+        let tail = (source as NSString).substring(with: NSRange(
+            location: NSMaxRange(output),
+            length: NSMaxRange(body) - NSMaxRange(output)
+        ))
+        return matches(#"^\s*return\s+out\s*;\s*$"#, in: tail).count == 1
+    }
+
     static func capture(
         _ match: NSTextCheckingResult,
         _ index: Int,
@@ -782,4 +814,65 @@ nonisolated extension SceneAuthoredShaderTokenScanner {
         return result
     }
 
+}
+
+/// One shared parse for fragment analyzers that only need the validated unit.
+/// Keeps every analyzer from repeating the same lex + parse plumbing.
+nonisolated enum SceneAuthoredShaderFragmentSyntax {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var cachedSource: String?
+    nonisolated(unsafe) private static var cachedUnit: SceneAuthoredShaderSyntaxUnit?
+
+    /// Admission chains ask several analyzers about the same authored source.
+    /// A single-entry memo keeps that one source from being lexed and parsed
+    /// again per analyzer; it is bounded to the most recent source and holds no
+    /// identity, readiness, or ownership of its own.
+    static func parse(_ source: String) -> SceneAuthoredShaderSyntaxUnit? {
+        lock.lock()
+        if let cachedSource, cachedSource == source {
+            let unit = cachedUnit
+            lock.unlock()
+            return unit
+        }
+        lock.unlock()
+        let unit = parseUncached(source)
+        lock.lock()
+        cachedSource = source
+        cachedUnit = unit
+        lock.unlock()
+        return unit
+    }
+
+    private static func parseUncached(_ source: String) -> SceneAuthoredShaderSyntaxUnit? {
+        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
+            lexerOutput: SceneAuthoredShaderLexer.lex(source: source, stage: .fragment),
+            stage: .fragment
+        )
+        guard syntax.diagnostics.isEmpty else { return nil }
+        return syntax.unit
+    }
+}
+
+extension SceneAuthoredShaderSyntaxAnalyzer {
+    /// The typed-declaration lookup every fragment analyzer repeats: the name is
+    /// declared exactly once with an accepted type and written unconditionally.
+    static func uniqueDefinition(
+        _ name: String,
+        types: Set<String>,
+        before boundary: Int,
+        tokens: [SceneAuthoredShaderToken],
+        body: Range<Int>
+    ) -> Int? {
+        let matches = body.filter { index in
+            index > body.lowerBound && index + 1 < boundary
+                && tokens[index].text == name
+                && types.contains(tokens[index - 1].text)
+                && tokens[index + 1].text == "="
+        }
+        guard matches.count == 1, let match = matches.first,
+              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
+                  match, tokens: tokens, body: body
+              ) else { return nil }
+        return match
+    }
 }

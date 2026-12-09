@@ -465,7 +465,7 @@ nonisolated enum SceneGenericShaderConditionalGeneratedRGBLowering {
         source: String
     ) -> Bool {
         guard contains(body, output),
-              topLevel(output.location, in: body, source: source),
+              SceneShaderSourceTextFacts.topLevel(output.location, in: body, source: source),
               NSMaxRange(output) <= NSMaxRange(body) else { return false }
         let text = source as NSString
         let tail = text.substring(with: NSRange(
@@ -652,27 +652,6 @@ nonisolated enum SceneGenericShaderConditionalGeneratedRGBLowering {
             }
         }
         return nil
-    }
-
-    private static func topLevel(
-        _ location: Int,
-        in body: NSRange,
-        source: String
-    ) -> Bool {
-        guard body.location <= location, location <= NSMaxRange(body) else {
-            return false
-        }
-        let text = source as NSString
-        var depth = 0
-        for cursor in body.location ..< location {
-            switch text.character(at: cursor) {
-            case 123: depth += 1
-            case 125: depth -= 1
-            default: break
-            }
-            guard depth >= 0 else { return false }
-        }
-        return depth == 0
     }
 
     private static func braceDepth(

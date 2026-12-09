@@ -96,7 +96,7 @@ nonisolated enum SceneScriptAnimationHandleBridge {
         return .success(result)
     }
 
-    private static func failure(
+    static func failure(
         _ raw: MWXSceneQuickJSResult,
         _ buffer: [CChar]
     ) -> SceneScriptScalarRuntimeFailure {

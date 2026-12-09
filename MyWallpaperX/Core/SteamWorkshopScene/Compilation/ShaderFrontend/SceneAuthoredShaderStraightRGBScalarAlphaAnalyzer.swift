@@ -37,7 +37,7 @@ nonisolated enum SceneAuthoredShaderStraightRGBScalarAlphaAnalyzer {
         let tokens = fragment.tokens
         guard outputUses.count == 1,
               let output = outputUses.first,
-              let statements = topLevelStatements(in: main.bodyRange, tokens: tokens),
+              let statements = SceneAuthoredShaderTokenFacts.topLevelStatements(in: main.bodyRange, tokens: tokens),
               (6 ... 20).contains(statements.count),
               statements.last?.contains(output) == true,
               noShadowedBuiltins(fragment),
@@ -331,32 +331,6 @@ nonisolated enum SceneAuthoredShaderStraightRGBScalarAlphaAnalyzer {
               value.arguments[0].count == 1,
               value.arguments[0][0].kind == .number else { return false }
         return Double(value.arguments[0][0].text) == 0
-    }
-
-    private static func topLevelStatements(
-        in body: Range<Int>,
-        tokens: [Token]
-    ) -> [Range<Int>]? {
-        guard body.count >= 2,
-              tokens[body.lowerBound].text == "{",
-              tokens[body.upperBound - 1].text == "}" else { return nil }
-        var result: [Range<Int>] = []
-        var start = body.lowerBound + 1
-        var depth = 0
-        for index in start..<(body.upperBound - 1) {
-            switch tokens[index].text {
-            case "(", "[": depth += 1
-            case ")", "]": depth -= 1
-            case "{", "}": return nil
-            case ";" where depth == 0:
-                guard start < index else { return nil }
-                result.append(start..<index)
-                start = index + 1
-            default: break
-            }
-            guard depth >= 0 else { return nil }
-        }
-        return depth == 0 && start == body.upperBound - 1 ? result : nil
     }
 
     private static func texts(_ tokens: [Token]) -> [String] {

@@ -22,7 +22,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
             diagnostic.count
         )
         guard configured == MWX_SCENE_QUICKJS_OK else {
-            throw failure(configured, diagnostic)
+            throw SceneScriptAnimationHandleBridge.failure(configured, diagnostic)
         }
         for (index, name) in effectNames.enumerated() {
             guard let name, !name.isEmpty,
@@ -38,7 +38,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
                 )
             }
             guard result == MWX_SCENE_QUICKJS_OK else {
-                throw failure(result, diagnostic)
+                throw SceneScriptAnimationHandleBridge.failure(result, diagnostic)
             }
         }
     }
@@ -67,7 +67,7 @@ nonisolated enum SceneScriptEffectHandleBridge {
                 diagnostic.count
             )
             guard raw == MWX_SCENE_QUICKJS_OK else {
-                return .failure(failure(raw, diagnostic))
+                return .failure(SceneScriptAnimationHandleBridge.failure(raw, diagnostic))
             }
             let bytes = name.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
             let functionName = String(decoding: bytes, as: UTF8.self)
@@ -83,18 +83,4 @@ nonisolated enum SceneScriptEffectHandleBridge {
         return .success(result)
     }
 
-    private static func failure(
-        _ raw: MWXSceneQuickJSResult,
-        _ buffer: [CChar]
-    ) -> SceneScriptScalarRuntimeFailure {
-        let bytes = buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }
-        let diagnostic = String(decoding: bytes, as: UTF8.self)
-        return switch raw {
-        case MWX_SCENE_QUICKJS_MEMORY_EXCEEDED: .memoryExceeded(diagnostic)
-        case MWX_SCENE_QUICKJS_MUTATION_OVERFLOW: .mutationOverflow(diagnostic)
-        case MWX_SCENE_QUICKJS_STALE_OWNER: .staleOwner
-        case MWX_SCENE_QUICKJS_DISABLED: .disabled(diagnostic)
-        default: .invalidArgument(diagnostic)
-        }
-    }
 }

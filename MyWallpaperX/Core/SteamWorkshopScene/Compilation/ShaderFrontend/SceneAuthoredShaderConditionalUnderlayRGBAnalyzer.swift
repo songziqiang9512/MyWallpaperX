@@ -39,7 +39,7 @@ nonisolated enum SceneAuthoredShaderConditionalUnderlayRGBAnalyzer {
               outputExpression.endIndex + 1 == main.bodyRange.upperBound - 1,
               let conditional = soleConditional(
                   before: output, in: main, tokens: tokens
-              ), let carrierDefinition = uniqueDefinition(
+              ), let carrierDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   carrierName,
                   types: ["vec4", "float4"],
                   before: conditional.lowerBound,
@@ -169,25 +169,6 @@ nonisolated enum SceneAuthoredShaderConditionalUnderlayRGBAnalyzer {
         return (conditionClose + 2)..<bodyClose
     }
 
-    private static func uniqueDefinition(
-        _ name: String,
-        types: Set<String>,
-        before boundary: Int,
-        tokens: [Token],
-        body: Range<Int>
-    ) -> Int? {
-        let matches = body.filter { index in
-            index > body.lowerBound && index + 1 < boundary
-                && tokens[index].text == name
-                && types.contains(tokens[index - 1].text)
-                && tokens[index + 1].text == "="
-        }
-        guard matches.count == 1, let match = matches.first,
-              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
-                  match, tokens: tokens, body: body
-              ) else { return nil }
-        return match
-    }
 
     private static func uniqueRGBSampleDefinition(
         excluding excluded: String,

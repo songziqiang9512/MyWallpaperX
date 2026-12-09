@@ -340,7 +340,7 @@ nonisolated enum SceneGenericShaderTypedDataRGBFilterLowering {
               }),
               ([sourceDefinition.range, carrierDefinition.range, output.range]
                + rgbStatements).allSatisfy({
-                  topLevel($0.location, in: body, source: source)
+                  SceneShaderSourceTextFacts.topLevel($0.location, in: body, source: source)
               })
         else { return false }
 
@@ -360,7 +360,7 @@ nonisolated enum SceneGenericShaderTypedDataRGBFilterLowering {
                       NSMaxRange($0) <= statement.location
                   }),
                   NSMaxRange(statement) < output.range.location,
-                  topLevel(statement.location, in: body, source: source)
+                  SceneShaderSourceTextFacts.topLevel(statement.location, in: body, source: source)
             else { return false }
             let statementText = (source as NSString).substring(with: statement)
             let arguments = SceneShaderSourceTextFacts.matches(
@@ -436,7 +436,7 @@ nonisolated enum SceneGenericShaderTypedDataRGBFilterLowering {
         return declarations.count == 1
             && declarations[0].range.location < location
             && contains(body, declarations[0].range)
-            && topLevel(declarations[0].range.location, in: body, source: source)
+            && SceneShaderSourceTextFacts.topLevel(declarations[0].range.location, in: body, source: source)
     }
 
     private static func wordMatches(
@@ -492,27 +492,6 @@ nonisolated enum SceneGenericShaderTypedDataRGBFilterLowering {
             }
         }
         return nil
-    }
-
-    private static func topLevel(
-        _ location: Int,
-        in body: NSRange,
-        source: String
-    ) -> Bool {
-        guard body.location <= location, location <= NSMaxRange(body) else {
-            return false
-        }
-        let text = source as NSString
-        var depth = 0
-        for cursor in body.location ..< location {
-            switch text.character(at: cursor) {
-            case 123: depth += 1
-            case 125: depth -= 1
-            default: break
-            }
-            guard depth >= 0 else { return false }
-        }
-        return depth == 0
     }
 
     private static func contains(_ outer: NSRange, _ inner: NSRange) -> Bool {

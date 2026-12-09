@@ -14,14 +14,7 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
     private typealias Unit = SceneAuthoredShaderSyntaxUnit
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -30,7 +23,7 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
     private static func analyze(_ fragment: Unit) -> Fact? {
         guard fragment.stage == .fragment,
               let main = fragment.functions.first(where: { $0.name == "main" }),
-              let statements = topLevelStatements(
+              let statements = SceneAuthoredShaderTokenFacts.topLevelStatements(
                   in: main.bodyRange,
                   tokens: fragment.tokens
               ),
@@ -151,7 +144,7 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
     ) -> Fact? {
         guard fragment.stage == .fragment,
               let main = fragment.functions.first(where: { $0.name == "main" }),
-              let statements = topLevelStatements(
+              let statements = SceneAuthoredShaderTokenFacts.topLevelStatements(
                   in: main.bodyRange,
                   tokens: fragment.tokens
               ) else { return nil }
@@ -331,34 +324,6 @@ nonisolated enum SceneAuthoredShaderAlphaAttenuationAnalyzer {
         return uses.contains(definitionStatement.lowerBound + 1)
             && uses.contains(attenuationStatement.lowerBound)
             && uses.contains(outputStatement.lowerBound + 2)
-    }
-
-    private static func topLevelStatements(
-        in body: Range<Int>,
-        tokens: [Token]
-    ) -> [Range<Int>]? {
-        guard body.count >= 2,
-              tokens[body.lowerBound].text == "{",
-              tokens[body.upperBound - 1].text == "}" else {
-            return nil
-        }
-        var result: [Range<Int>] = []
-        var start = body.lowerBound + 1
-        var depth = 0
-        for index in start..<(body.upperBound - 1) {
-            switch tokens[index].text {
-            case "(", "[": depth += 1
-            case ")", "]": depth -= 1
-            case "{", "}": return nil
-            case ";" where depth == 0:
-                guard start < index else { return nil }
-                result.append(start..<index)
-                start = index + 1
-            default: break
-            }
-            guard depth >= 0 else { return nil }
-        }
-        return depth == 0 && start == body.upperBound - 1 ? result : nil
     }
 
     private static func sampleCallCount(tokens: [Token], body: Range<Int>) -> Int {

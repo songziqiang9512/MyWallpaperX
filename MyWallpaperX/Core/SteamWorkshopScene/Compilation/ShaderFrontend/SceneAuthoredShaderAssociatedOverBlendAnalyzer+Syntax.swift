@@ -295,25 +295,6 @@ nonisolated extension SceneAuthoredShaderAssociatedOverBlendAnalyzer {
         return !rhs.isEmpty
     }
 
-    static func uniqueDefinition(
-        _ name: String,
-        types: Set<String>,
-        before boundary: Int,
-        tokens: [Token],
-        body: Range<Int>
-    ) -> Int? {
-        let matches = body.filter { index in
-            index > body.lowerBound && index + 1 < boundary
-                && tokens[index].text == name
-                && types.contains(tokens[index - 1].text)
-                && tokens[index + 1].text == "="
-        }
-        guard matches.count == 1, let match = matches.first,
-              SceneAuthoredShaderColorTransferAnalyzer.isUnconditionalWrite(
-                  match, tokens: tokens, body: body
-              ) else { return nil }
-        return match
-    }
 
     static func uniqueUntypedAssignment(
         _ name: String,

@@ -35,14 +35,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
     ]
 
     static func analyze(fragmentSource source: String) -> Fact? {
-        let syntax = SceneAuthoredShaderSyntaxAnalyzer.analyze(
-            lexerOutput: SceneAuthoredShaderLexer.lex(
-                source: source,
-                stage: .fragment
-            ),
-            stage: .fragment
-        )
-        guard syntax.diagnostics.isEmpty, let fragment = syntax.unit else {
+        guard let fragment = SceneAuthoredShaderFragmentSyntax.parse(source) else {
             return nil
         }
         return analyze(fragment)
@@ -73,7 +66,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
                   after: output, in: tokens, body: main.bodyRange
               ),
               let carrier = identifier(outputExpression),
-              let carrierDefinition = uniqueDefinition(
+              let carrierDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   carrier,
                   types: colorVectorTypes,
                   before: output,
@@ -106,7 +99,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
               let weight = identifier(helperCall.arguments[2]),
               weight != carrier,
               weight != overlay,
-              let overlayDefinition = uniqueDefinition(
+              let overlayDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   overlay,
                   types: colorVectorTypes,
                   before: helperWrite,
@@ -125,7 +118,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
               (0 ... 7).contains(overlaySlot),
               sampleCallCount(in: fragment) == 2,
               helpersDoNotSample(fragment, excluding: main),
-              let weightDefinition = uniqueDefinition(
+              let weightDefinition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
                   weight,
                   types: ["float"],
                   before: helperWrite,
@@ -299,7 +292,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
         fragment: Unit,
         main: Unit.Function
     ) -> String? {
-        guard uniqueDefinition(
+        guard SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
             name,
             types: ["float"],
             before: boundary,
@@ -350,7 +343,7 @@ nonisolated enum SceneAuthoredShaderAssociatedOverBlendAnalyzer {
     ) -> [ScalarFactor]? {
         guard !visiting.contains(name) else { return nil }
         let tokens = fragment.tokens
-        guard let definition = uniqueDefinition(
+        guard let definition = SceneAuthoredShaderSyntaxAnalyzer.uniqueDefinition(
             name,
             types: ["float"],
             before: boundary,

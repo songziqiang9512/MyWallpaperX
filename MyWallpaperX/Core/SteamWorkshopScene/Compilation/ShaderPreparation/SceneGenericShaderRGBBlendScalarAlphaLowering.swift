@@ -160,7 +160,7 @@ nonisolated enum SceneGenericShaderRGBBlendScalarAlphaLowering {
                   $0.assignmentRange.location < output.range.location
               }) ?? true,
               sampleCalls.allSatisfy({ $0.range.location < output.range.location }),
-              terminalTail(after: output.range, within: body, source: source)
+              SceneShaderSourceTextFacts.terminalTail(after: output.range, within: body, source: source)
         else { return nil }
 
         var transformed = source
@@ -437,19 +437,6 @@ nonisolated enum SceneGenericShaderRGBBlendScalarAlphaLowering {
         return SceneShaderSourceTextFacts.matches(#"\b(?:if|else|for|while|do|switch|discard)\b"#, in: text)
             .isEmpty
             && SceneShaderSourceTextFacts.matches(#"\breturn\b"#, in: text).count == 1
-    }
-
-    private static func terminalTail(
-        after output: NSRange,
-        within body: NSRange,
-        source: String
-    ) -> Bool {
-        guard NSMaxRange(output) <= NSMaxRange(body) else { return false }
-        let tail = (source as NSString).substring(with: NSRange(
-            location: NSMaxRange(output),
-            length: NSMaxRange(body) - NSMaxRange(output)
-        ))
-        return SceneShaderSourceTextFacts.matches(#"^\s*return\s+out\s*;\s*$"#, in: tail).count == 1
     }
 
     private static func splitArguments(_ source: String) -> [String]? {
