@@ -77,7 +77,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     private lazy var gridView = AppKitSteamWorkshopBrowserContainerView(
         service: service, selection: selection,
         onOpen: { [weak self] item in
-            self?.service.presentItemDetail(item)
+            self?.service.toggleItemDetail(item)
         },
         onDownload: { [weak self] item in
             self?.service.requestDownloadForBrowserItem(item)

@@ -2,7 +2,7 @@ import AppKit
 
 /// Layout and the existing Inspector host only. Page, selection and source
 /// services are injected by App composition, never inferred from module flags.
-final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspectorCardActionHandling {
+final class AppKitMainSplitViewController: NSSplitViewController {
     private enum LayoutConstants {
         static let defaultSidebarWidth: CGFloat = 220
         static let splitAutosaveName = "MainSplitViewV2"
@@ -156,19 +156,6 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
                 self?.handleInspectorMountContent(notification)
             }
         )
-    }
-
-    @objc func toggleInspectorFromCard(_ sender: NSView) {
-        guard let source = sender as? WallpaperInspectorCardSource else { return }
-        let currentID = inspectorStore.currentRequest?.token.cardID
-        if detailContainerController.isOverlayPresented,
-           let cardID = source.inspectorCardID, cardID == currentID {
-            NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
-        } else if detailContainerController.isOverlayPresented, source.inspectorCardID == nil {
-            NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
-        } else {
-            source.openInspectorFromCard()
-        }
     }
 
     private func handleInspectorOpen(_ notification: Notification) {

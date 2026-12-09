@@ -7,10 +7,6 @@ import QuartzCore
     func openInspectorFromCard()
 }
 
-@objc protocol WallpaperInspectorCardActionHandling {
-    func toggleInspectorFromCard(_ sender: NSView)
-}
-
 /// Presentation only. The source adapter supplies current state and commands;
 /// this view does not resolve identities, select items or write user data.
 final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
@@ -141,9 +137,5 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
     var inspectorCardButton: NSButton { detailButton }
     func openInspectorFromCard() { onInspect?() }
 
-    @objc private func inspect() {
-        if !NSApp.sendAction(#selector(WallpaperInspectorCardActionHandling.toggleInspectorFromCard(_:)), to: nil, from: self) {
-            openInspectorFromCard()
-        }
-    }
+    @objc private func inspect() { openInspectorFromCard() }
 }

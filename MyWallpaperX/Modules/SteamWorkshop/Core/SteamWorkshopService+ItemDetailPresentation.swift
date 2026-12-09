@@ -62,6 +62,17 @@ extension SteamWorkshopService {
         refreshSelectedBrowserItemDetailIfNeeded(forceRefresh: false)
     }
 
+    /// The card detail button and a same-card body click both land here: an
+    /// already open detail for this item closes, another item opens in place.
+    /// This is the single owner of the workshop panel toggle.
+    func toggleItemDetail(_ item: SteamWorkshopBrowserItem) {
+        if selectedBrowserItem?.id == item.id {
+            dismissItemDetail()
+        } else {
+            presentItemDetail(item)
+        }
+    }
+
     func dismissItemDetail() {
         if selectedBrowserItem != nil { cancelSelectedItemDetailRefresh() }
         selectedBrowserItemError = nil
