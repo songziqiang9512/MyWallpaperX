@@ -19,9 +19,7 @@ from script.tests.support.scene_framebuffer_source_test_support import (
 from script.tests.support.scene_harness_io import separate_graph_debug_output
 
 
-CONTRACT_GATE = Path(__file__).with_name(
-    "test_scene_resolved_material_graph_visual_failure_contract.py"
-)
+CONTRACT_GATE = Path(__file__).parents[1] / "support/scene_resolved_material_graph_fixture.py"
 CONTRACT_FIXTURE = runpy.run_path(str(CONTRACT_GATE))
 EFFECT_INGRESS_SOURCE = Path(__file__).resolve().parents[3] / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialEffectIngress.swift"
 if EFFECT_INGRESS_SOURCE not in CONTRACT_FIXTURE["SWIFT_SOURCES"]:

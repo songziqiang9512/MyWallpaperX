@@ -25,13 +25,13 @@ final class SteamWorkshopSceneInspectionController {
     private nonisolated struct Snapshot {
         let identity: Identity
         let source: ScenePlaybackSource
-        let content: InspectionResult
+        let context: SteamWorkshopScenePropertyContext
+        let version: ScenePropertySourceVersion
     }
 
     private nonisolated enum InspectionResult {
-        case properties(SceneRuntimeSourceFacts, ScenePropertySourceVersion?)
+        case properties(SteamWorkshopScenePropertyContext?, ScenePropertySourceVersion?)
         case sourceFailure(Error)
-        case preparedProperties(SteamWorkshopScenePropertyContext, ScenePropertySourceVersion)
     }
 
     private final class Request {
@@ -203,14 +203,13 @@ final class SteamWorkshopSceneInspectionController {
                         do {
                             try cancellation.check()
                             if let reusable,
-                               case let .preparedProperties(context, version) = reusable.content,
-                               version.stockRootURL == SceneResourceView.defaultStockAssetsRootURL(),
-                               ScenePropertySourceVersion.capture(roots: version.rootURLs,
-                                    checkCancellation: { try cancellation.check() }) == version {
-                                result = .preparedProperties(context, version)
+                               reusable.version.stockRootURL == SceneResourceView.defaultStockAssetsRootURL(),
+                               ScenePropertySourceVersion.capture(roots: reusable.version.rootURLs,
+                                    checkCancellation: { try cancellation.check() }) == reusable.version {
+                                result = .properties(reusable.context, reusable.version)
                             } else {
                                 result = try SteamWorkshopSceneInspectionController.buildPropertyInspection(source: source,
-                                    propertyOverrides: propertyOverrides, service: self.service, record: record,
+                                    propertyOverrides: propertyOverrides, record: record,
                                     checkCancellation: { try cancellation.check() })
                             }
                             try cancellation.check()
@@ -261,37 +260,34 @@ final class SteamWorkshopSceneInspectionController {
             return
         }
 
-        let context: SteamWorkshopScenePropertyContext?
+        let prepared: SteamWorkshopScenePropertyContext?
         let version: ScenePropertySourceVersion?
         switch result {
         case let .sourceFailure(error):
             NSLog("MWX Scene property source failed: %@", String(describing: error))
-            context = nil
+            prepared = nil
             version = nil
-        case let .properties(facts, sourceVersion):
-            context = service.scenePropertyContext(for: current, sourceFacts: facts)
-            version = sourceVersion
-        case let .preparedProperties(prepared, sourceVersion):
-            context = prepared.withCallbackKeys(SceneDaemonClient.shared.preparedCallbackPropertyKeys(
-                for: current.id, source: prepared.sourceIdentity))
+        case let .properties(context, sourceVersion):
+            prepared = context
             version = sourceVersion
         }
         // The newly active session can have read different author bytes before
         // the library record changes. Recheck once against that new witness.
         if let activeSource = currentIdentity.callbackPropertyVersion?.reachability.source,
            activeSource != identity.callbackPropertyVersion?.reachability.source,
-           activeSource != context?.sourceIdentity {
+           activeSource != prepared?.sourceIdentity {
             startInspection(for: current, identity: currentIdentity)
             return
         }
-        guard let context else {
+        guard let prepared else {
             snapshot = nil
             presentPropertyUnavailable(record: current)
             return
         }
+        let context = service.projectedScenePropertyContext(prepared, for: current)
         if let source = request.admission?.source, let version, requestEpoch == cacheEpoch,
            Self.retentionCost(context: context, version: version, identity: currentIdentity) <= 4 * 1024 * 1024 {
-            snapshot = Snapshot(identity: currentIdentity, source: source, content: .preparedProperties(context, version))
+            snapshot = Snapshot(identity: currentIdentity, source: source, context: context, version: version)
         } else { snapshot = nil }
         presentPropertyEditor(record: current, context: context)
     }
@@ -345,7 +341,6 @@ final class SteamWorkshopSceneInspectionController {
     private nonisolated static func buildPropertyInspection(
         source: ScenePlaybackSource,
         propertyOverrides: [String: SceneUserPropertyValue],
-        service: SteamWorkshopService,
         record: SteamWorkshopDownloadRecord,
         checkCancellation: @escaping () throws -> Void
     ) throws -> InspectionResult {
@@ -370,10 +365,12 @@ final class SteamWorkshopSceneInspectionController {
             }
         )
         try checkCancellation()
+        let prepared = SteamWorkshopService.scenePropertyContextBase(for: record, sourceFacts: facts,
+            propertyOverrides: propertyOverrides)
         // Package backing has no directory URL. Do not invent one or memoize
         // package currentness with FTS. Keep the original pure-context boundary.
         guard source.managed == nil, facts.project?.packageURL == nil else {
-            return .properties(facts, nil)
+            return .properties(prepared, nil)
         }
         let after = ScenePropertySourceVersion.capture(roots: [rootURL] + facts.resourceView.roots.compactMap(\.directoryURL),
             checkCancellation: checkCancellation)
@@ -383,14 +380,7 @@ final class SteamWorkshopSceneInspectionController {
         let stable = original != nil && before?.entries(in: preparedRoot) == original?.entries
             && before?.resolvedRootURLs.first == preparedRoot && after?.resolvedRootURLs.first == preparedRoot
             && before != nil && before == after
-        let version = successful && stable ? after : nil
-        // Property binding/program compilation is the expensive half; keep it
-        // on this worker queue and let the main thread only union the daemon's
-        // active callback keys.
-        if let base = service.scenePropertyContextBase(for: record, sourceFacts: facts), let version {
-            return .preparedProperties(base, version)
-        }
-        return .properties(facts, version)
+        return .properties(prepared, successful && stable ? after : nil)
     }
 
     private static func retentionCost(

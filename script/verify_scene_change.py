@@ -361,35 +361,33 @@ def build_plan(
     scene_product_change = any(is_scene_product_path(path) for path in paths)
     swift_change = any(path.endswith(".swift") for path in paths)
     product_change = any(path.startswith(PRODUCT_PREFIXES) for path in paths)
-    deleted_test = any(
-        path.startswith("script/tests/")
-        and Path(path).name.startswith("test_")
-        and path.endswith(".py")
-        and not (ROOT / path).is_file()
-        for path in paths
-    )
+    absent_test_paths = {path for path in paths if path.startswith("script/tests/") and not (ROOT / path).is_file()}
+    retired_test_paths = {path for path in absent_test_paths if Path(path).name.startswith("test_") and path.endswith(".py")}
+    if absent_test_paths - retired_test_paths:
+        # Only an actual tracked deletion can retire a non-module input. A
+        # misspelled fixture passed to --path still has to fail routing.
+        deleted = subprocess.run(
+            ["git", "diff", "--name-only", "-z", "--no-renames", "--diff-filter=D", args.base, "--", "script/tests"],
+            cwd=ROOT, check=False, capture_output=True, text=True,
+        )
+        if deleted.returncode == 0:
+            retired_test_paths.update(absent_test_paths.intersection(deleted.stdout.split("\0")))
     build_required = phase_index >= 1 and product_change
     unmapped_paths: list[str] = []
     for path in paths:
         path_modules, path_keywords, path_groups = mapped_tests([path], registry)
-        deleted_path = (
-            path.startswith("script/tests/")
-            and Path(path).name.startswith("test_")
-            and path.endswith(".py")
-            and not (ROOT / path).is_file()
-        )
         product_build_path = phase_index >= 1 and path.startswith(PRODUCT_PREFIXES)
         if not (
             path_modules
             or path_keywords
             or path_groups
-            or deleted_path
+            or path in retired_test_paths
             or product_build_path
         ):
             unmapped_paths.append(path)
     gates: list[Gate] = []
 
-    if deleted_test:
+    if retired_test_paths:
         # Retiring a test changes discovery/registry wiring, not every product
         # behavior. Keep affected groups and validate that wiring explicitly.
         modules.update({'test_scene_test_runner', 'test_verify_scene_change',

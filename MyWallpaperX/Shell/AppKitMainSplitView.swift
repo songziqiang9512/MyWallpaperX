@@ -160,6 +160,17 @@ final class AppKitMainSplitViewController: NSSplitViewController {
 
     private func handleInspectorOpen(_ notification: Notification) {
         guard let request = notification.object as? InspectorHostRequest else { return }
+        presentInspector(request)
+    }
+
+    func toggleInspector(matching token: InspectorCardToken) -> Bool {
+        guard let request = inspectorStore.currentRequest, request.token == token else { return false }
+        if detailContainerController.isClosingOverlay { presentInspector(request) }
+        else { closeInspector() }
+        return true
+    }
+
+    private func presentInspector(_ request: InspectorHostRequest) {
         inspectorTransitionGeneration += 1
         // An explicit reopen supersedes any queued "open the queue after the
         // Inspector closes" request. The composition cancels that queue request
@@ -191,12 +202,9 @@ final class AppKitMainSplitViewController: NSSplitViewController {
     }
 
     private func handleInspectorClose(_ notification: Notification) {
-        guard let currentRequest = inspectorStore.currentRequest else { return }
-
-        let dismissRequest = notification.object as? InspectorHostDismissRequest
-        if let dismissRequest, !dismissRequest.matches(currentRequest.token) {
-            return
-        }
+        guard let currentRequest = inspectorStore.currentRequest,
+              let dismissRequest = notification.object as? InspectorHostDismissRequest,
+              dismissRequest.matches(currentRequest.token) else { return }
 
         inspectorTransitionGeneration += 1
         let transitionGeneration = inspectorTransitionGeneration

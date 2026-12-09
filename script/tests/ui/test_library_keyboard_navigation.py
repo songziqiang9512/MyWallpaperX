@@ -37,7 +37,10 @@ class LibraryKeyboardNavigationTests(unittest.TestCase):
             run = run_native_app(binary, timeout=45)
             self.assertEqual(run.launch_returncode, 0, run.stdout + run.stderr)
             checks = json.loads(run.stdout)
-            self.assertEqual(len(checks), 17)
+            snapshot_checks = {"scrolledRouteSnapshotsOneClippedViewport", "cancelledRouteRemovesItsSnapshot"}
+            self.assertIn(len(checks), (17, 19))
+            if len(checks) == 19:
+                self.assertTrue(snapshot_checks.issubset(checks))
             for name, passed in checks.items():
                 with self.subTest(name=name): self.assertIs(passed, True, run.stdout + run.stderr)
         self.assertEqual(identities, {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in paths})

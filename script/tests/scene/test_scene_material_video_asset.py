@@ -15,7 +15,7 @@ import zlib
 
 from script.tests.scene import test_scene_sampler_default_purpose as sampler
 from script.tests.scene import test_scene_user_property_textures as textures
-from script.tests.scene import test_scene_initial_video_resource_readiness as readiness
+from script.tests.support import scene_initial_video_resource_readiness_fixture as readiness
 from script.tests.support.scene_pkg_fixture import make_package
 from script.tests.support.scene_video_segment_delegate_fixture import (
     compile_segment_delegate, segment_delegate_sources,

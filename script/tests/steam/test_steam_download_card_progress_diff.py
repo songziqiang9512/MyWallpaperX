@@ -41,6 +41,7 @@ SOURCES = [
     SHARED_UI / "DecodedThumbnailMemoryCache.swift",
     SHARED_UI / "GridThumbnailDecoder.swift",
     CORE / "SteamWorkshopPreviewSource.swift",
+    CORE / "SteamWorkshopPreviewSelection.swift",
     SHARED_UI / "WallpaperInterfaceSettings.swift",
     SHARED_UI / "WallpaperGridScrollView.swift",
     UI / "AppKitSteamWorkshopBrowserItem.swift",
@@ -300,12 +301,16 @@ private final class ProgressProbeWindow: NSWindow {
         store.clear(itemID: item.id, jobKey: "job-1")
         precondition(!card.currentBarVisibility && card.controlBar.superview == nil,
             "completing the browser saving stage removes its bar without changing the selection")
-        let ready = SteamWorkshopDownloadRecord(id: item.id, title: item.title, description: "", tags: [],
+        func installedRecord(_ type: SteamWorkshopDownloadContentType, dependencyID: String? = nil) -> SteamWorkshopDownloadRecord {
+            SteamWorkshopDownloadRecord(id: item.id, title: item.title, description: "", tags: [],
             folderURL: URL(fileURLWithPath: "/fixture"), projectFileURL: nil, ownEntryHTMLURL: nil,
             dependencyHostEntryHTMLURL: nil, dependencyHostFolderURL: nil, entryHTMLURL: nil,
             resolvedWebRootURL: nil, previewURL: nil, sourceVideoURL: nil, exportedVideoURL: nil,
             updatedAt: Date(), sizeText: "100 MB", status: .ready, browserItem: item,
-            contentType: .scene, dependencyItemID: nil, dependencyStatus: .none)
+            contentType: type, dependencyItemID: dependencyID,
+            dependencyStatus: dependencyID.map { .missing(itemID: $0) } ?? .none)
+        }
+        let ready = installedRecord(.scene)
         let service = SteamWorkshopService.shared
         var openedDetails = 0
         func launchCard(playing: Bool = false, multiSelect: Bool = false) {
@@ -411,6 +416,12 @@ private final class ProgressProbeWindow: NSWindow {
         card.controlBar.detailButton.performClick(nil); card.controlBar.playButton.performClick(nil)
         precondition(remoteFavorites == 0 && remotePrimaries == 1 && remoteDetails == 1 && service.steamSubscriptions.toggles.isEmpty
                      && service.steamSubscriptions.refreshes.isEmpty, "downloaded browser details/primary must not consume menu favorite or account actions")
+        var dependencyOpens = 0
+        card.configure(displayContext: .browser, item: item, downloadRecord: installedRecord(.web, dependencyID: "42"),
+            downloadProgressStore: store, isDownloading: false, isDownloaded: true, isKeyboardFocused: false,
+            onOpen: { remoteDetails += 1 }, onDownload: {}, onSetAsWallpaper: { dependencyOpens += 1 }, onCancelDownload: {})
+        card.controlBar.playButton.performClick(nil); card.controlBar.playButton.performClick(nil)
+        precondition(dependencyOpens == 2 && remoteDetails == 1, "dependency requests use the explicit open command on every click")
         service.steamAuth.isOnline = false
         var localFavorites = 0, localStops = 0, localDetails = 0
         func organizationCard(canFavorite: Bool, canPlay: Bool, canInspect: Bool = true, multiSelect: Bool = false) {

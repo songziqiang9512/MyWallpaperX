@@ -157,7 +157,7 @@
    "regression_gates": [
     {
      "kind": "synthetic-positive",
-     "reference": "script/tests/fixtures/SceneResolvedMaterialPassColorCases.swift#factoredAlphaPixelsMatch"
+     "reference": "script/tests/scene/test_scene_shader_color_contract.py#test_straight_rgb_with_factored_source_alpha_has_one_color_boundary"
     },
     {
      "kind": "synthetic-negative",
@@ -203,7 +203,7 @@
    "regression_gates": [
     {
      "kind": "synthetic-positive",
-     "reference": "script/tests/fixtures/SceneResolvedMaterialPassColorCases.swift#wholeFilterPixelsMatch"
+     "reference": "script/tests/scene/test_scene_shader_color_contract.py#test_whole_rgba_affine_filter_uses_a_clamped_straight_boundary"
     },
     {
      "kind": "synthetic-negative",
@@ -262,7 +262,7 @@
    "regression_gates": [
     {
      "kind": "synthetic-positive",
-     "reference": "script/tests/scene/test_scene_resolved_material_pass_encoder.py#test_program_is_prepared_and_encoded_atomically"
+     "reference": "script/tests/scene/test_scene_shader_color_contract.py#test_scalar_auxiliaries_can_only_modulate_sampled_alpha"
     },
     {
      "kind": "synthetic-negative",
@@ -313,7 +313,7 @@
     },
     {
      "kind": "synthetic-positive",
-     "reference": "script/tests/scene/test_scene_resolved_material_pass_encoder.py#test_program_is_prepared_and_encoded_atomically"
+     "reference": "script/tests/scene/test_scene_shader_color_contract.py#test_scanline_uniform_rgb_mix_has_one_straight_color_boundary"
     },
     {
      "kind": "synthetic-positive",

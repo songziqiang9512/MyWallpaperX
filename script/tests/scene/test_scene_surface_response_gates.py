@@ -8,13 +8,12 @@ from script.tests.governance.test_verify_scene_change import arguments
 class SceneSurfaceResponseGateTests(unittest.TestCase):
     def setUp(self):
         self.registry = verify.load_registry()
-        self.available = [p.stem for p in (verify.ROOT / 'script/tests').glob('test_*.py')]
+        self.available = [p.stem for p in (verify.ROOT / 'script/tests').rglob('test_*.py')]
 
     def test_shared_header_selects_only_existing_surface_consumer_gates(self):
         path = 'MyWallpaperX/Core/SteamWorkshopScene/Rendering/Composition/SceneSurfaceResponse.metalh'
         expected = {'test_scene_pbr_scalar', 'test_scene_authored_normal',
-                    'test_scene_lit_image_layer', 'test_scene_static_model_emission',
-                    'test_scene_static_model_shading_gradient'}
+                    'test_scene_lit_image_layer', 'test_scene_static_model_emission'}
         report = verify.product_test_mapping([path], self.registry, self.available)
         self.assertEqual(report['product_paths'], [path])
         self.assertEqual(report['mapped_paths'], [path])

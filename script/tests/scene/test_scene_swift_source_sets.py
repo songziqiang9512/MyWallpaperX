@@ -126,7 +126,6 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
     def test_shader_contract_and_effect_planning_consumers_use_canonical_sets(self) -> None:
         resolution_consumers = [
             "script/tests/scene/test_scene_asset_catalog_resource_view.py",
-            "script/tests/scene/test_scene_material_render_state.py",
             "script/tests/scene/test_scene_runtime_input.py",
             "script/tests/scene/test_scene_shader_contract.py",
         ]
@@ -303,8 +302,7 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
             "script/tests/support/scene_authored_shader_frontend_harness.py",
             "script/tests/scene/test_scene_fragment_output_initialization.py",
             "script/tests/scene/test_scene_graph_texture_publication.py",
-            "script/tests/scene/test_scene_resolved_material_pass_encoder.py",
-            "script/tests/scene/test_scene_resolved_material_program_derivation.py",
+            "script/tests/support/scene_resolved_material_pass_encoder_fixture.py",
             "script/tests/scene/test_scene_resolved_material_program_finalizer.py",
             "script/tests/scene/test_scene_shader_color_contract.py",
         ]
@@ -340,8 +338,7 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
                 "script/tests/scene/test_scene_shader_variant_environment.py",
             ],
             "shader_variant_environment": [
-                "script/tests/scene/test_scene_resolved_material_pass_encoder.py",
-                "script/tests/scene/test_scene_resolved_material_program_derivation.py",
+                "script/tests/support/scene_resolved_material_pass_encoder_fixture.py",
             ],
             "generic_shader_compiler_preparation_implementation": [
                 "script/tests/scene/test_scene_graph_texture_publication.py",
@@ -367,8 +364,7 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
                 "script/tests/scene/test_scene_resolved_material_program_finalizer.py",
             ],
             "resolved_material_program_model": [
-                "script/tests/scene/test_scene_resolved_material_pass_encoder.py",
-                "script/tests/scene/test_scene_resolved_material_program_derivation.py",
+                "script/tests/support/scene_resolved_material_pass_encoder_fixture.py",
             ],
         }
         for source_set, paths in consumers.items():
@@ -387,9 +383,9 @@ class SceneSwiftSourceSetTests(unittest.TestCase):
         inherited = {
             "script/tests/scene/test_scene_resolved_material_graph_executor.py": (
                 "runpy.run_path",
-                "test_scene_resolved_material_graph_visual_failure_contract.py",
+                "scene_resolved_material_graph_fixture.py",
             ),
-            "script/tests/scene/test_scene_resolved_material_graph_visual_failure_contract.py": (
+            "script/tests/support/scene_resolved_material_graph_fixture.py": (
                 "runpy.run_path",
                 "test_scene_graph_texture_publication.py",
             ),

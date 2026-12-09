@@ -21,7 +21,7 @@ import zlib
 
 from script.tests.scene import test_scene_reflection_history_integration as app_runner
 from script.tests.scene.test_scene_static_model_reader import build_model
-from script.tests.scene.test_scene_static_model_parts import join_parts
+from script.tests.support.scene_static_model_parts_fixture import join_parts
 from script.tests.support.scene_color_blend_capture_test_support import assert_main_background_reader
 from script.web.web_benchmark_capture import png_rgb_pixels
 from script.scene.scene_wallpaper_graph_output_metrics import (
@@ -604,7 +604,7 @@ class SceneNativeWorldCompositionTests(unittest.TestCase):
         cls.evidence_root = Path(tempfile.mkdtemp(prefix="native-world-source-", dir=parent))
         sources = [Path(__file__), Path(app_runner.__file__),
                    REPO / "script/tests/scene/test_scene_static_model_reader.py",
-                   REPO / "script/tests/scene/test_scene_static_model_parts.py",
+                   REPO / "script/tests/support/scene_static_model_parts_fixture.py",
                    REPO / "script/tests/support/scene_color_blend_capture_test_support.py",
                    REPO / "script/tests/support/scene_pkg_fixture.py",
                    REPO / "script/web/web_benchmark_capture.py"]

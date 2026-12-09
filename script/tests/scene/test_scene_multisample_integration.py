@@ -22,7 +22,7 @@ from script.scene.scene_wallpaper_graph_output_metrics import (
 from script.tests.scene.test_scene_composition_authored_order_integration import fixture_entries as composition_fixture
 from script.tests.scene.test_scene_directional_shadow_integration import quad
 from script.tests.scene.test_scene_fullscreen_visibility_integration import fixture_entries as fullscreen_fixture
-from script.tests.scene.test_scene_named_model_shadow import named_fixture
+from script.tests.support.scene_named_model_shadow_fixture import named_fixture
 from script.tests.scene.test_scene_native_world_composition import (
     DEPTH_CARD_COLORS,
     GREEN,

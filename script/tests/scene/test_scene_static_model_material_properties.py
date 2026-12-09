@@ -454,8 +454,8 @@ struct SceneResourceView {
     def test_real_catalog_alpha_domain_reaches_prepared_color_depth_and_three_shadows(self):
         import hashlib
         import json
-        from . import test_scene_static_model_parts as parts
-        from . import test_scene_static_model_normal_map as normal
+        from script.tests.support import scene_static_model_parts_fixture as parts
+        from script.tests.support import scene_static_model_normal_map_fixture as normal
         from . import test_scene_static_model_material_bindings as bindings
 
         parent = os.environ.get("MWX_MODEL_OPACITY_EVIDENCE")

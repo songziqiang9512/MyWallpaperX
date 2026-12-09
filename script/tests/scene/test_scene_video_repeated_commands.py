@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from script.tests.scene import test_scene_initial_video_resource_readiness as readiness
+from script.tests.support import scene_initial_video_resource_readiness_fixture as readiness
 from script.tests.scene import test_scene_user_property_textures as textures
 from script.tests.support.scene_vector_vm_test_support import (
     C_SOURCES, SWIFT_PREAMBLE, SWIFT_SOURCES, compile_vector_harness,

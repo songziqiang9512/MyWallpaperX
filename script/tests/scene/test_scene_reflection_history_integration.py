@@ -92,7 +92,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
                    REPO / "script/tests/support/scene_reflection_fixture.py",
                    REPO / "script/tests/scene/test_scene_static_model_reader.py",
                    REPO / "script/tests/scene/test_scene_authored_environment_integration.py",
-                   REPO / "script/tests/scene/test_scene_named_model_shadow.py",
+                   REPO / "script/tests/support/scene_named_model_shadow_fixture.py",
                    REPO / "script/tests/scene/test_scene_directional_shadow_integration.py",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Resources/Textures/ScenePreparedStaticModelResources.swift",
                    REPO / "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneBaseMaterialLightingProfile.swift",
@@ -751,7 +751,7 @@ class SceneReflectionHistoryIntegrationTests(unittest.TestCase):
 
     def test_model_reflection_quality_clears_environment_without_losing_shared_authored_program(self):
         from script.tests.scene.test_scene_authored_environment_integration import fixture_entries as author_environment
-        from script.tests.scene.test_scene_named_model_shadow import named_fixture
+        from script.tests.support.scene_named_model_shadow_fixture import named_fixture
 
         entries = model_reflection_entries(1, stem="model-reflector")
         scene = json.loads(entries["scene.json"])

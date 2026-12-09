@@ -25,7 +25,8 @@ def lighting_v1_head_on_expected(metallic, roughness, *, intensity=2):
 
 class ScenePBRScalarTests(unittest.TestCase):
     def test_startup_property_resolution_reaches_profile(self):
-        from script.tests.scene import test_scene_timeline_document as document, test_scene_user_properties as properties, test_scene_static_model_material_properties as material
+        from script.tests.scene import test_scene_timeline_document as document, test_scene_static_model_material_properties as material
+        from script.tests.support import scene_user_properties_fixture as properties
         support=document.HARNESS_SOURCE.split('@main',1)[0]
         # Reuse the nearest material fixture's color binding transport type.
         start=material.STUBS.index('enum SceneBaseMaterialColorModulationCompiler {')

@@ -147,10 +147,16 @@ import Combine
     lazy var adapter: WallpaperLibraryCellAdapter = WallpaperLibraryCellAdapter(manager: manager, images: images, steam: steam, pixabay: pixabay,
         isPlaying: { [weak self] in self?.cardState?.isPlaying($0) ?? false },
         isSwitching: { [weak self] in self?.cardState?.isSwitching($0) ?? false },
-        makePrimaryAction: { [weak self] in self?.makeCardPrimaryAction($0) },
+        makePrimaryAction: { [weak self] content in
+            guard let action = self?.makeCardPrimaryAction(content) else { return nil }
+            return { [weak self] in
+                guard let self, self.grid.select([content.reference], focus: content.reference) else { return }
+                action()
+            }
+        },
         onInspect: { [weak self] content in
             guard let self, self.grid.select([content.reference], focus: content.reference) else { return }
-            self.inspector.toggleInspect(content: content)
+            self.inspector.toggleInspect(content: content, toggleCurrent: self.split.toggleInspector)
         })
     lazy var grid: WallpaperLibraryGridController = WallpaperLibraryGridController { [weak self] collection, path, content, state in
         guard let self else { return NSCollectionViewItem() }
@@ -382,18 +388,11 @@ import Combine
             self.commands.selectAll()
         }
         grid.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
-        grid.onInspect = { [weak self, weak grid] content in
+        grid.onInspect = { [weak self] content in
             guard let self, self.permitsInput else { return }
-            // A card button acts on the card it is drawn on: selecting it first
-            // keeps the grid selection in sync with the panel/playback action.
-            _ = grid?.select([content.reference], focus: content.reference)
             self.inspector.inspect(content: content)
         }
-        grid.onPrimaryAction = { [weak self, weak grid] content in
-            guard let self else { return }
-            _ = grid?.select([content.reference], focus: content.reference)
-            self.makeCardPrimaryAction(content)?()
-        }
+        grid.onPrimaryAction = { [weak self] in self?.makeCardPrimaryAction($0)?() }
         grid.onQuickLook = { [weak self] in _ = self?.inspector.preview(content: $0) }
         grid.onDelete = { [weak self] in self?.commands.remove($0) }
         grid.onEscape = { [weak self] in self?.escape() }
@@ -531,7 +530,7 @@ import Combine
         let entering = state.page != lastPage || didReset
         if entering {
             playbackBar.resetScrollForPageTransition(); inspector.closeInspector(); inspector.closePreview()
-            NotificationCenter.default.post(name: .inspectorHostCloseRequested, object: nil)
+            InspectorHostActions.postClose()
             lastPage = state.page
             publishRemoteMode(state.page)
         }

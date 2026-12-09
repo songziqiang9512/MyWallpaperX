@@ -20,7 +20,7 @@ import unittest
 from script.tests.scene import test_scene_static_model_reader as reader
 from script.tests.scene.test_scene_directional_shadow_integration import png, quad
 from script.tests.scene.test_scene_native_world_composition import png as grid_png
-from script.tests.scene.test_scene_static_model_parts import join_parts
+from script.tests.support.scene_static_model_parts_fixture import join_parts
 from script.tests.support.scene_pkg_fixture import make_package
 from script.tests.scene.test_scene_fullscreen_visibility_integration import app_hashes, file_hashes
 from script.web.web_benchmark_capture import png_rgb_pixels
@@ -33,9 +33,9 @@ STATES = (("nocull", "  NoCull \n"), ("normal", "normal"),
           ("missing", None), ("unknown", "owned-unknown-cull"))
 SOURCES = tuple(REPO / "script/tests" / name for name in (
     "test_scene_static_model_cull_integration.py", "test_scene_static_model_reader.py",
-    "test_scene_static_model_parts.py", "test_scene_directional_shadow_integration.py",
+    "support/scene_static_model_parts_fixture.py", "test_scene_directional_shadow_integration.py",
     "scene_pkg_fixture.py", "test_scene_fullscreen_visibility_integration.py",
-    "test_scene_named_model_shadow.py", "scene_color_blend_capture_test_support.py",
+    "support/scene_named_model_shadow_fixture.py", "scene_color_blend_capture_test_support.py",
     "test_scene_native_world_composition.py"
 )) + (REPO / "script/web/web_benchmark_capture.py",)
 
@@ -306,7 +306,7 @@ def fixture_entries(*, cast=True, all_nocull=False, texture_case=None, frame_pha
 
 
 def effect_role_entries(case):
-    from script.tests.scene import test_scene_named_model_shadow as named
+    from script.tests.support import scene_named_model_shadow_fixture as named
     scene, entries = named.named_fixture("named-late")
     _, donor = named.named_fixture("forward-graph-neighbor")
     standard, explicit = "effects/own_dim/effect.json", "effects/selected-model-dim.json"

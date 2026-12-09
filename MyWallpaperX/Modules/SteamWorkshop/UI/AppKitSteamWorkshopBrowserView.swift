@@ -425,14 +425,10 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func handleInspectorCloseRequested(_ notification: Notification) {
-        let dismissRequest = notification.object as? InspectorHostDismissRequest
-        if let requestedModule = dismissRequest?.module, requestedModule != .steamWorkshop {
-            return
-        }
-        if let visibleCardID,
-           dismissRequest?.cardID == nil || dismissRequest?.cardID == visibleCardID {
-            self.visibleCardID = nil
-        }
+        guard let dismissRequest = notification.object as? InspectorHostDismissRequest,
+              let visibleCardID,
+              dismissRequest.matches(.init(module: .steamWorkshop, cardID: visibleCardID)) else { return }
+        self.visibleCardID = nil
     }
 
     private func handleInspectorDidClose(_ notification: Notification) {

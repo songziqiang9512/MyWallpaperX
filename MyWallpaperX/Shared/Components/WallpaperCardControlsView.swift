@@ -1,14 +1,9 @@
 import AppKit
 import QuartzCore
 
-@objc protocol WallpaperInspectorCardSource {
-    var inspectorCardButton: NSButton { get }
-    func openInspectorFromCard()
-}
-
 /// Presentation only. The source adapter supplies current state and commands;
 /// this view does not resolve identities, select items or write user data.
-final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
+final class WallpaperCardControlsView: NSView {
     enum PrimaryState { case apply, switching, playing, download, cancelDownload }
 
     let glass = WallpaperCardGlassBarView()
@@ -132,8 +127,5 @@ final class WallpaperCardControlsView: NSView, WallpaperInspectorCardSource {
     }
 
     @objc private func play() { onPlay?() }
-    var inspectorCardButton: NSButton { detailButton }
-    func openInspectorFromCard() { onInspect?() }
-
-    @objc private func inspect() { openInspectorFromCard() }
+    @objc private func inspect() { onInspect?() }
 }

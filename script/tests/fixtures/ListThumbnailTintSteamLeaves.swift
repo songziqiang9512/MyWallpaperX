@@ -21,6 +21,9 @@ enum SteamWorkshopPreviewPlaceholderView {
 }
 func steamWorkshopLocalPreviewCacheKey(for url: URL) -> String { url.absoluteString }
 func steamWorkshopPreviewCacheKey(for url: URL) -> String { url.absoluteString }
+func steamWorkshopCachedPreviewSeedImage(for url: URL) -> NSImage? { nil }
+func steamWorkshopLoadPreviewImageCacheOnly(from url: URL, maxPixelSize: Int,
+    cancellation: SteamWorkshopPreviewLoadCancellation, completion: @escaping (NSImage?) -> Void) { completion(nil) }
 @MainActor func steamWorkshopLoadPreviewImage(from url: URL, maxPixelSize: Int,
     priority: SteamWorkshopPreviewRequestPriority, cancellation: SteamWorkshopPreviewLoadCancellation,
     completion: @escaping (NSImage?) -> Void) {

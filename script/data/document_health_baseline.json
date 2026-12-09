@@ -34,7 +34,7 @@
     },
     "docs/development/apple-silicon-optimization-plan.md": {
       "lines": 399,
-      "bytes": 77975
+      "bytes": 77881
     },
     "docs/development/code-slimming-program.md": {
       "lines": 249,
@@ -102,7 +102,7 @@
     },
     "docs/development/wallpaper-quality-settings-plan.md": {
       "lines": 600,
-      "bytes": 341916
+      "bytes": 341816
     },
     "docs/development/wallpaper-quality-work-card.md": {
       "lines": 600,
@@ -162,11 +162,11 @@
     },
     "docs/scene/capabilities/particle-component-coverage.md": {
       "lines": 458,
-      "bytes": 91937
+      "bytes": 91917
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
       "lines": 515,
-      "bytes": 104659
+      "bytes": 104651
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,

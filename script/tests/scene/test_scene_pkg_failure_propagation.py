@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import unittest
 
-from script.tests.scene import test_scene_static_model_parts as parts
+from script.tests.support import scene_static_model_parts_fixture as parts
 from script.tests.support.scene_pkg_fixture import make_package
 
 

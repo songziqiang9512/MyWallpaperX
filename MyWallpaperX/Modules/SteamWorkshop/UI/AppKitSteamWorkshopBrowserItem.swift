@@ -700,7 +700,7 @@ final class AppKitSteamWorkshopBrowserItem: WallpaperCardCollectionViewItem, Wal
         case .cancel: primary = onCancelDownload
         case .setAsWallpaper:
             primary = organizationPresentation == nil ? onSetAsWallpaper : organizationPresentation?.onPrimary
-        case .dependencyDetails: primary = onOpen
+        case .dependencyDetails: primary = context == .browser ? onSetAsWallpaper : onOpen
         case .saving: primary = nil
         case .stop:
             if let organizationPresentation { primary = organizationPresentation.onPrimary }

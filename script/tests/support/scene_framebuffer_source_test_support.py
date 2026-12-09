@@ -53,6 +53,6 @@ def _declaration(source: str, name: str, *, marker: str | None = None) -> str:
 
 def framebuffer_source_material_declarations() -> str:
     source = SOURCE.read_text()
-    return "\n\n".join(_declaration(source, name) for name in (
+    return "\n\n".join(_declaration(source, name, marker=f"    nonisolated struct {name} {{") for name in (
         "PreparedSourceMaterial", "FramebufferSourceMaterial"
     )) + "\n"

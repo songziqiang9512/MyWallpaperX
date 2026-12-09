@@ -119,14 +119,13 @@ class SceneValidationSelectionTests(unittest.TestCase):
             'script/tests/fixtures/SceneGraphTexturePublicationHarness.swift': {
                 'test_scene_graph_texture_publication', 'test_scene_resolved_material_graph_executor', 'test_scene_source_color_graph'},
             'script/tests/fixtures/SceneParticleFixedGeometryHarness.swift': {
-                'test_scene_particle_rendering', 'test_scene_particle_affine_trail', 'test_scene_particle_camera_rendering', 'test_scene_particle_coverage_rendering'},
+                'test_scene_particle_rendering', 'test_scene_particle_affine_trail', 'test_scene_particle_coverage_rendering'},
             'script/tests/support/scene_video_segment_delegate_fixture.py': {
-                'test_scene_video_segment_materialization', 'test_scene_material_video_asset', 'test_scene_hidden_property_consumers', 'test_scene_user_property_video'},
-            # A deleted support path still selects the surviving original consumer.
-            'script/tests/fixtures/SceneStandardBlurPreviousCompositePurposeSupport.swift': {'test_scene_standard_blur_previous_composite'},
+                'test_scene_video_repeated_commands', 'test_scene_material_video_asset', 'test_scene_hidden_property_consumers', 'test_scene_user_property_video'},
             'script/tests/fixtures/SceneVideoPackageReadObserver.c': {'test_scene_material_video_asset', 'test_scene_package_resource_backing'},
             'script/tests/fixtures/SceneGenericShaderSharedAnalysisCases.swift': {'test_scene_generic_shader_typed_input_lowering'},
-            'script/tests/scene/test_scene_resolved_material_graph_visual_failure_contract.py': {'test_scene_resolved_material_graph_executor'},
+            'script/tests/fixtures/SceneDependencyGraphOutputHarness.swift': {
+                'test_scene_dependency_graph_output_runtime', 'test_scene_dependency_frame_demand'},
             'script/tests/scene/test_scene_resolved_material_program_finalizer.py': {'test_scene_background_material_provider'},
         }
         for path, consumers in cases.items():
@@ -150,17 +149,15 @@ class SceneValidationSelectionTests(unittest.TestCase):
             'script/tests/fixtures/GridViewportSizingHarness.swift': 'test_steam_grid_updates',
             'script/tests/fixtures/SteamBrowserContainerHarness.swift': 'test_steam_grid_updates',
             'script/tests/fixtures/SceneLayerPerspectiveQuickJSCases.c': 'test_scene_script_quickjs',
-            'script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift': 'test_scene_inherited_parallax_geometry',
+            'script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift': 'test_scene_particle_rendering',
             'script/tests/fixtures/SceneNamedProviderColorBoundaryProbe.swift': 'test_scene_background_generic_color_abi',
             'script/tests/fixtures/ScenePBRMapHarness.swift': 'test_scene_authored_pbr_map',
             'script/tests/fixtures/ScenePBRScalarHarness.swift': 'test_scene_pbr_scalar',
             'script/tests/fixtures/SceneParticleOffscreenReadbackHarness.swift': 'test_scene_particle_rendering',
             'script/tests/fixtures/ScenePropertyPresentationChecks.swift': 'test_scene_native_property_list',
             'script/tests/fixtures/WebPropertyPresentationChecks.swift': 'test_scene_native_property_list',
-            'script/tests/fixtures/SceneTerminalMaterialReplayProbe.swift': 'test_scene_resolved_material_pass_encoder',
-            'script/tests/fixtures/SceneResolvedMaterialPassFixture.swift': 'test_scene_resolved_material_pass_encoder',
-            'script/tests/fixtures/SceneResolvedMaterialPassHarness.swift': 'test_scene_resolved_material_pass_encoder',
-            'script/tests/support/scene_particle_render_test_support.py': 'test_scene_particle_camera_rendering',
+            'script/tests/support/scene_resolved_material_pass_encoder_fixture.py': 'test_scene_material_texture_transform',
+            'script/tests/support/scene_particle_render_test_support.py': 'test_scene_particle_upload_ownership',
             'script/tests/support/scene_wallpaper_graph_output_test_support.py': 'test_scene_wallpaper_graph_terminals',
         }
         for path, consumer in cases.items():
@@ -713,6 +710,25 @@ class OwnedPathsAndGateRegistryTests(unittest.TestCase):
             self.assertEqual(excluded, [])
             self.assertIn("focused-tests", [gate.gate_id for gate in gates])
             self.assertIn("test_scene_test_runner", gates[0].command)
+
+    def test_only_tracked_fixture_deletion_can_retire_routing(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            deleted = "script/tests/fixtures/OldFixture.swift"
+            unknown = "script/tests/fixtures/UnknownFixture.swift"
+            def git(*args: str) -> None:
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+            git("init", "--quiet")
+            (root / deleted).parent.mkdir(parents=True)
+            (root / deleted).touch()
+            git("add", deleted)
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "--quiet", "-m", "fixture")
+            (root / deleted).unlink()
+            with patch.object(verify, "ROOT", root):
+                gates, _ = verify.build_plan([deleted, unknown], arguments(), self.registry)
+            self.assertIn("test_scene_test_runner", gates[0].command)
+            self.assertIn(unknown, gates[-1].unresolved)
+            self.assertNotIn(deleted, gates[-1].unresolved)
 
     def test_owned_unmapped_change_still_blocks(self) -> None:
         path = "script/unmapped_owned_fixture.json"

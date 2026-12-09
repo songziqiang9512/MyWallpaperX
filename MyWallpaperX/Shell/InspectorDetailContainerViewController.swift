@@ -21,6 +21,7 @@ final class InspectorDetailContainerViewController: NSViewController {
         let completion: (() -> Void)?
     }
     private var motion: Motion?
+    var isClosingOverlay: Bool { motion?.target == 0 }
     private var panelWidth: CGFloat = 0
     private var requestedPanelWidth: CGFloat = 0
     /// Before the window has laid out, the overlay bounds are zero. Give the
@@ -32,7 +33,6 @@ final class InspectorDetailContainerViewController: NSViewController {
     private var reportedWidth: CGFloat = -1
     var onPanelGeometryChange: ((CGFloat, NSView?) -> Void)?
 
-    var isOverlayPresented: Bool { !overlayView.isHidden && overlayView.isActive }
 
     private var panelHeader: NSView? {
         (overlayController as? TrailingPanelHeaderProviding)?.panelHeaderView

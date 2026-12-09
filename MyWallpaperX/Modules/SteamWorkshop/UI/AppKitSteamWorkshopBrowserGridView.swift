@@ -589,14 +589,18 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     @discardableResult
-    private func openItem(withID id: String, opensDetails: Bool = true, extending: Bool = false) -> Bool {
+    private func openItem(withID id: String, opensDetails: Bool = true, extending: Bool = false,
+                          togglesDetails: Bool = true) -> Bool {
         guard let item = itemsByID[id], let index = orderedIDs.firstIndex(of: id),
               WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
         let selecting = selection.current().isSelecting
         let action: SteamWorkshopKeyboardCollectionView.SelectionAction = extending ? .extend : selecting ? .toggle : .single
         guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference), action: action) else { return false }
         window?.makeFirstResponder(collectionView)
-        if opensDetails, !extending, !selecting { onOpen(item) }
+        if opensDetails, !extending, !selecting {
+            if togglesDetails { onOpen(item) }
+            else { service.presentItemDetail(item) }
+        }
         return true
     }
 
@@ -665,7 +669,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
         if let record = service.downloadRecord(for: id) {
             if record.requiredWebDependencyID != nil {
-                return (String(localized: "Open Details"), { [weak self] in self?.onOpen(item) })
+                return (String(localized: "Open Details"), { [weak self] in self?.service.presentItemDetail(item) })
             }
             if let organization {
                 guard organization.canPlay, let action = organization.onPrimary else { return nil }
@@ -695,7 +699,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     func inspectSelectedItem() -> Bool {
         guard thumbnailDemandIsVisible, WallpaperLibrarySheetPresentation.permitsInput(in: window),
               let item = selectedItem else { return false }
-        return openItem(withID: item.id)
+        return openItem(withID: item.id, togglesDetails: false)
     }
 
     private func scrollToItem(_ id: String) {

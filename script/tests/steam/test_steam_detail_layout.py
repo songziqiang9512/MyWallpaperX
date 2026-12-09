@@ -36,6 +36,7 @@ class SteamDetailLayoutTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-detail-invalidation-', dir='/private/tmp') as temporary:
             work = pathlib.Path(temporary)
             paths = [ui / 'SteamWorkshopItemDetailSheet.swift', ui / 'SteamWorkshopItemDetailSheet+Observation.swift',
+                ui / 'SteamWorkshopItemDetailSheet+Notice.swift',
                 ui / 'SteamWorkshopDetailText.swift', ui / 'SteamWorkshopAuthorAvatarLoader.swift',
                 ui / 'SteamWorkshopDetailFooterView.swift', ui / 'SteamWorkshopPreviewPlaceholderView.swift',
                 ui / 'SteamWorkshopPreviewState.swift', ui / 'SteamWorkshopItemDetailPreviewSupport.swift',

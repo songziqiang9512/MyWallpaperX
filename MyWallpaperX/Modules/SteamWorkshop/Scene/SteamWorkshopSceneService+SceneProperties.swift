@@ -16,6 +16,7 @@ struct SteamWorkshopScenePropertyContext {
     let supportsAudioProcessing: Bool
     let hasSound: Bool
     let supportsMouseParallax: Bool
+    private let displayLanguageVersion: [String]
     private let conditionDefinitions: [SteamWorkshopWebPropertyDefinition]
 
     init(
@@ -42,10 +43,13 @@ struct SteamWorkshopScenePropertyContext {
         self.hasSound = hasSound
         self.supportsMouseParallax = supportsMouseParallax
         self.effectiveValues = effectiveValues
+        let languageVersion = WorkshopPropertyDisplayResolver.languageVersion
+        displayLanguageVersion = languageVersion
         let prepared = Self.editorDefinitions(
             in: catalog.definitions,
             actionableKeys: self.actionableKeys,
-            localization: propertyDisplayLocalization
+            localization: propertyDisplayLocalization,
+            languageVersion: languageVersion
         )
         definitions = prepared.definitions
         schemeColorIndex = self.actionableKeys.contains("schemecolor")
@@ -57,7 +61,9 @@ struct SteamWorkshopScenePropertyContext {
     }
 
     func withCallbackKeys(_ keys: Set<String>) -> Self {
-        Self(catalog: catalog, actionableKeys: staticActionableKeys,
+        guard staticActionableKeys.union(keys) != actionableKeys
+                || displayLanguageVersion != WorkshopPropertyDisplayResolver.languageVersion else { return self }
+        return Self(catalog: catalog, actionableKeys: staticActionableKeys,
              effectiveValues: effectiveValues, callbackPropertyKeys: keys,
              sourceIdentity: sourceIdentity,
              propertyDisplayLocalization: propertyDisplayLocalization,
@@ -89,7 +95,8 @@ struct SteamWorkshopScenePropertyContext {
     private static func editorDefinitions(
         in definitions: [SceneUserPropertyDefinition],
         actionableKeys: Set<String>,
-        localization: WorkshopPropertyLocalization
+        localization: WorkshopPropertyLocalization,
+        languageVersion: [String]
     ) -> (
         definitions: [SceneUserPropertyDefinition],
         programs: [String: SteamWorkshopService.WebDisplayConditionProgram]
@@ -103,7 +110,7 @@ struct SteamWorkshopScenePropertyContext {
             if let group { groups[index] = group }
         }
         var selected: Set<Int> = []
-        let displayResolver = WorkshopPropertyDisplayResolver(localization: localization)
+        let displayResolver = WorkshopPropertyDisplayResolver(localization: localization, languageKeys: languageVersion)
         var pending: [Int] = []
         func include(_ index: Int) {
             guard selected.insert(index).inserted else { return }
@@ -259,7 +266,7 @@ extension SteamWorkshopService {
         return presentation
     }
 
-    nonisolated func scenePropertyOverrides(
+    func scenePropertyOverrides(
         for record: SteamWorkshopDownloadRecord
     ) -> [String: SceneUserPropertyValue] {
         let key = ScenePropertyOverrideStore.defaultsPrefix + record.id
@@ -316,17 +323,18 @@ extension SteamWorkshopService {
         for record: SteamWorkshopDownloadRecord,
         sourceFacts: SceneRuntimeSourceFacts
     ) -> SteamWorkshopScenePropertyContext? {
-        guard let base = scenePropertyContextBase(for: record, sourceFacts: sourceFacts) else { return nil }
-        return base.withCallbackKeys(SceneDaemonClient.shared.preparedCallbackPropertyKeys(
-            for: record.id, source: base.sourceIdentity))
+        guard let base = Self.scenePropertyContextBase(for: record, sourceFacts: sourceFacts,
+            propertyOverrides: scenePropertyOverrides(for: record)) else { return nil }
+        return projectedScenePropertyContext(base, for: record)
     }
 
     /// Everything except the daemon's active-session callback keys. The heavy
     /// binding/program work runs off the main thread; only this last union
     /// reads daemon state.
-    nonisolated func scenePropertyContextBase(
+    nonisolated static func scenePropertyContextBase(
         for record: SteamWorkshopDownloadRecord,
-        sourceFacts: SceneRuntimeSourceFacts
+        sourceFacts: SceneRuntimeSourceFacts,
+        propertyOverrides: [String: SceneUserPropertyValue]
     ) -> SteamWorkshopScenePropertyContext? {
         guard record.contentType == .scene,
               let project = sourceFacts.project,
@@ -417,8 +425,7 @@ extension SteamWorkshopService {
         return SteamWorkshopScenePropertyContext(
             catalog: catalog,
             actionableKeys: actionableKeys,
-            effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
-            callbackPropertyKeys: [],
+            effectiveValues: catalog.effectiveValues(overrides: propertyOverrides),
             sourceIdentity: sourceIdentity,
             propertyDisplayLocalization: project.propertyDisplayLocalization,
             canvasAspect: canvasAspect,
@@ -435,16 +442,8 @@ extension SteamWorkshopService {
         _ prepared: SteamWorkshopScenePropertyContext,
         for record: SteamWorkshopDownloadRecord
     ) -> SteamWorkshopScenePropertyContext {
-        let callbackKeys = SceneDaemonClient.shared.preparedCallbackPropertyKeys(
-            for: record.id, source: prepared.sourceIdentity)
-        return SteamWorkshopScenePropertyContext(catalog: prepared.catalog,
-            actionableKeys: prepared.staticActionableKeys,
-            effectiveValues: prepared.catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
-            callbackPropertyKeys: callbackKeys, sourceIdentity: prepared.sourceIdentity,
-            propertyDisplayLocalization: prepared.propertyDisplayLocalization,
-            canvasAspect: prepared.canvasAspect, freeBackdropBase: prepared.freeBackdropBase,
-            supportsAudioProcessing: prepared.supportsAudioProcessing,
-            hasSound: prepared.hasSound, supportsMouseParallax: prepared.supportsMouseParallax)
+        prepared.withCallbackKeys(SceneDaemonClient.shared.preparedCallbackPropertyKeys(
+            for: record.id, source: prepared.sourceIdentity))
     }
 
     func shouldDisplaySceneProperty(
@@ -602,7 +601,7 @@ extension SteamWorkshopService {
         }
     }
 
-    private nonisolated func supportsScenePropertyTarget(
+    private nonisolated static func supportsScenePropertyTarget(
         _ target: SceneUserPropertyBindingTarget,
         in renderDescriptor: SceneRenderDescriptor,
         materialTargets: Set<SceneUserPropertyBindingTarget>

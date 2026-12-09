@@ -158,8 +158,6 @@ final class AppKitPixabayBrowserItem: NSCollectionViewItem, WallpaperGridHoverIt
             isDownloaded: isDownloaded,
             downloadProgress: downloadProgress
         )
-        // Callbacks arrive before configure; rebuild the bar with the new id.
-        updateControlBarContent()
     }
 
     func updateOrganization(_ actions: WallpaperInspectorActions?, for itemID: Int) {

@@ -68,7 +68,7 @@
 - Shell先确定request与宽度，同Main turn发DidPresent供Coordinator及Steam Browser挂载/首次布局，再开始与队列相同的0.4s滑入；不等异步元数据或图片。Video Core helper同步装完整模板（大小缓存或占位、日期占位），stat/日期/AV由同文件@concurrent准备，原单Task回Main补值并保取消。Video完整正文只建一次，预览/标题/摘要/路径保持节点，终值原位更新；facts标签结构或播放列表名称变化仅替换对应内容，复用Style同步value绑定。Video 库发布和重新挂载复查当前源，目录可用性差分独立于 footer 动作入同一视图，直接使用后台结果。源恢复撤销旧读轨并补一次终值，重复动作不复查文件。 [验收](../development/wallpaper-quality-settings-plan.md#video-inspector-source-recovery)
 - Online详情在订阅/session就绪后同步装正文，仅跳snapshot首值；后续同值/新值与progress/session反馈保留。重挂载先准备loading再同步读当前内容，旧error仍由详情成功清除，初始preview/detail顺序保持。
 - 关闭中重开从当前reveal反向，重新使用同一display link和smoothstep；打开中的内容更新只更新宽度，不重启动画。旧关闭完成受原transition generation约束。滑入与队列一致由主线程 display link 推进，主线程被布局/解码占用时允许暂停，不再依赖 CA 渲染服务器独立推进。DidClose由Shell Main完成回调发出，Coordinator当turn释放；Steam独立close订阅仍排队，token归属不混用。焦点捕获/恢复、320首选宽度、dock内距16及无遮挡旁的窄窗下限保持；标题栏header随当前持有面板更新（详情infoPanel显示Details）。
-- 共享卡片详情按钮沿原生responder交Shell：详情已打开时点击面板外空白区域关闭面板，不按卡片内容键分流；notice的可交互按钮与播放栏控件仍直接响应、不触发关闭；卡片hover与滚动不被遮挡，方向键选择只更新面板内容而不关闭。菜单、Quick Look的既有打开路径保Steam浏览页订阅。队列与详情互斥：打开一侧先完整收起另一侧，再展开当前面板，两条0.4s动画串行而非并发；交接期间共享inset保持旧面板宽度，并随新面板打开进度平滑过渡到其宽度，标题栏header保持到新header接入，避免中间归零或闪动。不另建toggle状态或每来源转发。异步取消、token及内容挂载仍归原owner。
+- 卡片详情按钮交给原有来源处理，点击同一张卡片的详情按钮切换面板，Steam 的显式打开和依赖详情命令保持面板开启。Shell 通过类型化请求挂载或关闭当前 token，点击面板外空白区域会关闭面板，可交互的 notice 按钮与播放栏控件仍直接响应。卡片 hover、滚动和方向键沿原网格处理。队列与详情互斥，打开一侧先完整收起另一侧，再展开当前面板。交接期间共享 inset 保持旧面板宽度，并随新面板打开进度过渡到其宽度，标题栏保留旧 header 直到新 header 接入。
 
 ### Steam 缩略图状态与资源寿命
 

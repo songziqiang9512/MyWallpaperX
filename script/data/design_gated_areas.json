@@ -2256,7 +2256,6 @@
         "script/tests/scene/test_scene_material_copy_history_rendering.py",
         "script/tests/fixtures/SceneMaterialCopyHistoryRetirementSurfaceSupport.swift",
         "script/tests/fixtures/SceneMaterialCopyHistoryRetirementChecks.swift",
-        "script/tests/fixtures/SceneRuntimeCatalogPreparationChecks.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinition.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePeriodicEmission.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinitionParser.swift",

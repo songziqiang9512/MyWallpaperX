@@ -14,7 +14,7 @@ import shutil
 import tempfile
 import unittest
 
-from script.tests.scene import test_scene_named_model_shadow as named
+from script.tests.support import scene_named_model_shadow_fixture as named
 from script.tests.scene import test_scene_texture_candidate as textures
 from script.tests.scene.test_scene_directional_shadow import run_swift
 

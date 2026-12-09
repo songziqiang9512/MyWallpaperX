@@ -46,11 +46,13 @@ private final class InspectorCardSelectionLeaf {
 
 private final class InspectorCardRouteProbe {
     let grid = InspectorCardSelectionLeaf()
+    let split: AppKitMainSplitViewController
     let inspector: WallpaperLibraryInspectorCoordinator
     let workspace: WallpaperLibraryWorkspace
     lazy var onInspect: (WallpaperContentItem) -> Void = // ACTUAL_CARD_INSPECT_CALLBACK
-    init(workspace: WallpaperLibraryWorkspace, inspector: WallpaperLibraryInspectorCoordinator) {
+    init(workspace: WallpaperLibraryWorkspace, inspector: WallpaperLibraryInspectorCoordinator, split: AppKitMainSplitViewController) {
         self.workspace = workspace; self.inspector = inspector
+        self.split = split
         grid.onSelection = { [weak workspace] references, focus in
             guard let workspace else { return }
             var state = workspace.presentation.state
@@ -64,7 +66,7 @@ private final class InspectorCardRouteProbe {
     }
 }
 
-@MainActor private func inspectorCardRouteChecks() async -> [String: Bool] {
+@MainActor private func inspectorCardRouteChecks(split: AppKitMainSplitViewController) async -> [String: Bool] {
     let workspace = WallpaperLibraryWorkspace(), steam = SteamWorkshopService()
     func content(_ id: String, title: String) -> WallpaperContentItem {
         let ref = WallpaperReference(provider: .steamWorkshop, sourceID: id)
@@ -80,7 +82,7 @@ private final class InspectorCardRouteProbe {
         images: SILService(), steam: steam, pixabay: PixabayService(), makePrimaryAction: { _ in {} },
         makeFavoriteAction: { _, _ in nil }, canOrganize: { true },
         availabilityChanges: Empty<Void, Never>().eraseToAnyPublisher(), onChoosePlaylist: { _, _, _ in })
-    let route = InspectorCardRouteProbe(workspace: workspace, inspector: coordinator)
+    let route = InspectorCardRouteProbe(workspace: workspace, inspector: coordinator, split: split)
     route.onInspect(first); await WallpaperLibraryInspectorHarness.pump()
     let firstToken = coordinator.inspectorToken
     workspace.catalog.catalog.downloads[0] = content("card-one", title: "First, details completed")
@@ -253,7 +255,7 @@ private final class InspectorCardRouteProbe {
         && onlineCoordinator.inspectorToken == onlineToken && probe.mounts.count == mounts
         && workspace.presentation.publications == unchangedPresentation
     onlineCoordinator.closeInspector()
-    checks.merge(await inspectorCardRouteChecks(), uniquingKeysWith: { _, new in new })
+    checks.merge(await inspectorCardRouteChecks(split: split), uniquingKeysWith: { _, new in new })
     checks.merge(await inspectorReopenChecks(split: split), uniquingKeysWith: { _, new in new })
     return checks
 }
@@ -399,22 +401,25 @@ private final class InspectorCardRouteProbe {
     let bar = WallpaperCardControlsView(frame: NSRect(x: 24, y: 40, width: 260, height: 44))
     underlay.addSubview(bar)
     defer { bar.removeFromSuperview() }
-    var cardOpens = 0
-    bar.onInspect = { cardOpens += 1; coordinator.inspect(content: content) }
+    var cardClicks = 0
+    bar.onInspect = {
+        cardClicks += 1
+        coordinator.toggleInspect(content: content, toggleCurrent: split.toggleInspector)
+    }
     bar.layoutSubtreeIfNeeded()
     bar.detailButton.performClick(nil)
     let cardToken = coordinator.inspectorToken, cardMounts = probe.mounts.count, cardCloses = probe.closes.count
     let detailPoint = bar.detailButton.convert(NSPoint(x: bar.detailButton.bounds.midX, y: bar.detailButton.bounds.midY), to: overlay.superview)
     let playPoint = bar.playButton.convert(NSPoint(x: bar.playButton.bounds.midX, y: bar.playButton.bounds.midY), to: overlay.superview)
-    checks["opening-overlay-passes-real-detail-button-but-keeps-play-shielded"] = cardOpens == 1 && cardToken != nil
+    checks["opening-overlay-passes-real-detail-button-but-keeps-play-shielded"] = cardClicks == 1 && cardToken != nil
         && overlay.hitTest(detailPoint) == nil && overlay.hitTest(playPoint) == nil
     try? await Task.sleep(for: .milliseconds(80))
     bar.detailButton.performClick(nil)
-    checks["detail-button-closes-in-flight-host-through-native-responder"] = overlay.hitTest(NSPoint(x: 10, y: 10)) == nil
-        && cardOpens == 1 && probe.closes.count == cardCloses + 1
+    checks["detail-button-closes-in-flight-host-through-source-action"] = overlay.hitTest(NSPoint(x: 10, y: 10)) == nil
+        && cardClicks == 2 && probe.closes.count == cardCloses + 1
     bar.detailButton.performClick(nil)
     try? await Task.sleep(for: .milliseconds(500))
-    checks["next-detail-click-reopens-in-flight-host-without-new-view-or-token"] = cardOpens == 2
+    checks["next-detail-click-reopens-in-flight-host-without-new-view-or-token"] = cardClicks == 3
         && coordinator.inspectorToken == cardToken && probe.mounts.count == cardMounts && !overlay.isHidden
     coordinator.closeInspector()
     try? await Task.sleep(for: .milliseconds(500))

@@ -106,14 +106,12 @@ import QuickLookUI
     /// the same content and switches in place for another card. This runs on
     /// the card's own inspection path, so it does not depend on the responder
     /// chain reaching the split controller's toggle action.
-    func toggleInspect(content: WallpaperContentItem) {
+    func toggleInspect(content: WallpaperContentItem, toggleCurrent: (InspectorCardToken) -> Bool) {
         let current = resolved(content)
         if let inspection, inspection.content.reference == current.reference,
-           inspection.content.providerReference == current.providerReference {
-            closeInspector()
-        } else {
-            inspect(content: content)
-        }
+           inspection.content.providerReference == current.providerReference,
+           toggleCurrent(inspection.token) { return }
+        inspect(content: content)
     }
 
     func inspectPixabayItem(_ item: PixabayVideoItem) {

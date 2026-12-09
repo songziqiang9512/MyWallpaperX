@@ -333,8 +333,8 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
         videoView.actions.onPrimary(); videoView.actions.onToggleFavorite(); videoView.actions.onChoosePlaylist(nil)
         checks["old-provider-buttons-cannot-act-on-new-inspection"] = primary == [video] && favorites == [video] && memberships == [video]
         let obsolete = probe.opens.first!
-        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: nil, userInfo: obsolete.userInfo)
-        NotificationCenter.default.post(name: .inspectorHostDidClose, object: nil, userInfo: obsolete.userInfo)
+        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: obsolete)
+        NotificationCenter.default.post(name: .inspectorHostDidClose, object: obsolete)
         await pump()
         checks["late-host-mount-close-cannot-touch-new-token"] = coordinator.inspectorToken == webToken && probe.mounts.last!.0 == webToken
         coordinator.inspect(content: imageValue); await pump()

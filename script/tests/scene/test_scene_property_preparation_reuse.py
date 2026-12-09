@@ -130,22 +130,24 @@ struct SteamWorkshopScenePropertyContext {
     }
     func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { records[id] }
     func scenePropertyOverrides(for record: SteamWorkshopDownloadRecord) -> [String: SceneUserPropertyValue] { overrides[record.id] ?? [:] }
-    func scenePropertyContext(for record: SteamWorkshopDownloadRecord, sourceFacts: SceneRuntimeSourceFacts) -> SteamWorkshopScenePropertyContext? {
+    nonisolated static func scenePropertyContextBase(for record: SteamWorkshopDownloadRecord,
+        sourceFacts: SceneRuntimeSourceFacts, propertyOverrides: [String: SceneUserPropertyValue]) -> SteamWorkshopScenePropertyContext? {
+        precondition(!Thread.isMainThread, "property model must be prepared on the worker")
         guard sourceFacts.key != "none" else { return nil }
         let definition = SceneUserPropertyDefinition(key: sourceFacts.key, title: sourceFacts.key, kind: .bool,
             runtimeType: "bool", order: 0, index: nil, minimumValue: nil, maximumValue: nil, stepValue: nil,
             allowsFractionalValues: false, fractionalPrecision: nil, displayCondition: nil, defaultValue: .bool(false), options: [])
         let catalog = SceneUserPropertyCatalog(definitions: [definition])
-        return projectedScenePropertyContext(.init(catalog: catalog, actionableKeys: [definition.key],
-                     effectiveValues: catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
-                     sourceIdentity: .init(rootPath: record.folderURL.path, projectWitness: "project", sceneWitness: sourceFacts.key)), for: record)
+        return .init(catalog: catalog, actionableKeys: [definition.key],
+            effectiveValues: catalog.effectiveValues(overrides: propertyOverrides),
+            sourceIdentity: .init(rootPath: record.folderURL.path, projectWitness: "project", sceneWitness: sourceFacts.key))
     }
     func projectedScenePropertyContext(_ context: SteamWorkshopScenePropertyContext,
         for record: SteamWorkshopDownloadRecord) -> SteamWorkshopScenePropertyContext {
         let active = SceneDaemonClient.shared.activeCallbackPropertyFacts?.reachability
         let keys = active?.source == context.sourceIdentity ? active?.propertyKeys ?? [] : []
         return .init(catalog: context.catalog, actionableKeys: context.staticActionableKeys.union(keys),
-            effectiveValues: context.catalog.effectiveValues(overrides: scenePropertyOverrides(for: record)),
+            effectiveValues: context.effectiveValues,
             sourceIdentity: context.sourceIdentity)
     }
 }
@@ -382,7 +384,7 @@ struct SteamWorkshopScenePropertyContext {
         check(output.contexts.count == languageClosed && owner.request == nil, "late locale event cannot reopen closed panel")
         open()
         let retained = owner.snapshot!
-        let huge = SteamWorkshopScenePropertyContext(catalog: retained.contentContext!.catalog, actionableKeys: ["enabled"],
+        let huge = SteamWorkshopScenePropertyContext(catalog: retained.context.catalog, actionableKeys: ["enabled"],
             effectiveValues: ["enabled": .string(String(repeating: "x", count: 1100000))])
         check(SteamWorkshopSceneInspectionController.retentionCost(context: huge,
             version: ScenePropertySourceVersion.capture(roots: [root])!, identity: retained.identity) > 4 * 1024 * 1024,
@@ -417,11 +419,6 @@ struct SteamWorkshopScenePropertyContext {
         gate.signal(); drain { service.lastLifetime == nil }
         check(spy.count == beforeCancelled, "pre-dequeue cancellation resumes join without starting builder")
         print(String(decoding: try JSONSerialization.data(withJSONObject: results), as: UTF8.self))
-    }
-}
-extension SteamWorkshopSceneInspectionController.Snapshot {
-    var contentContext: SteamWorkshopScenePropertyContext? {
-        if case let .preparedProperties(context, _) = content { return context }; return nil
     }
 }
 '''

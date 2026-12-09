@@ -33,8 +33,7 @@ final class GridCardTransitionController {
     private var nextTicket: UInt64 = 0
     private var active: Ticket?
     private var policy = Policy()
-    private var snapshots: [NSView] = []
-    private weak var snapshotHost: NSView?
+    private var snapshot: NSView?
     private var prepared = NSHashTable<NSView>.weakObjects()
     private var cleanup: DispatchWorkItem?
 
@@ -48,10 +47,9 @@ final class GridCardTransitionController {
         let ticket = Ticket(raw: nextTicket)
         active = ticket
         self.policy = (policy ?? Policy()).resolved
-        snapshotHost = overlayHost
         guard self.policy.animated else { return ticket }
         if intent != .firstLoad, self.policy.snapshotOutgoing, let collection {
-            captureSnapshots(from: collection, in: overlayHost)
+            captureSnapshot(from: collection, in: overlayHost)
         }
         return ticket
     }
@@ -68,17 +66,8 @@ final class GridCardTransitionController {
 
     func commit(_ ticket: Ticket, collection: NSCollectionView, displayedItems: [NSCollectionViewItem] = []) {
         guard active == ticket else { return }
-        let animated = policy.animated
         active = nil
-        guard animated else {
-            cleanup?.cancel()
-            cleanup = nil
-            snapshots.forEach { $0.removeFromSuperview() }
-            snapshots = []
-            snapshotHost = nil
-            restorePrepared()
-            return
-        }
+        guard policy.animated else { return }
         var candidates = collection.visibleItems()
         for item in displayedItems where !candidates.contains(where: { $0 === item }) {
             candidates.append(item)
@@ -103,9 +92,8 @@ final class GridCardTransitionController {
     func clearSnapshots() {
         cleanup?.cancel()
         cleanup = nil
-        snapshots.forEach { $0.removeFromSuperview() }
-        snapshots = []
-        snapshotHost = nil
+        snapshot?.removeFromSuperview()
+        snapshot = nil
     }
 
     func cancelAll() {
@@ -114,10 +102,8 @@ final class GridCardTransitionController {
         restorePrepared()
     }
 
-    /// One bitmap of the whole visible viewport: the outgoing page leaves as a
-    /// single surface. The previous per-card loop paid one GPU->CPU copy per
-    /// visible card, which made large route switches feel delayed.
-    private func captureSnapshots(from collection: NSCollectionView, in host: NSView) {
+    private func captureSnapshot(from collection: NSCollectionView, in host: NSView) {
+        guard collection.window != nil else { return }
         let visible = collection.visibleRect
         let frame = collection.convert(visible, to: host)
         guard frame.width > 1, frame.height > 1,
@@ -132,8 +118,6 @@ final class GridCardTransitionController {
         snapshot.setAccessibilityElement(false)
         host.addSubview(snapshot)
         let shrunk = centeredScale(for: NSRect(origin: .zero, size: visible.size), scale: policy.scale)
-        snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-opacity")
-        snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-transform")
         addAnimation(snapshot.layer, key: "\(animationPrefix)-out-opacity",
                      from: 1, to: 0, duration: policy.durationOut)
         addAnimation(snapshot.layer, key: "\(animationPrefix)-out-transform",
@@ -141,12 +125,8 @@ final class GridCardTransitionController {
                      to: NSValue(caTransform3D: shrunk), duration: policy.durationOut)
         snapshot.layer?.opacity = 0
         snapshot.layer?.transform = shrunk
-        snapshots.append(snapshot)
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.snapshots.forEach { $0.removeFromSuperview() }
-            self.snapshots = []
-        }
+        self.snapshot = snapshot
+        let work = DispatchWorkItem { [weak self] in self?.clearSnapshots() }
         cleanup = work
         DispatchQueue.main.asyncAfter(deadline: .now() + policy.durationOut, execute: work)
     }
@@ -177,21 +157,12 @@ final class GridCardTransitionController {
     private func restore(_ card: NSView) {
         card.layer?.removeAnimation(forKey: "\(animationPrefix)-in-opacity")
         card.layer?.removeAnimation(forKey: "\(animationPrefix)-in-transform")
-        card.layer?.removeAnimation(forKey: "\(animationPrefix)-out-opacity")
-        card.layer?.removeAnimation(forKey: "\(animationPrefix)-out-transform")
         card.layer?.opacity = 1
         card.layer?.transform = CATransform3DIdentity
     }
 
     private func restorePrepared() {
-        for card in prepared.allObjects {
-            card.layer?.removeAnimation(forKey: "\(animationPrefix)-in-opacity")
-            card.layer?.removeAnimation(forKey: "\(animationPrefix)-in-transform")
-            card.layer?.removeAnimation(forKey: "\(animationPrefix)-out-opacity")
-            card.layer?.removeAnimation(forKey: "\(animationPrefix)-out-transform")
-            card.layer?.opacity = 1
-            card.layer?.transform = CATransform3DIdentity
-        }
+        for card in prepared.allObjects { restore(card) }
         prepared.removeAllObjects()
     }
 

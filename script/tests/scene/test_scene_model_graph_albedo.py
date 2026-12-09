@@ -474,7 +474,7 @@ NATIVE_MAIN = r'''
 @unittest.skipUnless(os.environ.get("MWX_SCENE_INTEGRATION_APP"), "requires explicit isolated GPU/App run")
 class SceneModelGraphAlbedoNativeTests(unittest.TestCase):
     def test_real_reservation_publication_epoch_content_and_budget(self):
-        from script.tests.scene import test_scene_named_model_shadow as native
+        from script.tests.support import scene_named_model_shadow_fixture as native
         from script.tests.scene.test_scene_directional_shadow import run_swift
         parent = os.environ.get("MWX_SCENE_INTEGRATION_EVIDENCE")
         previous = os.environ.get("MWX_DIRECTIONAL_SHADOW_EVIDENCE")

@@ -788,7 +788,7 @@ class SceneSpotModelShadowFrameOwnerTests(unittest.TestCase):
 
 
 def named_spot_main():
-    from script.tests.scene import test_scene_named_model_shadow as named
+    from script.tests.support import scene_named_model_shadow_fixture as named
     code=named.named_receivers_main()
     code=code.replace('let layers=[caster,provider,receiverA,receiverB]','let layers=[provider,caster,receiverA,receiverB]')
     code=code.replace('staticModelConsumerProviders:[2:11,3:11]','staticModelConsumerProviders:[1:11,2:11,3:11]')
@@ -804,7 +804,7 @@ def named_spot_main():
 
 class SceneSpotModelShadowNamedTests(unittest.TestCase):
     def test_named_caster_and_two_cast_false_receivers_share_current_source(self):
-        from script.tests.scene import test_scene_named_model_shadow as named
+        from script.tests.support import scene_named_model_shadow_fixture as named
         from script.tests.fixtures.scene_directional_shadow_oracle import rectangle, ray_triangle as world_hit
         triangles=rectangle(20,36,20,44,z=10)['triangles']
         light=[116,32,100]

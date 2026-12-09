@@ -372,7 +372,7 @@ U2本轮资格后只推进局部旧 metadata 补齐：JSON读取／解码与库�
 
 | 门 | 可复用模块／仍需补的覆盖 |
 |---|---|
-| T3 frame | `test_scene_paused_frame_recovery`、`test_scene_surface_evaluation_transaction`、`test_scene_frame_context`、`test_scene_cursor_surface_routing`；S5仍需真实多屏时序 |
+| T3 frame | `test_scene_surface_evaluation_transaction`、`test_scene_frame_context`、`test_scene_cursor_surface_routing`；S5仍需真实多屏时序 |
 | T5 audio | `test_system_audio_spectrum`、`test_audio_spectrum_response`、`test_system_audio_spectrum_recovery`；补连续帧缓冲复用与尺寸切换 |
 | T6 media | `test_scene_system_media_provider`、`test_web_system_media`、`test_scene_system_media_ipc`、`test_scene_system_media_source`；补Web封面需求／晚订阅与转换计数 |
 | T7 Web | `test_web_playback_pause`、`test_web_compat_parity`、`test_playback_switch_endpoints`；未覆盖token原生生命周期、全部频谱endpoint背压，须补真实owner门 |

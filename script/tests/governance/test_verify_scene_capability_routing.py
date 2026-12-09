@@ -224,7 +224,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
         self.assertIn("shader-backend-fallback", groups)
         focused = next(gate for gate in gates if gate.gate_id == "focused-tests")
         self.assertIn(
-            "test_scene_standard_blur_previous_composite",
+            "test_scene_previous_composite_scale",
             focused.command,
         )
 
@@ -446,7 +446,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
         self.assertIn("scene-launch", groups)
         self.assertIn("scene-daemon-runtime", groups)
         focused = next(gate for gate in gates if gate.gate_id == "focused-tests")
-        self.assertIn("test_scene_sync_launch_generation", focused.command)
+        self.assertIn("test_scene_daemon_switch_cancellation", focused.command)
         self.assertIn("test_scene_wallpaper_async_launch", focused.command)
 
     def test_vector_owner_admission_harness_selects_consumers(self) -> None:
@@ -500,7 +500,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
         focused = next(gate for gate in gates if gate.gate_id == "focused-tests")
         for module in (
             "test_scene_asset_catalog_resource_view",
-            "test_scene_material_render_state",
+            "test_scene_material_texture_transform",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, focused.command)
@@ -523,7 +523,6 @@ class SceneValidationRoutingTests(unittest.TestCase):
             "test_scene_shared_layer_alpha_transition",
             "test_scene_script_binding_parser",
             "test_scene_solid_layers",
-            "test_scene_text_row_limit",
             "test_scene_timeline_document",
             "test_scene_timeline_runtime",
             "test_scene_timeline_target_compiler",
@@ -603,11 +602,10 @@ class SceneValidationRoutingTests(unittest.TestCase):
         self.assertIn("effect-execution", groups)
         focused = next(gate for gate in gates if gate.gate_id == "focused-tests")
         for module in (
-            "test_scene_graph_resource_pass_encoder",
             "test_scene_graph_texture_publication",
             "test_scene_resolved_material_execution_capability",
             "test_scene_resolved_material_graph_executor",
-            "test_scene_resolved_material_pass_encoder",
+            "test_scene_material_texture_transform",
         ):
             with self.subTest(module=module):
                 self.assertIn(module, focused.command)
@@ -629,8 +627,7 @@ class SceneValidationRoutingTests(unittest.TestCase):
             "test_scene_material_program_census",
             "test_scene_resolved_material_execution_capability",
             "test_scene_resolved_material_graph_executor",
-            "test_scene_resolved_material_pass_encoder",
-            "test_scene_resolved_material_program_derivation",
+            "test_scene_material_texture_transform",
             "test_scene_resolved_material_program_finalizer",
             "test_scene_resolved_material_template",
         ):

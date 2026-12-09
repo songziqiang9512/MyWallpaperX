@@ -35,7 +35,7 @@ def sound_preamble() -> str:
     preamble = vm.SWIFT_PREAMBLE.replace(
         "struct SceneDocument {", "struct SceneDocument {" + document_body, 1
     )
-    return preamble + carriers[resource_start:]
+    return preamble + "\n\n" + carriers[resource_start:]
 
 
 HARNESS = r'''

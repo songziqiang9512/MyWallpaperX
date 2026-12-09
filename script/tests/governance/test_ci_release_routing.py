@@ -38,7 +38,7 @@ class CIReleaseRoutingTests(unittest.TestCase):
             'script/web/playback_process_isolation_benchmark.py': 'test_playback_process_isolation',
             'script/tests/fixtures/SceneAudioSpectrumInputHarness.swift': 'test_scene_audio_spectrum_input',
             'script/tests/fixtures/SceneDefault2DCameraInputChecks.swift': 'test_scene_default_2d_camera_inputs',
-            'script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift': 'test_scene_named_model_shadow',
+            'script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift': 'test_scene_spot_model_shadow',
             'script/tests/fixtures/SceneParticleCameraRenderingHarness.swift': 'test_scene_particle_rendering',
             'script/tests/fixtures/SceneDependencyRenderPlanTestSupport.swift': 'test_scene_dependency_render_plan',
             'script/tests/fixtures/scene_timeline_combined_cases.py': 'test_scene_timeline_target_compiler',

@@ -499,7 +499,7 @@ Surface 采用已提交销毁成员时，原 Coordinator 过滤该层 committed 
 
 任意 Shader 方言、所有数组/动态控制流、全部 sampler/provider/颜色组合、LUT 材质 consumer 与完整 HDR/官方像素等价未覆盖。具体未闭项归[队列](../roadmap/scene-open-breakpoint-queue.md)。
 
-最近行为入口：[PassEncoder/GPU](../../../script/tests/scene/test_scene_resolved_material_pass_encoder.py)、[copy/history](../../../script/tests/scene/test_scene_material_copy_history_rendering.py)、[准备取消](../../../script/tests/scene/test_scene_source_preparation_cancellation.py)。这些门分别验证其真实输入，不能相互代验全部语言或画面。
+[材质变换](../../../script/tests/scene/test_scene_material_texture_transform.py)、[图输出](../../../script/tests/scene/test_scene_dependency_graph_output_runtime.py)、[copy/history](../../../script/tests/scene/test_scene_material_copy_history_rendering.py)和[启动取消](../../../script/tests/scene/test_scene_wallpaper_async_launch.py)分别走原行为门。
 
 <a id="material-affine-frame-evidence"></a>
 ### 完整仿射源帧的运行范围

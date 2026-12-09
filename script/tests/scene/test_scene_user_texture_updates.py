@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import time
 import unittest
-from script.tests.scene.test_scene_initial_video_resource_readiness import declaration
+from script.tests.support.scene_initial_video_resource_readiness_fixture import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
 SCENE = ROOT / "MyWallpaperX/Core/SteamWorkshopScene"

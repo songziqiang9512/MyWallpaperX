@@ -34,7 +34,7 @@ INSPECTOR_COORDINATOR_SOURCES = [ROOT / "MyWallpaperX" / name for name in (
     "Shared/UI/InspectorHostViewController.swift", "Shared/UI/ListThumbnailTintSource.swift",
     "Shared/UI/WallpaperLibrarySheetPresentation.swift", "Shared/Components/WallpaperLibraryControlStyle.swift", "Shared/Components/WallpaperCardControlsView.swift",
     "Shared/Components/WallpaperCardSupportViews.swift", "Shared/UI/InspectorFooterMetrics.swift",
-    "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift",
+    "Shell/AppKitListBackgroundTint.swift", "Shell/AppKitMainSplitView.swift", "Shell/InspectorDetailContainerViewController.swift",
     "App/WallpaperLibraryInspectorCoordinator.swift")]
 DOWNLOADED_STORE = ROOT / "MyWallpaperX/Modules/Pixabay/UI/AppKitPixabayDownloadsItem.swift"
 DOWNLOADED_IDENTITY = ROOT / "MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift"
@@ -252,7 +252,7 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                 elif source.name == "AppKitMainSplitView.swift":
                     actual = source.read_text()
                     method = declaration(actual, "    private func handleInspectorClose(")
-                    boundary = "                userInfo: currentRequest.userInfo\n            )"
+                    boundary = "                object: currentRequest\n            )"
                     self.assertEqual(method.count(boundary), 1)
                     observed = method.replace(boundary, boundary +
                         "\n            InspectorHostPublicationObservation.didClose?(currentRequest.token)", 1)

@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 import unittest
 
-from script.tests.scene import test_scene_named_model_shadow as named_fixture_module
+from script.tests.support import scene_named_model_shadow_fixture as named_fixture_module
 from script.tests.scene import test_scene_reflection_history_integration as app_runner
 from script.tests.scene import test_scene_snapshot_shadow_integration as particle_fixture_module
 

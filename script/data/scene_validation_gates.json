@@ -227,7 +227,8 @@
         "tex",
         "document",
         "runtime_input"
-      ]
+      ],
+      "modules": []
     },
     {
       "id": "pkg-resource-reading",
@@ -458,13 +459,6 @@
         "test_scene_layer_source_publication",
         "test_scene_tex_cache_budget"
       ]
-    },
-    {
-      "id": "scene-plan-validation-identity",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialGraphExecutor*.swift"
-      ],
-      "modules": []
     },
     {
       "id": "web-playback-policy",
@@ -787,20 +781,6 @@
       ]
     },
     {
-      "id": "camera-fov-script",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyBindings.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneDynamicSnapshot.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptScalarProgram+Projection.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Script/SceneScriptValueRuntime.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame+LayerCamera.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleCameraFrame.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperLaunchFrameSchema.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperSession+FrameDriverLifecycle.swift"
-      ],
-      "modules": []
-    },
-    {
       "id": "image-brightness-script",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Properties/SceneUserPropertyBindings.swift",
@@ -829,11 +809,13 @@
         "script/tests/scene/test_scene_sound_playback_program.py",
         "script/tests/fixtures/SceneSoundPlaybackRegistryHarness.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Resources/Providers/SceneVideoOwnedFile.swift",
-        "script/tests/scene/test_scene_sound_script_commands.py"
+        "script/tests/scene/test_scene_sound_script_commands.py",
+        "script/tests/scene/test_scene_script_sound_volume.py"
       ],
       "modules": [
         "test_scene_sound_playback_program",
-        "test_scene_sound_script_commands"
+        "test_scene_sound_script_commands",
+        "test_scene_script_sound_volume"
       ]
     },
     {
@@ -1419,13 +1401,6 @@
       ]
     },
     {
-      "id": "resolved-material-pass-fixtures",
-      "patterns": [
-        "script/tests/fixtures/SceneResolvedMaterialPass*.swift"
-      ],
-      "modules": []
-    },
-    {
       "id": "effect-execution",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneGraphResourcePassEncoder.swift",
@@ -1456,8 +1431,9 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityAdmission.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialExecutionCapabilityTemplateAdmission.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Compilation/Material/SceneResolvedMaterialVisualFailureTopology.swift",
-        "script/tests/fixtures/SceneTerminalMaterialReplayProbe.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneResolvedMaterialExecutionCapabilityCatalog.swift"
+        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneResolvedMaterialExecutionCapabilityCatalog.swift",
+        "script/tests/support/scene_resolved_material_graph_fixture.py",
+        "script/tests/fixtures/SceneGraphExecutorActivationCases.swift"
       ],
       "modules": [
         "test_scene_graph_texture_publication",
@@ -1490,7 +1466,8 @@
         "script/tests/scene/test_scene_source_color_named_and_lit.py",
         "script/tests/fixtures/SceneDependencyRenderPlanTestSupport.swift",
         "script/tests/fixtures/SceneDependencyRenderPlan*.swift",
-        "script/tests/scene/test_scene_named_parent_source_integration.py"
+        "script/tests/scene/test_scene_named_parent_source_integration.py",
+        "script/tests/fixtures/SceneDependencyGraphOutput*.swift"
       ],
       "modules": [
         "test_scene_dependency_capture_fault",
@@ -1501,7 +1478,9 @@
         "test_scene_visible_graph_output_render_plan",
         "test_scene_utility_layers",
         "test_scene_source_color_named_and_lit",
-        "test_scene_named_parent_source_integration"
+        "test_scene_named_parent_source_integration",
+        "test_scene_dependency_graph_output_runtime",
+        "test_scene_spot_model_shadow"
       ]
     },
     {
@@ -1678,11 +1657,6 @@
       ]
     },
     {
-      "id": "material-program-derivation-fixtures",
-      "patterns": [],
-      "modules": []
-    },
-    {
       "id": "material-program-finalizer-fixtures",
       "patterns": [
         "script/tests/fixtures/SceneResolvedMaterialFinalizerColorEligibilityCases.swift",
@@ -1722,7 +1696,8 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneWebMContainer.swift",
         "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneTexContainer.swift",
         "script/tests/scene/test_scene_video_owned_file.py",
-        "script/tests/support/scene_video_segment_delegate_fixture.py"
+        "script/tests/support/scene_video_segment_delegate_fixture.py",
+        "script/tests/support/scene_initial_video_resource_readiness_fixture.py"
       ],
       "modules": [
         "test_scene_video_repeated_commands",
@@ -1748,7 +1723,9 @@
         "test_scene_effect_draw_alpha",
         "test_web_display_conditions",
         "test_workshop_property_display_localization",
-        "test_scene_terminal_material_graph"
+        "test_scene_terminal_material_graph",
+        "test_scene_timeline_target_compiler",
+        "test_scene_user_texture_updates"
       ]
     },
     {
@@ -2042,7 +2019,8 @@
         "effect",
         "rendering",
         "planner"
-      ]
+      ],
+      "modules": []
     },
     {
       "id": "text",
@@ -2202,12 +2180,17 @@
         "script/tests/fixtures/SceneLayerPerspectiveSnapshotHarness.swift",
         "script/tests/fixtures/SceneParticleOffscreenReadbackHarness.swift",
         "script/tests/support/scene_particle_render_test_support.py",
-        "script/tests/fixtures/SceneParticleFixedGeometryHarness.swift"
+        "script/tests/fixtures/SceneParticleFixedGeometryHarness.swift",
+        "script/tests/fixtures/SceneParticleRendering*.swift",
+        "script/tests/scene/test_scene_particle_rendering.py"
       ],
       "modules": [
         "test_scene_particle_affine_trail",
         "test_scene_particle_camera_frame",
-        "test_scene_particle_coverage_rendering"
+        "test_scene_particle_coverage_rendering",
+        "test_scene_particle_rendering",
+        "test_scene_particle_upload_ownership",
+        "test_scene_directional_shadow_frame_owner"
       ]
     },
     {
@@ -2323,7 +2306,8 @@
       "modules": [
         "test_scene_particle_upload_ownership",
         "test_scene_particle_runtime",
-        "test_scene_particle_playback_integration"
+        "test_scene_particle_playback_integration",
+        "test_scene_particle_rendering"
       ]
     },
     {
@@ -2335,7 +2319,8 @@
       "modules": [
         "test_scene_particle_definitions",
         "test_scene_particle_simulator",
-        "test_scene_particle_runtime"
+        "test_scene_particle_runtime",
+        "test_scene_particle_rendering"
       ]
     },
     {
@@ -2409,7 +2394,8 @@
       ],
       "keywords": [
         "particle"
-      ]
+      ],
+      "modules": []
     },
     {
       "id": "particle-material-coverage",
@@ -2428,7 +2414,8 @@
       "modules": [
         "test_scene_particle_material_coverage",
         "test_scene_particle_coverage_rendering",
-        "test_scene_particle_assets"
+        "test_scene_particle_assets",
+        "test_scene_particle_rendering"
       ]
     },
     {
@@ -3624,7 +3611,8 @@
         "script/tests/fixtures/SteamPreviewLifecycleHarness.swift",
         "script/tests/fixtures/SteamPreviewStateChecks.swift",
         "MyWallpaperX/Modules/SteamWorkshop/UI/AppKitSteamWorkshopBrowserItemSupportViews.swift",
-        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift"
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopPreviewPlaceholderView.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/UI/SteamWorkshopItemDetailSheet+Notice.swift"
       ],
       "modules": [
         "test_steam_list_thumbnail_animation",
@@ -4238,14 +4226,6 @@
       ]
     },
     {
-      "id": "shader-color-boundary",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderFrontend/SceneAuthoredShaderMetalSource.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Compilation/ShaderPreparation/SceneGenericShader*Lowering*.swift"
-      ],
-      "modules": []
-    },
-    {
       "id": "inherited-parallax-geometry",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+LayerTransforms.swift",
@@ -4509,25 +4489,6 @@
       ]
     },
     {
-      "id": "particle-control-point-force",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Format/SceneDocument+General.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Frame/SceneRenderDescriptor.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinition.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleDefinitionParser+Operator.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleControlPointForce.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleWorldSpacePlan+Descriptor.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleOscillationCache.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulationDiagnostic.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+Operators.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+ControlPointForce.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleSimulator+ExplicitEmission.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime.swift"
-      ],
-      "modules": []
-    },
-    {
       "id": "steam-detail-author-navigation",
       "patterns": [
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+ItemDetailPresentation.swift",
@@ -4631,15 +4592,6 @@
         "test_web_compat_parity",
         "test_steam_library_interactions"
       ]
-    },
-    {
-      "id": "scene-static-model-vertex-basis",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Frame/SceneMetalRenderer+StaticModels.swift",
-        "script/tests/scene/test_scene_static_model_cull_integration.py",
-        "script/tests/scene/test_scene_directional_shadow_integration.py"
-      ],
-      "modules": []
     },
     {
       "id": "scene-empty-composition-source-geometry",
@@ -4792,13 +4744,6 @@
       "modules": [
         "test_scene_default_2d_camera_inputs"
       ]
-    },
-    {
-      "id": "input-scene-named-model-shadow",
-      "patterns": [
-        "script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift"
-      ],
-      "modules": []
     },
     {
       "id": "input-scene-prepared-script-resource-catalog",
@@ -5384,7 +5329,8 @@
         "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
         "script/tests/ui/test_library_keyboard_navigation.py",
         "script/tests/fixtures/LibraryKeyboardNavigationHarness.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Selection.swift"
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Selection.swift",
+        "MyWallpaperX/Shared/UI/GridCardTransitionController.swift"
       ],
       "modules": [
         "test_ui_projection_efficiency",
@@ -5979,7 +5925,11 @@
         "script/tests/fixtures/WallpaperOpenWithMenuChecks.swift",
         "script/tests/fixtures/InspectorOnlineFirstTurnChecks.swift",
         "script/tests/fixtures/SILInspectorRenderSnapshotChecks.swift",
-        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift"
+        "MyWallpaperX/Shared/UI/InspectorViewFactory.swift",
+        "MyWallpaperX/Shell/InspectorDetailContainerViewController.swift",
+        "MyWallpaperX/Shared/UI/InspectorHost.swift",
+        "MyWallpaperX/Shared/UI/InspectorHostActions.swift",
+        "MyWallpaperX/Shared/UI/ModuleFocusable.swift"
       ],
       "modules": [
         "test_wallpaper_library_inspector",
@@ -5988,7 +5938,8 @@
         "test_steam_detail_layout",
         "test_steam_item_menu",
         "test_video_inspector_metadata",
-        "test_wallpaper_open_with_menu"
+        "test_wallpaper_open_with_menu",
+        "test_steam_detail_navigation"
       ]
     },
     {
@@ -6060,7 +6011,9 @@
         "MyWallpaperX/Shared/Settings/AppKitSettingsView+Layout.swift",
         "MyWallpaperX/Shell/AppKitListBackgroundTint.swift",
         "script/tests/fixtures/WallpaperLibraryCompositionProjectionChecks.swift",
-        "MyWallpaperX/Shared/UI/WallpaperGridNoticeView.swift"
+        "MyWallpaperX/Shared/UI/WallpaperGridNoticeView.swift",
+        "MyWallpaperX/Shell/InspectorDetailContainerViewController.swift",
+        "MyWallpaperX/Shell/WallpaperLibraryGridController+PageTransition.swift"
       ],
       "modules": [
         "test_steam_library_interactions",
@@ -6389,7 +6342,8 @@
         "test_wallpaper_library_page_chrome",
         "test_wallpaper_library_sidebar",
         "test_wallpaper_playlist_editor",
-        "test_wallpaper_playlist_picker"
+        "test_wallpaper_playlist_picker",
+        "test_wallpaper_library_command_transactions"
       ]
     },
     {
@@ -6415,14 +6369,6 @@
       ]
     },
     {
-      "id": "particle-layer-image",
-      "patterns": [
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmitterCompiler.swift",
-        "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleLayerImageEmissionMap.swift"
-      ],
-      "modules": []
-    },
-    {
       "id": "particle-control-point-components",
       "patterns": [
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticlePositionBetweenControlPoints.swift",
@@ -6441,7 +6387,8 @@
         "MyWallpaperX/Core/SteamWorkshopScene/Systems/Particles/SceneParticleRuntime+Support.swift"
       ],
       "modules": [
-        "test_scene_particle_control_point_components"
+        "test_scene_particle_control_point_components",
+        "test_scene_particle_rendering"
       ]
     },
     {
@@ -6568,6 +6515,73 @@
         "test_scene_shader_parse_reuse",
         "test_scene_shader_admission_chain_reuse",
         "test_scene_shader_parse_concurrency_benchmark"
+      ]
+    },
+    {
+      "id": "scene-named-model-fixtures",
+      "patterns": [
+        "script/tests/support/scene_named_model_shadow_fixture.py",
+        "script/tests/fixtures/SceneNamedModelShadowAdmissionSupport.swift",
+        "script/tests/fixtures/SceneNamedModelShadowOrderedHarness.swift"
+      ],
+      "modules": [
+        "test_scene_model_graph_albedo",
+        "test_scene_multisample_integration",
+        "test_scene_reflection_history_integration",
+        "test_scene_reflection_history_named_depth",
+        "test_scene_source_color_named_and_lit",
+        "test_scene_spot_model_shadow",
+        "test_scene_static_model_cull_integration"
+      ]
+    },
+    {
+      "id": "scene-static-model-fixtures",
+      "patterns": [
+        "script/tests/support/scene_static_model_parts_fixture.py",
+        "script/tests/fixtures/SceneStaticModelPartsDependencyChecks.swift",
+        "script/tests/fixtures/SceneStaticModelPreparationSupport.swift",
+        "script/tests/fixtures/SceneStaticModelAnimationAttachmentChecks.swift",
+        "script/tests/fixtures/SceneStaticModelMaterialSelectionChecks.swift",
+        "script/tests/fixtures/SceneStaticModelVertexBasisChecks.swift"
+      ],
+      "modules": [
+        "test_scene_native_world_composition",
+        "test_scene_package_source_input",
+        "test_scene_pkg_failure_propagation",
+        "test_scene_static_model_cull_integration",
+        "test_scene_static_model_material_properties"
+      ]
+    },
+    {
+      "id": "scene-static-model-normal-fixture",
+      "patterns": [
+        "script/tests/support/scene_static_model_normal_map_fixture.py",
+        "script/tests/fixtures/SceneStaticModelNormalChecks.swift"
+      ],
+      "modules": [
+        "test_scene_static_model_material_properties"
+      ]
+    },
+    {
+      "id": "scene-texture-transform-fixtures",
+      "patterns": [
+        "script/tests/support/scene_resolved_material_pass_encoder_fixture.py",
+        "script/tests/fixtures/SceneMaterialPipelinePreparation.swift",
+        "MyWallpaperX/Core/SteamWorkshopScene/Rendering/Graph/SceneResolvedMaterialPipelineBinaryArchive.swift"
+      ],
+      "modules": [
+        "test_scene_material_texture_transform",
+        "test_scene_swift_source_sets"
+      ]
+    },
+    {
+      "id": "scene-property-model-fixture",
+      "patterns": [
+        "script/tests/support/scene_user_properties_fixture.py"
+      ],
+      "modules": [
+        "test_scene_color_visibility_bindings",
+        "test_scene_pbr_scalar"
       ]
     }
   ],

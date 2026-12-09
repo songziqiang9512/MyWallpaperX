@@ -29,7 +29,7 @@ STEAM_SOURCES = [TINT_SOURCE, STEAM_UI / "SteamWorkshopPreviewState.swift",
 
 def steam_source_projection():
     """The source-choice algorithm stays production; only cache/decode leaves vary."""
-    path = APP / "Modules/SteamWorkshop/Core/SteamWorkshopPreviewSource.swift"
+    path = APP / "Modules/SteamWorkshop/Core/SteamWorkshopPreviewSelection.swift"
     return path, "import AppKit\n" + declaration(path.read_text(), "func steamWorkshopPreviewSources(") + "\n" + declaration(
         STEAM_IMAGE_SUPPORT.read_text(), "nonisolated func steamWorkshopPreviewImageIsUsable(")
 

@@ -44,11 +44,14 @@ struct TestProgress { let phase: TestProgressPhase }
 @MainActor final class TestService {
     var downloading = Set<String>(), queued = Set<String>(), pending = Set<String>()
     var records: [String: SteamWorkshopDownloadRecord] = [:]
+    var detail: String?
+    var presentations: [String] = []
     let downloadProgressStore = TestProgressStore()
     func isDownloading(itemID: String) -> Bool { downloading.contains(itemID) }
     func isQueuedForDownload(itemID: String) -> Bool { queued.contains(itemID) }
     func isLaunchPending(_ id: String) -> Bool { pending.contains(id) }
     func downloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { records[id] }
+    func presentItemDetail(_ item: SteamWorkshopBrowserItem) { detail = item.id; presentations.append(item.id) }
 }
 enum AppKitSteamWorkshopBrowserItem {
     struct OrganizationPresentation {
@@ -87,7 +90,11 @@ enum AppKitSteamWorkshopBrowserItem {
          selection: WallpaperLibrarySelectionBinding) {
         collectionView = collection; dataSource = source
         self.selection = selection
-        onOpen = { [weak self] item in self?.opened.append(item.id) }
+        onOpen = { [weak self] item in
+            guard let self else { return }
+            opened.append(item.id)
+            service.detail = service.detail == item.id ? nil : item.id
+        }
         onDownload = { [weak self] item in self?.downloaded.append(item.id) }
         onSetAsWallpaper = { [weak self] record in self?.applied.append(record.id) }
     }
@@ -172,9 +179,9 @@ enum AppKitSteamWorkshopBrowserItem {
         grid.service.records["second"]?.requiredWebDependencyID = "host"
         precondition(grid.selectedPrimaryAction?.title == String(localized: "Open Details"),
             "the native menu should offer details for the item requiring a Web host")
-        precondition(grid.performSelectedPrimaryAction() && grid.opened.last == "second" && grid.applied == ["second"],
-            "a downloaded Web shell opens dependency details from the same keyboard action as its card")
-        grid.opened.removeLast()
+        precondition(grid.performSelectedPrimaryAction() && grid.performSelectedPrimaryAction()
+            && grid.service.presentations == ["second", "second"] && grid.service.detail == "second" && grid.applied == ["second"],
+            "repeated Web dependency commands keep the requested details open")
         grid.service.records["second"]?.requiredWebDependencyID = nil
         grid.makeOrganization = { [weak grid] item in
             .init(isPlaying: true, onPrimary: { grid?.stopped.append(item.id) })
@@ -208,12 +215,15 @@ enum AppKitSteamWorkshopBrowserItem {
         WallpaperLibrarySheetPresentation.permits = false
         precondition(!grid.performSelectedPrimaryAction() && !grid.inspectSelectedItem(), "a sheet owns the input domain")
         WallpaperLibrarySheetPresentation.permits = true
-        precondition(grid.inspectSelectedItem() && grid.opened == ["first", "second", "second"],
-            "the explicit info command remains independent of primary")
+        precondition(grid.inspectSelectedItem() && grid.service.presentations == ["second", "second", "second"]
+            && grid.service.detail == "second" && grid.opened == ["first", "second"],
+            "the explicit info command keeps the selected detail open")
         let explicit = grid.explicitDetailAction("first")
         explicit()
-        precondition(grid.opened == ["first", "second", "second", "first"] && grid.keyboardFocusedID == "first",
+        precondition(grid.opened == ["first", "second", "first"] && grid.service.detail == "first" && grid.keyboardFocusedID == "first",
             "the original onOpen producer used by detail controls and AX must bypass the mouse-only preference")
+        explicit()
+        precondition(grid.service.detail == nil, "the card detail button toggles its own open detail")
         grid.itemsByID.removeValue(forKey: "first")
         explicit()
         precondition(grid.opened.count == 4, "a retained explicit action cannot open a removed source item")

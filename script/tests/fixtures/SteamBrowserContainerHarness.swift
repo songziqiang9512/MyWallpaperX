@@ -46,6 +46,7 @@ enum SteamWorkshopItemMenu {
     @Published var browserLoadMoreFailureMessage: String?
     @Published var pendingBrowserScrollRestoreOffset: CGFloat?
     var selectedBrowserItem: SteamWorkshopBrowserItem?
+    func presentItemDetail(_ item: SteamWorkshopBrowserItem) { selectedBrowserItem = item }
     var publishedRecords: [String: SteamWorkshopDownloadRecord] = [:]
     var allowsAutomaticBrowserContinuation = false
     func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { publishedRecords[id] }

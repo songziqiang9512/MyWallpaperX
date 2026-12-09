@@ -135,6 +135,22 @@ private final class KeyboardCell: NSCollectionViewItem {
         grid.collection.keyDown(with: event(36, in: window)); grid.collection.keyDown(with: event(49, in: window))
         checks["returnAndSpaceUseCurrentCanonicalProviderIdentity"] = plays.last == values[1].reference && previews.last == values[1].reference
 
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            grid.collection.scrollToItems(at: [IndexPath(item: 20, section: 0)], scrollPosition: .centeredVertically)
+            spin()
+            let viewport = grid.collection.visibleRect
+            let oldViews = Set(root.subviews.map(ObjectIdentifier.init))
+            let transition = grid.cardTransitionController
+            let ticket = transition.begin(.routeChange, collection: grid.collection, overlayHost: root)
+            let added = root.subviews.filter { !oldViews.contains(ObjectIdentifier($0)) }
+            let snapshot = added.first as? NSImageView
+            checks["scrolledRouteSnapshotsOneClippedViewport"] = viewport.minY > 0 && added.count == 1
+                && snapshot?.frame == grid.collection.convert(viewport, to: root)
+                && snapshot?.image?.representations.count == 1
+            transition.cancel(ticket)
+            checks["cancelledRouteRemovesItsSnapshot"] = added.allSatisfy { $0.superview == nil }
+        }
+
         do {
             let originalSelection = grid.onSelection, originalUpdate = grid.updateCell
             defer { grid.onSelection = originalSelection; grid.updateCell = originalUpdate }

@@ -602,7 +602,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         # Legacy source wiring only: this does not execute Service filtering or
         # RuntimeModel's upstream Script consumer selection. Prepared Host
         # admission has executable coverage in SceneHiddenPropertyConsumerTests.
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         self.assertIn("case let .layerColor(layerID):", support)
         layer_color = support[
             support.index("case let .layerColor(layerID):") : support.index(
@@ -632,7 +632,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         )
 
     def test_uniform_layer_scale_is_live_for_the_shared_world_frame(self) -> None:
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         self.assertIn("case let .layerScale(layerID):", support)
         self.assertIn(
             "renderDescriptor.layers.contains { $0.id == layerID }",
@@ -648,7 +648,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         self.assertNotIn("SceneScriptedLayerTransformProjection.apply", self.runtime_model)
 
     def test_particle_properties_are_actionable_only_for_particle_layers(self) -> None:
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         self.assertIn("case let .particle(layerID, _):", support)
         self.assertIn('$0.id == layerID && $0.contentKind == "particle"', support)
         consumers = method_body(self.live_consumers, "static func activeLiveConsumerTargets(")
@@ -661,7 +661,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         self.assertIn(".particle(layerID: layer.id, field: $0)", consumers)
 
     def test_camera_properties_use_the_existing_typed_frame_consumer(self) -> None:
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         for field in (
             "cameraparallax",
             "cameraparallaxamount",
@@ -695,7 +695,7 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         self.assertIn(".union(cameraTargets)", consumers)
 
     def test_puppet_animation_visibility_is_live_only_for_bound_layers(self) -> None:
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         self.assertIn(
             "case let .puppetAnimationVisibility(layerID, animationLayerID):",
             support,
@@ -706,20 +706,20 @@ class ScenePropertyLiveRoutingTests(unittest.TestCase):
         self.assertIn("ScenePuppetAnimationPropertyTarget.visibility(", consumers)
 
     def test_effect_properties_validate_descriptor_identity_without_path_allowlists(self) -> None:
-        context = method_body(self.service, "func scenePropertyContext(")
-        support = method_body(self.service, "private func supportsScenePropertyTarget(")
+        context = method_body(self.service, "func scenePropertyContextBase(")
+        support = method_body(self.service, "func supportsScenePropertyTarget(")
         self.assertNotIn("SceneAuthoredEffectExecutionCatalog", context)
         self.assertIn("case let .effectVisibility(layerID, effectIndex, effectPath)", support)
         self.assertIn("let .shaderValue(layerID, effectIndex, _, _, effectPath)", support)
         self.assertIn("Self.hasAuthoredEffect(", support)
-        identity = method_body(self.service, "private static func hasAuthoredEffect(")
+        identity = method_body(self.service, "func hasAuthoredEffect(")
         self.assertIn("layer.effects.indices.contains(effectIndex)", identity)
         self.assertIn("layer.effects[effectIndex].file", identity)
         self.assertNotIn("supportedNamesByPath", self.service)
         self.assertNotIn("isStrictLocalContrastPath", self.service)
 
     def test_actionable_properties_come_from_typed_binding_targets(self) -> None:
-        context = method_body(self.service, "func scenePropertyContext(")
+        context = method_body(self.service, "func scenePropertyContextBase(")
         self.assertIn(
             "document.userPropertyResolution.bindingReport.bindings", context
         )

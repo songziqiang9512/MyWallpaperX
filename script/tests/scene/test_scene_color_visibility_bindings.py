@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 import unittest
 
-from script.tests.scene import test_scene_user_properties as properties
+from script.tests.support import scene_user_properties_fixture as properties
 from script.tests.scene import test_scene_property_binding_program as bindings
 from script.tests.scene import test_scene_property_live_update_state as live
 

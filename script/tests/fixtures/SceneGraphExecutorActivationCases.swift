@@ -32,7 +32,10 @@ private func runActivationCases(
     let childDormantRejected = dormantTargets(dormantLayer, owners: [dormantLayerTarget]).isEmpty
     dormantLayer.parentID = nil
     dormantLayer.utilityLayer = .init(kind: .fullscreen)
-    let utilityDormantRejected = dormantTargets(dormantLayer, owners: [dormantLayerTarget]).isEmpty
+    let utilityDormantPrepared = dormantTargets(dormantLayer, owners: [dormantLayerTarget]) == [dormantTarget]
+    let unownedUtilityDormantRejected = dormantTargets(dormantLayer, owners: []).isEmpty
+    dormantLayer.dependencyLayerIDs = [88]
+    let utilityDormantWithDependencyRejected = dormantTargets(dormantLayer, owners: [dormantLayerTarget]).isEmpty
     let sourcePipeline = makeSourcePipeline(device)
     let activationGraph = activationGraphInput()
     let activationChain = admittedGraph(activationGraph)
@@ -642,7 +645,9 @@ private func runActivationCases(
         "preparationPreservesAuthoredVisibility": authoredVisibilityPreserved,
         "dormantDependencyPreparesCandidate": dependencyDormantPrepared,
         "dormantChildStillRejected": childDormantRejected,
-        "dormantUtilityStillRejected": utilityDormantRejected,
+        "dormantStandaloneUtilityPreparedWithVisibilityOwner": utilityDormantPrepared,
+        "unownedDormantUtilityStillRejected": unownedUtilityDormantRejected,
+        "dormantUtilityWithExternalDependencyStillRejected": utilityDormantWithDependencyRejected,
         "activationPolicyAttachedToResolvedStage":
             activationPolicyAttached,
         "inactiveActivationPublishesPreviousCurrent":
