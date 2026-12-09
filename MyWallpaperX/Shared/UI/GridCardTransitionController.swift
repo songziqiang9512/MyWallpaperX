@@ -114,34 +114,34 @@ final class GridCardTransitionController {
         restorePrepared()
     }
 
+    /// One bitmap of the whole visible viewport: the outgoing page leaves as a
+    /// single surface. The previous per-card loop paid one GPU->CPU copy per
+    /// visible card, which made large route switches feel delayed.
     private func captureSnapshots(from collection: NSCollectionView, in host: NSView) {
-        for item in collection.visibleItems() {
-            let source = item.view
-            let frame = source.convert(source.bounds, to: host)
-            guard frame.width > 1, frame.height > 1,
-                  let representation = source.bitmapImageRepForCachingDisplay(in: source.bounds)
-            else { continue }
-            source.cacheDisplay(in: source.bounds, to: representation)
-            let image = NSImage(size: source.bounds.size)
-            image.addRepresentation(representation)
-            let snapshot = GridTransitionSnapshotView(image: image)
-            snapshot.frame = frame
-            snapshot.wantsLayer = true
-            snapshot.setAccessibilityElement(false)
-            host.addSubview(snapshot)
-            let shrunk = centeredScale(for: source.bounds, scale: policy.scale)
-            snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-opacity")
-            snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-transform")
-            addAnimation(snapshot.layer, key: "\(animationPrefix)-out-opacity",
-                         from: 1, to: 0, duration: policy.durationOut)
-            addAnimation(snapshot.layer, key: "\(animationPrefix)-out-transform",
-                         from: NSValue(caTransform3D: CATransform3DIdentity),
-                         to: NSValue(caTransform3D: shrunk), duration: policy.durationOut)
-            snapshot.layer?.opacity = 0
-            snapshot.layer?.transform = shrunk
-            snapshots.append(snapshot)
-        }
-        guard !snapshots.isEmpty else { return }
+        let visible = collection.visibleRect
+        let frame = collection.convert(visible, to: host)
+        guard frame.width > 1, frame.height > 1,
+              let representation = collection.bitmapImageRepForCachingDisplay(in: visible)
+        else { return }
+        collection.cacheDisplay(in: visible, to: representation)
+        let image = NSImage(size: visible.size)
+        image.addRepresentation(representation)
+        let snapshot = GridTransitionSnapshotView(image: image)
+        snapshot.frame = frame
+        snapshot.wantsLayer = true
+        snapshot.setAccessibilityElement(false)
+        host.addSubview(snapshot)
+        let shrunk = centeredScale(for: NSRect(origin: .zero, size: visible.size), scale: policy.scale)
+        snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-opacity")
+        snapshot.layer?.removeAnimation(forKey: "\(animationPrefix)-out-transform")
+        addAnimation(snapshot.layer, key: "\(animationPrefix)-out-opacity",
+                     from: 1, to: 0, duration: policy.durationOut)
+        addAnimation(snapshot.layer, key: "\(animationPrefix)-out-transform",
+                     from: NSValue(caTransform3D: CATransform3DIdentity),
+                     to: NSValue(caTransform3D: shrunk), duration: policy.durationOut)
+        snapshot.layer?.opacity = 0
+        snapshot.layer?.transform = shrunk
+        snapshots.append(snapshot)
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.snapshots.forEach { $0.removeFromSuperview() }

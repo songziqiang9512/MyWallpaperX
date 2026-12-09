@@ -17,7 +17,6 @@ import AppKit
         let startingUpdate = appliedUpdateGeneration
         update()
         view.layoutSubtreeIfNeeded()
-        collection.layoutSubtreeIfNeeded()
         DispatchQueue.main.async { [weak self] in
             self?.finishPageTransition(ticket, generation: generation, startingUpdate: startingUpdate, attempt: 0)
         }
