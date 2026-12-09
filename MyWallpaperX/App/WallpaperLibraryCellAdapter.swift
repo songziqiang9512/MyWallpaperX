@@ -271,9 +271,9 @@ import Combine
         }
     }
 
-    private func current(_ cell: NSCollectionViewItem?, matching reference: WallpaperReference) -> WallpaperContentItem? {
-        guard let cell, let content = bindings.object(forKey: cell)?.content,
-              content.providerReference == reference else { return nil }
+    private func current(_ cell: NSCollectionViewItem?, matching reference: WallpaperReference?) -> WallpaperContentItem? {
+        guard let cell, let content = bindings.object(forKey: cell)?.content else { return nil }
+        if let reference, content.providerReference != reference { return nil }
         return content
     }
 
@@ -289,7 +289,9 @@ import Combine
         let action = !switching && (content.capabilities.contains(.play) || playing || canRetryImage) ? makePrimaryAction(content) : nil
         let canPlay = action != nil
         let primary: () -> Void = { [weak self, weak cell] in
-            guard let self, let current = self.current(cell, matching: provider),
+            // Read the cell's current binding: a reused cell may already show a
+            // different wallpaper than the one this closure captured.
+            guard let self, let current = self.current(cell, matching: nil),
                   current.capabilities.contains(.play) || self.isPlaying(current.reference)
                     || ((current.providerReference.provider == .wallhaven || current.providerReference.provider == .pixiv)
                         && current.capabilities.contains(.retryDownload)) else { return }
@@ -297,7 +299,7 @@ import Combine
         }
         let inspect = onInspect.map { inspect in
             { [weak self, weak cell] in
-                guard let self, let current = self.current(cell, matching: provider) else { return }
+                guard let self, let current = self.current(cell, matching: nil) else { return }
                 inspect(current)
             }
         }
@@ -348,13 +350,13 @@ import Combine
                 isMultiSelectMode: state.isSelecting, isKeyboardFocused: state.isSelected,
                 organization: presentation,
                 onOpen: inspect, onDownload: { [weak self, weak cell] in
-                    guard let self, let current = self.current(cell, matching: provider),
+                    guard let self, let current = self.current(cell, matching: nil),
                           !current.capabilities.intersection([.download, .retryDownload, .retryUpdate]).isEmpty else { return }
-                    self.steam.downloadWorkshopItem(id: provider.sourceID, pageTitle: item.title, item: item)
+                    self.steam.downloadWorkshopItem(id: current.providerReference.sourceID, pageTitle: current.title, item: item)
                 }, onSetAsWallpaper: primary, onCancelDownload: { [weak self, weak cell] in
-                    guard let self, let current = self.current(cell, matching: provider),
+                    guard let self, let current = self.current(cell, matching: nil),
                           current.capabilities.contains(.cancelDownload) else { return }
-                    self.steam.cancelDownload(itemID: provider.sourceID)
+                    self.steam.cancelDownload(itemID: current.providerReference.sourceID)
                 })
         case (.pixabay(let row), let card as AppKitPixabayDownloadsItem):
             card.onPrimaryAction = canPlay ? { _ in primary() } : nil

@@ -382,11 +382,18 @@ import Combine
             self.commands.selectAll()
         }
         grid.opensDetailsOnSingleClick = { [weak self] in self?.manager.settings.libraryCardClickAction == .openDetails }
-        grid.onInspect = { [weak self] content in
+        grid.onInspect = { [weak self, weak grid] content in
             guard let self, self.permitsInput else { return }
+            // A card button acts on the card it is drawn on: selecting it first
+            // keeps the grid selection in sync with the panel/playback action.
+            _ = grid?.select([content.reference], focus: content.reference)
             self.inspector.inspect(content: content)
         }
-        grid.onPrimaryAction = { [weak self] in self?.makeCardPrimaryAction($0)?() }
+        grid.onPrimaryAction = { [weak self, weak grid] content in
+            guard let self else { return }
+            _ = grid?.select([content.reference], focus: content.reference)
+            self.makeCardPrimaryAction(content)?()
+        }
         grid.onQuickLook = { [weak self] in _ = self?.inspector.preview(content: $0) }
         grid.onDelete = { [weak self] in self?.commands.remove($0) }
         grid.onEscape = { [weak self] in self?.escape() }
