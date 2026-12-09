@@ -408,13 +408,12 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
             cardID: item.id,
             title: item.title,
             subtitle: item.author.isEmpty ? service.currentPageTitle : item.author,
-            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth,
-            focusPolicy: .preserveCurrentResponder
+            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth
         )
     }
 
     private func handleInspectorDidPresent(_ notification: Notification) {
-        guard let request = InspectorHostRequest(userInfo: notification.userInfo),
+        guard let request = notification.object as? InspectorHostRequest,
               request.token.module == .steamWorkshop,
               let item = latestInspectorItem,
               request.token.cardID == makePresentation(for: item).cardID else {
@@ -426,7 +425,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func handleInspectorCloseRequested(_ notification: Notification) {
-        let dismissRequest = InspectorHostDismissRequest(userInfo: notification.userInfo)
+        let dismissRequest = notification.object as? InspectorHostDismissRequest
         if let requestedModule = dismissRequest?.module, requestedModule != .steamWorkshop {
             return
         }
@@ -437,7 +436,7 @@ final class AppKitSteamWorkshopBrowserView: NSView, ListThumbnailTintProviding {
     }
 
     private func handleInspectorDidClose(_ notification: Notification) {
-        guard let request = InspectorHostRequest(userInfo: notification.userInfo),
+        guard let request = notification.object as? InspectorHostRequest,
               request.token.module == .steamWorkshop,
               request.token.cardID == (lastRequestedCardID ?? visibleCardID) else {
             return

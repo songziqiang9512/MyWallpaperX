@@ -60,12 +60,12 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
         var opened: [String] = []
         let observation = NotificationCenter.default.addObserver(forName: .inspectorHostOpenRequested,
             object: nil, queue: .main) { note in
-            if let request = InspectorHostRequest(userInfo: note.userInfo) { opened.append(request.token.cardID) }
+            if let request = note.object as? InspectorHostRequest { opened.append(request.token.cardID) }
         }
         defer { NotificationCenter.default.removeObserver(observation) }
         func note(_ id: String, module: ModuleIdentifier = .steamWorkshop) -> Notification {
             let request = InspectorHostRequest(token: .init(module: module, cardID: id), title: id)
-            return Notification(name: Notification.Name("host-event"), userInfo: request.userInfo)
+            return Notification(name: Notification.Name("host-event"), object: request)
         }
         probe.bind()
         probe.service.selectedBrowserItem = .init(id: "old-author-item")
@@ -74,16 +74,14 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
         var checks = ["queued-publisher-never-reopens-a-superseded-inspector":
             !opened.isEmpty && opened.allSatisfy { $0 == "current-item" }]
         let installsBeforePresent = probe.installs.count
-        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: nil, userInfo: note("current-item").userInfo)
+        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: note("current-item").object)
         checks["real-host-publisher-installs-current-details-before-post-returns"] =
             probe.installs.count == installsBeforePresent + 1 && probe.installs.last == "current-item"
             && probe.visibleCardID == "current-item"
         let ownInstalls = probe.installs.count
-        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: nil,
-            userInfo: note("current-item", module: .videoLibrary).userInfo)
+        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: note("current-item", module: .videoLibrary).object)
         checks["other-module-present-cannot-install-browser-details"] = probe.installs.count == ownInstalls
-        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: nil,
-            userInfo: note("steamWorkshop:current-item:" + UUID().uuidString).userInfo)
+        NotificationCenter.default.post(name: .inspectorHostDidPresent, object: note("steamWorkshop:current-item:" + UUID().uuidString).object)
         checks["Coordinator-token-present-cannot-install-browser-details"] = probe.installs.count == ownInstalls
         probe.handleInspectorDidPresent(note("current-item"))
         probe.handleInspectorDidClose(note("old-author-item"))
@@ -114,7 +112,7 @@ struct SteamWorkshopBrowserItem { let id: String; var title: String { id }; var 
         var closed: [String] = []
         let closeObservation = NotificationCenter.default.addObserver(forName: .inspectorHostCloseRequested,
             object: nil, queue: .main) { note in
-            if let id = InspectorHostDismissRequest(userInfo: note.userInfo)?.cardID { closed.append(id) }
+            if let id = (note.object as? InspectorHostDismissRequest)?.cardID { closed.append(id) }
         }
         defer { NotificationCenter.default.removeObserver(closeObservation) }
         probe.selectionProbe.state.isSelecting = true

@@ -172,7 +172,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     }
 
     private func handleInspectorOpen(_ notification: Notification) {
-        guard let request = InspectorHostRequest(userInfo: notification.userInfo) else { return }
+        guard let request = notification.object as? InspectorHostRequest else { return }
         inspectorTransitionGeneration += 1
         // An explicit reopen supersedes any queued "open the queue after the
         // Inspector closes" request. The composition cancels that queue request
@@ -186,8 +186,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
         inspectorStore.present(request)
         NotificationCenter.default.post(
             name: .inspectorHostDidPresent,
-            object: nil,
-            userInfo: request.userInfo
+            object: request
         )
         let generation = inspectorTransitionGeneration
         let proceed = { [weak self] in
@@ -207,7 +206,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     private func handleInspectorClose(_ notification: Notification) {
         guard let currentRequest = inspectorStore.currentRequest else { return }
 
-        let dismissRequest = InspectorHostDismissRequest(userInfo: notification.userInfo)
+        let dismissRequest = notification.object as? InspectorHostDismissRequest
         if let dismissRequest, !dismissRequest.matches(currentRequest.token) {
             return
         }
@@ -220,8 +219,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
             self.inspectorStore.finalizeDismiss()
             NotificationCenter.default.post(
                 name: .inspectorHostDidClose,
-                object: nil,
-                userInfo: currentRequest.userInfo
+                object: currentRequest
             )
             self.restoreFirstResponder(afterClosing: currentRequest)
             self.drainInspectorCloseCompletions()
@@ -230,7 +228,7 @@ final class AppKitMainSplitViewController: NSSplitViewController, WallpaperInspe
     }
 
     private func handleInspectorMountContent(_ notification: Notification) {
-        guard let request = InspectorHostMountRequest(userInfo: notification.userInfo) else { return }
+        guard let request = notification.object as? InspectorHostMountRequest else { return }
         inspectorStore.mountContent(request)
     }
 

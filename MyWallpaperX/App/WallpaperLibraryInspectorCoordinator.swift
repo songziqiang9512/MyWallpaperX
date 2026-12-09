@@ -183,8 +183,7 @@ import QuickLookUI
     private func present(content: WallpaperContentItem, token: InspectorCardToken) {
         InspectorHostActions.postOpen(module: token.module, presentation: .infoPanel(cardID: token.cardID,
             title: content.title, subtitle: content.providerReference.provider.libraryDisplayName,
-            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth,
-            focusPolicy: .preserveCurrentResponder))
+            preferredWidth: TrailingPanelMetrics.inspectorPreferredWidth))
     }
 
     /// Called with the accepted fixed-ref selection. Catalog events never open
@@ -208,7 +207,7 @@ import QuickLookUI
     }
 
     private func mount(_ notification: Notification) {
-        guard let request = InspectorHostRequest(userInfo: notification.userInfo), let inspection,
+        guard let request = notification.object as? InspectorHostRequest, let inspection,
               request.token == inspection.token else { return }
         mountCurrentContent()
     }
@@ -220,7 +219,7 @@ import QuickLookUI
     }
 
     private func didClose(_ notification: Notification) {
-        guard let request = InspectorHostRequest(userInfo: notification.userInfo), let previous = inspection,
+        guard let request = notification.object as? InspectorHostRequest, let previous = inspection,
               request.token == previous.token else { return }
         inspection = nil
         releaseSourceInspection(previous.content)

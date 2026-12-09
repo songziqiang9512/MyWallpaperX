@@ -261,10 +261,7 @@ extension Notification.Name { static let staticImageWallpaperReadyToApply = Noti
             let module: ModuleIdentifier = view is SILInspectorView ? .staticImageLibrary : .pixabay
             let request = InspectorHostRequest(token: .init(module: module, cardID: "fixed-layout"), title: "详情", chromeStyle: .infoPanel)
             hostStore.present(request)
-            hostStore.mountContent(InspectorHostMountRequest(userInfo: [
-                InspectorHostUserInfoKey.module: module.rawValue,
-                InspectorHostUserInfoKey.cardID: request.token.cardID,
-                InspectorHostUserInfoKey.hostedView: view])!)
+            hostStore.mountContent(InspectorHostMountRequest(token: request.token, hostedView: view))
             host.layoutSubtreeIfNeeded()
         }
         func topAligned(_ view: NSView, preview: NSView, short: Bool) -> Bool {

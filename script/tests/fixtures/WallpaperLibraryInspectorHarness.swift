@@ -130,14 +130,14 @@ final class InspectorProbe: NSObject {
     override init() {
         super.init()
         observers.append(NotificationCenter.default.addObserver(forName: .inspectorHostOpenRequested, object: nil, queue: .main) { [weak self] note in
-            guard let request = InspectorHostRequest(userInfo: note.userInfo) else { return }
+            guard let request = note.object as? InspectorHostRequest else { return }
             self?.opens.append(request)
         })
         observers.append(NotificationCenter.default.addObserver(forName: .inspectorHostCloseRequested, object: nil, queue: .main) { [weak self] note in
             self?.closes.append(note)
         })
         observers.append(NotificationCenter.default.addObserver(forName: .inspectorHostMountContentRequested, object: nil, queue: .main) { [weak self] note in
-            guard let mount = InspectorHostMountRequest(userInfo: note.userInfo) else { return }
+            guard let mount = note.object as? InspectorHostMountRequest else { return }
             self?.mounts.append((mount.token, mount.hostedView))
         })
     }
