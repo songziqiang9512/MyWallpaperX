@@ -36,11 +36,11 @@ enum WebWallpaperCSSImportTransformer {
         var allowsCharset = true
 
         while cursor < source.length {
-            if hasPrefix("<!--", in: source, at: cursor, caseInsensitive: false) {
+            if WebWallpaperTextMatching.hasPrefix("<!--", in: source, at: cursor, caseInsensitive: false) {
                 cursor = skipIgnorables(in: source, from: cursor + 4)
                 continue
             }
-            if hasPrefix("-->", in: source, at: cursor, caseInsensitive: false) {
+            if WebWallpaperTextMatching.hasPrefix("-->", in: source, at: cursor, caseInsensitive: false) {
                 cursor = skipIgnorables(in: source, from: cursor + 3)
                 continue
             }
@@ -200,27 +200,11 @@ enum WebWallpaperCSSImportTransformer {
     }
 
     private static func hasKeyword(_ keyword: String, in source: NSString, at offset: Int) -> Bool {
-        guard hasPrefix(keyword, in: source, at: offset, caseInsensitive: true) else { return false }
+        guard WebWallpaperTextMatching.hasPrefix(keyword, in: source, at: offset, caseInsensitive: true) else { return false }
         let boundary = offset + (keyword as NSString).length
         guard boundary < source.length else { return true }
         let character = source.character(at: boundary)
         return isWhitespace(character) || character == 34 || character == 39 || character == 40
-    }
-
-    private static func hasPrefix(
-        _ prefix: String,
-        in source: NSString,
-        at offset: Int,
-        caseInsensitive: Bool
-    ) -> Bool {
-        let length = (prefix as NSString).length
-        guard offset >= 0, offset + length <= source.length else { return false }
-        let options: NSString.CompareOptions = caseInsensitive ? [.caseInsensitive] : []
-        return source.compare(
-            prefix,
-            options: options,
-            range: NSRange(location: offset, length: length)
-        ) == .orderedSame
     }
 
     private static func isWhitespace(_ character: unichar) -> Bool {

@@ -77,7 +77,7 @@ enum WebWallpaperHTMLTransformer {
             let lessThan = source.range(of: "<", options: [], range: nextRange).location
             guard lessThan != NSNotFound else { break }
 
-            if hasPrefix("<!--", in: source, at: lessThan, caseInsensitive: false) {
+            if WebWallpaperTextMatching.hasPrefix("<!--", in: source, at: lessThan, caseInsensitive: false) {
                 let start = lessThan + 4
                 let searchRange = NSRange(location: start, length: source.length - start)
                 let commentEnd = source.range(of: "-->", options: [], range: searchRange)
@@ -224,7 +224,7 @@ enum WebWallpaperHTMLTransformer {
     private static func parseAttributes(in tag: String) -> [String: Attribute]? {
         let source = tag as NSString
         guard source.length >= 6,
-              hasPrefix("<link", in: source, at: 0, caseInsensitive: true) else {
+              WebWallpaperTextMatching.hasPrefix("<link", in: source, at: 0, caseInsensitive: true) else {
             return nil
         }
 
@@ -322,22 +322,6 @@ enum WebWallpaperHTMLTransformer {
             .replacingOccurrences(of: "\"", with: "&quot;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
-    }
-
-    private static func hasPrefix(
-        _ prefix: String,
-        in source: NSString,
-        at offset: Int,
-        caseInsensitive: Bool
-    ) -> Bool {
-        let length = (prefix as NSString).length
-        guard offset >= 0, offset + length <= source.length else { return false }
-        let options: NSString.CompareOptions = caseInsensitive ? [.caseInsensitive] : []
-        return source.compare(
-            prefix,
-            options: options,
-            range: NSRange(location: offset, length: length)
-        ) == .orderedSame
     }
 
     private static func isWhitespace(_ character: unichar) -> Bool {

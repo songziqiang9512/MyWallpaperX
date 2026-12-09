@@ -44,36 +44,4 @@ struct PixabayDownloadsInspectorSnapshot {
     }
 }
 
-enum PixabayDownloadsInspectorViews {
-
-    static func makeLabel(_ text: String, font: NSFont, color: NSColor) -> NSTextField {
-        let label = NSTextField(wrappingLabelWithString: text)
-        label.font = font
-        label.textColor = color
-        label.backgroundColor = .clear
-        label.isBordered = false
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return label
-    }
-
-
-
-    static func makeFooterButton(
-        title: String,
-        symbolName: String,
-        target: AnyObject?,
-        action: Selector,
-        kind: InspectorFooterButtonKind = .secondary
-    ) -> InspectorFooterButton {
-        let button = InspectorFooterButton(
-            title: title,
-            image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title),
-            kind: kind,
-            target: target,
-            action: action
-        )
-        button.translatesAutoresizingMaskIntoConstraints = false
-        return button
-    }
-}
+typealias PixabayDownloadsInspectorViews = InspectorViewFactory

@@ -39,17 +39,6 @@ enum PixabayBrowserViews {
         return imageView
     }
 
-    static func makeLabel(_ text: String, font: NSFont, color: NSColor) -> NSTextField {
-        let label = NSTextField(wrappingLabelWithString: text)
-        label.font = font
-        label.textColor = color
-        label.backgroundColor = .clear
-        label.isBordered = false
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        return label
-    }
-
     static func makeButton(title: String, target: AnyObject?, action: Selector) -> NSButton {
         let button = NSButton(title: title, target: target, action: action)
         WallpaperLibraryControlStyle.capsule(button, bezelStyle: .glass)
