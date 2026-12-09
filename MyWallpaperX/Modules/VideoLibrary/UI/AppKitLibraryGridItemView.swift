@@ -177,6 +177,10 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
         if !isThumbnailDemandPaused {
             requestThumbnail(for: wallpaper, wallpaperManager: wallpaperManager, thumbnailProvider: thumbnailProvider)
         }
+        // The adapter sets the callbacks before configure, so the bar captured
+        // the previous (or nil) wallpaper id. Rebuild it now that the new id is
+        // installed.
+        updateControlBarContent()
     }
 
     func setThumbnailVisible(_ visible: Bool) {
