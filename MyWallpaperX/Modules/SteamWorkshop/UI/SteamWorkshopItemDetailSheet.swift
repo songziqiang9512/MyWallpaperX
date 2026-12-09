@@ -111,8 +111,10 @@ final class AppKitSteamWorkshopItemDetailView: NSView {
         observeService()
         bindDownloadProgress(to: item.id)
         observePanelMotion()
-        rebuild()
+        // Build the body after the click returns: opening the inspector must
+        // not stall the main thread while a Scene wallpaper is playing.
         didBuildInitialContent = true
+        DispatchQueue.main.async { [weak self] in self?.rebuild() }
     }
 
     @available(*, unavailable)
