@@ -203,6 +203,7 @@
           "SceneAuthoredShaderStraightWholeColorFilterAnalyzer+Syntax.swift",
           "SceneAuthoredShaderStraightWholeColorFilterAnalyzer.swift",
           "SceneAuthoredShaderSyntax.swift",
+          "SceneAuthoredShaderTokenFacts.swift",
           "SceneAuthoredShaderTextureChannelAnalyzer.swift",
           "SceneAuthoredShaderTypedDataRGBFilterAnalyzer.swift",
           "SceneAuthoredShaderUniformRGBMixAnalyzer+Scalar.swift",
