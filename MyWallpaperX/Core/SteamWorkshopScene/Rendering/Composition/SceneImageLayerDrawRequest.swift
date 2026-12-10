@@ -319,7 +319,8 @@ nonisolated struct SceneImageLayerDrawRequest {
         case let ("text", .provider(.dynamicText(candidateLayerID))):
             acceptsCandidate = candidateLayerID == layer.id
         case ("solid", .file), ("solid", .package),
-             ("solid", .provider(.mediaThumbnailCurrent)):
+             ("solid", .provider(.mediaThumbnailCurrent)),
+             ("solid", .provider(.namedLayerTarget)):
             acceptsCandidate = true
         case ("solid", .builtIn):
             acceptsCandidate = layer.proceduralSolidSource == .neutral

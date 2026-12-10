@@ -241,6 +241,15 @@ Utility graph provider 在原 utility 触发点取 source、执行与发布，�
 
 回归沿[依赖计划](../../../script/tests/scene/test_scene_dependency_render_plan.py)、[真实 Metal 执行](../../../script/tests/scene/test_scene_resolved_material_graph_executor.py)、[提交生命周期](../../../script/tests/scene/test_scene_resolved_material_runtime_bridge.py)和[签名 App 输入贡献](../../../script/tests/scene/test_scene_mixed_provider_abi_integration.py)分别核对准备、供货、执行与像素。绑定或非黑不足以证明每个输入贡献；实际覆盖与未取得的资格归[运行证据](runtime-evidence-current.md#coverage)。
 
+<a id="base-material-named-slot-zero"></a>
+### 基材质 slot 0 的具名来源
+
+中性 solid 实例的 slot 0 可引用另一层的 primary 具名输出，并可用一个已声明的用户纹理覆盖。同一基材质绑定保留 typed named identity 和可选覆盖。启动沿现有依赖计划安排直接颜色供货，按作者消费位置读取当帧完整发布。就绪的用户纹理优先，依赖计划省去只供该实例使用的具名捕获。清空、等待或无可用覆盖时回到具名输出。具名未供货只省略该层的基材质绘制。编译器只准入单 slot、dependency 恰指向 provider、无 effects/utility/puppet 的 solid consumer，以及无 effects/dependency/child/parent/utility、无独立 material instance 的 image/solid leaf provider；实例 combos 限 version 1–2。
+
+中性 solid 实例通过依赖计划消费独立来源。普通 image 沿已有 image 捕获保留贴图颜色、alpha 表示、序列帧取样与视频时钟，多个消费者共享同一发布。已准入的独立自定义材质由实际 slot 0 需求触发现有 source-material 准备，当前帧未完成时局部缺供。普通 solid 沿已有 solid 捕获。与独立模型 albedo 共享同一 `.primary` 时沿用模型发布，slot 0 读取同一目标，不另建捕获；provider 带独立 material instance 时拒绝准入。图层合成、子层与 effect 执行沿各自的原准入边界。实例的 typed 缺省来源由原候选选择和帧解析消费。
+
+回归覆盖改名、前向来源、共享 image/solid 捕获、隐藏材质、序列帧、secondary 拒绝、空覆盖和 provider material instance 拒绝。用户纹理就绪/清空、同一会话切换及视频帧由产品入口证据单独核验，不把集成 fixture 当作这些路径的证明。
+
 <a id="named-optional-media-sampler"></a>
 ### 普通采样槽的具名图与可选媒体封面
 

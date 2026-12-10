@@ -165,8 +165,8 @@
       "bytes": 91917
     },
     "docs/scene/capabilities/render-graph-shader-coverage.md": {
-      "lines": 515,
-      "bytes": 104651
+      "lines": 524,
+      "bytes": 106457
     },
     "docs/scene/capabilities/runtime-evidence-current.md": {
       "lines": 600,
@@ -548,11 +548,11 @@
     {
       "section": "bodies",
       "path": "docs/scene/capabilities/render-graph-shader-coverage.md",
-      "before": "04d6d974702bae27cfe746c0752a29d65a195e155ca2d34e84c54d36a63db1e3",
-      "after": "e0386f31433fb6d405288e3b85b63ab4d97b3961a431ce1922c3179f50bda028",
-      "owner": "Scene prepared effect projection",
-      "reason": "记录平面零深度的投影职责和实呈验收，失败及耗时只保仍可行动事项。",
-      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#effect-texture-plane-projection"
+      "before": "c3422ca1b72cc29e55cb917a6df11b27d9735ba85153c3100cfd6e6f8abae216",
+      "after": "e6a22ba2dca987e3b4b3440be06b3660c8c50151f9d007618b18a0230250b23c",
+      "owner": "scene-material",
+      "reason": "记录基材质 slot 0 的具名输入与用户覆盖合同。",
+      "decision": "docs/scene/capabilities/render-graph-shader-coverage.md#base-material-named-slot-zero"
     },
     {
       "section": "bodies",

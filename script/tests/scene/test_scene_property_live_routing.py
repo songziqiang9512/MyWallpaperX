@@ -472,6 +472,7 @@ struct SceneTextureCandidate {
     let purpose: SceneTextureLoadPurpose
 }
 enum SceneFrameTextureIdentity: Hashable {
+    case namedLayerTarget(SceneNamedTextureReference)
     case system(SceneSystemProviderTextureIdentity)
     case materialUserProperty(SceneUserPropertyTextureIdentity)
 }

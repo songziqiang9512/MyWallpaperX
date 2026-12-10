@@ -45,10 +45,26 @@ nonisolated enum SceneBaseMaterialTextureSelection {
 }
 
 nonisolated enum SceneBaseMaterialTextureResolver {
+    private static func resolveNamed(
+        _ reference: SceneNamedTextureReference, registry: SceneFrameTextureRegistry,
+        sourceIsReady: () -> Bool
+    ) -> SceneBaseMaterialTextureResolution {
+        guard sourceIsReady(), let candidate = registry.completeNamedLayerTargetResource(
+            reference: reference, frameEpoch: registry.frameEpoch
+        )?.publication.candidate,
+              case .color(.resolved) = candidate.content
+        else { return .rejected(reasonCode: "base-material-named-unavailable") }
+        return .ready(candidate)
+    }
+
     static func resolveFallback(
         binding: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding,
-        registry: SceneFrameTextureRegistry
+        registry: SceneFrameTextureRegistry,
+        namedSourceIsReady: @autoclosure () -> Bool = true
     ) -> SceneBaseMaterialTextureResolution {
+        if case let .named(reference) = binding.fallback {
+            return resolveNamed(reference, registry: registry, sourceIsReady: namedSourceIsReady)
+        }
         guard let asset = binding.fallbackAsset else { return .authoredFallback }
         let identity = SceneFrameTextureIdentity.asset(asset)
         let prefix = binding.provider.diagnosticPrefix + "-fallback"
@@ -84,8 +100,12 @@ nonisolated enum SceneBaseMaterialTextureResolver {
 
     static func resolve(
         binding: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding,
-        registry: SceneFrameTextureRegistry
+        registry: SceneFrameTextureRegistry,
+        namedSourceIsReady: @autoclosure () -> Bool = true
     ) -> SceneBaseMaterialTextureResolution {
+        if case let .named(reference) = binding.provider {
+            return resolveNamed(reference, registry: registry, sourceIsReady: namedSourceIsReady)
+        }
         let identity = binding.provider.frameIdentity
         let prefix = binding.provider.diagnosticPrefix
         guard let status = registry.lookup(identity) else {
@@ -145,9 +165,11 @@ nonisolated extension SceneMetalRenderer {
         }
         switch SceneBaseMaterialTextureResolver.resolve(
             binding: binding,
-            registry: textureRegistry
+            registry: textureRegistry, namedSourceIsReady: namedBaseMaterialSourceIsReady(layer.id)
         ) {
         case let .ready(candidate):
+            let usesReplacement = binding.provider.userPropertyIdentity != nil
+                || binding.provider.isSystemProvider
             return .source(SceneBaseMaterialTextureSource(
                 texture: candidate.texture,
                 candidate: candidate,
@@ -158,7 +180,7 @@ nonisolated extension SceneMetalRenderer {
                 // Ready file and system providers share the existing dynamic
                 // color policy; reset still selects the authored color below.
                 usesAuthoredLayerColor:
-                    layer.contentKind == "solid" || binding.provider.isSystemProvider
+                    usesReplacement && (layer.contentKind == "solid" || binding.provider.isSystemProvider)
                         ? readyProviderUsesAuthoredLayerColor : true,
                 rejectedProviderReason: nil
             ))
@@ -168,6 +190,9 @@ nonisolated extension SceneMetalRenderer {
                 readyProviderUsesAuthoredLayerColor: readyProviderUsesAuthoredLayerColor
             )
         case let .rejected(reasonCode):
+            if case .named = binding.provider {
+                return missingNamedBaseMaterial(binding, imageTextures: imageTextures, reasonCode: reasonCode)
+            }
             // Reject only the unsafe provider replacement. The authored
             // placeholder remains the safe previous-current for this slot.
             return authoredBaseMaterialFallback(
@@ -189,7 +214,7 @@ nonisolated extension SceneMetalRenderer {
         let candidate: SceneTextureCandidate?
         let usesAuthoredLayerColor: Bool
         switch SceneBaseMaterialTextureResolver.resolveFallback(
-            binding: binding, registry: textureRegistry
+            binding: binding, registry: textureRegistry, namedSourceIsReady: namedBaseMaterialSourceIsReady(layer.id)
         ) {
         case let .ready(asset):
             texture = asset.texture
@@ -197,7 +222,7 @@ nonisolated extension SceneMetalRenderer {
             // A live material source has the same tint role whether selected
             // directly or through an authored fallback. Static fallback pixels
             // remain part of the authored placeholder's original color role.
-            if case .provider = asset.identity,
+            if binding.namedSource == nil, case .provider = asset.identity,
                layer.contentKind == "solid" || binding.provider.isSystemProvider {
                 usesAuthoredLayerColor = readyProviderUsesAuthoredLayerColor
             } else {
@@ -214,13 +239,37 @@ nonisolated extension SceneMetalRenderer {
             candidate = imageTextures.candidate(for: layer.id, matching: fallback)
             usesAuthoredLayerColor = true
         case let .rejected(reasonCode):
-            return .rejected(reasonCode: reasonCode)
+            return missingNamedBaseMaterial(binding, imageTextures: imageTextures, reasonCode: reasonCode)
         }
         return .source(.init(texture: texture, candidate: candidate,
             usesSystemProvider: false, usesUserPropertyProvider: false,
             usesAuthoredLayerColor: usesAuthoredLayerColor,
             rejectedProviderReason: rejectedProviderReason,
             spriteFrame: candidate == nil ? imageTextures.spriteFrames[layer.id] : nil))
+    }
+
+    private func missingNamedBaseMaterial(
+        _ binding: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding,
+        imageTextures: SceneBaseImageTextureSnapshot, reasonCode: String
+    ) -> SceneBaseMaterialTextureSelection {
+        if let reference = binding.namedSource {
+            switch imageTextures.initialVideoReadiness?[reference.providerLayerID] {
+            case .pending: return .pendingAuthoredVideo(rejectedProviderReason: nil)
+            case .unavailable: return .missing
+            default: break
+            }
+        }
+        return .rejected(reasonCode: reasonCode)
+    }
+
+    private func namedBaseMaterialSourceIsReady(_ consumerID: Int) -> Bool {
+        guard let provider = dependencyRuntime.plan.baseMaterialNamedSources[consumerID]?.providerLayerID else { return false }
+        guard imageCompositor.resolvedMaterialRuntime?.sourceMaterialConsumer(
+            layerID: provider, modelPath: layersByID[provider]?.imagePath) != nil else { return true }
+        if case .provider(.materialSource) = textureRegistry.resource(for: .layerSource(provider))?.publication.candidate.identity {
+            return true
+        }
+        return false
     }
 
     func baseMaterialTextureSource(

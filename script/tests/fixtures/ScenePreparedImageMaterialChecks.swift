@@ -285,7 +285,7 @@ private func preparedImageMaterialProgramChecks(
         name: "alpha", materialPath: "materials/retained.json")
     let original = Program(baseMaterialBindings: [12: .init(layerID: 12, source: .materialPass,
         slotIndex: 0, provider: .current,
-        fallbackAsset: .init(virtualPath: "textures/retained", purpose: .premultipliedColor)!),
+        fallback: .asset(.init(virtualPath: "textures/retained", purpose: .premultipliedColor)!)),
         13: .init(layerID: 13, source: .layerInstance, slotIndex: 0, provider: .previous),
         14: .init(layerID: 14, source: .materialPass, slotIndex: 0,
             provider: .userProperty(.init(propertyKey: "retained-cover", purpose: .premultipliedColor)!))],
@@ -336,4 +336,78 @@ private func preparedImageMaterialProgramChecks(
             && !prepared.preparingDynamicImageMaterials([:]).hasLitImageConsumers,
         "preparingDoesNotMutateOriginal": original.dynamicLightingProfilesByModelPath.isEmpty
     ]
+}
+
+func namedBaseMaterialInstanceChecks() -> [String: Bool] {
+    var checks: [String: Bool] = [:]
+    let userTexture = SceneEffectTextureInput(kind: .property, value: "renamedCover")
+    for providerID in [42, 792] {
+        let target = SceneNamedTextureReference(providerLayerID: providerID, variant: .primary)
+        let producer = SceneRenderDescriptor.Layer(id: providerID, contentKind: "image",
+            imagePath: "models/moving-source.json", effects: [], visible: false)
+        for (kind, variant, inputs, accepted) in [
+            ("solid", "a", [userTexture], true),
+            ("solid", "a", [], true),
+            ("image", "a", [userTexture], false),
+            ("solid", "b", [userTexture], false),
+        ] {
+            let consumer = SceneRenderDescriptor.Layer(id: 501, dependencyLayerIDs: [providerID],
+                contentKind: kind, imagePath: "models/renamed-consumer.json", effects: [],
+                proceduralSolidSource: .neutral)
+            let instance = SceneDocument.SceneLayerMaterialInstance(id: 502,
+                textureSlots: ["_rt_imageLayerComposite_\(providerID)_\(variant)"],
+                userTextureInputs: inputs.map(Optional.some), hasUserTextureOverride: !inputs.isEmpty,
+                combos: ["version": 2], unknownKeys: [], isMalformed: false)
+            let result = SceneBaseMaterialProviderBindingCompiler.compile(
+                descriptor: .init(layers: [consumer, producer], modelMaterialLinks: [], materialPasses: [],
+                    texturePropertyKeys: [userTexture.value]),
+                materialInstancesByLayerID: [501: instance], scriptBindings: [], materialPropertyTargets: [])
+            let binding = result.baseMaterialBindings[501]
+            checks["named-\(providerID)-\(kind)-\(variant)-\(inputs.count)"] = accepted
+                ? result.namedSources == [501: target] && result.assetDemands.isEmpty
+                    && (inputs.isEmpty ? binding?.provider == .named(target)
+                        : binding?.fallback == .named(target) && result.userPropertyDemands.count == 1)
+                : binding == nil && result.namedSources.isEmpty
+        }
+    }
+    let provider = SceneRenderDescriptor.Layer(id: 42, contentKind: "image",
+        imagePath: "models/moving-source.json", effects: [], visible: false)
+    let consumer = SceneRenderDescriptor.Layer(id: 501, dependencyLayerIDs: [42],
+        contentKind: "solid", imagePath: "models/renamed-consumer.json", effects: [],
+        proceduralSolidSource: .neutral)
+    let consumerInstance = SceneDocument.SceneLayerMaterialInstance(id: 502,
+        textureSlots: ["_rt_imageLayerComposite_42_a"], userTextureInputs: [],
+        hasUserTextureOverride: false, combos: ["version": 2],
+        unknownKeys: [], isMalformed: false)
+    let providerInstance = SceneDocument.SceneLayerMaterialInstance(id: 420,
+        textureSlots: ["materials/green.png"], userTextureInputs: [],
+        hasUserTextureOverride: false, combos: [:], unknownKeys: [], isMalformed: false)
+    let withProviderInstance = SceneBaseMaterialProviderBindingCompiler.compile(
+        descriptor: .init(layers: [consumer, provider], modelMaterialLinks: [], materialPasses: [],
+            texturePropertyKeys: []),
+        materialInstancesByLayerID: [501: consumerInstance, 42: providerInstance],
+        scriptBindings: [], materialPropertyTargets: [])
+    checks["named-provider-material-instance-is-rejected"] =
+        withProviderInstance.baseMaterialBindings[501] == nil
+        && withProviderInstance.namedSources.isEmpty
+    let target = SceneNamedTextureReference(providerLayerID: 42, variant: .primary)
+    let equalInstance = SceneDocument.SceneLayerMaterialInstance(id: 502,
+        textureSlots: [target.authoredName], userTextureInputs: [userTexture],
+        hasUserTextureOverride: true, combos: ["version": 2],
+        unknownKeys: [], isMalformed: false)
+    let equalPass = SceneRenderDescriptor.MaterialPassDescriptor(
+        materialPath: "materials/paired.json", passIndex: 0, shaderPath: "genericimage",
+        textureSlots: [target.authoredName], userTextureInputs: [nil],
+        texturePaths: [target.authoredName])
+    let equalResult = SceneBaseMaterialProviderBindingCompiler.compile(
+        descriptor: .init(layers: [consumer, provider],
+            modelMaterialLinks: [.init(modelPath: "models/renamed-consumer.json",
+                materialPath: "materials/paired.json")],
+            materialPasses: [equalPass], texturePropertyKeys: [userTexture.value]),
+        materialInstancesByLayerID: [501: equalInstance],
+        scriptBindings: [], materialPropertyTargets: [])
+    checks["named-equal-slot-keeps-fallback"] =
+        equalResult.baseMaterialBindings[501]?.fallback == SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding.Fallback.named(target)
+        && equalResult.namedSources == [501: target]
+    return checks
 }

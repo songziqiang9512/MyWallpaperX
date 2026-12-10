@@ -49,7 +49,7 @@ HARNESS = r'''
                 sourcePlan = runtime.sourcePreparationPlan(
                     authoredLayerIDs: order.filter { liveIDs.contains($0) },
                     availableExecutionLayerIDs: graph.intersection(liveIDs),
-                    visibleRootLayerIDs: roots, activeStaticModelConsumerLayerIDs: models,
+                    visibleRootLayerIDs: roots, directConsumers: (activeModels: models, replacedBaseMaterials: []),
                     topologyRevision: revision, sourceAfterLayerIDByLayerID: {
                         sourceProjections += 1
                         return (sources, [], [])
@@ -138,7 +138,7 @@ HARNESS = r'''
             visibleLayerIDs: [77, 88], executableUtilityConsumerLayerIDs: [], device: device)
         let modelSourcePlan = prefixModelRuntime.sourcePreparationPlan(authoredLayerIDs: [77, 12, 22, 88],
             availableExecutionLayerIDs: [22, 88], visibleRootLayerIDs: [77, 88],
-            activeStaticModelConsumerLayerIDs: [77], topologyRevision: 0,
+            directConsumers: (activeModels: [77], replacedBaseMaterials: []), topologyRevision: 0,
             sourceAfterLayerIDByLayerID: { ([12: 12], [], []) })!
         let prefixModel = prefixModelRuntime.preparationSchedule(sourcePlan: modelSourcePlan,
             excludingSlotsByConsumerLayerID: [:])!
@@ -178,25 +178,25 @@ HARNESS = r'''
             let before = unavailable()
             let independent = shared.sourcePreparationPlan(authoredLayerIDs: order,
                 availableExecutionLayerIDs: visible, visibleRootLayerIDs: visible,
-                activeStaticModelConsumerLayerIDs: [], topologyRevision: 0,
+                directConsumers: (activeModels: [], replacedBaseMaterials: []), topologyRevision: 0,
                 sourceAfterLayerIDByLayerID: { ([:], [], []) })!
             let ready = shared.preparationSchedule(sourcePlan: independent,
                 excludingSlotsByConsumerLayerID: [:])!
             let prefix = shared.sourcePreparationPlan(authoredLayerIDs: order,
                 availableExecutionLayerIDs: visible, visibleRootLayerIDs: visible,
-                activeStaticModelConsumerLayerIDs: [], topologyRevision: 1,
+                directConsumers: (activeModels: [], replacedBaseMaterials: []), topologyRevision: 1,
                 sourceAfterLayerIDByLayerID: { ([p:p], [], []) })!
             let ordered = shared.preparationSchedule(sourcePlan: prefix,
                 excludingSlotsByConsumerLayerID: [:])!
             let lateOnly = shared.sourcePreparationPlan(authoredLayerIDs: order,
                 availableExecutionLayerIDs: visible, visibleRootLayerIDs: [p,d],
-                activeStaticModelConsumerLayerIDs: [], topologyRevision: 1,
+                directConsumers: (activeModels: [], replacedBaseMaterials: []), topologyRevision: 1,
                 sourceAfterLayerIDByLayerID: { ([:], [], []) })!
             var historyProjectionCalls = 0
             func historySource() -> SceneDependencyRenderPlan.SourcePreparationPlan {
                 shared.sourcePreparationPlan(authoredLayerIDs: order,
                     availableExecutionLayerIDs: visible, visibleRootLayerIDs: [c,d],
-                    activeStaticModelConsumerLayerIDs: [], topologyRevision: 2,
+                    directConsumers: (activeModels: [], replacedBaseMaterials: []), topologyRevision: 2,
                     sourceAfterLayerIDByLayerID: {
                         historyProjectionCalls += 1
                         return ([p:p], [p], [])
@@ -232,7 +232,7 @@ HARNESS = r'''
         }
         let raw = runtime.sourcePreparationPlan(authoredLayerIDs: [11, 55],
             availableExecutionLayerIDs: [55], visibleRootLayerIDs: [55],
-            activeStaticModelConsumerLayerIDs: [], topologyRevision: 2,
+            directConsumers: (activeModels: [], replacedBaseMaterials: []), topologyRevision: 2,
             sourceAfterLayerIDByLayerID: { ([:], [], []) })!
         let requested = runtime.preparationSchedule(sourcePlan: raw,
             excludingSlotsByConsumerLayerID: [:])!

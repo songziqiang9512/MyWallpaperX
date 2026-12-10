@@ -411,7 +411,7 @@ NATIVE_MAIN = r'''
         let memoRoots = [[2], [], [2]].map { prepared -> [Int] in
             runtime.sourcePreparationPlan(authoredLayerIDs: [2, 40, 11],
                 availableExecutionLayerIDs: [11, 40], visibleRootLayerIDs: [2, 40],
-                activeStaticModelConsumerLayerIDs: Set(prepared), topologyRevision: 0,
+                directConsumers: (activeModels: Set(prepared), replacedBaseMaterials: []), topologyRevision: 0,
                 sourceAfterLayerIDByLayerID: { [:] }).flatMap {
                     runtime.preparationSchedule(sourcePlan: $0, excludingSlotsByConsumerLayerID: [:])
                 }?.preparationLayerIDs.sorted() ?? [-1]

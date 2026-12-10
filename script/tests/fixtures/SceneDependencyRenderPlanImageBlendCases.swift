@@ -1,4 +1,43 @@
 extension Harness {
+    static func baseMaterialNamedSourceChecks() -> [String: Bool] {
+        let consumer = SceneRenderDescriptor.Layer(id: 501, contentKind: "solid",
+            utilityLayer: nil, dependencyLayerIDs: [502], childLayerIDs: [], visible: true, effects: [])
+        let provider = SceneRenderDescriptor.Layer(id: 502, contentKind: "image",
+            utilityLayer: nil, dependencyLayerIDs: [], childLayerIDs: [], visible: false, effects: [])
+        let plan = SceneDependencyRenderPlan(descriptor: .init(layers: [consumer, provider], renderOrderLayerIDs: [501, 502]),
+            visibleLayerIDs: [501], baseMaterialNamedSources: [501: .init(providerLayerID: 502, variant: .primary)])
+        func schedule(_ replaced: Set<Int>) -> SceneDependencyRenderPlan.PreparationSchedule? {
+            plan.sourcePreparationPlan(authoredLayerIDs: [501, 502], availableExecutionLayerIDs: [],
+                visibleRootLayerIDs: [501], activeStaticModelConsumerLayerIDs: [],
+                replacedBaseMaterialNamedConsumers: replaced, sourceAfterLayerIDByLayerID: [:])?.preparationSchedule()
+        }
+        var modelConsumer = SceneRenderDescriptor.Layer(id: 503, contentKind: "model",
+            utilityLayer: nil, dependencyLayerIDs: [502], childLayerIDs: [], visible: true, effects: [])
+        modelConsumer.staticModelPath = "models/shared.mdl"
+        var sharedDescriptor = SceneRenderDescriptor(layers: [consumer, provider, modelConsumer],
+            renderOrderLayerIDs: [501, 502, 503])
+        sharedDescriptor.modelMaterialLinks = [
+            .init(modelPath: "models/shared.mdl", materialPath: "materials/shared.json")
+        ]
+        sharedDescriptor.materialPasses = [
+            .init(materialPath: "materials/shared.json", passIndex: 0,
+                texturePaths: ["_rt_imageLayerComposite_502_a"],
+                textureSlots: ["_rt_imageLayerComposite_502_a"], userTextureInputs: [nil])
+        ]
+        let sharedPlan = SceneDependencyRenderPlan(descriptor: sharedDescriptor,
+            visibleLayerIDs: [501, 503],
+            baseMaterialNamedSources: [501: .init(providerLayerID: 502, variant: .primary)])
+        return [
+            "defaultRequestsForwardSource": schedule([])?.prepassProviderLayerIDs == [502],
+            "readyOverrideDropsDemand": schedule([501])?.prepassProviderLayerIDs.isEmpty == true,
+            "absentOverrideRestoresDemand": schedule([])?.prepassProviderLayerIDs == [502],
+            "baseSourceDoesNotClaimEffect": plan.requiredEffectConsumerLayerIDs.isEmpty,
+            "modelSharedProviderKeepsBaseSource": sharedPlan.baseMaterialNamedSources[501] != nil,
+            "modelSharedProviderRemainsRequired": sharedPlan.requiredProviderLayerIDs.contains(502),
+            "modelSharedBindingIsCompiled": sharedPlan.staticModelBindingsByConsumerLayerID[503] != nil,
+        ]
+    }
+
     static func imageBlendResults() -> [String: Any] {
         let imageBlend = imageBlendBinding()
         let parentBase = imageBlendBinding(providerVisible: true, providerChildLayerIDs: [305])

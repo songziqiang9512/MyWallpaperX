@@ -133,6 +133,7 @@ nonisolated extension SceneMetalRenderer {
             verifiedXRayStageKeys: verifiedXRayStageKeys,
             preparedNamedInputBindingsByConsumerLayerID: resolvedMaterialRuntime?
                 .preparedNamedInputBindingsByConsumerLayerID ?? [:],
+            baseMaterialNamedSources: baseMaterialProviderBindings.namedSources,
             device: device
         )
         self.dependencyRuntime = dependencyRuntime

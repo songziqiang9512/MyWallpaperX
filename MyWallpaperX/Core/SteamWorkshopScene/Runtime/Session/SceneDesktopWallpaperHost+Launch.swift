@@ -263,10 +263,25 @@ extension SceneDesktopWallpaperHost {
         else { throw SceneDesktopWallpaperHostLaunchError.noSurface }
         let textureUploadCommandQueue = SceneTextureUploadCommandQueue()
         let propertyLayerVisibilityTargets = runtimeInput.propertyBindingProgram.liveLayerVisibilityTargets
+        let materialPropertyTargets = Set(runtimeInput.propertyBindingProgram.instructions.map(\.target))
+        let provenMaterialBindings = model.propertyVectorProjection.materialBindings
+        let loweredMaterialModelPaths = Set(provenMaterialBindings.filter(\.canLowerToCompositor).map(\.modelPath))
+        var baseMaterialProviderBindings = SceneBaseMaterialProviderBindingCompiler.compile(
+                descriptor: runtimeInput.renderDescriptor,
+                materialInstancesByLayerID:
+                    model.sceneDocument.materialInstancesByLayerID,
+                scriptBindings: model.sceneDocument.scriptBindings,
+                materialPropertyTargets: materialPropertyTargets,
+                materialColorTargets: model.propertyVectorProjection.dynamicImageMaterialColorTargets
+                    .filter { loweredMaterialModelPaths.contains($0.key) },
+                provenBindings: provenMaterialBindings,
+                defaultScreenReflectionsEnabled: sceneRenderQuality.reflections == .enabled
+            )
         let deferredBaseImageLayerIDs = Self.deferredEffectlessBaseImageLayerIDs(
             in: runtimeInput.renderDescriptor,
             bindingProgram: runtimeInput.propertyBindingProgram,
-            effectivePropertyValues: runtimeInput.effectivePropertyValues
+            effectivePropertyValues: runtimeInput.effectivePropertyValues,
+            baseMaterialNamedSources: baseMaterialProviderBindings.namedSources
         )
         let requestedSampleCount = sceneRenderQuality.antiAliasing.sampleCount
         let deviceSampleCount = requestedSampleCount > 1 && device.supportsFamily(.apple7) && device.supportsTextureSampleCount(requestedSampleCount) ? requestedSampleCount : 1
@@ -472,9 +487,6 @@ extension SceneDesktopWallpaperHost {
 #if DEBUG
         logPrepareStage("prepare-admission")
 #endif
-        let materialPropertyTargets = Set(runtimeInput.propertyBindingProgram.instructions.map(\.target))
-        let provenMaterialBindings = model.propertyVectorProjection.materialBindings
-        let loweredMaterialModelPaths = Set(provenMaterialBindings.filter(\.canLowerToCompositor).map(\.modelPath))
         let textureResolver = SceneTexturePathResolver(
             resourceView: model.resourceView, descriptor: runtimeInput.renderDescriptor)
         let resolvedMaterialCatalog = try SceneResolvedMaterialRuntimeCatalog(
@@ -505,17 +517,6 @@ extension SceneDesktopWallpaperHost {
             (resourcesStageStart - prepareEntry) * 1000
         )
 #endif
-        var baseMaterialProviderBindings = SceneBaseMaterialProviderBindingCompiler.compile(
-                descriptor: runtimeInput.renderDescriptor,
-                materialInstancesByLayerID:
-                    model.sceneDocument.materialInstancesByLayerID,
-                scriptBindings: model.sceneDocument.scriptBindings,
-                materialPropertyTargets: materialPropertyTargets,
-                materialColorTargets: model.propertyVectorProjection.dynamicImageMaterialColorTargets
-                    .filter { loweredMaterialModelPaths.contains($0.key) },
-                provenBindings: provenMaterialBindings,
-                defaultScreenReflectionsEnabled: sceneRenderQuality.reflections == .enabled
-            )
         let modelMaterialPlan = try ScenePreparedStaticModelResources.compileMaterialPlan(
             descriptor: runtimeInput.renderDescriptor, resourceView: model.resourceView,
             shadowsEnabled: sceneRenderQuality.shadows.isEnabled,

@@ -6,12 +6,13 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 import unittest
 
 from script.web.web_benchmark_capture import png_rgb_pixels
-from script.tests.scene.test_scene_directional_shadow_integration import png
+from script.tests.scene.test_scene_directional_shadow_integration import png, quad
 from script.tests.support.scene_pkg_fixture import make_package
 
 
@@ -103,8 +104,59 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             raise unittest.SkipTest("requires explicitly frozen Debug App executable")
         cls.app = Path(executable).resolve(strict=True)
 
-    def run_provider(self, conditional=True, consumer=True, launch="off", live=None, consumer_hidden=False, optional=False, shadow=False, inactive_direct=False, solid_graph=False, solid_mask=False, forward_visible=False, media_sampler=None):
+    def run_provider(self, conditional=True, consumer=True, launch="off", live=None, consumer_hidden=False, optional=False, shadow=False, inactive_direct=False, solid_graph=False, solid_mask=False, forward_visible=False, media_sampler=None, base_slot=None):
         project, entries = fixture_entries(conditional, consumer, consumer_hidden, optional or media_sampler is not None, shadow, solid_graph, solid_mask)
+        if base_slot is not None:
+            scene = json.loads(entries["scene.json"])
+            source, effect_reader, peer = scene["objects"]
+            reader = {"id": 44, "image": "models/util/solidlayer.json", "origin": "64 64 0",
+                      "size": "24 24", "dependencies": [11],
+                      "instance": {"id": 440, "textures": ["_rt_imageLayerComposite_11_a"]}}
+            effect_reader["origin"] = "88 64 0"
+            if base_slot in ("solid", "shared-solid"):
+                visibility = source.get("visible")
+                source.clear()
+                source.update({"id": 11, "name": "Red source display",
+                    "image": "models/util/solidlayer.json", "origin": "24 64 0",
+                    "size": "24 24", "color": "1 0 0", "visible": visibility})
+            model = None
+            if base_slot == "static-model":
+                model = {"id": 55, "name": "Hidden model albedo consumer",
+                    "model": "models/shared.mdl", "origin": "0 128 0",
+                    "scale": "1 -1 1", "perspective": False, "visible": False,
+                    "dependencies": [11]}
+                entries["models/shared.mdl"] = quad(24, 48, 64, 88, 0,
+                    "materials/shared.json")
+                entries["materials/shared.json"] = json.dumps({"passes": [{
+                    "shader": "genericimage",
+                    "textures": ["_rt_imageLayerComposite_11_a"],
+                    "combos": {"LIGHTING": 0}}]}).encode()
+            scene["objects"] = [reader, source, peer] + (
+                [effect_reader] if base_slot in ("shared", "shared-solid") else []) + (
+                [model] if model is not None else [])
+            material = json.loads(entries["materials/blue.json"])
+            if base_slot == "material":
+                material["passes"][0].update(shader="source_swizzle", blending="normal",
+                    depthtest="disabled", depthwrite="disabled", cullmode="nocull")
+                entries["shaders/source_swizzle.vert"] = entries["shaders/own_sample.vert"]
+                entries["shaders/source_swizzle.frag"] = (
+                    b'uniform sampler2D g_Texture0; // {"label":"ui_editor_properties_albedo"}\n'
+                    b'varying vec2 v_TexCoord;\n'
+                    b'void main(){gl_FragColor=texSample2D(g_Texture0,v_TexCoord).bgra;}\n')
+            elif base_slot == "sprite":
+                material["passes"][0]["textures"] = ["materials/flipbook.tex"]
+                atlas = b"TEXV0005\0TEXI0001\0" + struct.pack("<7I", 7, 4, 4, 4, 4, 4, 0)
+                atlas += b"TEXB0002\0" + struct.pack("<I", 2)
+                for color in (0xF81F, 0x07FF):
+                    atlas += struct.pack("<6IHHI", 1, 4, 4, 0, 8, 8, color, color, 0)
+                atlas += b"TEXS0002\0" + struct.pack("<I", 2)
+                for index in range(2):
+                    atlas += struct.pack("<If6f", index, 0.6, 0, 0, 1, 0, 0, 1)
+                entries["materials/flipbook.tex"] = atlas
+            elif base_slot != "static-model":
+                source.update(alpha=0.25, color="1 0 0")
+            entries.update({"scene.json": json.dumps(scene).encode(),
+                            "materials/blue.json": json.dumps(material).encode()})
         if media_sampler is not None:
             scene = json.loads(entries["scene.json"])
             source, reader, _ = scene["objects"]
@@ -183,6 +235,8 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             command = [str(self.app), "--mwx-debug-scene-root", str(content), "--mwx-debug-scene-duration", "6", "--mwx-debug-scene-evidence-dir", str(evidence), "--mwx-debug-scene-properties-json", json.dumps({"mode": launch})]
             if live is not None:
                 command += ["--mwx-debug-scene-live-properties-json", json.dumps({"mode": live})]
+            if base_slot == "sprite":
+                command += ["--mwx-debug-scene-periodic-snapshot-interval", "0.5"]
             if media_sampler in ("regular", "renamed"):
                 (content / "cover.png").write_bytes(png((255, 0, 0, 128)))
                 command += ["--mwx-debug-scene-after-snapshot-delay", "2.5",
@@ -219,6 +273,8 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
                 saved = Path(destination) / self._testMethodName
                 if media_sampler is not None:
                     saved /= media_sampler
+                if base_slot is not None:
+                    saved /= base_slot
                 saved.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(content, saved / "content", dirs_exist_ok=True)
                 if evidence.exists():
@@ -234,6 +290,21 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
             self.assertIn("gpuDrained=true", log)
             self.assertRegex(log, r"state=completed frame=[1-9]\d* surface=\d+ gpu=completed")
             self.assertGreaterEqual(len(measured), 2)
+            if base_slot is not None:
+                if base_slot not in ("solid", "shared-solid"):
+                    self.assertTrue(all(value["green"] > 0 for value in measured.values()))
+                self.assertIn("phase=named-target-capture layer=11 status=succeeded", log)
+                colors = {tuple(value["center"]) for value in measured.values()}
+                expected = {"material": {(255, 0, 0)}, "sprite": {(255, 0, 255), (0, 255, 255)},
+                    "solid": {(64, 0, 0)}, "shared-solid": {(64, 0, 0)},
+                    "static-model": {(0, 0, 255)}}
+                self.assertEqual(colors, expected.get(base_slot, {(0, 0, 255)}))
+                if base_slot == "material":
+                    self.assertIn("source material encoded: layer=11 ", log)
+                if base_slot in ("shared", "shared-solid"):
+                    self.assertIn("phase=named-target-binding layer=22 status=succeeded", log)
+                    self.assertTrue(all(value["latePixel"] == value["center"] for value in measured.values()))
+                return log, preview, measured
             if media_sampler in ("regular", "renamed"):
                 self.assertEqual(measured["scene-ready-window.png"]["center"], [0, 0, 128])
                 self.assertEqual(measured["scene-after-window.png"]["center"], [128, 0, 0])
@@ -336,6 +407,26 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
     def test_launch_hidden_conditional_provider_remains_available(self):
         self.run_provider()
 
+    def test_base_slot_image_keeps_pixels_with_or_without_effect_consumer(self):
+        for route in ("image", "shared"):
+            with self.subTest(route=route):
+                self.run_provider(base_slot=route)
+
+    def test_base_slot_solid_keeps_pixels_with_effect_consumer(self):
+        _, _, alone = self.run_provider(base_slot="solid")
+        _, _, shared = self.run_provider(base_slot="shared-solid")
+        self.assertEqual(alone["scene-after-window.png"]["center"],
+                         shared["scene-after-window.png"]["center"])
+
+    def test_base_slot_keeps_provider_shared_with_hidden_static_model(self):
+        self.run_provider(base_slot="static-model")
+
+    def test_base_slot_consumes_hidden_material_before_source_becomes_visible(self):
+        self.run_provider(base_slot="material", live="on")
+
+    def test_base_slot_consumes_each_frame_of_multi_image_tex(self):
+        self.run_provider(base_slot="sprite")
+
     def test_hidden_unconsumed_image_stays_deferred(self):
         _, preview, _ = self.run_provider(consumer=False)
         self.assertRegex(preview, r"deferred=1\b")
@@ -359,3 +450,6 @@ class SceneHiddenProviderIntegrationTests(unittest.TestCase):
         for sampler in ("regular", "renamed", "normal", "noise-default"):
             with self.subTest(sampler=sampler):
                 self.run_provider(media_sampler=sampler)
+
+if __name__ == "__main__":
+    unittest.main()

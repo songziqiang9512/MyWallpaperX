@@ -78,6 +78,7 @@ nonisolated final class SceneDependencyFrameRuntime {
     let providerBindingsByLayerID: [Int: [SceneDependencyRenderPlan.Binding]]
     let nonStaticModelProviderLayerIDs: Set<Int>
     let staticModelProviderLayerIDs: Set<Int>
+    private let baseMaterialProviderLayerIDs: Set<Int>
     let staticModelConsumerLayerIDsByProviderLayerID: [Int: Set<Int>]
     private let captureTelemetry = SceneGPUCompletionTelemetry(phase: "named-target-capture")
     private let namedGraphOutputPublicationTelemetry = SceneGPUCompletionTelemetry(
@@ -98,6 +99,7 @@ nonisolated final class SceneDependencyFrameRuntime {
         let availableExecutionLayerIDs: Set<Int>
         let visibleRootLayerIDs: Set<Int>
         let activeStaticModelConsumerLayerIDs: Set<Int>
+        let replacedBaseMaterialNamedConsumers: Set<Int>
         let topologyRevision: UInt64
         let sourcePlan: SceneDependencyRenderPlan.SourcePreparationPlan?
         var excludedSlots: [Int: Set<SceneEffectPassSlot>]?
@@ -126,6 +128,7 @@ nonisolated final class SceneDependencyFrameRuntime {
         admittedResolvedMaterialReferences: Set<SceneDependencyRenderPlan.Reference> = [],
         preparedNamedInputBindingsByConsumerLayerID:
             [Int: [SceneDependencyRenderPlan.Binding]] = [:],
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:],
         device: MTLDevice
     ) {
         self.plan = SceneDependencyRenderPlan(
@@ -136,7 +139,8 @@ nonisolated final class SceneDependencyFrameRuntime {
             admittedResolvedMaterialReferences:
                 admittedResolvedMaterialReferences,
             preparedNamedInputBindingsByConsumerLayerID:
-                preparedNamedInputBindingsByConsumerLayerID
+                preparedNamedInputBindingsByConsumerLayerID,
+            baseMaterialNamedSources: baseMaterialNamedSources
         )
         self.targetPool = SceneNamedRenderTargetPool(
             device: device, pixelFormat: descriptor.colorTargetFormat.metalPixelFormat
@@ -167,6 +171,7 @@ nonisolated final class SceneDependencyFrameRuntime {
         providerBindingsByLayerID = providerBindings
         nonStaticModelProviderLayerIDs = nonStaticModelProviders
         staticModelProviderLayerIDs = staticModelProviders
+        baseMaterialProviderLayerIDs = Set(self.plan.baseMaterialNamedSources.values.map(\.providerLayerID))
         staticModelConsumerLayerIDsByProviderLayerID = staticModelConsumersByProvider
     }
 
@@ -188,7 +193,8 @@ nonisolated final class SceneDependencyFrameRuntime {
 
     func sourcePreparationPlan(
         authoredLayerIDs: [Int], availableExecutionLayerIDs: Set<Int>,
-        visibleRootLayerIDs: Set<Int>, activeStaticModelConsumerLayerIDs: Set<Int>,
+        visibleRootLayerIDs: Set<Int>,
+        directConsumers: (activeModels: Set<Int>, replacedBaseMaterials: Set<Int>),
         topologyRevision: UInt64,
         sourceAfterLayerIDByLayerID: () -> (points: [Int: Int], previousEligible: Set<Int>, enclosed: Set<Int>)
     ) -> SceneDependencyRenderPlan.SourcePreparationPlan? {
@@ -196,20 +202,23 @@ nonisolated final class SceneDependencyFrameRuntime {
            memo.authoredLayerIDs == authoredLayerIDs,
            memo.availableExecutionLayerIDs == availableExecutionLayerIDs,
            memo.visibleRootLayerIDs == visibleRootLayerIDs,
-           memo.activeStaticModelConsumerLayerIDs == activeStaticModelConsumerLayerIDs,
+           memo.activeStaticModelConsumerLayerIDs == directConsumers.activeModels,
+           memo.replacedBaseMaterialNamedConsumers == directConsumers.replacedBaseMaterials,
            memo.topologyRevision == topologyRevision { return memo.sourcePlan }
         let sources = sourceAfterLayerIDByLayerID()
         let plan = plan.sourcePreparationPlan(authoredLayerIDs: authoredLayerIDs,
             availableExecutionLayerIDs: availableExecutionLayerIDs,
             visibleRootLayerIDs: visibleRootLayerIDs,
-            activeStaticModelConsumerLayerIDs: activeStaticModelConsumerLayerIDs,
+            activeStaticModelConsumerLayerIDs: directConsumers.activeModels,
+            replacedBaseMaterialNamedConsumers: directConsumers.replacedBaseMaterials,
             sourceAfterLayerIDByLayerID: sources.points,
             previousEligibleProviderLayerIDs: sources.previousEligible,
             previousIneligibleConsumerLayerIDs: sources.enclosed)
         preparationMemo = .init(authoredLayerIDs: authoredLayerIDs,
             availableExecutionLayerIDs: availableExecutionLayerIDs,
             visibleRootLayerIDs: visibleRootLayerIDs,
-            activeStaticModelConsumerLayerIDs: activeStaticModelConsumerLayerIDs,
+            activeStaticModelConsumerLayerIDs: directConsumers.activeModels,
+            replacedBaseMaterialNamedConsumers: directConsumers.replacedBaseMaterials,
             topologyRevision: topologyRevision, sourcePlan: plan)
         return plan
     }
@@ -245,7 +254,7 @@ nonisolated final class SceneDependencyFrameRuntime {
     }
 
     nonisolated private enum CaptureTarget {
-        case target(MTLTexture)
+        case target(MTLTexture, SceneDependencyRenderPlan.Binding.Kind?)
         case finished(SceneGraphOutputPublicationResult)
     }
 
@@ -286,27 +295,21 @@ nonisolated final class SceneDependencyFrameRuntime {
             return .finished(.published)
         }
         let providerBindings = providerBindingsByLayerID[layer.id] ?? []
-        let hasStaticModelBindings = staticModelProviderLayerIDs
-            .contains(layer.id)
-        var captureFailureReason: String?
-        let extent = captureExtentForProvider(
-            layer: layer,
-            providerBindings: providerBindings,
-            hasStaticModelBinding: hasStaticModelBindings,
-            reservation: reservation,
-            frameEpoch: frameEpoch,
-            sourceTexture: sourceTexture,
-            sourceCandidate: sourceCandidate,
-            spriteFrame: spriteFrame,
-            layerMVP: layerMVP,
-            viewportSize: viewportSize,
-            failureReason: &captureFailureReason
-        )
-        let hasNormalBindings = !providerBindings.isEmpty
-        guard hasNormalBindings || hasStaticModelBindings else {
+        let hasStaticModelBinding = staticModelProviderLayerIDs.contains(layer.id)
+        let kind: SceneDependencyRenderPlan.Binding.Kind?
+        if hasStaticModelBinding && baseMaterialProviderLayerIDs.contains(layer.id)
+            && providerBindings.isEmpty {
+            // A provider shared with a static model uses the model's prepared
+            // source publication; the base slot only consumes that target.
+            kind = nil
+        } else {
+            kind = providerBindings.first?.kind ?? (baseMaterialProviderLayerIDs.contains(layer.id)
+                ? (layer.contentKind == "solid" ? .solidLayer : .imageLayerBlend) : nil)
+        }
+        guard kind != nil || hasStaticModelBinding else {
             return .finished(.invalid(reasonCode: "named-provider-binding-missing"))
         }
-        guard hasNormalBindings != hasStaticModelBindings else {
+        guard (kind != nil) != hasStaticModelBinding else {
             // Mixed image and static-model consumers are not a proven capture
             // shape. Keep the previous local radius instead of stopping the
             // frame; the consumer side still localizes its missing
@@ -315,6 +318,11 @@ nonisolated final class SceneDependencyFrameRuntime {
                 reasonCode: "named-provider-binding-shape-unsupported"
             ))
         }
+        var captureFailureReason: String?
+        let extent = captureExtentForProvider(layer: layer, kind: kind, reservation: reservation,
+            frameEpoch: frameEpoch, sourceTexture: sourceTexture, sourceCandidate: sourceCandidate,
+            spriteFrame: spriteFrame, layerMVP: layerMVP, viewportSize: viewportSize,
+            failureReason: &captureFailureReason)
         guard let extent else {
             // A reservation is this frame's identity proof for the provider.
             // Once it exists, failing to reconstruct the same extent is
@@ -330,23 +338,16 @@ nonisolated final class SceneDependencyFrameRuntime {
                         ?? "named-provider-capture-identity-invalid"
                 ))
         }
-        let binding = providerBindings.first
-        let providerTargetKind = binding.map {
-            EffectTargetReservation.Kind($0.kind)
-        }
-        guard binding == nil || providerBindings.allSatisfy({
-            EffectTargetReservation.Kind($0.kind) == providerTargetKind
-        }) else {
+        let providerTargetKind = kind.map(EffectTargetReservation.Kind.init)
+            ?? (layer.contentKind == "solid" ? .solidLayer : .image)
+        guard providerBindings.allSatisfy({ .init($0.kind) == providerTargetKind }) else {
             return .finished(.invalid(reasonCode: "named-provider-binding-kind-invalid"))
         }
         let target: MTLTexture
         if let reservation {
             guard reservation.frameEpoch == frameEpoch,
                   reservation.providerLayerID == layer.id,
-                  binding.map({
-                      reservation.kind == .init($0.kind)
-                  }) ?? (hasStaticModelBindings
-                      && reservation.kind == (layer.contentKind == "solid" ? .solidLayer : .image)),
+                  reservation.kind == providerTargetKind,
                   reservation.width == extent.width,
                   reservation.height == extent.height,
                   reservation.texture.width == extent.width,
@@ -375,7 +376,7 @@ nonisolated final class SceneDependencyFrameRuntime {
             target = pooledTarget
         }
 
-        return .target(target)
+        return .target(target, kind)
     }
 
     /// Raw image capture preserves straight alpha; other color inputs use
@@ -429,22 +430,20 @@ nonisolated final class SceneDependencyFrameRuntime {
         }
 #endif
         let target: MTLTexture
+        let kind: SceneDependencyRenderPlan.Binding.Kind?
         switch captureTarget(layer: layer, sourceTexture: sourceTexture,
             sourceCandidate: sourceCandidate, spriteFrame: spriteFrame, layerMVP: layerMVP,
             viewportSize: viewportSize, textureRegistry: textureRegistry) {
-        case let .target(value): target = value
+        case let .target(texture, captureKind): (target, kind) = (texture, captureKind)
         case let .finished(result):
             if result != .published { captureTelemetry.recordFailure(layerID: layer.id) }
             return result
         }
         let frameEpoch = textureRegistry.frameEpoch
         let reference = SceneNamedTextureReference(providerLayerID: layer.id, variant: .primary)
-        let binding = providerBindingsByLayerID[layer.id]?.first
-        let hasStaticModelBindings = staticModelProviderLayerIDs.contains(layer.id)
-
         let encoded: Bool
         var capturedContent: SceneTextureContent = .color(.resolved(.premultipliedAlpha))
-        switch binding?.kind {
+        switch kind {
         case .imageLayerBlend, .visibleImageGraphOutput:
             guard let sourceTexture else {
                 captureTelemetry.recordFailure(layerID: layer.id)
@@ -597,8 +596,7 @@ nonisolated final class SceneDependencyFrameRuntime {
                 return didEncode
             }
         case nil:
-            guard hasStaticModelBindings,
-                  let sourceTexture,
+            guard let sourceTexture,
                   let providerSource = Self.staticModelProviderSource(
                       layer: layer,
                       texture: sourceTexture,

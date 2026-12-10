@@ -71,7 +71,8 @@ extension SceneDependencyRenderPlan {
         executableUtilityConsumerLayerIDs: Set<Int>,
         verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey>,
         admittedResolvedMaterialReferences: Set<Reference> = [],
-        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:]
+        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:],
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
     ) {
         references = []
         namedReferenceConsumerLayerIDs = Set(descriptor.bindings.keys).union(descriptor.aggregates.keys)
@@ -79,6 +80,7 @@ extension SceneDependencyRenderPlan {
         multiProviderCandidateLayerIDs = Set(descriptor.aggregates.keys)
         bindingsByConsumerLayerID = descriptor.bindings
         multiProviderAggregatesByConsumerLayerID = descriptor.aggregates
+        self.baseMaterialNamedSources = baseMaterialNamedSources
         staticModelBindingsByConsumerLayerID = Dictionary(
             uniqueKeysWithValues: descriptor.staticModelConsumerProviders.map { consumer, provider in
                 (consumer, SceneStaticModelNamedTextureBinding(
@@ -89,6 +91,7 @@ extension SceneDependencyRenderPlan {
         requiredProviderLayerIDs = Set(descriptor.bindings.values.map(\.providerLayerID))
             .union(descriptor.aggregates.values.flatMap { $0.providerLayerIDs })
             .union(descriptor.staticModelConsumerProviders.values)
+            .union(baseMaterialNamedSources.values.map(\.providerLayerID))
         requiredGraphOutputProviderLayerIDs = descriptor.graphOutputProviderLayerIDs
         requiredEffectConsumerLayerIDs = Set(descriptor.bindings.keys).union(descriptor.aggregates.keys)
         staticLayerSourcePassthroughBlockedLayerIDs = []

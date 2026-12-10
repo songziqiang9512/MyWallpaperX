@@ -10,6 +10,10 @@ nonisolated struct SceneNamedTextureReference: Hashable, Sendable {
     let providerLayerID: Int
     let variant: Variant
 
+    var authoredName: String {
+        "\(Self.prefix)\(providerLayerID)_\(variant.rawValue)"
+    }
+
     nonisolated static func parse(_ rawValue: String?) -> SceneNamedTextureReference? {
         guard var suffix = rawValue, suffix.hasPrefix(prefix) else { return nil }
         suffix.removeFirst(prefix.count)

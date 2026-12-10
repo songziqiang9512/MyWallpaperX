@@ -7,7 +7,8 @@ extension SceneDesktopWallpaperHost {
     static func deferredEffectlessBaseImageLayerIDs(
         in descriptor: SceneRenderDescriptor,
         bindingProgram: ScenePropertyBindingProgram,
-        effectivePropertyValues: [String: SceneUserPropertyValue]
+        effectivePropertyValues: [String: SceneUserPropertyValue],
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference]
     ) -> Set<Int> {
         guard !descriptor.layers.contains(where: {
             $0.contentKind == "particle"
@@ -50,7 +51,7 @@ extension SceneDesktopWallpaperHost {
             + SceneNamedTextureDependencyReferenceAnalysis
                 .potentialNamedReferences(in: descriptor.layers)
         let sourceProviderLayerIDs = Set(namedReferences.map(\.providerLayerID))
-            .union(modelProviderLayerIDs)
+            .union(modelProviderLayerIDs).union(baseMaterialNamedSources.values.map(\.providerLayerID))
         return SceneDynamicLayerVisibilityRouteAdmission.layerIDs(
             in: descriptor,
             candidates: bindingProgram.liveConditionalLayerVisibilityTargets

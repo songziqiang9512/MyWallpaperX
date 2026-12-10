@@ -73,8 +73,12 @@ nonisolated extension SceneDependencyFrameRuntime {
             failureReason = "prepared-output-plan-invalid"
             return nil
         }
+        guard binding.providerLayerID == providerLayer.id else {
+            failureReason = "provider-layer-mismatch"
+            return nil
+        }
         guard let extent = Self.captureExtent(
-            binding: binding,
+            kind: binding.kind,
             providerLayer: providerLayer,
             providerTexture: providerTexture,
             providerCandidate: providerCandidate,
@@ -188,8 +192,7 @@ nonisolated extension SceneDependencyFrameRuntime {
 
     func captureExtentForProvider(
         layer: SceneRenderDescriptor.Layer,
-        providerBindings: [SceneDependencyRenderPlan.Binding],
-        hasStaticModelBinding: Bool,
+        kind: SceneDependencyRenderPlan.Binding.Kind?,
         reservation: EffectTargetReservation?,
         frameEpoch: UInt64,
         sourceTexture: MTLTexture?,
@@ -214,9 +217,9 @@ nonisolated extension SceneDependencyFrameRuntime {
             // target stays authoritative across enclosing and main viewports.
             return (reservation.width, reservation.height)
         }
-        if let binding = providerBindings.first {
+        if let kind {
             return Self.captureExtent(
-                binding: binding,
+                kind: kind,
                 providerLayer: layer,
                 providerTexture: sourceTexture,
                 providerCandidate: sourceCandidate,
@@ -226,7 +229,6 @@ nonisolated extension SceneDependencyFrameRuntime {
                 failureReason: &failureReason
             )
         }
-        guard hasStaticModelBinding else { return nil }
         return Self.staticModelCaptureExtent(
             providerLayer: layer,
             providerTexture: sourceTexture,
@@ -253,7 +255,7 @@ nonisolated extension SceneDependencyFrameRuntime {
     }
 
     static func captureExtent(
-        binding: SceneDependencyRenderPlan.Binding,
+        kind: SceneDependencyRenderPlan.Binding.Kind,
         providerLayer: SceneRenderDescriptor.Layer,
         providerTexture: MTLTexture?,
         providerCandidate: SceneTextureCandidate?,
@@ -265,10 +267,9 @@ nonisolated extension SceneDependencyFrameRuntime {
         usesPreparedGraphOutput: Bool = false,
         failureReason: inout String?
     ) -> (width: Int, height: Int)? {
-        switch binding.kind {
+        switch kind {
         case .imageLayerBlend, .visibleImageGraphOutput:
-            guard binding.providerLayerID == providerLayer.id,
-                  let providerTexture,
+            guard let providerTexture,
                   providerTexture.textureType == .type2D,
                   providerTexture.sampleCount == 1,
                   providerTexture.usage.contains(.shaderRead) else {
@@ -301,8 +302,7 @@ nonisolated extension SceneDependencyFrameRuntime {
                 height: preparedOutputExtent?.height ?? providerTexture.height
             )
         case .geometryLayer:
-            guard binding.providerLayerID == providerLayer.id,
-                  let providerTexture,
+            guard let providerTexture,
                   let geometryProduct,
                   geometryProduct.matchesInstalledSource(
                       layerID: providerLayer.id,
@@ -322,10 +322,6 @@ nonisolated extension SceneDependencyFrameRuntime {
             }
             return extent
         case .resolvedMaterial:
-            guard binding.providerLayerID == providerLayer.id else {
-                failureReason = "provider-layer-mismatch"
-                return nil
-            }
             if let preparedOutputExtent {
                 // A prepared graph owns its output extent, including utility
                 // graphs whose source is an enclosing local attachment.
@@ -368,10 +364,6 @@ nonisolated extension SceneDependencyFrameRuntime {
                 height: Int(geometry.pixelSize.height.rounded(.up))
             )
         case .solidLayer:
-            guard binding.providerLayerID == providerLayer.id else {
-                failureReason = "provider-layer-mismatch"
-                return nil
-            }
             guard let providerTexture else {
                 failureReason = "solid-provider-texture-missing"
                 return nil

@@ -13,6 +13,7 @@ nonisolated extension SceneMetalRenderer {
         dependencyRuntime.requiresCapture(for: id)
             || dependencyRuntime.requiresGraphOutputCapture(for: id)
             || dependencyRuntime.plan.namedReferenceConsumerLayerIDs.contains(id)
+            || dependencyRuntime.plan.baseMaterialNamedSources[id] != nil
             || staticModelResources.namedAlbedoLayerIDs.contains(id)
     }
 
@@ -458,18 +459,21 @@ nonisolated extension SceneMetalRenderer {
             case "image", "solid", "text":
                 guard let imagePipeline,
                       !modelFrame.unavailableImageMaterialLayerIDs.contains(layer.id) else { continue }
+                let videoLayerID = baseMaterialProviderBindings.namedSources[layer.id]?.providerLayerID ?? layer.id
                 if baseSelection.hasPendingAuthoredVideo {
-                    initialVideoPresentation?.pendingLayerIDs.insert(layer.id)
+                    initialVideoPresentation?.pendingLayerIDs.insert(videoLayerID)
                 }
                 let observesOrdinaryVideo: Bool
                 if reusesPreparedOutput || layerMainPass !== mainPass {
                     observesOrdinaryVideo = false
                 } else if case .provider(.video)? = baseSource?.candidate?.identity {
                     observesOrdinaryVideo = true
+                } else if case .provider(.namedLayerTarget)? = baseSource?.candidate?.identity {
+                    observesOrdinaryVideo = imageTextures.initialVideoReadiness?[videoLayerID] != nil
                 } else if baseSelection.hasPendingAuthoredVideo {
                     observesOrdinaryVideo = true
                 } else if case .missing = baseSelection {
-                    observesOrdinaryVideo = imageTextures.initialVideoReadiness?[layer.id] == .unavailable
+                    observesOrdinaryVideo = imageTextures.initialVideoReadiness?[videoLayerID] == .unavailable
                 } else {
                     observesOrdinaryVideo = false
                 }
@@ -503,8 +507,8 @@ nonisolated extension SceneMetalRenderer {
                     && SceneLayerSourcePassthroughPlan.projectedGeometry(for: mvp) != nil
                 if isVisibleOrdinaryVideo {
                     if baseSelection.hasPendingAuthoredVideo {
-                        initialVideoPresentation?.pendingSurfaceLayerIDs.insert(layer.id)
-                    } else if imageTextures.initialVideoReadiness?[layer.id] == .unavailable {
+                        initialVideoPresentation?.pendingSurfaceLayerIDs.insert(videoLayerID)
+                    } else if imageTextures.initialVideoReadiness?[videoLayerID] == .unavailable {
                         initialVideoPresentation?.hasUnavailableVideo = true
                     }
                 }
@@ -551,7 +555,7 @@ nonisolated extension SceneMetalRenderer {
                 }
                 guard let drawOutcome = imageResult.outcome else { continue }
                 if isVisibleOrdinaryVideo && drawOutcome.encoded {
-                    initialVideoPresentation?.readyLayerIDs.insert(layer.id)
+                    initialVideoPresentation?.readyLayerIDs.insert(videoLayerID)
                 }
 #if DEBUG
                 if frameProjection.dynamicLayerIDs.contains(layer.id) {

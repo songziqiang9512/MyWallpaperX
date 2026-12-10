@@ -112,6 +112,7 @@ nonisolated struct SceneDependencyRenderPlan {
     let requiredEffectConsumerLayerIDs: Set<Int>
     let bindingsByConsumerLayerID: [Int: Binding]
     let staticModelBindingsByConsumerLayerID: [Int: SceneStaticModelNamedTextureBinding]
+    let baseMaterialNamedSources: [Int: SceneNamedTextureReference]
     let requiredProviderLayerIDs: Set<Int>
     let requiredGraphOutputProviderLayerIDs: Set<Int>
     let staticLayerSourcePassthroughBlockedLayerIDs: Set<Int>

@@ -14,6 +14,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
             case current
             case previous
             case userProperty(SceneUserPropertyTextureIdentity)
+            case named(SceneNamedTextureReference)
 
             var authoredName: String {
                 switch self {
@@ -23,6 +24,8 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                     SceneBaseMaterialProviderBindingProgram.previousIdentity
                 case let .userProperty(identity):
                     identity.propertyKey
+                case let .named(reference):
+                    reference.authoredName
                 }
             }
 
@@ -30,6 +33,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                 switch self {
                 case .current, .previous: .system
                 case .userProperty: .property
+                case .named: .path
                 }
             }
 
@@ -47,6 +51,8 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                     ))
                 case let .userProperty(identity):
                     .materialUserProperty(identity)
+                case let .named(reference):
+                    .namedLayerTarget(reference)
                 }
             }
 
@@ -55,6 +61,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                 case .current: "base-material-current"
                 case .previous: "base-material-previous"
                 case .userProperty: "base-material-user-property"
+                case .named: "base-material-named"
                 }
             }
 
@@ -64,6 +71,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                 case .previous: "previous"
                 case let .userProperty(identity):
                     "user-property:\(identity.reportToken)"
+                case .named: authoredName
                 }
             }
 
@@ -101,6 +109,8 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
                             && property.purpose == .premultipliedColor
                     }
                     return false
+                case .named:
+                    return false // Named resources cross the registry's complete-publication boundary.
                 }
             }
         }
@@ -109,22 +119,36 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
         let source: Source
         let slotIndex: Int
         let provider: Provider
-        /// Instance asset beneath the provider override. Nil retains the
-        /// existing loaded image source or procedural neutral-white carrier.
-        let fallbackAsset: SceneAssetTextureIdentity?
+        nonisolated enum Fallback: Hashable {
+            case asset(SceneAssetTextureIdentity)
+            case named(SceneNamedTextureReference)
+        }
+        /// Nil retains the loaded image source or neutral carrier.
+        let fallback: Fallback?
+
+        var fallbackAsset: SceneAssetTextureIdentity? {
+            guard case let .asset(asset) = fallback else { return nil }
+            return asset
+        }
+
+        var namedSource: SceneNamedTextureReference? {
+            if case let .named(reference) = fallback { return reference }
+            if case let .named(reference) = provider { return reference }
+            return nil
+        }
 
         init(
             layerID: Int,
             source: Source,
             slotIndex: Int,
             provider: Provider = .current,
-            fallbackAsset: SceneAssetTextureIdentity? = nil
+            fallback: Fallback? = nil
         ) {
             self.layerID = layerID
             self.source = source
             self.slotIndex = slotIndex
             self.provider = provider
-            self.fallbackAsset = fallbackAsset
+            self.fallback = fallback
         }
 
     }
@@ -138,6 +162,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
     let rejectedBaseMaterialReasons: [Int: String]
     let orderedSystemProviderDemands: [SceneSystemProviderTextureIdentity]
     let assetDemands: Set<SceneAssetTextureIdentity>
+    let namedSources: [Int: SceneNamedTextureReference]
     let lightingProfileByLayerID: [Int: SceneBaseMaterialLightingProfile]
     /// Keys are the exact canonical template paths used by dynamic descriptors.
     /// The launch join publishes only GPU-ready model-default recipes.
@@ -163,6 +188,7 @@ nonisolated struct SceneBaseMaterialProviderBindingProgram {
         self.sourceMaterialAlphaByModel = sourceMaterialAlphaByModel
         self.baseMaterialBindings = baseMaterialBindings
         self.assetDemands = Set(baseMaterialBindings.values.compactMap(\.fallbackAsset))
+        self.namedSources = baseMaterialBindings.compactMapValues(\.namedSource)
         self.rejectedBaseMaterialReasons = rejectedBaseMaterialReasons
         self.lightingProfileByLayerID = lightingProfileByLayerID
         self.dynamicLightingProfilesByModelPath = dynamicLightingProfilesByModelPath

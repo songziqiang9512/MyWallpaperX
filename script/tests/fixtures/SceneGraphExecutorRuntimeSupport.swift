@@ -142,7 +142,8 @@ extension SceneDependencyRenderPlan {
         descriptor: SceneRenderDescriptor, visibleLayerIDs: Set<Int>,
         executableUtilityConsumerLayerIDs: Set<Int> = [],
         admittedResolvedMaterialReferences: Set<Reference> = [],
-        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:]
+        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:],
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
     ) {
         let products = SceneDependencyGraphAnalysis.references(in: descriptor.layers)
         let potentials = Set(SceneDependencyGraphAnalysis.potentialNamedReferences(in: descriptor.layers))
@@ -162,13 +163,17 @@ extension SceneDependencyRenderPlan {
         multiProviderAggregatesByConsumerLayerID = aggregates
         requiredEffectConsumerLayerIDs = Set(singles.keys).union(aggregates.keys)
         staticModelBindingsByConsumerLayerID = [:]
+        self.baseMaterialNamedSources = baseMaterialNamedSources
         let vector = descriptor.layers.flatMap { preparedNamedInputBindingsByConsumerLayerID[$0.id] ?? $0.namedBindings }
         let providerIDs = Set(vector.map(\.providerLayerID))
+            .union(baseMaterialNamedSources.values.map(\.providerLayerID))
         requiredProviderLayerIDs = providerIDs
         requiredGraphOutputProviderLayerIDs = Set(descriptor.layers.filter {
             providerIDs.contains($0.id) && !$0.effects.isEmpty
         }.map(\.id))
-        staticLayerSourcePassthroughBlockedLayerIDs = namedReferenceConsumerLayerIDs.union(requiredProviderLayerIDs)
+        staticLayerSourcePassthroughBlockedLayerIDs = namedReferenceConsumerLayerIDs
+            .union(requiredProviderLayerIDs)
+            .union(baseMaterialNamedSources.keys)
         cyclicLayerIDs = []
         issues = []
     }

@@ -37,6 +37,7 @@ struct SceneUserPropertyTextureIdentity: Hashable {
     var reportToken: String { propertyKey }
 }
 enum SceneFrameTextureIdentity: Hashable {
+    case namedLayerTarget(SceneNamedTextureReference)
     case system(SceneSystemProviderTextureIdentity)
     case materialUserProperty(SceneUserPropertyTextureIdentity)
 }
@@ -173,8 +174,9 @@ struct SceneRenderDescriptor {
         let puppetMeshPath: String? = nil
         let parentID: Int? = nil
         let utilityLayer: Int? = nil
-        let dependencyLayerIDs: [Int] = []
+        var dependencyLayerIDs: [Int] = []
         let authoredDependencies: [Int] = []
+        let childLayerIDs: [Int] = []
         let colorBlendMode: Int? = nil
         let usesPerspective: Bool? = nil
         let staticModelPath: String? = nil
@@ -792,6 +794,7 @@ func instanceFallbackChecks() -> [String: Bool] {
         checks["reject-"+path] = [compile(path), compile(path, neutral: false, passes: [builtin])]
             .allSatisfy { $0.baseMaterialBindings.isEmpty && $0.assetDemands.isEmpty }
     }
+    checks.merge(namedBaseMaterialInstanceChecks()) { _, current in current }
     for combos in [["version":3],["unsupported":1]] {
         checks["reject-combos-"+String(describing:combos)] = [compile("music", combos: combos),
             compile("music", combos: combos, neutral: false, passes: [builtin])]

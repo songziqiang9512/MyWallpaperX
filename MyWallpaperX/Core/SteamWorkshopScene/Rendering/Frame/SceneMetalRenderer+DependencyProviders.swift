@@ -3,6 +3,17 @@ import Metal
 import simd
 
 nonisolated extension SceneMetalRenderer {
+    func replacedNamedBaseMaterialConsumers(visible: Set<Int>) -> Set<Int> {
+        Set(dependencyRuntime.plan.baseMaterialNamedSources.keys.filter { id in
+            guard visible.contains(id),
+                  let binding = baseMaterialProviderBindings.baseMaterialBindings[id],
+                  case .named = binding.fallback,
+                  case .ready = SceneBaseMaterialTextureResolver.resolve(binding: binding, registry: textureRegistry)
+            else { return false }
+            return true
+        })
+    }
+
     /// Resolves available dependency inputs for one image draw. Missing
     /// aggregate supply stays local; actual resource drift remains a failure.
     func resolveDependencyEffectInputs(

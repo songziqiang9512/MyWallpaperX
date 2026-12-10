@@ -42,10 +42,7 @@ struct SceneAuthoredShaderFrameInputs {}
 struct SceneGeometryProduct {}
 struct SceneBaseMaterialLitCapturePayload {}
 enum SceneGraphExecutionResetReason { case surfaceStop }
-final class SceneResolvedMaterialRuntimeBridge {
-    var shouldDeferFrame: Bool { fatalError("unrelated graph route") }
-    func invalidate(reason: SceneGraphExecutionResetReason) { fatalError("unrelated graph route") }
-}
+final class SceneResolvedMaterialRuntimeBridge { var shouldDeferFrame: Bool { fatalError("unrelated graph route") }; func invalidate(reason: SceneGraphExecutionResetReason) { fatalError("unrelated graph route") }; func sourceMaterialConsumer(layerID: Int, modelPath: String?) -> Any? { nil } }
 struct SceneImageLayerCompositor { let resolvedMaterialRuntime: SceneResolvedMaterialRuntimeBridge? = nil }
 struct SceneBaseImageTextureSnapshot {
     var textures: [Int: MTLTexture] = [:]
@@ -54,9 +51,12 @@ struct SceneBaseImageTextureSnapshot {
     subscript(id: Int) -> MTLTexture? { textures[id] }
     func candidate(for id: Int, matching texture: MTLTexture) -> SceneTextureCandidate? { nil }
 }
+struct SceneDependencyFrameRuntime { struct Plan { var baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:] }; let plan = Plan() }
 struct SceneMetalRenderer {
     let baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram
     let textureRegistry: SceneFrameTextureRegistry
+    let dependencyRuntime = SceneDependencyFrameRuntime(), imageCompositor = SceneImageLayerCompositor()
+    let layersByID: [Int: SceneRenderDescriptor.Layer] = [:]
 }
 enum ScenePerformanceCounter { case pipelineStateBinds }
 enum SceneGPUStageTimestampHook { static func drew(_ encoder: MTLRenderCommandEncoder) {} }
@@ -157,7 +157,7 @@ final class ScenePerformanceCounterHub {
             let peerRegistry = SceneFrameTextureRegistry()
             let property = SceneUserPropertyTextureIdentity(propertyKey: propertyName, purpose: .premultipliedColor)!
             let binding = SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding(layerID: layerID,
-                source: .layerInstance, slotIndex: 0, provider: .userProperty(property), fallbackAsset: asset)
+                source: .layerInstance, slotIndex: 0, provider: .userProperty(property), fallback: .asset(asset))
             let renderer = SceneMetalRenderer(baseMaterialProviderBindings: .init(baseMaterialBindings: [layerID: binding]),
                 textureRegistry: frameRegistry)
             let layer = SceneRenderDescriptor.Layer(id: layerID, contentKind: "solid")
@@ -288,7 +288,7 @@ final class ScenePerformanceCounterHub {
                 .publication.isSameAtom(as: latest) == true
             frameRegistry.commitFramePublication()
             let staticBinding = SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding(layerID: layerID + 1,
-                source: .layerInstance, slotIndex: 0, provider: .userProperty(property), fallbackAsset: still)
+                source: .layerInstance, slotIndex: 0, provider: .userProperty(property), fallback: .asset(still))
             frameRegistry.beginFrame(frameIndex: frameIndex + 1, layerSources: [:], assetStates: [still: .ready(stillPublication)],
                 userPropertyStates: [property: .absent])
             let staticRenderer = SceneMetalRenderer(baseMaterialProviderBindings: .init(baseMaterialBindings: [layerID + 1: staticBinding]),

@@ -368,7 +368,7 @@ nonisolated extension SceneMetalRenderer {
             authoredLayerIDs: reorderedLayers?.map(\.id) ?? frameProjection.orderedLayerIDs,
             availableExecutionLayerIDs: availableExecutionLayerIDs,
             visibleRootLayerIDs: frameVisibleLayerIDs,
-            activeStaticModelConsumerLayerIDs: activeStaticModelNamedAlbedoLayerIDs,
+            directConsumers: (activeStaticModelNamedAlbedoLayerIDs, replacedNamedBaseMaterialConsumers(visible: frameVisibleLayerIDs)),
             topologyRevision: layerTopology?.topologyRevision ?? 0,
             sourceAfterLayerIDByLayerID: {
                 resolvedMaterialUtilitySourceCuts(orderedLayers: orderedLayers,
@@ -479,7 +479,7 @@ nonisolated extension SceneMetalRenderer {
             if let sourceConsumers { return sourceConsumers }
             let demanded = orderedLayers.compactMap { layer -> SceneResolvedMaterialRuntimeBridge.SourceMaterialConsumer? in
                 guard let consumer = runtime.sourceMaterialConsumer(layerID: layer.id, modelPath: layer.imagePath) else { return nil }
-                let needed = frameVisibleLayerIDs.contains(layer.id)
+                let needed = frameVisibleLayerIDs.contains(layer.id) || sourcePlan.baseMaterialProviderLayerIDs.contains(layer.id)
                     || dependencyRuntime.providerBindingsByLayerID[layer.id]?.contains {
                         resolvedMaterialFrameTargetPlans[$0.consumerLayerID] != nil
                     } == true

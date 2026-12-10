@@ -86,14 +86,18 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
 
         for layer in descriptor.layers where layer.isImageRenderable {
             let materialPasses = passesByLayer[layer.id] ?? []
-            var fallbackAsset: SceneAssetTextureIdentity?
+            var fallback: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding.Fallback?
             let candidate: (
                 source: SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding.Source,
                 textureSlots: [String?],
                 userTextureInputs: [SceneEffectTextureInput?]
             )?
-            if let instance = materialInstancesByLayerID[layer.id],
-               instance.hasUserTextureOverride {
+            let instance = materialInstancesByLayerID[layer.id]
+            let named = SceneNamedTextureReference.parse(instance?.textureSlots.first ?? nil)
+            let usesDirectNamedSource = named != nil && layer.contentKind == "solid"
+                && !materialPasses.contains { containsClaimedProvider($0.userTextureInputs,
+                    texturePropertyKeys: texturePropertyKeys) }
+            if let instance, instance.hasUserTextureOverride || usesDirectNamedSource {
                 let instanceProviders = Set(claimedProviders(
                     instance.userTextureInputs,
                     texturePropertyKeys: texturePropertyKeys
@@ -105,14 +109,18 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
                     )
                     continue
                 }
-                guard !instanceProviders.isEmpty else { continue }
+                guard !instanceProviders.isEmpty
+                    || (named != nil && instance.userTextureInputs.allSatisfy({ $0 == nil })) else { continue }
                 guard instance.textureSlots.indices.contains(0),
                       let instanceFallback = instance.textureSlots[0],
                       resolveInstanceFallback(
                         instanceFallback,
                         layer: layer,
                         materialPasses: materialPasses,
-                        fallbackAsset: &fallbackAsset
+                        named: named,
+                        descriptor: descriptor,
+                        materialInstancesByLayerID: materialInstancesByLayerID,
+                        fallback: &fallback
                       ) else {
                     rejected[layer.id] = rejectionReason(
                         providers: instanceProviders,
@@ -120,7 +128,7 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
                     )
                     continue
                 }
-                if fallbackAsset != nil {
+                if fallback != nil {
                     guard instance.textureSlots.count == 1,
                           instance.combos.allSatisfy({
                             $0.key == "version" && (1...2).contains($0.value)
@@ -131,6 +139,11 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
                         )
                         continue
                     }
+                }
+                if instanceProviders.isEmpty, case let .named(reference) = fallback {
+                    accepted[layer.id] = .init(layerID: layer.id, source: .layerInstance,
+                        slotIndex: 0, provider: .named(reference))
+                    continue
                 }
                 candidate = (
                     .layerInstance,
@@ -206,7 +219,7 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
                 source: candidate.source,
                 slotIndex: 0,
                 provider: provider,
-                fallbackAsset: fallbackAsset
+                fallback: fallback
             )
         }
         return .init(
@@ -292,14 +305,24 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
         _ instanceFallback: String,
         layer: SceneRenderDescriptor.Layer,
         materialPasses: [SceneRenderDescriptor.MaterialPassDescriptor],
-        fallbackAsset: inout SceneAssetTextureIdentity?
+        named: SceneNamedTextureReference?,
+        descriptor: SceneRenderDescriptor,
+        materialInstancesByLayerID: [Int: SceneDocument.SceneLayerMaterialInstance],
+        fallback: inout SceneBaseMaterialProviderBindingProgram.BaseMaterialBinding.Fallback?
     ) -> Bool {
         var permitsAssetFallback = layer.proceduralSolidSource == .neutral
         if materialPasses.count == 1,
            let pass = materialPasses.first,
            pass.textureSlots.indices.contains(0),
            let loadedFallback = pass.textureSlots[0] {
-            if normalized(instanceFallback) == normalized(loadedFallback) { return true }
+            if normalized(instanceFallback) == normalized(loadedFallback) {
+                if let named {
+                    guard admitsNamedFallback(named, layer: layer, descriptor: descriptor,
+                        materialInstancesByLayerID: materialInstancesByLayerID) else { return false }
+                    fallback = .named(named)
+                }
+                return true
+            }
             permitsAssetFallback = pass.textureSlots.count == 1
                 && pass.shaderPath.map(SceneBuiltinShaderIdentity.isImage) == true
                 && pass.combos.allSatisfy({ $0.key.lowercased() == "version" && (1...2).contains($0.value) })
@@ -309,13 +332,37 @@ nonisolated enum SceneBaseMaterialProviderBindingCompiler {
         }
         // A solid instance may replace a built-in neutral default with its
         // authored fallback through the same asset-purpose path.
-        guard permitsAssetFallback,
-              layer.contentKind == "solid",
-              let path = SceneVFSAssetPath(instanceFallback) else { return false }
+        guard permitsAssetFallback, layer.contentKind == "solid" else { return false }
+        if let named {
+            guard admitsNamedFallback(named, layer: layer, descriptor: descriptor,
+                materialInstancesByLayerID: materialInstancesByLayerID) else { return false }
+            fallback = .named(named)
+            return true
+        }
+        guard let path = SceneVFSAssetPath(instanceFallback) else { return false }
         if SceneStockTextureSemanticRegistry.isNeutralColorCarrier(path) { return true }
         guard !path.value.hasPrefix("$"), !path.value.hasPrefix("_rt_"),
               SceneStockTextureSemanticRegistry.purpose(for: path) == nil else { return false }
-        fallbackAsset = .init(path: path, purpose: .premultipliedColor)
+        fallback = .asset(.init(path: path, purpose: .premultipliedColor))
+        return true
+    }
+
+    private nonisolated static func admitsNamedFallback(
+        _ named: SceneNamedTextureReference,
+        layer: SceneRenderDescriptor.Layer,
+        descriptor: SceneRenderDescriptor,
+        materialInstancesByLayerID: [Int: SceneDocument.SceneLayerMaterialInstance]
+    ) -> Bool {
+        guard layer.contentKind == "solid",
+              named.variant == .primary, named.providerLayerID != layer.id,
+              layer.utilityLayer == nil, layer.puppetMeshPath == nil, layer.effects.isEmpty,
+              layer.dependencyLayerIDs == [named.providerLayerID], layer.authoredDependencies.isEmpty,
+              let provider = descriptor.layers.first(where: { $0.id == named.providerLayerID }),
+              provider.isImageRenderable, provider.utilityLayer == nil, provider.puppetMeshPath == nil,
+              provider.parentID == nil, provider.childLayerIDs.isEmpty, provider.effects.isEmpty,
+              provider.dependencyLayerIDs.isEmpty, provider.authoredDependencies.isEmpty,
+              materialInstancesByLayerID[provider.id] == nil
+        else { return false }
         return true
     }
 

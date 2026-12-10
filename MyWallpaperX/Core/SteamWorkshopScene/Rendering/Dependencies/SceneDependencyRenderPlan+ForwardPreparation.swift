@@ -11,13 +11,14 @@ nonisolated extension SceneDependencyRenderPlan {
         let ownCuts: [Int: Int]
         let fixedSourceLayerIDs: Set<Int>
         let executionRoots: Set<Int>
-        let modelProviders: [Int: Int]
+        let directProviders: [Int: (layerID: Int, needsShadowPrepass: Bool)]
+        let baseMaterialProviderLayerIDs: Set<Int>
         let previousCandidatesByConsumerLayerID: [Int: Set<Int>]
 
         init(authoredLayerIDs: [Int], positions: [Int: Int], graphs: Set<Int>,
              bindingsByConsumer: [Int: [Binding]], dependencyOrder: [Int],
              ownCuts: [Int: Int], fixedSourceLayerIDs: Set<Int>,
-             executionRoots: Set<Int>, modelProviders: [Int: Int],
+             executionRoots: Set<Int>, directProviders: [Int: (layerID: Int, needsShadowPrepass: Bool)],
              previousCandidatesByConsumerLayerID: [Int: Set<Int>]) {
             self.preparationLayerIDs = dependencyOrder.filter { graphs.contains($0) }
             self.authoredLayerIDs = authoredLayerIDs
@@ -28,7 +29,9 @@ nonisolated extension SceneDependencyRenderPlan {
             self.ownCuts = ownCuts
             self.fixedSourceLayerIDs = fixedSourceLayerIDs
             self.executionRoots = executionRoots
-            self.modelProviders = modelProviders
+            self.directProviders = directProviders
+            self.baseMaterialProviderLayerIDs = Set(directProviders.values.lazy
+                .filter { !$0.needsShadowPrepass }.map(\.layerID))
             self.previousCandidatesByConsumerLayerID = previousCandidatesByConsumerLayerID
         }
 
@@ -111,9 +114,9 @@ nonisolated extension SceneDependencyRenderPlan {
                 let cut = ownCuts[consumer] ?? position * 2
                 requestDependencies(for: consumer, at: cut)
             }
-            for (consumer, provider) in modelProviders {
-                request(provider, by: -1)
-                request(provider, by: positions[consumer]! * 2)
+            for (consumer, provider) in directProviders {
+                if provider.needsShadowPrepass { request(provider.layerID, by: -1) }
+                request(provider.layerID, by: positions[consumer]! * 2)
             }
             for consumer in dependencyOrder.reversed() where graphs.contains(consumer) {
                 guard let cut = cuts[consumer] else { continue }
@@ -161,6 +164,7 @@ nonisolated extension SceneDependencyRenderPlan {
     nonisolated func sourcePreparationPlan(
         authoredLayerIDs: [Int], availableExecutionLayerIDs: Set<Int>,
         visibleRootLayerIDs: Set<Int>, activeStaticModelConsumerLayerIDs: Set<Int>,
+        replacedBaseMaterialNamedConsumers: Set<Int> = [],
         sourceAfterLayerIDByLayerID: [Int: Int],
         previousEligibleProviderLayerIDs: Set<Int> = [],
         previousIneligibleConsumerLayerIDs: Set<Int> = []
@@ -187,18 +191,24 @@ nonisolated extension SceneDependencyRenderPlan {
                 available.contains($0.providerLayerID) && !cyclicLayerIDs.contains($0.providerLayerID)
             })
         }
-        var modelProviders: [Int: Int] = [:]
+        var directProviders: [Int: (layerID: Int, needsShadowPrepass: Bool)] = [:]
         for consumer in activeStaticModelConsumerLayerIDs.intersection(visibleRootLayerIDs) {
             if let binding = staticModelBindingsByConsumerLayerID[consumer],
                positions[consumer] != nil, available.contains(binding.providerLayerID) {
-                modelProviders[consumer] = binding.providerLayerID
+                directProviders[consumer] = (binding.providerLayerID, true)
             }
+        }
+        for (consumer, source) in baseMaterialNamedSources
+        where executionRoots.contains(consumer) && positions[consumer] != nil
+            && !replacedBaseMaterialNamedConsumers.contains(consumer)
+            && available.contains(source.providerLayerID) {
+            directProviders[consumer] = (source.providerLayerID, false)
         }
         var needed = graphs.intersection(executionRoots)
         for consumer in executionRoots where !graphs.contains(consumer) {
             needed.formUnion((bindingsByConsumer[consumer] ?? []).map(\.providerLayerID))
         }
-        needed.formUnion(modelProviders.values)
+        needed.formUnion(directProviders.values.map(\.layerID))
         var pending = Array(needed)
         while let consumer = pending.popLast() {
             guard graphs.contains(consumer) else { continue }
@@ -250,7 +260,7 @@ nonisolated extension SceneDependencyRenderPlan {
             positions: positions, graphs: graphs, bindingsByConsumer: bindingsByConsumer,
             dependencyOrder: order, ownCuts: ownCuts,
             fixedSourceLayerIDs: Set(sourceAfterLayerIDByLayerID.keys),
-            executionRoots: executionRoots, modelProviders: modelProviders,
+            executionRoots: executionRoots, directProviders: directProviders,
             previousCandidatesByConsumerLayerID: previousCandidatesByConsumerLayerID)
     }
 }

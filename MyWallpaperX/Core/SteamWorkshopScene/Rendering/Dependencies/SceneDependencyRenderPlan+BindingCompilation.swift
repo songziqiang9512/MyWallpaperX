@@ -7,7 +7,8 @@ nonisolated extension SceneDependencyRenderPlan {
         executableUtilityConsumerLayerIDs: Set<Int> = [],
         verifiedXRayStageKeys: Set<SceneAuthoredEffectRenderPlan.EffectKey> = [],
         admittedResolvedMaterialReferences: Set<Reference> = [],
-        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:]
+        preparedNamedInputBindingsByConsumerLayerID: [Int: [Binding]] = [:],
+        baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
     ) {
         let layersByID = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
         let order = Dictionary(uniqueKeysWithValues: descriptor.renderOrderLayerIDs.enumerated().map {
@@ -323,7 +324,6 @@ nonisolated extension SceneDependencyRenderPlan {
             aggregates: multiProviderAggregates
         )
         issues.append(contentsOf: staticModelResolution.issues)
-
         self.references = references
         self.namedReferenceConsumerLayerIDs = Set(references.compactMap { reference in
             reachableConsumerLayerIDs.contains(reference.consumerLayerID)
@@ -378,9 +378,11 @@ nonisolated extension SceneDependencyRenderPlan {
         )
         self.bindingsByConsumerLayerID = bindings
         self.staticModelBindingsByConsumerLayerID = staticModelResolution.bindings
+        self.baseMaterialNamedSources = baseMaterialNamedSources
         self.requiredProviderLayerIDs = Set(bindings.values.map(\.providerLayerID))
             .union(multiProviderAggregates.values.flatMap { $0.providerLayerIDs })
             .union(staticModelResolution.bindings.values.map(\.providerLayerID))
+            .union(baseMaterialNamedSources.values.map(\.providerLayerID))
             .subtracting(cyclicLayerIDs)
         self.requiredGraphOutputProviderLayerIDs = Set(bindings.values.compactMap { binding in
             guard let provider = layersByID[binding.providerLayerID],
@@ -399,6 +401,7 @@ nonisolated extension SceneDependencyRenderPlan {
             return binding.providerLayerID
         }).subtracting(cyclicLayerIDs)
         self.staticLayerSourcePassthroughBlockedLayerIDs = passthroughBlockedLayerIDs
+            .union(baseMaterialNamedSources.keys).union(baseMaterialNamedSources.values.map(\.providerLayerID))
         self.cyclicLayerIDs = cyclicLayerIDs
         self.issues = Array(Set(issues)).sorted {
             ($0.layerID, $0.kind.rawValue, $0.providerLayerID ?? -1)

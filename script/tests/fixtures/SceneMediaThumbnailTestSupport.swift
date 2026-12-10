@@ -11,11 +11,13 @@ struct SceneBaseMaterialProviderBindingProgram {
         enum Provider: Hashable {
             case current, previous
             case userProperty(SceneUserPropertyTextureIdentity)
+            case named(SceneNamedTextureReference)
             var authoredName: String {
                 switch self {
                 case .current: SceneBaseMaterialProviderBindingProgram.currentIdentity
                 case .previous: SceneBaseMaterialProviderBindingProgram.previousIdentity
                 case let .userProperty(identity): identity.propertyKey
+                case let .named(reference): reference.authoredName
                 }
             }
             var diagnosticPrefix: String {
@@ -23,6 +25,7 @@ struct SceneBaseMaterialProviderBindingProgram {
                 case .current: "base-material-current"
                 case .previous: "base-material-previous"
                 case .userProperty: "base-material-user-property"
+                case .named: "base-material-named"
                 }
             }
             var frameIdentity: SceneFrameTextureIdentity {
@@ -34,12 +37,14 @@ struct SceneBaseMaterialProviderBindingProgram {
                     ))
                 case let .userProperty(identity):
                     .materialUserProperty(identity)
+                case let .named(reference):
+                    .namedLayerTarget(reference)
                 }
             }
             var isSystemProvider: Bool {
                 switch self {
                 case .current, .previous: true
-                case .userProperty: false
+                case .userProperty, .named: false
                 }
             }
             var userPropertyIdentity: SceneUserPropertyTextureIdentity? {
@@ -56,26 +61,41 @@ struct SceneBaseMaterialProviderBindingProgram {
                     guard candidate.purpose == identity.purpose else { return false }
                     if case .file = candidate.identity { return true }
                     return false
+                case .named: return false
                 }
             }
+        }
+        enum Fallback: Hashable {
+            case asset(SceneAssetTextureIdentity)
+            case named(SceneNamedTextureReference)
         }
         let layerID: Int
         let source: Source
         let slotIndex: Int
         let provider: Provider
-        let fallbackAsset: SceneAssetTextureIdentity?
+        let fallback: Fallback?
+        var fallbackAsset: SceneAssetTextureIdentity? {
+            guard case let .asset(asset) = fallback else { return nil }
+            return asset
+        }
+        var namedSource: SceneNamedTextureReference? {
+            if case let .named(reference) = fallback { return reference }
+            if case let .named(reference) = provider { return reference }
+            return nil
+        }
         init(
             layerID: Int,
             source: Source,
             slotIndex: Int,
             provider: Provider = .current,
+            fallback: Fallback? = nil,
             fallbackAsset: SceneAssetTextureIdentity? = nil
         ) {
             self.layerID = layerID
             self.source = source
             self.slotIndex = slotIndex
             self.provider = provider
-            self.fallbackAsset = fallbackAsset
+            self.fallback = fallback ?? fallbackAsset.map(Fallback.asset)
         }
     }
     static let currentIdentity = "$mediaThumbnail"
@@ -87,10 +107,26 @@ struct SceneRenderDescriptor {
     struct Layer {
         let id: Int
         let contentKind: String
+        var imagePath: String? = nil
         var isImageRenderable: Bool {
             contentKind == "image" || contentKind == "solid"
         }
     }
+}
+
+struct SceneDependencyFrameRuntime {
+    struct Plan {
+        var baseMaterialNamedSources: [Int: SceneNamedTextureReference] = [:]
+    }
+    let plan = Plan()
+}
+
+struct SceneResolvedMaterialRuntime {
+    func sourceMaterialConsumer(layerID: Int, modelPath: String?) -> Any? { nil }
+}
+
+struct SceneImageCompositor {
+    let resolvedMaterialRuntime: SceneResolvedMaterialRuntime? = nil
 }
 
 struct SceneBaseImageTextureSnapshot {
@@ -112,6 +148,9 @@ struct SceneBaseImageTextureSnapshot {
 struct SceneMetalRenderer {
     let baseMaterialProviderBindings: SceneBaseMaterialProviderBindingProgram
     let textureRegistry: SceneFrameTextureRegistry
+    let dependencyRuntime = SceneDependencyFrameRuntime()
+    let imageCompositor = SceneImageCompositor()
+    let layersByID: [Int: SceneRenderDescriptor.Layer] = [:]
 }
 
 enum SceneTextureLoadOutcome {

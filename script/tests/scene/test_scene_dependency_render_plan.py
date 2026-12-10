@@ -64,6 +64,11 @@ HARNESS_SOURCE = "\n".join(
 
 
 class SceneDependencyRenderPlanTests(unittest.TestCase):
+    def test_base_material_named_source_follows_current_override(self) -> None:
+        for name, passed in self.result["baseMaterialNamedSource"].items():
+            with self.subTest(name=name):
+                self.assertTrue(passed)
+
     @classmethod
     def setUpClass(cls) -> None:
         if shutil.which("swiftc") is None:
