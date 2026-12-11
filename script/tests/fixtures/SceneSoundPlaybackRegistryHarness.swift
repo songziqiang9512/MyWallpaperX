@@ -79,15 +79,15 @@ enum PlaybackHarness {
         }
     }
 
-    // Test-side reflection exposes the existing AVQueuePlayer for real clock
+    // Test-side reflection exposes the existing AVPlayer for real clock
     // assertions without adding a product testing accessor or another player.
-    static func player(_ registry: SceneSoundPlaybackRegistry, layer: Int) -> AVQueuePlayer {
+    static func player(_ registry: SceneSoundPlaybackRegistry, layer: Int) -> AVPlayer {
         let sources = Mirror(reflecting: registry).children.first { $0.label == "sources" }!.value
         for child in Mirror(reflecting: sources).children {
             let pair = Array(Mirror(reflecting: child.value).children)
             if pair[0].value as? Int == layer {
                 return Mirror(reflecting: pair[1].value).children
-                    .first { $0.value is AVQueuePlayer }!.value as! AVQueuePlayer
+                    .first { $0.value is AVPlayer }!.value as! AVPlayer
             }
         }
         fatalError("existing player missing for \(layer)")
@@ -115,14 +115,12 @@ enum PlaybackHarness {
             ) { _ in ends.increment() }
         }
 
-        func waitForNaturalEnd(on player: AVQueuePlayer) {
+        func waitForNaturalEnd(on player: AVPlayer) {
             PlaybackHarness.pump(until: Date().addingTimeInterval(8), while: {
-                self.ends.value > 0 && !player.items().contains(where: { $0 === self.item })
+                self.ends.value > 0
             })
             precondition(ends.value == 1 && item.status == .readyToPlay,
                          "expected exact ready item's real natural end; ends=\(ends.value)")
-            precondition(!player.items().contains(where: { $0 === item }),
-                         "ended item did not leave the actual queue")
         }
 
         deinit {
@@ -130,11 +128,11 @@ enum PlaybackHarness {
         }
     }
 
-    static func currentItem(_ actual: AVQueuePlayer, allowed: Set<URL>) -> AVPlayerItem {
+    static func currentItem(_ actual: AVPlayer, allowed: Set<URL>) -> AVPlayerItem {
         guard let item = actual.currentItem, let asset = item.asset as? AVURLAsset else {
             fatalError("random source has no current AVURLAsset item")
         }
-        precondition(actual.items().count == 1 && allowed.contains(asset.url),
+        precondition(actual.currentItem != nil && allowed.contains(asset.url),
                      "random queue must contain one admitted resource")
         return item
     }
@@ -170,7 +168,7 @@ enum PlaybackHarness {
         let first = currentItem(actual, allowed: allowed)
         let firstEnd = ItemEndProbe(first)
         firstEnd.waitForNaturalEnd(on: actual)
-        precondition(actual.items().isEmpty && registry.sceneScriptSnapshots()[71] == true,
+        precondition(actual.currentItem == nil && registry.sceneScriptSnapshots()[71] == true,
                      "natural end must leave an armed random wait")
 
         // Construction precedes the new clock epoch's first cadence. Neither
@@ -180,20 +178,20 @@ enum PlaybackHarness {
         let anchor = advance(registry, clock: &clock, hostTime: 700)
         for _ in 0..<4 { registry.advance(hostTime: anchor.hostTime) }
         hold(0.06)
-        precondition(actual.items().isEmpty)
+        precondition(actual.currentItem == nil)
         advance(registry, clock: &clock, hostTime: 701.49)
         try send(registry, [.play], layer: 71)
-        precondition(actual.items().isEmpty && registry.sceneScriptSnapshots()[71] == true,
+        precondition(actual.currentItem == nil && registry.sceneScriptSnapshots()[71] == true,
                      "running schedule's play must preserve its quiet gap")
         let due = advance(registry, clock: &clock, hostTime: 701.51)
         let next = currentItem(actual, allowed: allowed)
         precondition(next !== first && player(registry, layer: 71) === actual)
         for _ in 0..<4 { registry.advance(hostTime: due.hostTime) }
-        precondition(actual.currentItem === next && actual.items().count == 1,
+        precondition(actual.currentItem === next && actual.currentItem != nil,
                      "same cadence enqueued another random item")
         let nextEnd = ItemEndProbe(next)
         nextEnd.waitForNaturalEnd(on: actual)
-        precondition(actual.items().isEmpty)
+        precondition(actual.currentItem == nil)
         print("random-natural-end-scene-clock-single-item-pass")
         print("random-renamed-candidates-and-same-cadence-pass")
     }
@@ -213,20 +211,20 @@ enum PlaybackHarness {
         advance(registry, clock: &clock, hostTime: 1_000.4)
         registry.pause(); clock.pause(hostTime: 1_000.4)
         let paused = advance(registry, clock: &clock, hostTime: 2_000)
-        precondition(abs(paused.sceneTime - 0.4) < 0.00001 && actual.items().isEmpty)
+        precondition(abs(paused.sceneTime - 0.4) < 0.00001 && actual.currentItem == nil)
         precondition(registry.sceneScriptSnapshots()[72] == false)
         registry.apply(userValues: [.layer(layerID: 72, field: .volume): .scalar(0.6)])
         registry.setMasterVolume(0.5); registry.setMuted(true); registry.setMuted(false)
-        precondition(abs(actual.volume - 0.3) < 0.0001 && actual.items().isEmpty)
+        precondition(abs(actual.volume - 0.3) < 0.0001 && actual.currentItem == nil)
         hold(0.08)
         clock.resume(hostTime: 2_000); registry.resume()
-        precondition(actual.items().isEmpty && registry.sceneScriptSnapshots()[72] == true,
+        precondition(actual.currentItem == nil && registry.sceneScriptSnapshots()[72] == true,
                      "host resume created an item before the remaining gap")
         let resumed = advance(registry, clock: &clock, hostTime: 2_005)
         precondition(resumed.rawFrameTime == 0 && abs(resumed.sceneTime - 0.4) < 0.00001)
         let beforeDeadline = advance(registry, clock: &clock, hostTime: 2_006.59)
         precondition(beforeDeadline.simulationFrameTime < beforeDeadline.rawFrameTime)
-        precondition(actual.items().isEmpty, "host pause or gain edit consumed pending time")
+        precondition(actual.currentItem == nil, "host pause or gain edit consumed pending time")
         advance(registry, clock: &clock, hostTime: 2_006.61)
         let next = currentItem(actual, allowed: [secondURL])
         precondition(next !== first && player(registry, layer: 72) === actual)
@@ -247,7 +245,7 @@ enum PlaybackHarness {
         advance(registry, clock: &clock, hostTime: 3_000.2)
         try send(registry, [.pause], layer: 73)
         advance(registry, clock: &clock, hostTime: 3_010)
-        precondition(actual.items().isEmpty && registry.sceneScriptSnapshots()[73] == false)
+        precondition(actual.currentItem == nil && registry.sceneScriptSnapshots()[73] == false)
         try send(registry, [.play], layer: 73)
         let resumed = currentItem(actual, allowed: [firstURL])
         precondition(resumed !== first && registry.sceneScriptSnapshots()[73] == true)
@@ -263,7 +261,7 @@ enum PlaybackHarness {
         NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: resumed)
         hold(0.01)
         advance(registry, clock: &clock, hostTime: 3_020)
-        precondition(actual.currentItem === replacement && actual.items().count == 1,
+        precondition(actual.currentItem === replacement && actual.currentItem != nil,
                      "retired item completion rearmed a wait")
         print("random-author-gap-resume-and-running-play-pass")
         print("random-replaced-item-late-end-is-ignored-pass")
@@ -286,10 +284,10 @@ enum PlaybackHarness {
         try send(registry, [.play], layer: 74)
         let temporary = currentItem(actual, allowed: [firstURL])
         let temporaryEnd = ItemEndProbe(temporary); temporaryEnd.waitForNaturalEnd(on: actual)
-        precondition(registry.sceneScriptSnapshots()[74] == true && actual.items().isEmpty)
+        precondition(registry.sceneScriptSnapshots()[74] == true && actual.currentItem == nil)
         advance(registry, clock: &clock, hostTime: 4_010.6)
         advance(registry, clock: &clock, hostTime: 4_010.99)
-        precondition(actual.items().isEmpty)
+        precondition(actual.currentItem == nil)
         advance(registry, clock: &clock, hostTime: 4_011.01)
         precondition(currentItem(actual, allowed: [firstURL]) !== temporary,
                      "temporary item's end overwrote the retained remaining gap")
@@ -311,7 +309,7 @@ enum PlaybackHarness {
         NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: first)
         registry.pause(); registry.resume()
         advance(registry, clock: &clock, hostTime: 5_020)
-        precondition(actual.items().isEmpty && registry.sceneScriptSnapshots()[75] == false)
+        precondition(actual.currentItem == nil && registry.sceneScriptSnapshots()[75] == false)
         try send(registry, [.play], layer: 75)
         let replay = currentItem(actual, allowed: [firstURL])
         precondition(replay !== first && player(registry, layer: 75) === actual)
@@ -326,13 +324,13 @@ enum PlaybackHarness {
         let freshItem = currentItem(freshPlayer, allowed: [firstURL])
         NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: replay)
         registry.resume(); registry.advance(hostTime: 1_000); hold(0.03)
-        precondition(actual.items().isEmpty && actual.rate == 0
+        precondition(actual.currentItem == nil && actual.rate == 0
                      && registry.sceneScriptSnapshots().isEmpty && freshPlayer !== actual)
         precondition(freshPlayer.currentItem === freshItem)
         fresh.retire(layerIDs: [75])
         NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: freshItem)
         fresh.advance(hostTime: 10_000); fresh.resume(); hold(0.03)
-        precondition(freshPlayer.items().isEmpty && freshPlayer.rate == 0
+        precondition(freshPlayer.currentItem == nil && freshPlayer.rate == 0
                      && fresh.sceneScriptSnapshots()[75] == nil)
         guard case .failure(.unavailableLayer(75)) = fresh.apply([
             .init(layerID: 75, action: .play, destination: .soundLayer)
@@ -354,10 +352,10 @@ enum PlaybackHarness {
         let failed = player(registry, layer: 76), healthy = player(registry, layer: 77)
         guard let badItem = failed.currentItem else { fatalError("bad codec was never attempted") }
         pump(until: Date().addingTimeInterval(8), while: {
-            badItem.status == .failed && failed.items().isEmpty
+            badItem.status == .failed && failed.currentItem == nil
                 && CMTimeGetSeconds(healthy.currentTime()) > 0.05
         })
-        precondition(badItem.status == .failed && failed.items().isEmpty)
+        precondition(badItem.status == .failed && failed.currentItem == nil)
         precondition(registry.sceneScriptSnapshots()[76] == false
                      && registry.sceneScriptSnapshots()[77] == true)
         let healthyBefore = CMTimeGetSeconds(healthy.currentTime())
@@ -366,7 +364,7 @@ enum PlaybackHarness {
         NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: badItem)
         registry.pause(); registry.resume()
         hold(0.08)
-        precondition(failed.items().isEmpty && registry.sceneScriptSnapshots()[76] == false)
+        precondition(failed.currentItem == nil && registry.sceneScriptSnapshots()[76] == false)
         precondition(healthy.rate == 1 && healthy.currentItem?.status == .readyToPlay
                      && (healthy.currentItem?.asset as? AVURLAsset)?.url == firstURL)
         pump(until: Date().addingTimeInterval(3), while: {
@@ -379,9 +377,9 @@ enum PlaybackHarness {
         guard let explicitRetry = failed.currentItem else { fatalError("explicit retry did not create item") }
         precondition(explicitRetry !== badItem)
         pump(until: Date().addingTimeInterval(8), while: {
-            explicitRetry.status == .failed && failed.items().isEmpty
+            explicitRetry.status == .failed && failed.currentItem == nil
         })
-        precondition(explicitRetry.status == .failed && failed.items().isEmpty && healthy.rate == 1)
+        precondition(explicitRetry.status == .failed && failed.currentItem == nil && healthy.rate == 1)
         print("random-codec-failure-local-and-explicit-retry-pass")
     }
 
@@ -457,7 +455,7 @@ enum PlaybackHarness {
             let replayEnd = ItemEndProbe(replayItem)
             replayEnd.waitForNaturalEnd(on: originalPlayer)
             precondition(endCount.value == 2, "single explicit replay never ended")
-            precondition(originalPlayer.items().isEmpty && registry.sceneScriptSnapshots()[12] == false)
+            precondition(originalPlayer.rate == 0 && registry.sceneScriptSnapshots()[12] == false)
             registry.stop()
             print("single-replay-same-player-pass")
             print("single-play-to-end-pass")
@@ -483,6 +481,32 @@ enum PlaybackHarness {
                 endCount.value >= 2,
                 "loop never restarted (ends=\(endCount.value))"
             )
+            // Muting must stop the pipeline instead of decoding at zero gain.
+            // A muted 0.4 s loop reaches its boundary within one second, so the
+            // end counter proves whether decoding really stopped.
+            let looping = player(registry, layer: 13)
+            endCount.reset()
+            registry.setMuted(true)
+            pump(until: Date().addingTimeInterval(2), while: { looping.rate == 0 })
+            precondition(looping.rate == 0 && looping.volume == 0,
+                         "mute kept the loop pipeline running: rate=\(looping.rate)")
+            let frozen = CMTimeGetSeconds(looping.currentTime())
+            hold(1.0)
+            precondition(endCount.value == 0,
+                         "muted loop kept decoding (ends=\(endCount.value))")
+            precondition(abs(CMTimeGetSeconds(looping.currentTime()) - frozen) < 0.2,
+                         "muted loop advanced its timeline")
+            precondition(registry.sceneScriptSnapshots()[13] == true,
+                         "mute must preserve author playback intent")
+            registry.setMuted(false)
+            pump(until: Date().addingTimeInterval(3), while: { endCount.value >= 1 })
+            precondition(endCount.value >= 1,
+                         "unmute did not resume the pipeline (ends=\(endCount.value))")
+            // A loop rewind briefly parks the rate between boundary seeks.
+            pump(until: Date().addingTimeInterval(2), while: { looping.rate == 1 })
+            precondition(looping.rate == 1 && looping.volume == 0,
+                         "unmute did not restart the loop: rate=\(looping.rate)")
+            print("mute-stops-pipeline-pass")
             registry.stop()
             print("loop-restart-pass")
         }
@@ -583,7 +607,7 @@ enum PlaybackHarness {
             print("ordered-author-commands-pass")
             registry.stop(); hold(0.2)
             registry.resume(); registry.start(paused: false, userValues: [:])
-            precondition(registry.sceneScriptSnapshots().isEmpty && actual.rate == 0 && actual.items().isEmpty)
+            precondition(registry.sceneScriptSnapshots().isEmpty && actual.rate == 0 && actual.currentItem == nil)
             guard case .failure(.unavailableLayer(31)) = registry.apply([stop])
             else { fatalError("retired registry accepted command") }
             print("teardown-rejects-and-does-not-revive-pass")
@@ -636,7 +660,7 @@ enum PlaybackHarness {
                 && registry.sceneScriptSnapshots()[35] == true)
             registry.retire(layerIDs: [34, 999])
             registry.retire(layerIDs: [34])
-            precondition(retired.rate == 0 && retired.items().isEmpty)
+            precondition(retired.rate == 0 && retired.currentItem == nil)
             precondition(registry.sceneScriptSnapshots()[34] == nil
                 && registry.sceneScriptSnapshots()[35] == true)
             let healthyAt = CMTimeGetSeconds(healthy.currentTime())
@@ -645,7 +669,7 @@ enum PlaybackHarness {
                 CMTimeGetSeconds(healthy.currentTime()) > healthyAt + 0.1
             })
             precondition(CMTimeGetSeconds(healthy.currentTime()) > healthyAt + 0.1
-                && healthy.rate == 1 && retired.rate == 0 && retired.items().isEmpty)
+                && healthy.rate == 1 && retired.rate == 0 && retired.currentItem == nil)
             let retiredPlay = SceneScriptMediaPlaybackCommand(
                 layerID: 34, action: .play, destination: .soundLayer)
             guard case .failure(.unavailableLayer(34)) = registry.validate([retiredPlay]),

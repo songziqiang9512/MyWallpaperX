@@ -14,9 +14,8 @@ nonisolated final class SceneSoundPlaybackRegistry {
     nonisolated private final class Source: @unchecked Sendable {
         let binding: SceneSoundPlaybackProgram.Binding
         private let epoch: UInt64
-        private let player = AVQueuePlayer()
-        private var looper: AVPlayerLooper?
-        private var currentItemObservation: NSKeyValueObservation?
+        private let player = AVPlayer()
+        private var loopEndObservation: NSObjectProtocol?
         private var itemStatusObservation: NSKeyValueObservation?
         private var endObservation: NSObjectProtocol?
         private var managedItem: AVPlayerItem?
@@ -49,18 +48,9 @@ nonisolated final class SceneSoundPlaybackRegistry {
             player.volume = Float(binding.authoredVolume)
             if binding.playbackMode == .loop {
                 if let item = makeItem() {
-                    looper = AVPlayerLooper(player: player, templateItem: item)
+                    installLoopItem(item)
                 } else {
                     rejectUnavailableResource()
-                }
-                currentItemObservation = player.observe(\.currentItem, options: [.initial, .new]) {
-                    [weak self] _, change in
-                    let item = change.newValue ?? nil
-                    DispatchQueue.main.async { [weak self] in
-                        guard let self, !self.stopped, self.epoch == epoch,
-                              let item, self.player.currentItem === item else { return }
-                        self.observeStatus(of: item)
-                    }
                 }
             } else {
                 replaceItem()
@@ -107,7 +97,9 @@ nonisolated final class SceneSoundPlaybackRegistry {
                 // quiet interval; it is not an AVPlayer rate observation.
                 return !randomFailed && (player.currentItem != nil || remainingGap != nil)
             }
-            return player.currentItem != nil && player.rate > 0
+            // Muting pauses the pipeline, so rate no longer expresses author
+            // intent; a muted layer still reports its armed playback.
+            return player.currentItem != nil && (isMuted || player.rate > 0)
         }
 
         func play() {
@@ -149,7 +141,7 @@ nonisolated final class SceneSoundPlaybackRegistry {
                 if let endObservation { NotificationCenter.default.removeObserver(endObservation) }
                 endObservation = nil
                 managedItem = nil
-                player.removeAllItems()
+                player.replaceCurrentItem(with: nil)
             } else if player.currentItem != nil {
                 player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
             }
@@ -161,7 +153,7 @@ nonisolated final class SceneSoundPlaybackRegistry {
                   hostTime.isFinite else { return }
             let previous = lastHostTime
             lastHostTime = hostTime
-            guard wantsPlayback, !hostPaused, !randomFailed,
+            guard wantsPlayback, !hostPaused, !isMuted, !randomFailed,
                   let remaining = remainingGap else { return }
             guard !gapNeedsAnchor, let previous, hostTime >= previous else {
                 gapNeedsAnchor = false
@@ -178,6 +170,36 @@ nonisolated final class SceneSoundPlaybackRegistry {
             }
         }
 
+        /// A loop restarts by rewinding its single admitted item, never by
+        /// replacing it. Replacing retires the item's FigPlayer, which
+        /// invalidates the AVPlayer AudioQueue; CoreAudio's realtime-safe
+        /// allocator keeps those pages for the whole process, so every loop
+        /// cycle grew the daemon without bound.
+        private func installLoopItem(_ item: AVPlayerItem) {
+            player.replaceCurrentItem(with: item)
+            observeStatus(of: item)
+            let node = itemGeneration
+            let boundEpoch = epoch
+            loopEndObservation = NotificationCenter.default.addObserver(
+                forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
+            ) { [weak self, weak item] _ in
+                guard let self, let item, !self.stopped, self.epoch == boundEpoch,
+                      self.itemGeneration == node, self.managedItem === item else { return }
+                self.restartLoop()
+            }
+        }
+
+        private func restartLoop() {
+            guard !stopped else { return }
+            player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) {
+                [weak self] finished in
+                DispatchQueue.main.async {
+                    guard let self, finished, !self.stopped else { return }
+                    self.reconcilePlayback()
+                }
+            }
+        }
+
         private func replaceItem() {
             if case .random = binding.playbackMode {
                 currentResource = binding.resources.randomElement()!
@@ -188,20 +210,20 @@ nonisolated final class SceneSoundPlaybackRegistry {
             managedItem = nil
             itemGeneration &+= 1
             player.pause()
-            player.removeAllItems()
+            player.replaceCurrentItem(with: nil)
             guard let item = makeItem() else {
                 rejectUnavailableResource()
                 return
             }
             observeStatus(of: item)
-            player.insert(item, after: nil)
+            player.replaceCurrentItem(with: item)
             if case .random = binding.playbackMode {
                 let generation = itemGeneration
-                let epoch = epoch
+                let boundEpoch = epoch
                 endObservation = NotificationCenter.default.addObserver(
-                    forName: .AVPlayerItemDidPlayToEndTime, object: item, queue: .main
+                    forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main
                 ) { [weak self, weak item] _ in
-                    guard let self, let item, !self.stopped, self.epoch == epoch,
+                    guard let self, let item, !self.stopped, self.epoch == boundEpoch,
                           self.itemGeneration == generation, self.managedItem === item,
                           !self.randomFailed else { return }
                     // A gap retained across author pause/play is independent
@@ -211,12 +233,16 @@ nonisolated final class SceneSoundPlaybackRegistry {
                         self.remainingGap = Double.random(in: minimum ... maximum)
                         self.gapNeedsAnchor = true
                     }
+                    // AVPlayer keeps a finished item as its current item;
+                    // random playback must hold no item during its gap.
+                    self.player.replaceCurrentItem(with: nil)
+                    self.managedItem = nil
                 }
             }
         }
 
-        /// AVPlayerLooper's items share the template asset. Pin the private
-        /// file to that actual AV consumer rather than to Registry retirement.
+        /// Pin the private file to the actual AV consumer rather than to
+        /// Registry retirement.
         private func makeItem() -> AVPlayerItem? {
             guard let file = currentResource.file else { return nil }
             let asset = AVURLAsset(url: file.url)
@@ -237,7 +263,7 @@ nonisolated final class SceneSoundPlaybackRegistry {
         }
 
         private func reconcilePlayback() {
-            if wantsPlayback, !hostPaused, player.currentItem != nil, !randomFailed {
+            if wantsPlayback, !hostPaused, !isMuted, player.currentItem != nil, !randomFailed {
                 if player.rate != 1 { player.playImmediately(atRate: 1) }
             } else {
                 player.pause()
@@ -255,6 +281,10 @@ nonisolated final class SceneSoundPlaybackRegistry {
             guard !stopped, isMuted != muted else { return }
             isMuted = muted
             applyEffectiveVolume()
+            // Zero gain alone leaves the AudioQueue decoding a muted stream at
+            // full cost. Muting stops the pipeline; unmuting resumes the same
+            // item from its paused position.
+            reconcilePlayback()
         }
 
         func setMasterVolume(_ volume: Double) {
@@ -288,16 +318,16 @@ nonisolated final class SceneSoundPlaybackRegistry {
             remainingGap = nil
             itemGeneration &+= 1
             itemStatusObservation?.invalidate()
-            currentItemObservation?.invalidate()
 #if DEBUG
             timeControlObservation?.invalidate()
 #endif
             if let endObservation { NotificationCenter.default.removeObserver(endObservation) }
             endObservation = nil
+            if let loopEndObservation { NotificationCenter.default.removeObserver(loopEndObservation) }
+            loopEndObservation = nil
             managedItem = nil
-            looper?.disableLooping()
             player.pause()
-            player.removeAllItems()
+            player.replaceCurrentItem(with: nil)
 #if DEBUG
             NSLog("MWX Scene sound: layer=%d phase=stopped source=%@",
                   binding.layerID, currentResource.displayPath)
@@ -331,7 +361,7 @@ nonisolated final class SceneSoundPlaybackRegistry {
                             self.wantsPlayback = false
                             self.remainingGap = nil
                             self.player.pause()
-                            self.player.removeAllItems()
+                            self.player.replaceCurrentItem(with: nil)
                         }
 #if DEBUG
                         NSLog(

@@ -692,6 +692,10 @@ class SceneSoundPlaybackRegistryPlaybackTests(unittest.TestCase):
     def test_loop_mode_still_restarts(self) -> None:
         self.assertIn("loop-restart-pass", self.result.stdout)
 
+    def test_mute_stops_the_audio_pipeline(self) -> None:
+        self.assertEqual(self.result.returncode, 0, self.result.stderr)
+        self.assertIn("mute-stops-pipeline-pass", self.result.stdout)
+
 
     def test_single_completion_can_replay_on_the_same_player(self) -> None:
         self.assertEqual(self.result.returncode, 0, self.result.stderr)
