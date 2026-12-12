@@ -31,7 +31,7 @@ private typealias MetadataInput = (path: String, size: Int64, duration: Int?, re
     func apply(_ values: [MetadataInput]) {
         applyImportedAssetMetadataUpdates(values.map {
             ImportedAssetMetadataUpdate(path: $0.path, size: $0.size, duration: $0.duration, resolution: $0.resolution)
-        })
+        }, notify: notifyThumbnailReady)
     }
 
     func resetObservations() {

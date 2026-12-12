@@ -197,7 +197,7 @@ final class VideoLibraryInspectorView: NSView {
     }
 
     private func observeManager() {
-        wallpaperManager.$wallpapers
+        wallpaperManager.videoLibrary.$wallpapers
             .dropFirst()
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in

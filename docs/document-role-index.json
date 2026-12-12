@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "13597275cba6ce9eb210d6852800baaa850dfb2d4e6a2d726d8160930c380dc0",
+        "sourceSHA256": "4ede0119ccd503aba19601bc6c11e029c258f45f8fb465177508ab68b8e5ee00",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 Web 请求、工坊刷新、视频预览任务与可见项探测的归属。",
-        "limitations": "按当前实现核对入口，未覆盖真实账号、多屏或全部作者内容。"
+        "scope": "核对视频索引、预览、播放请求和目录可用性入口，移除已完成的启动清理与列表迁移条目。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -176,13 +176,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "cabe6141273373dec570d35ce8b14725c8207b5b1eaeb1a0db0a881769121a2e",
+        "sourceSHA256": "08384457cbe864d15b95dcbfca7cb96d0ad3fb92b1c01697a327127fc8a16b9b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对全仓职责、依赖方向、请求交接、执行成本与分期替换边界。",
-        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
+        "scope": "核对视频列表唯一写入者、启动增量、播放选择及来源可用性边界。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -300,13 +300,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-11-13",
+      "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1f1f8c0e93a66fbd022976e0bebc022779f6e66a4401d531dae313dfcb32738a",
+        "sourceSHA256": "be60294cdd658fcc3c3c96245f5cb06757056746f7f3da7d0d206b008b9939e0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "旧主界面视觉目标退出并指向新的待确认规范；现役关系/播放正文暂留供迁移核对。",
-        "limitations": "仅更新目标和入口，不重新认领旧实现的运行或验收证据。"
+        "scope": "核对视频与图片暂时不可用、重新定位和明确移除时的来源与关系语义。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {

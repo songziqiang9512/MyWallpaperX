@@ -80,7 +80,7 @@ extension PersonalSettingsImportHarness {
         checks["RelationshipImportUsesOriginalPlaybackBarrier"] = playbackBarriers == 1
         checks["UndeclaredUnavailableRelationCommitsWithoutSourceFlush"] = controller.snapshot.favorites.contains { $0.reference == unavailable }
             && importer.allowsEditing && !FileManager.default.fileExists(atPath: recovery.path)
-        checks["EmptySourcePlanPreservesExistingDurableSources"] = try WallpaperIndexStore.shared.loadWallpapers() == manager.wallpapers
+        checks["EmptySourcePlanPreservesExistingDurableSources"] = try WallpaperIndexStore.shared.loadWallpapers() == manager.videoLibrary.wallpapers
             && JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: images.persistenceURL)) == originalImages
 
         try prepare([video])
@@ -162,7 +162,7 @@ extension PersonalSettingsImportHarness {
         writes.reset()
         _ = try await importer.resumeIfNeeded()
         checks["RelatedEqualVideoPatchRetriesOriginalWriter"] = try writes.counts.video == 1 && importer.allowsEditing
-            && WallpaperIndexStore.shared.loadWallpapers() == manager.wallpapers
+            && WallpaperIndexStore.shared.loadWallpapers() == manager.videoLibrary.wallpapers
 
         try FileManager.default.removeItem(at: images.persistenceURL)
         try FileManager.default.createDirectory(at: images.persistenceURL, withIntermediateDirectories: false)
@@ -183,25 +183,25 @@ extension PersonalSettingsImportHarness {
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         WallpaperIndexStore.shared.profileHold(entered: entered, release: release)
         precondition(entered.wait(timeout: .now() + 3) == .success)
-        manager.scheduleWallpapersAutoPersist()
-        manager.saveWallpapers(); manager.saveWallpapers()
-        let timer = manager.wallpapersAutoSaveWorkItem
-        let revision = manager.wallpaperIndexSaveRevision
-        let inFlight = manager.wallpaperIndexSaveInFlight?.revision
-        let pending = manager.pendingWallpaperIndexSave?.revision
+        manager.videoLibrary.scheduleWallpapersAutoPersist()
+        manager.videoLibrary.saveWallpapers(); manager.videoLibrary.saveWallpapers()
+        let timer = manager.videoLibrary.wallpapersAutoSaveWorkItem
+        let revision = manager.videoLibrary.wallpaperIndexSaveRevision
+        let inFlight = manager.videoLibrary.wallpaperIndexSaveInFlight?.revision
+        let pending = manager.videoLibrary.pendingWallpaperIndexSave?.revision
         DispatchQueue.global().async { release.signal() }
         try manager.applyPersonalSettingsSources([.init(before: renamedImage, target: renamedImage)])
         checks["UndeclaredVideoOwnerDoesNotRevokePendingOrInflightLocalSave"] = inFlight != nil && pending != nil
-            && manager.wallpaperIndexSaveRevision == revision
-            && manager.wallpaperIndexSaveInFlight?.revision == inFlight && manager.pendingWallpaperIndexSave?.revision == pending
-            && timer != nil && timer === manager.wallpapersAutoSaveWorkItem && timer?.isCancelled == false
-        manager.wallpapersAutoSaveWorkItem?.cancel(); manager.wallpapersAutoSaveWorkItem = nil
+            && manager.videoLibrary.wallpaperIndexSaveRevision == revision
+            && manager.videoLibrary.wallpaperIndexSaveInFlight?.revision == inFlight && manager.videoLibrary.pendingWallpaperIndexSave?.revision == pending
+            && timer != nil && timer === manager.videoLibrary.wallpapersAutoSaveWorkItem && timer?.isCancelled == false
+        manager.videoLibrary.wallpapersAutoSaveWorkItem?.cancel(); manager.videoLibrary.wallpapersAutoSaveWorkItem = nil
         for _ in 0..<600 {
-            if manager.wallpaperIndexSaveInFlight == nil && manager.pendingWallpaperIndexSave == nil { break }
+            if manager.videoLibrary.wallpaperIndexSaveInFlight == nil && manager.videoLibrary.pendingWallpaperIndexSave == nil { break }
             try await Task.sleep(nanoseconds: 5_000_000)
         }
-        checks["UndeclaredOwnerExistingSaveCompletesNormally"] = try manager.wallpaperIndexSaveInFlight == nil
-            && manager.pendingWallpaperIndexSave == nil && WallpaperIndexStore.shared.loadWallpapers() == manager.wallpapers
+        checks["UndeclaredOwnerExistingSaveCompletesNormally"] = try manager.videoLibrary.wallpaperIndexSaveInFlight == nil
+            && manager.videoLibrary.pendingWallpaperIndexSave == nil && WallpaperIndexStore.shared.loadWallpapers() == manager.videoLibrary.wallpapers
         return checks
     }
 }

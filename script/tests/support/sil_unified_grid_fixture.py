@@ -65,11 +65,12 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
         constructor = "let layout = NSCollectionViewFlowLayout()"
         assert grid.count(constructor) == 1
         grid = grid.replace(constructor, "let layout = CountingFlowLayout()")
+    collection_source = collection_path.read_text()
     if count_collection:
         constructor = "let collection = WallpaperLibraryCollectionView()"
         assert grid.count(constructor) == 1
         grid = grid.replace(constructor, "let collection = CountingLibraryCollectionView()")
-        grid = grid.replace("final class WallpaperLibraryCollectionView:", "class WallpaperLibraryCollectionView:")
+        collection_source = collection_source.replace("final class WallpaperLibraryCollectionView:", "class WallpaperLibraryCollectionView:")
     leaves = leaves_path.read_text()
     signatures = (
         "final class WallpaperManager", "final class SILService", "struct SteamWorkshopBrowserItem:",
@@ -94,7 +95,7 @@ def assemble(work: Path, *, count_layout=False, count_collection=False, cache_na
     other = other.replace(marker, declaration(online_card_path.read_text(), "    private func updateControls("))
     assert "// ACTUAL_" not in other
     generated = {"SILModel.swift": model, "SILCard.swift": card, "SILProvider.swift": provider,
-                 "Adapter.swift": adapter, "Grid.swift": grid, "Collection.swift": collection_path.read_text(), "OtherProviderLeaves.swift": other}
+                 "Adapter.swift": adapter, "Grid.swift": grid, "Collection.swift": collection_source, "OtherProviderLeaves.swift": other}
     sources = []
     for name, value in generated.items():
         path = work / name

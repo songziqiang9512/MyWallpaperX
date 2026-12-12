@@ -1,4 +1,4 @@
-"""Actual explicit source unlink queue/receipts and still-live missing-index purge.
+"""Exercise explicit source deletion, including identity and reset handling.
 
 No App/window/runtime or user media. The original unlink body is paused at its
 admission/durability boundaries; real final unlink, epochs, identity and receipts run.
@@ -19,9 +19,8 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 class VideoRemovalReceiptsTests(unittest.TestCase):
-    def test_explicit_source_receipts_and_live_purge_preserve_identity(self):
+    def test_explicit_source_receipts_preserve_identity(self):
         removal = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift"
-        support = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperLibrarySupport.swift"
         model = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
         fixture = ROOT / "script/tests/fixtures/VideoRemovalReceiptsHarness.swift"
         runtime = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift"
@@ -31,14 +30,12 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
             "Models/WallpaperReference.swift", "Models/WallpaperSourceImportResult.swift",
             "Shared/WallpaperSourceFileDeletion.swift", "Core/PlaybackControl/WallpaperRuntimeSwitch.swift",
             "Core/PlaybackControl/PlaybackSwitchTransaction.swift")]
-        static = removal.with_name("WallpaperManager+StaticFramePipeline.swift").read_text()
-        cache = removal.with_name("WallpaperManager+CachePipeline.swift").read_text()
+        static_path = removal.with_name("WallpaperManager+StaticFramePipeline.swift")
+        cache_path = removal.with_name("WallpaperManager+CachePipeline.swift")
+        static, cache = static_path.read_text(), cache_path.read_text()
         source = removal.read_text()
         methods = "\n".join(declaration(source, signature) for signature in (
-            "    struct RemovalRecord", "    func enqueueDeletionTask(",
-            "    @discardableResult\n    func removeDerivedAssets(", "    func purgeMissingIndexedWallpapersFromLibrary(", "    func applyLibraryRemoval(",
-            "    func clearCurrentWallpaperReference(", "    func stopCurrentPlayback(",
-            "    func removalRecord(", "    private func removeFileIfExists(",
+            "    func enqueueDeletionTask(", "    func clearCurrentWallpaperReference(", "    func stopCurrentPlayback(",
             "    func deleteSourceFiles(", "    func isLocalSourceFileInUse("))
         boundary = "                let key = Data(request.url.path.utf8)"
         if methods.count(boundary) != 1: raise AssertionError("Video final admission boundary must be unique")
@@ -48,8 +45,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         normalizer = normalizer.replace("{\n", "{\n        normalizationCalls += 1\n", 1)
         normalizer = normalizer.replace("\n        URL(fileURLWithPath:", "\n        return URL(fileURLWithPath:", 1)
         methods += "\n" + normalizer
-        value_types = declaration(support.read_text(), "struct WallpaperDeletionFailure")
-        body = fixture.read_text().replace("// ACTUAL_REMOVAL_METHODS", methods).replace("// ACTUAL_RESULT_TYPES", value_types)
+        body = fixture.read_text().replace("// ACTUAL_REMOVAL_METHODS", methods)
         body = body.replace("// ACTUAL_STATIC_SLOT_METHODS", "\n".join(declaration(static, signature) for signature in (
             "    func staticFrameCacheSlot(", "    func legacyStaticFrameURL(")) + "\n"
             + declaration(cache, "    func thumbnailCacheSlot("))
@@ -57,7 +53,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         if image_delete.count(boundary) != 1: raise AssertionError("Image final admission boundary must be unique")
         image_delete = image_delete.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
         body = body.replace("// ACTUAL_IMAGE_SOURCE_DELETE", image_delete)
-        inputs = [Path(__file__).resolve(), removal, support, model, fixture, runtime, manager, images, *shared]
+        inputs = [Path(__file__).resolve(), removal, static_path, cache_path, model, fixture, runtime, manager, images, *shared]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
         with tempfile.TemporaryDirectory(prefix="mwx-video-removal-", dir="/private/tmp") as directory:
             work = Path(directory)

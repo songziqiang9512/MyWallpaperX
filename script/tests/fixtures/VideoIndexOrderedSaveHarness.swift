@@ -12,7 +12,14 @@ nonisolated enum WallpaperPlaybackSequence {
 /// Only unrelated settings/playback leaves are replaced.
 /// Save/load/flush/revocation bodies and the SQLite store come from production.
 @MainActor final class WallpaperManager {
-    static var defersMissingFileCleanupForPersonalSettingsRecovery = false
+    let videoLibrary: VideoLibraryIndex
+    let defaults = UserDefaults(suiteName: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_DOMAIN"]!)!
+    var wallpapers: [VideoWallpaper] { videoLibrary.wallpapers }
+    init() {
+        videoLibrary = VideoLibraryIndex(defaults: defaults)
+        videoLibrary.didLoad = { [weak self] paths in self?.reconcileInitialVideoSelection(removed: paths) }
+        videoLibrary.unreadableRecovery = { [weak self] in self?.unreadableRecoveryCount += 1 }
+    }
     enum RuntimeSwitchSelection { case video(VideoWallpaper); case other }
     var switchSelections: [UUID: RuntimeSwitchSelection] = [:]
     var currentWallpaper: VideoWallpaper?
@@ -25,28 +32,21 @@ nonisolated enum WallpaperPlaybackSequence {
     var libraryBackingPublished: ((WallpaperContentBackingPublication) -> Void)?
     let wallpapersKey = "Wallpapers"
     var settingsAutoSaveWorkItem: DispatchWorkItem?
-    var wallpapersAutoSaveWorkItem: DispatchWorkItem?
 #if VIDEO_INDEX_ASSET_PUBLICATION
     var cancellables = Set<AnyCancellable>()
     var auditPublications = 0
     var auditCurrentPublications = 0
-    var auditScheduleEntries = 0
-    var auditInitialSizeCallbacks = 0
-    var auditInitialSizeUpdates: [(id: String, path: String, size: Int64)]?
     func observeAssetPublication() {
-        $wallpapers.dropFirst().sink { [weak self] _ in self?.auditPublications += 1 }.store(in: &cancellables)
+        videoLibrary.$wallpapers.dropFirst().sink { [weak self] _ in self?.auditPublications += 1 }.store(in: &cancellables)
         $currentWallpaper.dropFirst().sink { [weak self] _ in self?.auditCurrentPublications += 1 }.store(in: &cancellables)
-        // ACTUAL_ASSET_SINK
     }
 #endif
-    // PRODUCTION_STATE
     // PRODUCTION_METHODS
 
     nonisolated func normalizedSourcePathExists(_ path: String) -> Bool { path != "/fixture/bundled-old.mp4" }
-    func scheduleMissingIndexedSourceFilesScan() {}
     func scanForMissingMetadata() {}
     func normalizedPath(_ path: String) -> String { URL(fileURLWithPath: path).standardizedFileURL.path }
-    func startInitialLoad() { loadWallpapers(); finishInitialIndexBootstrap() }
+    func startInitialLoad() { videoLibrary.loadWallpapers() }
     func pathExists(_ path: String) -> Bool { true }
     func refreshAutoSwitchTimerIfNeeded() {}
     func presentImportSummary(_ summary: ImportSummary, in window: NSWindow?) { importSummaries.append(summary) }
@@ -62,7 +62,7 @@ nonisolated enum WallpaperPlaybackSequence {
         let result = ImportPreparationResult(requestedCount: 1, orderedPaths: [path],
                                              preparedImports: preparedBranch ? [entry] : [],
                                              existingPathsToLink: preparedBranch ? [] : [path], counters: ImportCounters())
-        applyPreparedImportResult(result, presentingIn: nil, context: context, indexEpoch: wallpaperIndexSaveEpoch,
+        applyPreparedImportResult(result, presentingIn: nil, context: context, indexEpoch: videoLibrary.wallpaperIndexSaveEpoch,
                                   admission: nil, resourceLifetime: nil,
                                   presentsSummary: true, completion: nil)
     }
@@ -71,18 +71,10 @@ nonisolated enum WallpaperPlaybackSequence {
     }
     var thumbnailCacheDirectory: URL { previewRoot.appendingPathComponent("thumbnails", isDirectory: true) }
     var staticFrameCacheDirectory: URL { previewRoot.appendingPathComponent("frames", isDirectory: true) }
-    func mergeForAudit(_ incoming: VideoWallpaper, into existing: inout VideoWallpaper) { mergeWallpaper(incoming, into: &existing) }
     func saveSettings() {}
-    func savePlaybackState() {}
-    func saveActiveWallpaperRuntime() {}
-    func persistCurrentWallpaperSnapshot() {}
-    func resetIndexForAudit() {
-        invalidateWallpaperIndexPersistence()
-        WallpaperIndexStore.shared.resetStore()
-        wallpapers = []
-    }
-    var idle: Bool { wallpaperIndexSaveInFlight == nil && pendingWallpaperIndexSave == nil }
-    var fallback: [VideoWallpaper]? { loadCodableValue(forKey: wallpapersKey) }
+    func resetIndexForAudit() { videoLibrary.reset() }
+    var idle: Bool { videoLibrary.wallpaperIndexSaveInFlight == nil && videoLibrary.pendingWallpaperIndexSave == nil }
+    var fallback: [VideoWallpaper]? { defaults.data(forKey: wallpapersKey).flatMap { try? JSONDecoder().decode([VideoWallpaper].self, from: $0) } }
 
 }
 
@@ -129,8 +121,8 @@ nonisolated enum WallpaperPlaybackSequence {
         let sentinelKeys = Set(retiredKeys + frozenKeys)
         for key in sentinelKeys { manager.defaults.set(Data(("raw sentinel " + key).utf8), forKey: key) }
         var sentinelValues = Dictionary(uniqueKeysWithValues: sentinelKeys.map { ($0, manager.defaults.data(forKey: $0)!) })
-        if !mode.hasPrefix("startup") && !mode.hasSuffix("-read") && mode != "bad-fallback" {
-            manager.didFinishInitialIndexLoad = true
+        if !mode.hasPrefix("startup") && !mode.hasSuffix("-read") && !["bad-fallback", "offline", "reconnected"].contains(mode) {
+            manager.videoLibrary.didFinishInitialIndexLoad = true
         }
         switch mode {
         case "first-indexed":
@@ -143,16 +135,17 @@ nonisolated enum WallpaperPlaybackSequence {
             checks["originalSQLitePersistsKnownAdmissionAndNullIndependentlyOfLastUsed"] = try store.loadWallpapers() == [a, dated]
                 && dated.lastUsed != date
             let before = Date()
-            manager.wallpapers = []
+            manager.videoLibrary.wallpapers = []
             manager.applyExistingImportForAudit(path: "/fixture/new-admission.mp4", context: .library, preparedBranch: true)
-            let imported = manager.wallpapers[0], after = Date()
+            let imported = manager.videoLibrary.wallpapers[0], after = Date()
             checks["realPreparedImportRecordsItsAdmissionClock"] = imported.firstIndexedAt.map { $0 >= before && $0 <= after } == true
             manager.applyExistingImportForAudit(path: imported.path, context: .library, preparedBranch: true)
-            checks["duplicatePreparedImportPreservesOriginalAdmission"] = manager.wallpapers.count == 1
-                && manager.wallpapers[0].firstIndexedAt == imported.firstIndexedAt
-            var mergedKnown = dated, mergedUnknown = a
-            manager.mergeForAudit(imported, into: &mergedKnown); manager.mergeForAudit(imported, into: &mergedUnknown)
-            checks["ordinaryUpsertAndDerivedUpdatesKeepKnownAndUnknownAdmission"] = mergedKnown.firstIndexedAt == date && mergedUnknown.firstIndexedAt == nil
+            checks["duplicatePreparedImportPreservesOriginalAdmission"] = manager.videoLibrary.wallpapers.count == 1
+                && manager.videoLibrary.wallpapers[0].firstIndexedAt == imported.firstIndexedAt
+            manager.videoLibrary.wallpapers = [dated, a]
+            manager.videoLibrary.updateAssetPaths(for: dated.path, thumbnailPath: "a.jpg", staticFramePath: nil)
+            manager.videoLibrary.updateAssetPaths(for: a.path, thumbnailPath: "b.jpg", staticFramePath: nil)
+            checks["derivedUpdatesKeepKnownAndUnknownAdmission"] = manager.videoLibrary.wallpapers.map(\.firstIndexedAt) == [date, nil]
             var early = record("provisional", path: a.path); early.firstIndexedAt = date
             var journal = WallpaperIndexStartupChanges(); journal.record(path: a.path, old: nil, new: early)
             journal = try JSONDecoder().decode(WallpaperIndexStartupChanges.self, from: JSONEncoder().encode(journal))
@@ -171,11 +164,11 @@ nonisolated enum WallpaperPlaybackSequence {
             precondition(entered.wait(timeout: .now() + 3) == .success)
             let loading = WallpaperManager(); loading.startInitialLoad()
             loading.applyExistingImportForAudit(path: a.path, context: .library, preparedBranch: true)
-            checks["provisionalImportBeforeSQLiteHasItsOwnUncommittedClock"] = loading.wallpapers.first?.firstIndexedAt != nil
+            checks["provisionalImportBeforeSQLiteHasItsOwnUncommittedClock"] = loading.videoLibrary.wallpapers.first?.firstIndexedAt != nil
             release.signal()
-            wait("admission merge did not finish") { loading.didFinishInitialIndexLoad && loading.idle }
-            checks["realInitialLoadPreservesUnseenLegacyUnknownAndIdentity"] = try loading.wallpapers.first?.id == a.id
-                && loading.wallpapers.first?.firstIndexedAt == nil && store.loadWallpapers().first?.firstIndexedAt == nil
+            wait("admission merge did not finish") { loading.videoLibrary.didFinishInitialIndexLoad && loading.idle }
+            checks["realInitialLoadPreservesUnseenLegacyUnknownAndIdentity"] = try loading.videoLibrary.wallpapers.first?.id == a.id
+                && loading.videoLibrary.wallpapers.first?.firstIndexedAt == nil && store.loadWallpapers().first?.firstIndexedAt == nil
         case "first-indexed-sql-write":
             var dated = b; dated.firstIndexedAt = Date(timeIntervalSinceReferenceDate: 800_000_000.0000001)
             try store.saveWallpapers([a, dated])
@@ -186,7 +179,7 @@ nonisolated enum WallpaperPlaybackSequence {
         case "first-indexed-fallback-write":
             try store.saveWallpapers([a]); try store.setReadOnlyForAudit(true)
             var dated = record("dated"); dated.firstIndexedAt = Date(timeIntervalSince1970: 1_700_000_000.375)
-            manager.wallpapers = [dated]; manager.saveWallpapers(); manager.flushPersistentState()
+            manager.videoLibrary.wallpapers = [dated]; manager.videoLibrary.saveWallpapers(); manager.flushPersistentState()
             checks["failedSaveFallbackRetainsAdmissionTimestamp"] = manager.fallback == [dated]
             manager.defaults.synchronize()
         case "first-indexed-fallback-read":
@@ -195,24 +188,24 @@ nonisolated enum WallpaperPlaybackSequence {
             manager.startInitialLoad()
             wait("admission fallback did not commit") { manager.idle && manager.fallback == nil }
             checks["completeFallbackAdmissionSurvivesSQLitePublication"] = try store.loadWallpapers().first?.firstIndexedAt == expected
-                && manager.wallpapers.first?.firstIndexedAt == expected
+                && manager.videoLibrary.wallpapers.first?.firstIndexedAt == expected
         case "startup":
             try store.saveWallpapers([a])
             let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
             store.holdQueueForAudit(entered: entered, release: release)
             precondition(entered.wait(timeout: .now() + 3) == .success)
             manager.startInitialLoad()
-            manager.wallpapers.append(b)
-            manager.saveWallpapers()
-            checks["unsettledSaveReturnsWithoutWaitingForSQLite"] = !manager.didFinishInitialIndexLoad
-                && manager.fallback == nil && manager.defaults.data(forKey: manager.initialIndexChangesKey) != nil
+            manager.videoLibrary.wallpapers.append(b)
+            manager.videoLibrary.saveWallpapers()
+            checks["unsettledSaveReturnsWithoutWaitingForSQLite"] = !manager.videoLibrary.didFinishInitialIndexLoad
+                && manager.fallback == nil && manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) != nil
             var mainRan = false
             DispatchQueue.main.async { mainRan = true }
             wait("main not responsive while initial read held") { mainRan }
             release.signal()
-            wait("initial merge did not finish") { manager.didFinishInitialIndexLoad && manager.idle }
+            wait("initial merge did not finish") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
             checks["unseenOldLibraryAndNewImportBothSurvive"] = try store.loadWallpapers() == [a, b]
-            checks["startupDeltaClearsOnlyAfterCompleteSave"] = manager.defaults.data(forKey: manager.initialIndexChangesKey) == nil
+            checks["startupDeltaClearsOnlyAfterCompleteSave"] = manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) == nil
 
         case "bounded":
             try store.saveWallpapers([a])
@@ -224,15 +217,15 @@ nonisolated enum WallpaperPlaybackSequence {
             let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
             store.holdQueueForAudit(entered: entered, release: release)
             precondition(entered.wait(timeout: .now() + 3) == .success)
-            manager.wallpapers = [a]
-            manager.saveWallpapers()
-            manager.wallpapers[0].tags.append("changed after submission")
+            manager.videoLibrary.wallpapers = [a]
+            manager.videoLibrary.saveWallpapers()
+            manager.videoLibrary.wallpapers[0].tags.append("changed after submission")
             for index in 0..<20 {
-                manager.wallpapers = [record("pending-\(index)")]
-                manager.saveWallpapers()
+                manager.videoLibrary.wallpapers = [record("pending-\(index)")]
+                manager.videoLibrary.saveWallpapers()
             }
-            checks["oneInFlightAndOnlyNewestPendingSnapshot"] = manager.wallpaperIndexSaveInFlight?.wallpapers == [a]
-                && manager.pendingWallpaperIndexSave?.wallpapers.map(\.id) == ["pending-19"]
+            checks["oneInFlightAndOnlyNewestPendingSnapshot"] = manager.videoLibrary.wallpaperIndexSaveInFlight?.wallpapers == [a]
+                && manager.videoLibrary.pendingWallpaperIndexSave?.wallpapers.map(\.id) == ["pending-19"]
             var mainRan = false
             DispatchQueue.main.async { mainRan = true }
             wait("main queue blocked behind ordinary save") { mainRan }
@@ -241,9 +234,9 @@ nonisolated enum WallpaperPlaybackSequence {
             wait("bounded saves did not finish") { manager.idle }
             checks["middleVersionsNeverReachSQLite"] = store.savedIDsForAudit() == [["A"], ["pending-19"]]
             checks["latestSnapshotIsDurable"] = try store.loadWallpapers().map(\.id) == ["pending-19"]
-            manager.wallpapers = [b]
-            manager.saveWallpapers()
-            manager.wallpapers = [c]
+            manager.videoLibrary.wallpapers = [b]
+            manager.videoLibrary.saveWallpapers()
+            manager.videoLibrary.wallpapers = [c]
             manager.flushPersistentState()
             checks["exitFlushCommitsLatestWithoutMainCallback"] = try store.loadWallpapers() == [c]
                 && manager.idle && manager.fallback == nil
@@ -252,20 +245,20 @@ nonisolated enum WallpaperPlaybackSequence {
                 && manager.fallback == nil
 
         case "callbacks":
-            manager.wallpapers = [a]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = [a]
+            manager.videoLibrary.saveWallpapers()
             _ = try store.loadWallpapers() // complete IO, leave the main callback queued
             try store.setReadOnlyForAudit(true)
-            manager.wallpapers = [b]
+            manager.videoLibrary.wallpapers = [b]
             manager.flushPersistentState()
             checks["failedSynchronousFlushPersistsLatestFallback"] = manager.fallback == [b]
             pump()
             checks["oldSuccessDoesNotClearNewFailureFallback"] = manager.fallback == [b]
             try store.setReadOnlyForAudit(false)
-            manager.wallpapers = [a, record("duplicate", path: a.path)]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = [a, record("duplicate", path: a.path)]
+            manager.videoLibrary.saveWallpapers()
             _ = try store.loadWallpapers()
-            manager.wallpapers = [c]
+            manager.videoLibrary.wallpapers = [c]
             manager.flushPersistentState()
             pump()
             let afterNewSuccess = try store.loadWallpapers()
@@ -273,13 +266,13 @@ nonisolated enum WallpaperPlaybackSequence {
                 && afterNewSuccess == [c]
 
             store.clearAudit()
-            manager.wallpapers = [a]
-            manager.saveWallpapers()
-            manager.wallpapers = [b]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = [a]
+            manager.videoLibrary.saveWallpapers()
+            manager.videoLibrary.wallpapers = [b]
+            manager.videoLibrary.saveWallpapers()
             manager.resetIndexForAudit()
-            manager.wallpapers = [c]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = [c]
+            manager.videoLibrary.saveWallpapers()
             wait("reset saves did not finish") { manager.idle }
             let afterResetSave = try store.loadWallpapers()
             checks["resetDropsPendingOldEpochAndKeepsOrderedNewSave"] = store.savedIDsForAudit() == [["A"], ["C"]]
@@ -287,24 +280,24 @@ nonisolated enum WallpaperPlaybackSequence {
             manager.startInitialLoad()
             _ = try store.loadWallpapers()
             manager.resetIndexForAudit()
-            manager.wallpapers = [b]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = [b]
+            manager.videoLibrary.saveWallpapers()
             wait("reset during load did not finish") { manager.idle }
             pump()
             let afterResetDuringLoad = try store.loadWallpapers()
-            checks["oldLoadCannotResurrectResetLibrary"] = manager.wallpapers == [b]
+            checks["oldLoadCannotResurrectResetLibrary"] = manager.videoLibrary.wallpapers == [b]
                 && afterResetDuringLoad == [b]
 
         case "fallback-write", "empty-write":
             try store.saveWallpapers([a])
             try store.setReadOnlyForAudit(true)
-            manager.wallpapers = mode == "empty-write" ? [] : [b]
-            manager.saveWallpapers()
+            manager.videoLibrary.wallpapers = mode == "empty-write" ? [] : [b]
+            manager.videoLibrary.saveWallpapers()
             wait("read-only save did not complete") { manager.idle }
-            checks["readOnlyOrdinarySaveKeepsLatestFallback"] = manager.fallback == manager.wallpapers
+            checks["readOnlyOrdinarySaveKeepsLatestFallback"] = manager.fallback == manager.videoLibrary.wallpapers
             manager.flushPersistentState()
             let afterFailedFlush = try store.loadWallpapers()
-            checks["readOnlyExitFlushKeepsLatestFallback"] = manager.fallback == manager.wallpapers
+            checks["readOnlyExitFlushKeepsLatestFallback"] = manager.fallback == manager.videoLibrary.wallpapers
                 && afterFailedFlush == [a]
             manager.defaults.synchronize() // test process handoff; not a product flush policy
 
@@ -312,10 +305,10 @@ nonisolated enum WallpaperPlaybackSequence {
             let expected = mode == "empty-read" ? [] : [b]
             checks["restartBeginsWithPreviousProcessFallback"] = manager.fallback == expected
             manager.startInitialLoad()
-            checks["fallbackIncludingEmptyIsVisibleBeforeOldSQLiteReply"] = manager.wallpapers == expected
+            checks["fallbackIncludingEmptyIsVisibleBeforeOldSQLiteReply"] = manager.videoLibrary.wallpapers == expected
             wait("fallback migration did not complete") { manager.idle && manager.fallback == nil }
             let migrated = try store.loadWallpapers()
-            checks["restartDoesNotReplaceFallbackWithOldDatabase"] = manager.wallpapers == expected
+            checks["restartDoesNotReplaceFallbackWithOldDatabase"] = manager.videoLibrary.wallpapers == expected
                 && migrated == expected
             checks["onlySuccessfulMigrationClearsFallback"] = manager.fallback == nil
 
@@ -323,9 +316,9 @@ nonisolated enum WallpaperPlaybackSequence {
             try store.saveWallpapers([a])
             manager.defaults.set(Data("not json".utf8), forKey: manager.wallpapersKey)
             manager.startInitialLoad()
-            wait("valid database did not load") { manager.wallpapers == [a] }
+            wait("valid database did not load") { manager.videoLibrary.wallpapers == [a] }
             let afterCorruptFallback = try store.loadWallpapers()
-            checks["corruptFallbackIsNotAnEmptyLibrary"] = manager.wallpapers == [a]
+            checks["corruptFallbackIsNotAnEmptyLibrary"] = manager.videoLibrary.wallpapers == [a]
                 && afterCorruptFallback == [a]
         case "startup-merge":
             var stored = a
@@ -336,11 +329,11 @@ nonisolated enum WallpaperPlaybackSequence {
             _ = try store.loadWallpapers() // original successful read is queued on main
             var temporary = record("temporary", path: a.path)
             temporary.duration = 12
-            manager.wallpapers = [temporary]
+            manager.videoLibrary.wallpapers = [temporary]
             manager.currentWallpaper = temporary; manager.pendingWallpaper = temporary
             let ticket = UUID(); manager.switchSelections[ticket] = .video(temporary)
-            wait("same-path merge did not finish") { manager.didFinishInitialIndexLoad && manager.idle }
-            let samePath = manager.wallpapers.first { $0.path == a.path }!
+            wait("same-path merge did not finish") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
+            let samePath = manager.videoLibrary.wallpapers.first { $0.path == a.path }!
             checks["samePathImportPreservesStableIDTitleFavoriteTagsAndMetadata"] = samePath == stored
             if case .video(let selected) = manager.switchSelections[ticket] {
                 checks["futureCommitUsesStableIdentity"] = selected.id == a.id
@@ -352,73 +345,72 @@ nonisolated enum WallpaperPlaybackSequence {
             subject.startInitialLoad(); _ = try store.loadWallpapers()
             var imported = record("profile-id", path: a.path)
             imported = VideoWallpaper(id: imported.id, title: "user title", path: imported.path, tags: ["new"])
-            subject.wallpapers = [imported]
+            subject.videoLibrary.wallpapers = [imported]
             // A persisted old explicit-edit journal still has a live decoder
             // and merger, although the former UI write producer is retired.
-            subject.initialIndexChanges.record(path: a.path, old: imported, new: imported,
+            subject.videoLibrary.initialIndexChanges.record(path: a.path, old: imported, new: imported,
                 fields: [.favorite, .title], tags: ["new": true])
-            subject.wallpapers[0].isFavorite = true
-            subject.wallpapers[0].isFavorite = false // final equals provisional baseline; still an explicit edit
-            wait("explicit preferences did not merge") { subject.didFinishInitialIndexLoad && subject.idle }
-            let edited = subject.wallpapers.first { $0.path == a.path }!
+            subject.videoLibrary.wallpapers[0].isFavorite = true
+            subject.videoLibrary.wallpapers[0].isFavorite = false // final equals provisional baseline; still an explicit edit
+            wait("explicit preferences did not merge") { subject.videoLibrary.didFinishInitialIndexLoad && subject.idle }
+            let edited = subject.videoLibrary.wallpapers.first { $0.path == a.path }!
             checks["explicitFalseTitleAndAddedTagsOverrideOnlyTheirFields"] = edited.id == a.id
                 && !edited.isFavorite && edited.title == "user title"
                 && edited.tags == ["old", "preserved", "new"] && edited.duration == 45
 
             let exiting = WallpaperManager()
             exiting.startInitialLoad(); _ = try store.loadWallpapers()
-            exiting.wallpapers.append(b)
+            exiting.videoLibrary.wallpapers.append(b)
             exiting.flushPersistentState() // the earlier main callback has not run
             checks["exitReadsAndMergesWithoutMainCallback"] = try store.loadWallpapers().map(\.id) == [a.id, c.id, b.id]
             pump()
-            checks["lateReadCannotOverwriteExitMerge"] = exiting.wallpapers.map(\.id) == [a.id, c.id, b.id]
+            checks["lateReadCannotOverwriteExitMerge"] = exiting.videoLibrary.wallpapers.map(\.id) == [a.id, c.id, b.id]
 
             let external = record("external-playback")
             let outside = WallpaperManager()
             outside.currentWallpaper = external; outside.pendingWallpaper = external
             outside.startInitialLoad()
-            wait("external snapshot merge did not finish") { outside.didFinishInitialIndexLoad && outside.idle }
+            wait("external snapshot merge did not finish") { outside.videoLibrary.didFinishInitialIndexLoad && outside.idle }
             checks["nonmemberCurrentAndPendingKeepPlaybackChoice"] = outside.currentWallpaper == external && outside.pendingWallpaper == external
 
             let deleted = WallpaperManager()
             deleted.startInitialLoad(); _ = try store.loadWallpapers()
-            deleted.wallpapers = [a]; deleted.currentWallpaper = a; deleted.pendingWallpaper = a
-            deleted.wallpapers.removeAll()
-            wait("known removal did not settle") { deleted.didFinishInitialIndexLoad && deleted.idle }
+            deleted.videoLibrary.wallpapers = [a]; deleted.currentWallpaper = a; deleted.pendingWallpaper = a
+            deleted.videoLibrary.wallpapers.removeAll()
+            wait("known removal did not settle") { deleted.videoLibrary.didFinishInitialIndexLoad && deleted.idle }
             checks["explicitTombstoneDoesNotRebindDeletedSnapshot"] = deleted.currentWallpaper == nil && deleted.pendingWallpaper == nil
-                && !deleted.wallpapers.contains { $0.path == a.path }
+                && !deleted.videoLibrary.wallpapers.contains { $0.path == a.path }
 
         case "startup-failure-write":
             try store.saveWallpapers([a, c])
             try store.denySelectForAudit(true)
-            manager.loadWallpapers()
-            manager.wallpapers = [a] // current snapshot recovery during synchronous bootstrap
-            manager.finishInitialIndexBootstrap()
-            manager.wallpapers.removeAll { $0.id == a.id }
-            manager.wallpapers.append(b)
-            manager.saveWallpapers()
-            wait("failed initial read never returned") { !manager.initialIndexLoadInFlight }
+            manager.videoLibrary.loadWallpapers()
+            manager.videoLibrary.wallpapers = [a] // current snapshot recovery during synchronous bootstrap
+            manager.videoLibrary.wallpapers.removeAll { $0.id == a.id }
+            manager.videoLibrary.wallpapers.append(b)
+            manager.videoLibrary.saveWallpapers()
+            wait("failed initial read never returned") { !manager.videoLibrary.initialIndexLoadInFlight }
             manager.flushPersistentState()
-            checks["unknownBaselineFailurePersistsDeltaNotFullFallback"] = !manager.didFinishInitialIndexLoad
-                && manager.fallback == nil && manager.defaults.data(forKey: manager.initialIndexChangesKey) != nil
+            checks["unknownBaselineFailurePersistsDeltaNotFullFallback"] = !manager.videoLibrary.didFinishInitialIndexLoad
+                && manager.fallback == nil && manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) != nil
             try store.denySelectForAudit(false)
             checks["failedReadAndExitLeaveUnseenSQLiteUntouched"] = try store.loadWallpapers() == [a, c]
             manager.defaults.synchronize()
 
         case "startup-failure-read":
             manager.startInitialLoad()
-            wait("restart did not replay pending delete/import") { manager.didFinishInitialIndexLoad && manager.idle }
+            wait("restart did not replay pending delete/import") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
             checks["restartReplaysTombstoneAndImportAgainstOldDB"] = try store.loadWallpapers() == [c, b]
-            checks["restartClearsJournalOnlyAfterDurableMerge"] = manager.defaults.data(forKey: manager.initialIndexChangesKey) == nil
+            checks["restartClearsJournalOnlyAfterDurableMerge"] = manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) == nil
 
         case "startup-retry":
             try store.saveWallpapers([a])
             try store.denySelectForAudit(true)
-            manager.startInitialLoad(); manager.wallpapers.append(b); manager.saveWallpapers()
-            wait("failed retry did not finish") { !manager.initialIndexLoadInFlight }
+            manager.startInitialLoad(); manager.videoLibrary.wallpapers.append(b); manager.videoLibrary.saveWallpapers()
+            wait("failed retry did not finish") { !manager.videoLibrary.initialIndexLoadInFlight }
             try store.denySelectForAudit(false)
-            manager.saveWallpapers()
-            wait("later save did not retry") { manager.didFinishInitialIndexLoad && manager.idle }
+            manager.videoLibrary.saveWallpapers()
+            wait("later save did not retry") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
             checks["existingSaveRetriesWithoutTimerOrLostActions"] = try store.loadWallpapers() == [a, b]
 
         case "startup-global":
@@ -426,18 +418,18 @@ nonisolated enum WallpaperPlaybackSequence {
             var unseen = c; unseen.tags = ["old"]; unseen.staticFramePath = "/old/frame"; unseen.thumbnailPath = "/unseen/cover"
             try store.saveWallpapers([old, unseen])
             manager.startInitialLoad(); _ = try store.loadWallpapers()
-            manager.wallpapers = [old]
+            manager.videoLibrary.wallpapers = [old]
             let recentBytes = try JSONEncoder().encode([old, unseen])
             manager.defaults.set(recentBytes, forKey: manager.recentWallpapersKey)
             sentinelValues[manager.recentWallpapersKey] = recentBytes
-            manager.saveWallpapers()
+            manager.videoLibrary.saveWallpapers()
             checks["unresolvedSourceSaveCannotPruneRetiredRecentBytes"] = manager.defaults.data(forKey: manager.recentWallpapersKey) == recentBytes
-            manager.withInitialIndexGlobalMutation(.renameTag("old", "new")) { manager.wallpapers[0].tags = ["new", "z"] }
-            manager.wallpapers[0].tags.append("old")
-            manager.withInitialIndexGlobalMutation(.removeTag("z")) { manager.wallpapers[0].tags.removeAll { $0 == "z" } }
-            manager.withInitialIndexGlobalMutation(.clearPreviews) { manager.wallpapers[0].staticFramePath = nil }
-            wait("ordered global merge did not finish") { manager.didFinishInitialIndexLoad && manager.idle }
-            let merged = manager.wallpapers
+            manager.videoLibrary.withInitialIndexGlobalMutation(.renameTag("old", "new")) { manager.videoLibrary.wallpapers[0].tags = ["new", "z"] }
+            manager.videoLibrary.wallpapers[0].tags.append("old")
+            manager.videoLibrary.withInitialIndexGlobalMutation(.removeTag("z")) { manager.videoLibrary.wallpapers[0].tags.removeAll { $0 == "z" } }
+            manager.videoLibrary.withInitialIndexGlobalMutation(.clearPreviews) { manager.videoLibrary.wallpapers[0].staticFramePath = nil }
+            wait("ordered global merge did not finish") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
+            let merged = manager.videoLibrary.wallpapers
             checks["globalActionsReachUnseenRowsAndKeepLaterTagAddition"] = merged[0].tags == ["new", "old"]
                 && merged[1].tags == ["new"] && merged.allSatisfy { $0.staticFramePath == nil }
             checks["startupClearKeepsTheTwoConfiguredThumbnails"] =
@@ -445,13 +437,13 @@ nonisolated enum WallpaperPlaybackSequence {
             checks["retiredRecentBytesSurviveCompleteSourceMerge"] = manager.defaults.data(forKey: manager.recentWallpapersKey) == recentBytes
             let deleting = WallpaperManager()
             deleting.startInitialLoad(); _ = try store.loadWallpapers()
-            deleting.wallpapers = [old]
-            deleting.wallpapers.removeAll()
-            deleting.wallpapers.append(b)
-            deleting.wallpapers.removeAll()
+            deleting.videoLibrary.wallpapers = [old]
+            deleting.videoLibrary.wallpapers.removeAll()
+            deleting.videoLibrary.wallpapers.append(b)
+            deleting.videoLibrary.wallpapers.removeAll()
             var readded = record("fresh-A", path: a.path); readded.tags = ["last addition"]
-            deleting.wallpapers.append(readded)
-            wait("delete/readd did not settle") { deleting.didFinishInitialIndexLoad && deleting.idle }
+            deleting.videoLibrary.wallpapers.append(readded)
+            wait("delete/readd did not settle") { deleting.videoLibrary.didFinishInitialIndexLoad && deleting.idle }
             checks["deleteThenReaddPreservesLatestActionAndUnseenRows"] = try store.loadWallpapers() == [merged[1], readded]
 
         case "startup-import-context":
@@ -460,20 +452,19 @@ nonisolated enum WallpaperPlaybackSequence {
                     var stored = a; stored.tags = ["kept"]
                     try store.saveWallpapers([stored])
                     let subject = WallpaperManager()
-                    subject.loadWallpapers()
+                    subject.videoLibrary.loadWallpapers()
                     var provisional = record("temporary", path: a.path)
                     provisional.isFavorite = true; provisional.tags = ["import-tag", "stale-snapshot-tag"]
-                    subject.wallpapers = [provisional] // restored current snapshot, before bootstrap finishes
-                    subject.finishInitialIndexBootstrap()
+                    subject.videoLibrary.wallpapers = [provisional] // restored current snapshot, before bootstrap finishes
                     _ = try store.loadWallpapers() // leave the complete SQLite baseline callback queued
                     subject.applyExistingImportForAudit(path: a.path, context: context, preparedBranch: preparedBranch)
-                    subject.saveWallpapers()
-                    wait("no-op import context did not settle") { subject.didFinishInitialIndexLoad && subject.idle }
-                    let merged = subject.wallpapers[0]
+                    subject.videoLibrary.saveWallpapers()
+                    wait("no-op import context did not settle") { subject.videoLibrary.didFinishInitialIndexLoad && subject.idle }
+                    let merged = subject.videoLibrary.wallpapers[0]
                     let label = (preparedBranch ? "preparedExisting" : "existingLink") + "-" + String(describing: context)
                     checks[label + "SourceImportPreservesStableLegacyValuesWithoutRelationshipWrite"] = merged.id == a.id
                         && merged.title == a.title && !merged.isFavorite && merged.tags == ["kept"]
-                    checks[label + "NoDuplicateAssetsOrAutoplayAndOriginalSummary"] = subject.wallpapers.count == 1
+                    checks[label + "NoDuplicateAssetsOrAutoplayAndOriginalSummary"] = subject.videoLibrary.wallpapers.count == 1
                         && subject.scheduledImportURLs.isEmpty && subject.autoplayRequests == 0
                         && (context == .library
                             ? subject.importSummaries.last?.linkedCount == 0 && subject.importSummaries.last?.skippedCount == 1
@@ -487,19 +478,62 @@ nonisolated enum WallpaperPlaybackSequence {
             let sized = VideoWallpaper(id: "sized", title: "sized", path: file.path, duration: 12, resolution: "1x1")
             try store.saveWallpapers([sized])
             manager.startInitialLoad()
-            wait("existing metadata record did not receive missing size") { manager.didFinishInitialIndexLoad && manager.wallpapers.first?.fileSize == 19 }
-            checks["sizeOnlyMissingStillBackfillsWithoutFullMetadataScan"] = manager.wallpapers.first?.duration == 12
-                && manager.wallpapers.first?.resolution == "1x1"
+            wait("existing metadata record did not receive missing size") { manager.videoLibrary.didFinishInitialIndexLoad && manager.videoLibrary.wallpapers.first?.fileSize == 19 }
+            checks["sizeOnlyMissingStillBackfillsWithoutFullMetadataScan"] = manager.videoLibrary.wallpapers.first?.duration == 12
+                && manager.videoLibrary.wallpapers.first?.resolution == "1x1"
+
+        case "offline", "reconnected":
+            let file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!).appendingPathComponent("removable.mp4")
+            var original = record("stable", path: file.path)
+            original.thumbnailPath = file.path + ".jpg"
+            if mode == "offline" {
+                try Data([1]).write(to: URL(fileURLWithPath: original.thumbnailPath!))
+                try store.saveWallpapers([original])
+            } else {
+                try Data([2]).write(to: file)
+            }
+            store.clearAudit()
+            manager.startInitialLoad()
+            wait("index not loaded") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
+            manager.flushPersistentState()
+            checks["sourcePresenceMatchesLaunch"] = FileManager.default.fileExists(atPath: file.path) == (mode == "reconnected")
+            checks["offlineIndexKeepsIdentityAndPreviewAcrossLaunch"] = try store.loadWallpapers() == [original]
+                && manager.wallpapers == [original] && FileManager.default.fileExists(atPath: original.thumbnailPath!)
+            checks["unchangedIndexNeedsNoStartupOrExitTransaction"] = store.savedIDsForAudit().isEmpty
+
+        case "startup-alias":
+            let root = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!)
+            let file = root.appendingPathComponent("target.mp4"), alias = root.appendingPathComponent("alias.mp4")
+            try Data([1]).write(to: file)
+            let first = record("first", path: file.path), second = record("second", path: alias.path)
+            try store.saveWallpapers([first, second])
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: file)
+            store.clearAudit()
+            manager.startInitialLoad()
+            manager.currentWallpaper = second
+            wait("alias load") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
+            manager.flushPersistentState()
+            checks["cleanLoadPreservesBothIDsAndSelectionAfterLinkRetarget"] = try manager.wallpapers == [first, second]
+                && manager.currentWallpaper == second && store.loadWallpapers() == [first, second] && store.savedIDsForAudit().isEmpty
+            try store.saveWallpapers([first, second])
+            store.clearAudit()
+            let importing = WallpaperManager()
+            importing.startInitialLoad()
+            importing.videoLibrary.append([b])
+            wait("alias merge") { importing.videoLibrary.didFinishInitialIndexLoad && importing.idle }
+            importing.flushPersistentState()
+            checks["earlyImportRetainsIndependentIDsAndCommitsOnce"] = try store.loadWallpapers() == [first, second, b]
+                && store.savedIDsForAudit().count == 1
 
         case "startup-corrupt":
             try store.saveWallpapers([a])
             let invalid = Data("{bad journal}".utf8)
-            manager.defaults.set(invalid, forKey: manager.initialIndexChangesKey)
+            manager.defaults.set(invalid, forKey: manager.videoLibrary.initialIndexChangesKey)
             manager.startInitialLoad()
-            wait("corrupt journal blocked valid database") { manager.didFinishInitialIndexLoad && manager.idle }
+            wait("corrupt journal blocked valid database") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
             let afterCorruptJournal = try store.loadWallpapers()
             checks["corruptJournalPreservesRawBytesAndWarnsWithoutEmptyOverwrite"] = manager.unreadableRecoveryCount == 1
-                && manager.defaults.data(forKey: manager.unreadableInitialIndexChangesKey) == invalid
+                && manager.defaults.data(forKey: manager.videoLibrary.unreadableInitialIndexChangesKey) == invalid
                 && afterCorruptJournal == [a]
 
         case "read-interrupt":
@@ -525,8 +559,10 @@ nonisolated enum WallpaperPlaybackSequence {
 extension VideoIndexOrderedSaveChecks {
     @MainActor static func exitIndex(_ manager: WallpaperManager, store: WallpaperIndexStore) throws {
         let rows = (0..<1_200).map { record("video-\($0)") }
-        manager.didFinishInitialIndexLoad = true
-        manager.wallpapers = rows
+        manager.videoLibrary.didFinishInitialIndexLoad = true
+        manager.videoLibrary.initialIndexInternalPublication = true
+        manager.videoLibrary.wallpapers = rows
+        manager.videoLibrary.initialIndexInternalPublication = false
         try store.saveWallpapers(rows)
         manager.observeAssetPublication()
         var checks: [String: Bool] = [:], writes: [String: Int] = [:]
@@ -535,36 +571,36 @@ extension VideoIndexOrderedSaveChecks {
         writes["clean"] = store.savedIDsForAudit().count
         checks["cleanExitPreservesAll1200Rows"] = try store.loadWallpapers() == rows
 
-        manager.wallpapers.reverse()
-        manager.wallpapers.removeLast()
-        manager.wallpapers[0].tags.append("Edited immediately before exit")
-        let edited = manager.wallpapers
-        checks["realCombineMutationSchedulesDebouncedSave"] = manager.wallpapersAutoSaveWorkItem != nil
+        manager.videoLibrary.wallpapers.reverse()
+        manager.videoLibrary.wallpapers.removeLast()
+        manager.videoLibrary.wallpapers[0].tags.append("Edited immediately before exit")
+        let edited = manager.videoLibrary.wallpapers
+        checks["realCombineMutationSchedulesDebouncedSave"] = manager.videoLibrary.wallpapersAutoSaveWorkItem != nil
         store.clearAudit()
         manager.flushPersistentState()
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         writes["debounced"] = store.savedIDsForAudit().count
         checks["exitBeforeDebounceRetainsOrderDeletionAndEdit"] = try store.loadWallpapers() == edited
 
-        manager.wallpapers[0].thumbnailPath = "late-thumbnail.jpg"
+        manager.videoLibrary.wallpapers[0].thumbnailPath = "late-thumbnail.jpg"
         RunLoop.main.run(until: Date().addingTimeInterval(0.35))
         wait("ordinary save did not settle") { manager.idle }
         store.clearAudit()
         manager.flushPersistentState()
         writes["afterOrdinarySave"] = store.savedIDsForAudit().count
-        checks["settledSaveRetainsLatestThumbnail"] = try store.loadWallpapers() == manager.wallpapers
+        checks["settledSaveRetainsLatestThumbnail"] = try store.loadWallpapers() == manager.videoLibrary.wallpapers
 
         try store.setReadOnlyForAudit(true)
-        manager.wallpapers[0].tags.append("Retained failed save")
-        manager.saveWallpapers()
+        manager.videoLibrary.wallpapers[0].tags.append("Retained failed save")
+        manager.videoLibrary.saveWallpapers()
         wait("failed save did not settle") { manager.idle }
-        checks["failedSaveRetainsFallback"] = manager.fallback == manager.wallpapers
+        checks["failedSaveRetainsFallback"] = manager.fallback == manager.videoLibrary.wallpapers
         try store.setReadOnlyForAudit(false)
         store.clearAudit()
         manager.flushPersistentState()
         writes["retryFailure"] = store.savedIDsForAudit().count
         checks["exitRetriesFallbackAndClearsOnlyAfterSuccess"] = try manager.fallback == nil
-            && store.loadWallpapers() == manager.wallpapers
+            && store.loadWallpapers() == manager.videoLibrary.wallpapers
 
         manager.resetIndexForAudit()
         store.clearAudit()
@@ -587,15 +623,17 @@ extension VideoIndexOrderedSaveChecks {
         var functional: [String: Any] = [:], work: [String: Any] = [:]
         func seed(_ rows: [VideoWallpaper], current: VideoWallpaper?) throws {
             manager.cancellables.removeAll()
-            manager.wallpapersAutoSaveWorkItem?.cancel(); manager.wallpapersAutoSaveWorkItem = nil
-            manager.didFinishInitialIndexLoad = true
-            manager.initialIndexChanges = WallpaperIndexStartupChanges()
-            manager.initialIndexLoadInFlight = false
-            manager.wallpapers = rows; manager.currentWallpaper = current
+            manager.videoLibrary.wallpapersAutoSaveWorkItem?.cancel(); manager.videoLibrary.wallpapersAutoSaveWorkItem = nil
+            manager.videoLibrary.didFinishInitialIndexLoad = true
+            manager.videoLibrary.initialIndexChanges = WallpaperIndexStartupChanges()
+            manager.videoLibrary.initialIndexLoadInFlight = false
+            manager.videoLibrary.initialIndexInternalPublication = true
+            manager.videoLibrary.wallpapers = rows; manager.currentWallpaper = current
+            manager.videoLibrary.initialIndexInternalPublication = false
             try store.saveWallpapers(rows); store.clearAudit()
-            manager.auditPublications = 0; manager.auditCurrentPublications = 0; manager.auditScheduleEntries = 0
-            manager.auditInitialSizeCallbacks = 0
-            manager.auditInitialSizeUpdates = nil
+            manager.auditPublications = 0; manager.auditCurrentPublications = 0; manager.videoLibrary.auditScheduleEntries = 0
+            manager.videoLibrary.auditInitialSizeCallbacks = 0
+            manager.videoLibrary.auditInitialSizeUpdates = nil
             manager.observeAssetPublication()
         }
         func settle() {
@@ -612,16 +650,16 @@ extension VideoIndexOrderedSaveChecks {
             settle()
             let database = try store.loadWallpapers()
             var checks = extra
-            checks["rows"] = manager.wallpapers == expectedRows
+            checks["rows"] = manager.videoLibrary.wallpapers == expectedRows
             checks["current"] = manager.currentWallpaper == expectedCurrent
             checks["database"] = database == (expectedDatabase ?? expectedRows)
             checks["mainThread"] = Thread.isMainThread
-            functional[phase] = ["rows": try json(manager.wallpapers), "current": try json(manager.currentWallpaper),
+            functional[phase] = ["rows": try json(manager.videoLibrary.wallpapers), "current": try json(manager.currentWallpaper),
                 "database": try json(database), "checks": checks]
             var counts = extraWork
             counts["publications"] = manager.auditPublications
             counts["currentPublications"] = manager.auditCurrentPublications
-            counts["scheduleEntries"] = manager.auditScheduleEntries
+            counts["scheduleEntries"] = manager.videoLibrary.auditScheduleEntries
             counts["saveEntries"] = store.savedIDsForAudit().count
             work[phase] = counts
         }
@@ -641,9 +679,9 @@ extension VideoIndexOrderedSaveChecks {
         try seed([a, b], current: a)
         var frameChanged = a; frameChanged.staticFramePath = "frame-B"
         manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: frameChanged.staticFramePath)
-        let originalTimer = manager.wallpapersAutoSaveWorkItem
+        let originalTimer = manager.videoLibrary.wallpapersAutoSaveWorkItem
         manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: frameChanged.staticFramePath)
-        let retainedTimer = originalTimer != nil && originalTimer === manager.wallpapersAutoSaveWorkItem
+        let retainedTimer = originalTimer != nil && originalTimer === manager.videoLibrary.wallpapersAutoSaveWorkItem
             && originalTimer?.isCancelled == false
         try capture("pendingThenNoop", expectedRows: [frameChanged, b], expectedCurrent: frameChanged,
             extraWork: ["retainedPendingTimer": retainedTimer ? 1 : 0])
@@ -658,7 +696,7 @@ extension VideoIndexOrderedSaveChecks {
 
         try seed([a, b], current: b)
         DispatchQueue.main.async { manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: "late-frame") }
-        manager.wallpapers.removeAll { $0.id == a.id }
+        manager.videoLibrary.wallpapers.removeAll { $0.id == a.id }
         try capture("removedBeforeCallback", expectedRows: [b], expectedCurrent: b)
 
         var duplicate = record("alias-peer", path: alias.path); duplicate.staticFramePath = "peer-frame"
@@ -679,18 +717,18 @@ extension VideoIndexOrderedSaveChecks {
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         store.holdQueueForAudit(entered: entered, release: release)
         precondition(entered.wait(timeout: .now() + 5) == .success)
-        manager.didFinishInitialIndexLoad = false
-        manager.retryInitialIndexLoadIfNeeded()
+        manager.videoLibrary.didFinishInitialIndexLoad = false
+        manager.videoLibrary.retryInitialIndexLoadIfNeeded()
         manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: a.staticFramePath)
-        let noFalseDelta = manager.initialIndexChanges.isEmpty
+        let noFalseDelta = manager.videoLibrary.initialIndexChanges.isEmpty
         manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: frameChanged.staticFramePath)
-        let trueDelta = !manager.initialIndexChanges.isEmpty
+        let trueDelta = !manager.videoLibrary.initialIndexChanges.isEmpty
         manager.updateWallpaperAssetPaths(forPath: a.path, staticFramePath: frameChanged.staticFramePath)
         release.signal()
-        wait("real initial reply merged") { manager.didFinishInitialIndexLoad && manager.idle }
+        wait("real initial reply merged") { manager.videoLibrary.didFinishInitialIndexLoad && manager.idle }
         try capture("initialLoad", expectedRows: [frameChanged, b], expectedCurrent: frameChanged,
             extra: ["sameValueCreatesNoDelta": noFalseDelta, "changedValueCreatesDelta": trueDelta,
-                "journalClearedAfterDurableSave": manager.defaults.data(forKey: manager.initialIndexChangesKey) == nil])
+                "journalClearedAfterDurableSave": manager.defaults.data(forKey: manager.videoLibrary.initialIndexChangesKey) == nil])
 
         try Data(repeating: 3, count: 19).write(to: source)
         try Data(repeating: 5, count: 31).write(to: URL(fileURLWithPath: b.path))
@@ -704,15 +742,15 @@ extension VideoIndexOrderedSaveChecks {
         var absent = record("absent", path: root.appendingPathComponent("absent.mp4").path); absent.fileSize = nil
         let missing = [missingA, missingB, absent]
         try seed(missing, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: missing, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: missing, initialized: true))
         // Main has not yielded, so these setup publications precede the real callback.
         try seed(missing, current: missingA)
-        wait("initial size batch callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("initial size batch callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeBatch", expectedRows: [filledA, filledB, absent], expectedCurrent: missingA)
 
         let original = [missingA, missingB, missingC]
         try seed(original, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: original, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: original, initialized: true))
         let editedA = VideoWallpaper(id: missingA.id, title: "Changed while size worker ran", path: missingA.path,
             thumbnailPath: missingA.thumbnailPath, staticFramePath: missingA.staticFramePath,
             isFavorite: missingA.isFavorite, lastUsed: missingA.lastUsed, tags: ["new tag"],
@@ -722,31 +760,31 @@ extension VideoIndexOrderedSaveChecks {
         let added = record("added", path: root.appendingPathComponent("new.mp4").path)
         let currentRows = [replacement, movedB, editedA, added]
         try seed(currentRows, current: movedB)
-        wait("initial size current-row callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("initial size current-row callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         var editedFilledA = editedA; editedFilledA.fileSize = 19
         try capture("initialSizeCurrentRows", expectedRows: [replacement, movedB, editedFilledA, added], expectedCurrent: movedB)
 
         try seed(missing, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: missing, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: missing, initialized: true))
         var metadataA = missingA, metadataB = missingB
         metadataA.fileSize = 77; metadataA.duration = 88; metadataA.resolution = "77x88"
         metadataB.fileSize = 99; metadataB.thumbnailPath = "metadata-thumb"
         let metadataRows = [metadataA, metadataB, absent]
         try seed(metadataRows, current: metadataA)
-        wait("initial size earlier-metadata callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("initial size earlier-metadata callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeMetadataWins", expectedRows: metadataRows, expectedCurrent: metadataA)
 
         try seed(missing, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: missing, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: missing, initialized: true))
         try seed([added], current: added)
-        wait("initial size removed-row callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("initial size removed-row callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeRemoved", expectedRows: [added], expectedCurrent: added)
 
         try seed(missing, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: missing, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: missing, initialized: true))
         manager.resetIndexForAudit()
         try seed([added], current: added)
-        wait("initial size revoked-epoch callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("initial size revoked-epoch callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeRevoked", expectedRows: [added], expectedCurrent: added)
         let batch = try (0..<128).map { index -> VideoWallpaper in
             let file = root.appendingPathComponent("size-\(index).mp4")
@@ -758,18 +796,18 @@ extension VideoIndexOrderedSaveChecks {
             var filled = row; filled.fileSize = Int64(index + 1); return filled
         }
         try seed(batch, current: batch[0])
-        manager.settleInitialIndex(.init(wallpapers: batch, initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: batch, initialized: true))
         try seed(Array(batch.reversed()), current: batch[0])
-        wait("reversed long size batch callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("reversed long size batch callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeReverseBatch", expectedRows: Array(filledBatch.reversed()), expectedCurrent: batch[0])
 
         let firstRows = [missingA] + batch
         try seed(firstRows, current: missingA)
-        manager.settleInitialIndex(.init(wallpapers: [missingA], initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: [missingA], initialized: true))
         try seed(firstRows, current: missingA)
-        wait("single first-row size callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("single first-row size callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
         try capture("initialSizeFirstRow", expectedRows: [filledA] + batch, expectedCurrent: missingA,
-            extra: ["unrequestedTailStaysMissing": manager.wallpapers.dropFirst().allSatisfy { $0.fileSize == nil }])
+            extra: ["unrequestedTailStaysMissing": manager.videoLibrary.wallpapers.dropFirst().allSatisfy { $0.fileSize == nil }])
 
         let duplicateA = missingA
         var knownB = missingB; knownB.fileSize = 77
@@ -792,21 +830,23 @@ extension VideoIndexOrderedSaveChecks {
         let expectedTyped = [typedA, duplicateA, knownB, missingB, typedIDFirst, typedIDSecond,
             typedPathFirst, typedPathSecond, typedUnicode, unicodeSecond, wrongID, wrongPath]
         try seed([a, b], current: a)
-        manager.settleInitialIndex(.init(wallpapers: [missingA], initialized: true))
+        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: [missingA], initialized: true))
         try seed([a, b], current: a)
         // This typed callback boundary deliberately contains rows SQLite's
         // id/path constraints reject. Keep its original legal database and
-        // observe the real publication without installing the persistence sink.
+        // suppress persistence only during this synthetic publication.
         manager.cancellables.removeAll()
-        manager.wallpapers = typedRows
-        manager.auditInitialSizeUpdates = [(missingA.id, missingA.path, 101), (missingA.id, missingA.path, 202),
+        manager.videoLibrary.initialIndexInternalPublication = true
+        manager.videoLibrary.wallpapers = typedRows
+        manager.videoLibrary.auditInitialSizeUpdates = [(missingA.id, missingA.path, 101), (missingA.id, missingA.path, 202),
             (missingB.id, missingB.path, 303), (missingB.id, missingB.path, 404),
             (idSecond.id, idSecond.path, 12), (idFirst.id, idFirst.path, 11),
             (pathSecond.id, sharedPath, 14), (pathFirst.id, sharedPath, 13),
             (unicodeSecond.id, unicodeSecond.path, 515), (unicodeFirst.id, unicodeFirst.path, 616)]
-        manager.$wallpapers.dropFirst().sink { [weak manager] _ in manager?.auditPublications += 1 }.store(in: &manager.cancellables)
+        manager.videoLibrary.$wallpapers.dropFirst().sink { [weak manager] _ in manager?.auditPublications += 1 }.store(in: &manager.cancellables)
         manager.$currentWallpaper.dropFirst().sink { [weak manager] _ in manager?.auditCurrentPublications += 1 }.store(in: &manager.cancellables)
-        wait("typed first-pair size callback") { manager.auditInitialSizeCallbacks == 1 }
+        wait("typed first-pair size callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
+        manager.videoLibrary.initialIndexInternalPublication = false
         try capture("initialSizeTypedPairs", expectedRows: expectedTyped, expectedCurrent: a, expectedDatabase: [a, b],
             extra: ["unicodeStringsUseOriginalEquality": unicodeFirst.id == unicodeSecond.id && unicodeFirst.path == unicodeSecond.path])
         print(String(data: try JSONSerialization.data(withJSONObject: ["functional": functional, "work": work],

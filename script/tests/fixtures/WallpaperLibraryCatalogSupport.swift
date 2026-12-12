@@ -100,6 +100,7 @@ nonisolated struct SteamWorkshopStagingLeaseIdentity: Codable, Equatable {}
 nonisolated struct SteamWorkshopStagedReceipt: Codable, Equatable {}
 nonisolated struct SteamWorkshopLibraryCommit: Codable, Equatable {}
 final class WallpaperManager {
+    var videoLibrary: WallpaperManager { self }
     @Published var wallpapers: [VideoWallpaper] = []
     @Published var didFinishInitialIndexLoad = false
     var wallpaperIndexSaveEpoch: UInt64 = 0

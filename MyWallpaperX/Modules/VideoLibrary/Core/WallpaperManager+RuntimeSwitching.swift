@@ -437,7 +437,7 @@ extension WallpaperManager {
         let libraryCommit = libraryPlaybackSequence.commit(selection.ticket, recovery: recovery)
         if let libraryCommit, libraryCommit.cause == .userSelection, case let .video(wallpaper) = value {
             // Retain the initial-index merge protection, after real success.
-            recordInitialIndexUserSelection(wallpaper)
+            videoLibrary.recordInitialIndexUserSelection(wallpaper)
         }
         switchDeadline?.cancel()
         pendingSystemWallpaperSyncWorkItem?.cancel()

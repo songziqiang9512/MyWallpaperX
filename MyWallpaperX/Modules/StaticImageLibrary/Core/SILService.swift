@@ -65,12 +65,10 @@ struct SILWallpaper: Identifiable, Codable, Hashable {
 
 final class SILService: ObservableObject {
 
-    static var defersMissingFileCleanupForPersonalSettingsRecovery = false
     static let shared = SILService()
 
     @Published var wallpapers: [SILWallpaper] = []
     private let persistenceURL: URL
-    private let initialMissingFilesAlertRetryLimit = 5
     private var metadataLoadGeneration: UInt64 = 0
     nonisolated private struct MissingImageDimensions: Sendable {
         let id: String
@@ -89,7 +87,6 @@ final class SILService: ObservableObject {
         try? FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
         self.persistenceURL = appSupport.appendingPathComponent("sil_wallpapers.json")
         load()
-        reconcileMissingFilesOnLaunch()
     }
 
     // MARK: - 持久化
@@ -163,69 +160,6 @@ final class SILService: ObservableObject {
         let handle = try FileHandle(forWritingTo: persistenceURL)
         defer { try? handle.close() }
         try handle.synchronize()
-    }
-
-    private func reconcileMissingFilesOnLaunch() {
-        guard !Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-        let generation = metadataLoadGeneration
-        let inputs = wallpapers.map { (id: Data($0.id.utf8), path: $0.path) }
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let fm = FileManager.default
-            var missing: [Data: Set<Data>] = [:]
-            for (id, path) in inputs where !fm.fileExists(atPath: path) {
-                missing[id, default: []].insert(Data(path.utf8))
-            }
-            guard !missing.isEmpty else { return }
-            let removedPaths = missing
-            DispatchQueue.main.async { [weak self] in
-                guard let self, generation == self.metadataLoadGeneration,
-                      !Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-                let removed = self.wallpapers.filter {
-                    removedPaths[Data($0.id.utf8)]?.contains(Data($0.path.utf8)) == true
-                }
-                guard !removed.isEmpty else { return }
-                self.wallpapers.removeAll {
-                    removedPaths[Data($0.id.utf8)]?.contains(Data($0.path.utf8)) == true
-                }
-                self.save()
-                self.scheduleInitialMissingFilesAlert(for: removed, attempt: 0)
-            }
-        }
-    }
-
-    func resumeMissingFileCleanupAfterSettingsRecovery() {
-        guard Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-        Self.defersMissingFileCleanupForPersonalSettingsRecovery = false
-        reconcileMissingFilesOnLaunch()
-    }
-
-    private func scheduleInitialMissingFilesAlert(for removed: [SILWallpaper], attempt: Int) {
-        guard !removed.isEmpty else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.9 : 0.45)) { [weak self] in
-            guard let self else { return }
-            guard let hostWindow = appModalHostWindow() else {
-                guard attempt < self.initialMissingFilesAlertRetryLimit else { return }
-                self.scheduleInitialMissingFilesAlert(for: removed, attempt: attempt + 1)
-                return
-            }
-
-            let removedNames = removed.prefix(3).map {
-                URL(fileURLWithPath: $0.path).lastPathComponent
-            }
-            var lines = [String(localized: "At launch, \(removed.count) files that no longer exist locally were removed from the library.")]
-            if !removedNames.isEmpty {
-                lines.append(removedNames.joined(separator: "\n"))
-            }
-            if removed.count > removedNames.count {
-                lines.append(String(localized: "The other \(removed.count - removedNames.count) files were removed as well."))
-            }
-            let alert = makeAppAlert(
-                title: String(localized: "Library Cleaned Up Invalid Files"),
-                message: lines.joined(separator: "\n\n"),
-                buttons: [String(localized: "OK")]
-            )
-            presentAppAlert(alert, in: hostWindow)
-        }
     }
 
     var currentActiveWallpaperPath: String? {

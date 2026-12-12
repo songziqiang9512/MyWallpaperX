@@ -27,41 +27,23 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     persistence = (core / "WallpaperManager+Persistence.swift").read_text()
     manager = (core / "WallpaperManager.swift").read_text()
     store = (core / "WallpaperIndexStore.swift").read_text()
-    startup = (tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "WallpaperManager+InitialIndexLoad.swift").read_text()
+    startup = (tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "VideoLibraryIndex.swift").read_text()
     fixture_path = fixture_tree / "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"
     fixture = fixture_path.read_text()
-    fields = "\n".join(next(line for line in manager.splitlines() if name in line) for name in [
-        "var wallpaperIndexSaveRevision:", "var wallpaperIndexSaveEpoch:",
-        "var didFinishInitialIndexLoad", "var initialIndexChanges =", "var initialIndexLoadGeneration:",
-        "var initialIndexLoadInFlight", "var initialIndexBootstrapInProgress",
-        "var initialIndexInternalPublication", "var initialIndexGlobalMutationDepth",
-        "var wallpaperIndexSaveInFlight:", "var pendingWallpaperIndexSave:",
-    ])
-    state = declaration(manager, "    struct WallpaperIndexSaveSnapshot") + "\n" + fields
-    observer = declaration(manager, "    @Published var wallpapers:")
-    if not published_assets:
-        observer = observer.replace("@Published ", "")
-    state += "\n" + observer
+    # Only widen access for controlled state seeding and queue observations.
+    startup = startup.replace("private(set) ", "").replace("    private ", "    ")
     methods = "\n".join(declaration(persistence, signature) for signature in [
-        "    var defaults:", "    private var wallpaperIndexStore:",
-        "    func saveWallpapers(", "    func scheduleWallpapersAutoPersist(", "    private func submitPendingWallpaperIndexSave(",
-        "    private func applyWallpaperIndexSaveResult(", "    private func flushWallpaperIndex(",
-        "    func persistWallpaperIndexNow(",
-        "    private func invalidateWallpaperIndexPersistence(", "    func flushPersistentState(",
-        "    func loadWallpapers(", "    func deduplicatedWallpapersByPath(",
-        "    private func loadCodableValue<", "    func saveCodableValue<",
-        "    private func decode<", "    private func encode<",
+        "    func reconcileInitialVideoSelection(", "    func flushPersistentState(",
     ])
     imports = (core / "WallpaperManager+ImportProcessing.swift").read_text()
     presentation = (core / "WallpaperManager+ImportPresentation.swift").read_text()
     for signature in ["    private struct ImportCounters", "    private struct PreparedImportEntry",
                       "    private struct ImportPreparationResult", "    private func applyPreparedImportResult(",
-                      "    private func makePreparedWallpaper(", "    private func appendWallpapersInBatches(",
+                      "    private func makePreparedWallpaper(",
                       "    private func makeImportSummary("]:
         methods += "\n" + declaration(imports, signature)
     methods += "\n" + declaration(presentation, "    func importFailureBreakdown(")
     methods += "\n" + video_import_cache_methods(tree)
-    methods += "\n" + declaration(manager, "    private func mergeWallpaper(")
     support = (core / "WallpaperLibrarySupport.swift").read_text()
     still_frame = tree / "MyWallpaperX/Shared/VideoStillFrame.swift"
     import_types = still_frame.read_text() + "\n" + declaration(support, "struct ImportSummary") + "\n" + declaration(support, "enum ImportContext")
@@ -74,8 +56,6 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
         import_types += "\n" + (playback / name).read_text()
     # Isolate the filesystem and CFPreferences leaves explicitly; HOME alone
     # does not define a macOS application's preferences domain.
-    methods = methods.replace("var defaults: UserDefaults { .standard }",
-                              'var defaults: UserDefaults { UserDefaults(suiteName: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_DOMAIN"]!)! }')
     store = store.replace(declaration(store, "    private init("),
                           '    private init() { dbURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!).appendingPathComponent("index.sqlite3") }')
     # Observe transaction entry and control only the storage queue / SQLite
@@ -120,14 +100,8 @@ extension WallpaperIndexStore {
     func readRowsForAudit() -> Int { queue.sync { auditReadRows } }
 }
 '''
-    reset = declaration(persistence, "    func resetToFreshInstallState(")
-    if reset.index("invalidateWallpaperIndexPersistence()") >= reset.index("wallpapers.removeAll()"):
-        raise AssertionError("reset must revoke persistence before clearing rows")
-    if reset.index("resetStore()") >= reset.index("flushPersistentState()"):
-        raise AssertionError("reset must retire storage before flush")
-    report = declaration(startup, "    func reportUnreadableInitialIndexChanges(")
-    startup = startup.replace(report, "    func reportUnreadableInitialIndexChanges() { unreadableRecoveryCount += 1 }")
     asset_path = Path(cache_assets_override) if cache_assets_override is not None else core / "WallpaperManager+CacheAssets.swift"
+    fixture = fixture.replace(declaration(fixture, "    func normalizedPath("), declaration(manager, "    func normalizedPath("))
     if published_assets:
         size_receipt = "                guard let self, self.wallpaperIndexSaveEpoch == epoch else { return }"
         if startup.count(size_receipt) != 1:
@@ -137,15 +111,13 @@ extension WallpaperIndexStore {
         fixture = fixture.replace("@MainActor final class WallpaperManager {", "@MainActor final class WallpaperManager: ObservableObject {")
         current_field = next(line for line in manager.splitlines() if "    @Published var currentWallpaper:" in line)
         fixture = fixture.replace("    var currentWallpaper: VideoWallpaper?", current_field)
-        fixture = fixture.replace(declaration(fixture, "    func normalizedPath("), declaration(manager, "    func normalizedPath("))
-        sink_start = manager.index("        $wallpapers\n")
-        sink_end = manager.index(".store(in: &cancellables)", sink_start) + len(".store(in: &cancellables)")
-        actual_sink = manager[sink_start:sink_end]
-        fixture = fixture.replace("// ACTUAL_ASSET_SINK", actual_sink)
-        methods += "\n" + "\n".join(declaration(asset_path.read_text(), marker) for marker in (
-            "    func updateWallpaperAssetPaths(", "    private func applyAssetPaths("))
-        methods = methods.replace("    func scheduleWallpapersAutoPersist() {", "    func scheduleWallpapersAutoPersist() {\n        auditScheduleEntries += 1")
-    source = startup.replace("import AppKit\n", "") + "\n" + import_types + "\n" + fixture.replace("// PRODUCTION_STATE", state).replace("// PRODUCTION_METHODS", methods)
+        methods += "\n" + declaration(asset_path.read_text(), "    func updateWallpaperAssetPaths(")
+        startup = startup.replace("    func scheduleWallpapersAutoPersist() {", "    func scheduleWallpapersAutoPersist() {\n        auditScheduleEntries += 1")
+        startup = startup.replace("    var didLoad:", """    var auditScheduleEntries = 0
+    var auditInitialSizeCallbacks = 0
+    var auditInitialSizeUpdates: [(id: String, path: String, size: Int64)]?
+    var didLoad:""")
+    source = startup + "\n" + import_types + "\n" + fixture.replace("// PRODUCTION_METHODS", methods)
     swift = work / "Checks.swift"
     actual_store = work / "WallpaperIndexStore.swift"
     swift.write_text(source)
@@ -153,7 +125,7 @@ extension WallpaperIndexStore {
     model = tree / "MyWallpaperX/Models/VideoWallpaper.swift"
     inputs = [core / name for name in (
         "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
-        "WallpaperManager+InitialIndexLoad.swift", "WallpaperManager+ImportProcessing.swift",
+        "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift",
         "WallpaperManager+ImportPresentation.swift", "WallpaperLibrarySupport.swift")]
     inputs += [still_frame, core / "WallpaperManager+CachePipeline.swift", core / "WallpaperManager+StaticFramePipeline.swift",
         Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
@@ -184,7 +156,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
                                     "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                                    capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            for modes in [["startup"], ["bounded"], ["callbacks"], ["fallback-write", "fallback-read"],
+            for modes in [["startup"], ["offline", "reconnected"], ["startup-alias"], ["bounded"], ["callbacks"], ["fallback-write", "fallback-read"],
                           ["empty-write", "empty-read"], ["bad-fallback"], ["startup-merge"],
                           ["startup-failure-write", "startup-failure-read"], ["startup-retry"],
                           ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
@@ -213,7 +185,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
             "changedBatch": (2, 2, 2, 1), "pendingThenNoop": (1, 1, 1, 1),
             "currentOnly": (0, 1, 0, 0), "absentRowCurrent": (0, 1, 0, 0),
             "removedBeforeCallback": (1, 0, 1, 1), "aliasFirstMatch": (1, 1, 1, 1),
-            "emptyString": (1, 1, 1, 1), "initialLoad": (2, 2, 2, 2),
+            "emptyString": (1, 1, 1, 1), "initialLoad": (2, 2, 1, 1),
             "initialSizeBatch": (1, 0, 1, 1), "initialSizeCurrentRows": (1, 0, 1, 1),
             "initialSizeMetadataWins": (0, 0, 0, 0), "initialSizeRemoved": (0, 0, 0, 0),
             "initialSizeRevoked": (0, 0, 0, 0),

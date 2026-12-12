@@ -94,7 +94,7 @@ import SQLite3
         let beforeCopy = controller.snapshot
         let copy = try await controller.duplicatePlaylist(source, at: Date(timeIntervalSince1970: 500))
         checks["duplicateUsesNewUUIDAndCopiesOrderedReferencesWithoutTouchingOtherRelations"] = copy != source
-            && controller.snapshot.playlists.last?.id == copy && controller.snapshot.playlists.last?.name == "Offline mix 副本"
+            && controller.snapshot.playlists.last?.id == copy && controller.snapshot.playlists.last?.name == "Offline mix" + String(localized: " Copy")
             && controller.snapshot.members.filter { $0.playlistID == copy }.map(\.reference) == [a]
             && controller.snapshot.recent == beforeCopy.recent && controller.snapshot.favorites == beforeCopy.favorites
             && controller.snapshot.revision == beforeCopy.revision + 1

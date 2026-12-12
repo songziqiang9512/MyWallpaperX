@@ -248,7 +248,7 @@ extension WallpaperLibraryImportHarness {
                 checks["everyOccurrenceStillChecksAvailability"] = value.items.map(\.disposition) == [.added, .existing, .failed]
                     && value.items[0].organizationItem?.isAvailable == true
                     && value.items[1].organizationItem?.isAvailable == false
-                    && value.items[1].failureMessage != nil && value.items[2].failureMessage == "文件不存在"
+                    && value.items[1].failureMessage != nil && value.items[2].failureMessage == String(localized: "File not found")
                     && value.organizationItems.count == 1
                 checks["firstMetadataAndPathRemainSourceFact"] = service.wallpapers.count == 1
                     && service.wallpapers[0].path == a.path && service.wallpapers[0].pixelWidth == 1
@@ -388,7 +388,7 @@ extension WallpaperLibraryImportHarness {
             checks["orderedAllInputReceiptPaths"] = items.map(\.sourceURL.path) == expectedReceiptPaths
             checks["receiptOutcomesAndFailure"] = phase != "receiptMixed"
                 || items.map { String(describing: $0.disposition) } == ["added", "existing", "failed"]
-                    && items.last?.failureMessage == "文件不存在"
+                    && items.last?.failureMessage == String(localized: "File not found")
             func object<Value: Encodable>(_ value: Value) throws -> Any {
                 try JSONSerialization.jsonObject(with: JSONEncoder().encode(value), options: [.fragmentsAllowed])
             }
@@ -490,10 +490,10 @@ extension WallpaperLibraryImportHarness {
                         && items[1].organizationItem?.reference.sourceID == "seed-2",
                 "summaryUsesExistingDuplicateCount": !summary || manager.summaries.count == 1
                     && manager.summaries[0].requestedCount == 1 && manager.summaries[0].importedCount == 0
-                    && manager.summaries[0].failureBreakdown == ["1 个文件已存在于列表中"],
-                "removedRowsStayFailed": !removed || items.first?.failureMessage == "资料库内容已变化，未完成入库",
+                    && manager.summaries[0].failureBreakdown == [String(localized: "\(1) files are already in the list")],
+                "removedRowsStayFailed": !removed || items.first?.failureMessage == String(localized: "Library contents changed; the import didn’t complete"),
                 "missingSourceKeepsFailure": !(phase == "bulkReceipt" || phase == "aliasFirstReceipt")
-                    || items.last?.failureMessage == "文件不存在",
+                    || items.last?.failureMessage == String(localized: "File not found"),
                 "noAutoplay": manager.automaticPlays == 0,
                 "sourcesRemain": FileManager.default.fileExists(atPath: a.path)
                     && FileManager.default.fileExists(atPath: bulk[0].path),
@@ -573,6 +573,7 @@ final class SILService {
     // PRODUCTION_IMAGE_METHODS
 }
 @MainActor final class WallpaperManager {
+    var videoLibrary: WallpaperManager { self }
     var wallpaperIndexSaveEpoch: UInt64 = 0
     var wallpapers: [VideoWallpaper] = []
     let importPreparationQueue = DispatchQueue(label: "mwx.test.actual-import")
@@ -594,7 +595,7 @@ final class SILService {
         thumbnailCacheDirectory = root.appendingPathComponent("thumbnails")
         staticFrameCacheDirectory = root.appendingPathComponent("frames")
     }
-    func persistWallpaperIndexNow(_ values: [VideoWallpaper]) throws {
+    func persistCurrentIndex() throws {
         indexAcknowledgements += 1
         if indexAcknowledgementFails { throw CocoaError(.fileWriteNoPermission) }
     }
@@ -697,7 +698,7 @@ struct ImportAlert { let title: String; let message: String }
         try await wait { receipt != nil }
         let sourceResult = receipt!
         checks["ActualImageWorkerReportsPerInputAddedExistingAndMissing"] = sourceResult.items.filter { $0.sourceURL == imageA }.map(\.disposition) == [.added, .existing]
-            && sourceResult.items.contains { $0.sourceURL == missingImage && $0.disposition == .failed && $0.failureMessage == "文件不存在" }
+            && sourceResult.items.contains { $0.sourceURL == missingImage && $0.disposition == .failed && $0.failureMessage == String(localized: "File not found") }
         checks["ActualImageWorkerKeepsUnreadableSourceButExcludesOrganization"] = !FileManager.default.isReadableFile(atPath: unreadableImage.path)
             && sourceResult.items.contains { $0.sourceURL == unreadableImage && $0.organizationItem?.isAvailable == false }
             && !sourceResult.organizationItems.contains { $0.locator.path == unreadableImage.path }
@@ -721,7 +722,7 @@ struct ImportAlert { let title: String; let message: String }
             let afterFailure = try Data(contentsOf: saved)
             checks["ExplicitImageReceiptRequiresActualJSONPersistenceBeforeSourcePublication"] = failure?.organizationItems.isEmpty == true
                 && failure?.items.count == 1 && failure?.items.first?.disposition == .failed
-                && failure?.items.first?.failureMessage?.contains("未获保存确认") == true
+                && failure?.items.first?.failureMessage?.contains(String(localized: "Image library didn’t confirm the save:")) == true
                 && failingImages.wallpapers.map(\.id) == originalIDs && afterFailure == original
         }
         do {
@@ -735,7 +736,7 @@ struct ImportAlert { let title: String; let message: String }
             checks["WriteAfterAcknowledgementFailurePublishesDiskFactButNeverSuccessfulReceipt"] = actual.count == 1
                 && uncertain.wallpapers == actual && failure?.items.first?.disposition == .failed
                 && failure?.organizationItems.isEmpty == true
-                && failure?.items.first?.failureMessage?.contains("未获保存确认") == true
+                && failure?.items.first?.failureMessage?.contains(String(localized: "Image library didn’t confirm the save:")) == true
         }
         checks["DirectoryImportRemainsImagesOnlyAndPreservesNestedReceiptOrder"] = sourceResult.organizationItems.contains { $0.locator.path == nestedA.path }
             && sourceResult.organizationItems.contains { $0.locator.path == nestedB.path }
@@ -773,7 +774,7 @@ struct ImportAlert { let title: String; let message: String }
         checks["ActualVideoWorkerPreservesPerInputOrderAndFailureReasons"] = firstVideo?.items.map(\.sourceURL.path)
                 == [videoA, videoA, missingVideo, unreadableVideo].map { manager.normalizedPath($0.path) }
             && firstVideo?.items.map(\.disposition) == [.added, .existing, .failed, .failed]
-            && firstVideo?.items[2].failureMessage == "文件不存在" && firstVideo?.items[3].failureMessage == "文件无法读取"
+            && firstVideo?.items[2].failureMessage == String(localized: "File not found") && firstVideo?.items[3].failureMessage == String(localized: "Couldn’t read the file")
         checks["VideoReceiptUsesStableSourceIDAndNoOrganizationAutoplay"] = firstVideo?.organizationItems.first?.reference.sourceID == manager.wallpapers[0].id
             && manager.automaticPlays == 0 && manager.summaries.isEmpty
         let resetHold = manager.holdQueue(); precondition(resetHold.0.wait(timeout: .now() + 3) == .success)
@@ -792,7 +793,7 @@ struct ImportAlert { let title: String; let message: String }
         let unsupported = files.appendingPathComponent("not-media.txt"); try Data("not media".utf8).write(to: unsupported)
         let originalOrder = [videoB, directory, videoA, imageA, missingVideo, unsupported]
         coordinator.importFiles(originalOrder, to: .playlist(target))
-        try await wait { presentedImportAlerts.contains { $0.0 == "导入结果" } }
+        try await wait { presentedImportAlerts.contains { $0.0 == String(localized: "Import Results") } }
         let sourceIDs = Dictionary(manager.wallpapers.map { ($0.path, WallpaperReference(provider: .videoLibrary, sourceID: $0.id)) }, uniquingKeysWith: { a, _ in a })
         let imageIDs = Dictionary(images.wallpapers.map { ($0.path, WallpaperReference(provider: .staticImageLibrary, sourceID: $0.id)) }, uniquingKeysWith: { a, _ in a })
         let members = controller.snapshot.members.filter { $0.playlistID == target }.sorted { $0.position < $1.position }.map(\.reference)
@@ -805,9 +806,9 @@ struct ImportAlert { let title: String; let message: String }
         checks["CapturedTargetNeverUsesAnotherCurrentList"] = !controller.snapshot.members.contains { $0.playlistID == another }
             && workspace.edited == [.playlist(target)]
         let summary = presentedImportAlerts.last!.1
-        checks["CombinedFailureSummaryKeepsRealReasonsAndCounts"] = summary.contains("新增入库：5 项")
-            && summary.contains("未完成：3 项") && summary.contains("missing.mp4：文件不存在")
-            && summary.contains("not-media.txt：该页面不接受此文件类型") && summary.contains("looks-like-image.png")
+        checks["CombinedFailureSummaryKeepsRealReasonsAndCounts"] = summary.contains(String(localized: "Added to library: \(5)"))
+            && summary.contains(String(localized: "Not completed: \(3)")) && summary.contains("missing.mp4：" + String(localized: "File not found"))
+            && summary.contains("not-media.txt：" + String(localized: "This page doesn’t accept this file type")) && summary.contains("looks-like-image.png")
         checks["MixedImportHasNoRetiredTagFavoriteOrPlaybackSideEffect"] = manager.wallpapers.allSatisfy { $0.tags.isEmpty && !$0.isFavorite }
             && images.wallpapers.allSatisfy { $0.tags.isEmpty } && controller.snapshot.recent.isEmpty
             && controller.snapshot.favorites.isEmpty && manager.automaticPlays == 0
@@ -842,8 +843,8 @@ struct ImportAlert { let title: String; let message: String }
         coordinator.importFiles([emptyVideoDirectory], to: .videos)
         try await wait { presentedImportAlerts.count > alertsBeforeEmpty }
         checks["EmptyVideoFolderReportsItsOwnFailedInputWithoutRegisteringADirectoryAsVideo"] = manager.wallpapers == videosAfterFolder
-            && presentedImportAlerts.last?.1.contains("未完成：1 项") == true
-            && presentedImportAlerts.last?.1.contains("Empty videos：文件夹中未找到支持的视频") == true
+            && presentedImportAlerts.last?.1.contains(String(localized: "Not completed: \(1)")) == true
+            && presentedImportAlerts.last?.1.contains("Empty videos：" + String(localized: "No supported videos found in the folder")) == true
 
         let restoredReference = sourceIDs[manager.normalizedPath(videoA.path)]!
         try await controller.perform(.setLibraryExcluded([restoredReference], true))
@@ -876,9 +877,9 @@ struct ImportAlert { let title: String; let message: String }
         _ = try await controller.perform(.deletePlaylist(failedDestination))
         noSuccessHold.1.signal()
         try await wait { presentedImportAlerts.count > noSuccessAlertCount }
-        checks["AllFailedDeletedDestinationNeverClaimsSourceImported"] = presentedImportAlerts.last?.0 != "壁纸已入库，整理未完成"
-            && presentedImportAlerts.last?.1.contains("新增入库：0 项") == true
-            && presentedImportAlerts.last?.1.contains("文件不存在") == true
+        checks["AllFailedDeletedDestinationNeverClaimsSourceImported"] = presentedImportAlerts.last?.0 == String(localized: "Import Results")
+            && presentedImportAlerts.last?.1.contains(String(localized: "Added to library: \(0)")) == true
+            && presentedImportAlerts.last?.1.contains(String(localized: "File not found")) == true
 
         // A real source command may finish after its destination was deleted;
         // the source remains, and the App reports only organization failure.
@@ -890,8 +891,8 @@ struct ImportAlert { let title: String; let message: String }
         try await wait { presentedImportAlerts.count > deletedAlertCount }
         checks["DeletedDestinationDoesNotRedirectOrHideSourceSuccess"] = manager.wallpapers.contains { $0.path == manager.normalizedPath(videoA.path) }
             && !controller.snapshot.members.contains { $0.playlistID == removed }
-            && presentedImportAlerts.last?.0 == "导入整理未完成"
-            && presentedImportAlerts.last?.1.contains("原始壁纸仍保留在资料库中") == true
+            && presentedImportAlerts.last?.0 == String(localized: "Import Organizing Incomplete")
+            && presentedImportAlerts.last?.1.contains(String(localized: "\nOriginal wallpapers that were imported successfully remain in your library.")) == true
         let alertCount = presentedImportAlerts.count
         let resetBatch = manager.holdQueue(); precondition(resetBatch.0.wait(timeout: .now() + 3) == .success)
         coordinator.importFiles([videoA], to: .favorites)

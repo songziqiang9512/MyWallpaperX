@@ -22,7 +22,7 @@ extension PersonalSettingsImportHarness {
                 }, beforeApply: { playbackBarriers += 1 })
         }
         func catalog() -> WallpaperLibraryCatalog {
-            .init(videos: manager.wallpapers.map { value in
+            .init(videos: manager.videoLibrary.wallpapers.map { value in
                 let reference = ref(value.id)
                 return WallpaperContentItem(reference: reference, providerReference: reference,
                     locator: .init(path: value.path), title: value.title, kind: .video,
@@ -40,15 +40,15 @@ extension PersonalSettingsImportHarness {
             try write(.init(exportedAt: Date(timeIntervalSince1970: 100), preferences: prefs,
                 sources: sources, collections: .init()), to: profile)
         }
-        let original = manager.wallpapers[0]
+        let original = manager.videoLibrary.wallpapers[0]
         let b = VideoWallpaper(id: "B", title: "Beta", path: root.appendingPathComponent("B.mp4").path,
             lastUsed: Date(timeIntervalSince1970: 10), fileSize: 20, firstIndexedAt: Date(timeIntervalSince1970: 90))
         let c = VideoWallpaper(id: "C", title: "Charlie", path: root.appendingPathComponent("C.mp4").path,
             lastUsed: Date(timeIntervalSince1970: 50), fileSize: 10, firstIndexedAt: Date(timeIntervalSince1970: 20))
-        manager.initialIndexInternalPublication = true
-        manager.wallpapers = [original, b, c]
-        manager.initialIndexInternalPublication = false
-        try WallpaperIndexStore.shared.saveWallpapers(manager.wallpapers)
+        manager.videoLibrary.initialIndexInternalPublication = true
+        manager.videoLibrary.wallpapers = [original, b, c]
+        manager.videoLibrary.initialIndexInternalPublication = false
+        try WallpaperIndexStore.shared.saveWallpapers(manager.videoLibrary.wallpapers)
         refresh()
         let videoQuery = WallpaperLibraryQueryState(search: "Original", providers: [.videoLibrary, .steamWorkshop], kinds: [.video, .scene],
             ratings: [.safe, .unknown], resolutions: [.fhd, .other], sort: .fileSize, ascending: false,
@@ -112,9 +112,9 @@ extension PersonalSettingsImportHarness {
             && presentation.queryState.scrollOffset == videoQuery.scrollOffset && presentation.queryState.scrollAtTop == videoQuery.scrollAtTop
         checks["SortOnlyImportDoesNotStopPlayback"] = playbackBarriers == barriersBeforeSort
         checks["CurrentSortNeverWritesHistoryOrSourceDates"] = controller.snapshot.recent == initialHistory
-            && manager.wallpapers.first { $0.id == "A" }?.lastUsed == original.lastUsed
-            && manager.wallpapers.first { $0.id == "A" }?.firstIndexedAt == original.firstIndexedAt
-            && manager.wallpapers.first { $0.id == "B" }?.lastUsed == b.lastUsed
+            && manager.videoLibrary.wallpapers.first { $0.id == "A" }?.lastUsed == original.lastUsed
+            && manager.videoLibrary.wallpapers.first { $0.id == "A" }?.firstIndexedAt == original.firstIndexedAt
+            && manager.videoLibrary.wallpapers.first { $0.id == "B" }?.lastUsed == b.lastUsed
             && manager.recentWrites == 0 && manager.timerRefreshes == 0
 
         // Fail the actual view-defaults durability acknowledgement after base
@@ -163,6 +163,16 @@ extension PersonalSettingsImportHarness {
         refresh(beforeRestartView)
         let beforeRestart = coordinator(beforeRestartView)
         let actualBefore = try beforeRestartView.videoSortPreference()
+        // A v3 journal carries the original hidden-Dock default. Preserve a later choice.
+        manager.settings.keepDockIconVisible = true
+        do {
+            _ = try await beforeRestart.resumeIfNeeded()
+            checks["LegacyRecoveryPreservesNewerDockChoice"] = false
+        } catch PersonalSettingsError.preferencesChanged {
+            checks["LegacyRecoveryPreservesNewerDockChoice"] = try manager.settings.keepDockIconVisible
+                && beforeRestartView.videoSortPreference() == actualBefore && FileManager.default.fileExists(atPath: recovery.path)
+        }
+        manager.settings.keepDockIconVisible = false
         _ = try await beforeRestart.resumeIfNeeded()
         checks["LegacyRecoveryUsesOriginalEngineDefaultsAndAppliesSavedViewTarget"] = try actualBefore == .init(mode: .name, ascending: false)
             && playbackBarriers == barriersBeforeSort
@@ -195,7 +205,7 @@ extension PersonalSettingsImportHarness {
         failViewSave = false
         let currentRecord = try JSONSerialization.jsonObject(with: Data(contentsOf: recovery)) as! [String: Any]
         presentation.setQueryState(.init(sort: .lastUsed, ascending: false))
-        let retainedSources = manager.wallpapers, retainedSettings = manager.settings, retainedRelations = controller.snapshot
+        let retainedSources = manager.videoLibrary.wallpapers, retainedSettings = manager.settings, retainedRelations = controller.snapshot
         for version in [1, 2] {
             var oldRecord = currentRecord; oldRecord["schemaVersion"] = version
             if version == 1 { oldRecord.removeValue(forKey: "videoSortPatch") }
@@ -206,7 +216,7 @@ extension PersonalSettingsImportHarness {
             catch PersonalSettingsError.invalidPayload {
                 checks["Recovery\(version)RejectsWithoutChangingBytesSourcesOrView"] = try !rejectedOwner.allowsEditing
                     && presentation.videoSortPreference() == .init(mode: .lastUsed, ascending: false) && Data(contentsOf: recovery) == oldBytes
-                    && manager.wallpapers == retainedSources && manager.settings == retainedSettings && controller.snapshot == retainedRelations
+                    && manager.videoLibrary.wallpapers == retainedSources && manager.settings == retainedSettings && controller.snapshot == retainedRelations
             }
         }
         try FileManager.default.removeItem(at: recovery)
@@ -220,10 +230,10 @@ extension PersonalSettingsImportHarness {
         let blockedRecovery = root.appendingPathComponent("blocked-sort.json")
         let blocked = coordinator(badView, recoveryURL: blockedRecovery)
         try writeCurrentSort(.init(mode: .name, ascending: true), sources: [source("A", original.path, "Must not apply")])
-        let sourceBefore = manager.wallpapers
+        let sourceBefore = manager.videoLibrary.wallpapers
         do { _ = try await blocked.importPersonalSettings(from: profile); checks["UnknownViewPreferencesRejectSortBeforeAnySourceOrRelationshipEdit"] = false }
         catch WallpaperLibraryVideoSortError.readOnly {
-            checks["UnknownViewPreferencesRejectSortBeforeAnySourceOrRelationshipEdit"] = manager.wallpapers == sourceBefore
+            checks["UnknownViewPreferencesRejectSortBeforeAnySourceOrRelationshipEdit"] = manager.videoLibrary.wallpapers == sourceBefore
                 && badDefaults.data(forKey: WallpaperLibraryPresentation.settingsKey) == unknown
                 && !FileManager.default.fileExists(atPath: blockedRecovery.path)
         }
@@ -235,7 +245,7 @@ extension PersonalSettingsImportHarness {
         try malformedBytes.write(to: profile)
         do { _ = try await coordinator(presentation).importPersonalSettings(from: profile); checks["UnknownNewSortRejectsBeforeMutationAndPreservesBackup"] = false }
         catch {
-            checks["UnknownNewSortRejectsBeforeMutationAndPreservesBackup"] = try manager.wallpapers == sourceBefore
+            checks["UnknownNewSortRejectsBeforeMutationAndPreservesBackup"] = try manager.videoLibrary.wallpapers == sourceBefore
                 && Data(contentsOf: profile) == malformedBytes && !FileManager.default.fileExists(atPath: recovery.path)
         }
         malformedPrefs["videoLibrarySort"] = ["mode": "legacyTime", "ascending": true]
@@ -243,7 +253,7 @@ extension PersonalSettingsImportHarness {
         let retiredModeBytes = try JSONSerialization.data(withJSONObject: malformed)
         try retiredModeBytes.write(to: profile)
         do { _ = try await coordinator(presentation).importPersonalSettings(from: profile); checks["RetiredSortModeRejectsBeforeSourceMutation"] = false }
-        catch { checks["RetiredSortModeRejectsBeforeSourceMutation"] = try manager.wallpapers == sourceBefore
+        catch { checks["RetiredSortModeRejectsBeforeSourceMutation"] = try manager.videoLibrary.wallpapers == sourceBefore
             && Data(contentsOf: profile) == retiredModeBytes && !FileManager.default.fileExists(atPath: recovery.path) }
         let futureRecovery = root.appendingPathComponent("future-sort-recovery.json")
         var future = currentRecord; future["schemaVersion"] = 99
@@ -254,7 +264,7 @@ extension PersonalSettingsImportHarness {
         do { _ = try await futureImporter.resumeIfNeeded(); checks["FutureRecoveryStaysIntactWithoutGuessingViewOrSourceState"] = false }
         catch {
             checks["FutureRecoveryStaysIntactWithoutGuessingViewOrSourceState"] = try Data(contentsOf: futureRecovery) == futureBytes
-                && presentation.videoSortPreference() == currentSort && manager.wallpapers == sourceBefore && !futureImporter.allowsEditing
+                && presentation.videoSortPreference() == currentSort && manager.videoLibrary.wallpapers == sourceBefore && !futureImporter.allowsEditing
         }
         do {
             let hotkeyRecovery = root.appendingPathComponent("current-hotkey-sort-recovery.json")
@@ -274,7 +284,7 @@ extension PersonalSettingsImportHarness {
             importedPreferences.videoLibrarySort = .init(mode: .fileSize, ascending: true)
             try write(.init(exportedAt: Date(timeIntervalSince1970: 100), preferences: importedPreferences,
                 sources: [], collections: .init()), to: profile)
-            let historyBeforeHotkeys = controller.snapshot.recent, sourcesBeforeHotkeys = manager.wallpapers
+            let historyBeforeHotkeys = controller.snapshot.recent, sourcesBeforeHotkeys = manager.videoLibrary.wallpapers
             let recentWritesBeforeHotkeys = manager.recentWrites, timerBeforeHotkeys = manager.timerRefreshes
             let oldWriter = coordinator(presentation, recoveryURL: hotkeyRecovery)
             rejectBeforeViewSave = true
@@ -317,7 +327,7 @@ extension PersonalSettingsImportHarness {
                 && Data(contentsOf: hotkeyRecovery) == tamperedJournal
                 && manager.settings == canonicalRestart && hotkeyView.videoSortPreference() == .init(mode: .name, ascending: false)
             checks["RejectedHotkeyRecoveryPreservesSourcesOtherSettingsAndHistory"] = manager.settings == canonicalRestart
-                && manager.wallpapers == sourcesBeforeHotkeys && controller.snapshot.recent == historyBeforeHotkeys
+                && manager.videoLibrary.wallpapers == sourcesBeforeHotkeys && controller.snapshot.recent == historyBeforeHotkeys
                 && manager.recentWrites == recentWritesBeforeHotkeys && manager.timerRefreshes == timerBeforeHotkeys
 
             var duplicatePreferences = PersonalSettingsPreferences(from: canonicalRestart)

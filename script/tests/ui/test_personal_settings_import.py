@@ -53,36 +53,26 @@ class PersonalSettingsImportTests(unittest.TestCase):
         persistence_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift'
         images_path = ROOT / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
         index_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift'
-        manager_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift'
-        removal_path = ROOT / 'MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift'
+        video_index_path = index_path.with_name('VideoLibraryIndex.swift')
+        sources.append(ROOT / 'MyWallpaperX/Models/WallpaperIndexStartupChanges.swift')
         fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsImportHarness.swift'
         sort_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsVideoSortHarness.swift'
         screen_saver_fixture_path = ROOT / 'script/tests/fixtures/ScreenSaverPreferencesChecks.swift'
         source_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsSourcePersistenceChecks.swift'
         playlist_fixture_path = ROOT / 'script/tests/fixtures/PersonalSettingsPlaylistMetadataChecks.swift'
-        inputs = sources + [persistence_path, images_path, index_path, manager_path, removal_path, fixture_path,
+        inputs = sources + [persistence_path, images_path, index_path, video_index_path, fixture_path,
                             sort_fixture_path, screen_saver_fixture_path, source_fixture_path, playlist_fixture_path]
         identities = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
-        persistence, images, manager = (p.read_text() for p in (persistence_path, images_path, manager_path))
+        persistence, images = persistence_path.read_text(), images_path.read_text()
         fixture = fixture_path.read_text()
         fixture = fixture.replace('// PRODUCTION_IMAGE_MODEL', declaration(images, 'struct SILWallpaper:'))
         fixture = fixture.replace('// PRODUCTION_IMAGE_SAVE', '\n'.join(declaration(images, marker) for marker in (
-            '    func save()', '    func persistWallpaperMetadata(', '    private func reconcileMissingFilesOnLaunch(',
-            '    func resumeMissingFileCleanupAfterSettingsRecovery(')))
+            '    func save()', '    func persistWallpaperMetadata(')))
         image_write = '        let data = try JSONEncoder().encode(values)'
         self.assertEqual(fixture.count(image_write), 1)
         fixture = fixture.replace(image_write, '        PersonalSettingsSourceWrites.shared.record("images")\n' + image_write)
-        fixture = fixture.replace('// PRODUCTION_VIDEO_STATE', declaration(manager, '    struct WallpaperIndexSaveSnapshot'))
-        fixture = fixture.replace('// PRODUCTION_VIDEO_SAVE', '\n'.join(declaration(persistence, marker) for marker in (
-            '    private var wallpaperIndexStore:', '    func scheduleWallpapersAutoPersist(',
-            '    func scheduleMissingIndexedSourceFilesScan(',
-            '    func saveWallpapers(', '    private func submitPendingWallpaperIndexSave(',
-            '    private func applyWallpaperIndexSaveResult(', '    func persistWallpaperIndexNow(',
-            '    func persistSettingsNow(')))
-        removal = removal_path.read_text()
-        fixture = fixture.replace('// PRODUCTION_VIDEO_REMOVAL', '\n'.join(declaration(removal, marker) for marker in (
-            '    struct RemovalRecord', '    func purgeMissingIndexedWallpapersFromLibrary(',
-            '    func applyLibraryRemoval(', '    func removalRecord(')))
+        fixture = fixture.replace('// PRODUCTION_VIDEO_SAVE', declaration(persistence, '    func persistSettingsNow('))
+        fixture += '\n' + video_index_path.read_text().replace("private(set) ", "").replace("    private ", "    ")
         index = index_path.read_text()
         index = index.replace(declaration(index, '    private init('), '''
     private init() {

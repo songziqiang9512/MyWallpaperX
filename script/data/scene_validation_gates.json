@@ -4455,7 +4455,7 @@
     {
       "id": "ui-library-metadata-layout",
       "patterns": [
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "script/tests/ui/test_ui_library_algorithms.py",
         "script/tests/fixtures/UILibraryAlgorithmsHarness.swift"
       ],
@@ -5450,7 +5450,7 @@
       "id": "video-index-persistence",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+InitialIndexLoad.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
         "script/tests/ui/test_video_index_ordered_save.py",
         "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"

@@ -61,7 +61,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     manager_path, cache_path, static_path = (core / name for name in (
         'WallpaperManager.swift', 'WallpaperManager+CachePipeline.swift', 'WallpaperManager+StaticFramePipeline.swift'))
     inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path, summary_path,
-        presentation_path, fixture_path, manager_path, cache_path, static_path]
+        presentation_path, fixture_path, manager_path, cache_path, static_path, core / 'VideoLibraryIndex.swift']
     video, image = video_path.read_text(), image_path.read_text()
     fixture = fixture_path.read_text()
     image_model = declaration(image, 'struct SILWallpaper:')
@@ -122,7 +122,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         '    private func beginImportPreparationRequest(', '    private func setImportPreparationWorkItem(',
         '    private func isImportPreparationRequestCurrent(', '    private func applyPreparedImportResult(',
         '    private func validateImportSourceURL(', '    private func makePreparedWallpaper(',
-        '    private func appendWallpapersInBatches(')))
+    )) + '\n' + declaration((core / 'VideoLibraryIndex.swift').read_text(), '    func append('))
     fixture = fixture.replace('// PRODUCTION_IMPORT_VALUES', '\n'.join(declaration(summary_path.read_text(), marker)
         for marker in ('struct ImportSummary', 'enum ImportContext')))
     fixture = fixture.replace('// PRODUCTION_FAILURE_SUMMARY',

@@ -125,6 +125,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     func timerDidFire(){timerFires += 1}
     @discardableResult func advanceLibraryPlayback(cause:WallpaperPlaybackCause)->Bool{timerFires += 1;return false}
     func stopCurrentPlayback(){_ = beginPlaybackIntent();currentWallpaper=nil;pendingWallpaper=nil;isPlaying=false;stopAutoSwitchTimer()}
+    var videoLibrary: WallpaperManager { self }
     func recordInitialIndexUserSelection(_ wallpaper:VideoWallpaper){}
     func updateCommittedVideoStill(with wallpaper:VideoWallpaper){}
     func scheduleRuntimeFrameSystemWallpaperSync(kind:WallpaperRuntimeKind,recordID:String){}

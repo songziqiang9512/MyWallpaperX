@@ -3,11 +3,41 @@
 //  MyWallpaperX
 //
 
+import AppKit
 import Foundation
 
 extension WallpaperManager {
     var defaults: UserDefaults { .standard }
-    private var wallpaperIndexStore: WallpaperIndexStore { .shared }
+
+    func reconcileInitialVideoSelection(removed: Set<String>) {
+        func canonical(_ value: VideoWallpaper) -> VideoWallpaper? {
+            if let exact = wallpapers.first(where: { $0.id == value.id && $0.path == value.path }) { return exact }
+            let path = normalizedPath(value.path)
+            return wallpapers.first { normalizedPath($0.path) == path }
+        }
+        if let current = currentWallpaper {
+            if let row = canonical(current) { currentWallpaper = row }
+            else if removed.contains(normalizedPath(current.path)) { currentWallpaper = nil }
+        }
+        if let pending = pendingWallpaper {
+            if let row = canonical(pending) { pendingWallpaper = row }
+            else if removed.contains(normalizedPath(pending.path)) { pendingWallpaper = nil }
+        }
+        for (id, selection) in switchSelections {
+            if case .video(let wallpaper) = selection, let row = canonical(wallpaper) {
+                switchSelections[id] = .video(row)
+            }
+        }
+    }
+
+    func reportUnreadableInitialIndexChanges() {
+        DispatchQueue.main.async {
+            let alert = makeAppAlert(title: String(localized: "Some Video Library Changes Can’t Be Restored"),
+                                     message: String(localized: "Couldn’t read the launch recovery record. The original record and video library were kept; operations that weren’t restored need to be retried."),
+                                     style: .warning, buttons: [String(localized: "OK")])
+            presentAppAlert(alert, in: nil)
+        }
+    }
 
     func scheduleSettingsAutoPersist() {
         // 设置项合并短延迟写盘，避免滑块和连续切换造成高频 UserDefaults 写入。
@@ -18,170 +48,6 @@ extension WallpaperManager {
         settingsAutoSaveWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: workItem)
     }
-
-    func scheduleWallpapersAutoPersist() {
-
-        // Initial publication already commits one complete snapshot explicitly.
-        guard !initialIndexInternalPublication else { return }
-        wallpapersAutoSaveWorkItem?.cancel()
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.wallpapersAutoSaveWorkItem = nil
-            self.saveWallpapers()
-            // 库内容变化（导入/删除/SQLite 回填）后重臂自动切换 timer。
-            // $wallpapers sink 在 @Published willSet 期触发，当时读到
-            // 的还是旧库，必须等本 workItem 执行（新库已生效）再评估，
-            // 否则"空库开启自动切换→导入壁纸"后 timer 继续静默死亡
-            // 仅刷新已提交来源的时钟，不从初载/空库制造新播放来源。
-            self.refreshAutoSwitchTimerIfNeeded()
-        }
-        wallpapersAutoSaveWorkItem = workItem
-        // 合并短时间内大量 wallpaper 变更（尤其是缩略图补齐），减少重复全量写入。
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: workItem)
-    }
-
-    func loadWallpapers() {
-        beginInitialIndexLoad()
-        if let fallback: [VideoWallpaper] = loadCodableValue(forKey: wallpapersKey) {
-            // A complete failed-save snapshot (including []) supersedes SQLite.
-            didFinishInitialIndexLoad = true
-            wallpapers = deduplicatedWallpapersByPath(fallback)
-            scheduleMissingIndexedSourceFilesScan()
-            return
-        }
-        didFinishInitialIndexLoad = false
-        wallpapers = initialIndexChanges.merged(with: [], materializePatches: true, normalize: normalizedPath)
-        retryInitialIndexLoadIfNeeded()
-    }
-
-    func scheduleMissingIndexedSourceFilesScan() {
-        missingIndexedSourceScanWorkItem?.cancel()
-        guard
-              !Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self, !Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-            let snapshot = self.wallpapers
-            guard !snapshot.isEmpty else { return }
-
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                guard let self else { return }
-                let missingWallpapers = snapshot.filter { !self.normalizedSourcePathExists($0.path) }
-                guard !missingWallpapers.isEmpty else { return }
-
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, !Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-                    self.purgeMissingIndexedWallpapersFromLibrary(
-                        missingWallpapers,
-                        notifyUser: true
-                    )
-                }
-            }
-        }
-
-        missingIndexedSourceScanWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: workItem)
-    }
-
-    func deduplicatedWallpapersByPath(_ source: [VideoWallpaper]) -> [VideoWallpaper] {
-        // 按标准化路径合并索引中的重复项。
-        var loaded: [VideoWallpaper] = []
-        loaded.reserveCapacity(source.count)
-        var seenPaths = Set<String>()
-        for wallpaper in source {
-            let dedupePath = URL(fileURLWithPath: wallpaper.path).standardizedFileURL.path
-            if seenPaths.insert(dedupePath).inserted {
-                loaded.append(wallpaper)
-            }
-        }
-        return loaded
-    }
-
-    func saveWallpapers() {
-
-        guard didFinishInitialIndexLoad else {
-            persistInitialIndexChanges()
-            retryInitialIndexLoadIfNeeded()
-            return
-        }
-        wallpaperIndexSaveRevision &+= 1
-        pendingWallpaperIndexSave = WallpaperIndexSaveSnapshot(
-            wallpapers: wallpapers, revision: wallpaperIndexSaveRevision, epoch: wallpaperIndexSaveEpoch
-        )
-        submitPendingWallpaperIndexSave()
-    }
-
-    private func submitPendingWallpaperIndexSave() {
-
-        guard wallpaperIndexSaveInFlight == nil, let request = pendingWallpaperIndexSave else { return }
-        pendingWallpaperIndexSave = nil
-        wallpaperIndexSaveInFlight = request
-        wallpaperIndexStore.saveWallpapersAsync(request.wallpapers) { [weak self] result in
-            guard let self, self.wallpaperIndexSaveInFlight?.revision == request.revision,
-                  self.wallpaperIndexSaveInFlight?.epoch == request.epoch else { return }
-            self.wallpaperIndexSaveInFlight = nil
-            if self.wallpaperIndexSaveEpoch == request.epoch,
-               self.wallpaperIndexSaveRevision == request.revision {
-                self.applyWallpaperIndexSaveResult(result, snapshot: request.wallpapers)
-            }
-            self.submitPendingWallpaperIndexSave()
-        }
-    }
-
-    private func applyWallpaperIndexSaveResult(_ result: Result<Void, Error>, snapshot: [VideoWallpaper]) {
-        switch result {
-        case .success:
-            defaults.removeObject(forKey: wallpapersKey)
-            clearInitialIndexRecoveryAfterSave()
-        case .failure:
-            saveCodableValue(snapshot, forKey: wallpapersKey)
-        }
-    }
-
-    private func flushWallpaperIndex() {
-
-        // Settled saves need no second full-table write at exit. Retain the
-        // original barrier for a debounced edit, unfinished write or recovery.
-        guard !didFinishInitialIndexLoad || wallpapersAutoSaveWorkItem != nil
-            || wallpaperIndexSaveInFlight != nil || pendingWallpaperIndexSave != nil
-            || defaults.object(forKey: wallpapersKey) != nil else { return }
-        wallpapersAutoSaveWorkItem?.cancel()
-        wallpapersAutoSaveWorkItem = nil
-        // A failed read retains the old DB and a versioned delta, never a partial full snapshot.
-        guard settleInitialIndexForFlush() else { return }
-        let snapshot = wallpapers
-        do {
-            try persistWallpaperIndexNow(snapshot)
-        } catch {
-            applyWallpaperIndexSaveResult(.failure(error), snapshot: snapshot)
-        }
-    }
-
-    /// Explicit profile import and exit share the original serial SQLite owner.
-    /// Revoke the old MainActor completion slots before the synchronous queue
-    /// barrier, so an older pending snapshot cannot overwrite the imported one.
-    func persistWallpaperIndexNow(_ snapshot: [VideoWallpaper]) throws {
-        guard didFinishInitialIndexLoad else {
-            throw CocoaError(.fileReadUnknown, userInfo: [NSLocalizedDescriptionKey: String(localized: "The library is still loading. Save the full index after loading finishes.")])
-        }
-        wallpapersAutoSaveWorkItem?.cancel()
-        wallpapersAutoSaveWorkItem = nil
-        // 最新值排在已提交事务之后；退出不能等回主队列的旧 completion。
-        wallpaperIndexSaveRevision &+= 1
-        pendingWallpaperIndexSave = nil
-        wallpaperIndexSaveInFlight = nil
-        try wallpaperIndexStore.saveWallpapers(snapshot)
-        applyWallpaperIndexSaveResult(.success(()), snapshot: snapshot)
-    }
-
-    private func invalidateWallpaperIndexPersistence() {
-        wallpaperIndexSaveEpoch &+= 1
-        invalidateInitialIndexLoad()
-        didFinishInitialIndexLoad = true
-        pendingWallpaperIndexSave = nil
-        // 旧事务仍占原槽直至完成，避免连续 reset 堆积并行保存。
-    }
-
 
     func loadSettings() {
         // 设置是轻量配置，优先从 UserDefaults 读取；没有就使用默认值。
@@ -216,15 +82,12 @@ extension WallpaperManager {
         }
     }
 
-    /// 与写侧的 JSON 编码对称：loadCodableValue 解码 String?（历史遗留
-    /// 的 null data 也解码为 nil）。
-
     func flushPersistentState() {
         // Flush source index, runtime intent and preferences. Store flushes relationships/history separately.
         settingsAutoSaveWorkItem?.cancel()
         settingsAutoSaveWorkItem = nil
         saveSettings()
-        flushWallpaperIndex()
+        videoLibrary.flushWallpaperIndex()
     }
 
     private func loadCodableValue<T: Decodable>(forKey key: String) -> T? {
@@ -251,17 +114,13 @@ extension WallpaperManager {
 
     func resetToFreshInstallState() {
         // 这里的语义是“重新安装级重置”，所以必须清掉库、缓存、最近使用、标签和运行中状态。
-        invalidateWallpaperIndexPersistence()
+        videoLibrary.reset()
         settingsAutoSaveWorkItem?.cancel()
         settingsAutoSaveWorkItem = nil
-        wallpapersAutoSaveWorkItem?.cancel()
-        wallpapersAutoSaveWorkItem = nil
         pendingSystemWallpaperSyncWorkItem?.cancel()
         pendingSystemWallpaperSyncWorkItem = nil
         missingIndexedAlertWorkItem?.cancel()
         missingIndexedAlertWorkItem = nil
-        missingIndexedSourceScanWorkItem?.cancel()
-        missingIndexedSourceScanWorkItem = nil
 
         isPlaying = true
         // #7 Manager 侧去重变量已移除，Engine 侧统一去重。
@@ -270,7 +129,6 @@ extension WallpaperManager {
         previousAudibleVolume = defaultSettings.volume
         // 全新安装级重置也必须清除独立静音意图；默认音量恢复 50% 后不能继续静音。
         PlaybackMuteState.shared.setMuted(false)
-        wallpapers.removeAll()
         currentWallpaper = nil
         lastWorkshopPlaybackRecordID = nil
 
@@ -295,7 +153,6 @@ extension WallpaperManager {
         }
 
         clearPreviewCacheArtifacts()
-        WallpaperIndexStore.shared.resetStore()
 
         // 同步重置图片库（图片库无缩略图缓存，只清库数据和 UserDefaults）
         let sil = SILService.shared

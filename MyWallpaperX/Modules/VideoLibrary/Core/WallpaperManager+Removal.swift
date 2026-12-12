@@ -6,14 +6,6 @@
 import Foundation
 
 extension WallpaperManager {
-    struct RemovalRecord {
-        let id: String
-        let title: String
-        let path: String
-        let thumbnailPath: String?
-        let staticFramePath: String?
-    }
-
     func enqueueDeletionTask(_ task: @escaping () -> Void) {
         // 删除任务统一走后台队列，避免大批量移除时阻塞前台交互。
         deletionQueue.async(execute: task)
@@ -23,7 +15,7 @@ extension WallpaperManager {
     /// remain facts; the relationship Store owns durable library exclusion.
     func deleteSourceFiles(_ targets: [VideoWallpaper], completion: @escaping (WallpaperSourceDeletionResult) -> Void) {
         // The command supplies current rows in this Main turn; queued work rechecks them at unlink.
-        let epoch = wallpaperIndexSaveEpoch
+        let epoch = videoLibrary.wallpaperIndexSaveEpoch
         var results: [WallpaperSourceDeletionResult.Item] = []
         var requests: [(WallpaperReference, WallpaperSourceFileDeletion.Prepared)] = []
         var seen = Set<WallpaperReference>()
@@ -50,7 +42,7 @@ extension WallpaperManager {
                 let key = Data(request.url.path.utf8), prior = outcomes[key]
                 let normalized = self.normalizedPath(request.url.path)
                 let unlinked = DispatchQueue.main.sync {
-                    guard self.wallpaperIndexSaveEpoch == epoch
+                    guard self.videoLibrary.wallpaperIndexSaveEpoch == epoch
                         && self.wallpapers.contains(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) && self.normalizedPath($0.path) == normalized })
                         && !self.isLocalSourceFileInUse(request.url.path) else {
                         return WallpaperSourceFileDeletion.Outcome(sourceFileDeleted: false,
@@ -82,60 +74,6 @@ extension WallpaperManager {
             default: return false
             }
         }
-    }
-
-    @discardableResult
-    func removeDerivedAssets(for record: RemovalRecord) -> [WallpaperDeletionFailure] {
-        let normalized = normalizedPath(record.path)
-        let cacheKey = cacheKey(forNormalizedPath: normalized)
-        var failures: [WallpaperDeletionFailure] = []
-        removeFileIfExists(atPath: record.thumbnailPath, title: record.title, failures: &failures)
-        previewTasks.remove(normalized) {
-            removeFileIfExists(atPath: thumbnailOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-            removeFileIfExists(atPath: thumbnailCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
-            removeFileIfExists(atPath: record.staticFramePath, title: record.title, failures: &failures)
-            removeFileIfExists(atPath: staticFrameCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
-            removeFileIfExists(atPath: legacyStaticFrameURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-        }
-        return failures
-    }
-
-    func purgeMissingIndexedWallpapersFromLibrary(
-        _ wallpapersToPurge: [VideoWallpaper],
-        notifyUser: Bool
-    ) {
-
-        let uniqueWallpapers = wallpapersToPurge.reduce(into: [String: VideoWallpaper]()) { result, wallpaper in
-            result[normalizedPath(wallpaper.path)] = wallpaper
-        }
-        let matchedWallpapers = uniqueWallpapers.values.filter { wallpaper in
-            wallpapers.contains(where: { $0.id == wallpaper.id })
-        }
-        guard !matchedWallpapers.isEmpty else { return }
-
-        let removedIDs = Set(matchedWallpapers.map { Data($0.id.utf8) })
-        let removalPaths = Set(matchedWallpapers.map { normalizedPath($0.path) })
-        let titles = matchedWallpapers.map(\.displayTitle).sorted()
-
-        for wallpaper in matchedWallpapers {
-            removeDerivedAssets(for: removalRecord(for: wallpaper))
-        }
-
-        applyLibraryRemoval(paths: removalPaths, removedIDs: removedIDs)
-
-        if notifyUser {
-            presentAutoRemovedMissingIndexedFilesAlert(titles: titles)
-        }
-    }
-
-    func applyLibraryRemoval(paths: Set<String>, removedIDs: Set<Data>) {
-        // 主线程只做模型收口和当前播放切换，不在这里碰后台文件系统。
-        guard !paths.isEmpty else { return }
-
-        // A same-path replacement with a different source ID is a new row.
-        // A late deletion can retire only the IDs accepted by this command.
-        wallpapers.removeAll { paths.contains(normalizedPath($0.path)) && removedIDs.contains(Data($0.id.utf8)) }
-        saveWallpapers()
     }
 
     func clearCurrentWallpaperReference() {
@@ -170,36 +108,4 @@ extension WallpaperManager {
         guard playbackIntentEpoch == epoch else { return }
         libraryPlaybackStopped?()
     }
-
-    func removalRecord(for wallpaper: VideoWallpaper) -> RemovalRecord {
-        // RemovalRecord 只承载删除时需要的派生资源信息，不包含任何 UI 状态。
-        RemovalRecord(
-            id: wallpaper.id,
-            title: wallpaper.displayTitle,
-            path: normalizedPath(wallpaper.path),
-            thumbnailPath: wallpaper.thumbnailPath,
-            staticFramePath: wallpaper.staticFramePath
-        )
-    }
-
-    private func removeFileIfExists(
-        atPath path: String?,
-        title: String,
-        failures: inout [WallpaperDeletionFailure]
-    ) {
-        // 这里只尝试删除缓存文件；源视频路径不应该走到这里。
-        guard let path, !protectedSystemDesktopURLs.contains(URL(fileURLWithPath: path)), pathExists(path) else { return }
-        do {
-            try FileManager.default.removeItem(atPath: path)
-        } catch {
-            failures.append(
-                WallpaperDeletionFailure(
-                    title: title,
-                    path: path,
-                    reason: String(localized: "Cache cleanup failed")
-                )
-            )
-        }
-    }
-
 }

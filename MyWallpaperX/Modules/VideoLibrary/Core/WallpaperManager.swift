@@ -35,9 +35,8 @@ class WallpaperManager: ObservableObject {
 
     static let shared = WallpaperManager()
 
-    @Published var wallpapers: [VideoWallpaper] = [] {
-        didSet { recordInitialIndexChanges(from: oldValue, to: wallpapers) }
-    }
+    let videoLibrary = VideoLibraryIndex()
+    var wallpapers: [VideoWallpaper] { videoLibrary.wallpapers }
     @Published var settings: WallpaperSettings = WallpaperSettings()
     @Published var currentWallpaper: VideoWallpaper? = nil
     /// 上次播放的工坊单品（web/scene）身份；启动重放按 recordID 走原
@@ -121,24 +120,6 @@ class WallpaperManager: ObservableObject {
     var missingIndexedFilePaths = Set<String>()
     var pendingMissingIndexedTitles = Set<String>()
     var missingIndexedAlertWorkItem: DispatchWorkItem?
-    var missingIndexedSourceScanWorkItem: DispatchWorkItem?
-    var wallpapersAutoSaveWorkItem: DispatchWorkItem?
-    struct WallpaperIndexSaveSnapshot {
-        let wallpapers: [VideoWallpaper]
-        let revision: UInt64
-        let epoch: UInt64
-    }
-    var wallpaperIndexSaveRevision: UInt64 = 0
-    var wallpaperIndexSaveEpoch: UInt64 = 0
-    @Published var didFinishInitialIndexLoad = false
-    var initialIndexChanges = WallpaperIndexStartupChanges()
-    var initialIndexLoadGeneration: UInt64 = 0
-    var initialIndexLoadInFlight = false
-    var initialIndexBootstrapInProgress = false
-    var initialIndexInternalPublication = false
-    var initialIndexGlobalMutationDepth = 0
-    var wallpaperIndexSaveInFlight: WallpaperIndexSaveSnapshot?
-    var pendingWallpaperIndexSave: WallpaperIndexSaveSnapshot?
     var settingsAutoSaveWorkItem: DispatchWorkItem?
     var pendingSystemWallpaperSyncWorkItem: DispatchWorkItem?
     struct SystemDesktopWallpaper {
@@ -164,7 +145,6 @@ class WallpaperManager: ObservableObject {
     
     // UserDefaults 键
     let settingsKey = "WallpaperSettings"
-    let wallpapersKey = "Wallpapers"
     
     // 用于存储 Combine 订阅
     private var cancellables = Set<AnyCancellable>()
@@ -189,7 +169,13 @@ class WallpaperManager: ObservableObject {
         // Publish source facts before App resolves saved runtime intent; Store owns relationships/history.
         loadSettings()
         normalizePlaybackSettings()
-        loadWallpapers()
+        videoLibrary.unreadableRecovery = { [weak self] in self?.reportUnreadableInitialIndexChanges() }
+        videoLibrary.didLoad = { [weak self] removed in
+            guard let self else { return }
+            self.reconcileInitialVideoSelection(removed: removed)
+            self.scanForMissingMetadata()
+        }
+        videoLibrary.loadWallpapers()
         // Actual playback starts after App has installed the three endpoints.
         // Loading persisted selection must not race their commit callbacks.
 
@@ -218,14 +204,6 @@ class WallpaperManager: ObservableObject {
         }
         .store(in: &cancellables)
 
-        $wallpapers
-        .dropFirst()
-        .sink { [weak self] _ in
-            guard let self else { return }
-            self.scheduleWallpapersAutoPersist()
-        }
-        .store(in: &cancellables)
-
         observePlaybackEvents(storeIn: &cancellables)
         PlaybackCommandMultiplexer.shared.pauseSnapshots
             .sink { [weak self] snapshot in self?.handleLibraryPlaybackPause(snapshot.isPaused) }
@@ -233,7 +211,6 @@ class WallpaperManager: ObservableObject {
 
         GlobalHotkeyManager.shared.update(with: settings)
         lastAppliedHotkeySettings = HotkeySettingsSnapshot(settings: settings)
-        finishInitialIndexBootstrap()
     }
 
     func normalizedPath(_ path: String) -> String {
@@ -271,18 +248,6 @@ class WallpaperManager: ObservableObject {
         pathExists(normalizedPath(path))
     }
 
-    private func mergeWallpaper(_ incoming: VideoWallpaper, into existing: inout VideoWallpaper) {
-        // 合并策略只补缺不覆盖用户态数据，收藏/标签/缓存路径都尽量保留已有值。
-        existing.thumbnailPath = existing.thumbnailPath ?? incoming.thumbnailPath
-        existing.staticFramePath = existing.staticFramePath ?? incoming.staticFramePath
-        existing.isFavorite = existing.isFavorite || incoming.isFavorite
-        existing.lastUsed = max(existing.lastUsed, incoming.lastUsed)
-        // Preserve the original admission fact, including a legacy unknown.
-        // Duplicate imports and derived preview updates never create its date.
-        for tag in incoming.tags where !existing.tags.contains(tag) {
-            existing.tags.append(tag)
-        }
-    }
 
 }
 

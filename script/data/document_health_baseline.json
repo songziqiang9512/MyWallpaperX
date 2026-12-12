@@ -30,7 +30,7 @@
         "基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收",
         "74-提取-steam-卡片的具体方法"
       ],
-      "preservedBodySHA256": "6ca8f86d19bae96326bb1764d2ee7162100fd31388fefc92c60d7f277b785257",
+      "preservedBodySHA256": "8f3c72572a912dca4856680580ba02cce0f7d9812b5139eff62d628cc6d0404d",
       "originalBodySHA256": "180ec813275c27b185af098dac4f1e649e4dac7ee2520fb3b6ed6ef035c4d92a",
       "originalLines": 167,
       "originalBytes": 38851
@@ -126,5 +126,16 @@
       "originalBytes": 1680
     }
   ],
-  "snapshots": []
+  "snapshots": [],
+  "adjustments": [
+    {
+      "section": "archives",
+      "path": "docs/history/development/main-window-playlists-foundation-2026-10-25.md",
+      "before": "294c9dc44799b43f4e31bf47047c02f384646cd901cd885a595d511e3a25dca2",
+      "after": "27cc3b8e3623c971e6ddbe3a90a03155e6fa9042dfd50d07155e44840bf4cb66",
+      "owner": "VideoLibraryIndex",
+      "reason": "初载合并已迁入 VideoLibraryIndex，归档保留原文件名并撤掉失效链接。",
+      "decision": "docs/architecture/technology-stack-boundaries.md#playback-boundary"
+    }
+  ]
 }

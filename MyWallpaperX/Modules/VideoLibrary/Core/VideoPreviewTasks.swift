@@ -58,14 +58,6 @@ nonisolated final class VideoPreviewTasks: @unchecked Sendable {
         }
     }
 
-    func remove(_ path: String, deleting: () -> Void) {
-        lock.withLock {
-            removeThumbnailInFlight(for: path)
-            scheduledFrames.remove(path)
-            deleting()
-        }
-    }
-
     func reserveFrame(_ path: String, generation: UInt64) -> Bool {
         lock.withLock { cacheGeneration == generation && scheduledFrames.insert(path).inserted }
     }

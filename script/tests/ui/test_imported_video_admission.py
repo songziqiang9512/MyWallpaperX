@@ -60,8 +60,9 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
             '    private func beginImportPreparationRequest(', '    private func setImportPreparationWorkItem(',
             '    private func isImportPreparationRequestCurrent(', '    private func applyPreparedImportResult(',
             '    private func makeImportSummary(', '    private func makePreparedWallpaper(',
-            '    private func appendWallpapersInBatches(', '    private func validateImportSourceURL(',
+            '    private func validateImportSourceURL(',
         ])
+        methods += '\n' + declaration((MANAGER / 'VideoLibraryIndex.swift').read_text(), '    func append(')
         methods += '\n' + declaration(presentation, '    func importFailureBreakdown(')
         methods += '\n' + declaration(application, '    func setAsWallpaper(')
         methods += '\n' + declaration(removal, '    func clearCurrentWallpaperReference(')

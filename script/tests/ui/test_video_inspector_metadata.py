@@ -69,12 +69,12 @@ class VideoInspectorMetadataTests(unittest.TestCase):
         import_flags = []
         if track_sources:
             imports = IMPORT_PROCESSING.read_text()
-            import_reader = "\n".join(declaration(imports, signature) for signature in (
-                "    nonisolated private struct ImportedAssetMetadataUpdate",
-                "    nonisolated private static func collectImportedAssetMetadata(",
-            ))
+            index = IMPORT_PROCESSING.with_name("VideoLibraryIndex.swift")
+            update = declaration(index.read_text(), "    nonisolated struct ImportedAssetMetadataUpdate:")
+            import_reader = "enum VideoLibraryIndex {\n" + update + "\n}\n" + declaration(
+                imports, "    nonisolated private static func collectImportedAssetMetadata(")
             fixture = fixture.replace("    // ACTUAL_IMPORT_METADATA", import_reader)
-            paths.append(IMPORT_PROCESSING)
+            paths.extend([IMPORT_PROCESSING, index])
             import_flags = ["-D", "CURRENT_IMPORT_METADATA"]
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-inspector-metadata-", dir="/private/tmp") as folder:

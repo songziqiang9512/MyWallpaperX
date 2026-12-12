@@ -37,7 +37,7 @@
 | 自动 timer 目前要求 Video active/requested，Web/Scene 提交会停止它 | [播放设置](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackSettings.swift)、[提交出口](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift) | 扩展同一轮换调度职责，不能只在新 UI 加四类型按钮 |
 | 产品切换已经是 Manager 唯一事务；三类型进程、静态系统应用各有执行 owner | [生命周期设计](../../architecture/playback-lifecycle-transaction-design.md)、[装配](../../../MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift) | 保持唯一切换权威、失败回滚、实际可交接标准和资源租约 |
 | 个人设置 schema5 导入/导出是正式用户功能，包含 Video 喜爱/标签和 SIL 标签；清缓存与重装级 reset 另有入口 | [设置装配](../../../MyWallpaperX/App/SettingsWindowController.swift)、[个人设置](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ProfileSettings.swift) | 协议、入口、缺失引用和恢复须一起迁移；不能降格为开发工具 |
-| 原初载会清理缺失文件并回写；Video 还有完整 fallback、启动编辑日志和 WAL SQLite | [初载合并](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+InitialIndexLoad.swift)、[持久化](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift)、[索引](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift) | 首次迁移在破坏性清洗前捕获一致输入，不能只等初载完成或复制主数据库 |
+| 原初载会清理缺失文件并回写；Video 还有完整 fallback、启动编辑日志和 WAL SQLite | 初载合并（当时位于 `WallpaperManager+InitialIndexLoad.swift`）、[持久化](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift)、[索引](../../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift) | 首次迁移在破坏性清洗前捕获一致输入，不能只等初载完成或复制主数据库 |
 
 ## 10. 分批执行、工作卡与停止条件
 

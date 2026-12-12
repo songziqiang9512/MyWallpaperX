@@ -37,10 +37,8 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // ACTUAL_PATH_METHODS
     // ACTUAL_CLEAR_METHOD
     // ACTUAL_SYNC_METHOD
-    // ACTUAL_REMOVAL_METHODS
 }
 
-// ACTUAL_DELETION_FAILURE
 
 @main enum VideoStaticFramePipelineChecks {
     @MainActor static func main() throws {
@@ -346,36 +344,8 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             && Set((try? fm.contentsOfDirectory(atPath: replacement.staticFrameCacheDirectory.path)) ?? [])
                 == [slot.lastPathComponent, legacy.lastPathComponent]
 
-        let removed = try owner("removed")
-        let frame = generate(removed, a, "removal-frame"), neighbor = generate(removed, b, "removal-neighbor")
-        removed.generateThumbnail(for: a) { callbacks.record("remove-source-thumbnail", $0?.path) }
-        removed.generateThumbnail(for: b) { callbacks.record("keep-neighbor-thumbnail", $0?.path) }
-        let thumbnailsReady = pump {
-            callbacks.count("remove-source-thumbnail") == 1 && callbacks.count("keep-neighbor-thumbnail") == 1
-        }
-        let generatedThumbnail = callbacks.path("remove-source-thumbnail")
-        let neighborThumbnail = callbacks.path("keep-neighbor-thumbnail")
-        checks["bothVideoThumbnailSlotsExistBeforeRemoval"] = thumbnailsReady
-            && generatedThumbnail.map { fm.fileExists(atPath: $0) } == true
-            && neighborThumbnail.map { fm.fileExists(atPath: $0) } == true
-        let legacyThumbnail = expected(removed, a, suffix: "_thumb.jpg")
-        let configuredThumbnail = root.appendingPathComponent("removed-configured-cover.jpg")
-        try Data([1, 2, 3]).write(to: legacyThumbnail)
-        try Data([4, 5, 6]).write(to: configuredThumbnail)
-        let record = WallpaperManager.RemovalRecord(id: "owned", title: "owned", path: a.path,
-            thumbnailPath: configuredThumbnail.path, staticFramePath: nil)
-        observed.resetWork()
-        let failures = removed.removeDerivedAssets(for: record)
-        work["derivedRemoval"] = observed.work
-        checks["derivedRemovalKeepsSourceNeighborAndOriginalNamespaces"] = failures.isEmpty
-            && !fm.fileExists(atPath: frame!) && !fm.fileExists(atPath: legacyThumbnail.path)
-            && !fm.fileExists(atPath: configuredThumbnail.path) && fm.fileExists(atPath: a.path)
-            && signature(neighbor) == pixelsB
-        checks["derivedRemovalDeletesOnlyTheTargetVersionedThumbnailSlot"] =
-            generatedThumbnail.map { !fm.fileExists(atPath: URL(fileURLWithPath: $0).deletingLastPathComponent().path) } == true
-            && neighborThumbnail.map { fm.fileExists(atPath: $0) } == true
         checks["allCallbacksOnceOnMainAndUpdatesOnMain"] = callbacks.onceOnMain
-            && [basic, queued, scheduled, cleared, late, synced, replacement, removed].allSatisfy { $0.updates.allSatisfy { $0.2 } }
+            && [basic, queued, scheduled, cleared, late, synced, replacement].allSatisfy { $0.updates.allSatisfy { $0.2 } }
         checks["realDecodeOffMainAndNoOutstandingDecode"] = observed.boundedOffMain
         print(String(decoding: try JSONSerialization.data(withJSONObject: ["checks": checks, "work": work,
             "referencePixels": [pixelsA!, pixelsB!], "preparation": preparationFacts], options: [.sortedKeys]), as: UTF8.self))

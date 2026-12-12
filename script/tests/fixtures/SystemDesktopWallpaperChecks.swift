@@ -204,13 +204,9 @@
         checks["sync-copy-cleanup-keeps-baseline-and-current-without-retaining-all-old-copies"] = synced
             && FileManager.default.fileExists(atPath: baseline.path) && FileManager.default.fileExists(atPath: current.path)
             && !FileManager.default.fileExists(atPath: stale.path)
-        var failures: [WallpaperDeletionFailure] = []
-        manager.removeFileIfExists(atPath: baseline.path, title: "Baseline", failures: &failures)
-        manager.removeFileIfExists(atPath: current.path, title: "Desktop", failures: &failures)
-        manager.removeFileIfExists(atPath: removed.path, title: "Unused derived file", failures: &failures)
-        checks["actual-derived-file-cleanup-keeps-owned-desktops-but-removes-an-unrelated-frame"] = failures.isEmpty
-            && FileManager.default.fileExists(atPath: baseline.path) && FileManager.default.fileExists(atPath: current.path)
-            && !FileManager.default.fileExists(atPath: removed.path)
+        manager.clearPreviewCacheArtifacts()
+        checks["cache-clear-keeps-both-active-desktop-files"] = FileManager.default.fileExists(atPath: baseline.path)
+            && FileManager.default.fileExists(atPath: current.path) && !FileManager.default.fileExists(atPath: removed.path)
         _ = try apply(image, to: manager)
         manager.settings.syncSystemWallpaper = false
         manager.clearPreviewCacheArtifacts()

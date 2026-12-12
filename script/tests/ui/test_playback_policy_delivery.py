@@ -68,6 +68,10 @@ final class SceneDaemonClient: PlaybackEngineControlling {
     var stopPlaybackRequested: (() -> Void)?
     var isPaused = false, endpointReady = false
     var hasRequestRetirementControl = false
+    var sessionGeneration: UInt64 = 1
+    var scriptStorageResets: [String: ScriptStorageReset] = [:]
+    func advanceScriptStorageResets() {}
+    // RESET_STATE
     var idleTransport: NSObject?
     var sourceSchemaVersion: Int?
     var localStops=0
@@ -131,6 +135,10 @@ final class SceneDaemonClient: PlaybackEngineControlling {
         scene.replayPendingIntent()
         precondition(scene.commands.isEmpty, "App shutdown must not replay a load")
         DaemonPlaybackProcessRegistry.shared.acceptsNewProcesses = true
+        scene.scriptStorageResets["fixture"] = .init(transportGeneration: 0, completion: { _ in })
+        scene.replayPendingIntent()
+        precondition(scene.commands.isEmpty, "Wait for reset delivery on the current transport")
+        scene.scriptStorageResets.removeAll()
         scene.replayPendingIntent()
         precondition(scene.commands.first?["cmd"] as? String == "setCanvasFit")
         precondition(scene.commands.first?["fits"] as? Bool == true)
@@ -199,10 +207,17 @@ final class Session {
     var process = RunningProcess()
 }
 final class WallpaperEngine: NSObject {
-    struct Execution {
+    final class Execution {
         let multiDisplayEnabled: Bool
         let sessions: [CGDirectDisplayID: Session]
         let ticket = UUID()
+        var visibleDisplays: Set<UInt32> = []
+        var lostDisplayDuringHandoff = false
+        // VISIBILITY
+        init(multiDisplayEnabled: Bool, sessions: [CGDirectDisplayID: Session]) {
+            self.multiDisplayEnabled = multiDisplayEnabled
+            self.sessions = sessions
+        }
     }
     var displayIDs: [CGDirectDisplayID] = [], displayFrames: [CGRect] = []
     var displaySessions: [CGDirectDisplayID: Session] = [:]
@@ -304,6 +319,12 @@ final class WallpaperEngine: NSObject {
         engine.handleScreenParametersChanged()
         precondition(engine.reloads == 6 && engine.cancellations == 3,
                      "A cold invalidated candidate does not reopen a nonexistent active playback")
+        let visible = WallpaperEngine.Execution(multiDisplayEnabled: false, sessions: [1: first])
+        visible.visibleDisplays = [1]
+        engine.videoCandidate = visible
+        ScreenLeaf.screens.removeAll()
+        engine.handleScreenParametersChanged()
+        precondition(visible.lostDisplayDuringHandoff && engine.videoCandidate === visible && engine.cancellations == 3)
         print("display-notification-checks-passed")
     }
 }
@@ -318,6 +339,7 @@ class PlaybackPolicyDeliveryTests(unittest.TestCase):
         harness = SCREEN_NOTIFICATION_HARNESS.replace("    // SCAN", method(events, "func scanDisplays(").replace(
             "NSScreen.screens", "ScreenLeaf.screens")).replace(
             "    // TARGETS", method(execution, "func videoTargetDisplayIDs(")).replace(
+            "// VISIBILITY", method(execution, "var hasCompleteVisibility:")).replace(
             "    // NOTIFICATION", method(controls, "@objc func handleScreenParametersChanged("))
         with tempfile.TemporaryDirectory(prefix="mwx-video-displays-") as directory:
             root = Path(directory)
@@ -376,7 +398,10 @@ final class Host {
     var frameDriverDeadline: Double?
     var pausedFrameRetryDeadline: Double?
     var surfaces: [Int: Surface] = [:]
-    final class Surface { var pendingPausedFrame: Int? }
+    final class Surface {
+        var pendingPausedFrame: Int?, simulationFrame: Int?
+        var didSubmitSimulationFrame = false
+    }
     var sceneFrameInterval: Double = 1.0/60
     var sceneBusyFrameRetryInterval: Double = 0.002
     var frames = 0, timers = 0
@@ -410,6 +435,13 @@ final class Host {
         precondition(host.frameTimer === pendingStillFrame, "Repeated pause cancelled static first-frame retry")
         precondition(host.videoTextureSourceRegistry?.paused == true)
         precondition(host.soundPlaybackRegistry?.paused == true)
+        let pending = Host()
+        pending.sceneClock.isPaused = false
+        pending.surfaces[1] = Host.Surface()
+        pending.surfaces[1]?.simulationFrame = 1
+        pending.setPlaybackPaused(true)
+        pending.setPlaybackPaused(true)
+        precondition(pending.frames == 1 && pending.timers == 0)
         let busyHost = Host()
         busyHost.result = .busy
         busyHost.startFrameDriver()
@@ -443,7 +475,8 @@ final class Host {
         scene = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient.swift").read_text()
         protocol = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonProtocol.swift").read_text()
         display = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+DisplayConfiguration.swift").read_text()
-        harness = HARNESS.replace("// VIDEO_METHODS", "\n".join([
+        storage = (CORE / "SteamWorkshopScene/Runtime/IPC/SceneDaemonClient+ScriptStorage.swift").read_text()
+        harness = HARNESS.replace("// RESET_STATE", method(storage, "struct ScriptStorageReset {")).replace("// VIDEO_METHODS", "\n".join([
             method(video, "func applyPlaybackPaused("), method(video, "func sendPlaybackPaused("),
         ])).replace("// SCENE_METHODS", "\n".join([
             method(scene, "func handle("), method(scene, "func replayPendingIntent("),

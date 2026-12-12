@@ -1,17 +1,6 @@
 import Foundation
 
 extension WallpaperManager {
-    /// App sets this before constructing the source owner when a durable
-    /// personal-settings recovery exists. Loading remains writable for resume.
-    static var defersMissingFileCleanupForPersonalSettingsRecovery = false
-
-    func resumeMissingFileCleanupAfterSettingsRecovery() {
-        guard Self.defersMissingFileCleanupForPersonalSettingsRecovery else { return }
-        Self.defersMissingFileCleanupForPersonalSettingsRecovery = false
-        if didFinishInitialIndexLoad { scheduleMissingIndexedSourceFilesScan() }
-        // An unsettled source schedules its original scan after publication.
-    }
-
     var personalSettingsSources: [PersonalSettingsLocalSource] {
         wallpapers.map { .init(reference: .init(provider: .videoLibrary, sourceID: $0.id), path: $0.path, title: $0.title, firstIndexedAt: $0.firstIndexedAt) }
     }
@@ -19,7 +8,7 @@ extension WallpaperManager {
     /// Source metadata only. Relationships, history and playback remain with
     /// their existing owners; profiles never write retired tag/favorite fields.
     func applyPersonalSettingsSources(_ patches: [PersonalSettingsSourcePatch]) throws {
-        guard didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
+        guard videoLibrary.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
         guard patches.contains(where: { $0.target.reference.provider == .videoLibrary }) else { return }
         var target = wallpapers
         for patch in patches where patch.target.reference.provider == .videoLibrary {
@@ -42,11 +31,7 @@ extension WallpaperManager {
             }
         }
         // Already-applied patches still retry a previous failed durable save.
-        try persistWallpaperIndexNow(target)
-        let wasPublishing = initialIndexInternalPublication
-        initialIndexInternalPublication = true
-        defer { initialIndexInternalPublication = wasPublishing }
-        if wallpapers != target { wallpapers = target }
+        try videoLibrary.persistReplacement(target)
     }
 
     func applyPersonalSettingsPreferences(expected: PersonalSettingsPreferences, target: PersonalSettingsPreferences) throws {

@@ -134,6 +134,7 @@ nonisolated final class InspectorCacheDemandProbe: @unchecked Sendable {
 }
 
 final class WallpaperManager: ObservableObject {
+    var videoLibrary: WallpaperManager { self }
     @Published var wallpapers: [VideoWallpaper] = []
     var effectiveCurrentWallpaper: VideoWallpaper? { wallpapers.first }
     let thumbnailCacheDirectory = FileManager.default.temporaryDirectory

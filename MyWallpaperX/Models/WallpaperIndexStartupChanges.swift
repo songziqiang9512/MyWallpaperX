@@ -102,38 +102,34 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
 
     func merged(with baseline: [VideoWallpaper], materializePatches: Bool = false,
                 normalize: (String) -> String) -> [VideoWallpaper] {
-        var values: [String: VideoWallpaper] = [:]
-        var order: [String] = []
-        for wallpaper in baseline {
+        guard !isEmpty else { return baseline }
+        // A symlink can be retargeted after import. Use its resolved path to match
+        // a pending change, never as the identity of already indexed rows.
+        var rows = baseline.map(Optional.some)
+        var firstIndex: [String: Int] = [:]
+        for (index, wallpaper) in baseline.enumerated() {
             let path = normalize(wallpaper.path)
-            if values[path] == nil { values[path] = wallpaper; order.append(path) }
+            if firstIndex[path] == nil { firstIndex[path] = index }
         }
         for step in steps {
             switch step {
             case .changes(let batch):
                 for path in batch.order {
                     guard let change = batch.changes[path] else { continue }
-                    guard let incoming = change.wallpaper else {
-                        values.removeValue(forKey: path)
-                        order.removeAll { $0 == path }
-                        continue
+                    if change.wallpaper == nil || change.replacesExisting {
+                        if let index = firstIndex.removeValue(forKey: path) { rows[index] = nil }
                     }
-                    guard let existing = values[path] else {
+                    guard let incoming = change.wallpaper else { continue }
+                    guard let index = firstIndex[path], let existing = rows[index] else {
                         if change.insertsIfMissing || materializePatches {
-                            values[path] = incoming
-                            order.append(path)
+                            firstIndex[path] = rows.count
+                            rows.append(incoming)
                         }
-                        continue
-                    }
-                    if change.replacesExisting {
-                        values[path] = incoming
-                        order.removeAll { $0 == path }
-                        order.append(path)
                         continue
                     }
                     var tags = existing.tags.filter { change.tags[$0] != false }
                     for tag in incoming.tags where change.tags[tag] == true && !tags.contains(tag) { tags.append(tag) }
-                    values[path] = VideoWallpaper(
+                    rows[index] = VideoWallpaper(
                         id: existing.id, title: change.fields.contains(.title) ? incoming.title : existing.title,
                         path: existing.path,
                         thumbnailPath: change.fields.contains(.thumbnail) ? incoming.thumbnailPath ?? existing.thumbnailPath : existing.thumbnailPath,
@@ -151,16 +147,16 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
                     )
                 }
             case .renameTag(let old, let new):
-                for path in order where values[path]?.tags.contains(old) == true {
-                    values[path]?.tags.removeAll { $0 == old }
-                    if values[path]?.tags.contains(new) == false { values[path]?.tags.append(new) }
+                for index in rows.indices where rows[index]?.tags.contains(old) == true {
+                    rows[index]?.tags.removeAll { $0 == old }
+                    if rows[index]?.tags.contains(new) == false { rows[index]?.tags.append(new) }
                 }
             case .removeTag(let tag):
-                for path in order { values[path]?.tags.removeAll { $0 == tag } }
+                for index in rows.indices { rows[index]?.tags.removeAll { $0 == tag } }
             case .clearPreviews:
-                for path in order { values[path]?.staticFramePath = nil }
+                for index in rows.indices { rows[index]?.staticFramePath = nil }
             }
         }
-        return order.compactMap { values[$0] }
+        return rows.compactMap { $0 }
     }
 }

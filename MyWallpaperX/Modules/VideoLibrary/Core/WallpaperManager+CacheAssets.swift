@@ -7,22 +7,11 @@ import Foundation
 
 extension WallpaperManager {
     func clearAllCaches(completion: (@Sendable () -> Void)? = nil) {
-        withInitialIndexGlobalMutation(.clearPreviews) {
-            clearPreviewCacheArtifacts(completion: completion)
-
-            wallpapers = wallpapers.map { wallpaper in
-                var cleared = wallpaper
-                cleared.staticFramePath = nil
-                return cleared
-            }
-
-            if var currentWallpaper {
-                currentWallpaper.staticFramePath = nil
-                self.currentWallpaper = currentWallpaper
-            }
-
-            saveWallpapers()
-
+        clearPreviewCacheArtifacts(completion: completion)
+        videoLibrary.clearPreviews()
+        if var currentWallpaper {
+            currentWallpaper.staticFramePath = nil
+            self.currentWallpaper = currentWallpaper
         }
     }
 
@@ -36,20 +25,10 @@ extension WallpaperManager {
 
         let normalized = normalizedPath(path)
 
-        // Derived assets update the source index/current runtime; history resolves these facts by reference.
-        if let index = wallpapers.firstIndex(where: { normalizedPath($0.path) == normalized }) {
-            var wallpaper = wallpapers[index]
-            if applyAssetPaths(
-                to: &wallpaper,
-                thumbnailPath: thumbnailPath,
-                staticFramePath: staticFramePath
-            ) {
-                wallpapers[index] = wallpaper
-            }
-        }
+        videoLibrary.updateAssetPaths(for: normalized, thumbnailPath: thumbnailPath, staticFramePath: staticFramePath)
 
         if var current = currentWallpaper, normalizedPath(current.path) == normalized {
-            let didChangeCurrent = applyAssetPaths(
+            let didChangeCurrent = VideoLibraryIndex.applyAssetPaths(
                 to: &current,
                 thumbnailPath: thumbnailPath,
                 staticFramePath: staticFramePath
@@ -99,22 +78,5 @@ extension WallpaperManager {
                 }
             }
         }
-    }
-
-    private func applyAssetPaths(
-        to wallpaper: inout VideoWallpaper,
-        thumbnailPath: String?,
-        staticFramePath: String?
-    ) -> Bool {
-        var didChange = false
-        if let thumbnailPath, wallpaper.thumbnailPath != thumbnailPath {
-            wallpaper.thumbnailPath = thumbnailPath
-            didChange = true
-        }
-        if let staticFramePath, wallpaper.staticFramePath != staticFramePath {
-            wallpaper.staticFramePath = staticFramePath
-            didChange = true
-        }
-        return didChange
     }
 }

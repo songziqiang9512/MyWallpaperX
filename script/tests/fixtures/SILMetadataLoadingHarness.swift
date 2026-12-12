@@ -36,20 +36,11 @@ nonisolated func ProbeImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictio
     HeaderProbe.shared.beforeRead()
     return CGImageSourceCreateWithURL(url, options)
 }
-nonisolated func ProbeFileExists(_ path: String) -> Bool {
-    HeaderProbe.shared.beforeRead()
-    return FileManager.default.fileExists(atPath: path)
-}
-@MainActor var completedMissingBatches = 0
 @MainActor var completedBatches = 0
 @MainActor final class MetadataProbe {
-    static var defersMissingFileCleanupForPersonalSettingsRecovery = false
     var selectedIDs: Set<String> = []
     var selectedID: String?
     var inspectedWallpaperID: String?
-    var missingAlerts: [[SILWallpaper]] = []
-    func scheduleInitialMissingFilesAlert(for removed: [SILWallpaper], attempt: Int) { missingAlerts.append(removed) }
-    func reconcileForAudit() { reconcileMissingFilesOnLaunch() }
     var publications = 0
     var wallpapers: [SILWallpaper] = [] { didSet { publications += 1 } }
     var saves = 0
@@ -117,7 +108,7 @@ nonisolated func ProbeFileExists(_ path: String) -> Bool {
         let imageA = root.appendingPathComponent("A.png"), imageB = root.appendingPathComponent("B.png")
         png(imageA); png(imageB, width: 11, height: 17)
         let a = record("A", imageA.path), b = record("B", imageB.path, width: 99)
-        let index = root.appendingPathComponent("index.json")
+        let index = root.appendingPathComponent("sil_wallpapers.json")
         var checks: [String: Bool] = [:]
 
         try persist([a, b], at: index)
@@ -230,58 +221,22 @@ nonisolated func ProbeFileExists(_ path: String) -> Bool {
         checks["completeMetadataRequiresNoBackgroundBatchOrSave"] = ready.wallpapers == [complete]
             && completedBatches == readyBatch && ready.saves == 0
 
-        func heldCleanup(_ records: [SILWallpaper]) throws -> (MetadataProbe, (entered: DispatchSemaphore, release: DispatchSemaphore), Int) {
-            try persist(records, at: index)
-            let service = MetadataProbe(index)
-            service.load()
-            let held = HeaderProbe.shared.holdNextRead(), before = completedMissingBatches
-            service.reconcileForAudit()
-            precondition(held.entered.wait(timeout: .now() + 3) == .success)
-            return (service, held, before)
-        }
-        let gone = record("cleanup-missing", root.appendingPathComponent("cleanup-missing.png").path, width: 8, height: 12)
-        let (startup, startupRead, startupBatch) = try heldCleanup([gone, complete])
-        checks["startupMissingScanKeepsLoadedRowsUntilBackgroundReceipt"] = startup.wallpapers == [gone, complete]
-            && startup.saves == 0 && startup.missingAlerts.isEmpty
-        var missingMainRan = false
-        DispatchQueue.main.async { missingMainRan = true }
-        wait("missing file scan blocked the main queue") { missingMainRan }
-        checks["startupMissingFileChecksLeaveMainResponsive"] = missingMainRan
-        startup.wallpapers[1].title = "Title edited during scan"
-        let currentComplete = startup.wallpapers[1]
-        startupRead.release.signal()
-        wait("startup missing cleanup did not finish") { completedMissingBatches > startupBatch }
-        checks["backgroundMissingReceiptRemovesOnlyMatchingRowsAndKeepsCurrentMetadata"] = startup.wallpapers == [currentComplete]
-            && startup.saves == 1 && startup.saveThreads == [true] && startup.missingAlerts.last == [gone]
-        checks["backgroundMissingCleanupUsesOriginalJSONOwner"] = try JSONDecoder().decode([SILWallpaper].self,
-            from: Data(contentsOf: index)) == [currentComplete]
-
-        let goneB = record("cleanup-deleted", root.appendingPathComponent("cleanup-deleted.png").path, width: 8, height: 12)
-        let unicode = record("Caf\u{00E9}", root.appendingPathComponent("cleanup-unicode.png").path, width: 8, height: 12)
-        let (changed, changedRead, changedBatch) = try heldCleanup([gone, goneB, unicode])
-        var relocated = gone; relocated.path = imageA.path
-        var otherIdentity = unicode; otherIdentity.id = "Cafe\u{0301}"
-        changed.wallpapers = [relocated, complete, otherIdentity]
-        changedRead.release.signal()
-        wait("changed source cleanup did not finish") { completedMissingBatches > changedBatch }
-        checks["missingReceiptCannotRemoveRelocatedDeletedOrNewOpaqueRows"] = changed.wallpapers == [relocated, complete, otherIdentity]
-            && changed.saves == 0 && changed.missingAlerts.isEmpty
-
-        let (cleared, clearedRead, clearedBatch) = try heldCleanup([gone])
-        try cleared.resetForAudit()
-        clearedRead.release.signal()
-        wait("reset missing cleanup did not finish") { completedMissingBatches > clearedBatch }
-        checks["resetRevokesPendingMissingCleanupWithoutRecreatingJSON"] = cleared.wallpapers.isEmpty && cleared.saves == 0
-            && !FileManager.default.fileExists(atPath: index.path) && cleared.missingAlerts.isEmpty
-
-        let (newLoad, newLoadRead, newLoadBatch) = try heldCleanup([gone])
-        try persist([complete], at: index); newLoad.load()
-        newLoadRead.release.signal()
-        wait("reloaded missing cleanup did not finish") { completedMissingBatches > newLoadBatch }
-        checks["reloadGenerationRevokesPendingMissingReceipt"] = newLoad.wallpapers == [complete]
-            && newLoad.saves == 0 && newLoad.missingAlerts.isEmpty
-
-        checks["allStartupMissingFileProbesRunOffMain"] = HeaderProbe.shared.allReadsOffMain
+        let offline = record("offline", root.appendingPathComponent("offline.png").path)
+        try persist([offline, complete], at: index)
+        let original = try Data(contentsOf: index)
+        let beforeRead = completedBatches
+        let startup = MetadataProbe(appSupport: root)
+        wait("offline header probe") { completedBatches > beforeRead }
+        checks["offlineImageKeepsIndexBytesAndSourceIdentity"] = try startup.wallpapers == [offline, complete]
+            && startup.saves == 0 && Data(contentsOf: index) == original
+        try FileManager.default.copyItem(at: imageA, to: URL(fileURLWithPath: offline.path))
+        let beforeReload = completedBatches
+        let reloaded = MetadataProbe(appSupport: root)
+        wait("restored image header") { completedBatches > beforeReload }
+        let restored = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: index))
+        checks["reconnectedImageRepairsOnlyMissingDimensions"] = restored == reloaded.wallpapers
+            && restored.map(\.id) == [offline.id, complete.id] && restored[0].pixelWidth == 8
+            && restored[0].pixelHeight == 12 && restored[1] == complete && reloaded.saves == 1
 
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)

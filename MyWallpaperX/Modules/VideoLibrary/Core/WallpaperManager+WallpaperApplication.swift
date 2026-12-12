@@ -363,20 +363,4 @@ extension WallpaperManager {
         )
         presentAppAlert(alert, in: appModalHostWindow())
     }
-
-    func presentAutoRemovedMissingIndexedFilesAlert(titles: [String]) {
-        guard !titles.isEmpty else { return }
-        let preview = titles.prefix(5).joined(separator: "\n")
-        let remaining = max(0, titles.count - 5)
-        let suffix = remaining > 0 ? String(localized: "\n\(remaining) more not shown") : ""
-        let message = String(localized: "Removed missing files from the video library:\n\(preview)\(suffix)")
-
-        let alert = makeAppAlert(
-            title: String(localized: "Removed Missing Files"),
-            message: message,
-            style: .warning,
-            buttons: [String(localized: "OK")]
-        )
-        presentAppAlert(alert, in: appModalHostWindow())
-    }
 }

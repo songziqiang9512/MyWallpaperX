@@ -7,9 +7,9 @@ extension PersonalSettingsImportHarness {
         // The earlier source/termination assertions are complete. Start this
         // independent metadata section with an explicitly durable empty source,
         // rather than racing its previously scheduled missing-file cleanup.
-        manager.wallpapersAutoSaveWorkItem?.cancel(); manager.missingIndexedSourceScanWorkItem?.cancel()
-        manager.initialIndexInternalPublication = true; manager.wallpapers = []; manager.initialIndexInternalPublication = false
-        try manager.persistWallpaperIndexNow([])
+        manager.videoLibrary.wallpapersAutoSaveWorkItem?.cancel()
+        manager.videoLibrary.initialIndexInternalPublication = true; manager.videoLibrary.wallpapers = []; manager.videoLibrary.initialIndexInternalPublication = false
+        try manager.videoLibrary.persistWallpaperIndexNow([])
         images.wallpapers = []; try images.persistWallpaperMetadata([])
         let url = root.appendingPathComponent("cover-profile.sqlite")
         let store = UserCollectionsStore(url: url)

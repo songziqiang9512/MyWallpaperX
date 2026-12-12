@@ -49,7 +49,7 @@ import ImageIO
     func exportPersonalSettings(to url: URL) async throws -> PersonalSettingsExportSummary {
         guard !isApplying else { throw PersonalSettingsError.importInProgress }
         guard recoveryMessage == nil else { throw PersonalSettingsError.recoveryRequired(recoveryMessage ?? "") }
-        guard manager.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
+        guard manager.videoLibrary.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
         let sources = manager.personalSettingsSources + images.personalSettingsSources
         var preferences = currentPreferences()
         preferences.videoLibrarySort = try readVideoSort()
@@ -164,7 +164,6 @@ import ImageIO
         do {
             guard let value = try readRecovery() else {
                 recoveryMessage = nil
-                resumeSourceCleanup()
                 return nil
             }
             stored = value
@@ -181,12 +180,9 @@ import ImageIO
     /// The App invokes this in the existing reset preparation barrier.
     func cancelForReset() {
         generation &+= 1
-        WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery = false
-        SILService.defersMissingFileCleanupForPersonalSettingsRecovery = false
     }
 
-    /// Exit revokes late continuations but retains durable recovery and the
-    /// startup cleanup barrier. The App then flushes the one relationship FIFO.
+    /// Exit revokes late continuations but retains durable recovery. The App then flushes the one relationship FIFO.
     func prepareForTermination() { generation &+= 1 }
 
     /// Only a committed new relationship epoch may retire the old import log.
@@ -204,7 +200,7 @@ import ImageIO
         guard !collections.isResetting else {
             throw CocoaError(.fileWriteNoPermission, userInfo: [NSLocalizedDescriptionKey: String(localized: "The library is resetting. Try again later.")])
         }
-        guard manager.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
+        guard manager.videoLibrary.didFinishInitialIndexLoad else { throw PersonalSettingsError.indexLoading }
     }
 
     private func apply(_ recovery: inout Recovery, generation epoch: UInt64) async throws -> PersonalSettingsImportSummary {
@@ -283,7 +279,6 @@ import ImageIO
             try requireGeneration(epoch, resetEpoch: recovery.plan.resetEpoch)
             try FileManager.default.removeItem(at: recoveryURL)
             recoveryMessage = nil
-            resumeSourceCleanup()
             NotificationCenter.default.post(name: .wallpaperManagerDidImportPersonalSettings, object: manager)
             return recovery.plan.summary
         } catch {
@@ -360,11 +355,6 @@ import ImageIO
         guard generation == value, !collections.isResetting, collections.snapshot.resetEpoch == resetEpoch else {
             throw UserCollectionsError.staleResetEpoch
         }
-    }
-
-    private func resumeSourceCleanup() {
-        manager.resumeMissingFileCleanupAfterSettingsRecovery()
-        images.resumeMissingFileCleanupAfterSettingsRecovery()
     }
 
     private func validateSources(_ plan: LibraryPersonalSettingsPlan) throws {

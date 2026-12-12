@@ -1,6 +1,5 @@
 import Foundation
 
-// ACTUAL_RESULT_TYPES
 
 // The barrier surrounds the original unlink body, not its result. It lets the
 // main queue reset the source while an already-admitted operation is in flight.
@@ -57,14 +56,6 @@ final class PhysicalFileProbe: @unchecked Sendable {
     var unlinkReads: [(String, Bool)] { reads(at: .unlink) }
 }
 
-private final class DerivedFileProbe {
-    var reads: [String] = []
-    func exists(_ path: String) -> Bool {
-        reads.append(path)
-        return FileManager.default.fileExists(atPath: path)
-    }
-}
-
 // Only runtime effects are leaves. The production Stop body demonstrates that
 // playback's epoch does not revoke a separately accepted source operation.
 private final class WallpaperEngine {
@@ -78,13 +69,8 @@ private final class SceneDaemonClient {
 }
 
 private final class WallpaperManager {
-    var protectedSystemDesktopURLs = Set<URL>()
-    struct PreviewTasks {
-        func remove(_ path: String, deleting: () -> Void) { deleting() }
-    }
-    let previewTasks = PreviewTasks()
+    var videoLibrary: WallpaperManager { self }
     let deletionQueue = DispatchQueue(label: "mwx.tests.video-removal", qos: .utility)
-    let probe = DerivedFileProbe()
     private var storedWallpapers: [VideoWallpaper] = []
     var wallpaperReads = 0
     var normalizationCalls = 0
@@ -104,17 +90,12 @@ private final class WallpaperManager {
     var isPlaying = true
     var libraryPlaybackStopped: (() -> Void)?
     var saves: [Bool] = []
-    var autoRemovedTitles: [[String]] = []
     func saveWallpapers() { saves.append(Thread.isMainThread) }
-    func pathExists(_ path: String) -> Bool { probe.exists(path) }
-    func thumbnailOutputURL(forKey key: String) -> URL { URL(fileURLWithPath: key).appendingPathExtension("generated-thumb") }
     let staticFrameCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("frames")
     let thumbnailCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("thumbs")
     // ACTUAL_STATIC_SLOT_METHODS
     func cacheKey(forNormalizedPath path: String) -> String { path }
-    func persistCurrentWallpaperSnapshot() {}
     func stopAutoSwitchTimer() {}
-    func presentAutoRemovedMissingIndexedFilesAlert(titles: [String]) { autoRemovedTitles.append(titles) }
     func beginPlaybackIntent() -> UInt64 { playbackIntentEpoch &+= 1; return playbackIntentEpoch }
     func resetIndex(_ replacement: [VideoWallpaper]) { wallpaperIndexSaveEpoch &+= 1; wallpapers = replacement }
     func holdQueue() -> (DispatchSemaphore, DispatchSemaphore) {
@@ -384,28 +365,6 @@ private final class SILService {
             checks["both-real-local-owners-refuse-symlink-before-unlinking-target"] = video?.items.first?.succeeded == false
                 && image?.items.first?.succeeded == false && intact(target)
                 && (try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)) != nil
-        }
-        do {
-            let manager = WallpaperManager(), missing = try row("purge", "missing"), neighbor = try row("purge", "neighbor")
-            try FileManager.default.removeItem(atPath: missing.path)
-            manager.wallpapers = [missing, neighbor]
-            let stale = VideoWallpaper(id: "previous-id", title: "removed", path: missing.path)
-            manager.purgeMissingIndexedWallpapersFromLibrary([stale], notifyUser: true)
-            checks["stale-index-id-cannot-purge-replacement-or-its-derived-files"] = manager.wallpapers == [missing, neighbor]
-                && derivedPresent(missing) && manager.probe.reads.isEmpty && manager.saves.isEmpty && manager.autoRemovedTitles.isEmpty
-            manager.purgeMissingIndexedWallpapersFromLibrary([missing], notifyUser: true)
-            checks["real-missing-source-purge-keeps-neighbor-and-cleans-only-derived-index-facts"] = manager.wallpapers == [neighbor]
-                && intact(neighbor) && derivedPresent(neighbor) && derived(missing).allSatisfy { !FileManager.default.fileExists(atPath: $0) }
-                && manager.saves == [true] && manager.autoRemovedTitles == [[missing.displayTitle]]
-        }
-        do {
-            let manager = WallpaperManager(), nfc = try row("purge-opaque", "\u{e9}"), nfd = try row("purge-opaque", "e\u{301}")
-            let replacement = VideoWallpaper(id: "new-ID", title: "same path replacement", path: nfd.path)
-            manager.wallpapers = [nfc, nfd, replacement]
-            manager.applyLibraryRemoval(paths: [manager.normalizedPath(nfd.path)], removedIDs: [Data(nfd.id.utf8)])
-            checks["actual-purge-commit-matches-both-raw-id-and-path-without-removing-replacement"] = manager.wallpapers.count == 2
-                && manager.wallpapers[0].id.utf8.elementsEqual(nfc.id.utf8) && manager.wallpapers[1].id == replacement.id
-                && intact(nfc) && intact(nfd)
         }
         do {
             let manager = WallpaperManager()

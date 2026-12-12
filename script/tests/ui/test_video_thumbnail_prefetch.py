@@ -253,10 +253,6 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
     support = sources[-1]
     body = support.read_text()
     body = body.replace('// ACTUAL_SYNC_METHOD', declaration(application.read_text(), '    func updateCommittedVideoStill('))
-    body = body.replace('// ACTUAL_REMOVAL_METHODS', '\n'.join(declaration(removal.read_text(), name) for name in (
-        '    struct RemovalRecord', '    func removeDerivedAssets(',
-        '    private func removeFileIfExists(')))
-    body = body.replace('// ACTUAL_DELETION_FAILURE', declaration(types.read_text(), 'struct WallpaperDeletionFailure'))
     support.write_text(body)
     static = core / 'WallpaperManager+StaticFramePipeline.swift'
     actual_static = work / static.name; shutil.copy2(static, actual_static)
@@ -693,8 +689,7 @@ class VideoStaticFramePipelineTests(unittest.TestCase):
                     with self.subTest(configuration=configuration, check=name): self.assertIs(passed, True, result)
                 self.assertEqual(result['work'], {
                     'scheduleTwoSynchronousMisses': {'normalizations': 2, 'hashes': 0},
-                    'systemSyncSynchronousMiss': {'normalizations': 1, 'hashes': 1},
-                    'derivedRemoval': {'normalizations': 1, 'hashes': 1}})
+                    'systemSyncSynchronousMiss': {'normalizations': 1, 'hashes': 1}})
                 self.assertEqual(hashes, {path: hashlib.sha256(Path(path).read_bytes()).hexdigest() for path in hashes})
                 results.append(result)
             self.assertEqual(results[0], results[1])

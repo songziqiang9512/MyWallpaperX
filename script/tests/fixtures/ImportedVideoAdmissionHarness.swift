@@ -343,7 +343,7 @@
             checks["explicitImportReceiptPreservesEachInputOutcomeAndStableReference"] = receipt?.items.map(\.disposition) == [.added, .existing, .failed, .existing]
                 && receipt?.items[0].organizationItem?.reference == receipt?.items[3].organizationItem?.reference
                 && receipt?.items[1].organizationItem?.reference.sourceID == "old"
-                && receipt?.items[2].failureMessage == "文件不存在"
+                && receipt?.items[2].failureMessage == String(localized: "File not found")
                 && receipt?.organizationItems.count == 2 && manager.importSummaryCount == 0
                 && WallpaperEngine.shared.videoPreparations == preparations
         }

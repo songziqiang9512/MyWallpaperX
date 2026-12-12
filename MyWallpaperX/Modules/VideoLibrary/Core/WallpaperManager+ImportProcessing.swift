@@ -40,13 +40,6 @@ extension WallpaperManager {
         let counters: ImportCounters
     }
 
-    nonisolated private struct ImportedAssetMetadataUpdate: Sendable {
-        let path: String
-        let size: Int64
-        let duration: Int?
-        let resolution: String?
-    }
-
     func processImportedVideos(from urls: [URL], presentingIn window: NSWindow?, context: ImportContext,
                                admission: ImportedVideoPlaybackAdmission? = nil,
                                resourceLifetime: PlaybackResourceLifetime? = nil,
@@ -55,7 +48,7 @@ extension WallpaperManager {
             if let admission { failImportedVideoPlayback(admission, reason: String(localized: "No videos to import; the original wallpaper was kept")) }
             return
         }
-        let indexEpoch = wallpaperIndexSaveEpoch
+        let indexEpoch = videoLibrary.wallpaperIndexSaveEpoch
         let existingPathsSnapshot = Set(wallpapers.map { normalizedPath($0.path) })
         // Independent explicit organization imports complete in the original
         // serial queue. The old single-selection preparation slot still
@@ -74,7 +67,7 @@ extension WallpaperManager {
             }
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                guard self.wallpaperIndexSaveEpoch == indexEpoch else { return }
+                guard self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
                 if let generation, !self.isImportPreparationRequestCurrent(generation) { return }
                 self.applyPreparedImportResult(
                     prepared,
@@ -112,7 +105,7 @@ extension WallpaperManager {
 
     private func scheduleImportedAssetsProcessing(_ urls: [URL]) {
         guard !urls.isEmpty else { return }
-        let indexEpoch = wallpaperIndexSaveEpoch
+        let indexEpoch = videoLibrary.wallpaperIndexSaveEpoch
         let normalizedURLs = urls.map { URL(fileURLWithPath: normalizedPath($0.path)) }
 
         importAssetPipelineQueue.async { [weak self] in
@@ -132,7 +125,7 @@ extension WallpaperManager {
                 autoreleasepool {
                     guard let staticFramePath = self.generateStaticFrame(for: url) else { return }
                     DispatchQueue.main.async { [weak self] in
-                        guard let self, self.wallpaperIndexSaveEpoch == indexEpoch else { return }
+                        guard let self, self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
                         self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: staticFramePath)
                     }
                 }
@@ -143,15 +136,15 @@ extension WallpaperManager {
                 let metadataUpdates = await Self.collectImportedAssetMetadata(for: normalizedURLs)
                 guard !metadataUpdates.isEmpty else { return }
                 await MainActor.run {
-                    guard self.wallpaperIndexSaveEpoch == indexEpoch else { return }
-                    self.applyImportedAssetMetadataUpdates(metadataUpdates)
+                    guard self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
+                    self.videoLibrary.applyImportedAssetMetadataUpdates(metadataUpdates, notify: self.notifyThumbnailReady)
                 }
             }
         }
     }
 
-    nonisolated private static func collectImportedAssetMetadata(for urls: [URL]) async -> [ImportedAssetMetadataUpdate] {
-        var updates: [ImportedAssetMetadataUpdate] = []
+    nonisolated private static func collectImportedAssetMetadata(for urls: [URL]) async -> [VideoLibraryIndex.ImportedAssetMetadataUpdate] {
+        var updates: [VideoLibraryIndex.ImportedAssetMetadataUpdate] = []
         updates.reserveCapacity(urls.count)
 
         for url in urls {
@@ -170,7 +163,7 @@ extension WallpaperManager {
             if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
                let size = attrs[.size] as? Int64 {
                 updates.append(
-                    ImportedAssetMetadataUpdate(
+                    VideoLibraryIndex.ImportedAssetMetadataUpdate(
                         path: url.path,
                         size: size,
                         duration: duration,
@@ -181,41 +174,6 @@ extension WallpaperManager {
         }
 
         return updates
-    }
-
-    private func applyImportedAssetMetadataUpdates(_ updates: [ImportedAssetMetadataUpdate]) {
-        guard !updates.isEmpty else { return }
-        // 按需解析尚未扫描的主库前缀：小批次首项命中不必扫整库，整批最多扫描一次。
-        // 同路径只登记首项，保留旧 firstIndex 的匹配语义。
-        var indexByPath: [String: Int] = [:]
-        indexByPath.reserveCapacity(min(wallpapers.count, updates.count))
-        var nextUnindexedIndex = 0
-
-        var updatedWallpapers = wallpapers
-        var matchedUpdates: [(path: String, index: Int)] = []
-        matchedUpdates.reserveCapacity(updates.count)
-        for update in updates {
-            let normalized = normalizedPath(update.path)
-            while indexByPath[normalized] == nil, nextUnindexedIndex < wallpapers.count {
-                let index = nextUnindexedIndex
-                nextUnindexedIndex += 1
-                let candidate = normalizedPath(wallpapers[index].path)
-                if indexByPath[candidate] == nil { indexByPath[candidate] = index }
-            }
-            guard let index = indexByPath[normalized] else { continue }
-            updatedWallpapers[index].fileSize = update.size
-            updatedWallpapers[index].duration = update.duration
-            updatedWallpapers[index].resolution = update.resolution
-            matchedUpdates.append((update.path, index))
-        }
-        // 仅比较命中行的最终状态；重复更新最终没有变化时也不发布整库。
-        if matchedUpdates.contains(where: { updatedWallpapers[$0.index] != wallpapers[$0.index] }) {
-            wallpapers = updatedWallpapers
-        }
-        // 保留每条匹配更新的通知及顺序，包括字段未变化的匹配项。
-        for update in matchedUpdates {
-            notifyThumbnailReady(forPath: update.path)
-        }
     }
 
     private func prepareImportEntries(
@@ -349,7 +307,7 @@ extension WallpaperManager {
         resourceLifetime: PlaybackResourceLifetime?,
         presentsSummary: Bool, completion: ((WallpaperSourceImportResult) -> Void)?
     ) {
-        guard wallpaperIndexSaveEpoch == indexEpoch else { return }
+        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
         // 应用阶段只在主线程改模型，后台预处理结果不直接碰 @Published 属性。
         var counters = prepared.counters
         var playableExistingPaths = prepared.existingPathsToLink
@@ -367,7 +325,7 @@ extension WallpaperManager {
         counters.duplicate += prepared.existingPathsToLink.count
 
         for entry in prepared.preparedImports {
-            guard wallpaperIndexSaveEpoch == indexEpoch else { return }
+            guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
             if indexByPath[entry.normalizedPath] != nil {
                 counters.duplicate += 1
                 playableExistingPaths.append(entry.normalizedPath)
@@ -392,12 +350,9 @@ extension WallpaperManager {
             )
         }
 
-        guard wallpaperIndexSaveEpoch == indexEpoch else { return }
-        if !newWallpapers.isEmpty {
-            wallpapers.reserveCapacity(wallpapers.count + newWallpapers.count)
-        }
-        appendWallpapersInBatches(newWallpapers)
-        guard wallpaperIndexSaveEpoch == indexEpoch else { return }
+        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
+        videoLibrary.append(newWallpapers)
+        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
 
         // The successful import publisher supplies provenance independently of
         // playback admission. Stop cancels playback, not an accepted download.
@@ -410,7 +365,7 @@ extension WallpaperManager {
             libraryBackingPublished?(WallpaperContentBackingPublication(backingVideoID: importedBacking.id,
                 publishedReference: admission.reference, proof: .publishedDownload))
         }
-        guard wallpaperIndexSaveEpoch == indexEpoch else { return }
+        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
         // 在线库静默导入后立即播放：优先播放新导入的，已存在则从库中找
         if let admission {
             if acceptsImportedVideoPlayback(admission) {
@@ -432,10 +387,10 @@ extension WallpaperManager {
         // 先把导入结果反馈给用户，缩略图/静帧放到后台补齐。
         scheduleImportedAssetsProcessing(insertedURLs)
         // Once this function returns, every accepted source is represented in
-        // WallpaperManager.wallpapers and is included in Steam version GC's
+        // the video index and is included in Steam version GC's
         // persistent-path protection set.
         withExtendedLifetime(resourceLifetime) {}
-        guard wallpaperIndexSaveEpoch == indexEpoch else { return }
+        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
         if let completion {
             let added = Set(newWallpapers.map { normalizedPath($0.path) })
             let accepted = Set(playableExistingPaths).union(added)
@@ -494,13 +449,6 @@ extension WallpaperManager {
             firstIndexedAt: Date()
         )
         return wallpaper
-    }
-
-    private func appendWallpapersInBatches(_ wallpapersToAppend: [VideoWallpaper], batchSize: Int = 80) {
-        guard !wallpapersToAppend.isEmpty else { return }
-        // 一次性 append 触发单次 @Published 通知，避免递归 async 在 main queue 累积大量调度帧。
-        // 之前的分批递归方案在大批量导入（>80 条）时会在主队列堆积数十次调度，与渲染帧竞争。
-        wallpapers.append(contentsOf: wallpapersToAppend)
     }
 
     /// 扫描全库并异步修补缺失的元数据（时长、分辨率等）

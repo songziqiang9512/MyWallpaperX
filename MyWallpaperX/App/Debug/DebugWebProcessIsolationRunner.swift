@@ -519,8 +519,6 @@ enum DebugWebProcessIsolationRunner {
             failureFacts["videoOverlayCaptureRestored"] = "enabled=\(engine.currentSystemAudioSpectrumEnabled) capture=\(engine.systemAudioSpectrumService.debugHasCaptureResources) sessions=\(engine.displaySessions.count) peak=\(engine.spectrumDelivery.currentOverlayLevels.max() ?? 0)"
         }
         // This must reach AVPlayer failure, rather than missing-file admission.
-        let originalLibrary = WallpaperManager.shared.wallpapers
-        WallpaperManager.shared.wallpapers = [video]
         postWeb(root: root)
         WallpaperManager.shared.requestDiagnosticVideo(badVideo)
         checks["videoWebBadVideoKeptCommittedVideo"] = await waitUntil {
@@ -533,7 +531,6 @@ enum DebugWebProcessIsolationRunner {
         if checks["videoWebBadVideoKeptCommittedVideo"] != true {
             failureFacts["videoWebBadVideoKeptCommittedVideo"] = "pending=\(WallpaperManager.shared.pendingWallpaper?.path ?? "nil") requested=\(String(describing: WallpaperManager.shared.requestedRuntime)) engine=\(String(describing: engine.currentPlaybackContentKind)) path=\(engine.currentContentPath ?? "nil") model=\(engine.currentWallpaper?.path ?? "nil") manager=\(WallpaperManager.shared.currentWallpaper?.path ?? "nil") sessions=\(engine.displaySessions.count)"
         }
-        WallpaperManager.shared.wallpapers = originalLibrary
         postWeb(root: root)
         checks["videoToWeb"] = await waitUntil {
             WallpaperManager.shared.activeWallpaperRuntime == .web

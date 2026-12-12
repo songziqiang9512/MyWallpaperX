@@ -14,7 +14,7 @@
 | D2 Web音频 |端点表独占需求归属，surface/主App只派生聚合；goodbye/导航/租约/拆屏撤销，旧ACK/回包不得恢复。设计见Web进程合同| 已保留：端点回收与75s原生验证通过 |
 | D3 Range | 原scheme/loopback流式owner按有效区间seek+remaining分块；保授权/每块撤销/取消/短读/206/HEAD/416，loopback stop沿原owner关闭连接。有界内存与真实响应字节门，不能借此改路径/HTTP策略 | 已保留：真实scheme/TCP行为门通过 |
 | D4 远程CSS | 先用可控延迟确认当前WebKit的@import关键路径，再决定是否调整。字体/级联/加载时序有兼容风险且无可证等价则保留现状；不得删字体换速度 | 候选实测停止 |
-| D9 Video启动库结算 | 原Manager合并完整SQLite基线与启动期动作；未知基线失败时仅持久化有版本增量，退出／重试／reset不丢动作或覆盖未见库 | 已保留：18种mode／65检查、最终Debug／Release零警告及独审通过 |
+| D9 Video启动库结算 | 视频索引合并完整SQLite基线与启动期动作；未知基线失败时仅持久化有版本增量，退出／重试／reset不丢动作或覆盖未见库 | 已保留：18种mode／65检查、最终Debug／Release零警告及独审通过 |
 | D11 Web物理Space | 同一最小WK二进制A／B只差reassert，另测真实WebDaemon C；同页、真实手动普通桌面切换、连续RAF／timer与原生事件，不能用模拟通知代替 | 已完成并独审：A4／B6／C5事件不支持reassert为主要停顿原因，停止该方向产品修改 |
 | D15 全模块网格滚动 | 原AppKit视图保留；滚动态仅暂停hover/GIF，补原生item复用，按输入变化刷新布局，完善缩略图已解码呈现 | 实现与独审完成：38功能用例、106编排用例通过；同输入布局局部耗时下降，最新Debug／Release零warning；普通Release已交用户测试，完整实机矩阵／FPS不认领 |
 | D16 缩略图返回复用 | 共用本地来源选择、派生静态图落盘、原预算内最近访问图保留、内存就绪直接呈现；保失效／取消与原动画 | 实现完成：29个返回复用检查、45个租约检查和相关原生UI／布局／详情门通过，固定源Debug零warning；独审通过，不认领整App FPS／全库常驻 |
@@ -172,7 +172,7 @@ P1 优先取得可行动证据；P2 在规模或实际消费出现时推进；P3
 | M3 | **STOP**。现poll≤1s还承担继承stdout子孙不EOF时的取消兜底；拉至remaining可把取消尾延至12s，需额外wake/reader owner，名义少唤醒不足以支持。静态反例，未冒充运行复现。 |
 | V1 | **保留现后台有界路径**。已离主、2槽／精确帧／缓存合并；新async取消要job身份与精确generator结算，还跨U1清缓存寿命，无已证成本抵消复杂度。不修改取帧容差／质量。 |
 | W4 | **保留已有策略**。一个空预热进程、30s TTL、压力退役已具备；无新真实命中节奏，不调TTL或扩预热。 |
-| U1 | **保留稳态窄片，D9已补启动结算**。初始load前仅有版本增量，完整SQLite基线到达后由原Manager合并；失败不覆盖未见旧库。结算后immutable／一飞一最新pending，原SQLite队列／全事务／fallback；reset epoch与同步退出flush。有效fallback含[]优先旧DB，成功后才清；async返回不表示durable ACK。真实SQLite跨进程／读中断／失败／退出及显式导入反例通过。 |
+| U1 | **保留稳态窄片，D9已补启动结算**。初始load前仅有版本增量，完整SQLite基线到达后由视频索引合并；失败不覆盖未见旧库。结算后immutable／一飞一最新pending，原SQLite队列／全事务／fallback；reset epoch与同步退出flush。有效fallback含[]优先旧DB，成功后才清；async返回不表示durable ACK。真实SQLite跨进程／读中断／失败／退出及显式导入反例通过。 |
 | U2 | **保留旧metadata窄片**。JSON先发布、utility补缺header，generation／id／path及仍缺字段准入；同ID同列数的真实Waterfall／文字刷新、快照在途与reset反例闭合。23项行为与代表窗口通过。同步JSON／stat／save／格式保持，完整异步loader／writer STOP。 |
 | U3 | **保留**。SIL single-flight、同viewport/id/path回包；Video/SIL最小化／离窗停原timer，恢复最多一次catch-up。34条真实NSWindow检查＋两probe门通过。orderOut通知不可靠的真实失败保留，普通隐藏保2s timer但零路径I/O／零发布，回显沿原cadence；不称全隐藏零唤醒。 |
 | U4 | **保留相同图标复用**。相同GPU显示整数／外观不建NSImage、不赋button；首次／nil／外观反例通过。采样／菜单时序保持，采样迁移无归因不做，不称整机节能比例。 |
@@ -273,9 +273,9 @@ P1 优先取得可行动证据；P2 在规模或实际消费出现时推进；P3
 
 #### U1 实施细则（2026-10-20保存；2026-10-21 D9启动结算扩展）
 
-D9修复此前明确保留的启动整库竞态，覆盖读取期间导入／删库／收藏／标签／个人设置／派生更新及退出。Manager仍是唯一库与用户动作owner，Store原串行队列仍是唯一SQLite执行owner；不增加timer、不禁用操作、不使普通save等待初始read。Store完整读取须终结于SQLITE_DONE，并在同次读取携带原library_initialized（含已初始化空库），不能把读失败当空库。完整可解码fallback（含[]）仍整体权威，坏fallback不冒充空库。
+D9修复此前明确保留的启动整库竞态，覆盖读取期间导入／删库／收藏／标签／个人设置／派生更新及退出。视频索引独占行变更、启动恢复和写入合并，WallpaperIndexStore 原队列执行 SQLite 事务。已初始化且无待合并变化时直接使用原行，不解析全库软链接或重写整表。路径规范化只匹配增量，不能合并碰巧指向同一文件的既有 ID。索引保存不重排播放轮换计时。Store完整读取须终结于SQLITE_DONE，并在同次读取携带原library_initialized（含已初始化空库），不能把读失败当空库。完整可解码fallback（含[]）仍整体权威，坏fallback不冒充空库。
 
-未知基线期间，Manager保存一次性的按规范化路径变化：新增记录作为“不在旧库时的候选”，只将明确编辑的字段覆盖同path旧项；SQLite已有项保稳定ID／未编辑字段。标签记录逐标签增删，保留未见的旧标签；全库标签改名／删除和清预览路径作为有序屏障，避免只修改已见记录。屏障之间同path变化合并为一份，删除保tombstone，删除后重加以较晚动作决定。后台派生回写不把未完成的新增变成用户新增。当前快照恢复与真正新导入保各自来源，个人设置导入明确覆盖title／favorite及追加tags；路径命中后修正选择／current／pending引用到稳定ID，不重新发起播放。
+未知基线期间，视频索引保存一次性的按规范化路径变化：新增记录作为“不在旧库时的候选”，只将明确编辑的字段覆盖同path旧项；SQLite已有项保稳定ID／未编辑字段。标签记录逐标签增删，保留未见的旧标签；全库标签改名／删除和清预览路径作为有序屏障，避免只修改已见记录。屏障之间同path变化合并为一份，删除保tombstone，删除后重加以较晚动作决定。后台派生回写不把未完成的新增变成用户新增。个人设置仅更新来源元数据。Manager 按路径将已有视频选择绑定到稳定 ID，不发起播放。
 
 未结算时autosave只保存version=1的启动变化到同UserDefaults owner的独立键（不伪装成完整Wallpapers fallback），并沿原Store重试一次读取；只有后续既有save／flush／下次启动触发重试，不循环或加timer。完整基线成功后主线程一次合并并发布，转回原有界writer；成功提交当前完整快照才清增量／fallback，失败则保完整fallback及原增量。加载generation独立撤销迟到回包；reset先撤generation／增量，再按原Store顺序清库并保存fresh状态。退出在原队列同步读完整基线、合并再全事务保存；读取仍失败则保旧DB并持久化变化，供下次恢复，不写半库。
 

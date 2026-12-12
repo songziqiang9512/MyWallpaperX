@@ -119,10 +119,6 @@ enum MyWallpaperXApplication {
         if !usesDirectPlaybackHarness, let url = try? LibraryCollectionsStartupAdmission.databaseURL() {
             let recoveryURL = url.deletingLastPathComponent().appendingPathComponent("personal-settings-import.json")
             personalSettingsRecoveryURL = recoveryURL
-            let pending = FileManager.default.fileExists(atPath: recoveryURL.path)
-            // Before either singleton can run destructive missing-file cleanup.
-            WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery = pending
-            SILService.defersMissingFileCleanupForPersonalSettingsRecovery = pending
         }
         let delegate = AppDelegate()
         app.delegate = delegate
@@ -304,7 +300,7 @@ enum MyWallpaperXApplication {
             .sink { [weak workspace] applying, recovery in workspace?.setPersonalSettingsReady(!applying && recovery == nil && !isPreparingLibraryTermination) }
             .store(in: &personalSettingsSubscriptions)
         SettingsWindowController.configurePersonalSettings(coordinator, reset: { resetLibrary() })
-        WallpaperManager.shared.$didFinishInitialIndexLoad.filter { $0 }.prefix(1)
+        WallpaperManager.shared.videoLibrary.$didFinishInitialIndexLoad.filter { $0 }.prefix(1)
             .sink { [weak coordinator, weak workspace] _ in
                 Task { @MainActor in
                     do {

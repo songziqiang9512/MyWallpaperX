@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[3]
 class WallpaperLibraryCatalogTests(unittest.TestCase):
     def test_live_sources_resource_revisions_update_failure_and_namespace(self):
         fixture, controller, paths, inputs = assemble_catalog_fixture()
-        size_path = "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+InitialIndexLoad.swift"
+        size_path = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift"
         size_source = (ROOT / size_path).read_text()
         for path in (size_path, "script/tests/ui/test_wallpaper_library_catalog.py", "script/tests/ui/test_ui_library_algorithms.py"):
             inputs[path] = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()

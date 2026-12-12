@@ -922,9 +922,10 @@ class ProductTestMappingTests(unittest.TestCase):
         self.assertEqual(modules, {"test_playback_policy", "test_playback_policy_delivery",
                                    "test_video_index_ordered_save"})
 
-    def test_video_index_owner_routes_only_to_ordered_save(self) -> None:
+    def test_video_index_routes_metadata_and_storage_to_their_consumers(self) -> None:
+        modules, _, _ = verify.mapped_tests(["MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift"], self.registry)
+        self.assertEqual(modules, {"test_video_index_ordered_save", "test_ui_library_algorithms"})
         for path in ["MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
-                     "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+InitialIndexLoad.swift",
                      "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"]:
             with self.subTest(path=path):
                 modules, _, _ = verify.mapped_tests([path], self.registry)

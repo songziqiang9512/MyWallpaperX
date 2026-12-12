@@ -17,16 +17,11 @@ final class QualityCommandProbe: PlaybackEngineControlling {
 // PRODUCTION_IMAGE_MODEL
 
 @MainActor final class SILService {
-    static var defersMissingFileCleanupForPersonalSettingsRecovery = false
-    private var metadataLoadGeneration: UInt64 = 0
     var wallpapers: [SILWallpaper] = []
     var selectedIDs = Set<String>()
     var selectedID: String?, inspectedWallpaperID: String?
-    var missingAlerts = 0
     let persistenceURL: URL
     init(_ url: URL) { persistenceURL = url }
-    func scheduleInitialMissingFilesAlert(for removed: [SILWallpaper], attempt: Int) { missingAlerts += 1 }
-    func reconcileForAudit() { reconcileMissingFilesOnLaunch() }
     // PRODUCTION_IMAGE_SAVE
 }
 
@@ -40,45 +35,29 @@ final class ProfileDefaults: UserDefaults {
     override func synchronize() -> Bool { failSynchronization ? false : super.synchronize() }
 }
 @MainActor final class WallpaperManager {
-    var didFinishInitialIndexLoad = true
-    var initialIndexInternalPublication = false
-    @Published var wallpapers: [VideoWallpaper] = []
+    let videoLibrary: VideoLibraryIndex
+    var wallpapers: [VideoWallpaper] { videoLibrary.wallpapers }
     var settings = WallpaperSettings()
     let defaults: ProfileDefaults
-    let wallpapersKey = "Wallpapers", settingsKey = "WallpaperSettings"
-    var wallpaperIndexSaveRevision: UInt64 = 0, wallpaperIndexSaveEpoch: UInt64 = 0
-    var pendingWallpaperIndexSave: WallpaperIndexSaveSnapshot?
-    var wallpaperIndexSaveInFlight: WallpaperIndexSaveSnapshot?
-    var wallpapersAutoSaveWorkItem: DispatchWorkItem?, settingsAutoSaveWorkItem: DispatchWorkItem?
-    var missingIndexedSourceScanWorkItem: DispatchWorkItem?
+    let settingsKey = "WallpaperSettings"
+    var settingsAutoSaveWorkItem: DispatchWorkItem?
     var recentlyUsedWallpapers: [VideoWallpaper] = []
     var selectedWallpaperId: String?
     var selectedWallpaperIds = Set<String>()
-    var missingAlerts = 0
     var recentWrites = 0, timerRefreshes = 0, loginChanges = 0
     var deferredQualityDiscards = 0
-    var subscription: AnyCancellable?
     init() {
         defaults = ProfileDefaults(suiteName: ProcessInfo.processInfo.environment["MWX_PROFILE_TEST_DOMAIN"]!)!
-        subscription = $wallpapers.dropFirst().sink { [weak self] _ in self?.scheduleWallpapersAutoPersist() }
+        videoLibrary = VideoLibraryIndex(defaults: defaults)
+        videoLibrary.didFinishInitialIndexLoad = true
     }
     func normalizedPath(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path }
-    func persistInitialIndexChanges() {}
-    func retryInitialIndexLoadIfNeeded() {}
-    func clearInitialIndexRecoveryAfterSave() {}
-    func saveCodableValue<T: Encodable>(_ value: T, forKey key: String) { defaults.set(try? JSONEncoder().encode(value), forKey: key) }
     func constrainRecentWallpapersToLibrary() { recentWrites += 1 }
     func saveRecentWallpapers() { recentWrites += 1 }
     func refreshAutoSwitchTimerIfNeeded() { timerRefreshes += 1 }
     func updateLoginItemStatus() { loginChanges += 1 }
     func discardDeferredSceneQualityEdit() { deferredQualityDiscards += 1 }
-    nonisolated func normalizedSourcePathExists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
-    func removeDerivedAssets(for record: RemovalRecord) {}
-    func resolveNextSelectionID(removedIDs: Set<String>) -> String? { nil }
-    func presentAutoRemovedMissingIndexedFilesAlert(titles: [String]) { missingAlerts += 1 }
-    // PRODUCTION_VIDEO_STATE
     // PRODUCTION_VIDEO_SAVE
-    // PRODUCTION_VIDEO_REMOVAL
 }
 extension Notification.Name {
     static let wallpaperManagerDidImportPersonalSettings = Notification.Name("ProfileImported")
@@ -233,8 +212,8 @@ extension Notification.Name {
         let a = VideoWallpaper(id: "A", title: "Original", path: root.appendingPathComponent("missing-A.mp4").path,
             thumbnailPath: "/derived/thumbnail", isFavorite: true, lastUsed: originalDate, tags: ["retired"], duration: 50,
             firstIndexedAt: Date(timeIntervalSinceReferenceDate: 800_000_000.0000001))
-        manager.initialIndexInternalPublication = true; manager.wallpapers = [a]; manager.initialIndexInternalPublication = false
-        try WallpaperIndexStore.shared.saveWallpapers(manager.wallpapers)
+        manager.videoLibrary.initialIndexInternalPublication = true; manager.videoLibrary.wallpapers = [a]; manager.videoLibrary.initialIndexInternalPublication = false
+        try WallpaperIndexStore.shared.saveWallpapers(manager.videoLibrary.wallpapers)
         let imageURL = root.appendingPathComponent("images.json")
         let images = SILService(imageURL)
         let storeURL = root.appendingPathComponent("relations.sqlite3")
@@ -282,7 +261,7 @@ extension Notification.Name {
                 sources: [declared, declared, source("direct-alias", firstPath, "First resolution")], collections: incoming), to: profile)
             let firstSummary = try await importer.importPersonalSettings(from: profile)
             let firstRows = try WallpaperIndexStore.shared.loadWallpapers()
-            checks["RepeatedAndAliasPathsMergeToOriginalFirstReference"] = firstRows == manager.wallpapers
+            checks["RepeatedAndAliasPathsMergeToOriginalFirstReference"] = firstRows == manager.videoLibrary.wallpapers
                 && firstRows.count == 2 && firstRows[1].id == declared.reference.sourceID && firstRows[1].path == firstPath
                 && firstSummary.createdWallpaperCount == 1 && firstSummary.missingPathCount == 0
             try FileManager.default.removeItem(at: alias)
@@ -293,7 +272,7 @@ extension Notification.Name {
                 sources: [next, next], collections: incoming), to: profile)
             let secondSummary = try await importer.importPersonalSettings(from: profile)
             let secondRows = try WallpaperIndexStore.shared.loadWallpapers()
-            checks["NextImportResolvesRetargetedAliasAgain"] = secondRows == manager.wallpapers && secondRows.count == 3
+            checks["NextImportResolvesRetargetedAliasAgain"] = secondRows == manager.videoLibrary.wallpapers && secondRows.count == 3
                 && secondRows[1] == firstRows[1] && secondRows[2].id == next.reference.sourceID && secondRows[2].path == secondPath
                 && secondSummary.createdWallpaperCount == 1 && secondSummary.missingPathCount == 0
             checks["DeclaredLocatorsKeepBothCurrentSourceIdentities"] = controller.snapshot.locators.contains { $0.reference == declared.reference && $0.locator.path == aliasPath }
@@ -373,11 +352,11 @@ extension Notification.Name {
             old["schemaVersion"] = version
             let bytes = try JSONSerialization.data(withJSONObject: old), file = root.appendingPathComponent("unsupported-\(version).json")
             try bytes.write(to: file)
-            let sourceBefore = manager.wallpapers, organizationBefore = controller.snapshot, settingsBefore = manager.settings
+            let sourceBefore = manager.videoLibrary.wallpapers, organizationBefore = controller.snapshot, settingsBefore = manager.settings
             do { _ = try await makeCoordinator(root.appendingPathComponent("unsupported-recovery.json")).importPersonalSettings(from: file); checks["Schema\(version)RejectsWithoutMutation"] = false }
             catch PersonalSettingsError.unsupportedSchema(let found) {
                 checks["Schema\(version)RejectsWithoutMutation"] = try Data(contentsOf: file) == bytes
-                    && found == version && manager.wallpapers == sourceBefore && controller.snapshot == organizationBefore && manager.settings == settingsBefore
+                    && found == version && manager.videoLibrary.wallpapers == sourceBefore && controller.snapshot == organizationBefore && manager.settings == settingsBefore
             }
         }
         let extreme = try JSONDecoder().decode(PersonalSettingsPreferences.self, from: Data("""
@@ -423,14 +402,14 @@ extension Notification.Name {
         let unwritableRecoveryParent = root.appendingPathComponent("unwritable-recovery", isDirectory: true)
         try FileManager.default.createDirectory(at: unwritableRecoveryParent, withIntermediateDirectories: false)
         let unwritableRecovery = makeCoordinator(unwritableRecoveryParent.appendingPathComponent("prepared.json"))
-        let sourcesBeforeFailedPreparation = manager.wallpapers
+        let sourcesBeforeFailedPreparation = manager.videoLibrary.wallpapers
         try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: unwritableRecoveryParent.path)
         do {
             _ = try await unwritableRecovery.importPersonalSettings(from: profile)
             checks["FailedRecoveryPreparationDoesNotClaimAnImportOrMutateOwners"] = false
         } catch {
             checks["FailedRecoveryPreparationDoesNotClaimAnImportOrMutateOwners"] = unwritableRecovery.allowsEditing
-                && unwritableRecovery.recoveryMessage == nil && manager.wallpapers == sourcesBeforeFailedPreparation
+                && unwritableRecovery.recoveryMessage == nil && manager.videoLibrary.wallpapers == sourcesBeforeFailedPreparation
                 && !FileManager.default.fileExists(atPath: unwritableRecoveryParent.appendingPathComponent("prepared.json").path)
         }
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: unwritableRecoveryParent.path)
@@ -557,9 +536,9 @@ extension Notification.Name {
         checks["ExplicitFalseOnlyClearsItsCanonicalFavorite"] = !controller.snapshot.favorites.contains { $0.reference == ref("A") }
             && controller.snapshot.favorites.contains { $0.reference == ref("keep") }
         checks["OriginalSourcePersistenceReceivesMetadataNotRetiredRelationships"] = try WallpaperIndexStore.shared.loadWallpapers().first?.title == "Imported"
-            && manager.wallpapers[0].isFavorite && manager.wallpapers[0].tags == ["retired"] && manager.wallpapers[0].lastUsed == originalDate
-            && manager.wallpapers[0].duration == 50
-        checks["MissingProfileAdmissionDoesNotClearKnownSourceTime"] = try manager.wallpapers[0].firstIndexedAt == a.firstIndexedAt
+            && manager.videoLibrary.wallpapers[0].isFavorite && manager.videoLibrary.wallpapers[0].tags == ["retired"] && manager.videoLibrary.wallpapers[0].lastUsed == originalDate
+            && manager.videoLibrary.wallpapers[0].duration == 50
+        checks["MissingProfileAdmissionDoesNotClearKnownSourceTime"] = try manager.videoLibrary.wallpapers[0].firstIndexedAt == a.firstIndexedAt
             && WallpaperIndexStore.shared.loadWallpapers().first?.firstIndexedAt == a.firstIndexedAt
         let writtenImages = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: imageURL))
         checks["OfflineImageRestoresWithoutMediaProbeOrPlaybackHistory"] = writtenImages.first?.id == "image-I"
@@ -570,23 +549,23 @@ extension Notification.Name {
             && result.missingPathCount == 3 && manager.settings.volume == 71 && manager.settings.previousWallpaperHotkey == .f3
             && coordinator.allowsEditing && !FileManager.default.fileExists(atPath: recoveryURL.path)
             && afterProfileBytes == profileBytes
-        let count = manager.wallpapers.count
+        let count = manager.videoLibrary.wallpapers.count
         _ = try await coordinator.importPersonalSettings(from: profile)
-        checks["RepeatedSchemaEightImportDoesNotDuplicateSourcePlaylistOrMembers"] = manager.wallpapers.count == count
+        checks["RepeatedSchemaEightImportDoesNotDuplicateSourcePlaylistOrMembers"] = manager.videoLibrary.wallpapers.count == count
             && images.wallpapers.count == 1 && controller.snapshot.playlists.count == 2 && controller.snapshot.members.count == 3
-        let beforeUnknown = manager.wallpapers
+        let beforeUnknown = manager.videoLibrary.wallpapers
         let future = root.appendingPathComponent("future.json")
         let futureBytes = Data("{\"schemaVersion\":99,\"unreadableFuture\":\"retained\"}".utf8); try futureBytes.write(to: future)
         do { _ = try await coordinator.importPersonalSettings(from: future); checks["FutureSchemaRejectedBeforeAnyOwnerWrite"] = false }
         catch PersonalSettingsError.unsupportedSchema(99) {
             let afterFutureBytes = try Data(contentsOf: future)
-            checks["FutureSchemaRejectedBeforeAnyOwnerWrite"] = manager.wallpapers == beforeUnknown
+            checks["FutureSchemaRejectedBeforeAnyOwnerWrite"] = manager.videoLibrary.wallpapers == beforeUnknown
                 && afterFutureBytes == futureBytes && !FileManager.default.fileExists(atPath: recoveryURL.path)
         }
-        manager.didFinishInitialIndexLoad = false
+        manager.videoLibrary.didFinishInitialIndexLoad = false
         do { _ = try await coordinator.importPersonalSettings(from: root.appendingPathComponent("does-not-exist")); checks["PendingCurrentIndexDeniesBeforeReadingProfile"] = false }
         catch PersonalSettingsError.indexLoading { checks["PendingCurrentIndexDeniesBeforeReadingProfile"] = true }
-        manager.didFinishInitialIndexLoad = true
+        manager.videoLibrary.didFinishInitialIndexLoad = true
 
         // Real original IndexStore fails; the source array is not published and
         // the prepared recovery remains retryable, with no fallback fake commit.
@@ -595,12 +574,12 @@ extension Notification.Name {
         try write(failingPayload, to: profile)
         try WallpaperIndexStore.shared.profileQueryOnly(true)
         do { _ = try await coordinator.importPersonalSettings(from: profile); checks["RealVideoWriteFailureLeavesOldMemoryAndRecovery"] = false }
-        catch { checks["RealVideoWriteFailureLeavesOldMemoryAndRecovery"] = manager.wallpapers[0].title == "Imported"
+        catch { checks["RealVideoWriteFailureLeavesOldMemoryAndRecovery"] = manager.videoLibrary.wallpapers[0].title == "Imported"
             && FileManager.default.fileExists(atPath: recoveryURL.path) && !coordinator.allowsEditing }
         try WallpaperIndexStore.shared.profileQueryOnly(false)
         _ = try await coordinator.resumeIfNeeded()
-        checks["RealVideoFailureResumesThroughOriginalOwner"] = manager.wallpapers[0].title == "After failure" && coordinator.allowsEditing
-            && manager.wallpapers[0].firstIndexedAt == a.firstIndexedAt
+        checks["RealVideoFailureResumesThroughOriginalOwner"] = manager.videoLibrary.wallpapers[0].title == "After failure" && coordinator.allowsEditing
+            && manager.videoLibrary.wallpapers[0].firstIndexedAt == a.firstIndexedAt
 
         // The original image writer fails at its real filesystem leaf, after
         // Video committed. Recreate the path and restart the App coordinator.
@@ -608,22 +587,22 @@ extension Notification.Name {
         changed[0] = source("A", a.path, "Before image recovery")
         try write(.init(exportedAt: originalDate, preferences: prefs, sources: changed, collections: incoming), to: profile)
         do { _ = try await coordinator.importPersonalSettings(from: profile); checks["RealImageWriteFailureRetainsPreviousOwnerAndStage"] = false }
-        catch { checks["RealImageWriteFailureRetainsPreviousOwnerAndStage"] = manager.wallpapers[0].title == "Before image recovery"
+        catch { checks["RealImageWriteFailureRetainsPreviousOwnerAndStage"] = manager.videoLibrary.wallpapers[0].title == "Before image recovery"
             && !coordinator.allowsEditing && FileManager.default.fileExists(atPath: recoveryURL.path) }
         try FileManager.default.removeItem(at: imageURL)
         // Emulate durable Video commit followed by a crash before its stage
         // acknowledgement. A new source owner loads the real SQLite value,
         // then recovery retries the exact before/target admission precondition.
         try stage(recoveryURL, 0)
-        manager.initialIndexInternalPublication = true
-        manager.wallpapers = try WallpaperIndexStore.shared.loadWallpapers()
-        manager.initialIndexInternalPublication = false
+        manager.videoLibrary.initialIndexInternalPublication = true
+        manager.videoLibrary.wallpapers = try WallpaperIndexStore.shared.loadWallpapers()
+        manager.videoLibrary.initialIndexInternalPublication = false
         let restarted = makeCoordinator(recoveryURL)
         checks["StartupPendingRecoveryBlocksNewEditing"] = !restarted.allowsEditing
         _ = try await restarted.resumeIfNeeded()
         checks["RestartResumesHalfImportAndPreservesRelationshipHistory"] = restarted.allowsEditing
             && controller.snapshot.recent == history && images.wallpapers.count == 1
-        checks["SQLiteReloadAndPreAckStageReplayKeepOddSourceTimeULP"] = try manager.wallpapers[0].firstIndexedAt == a.firstIndexedAt
+        checks["SQLiteReloadAndPreAckStageReplayKeepOddSourceTimeULP"] = try manager.videoLibrary.wallpapers[0].firstIndexedAt == a.firstIndexedAt
             && WallpaperIndexStore.shared.loadWallpapers()[0].firstIndexedAt == a.firstIndexedAt
 
         let beforeFailedRelationship = controller.snapshot.organizationState
@@ -631,12 +610,12 @@ extension Notification.Name {
         changed[0] = source("A", a.path, "Before relationship recovery")
         try write(.init(exportedAt: originalDate, preferences: prefs, sources: changed, collections: incoming), to: profile)
         do { _ = try await restarted.importPersonalSettings(from: profile); checks["RealRelationshipFailureRetainsRecoveryAfterSourceCommit"] = false }
-        catch { checks["RealRelationshipFailureRetainsRecoveryAfterSourceCommit"] = manager.wallpapers[0].title == "Before relationship recovery"
+        catch { checks["RealRelationshipFailureRetainsRecoveryAfterSourceCommit"] = manager.videoLibrary.wallpapers[0].title == "Before relationship recovery"
             && controller.snapshot.organizationState == beforeFailedRelationship && !restarted.allowsEditing }
         try sql(storeURL, "DROP TRIGGER reject_profile")
         _ = try await restarted.resumeIfNeeded()
         checks["RealRelationshipFailureResumesWithoutSourceDuplication"] = restarted.allowsEditing
-            && manager.wallpapers.count == 1 && images.wallpapers.count == 1 && controller.snapshot.members.count == 3
+            && manager.videoLibrary.wallpapers.count == 1 && images.wallpapers.count == 1 && controller.snapshot.members.count == 3
 
         // A failed preference acknowledgement happens after a real SQLite
         // commit; emulate a crash before that commit's stage record persisted.
@@ -794,9 +773,9 @@ extension Notification.Name {
         conflicting.aliases = [.init(alias: alias.canonical, canonical: ref("redirect", .steamWorkshop), proof: .restoredSourceRecord)]
         try write(.init(exportedAt: originalDate, preferences: prefs, sources: [source("A", a.path, "Must not apply")],
                         collections: conflicting), to: profile)
-        let beforeInvalidAlias = manager.wallpapers
+        let beforeInvalidAlias = manager.videoLibrary.wallpapers
         do { _ = try await fresh.importPersonalSettings(from: profile); checks["OldBackupCannotRedirectEstablishedAliasBeforeSourceWrites"] = false }
-        catch { checks["OldBackupCannotRedirectEstablishedAliasBeforeSourceWrites"] = manager.wallpapers == beforeInvalidAlias
+        catch { checks["OldBackupCannotRedirectEstablishedAliasBeforeSourceWrites"] = manager.videoLibrary.wallpapers == beforeInvalidAlias
             && !FileManager.default.fileExists(atPath: recoveryURL.path) }
 
         // Exercise the original bounded save owner with an old request in
@@ -804,15 +783,15 @@ extension Notification.Name {
         let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
         WallpaperIndexStore.shared.profileHold(entered: entered, release: release)
         precondition(entered.wait(timeout: .now() + 3) == .success)
-        manager.saveWallpapers()
-        manager.wallpaperIndexSaveRevision &+= 1
-        manager.pendingWallpaperIndexSave = .init(wallpapers: [a], revision: manager.wallpaperIndexSaveRevision, epoch: manager.wallpaperIndexSaveEpoch)
+        manager.videoLibrary.saveWallpapers()
+        manager.videoLibrary.wallpaperIndexSaveRevision &+= 1
+        manager.videoLibrary.pendingWallpaperIndexSave = .init(wallpapers: [a], revision: manager.videoLibrary.wallpaperIndexSaveRevision, epoch: manager.videoLibrary.wallpaperIndexSaveEpoch)
         DispatchQueue.global().async { release.signal() }
         let before = manager.personalSettingsSources[0]
         try manager.applyPersonalSettingsSources([.init(before: before, target: source("A", a.path, "After old completions"))])
         try await Task.sleep(nanoseconds: 80_000_000)
         checks["OldAsyncCompletionCannotResubmitStaleSnapshotAfterImport"] = try WallpaperIndexStore.shared.loadWallpapers()[0].title == "After old completions"
-            && manager.pendingWallpaperIndexSave == nil && manager.wallpaperIndexSaveInFlight == nil
+            && manager.videoLibrary.pendingWallpaperIndexSave == nil && manager.videoLibrary.wallpaperIndexSaveInFlight == nil
             && manager.recentWrites == 0 && manager.timerRefreshes == 0
 
         // Profiles supply source metadata, never a new admission event. A
@@ -825,9 +804,9 @@ extension Notification.Name {
             sources: [unknown, dated, source("A", a.path, "After old completions", firstIndexedAt: Date(timeIntervalSince1970: 999))],
             collections: .init()), to: sourceOnly)
         _ = try await fresh.importPersonalSettings(from: sourceOnly)
-        checks["RestoredSourcesKeepProvidedOrUnknownAdmissionWithoutUsingNow"] = manager.wallpapers.first { $0.id == unknown.reference.sourceID }?.firstIndexedAt == nil
-            && manager.wallpapers.first { $0.id == dated.reference.sourceID }?.firstIndexedAt == dated.firstIndexedAt
-            && manager.wallpapers.first { $0.id == "A" }?.firstIndexedAt == a.firstIndexedAt
+        checks["RestoredSourcesKeepProvidedOrUnknownAdmissionWithoutUsingNow"] = manager.videoLibrary.wallpapers.first { $0.id == unknown.reference.sourceID }?.firstIndexedAt == nil
+            && manager.videoLibrary.wallpapers.first { $0.id == dated.reference.sourceID }?.firstIndexedAt == dated.firstIndexedAt
+            && manager.videoLibrary.wallpapers.first { $0.id == "A" }?.firstIndexedAt == a.firstIndexedAt
         let filled = source(unknown.reference.sourceID, unknown.path, unknown.title, firstIndexedAt: Date(timeIntervalSince1970: 70))
         try write(.init(exportedAt: originalDate, preferences: currentPreferences,
             sources: [filled, source(dated.reference.sourceID, dated.path, dated.title)], collections: .init()), to: sourceOnly)
@@ -839,22 +818,20 @@ extension Notification.Name {
             && persistedTimes.count == 3
         let staleBefore = manager.personalSettingsSources.first { $0.reference == filled.reference }!
         let staleTarget = source(filled.reference.sourceID, filled.path, "Stale pending metadata", firstIndexedAt: filled.firstIndexedAt)
-        let laterIndex = manager.wallpapers.firstIndex { $0.id == filled.reference.sourceID }!
-        manager.initialIndexInternalPublication = true
-        manager.wallpapers[laterIndex].firstIndexedAt = Date(timeIntervalSince1970: 71)
-        manager.initialIndexInternalPublication = false
-        try manager.persistWallpaperIndexNow(manager.wallpapers)
+        let laterIndex = manager.videoLibrary.wallpapers.firstIndex { $0.id == filled.reference.sourceID }!
+        manager.videoLibrary.initialIndexInternalPublication = true
+        manager.videoLibrary.wallpapers[laterIndex].firstIndexedAt = Date(timeIntervalSince1970: 71)
+        manager.videoLibrary.initialIndexInternalPublication = false
+        try manager.videoLibrary.persistWallpaperIndexNow(manager.videoLibrary.wallpapers)
         let laterTimes = try WallpaperIndexStore.shared.loadWallpapers()
         do {
             try manager.applyPersonalSettingsSources([.init(before: staleBefore, target: staleTarget)])
             checks["LaterSourceTimeEditRejectsStaleProfilePatchWithoutOverwrite"] = false
         } catch PersonalSettingsError.sourceChanged {
             checks["LaterSourceTimeEditRejectsStaleProfilePatchWithoutOverwrite"] = try WallpaperIndexStore.shared.loadWallpapers() == laterTimes
-                && manager.wallpapers[laterIndex].title == filled.title
+                && manager.videoLibrary.wallpapers[laterIndex].title == filled.title
         }
 
-        WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery = true
-        SILService.defersMissingFileCleanupForPersonalSettingsRecovery = true
         let beforeDeferredVideo = try WallpaperIndexStore.shared.loadWallpapers()
         let beforeDeferredImages = try Data(contentsOf: imageURL)
         try Data("broken-recovery".utf8).write(to: recoveryURL)
@@ -862,22 +839,17 @@ extension Notification.Name {
         do { _ = try await broken.resumeIfNeeded(); checks["CorruptRecoveryNeverBecomesFakeEmptySuccess"] = false }
         catch { checks["CorruptRecoveryNeverBecomesFakeEmptySuccess"] = !broken.allowsEditing
             && (try? Data(contentsOf: recoveryURL)) == Data("broken-recovery".utf8) }
-        manager.scheduleMissingIndexedSourceFilesScan(); images.reconcileForAudit()
-        try await Task.sleep(nanoseconds: 350_000_000)
         let deferredVideo = try WallpaperIndexStore.shared.loadWallpapers()
         let deferredImages = try Data(contentsOf: imageURL)
-        checks["PendingFailedProfileDefersOriginalMissingSourceCleanup"] = manager.wallpapers == beforeDeferredVideo
+        checks["FailedRecoveryKeepsOfflineSources"] = manager.videoLibrary.wallpapers == beforeDeferredVideo
             && deferredVideo == beforeDeferredVideo && deferredImages == beforeDeferredImages
-            && images.wallpapers.count == 1 && manager.missingAlerts == 0 && images.missingAlerts == 0
+            && images.wallpapers.count == 1
         try FileManager.default.removeItem(at: recoveryURL)
         _ = try await broken.resumeIfNeeded()
-        manager.resumeMissingFileCleanupAfterSettingsRecovery(); images.resumeMissingFileCleanupAfterSettingsRecovery()
-        try await Task.sleep(nanoseconds: 450_000_000)
-        checks["SuccessfulRecoveryReleasesOriginalCleanupExactlyOnce"] = manager.wallpapers.isEmpty && images.wallpapers.isEmpty
-            && manager.missingAlerts == 1 && images.missingAlerts == 1
-            && !WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery
-            && !SILService.defersMissingFileCleanupForPersonalSettingsRecovery
-        checks["SourceCleanupDoesNotReimportOrDeleteRelationshipRecords"] = controller.snapshot.playlists.map(\.id) == firstIDs
+        checks["RecoveryCompletionLeavesOfflineSourcesAndIdentityIntact"] = try manager.videoLibrary.wallpapers == beforeDeferredVideo
+            && WallpaperIndexStore.shared.loadWallpapers() == beforeDeferredVideo
+            && Data(contentsOf: imageURL) == beforeDeferredImages && images.wallpapers.count == 1
+        checks["RecoveryPreservesRelationships"] = controller.snapshot.playlists.map(\.id) == firstIDs
             && controller.snapshot.members.count == 3
 
         // Hold the actual relationship database while import awaits its FIFO
@@ -902,10 +874,10 @@ extension Notification.Name {
         }
         cancellation.cancelForReset()
         let resetting = Task { try await controller.reset {
-            manager.initialIndexInternalPublication = true
-            manager.wallpapers = []; manager.initialIndexInternalPublication = false
+            manager.videoLibrary.initialIndexInternalPublication = true
+            manager.videoLibrary.wallpapers = []; manager.videoLibrary.initialIndexInternalPublication = false
             images.wallpapers = []
-            try? manager.persistWallpaperIndexNow([])
+            try? manager.videoLibrary.persistWallpaperIndexNow([])
             try? images.persistWallpaperMetadata([])
         } }
         await Task.yield()
@@ -914,15 +886,13 @@ extension Notification.Name {
         try await resetting.value
         do { _ = try await importing.value; checks["ResetRevokesImportAwaitingRealRelationshipTransaction"] = false }
         catch UserCollectionsError.staleResetEpoch {
-            checks["ResetRevokesImportAwaitingRealRelationshipTransaction"] = manager.wallpapers.isEmpty && images.wallpapers.isEmpty
+            checks["ResetRevokesImportAwaitingRealRelationshipTransaction"] = manager.videoLibrary.wallpapers.isEmpty && images.wallpapers.isEmpty
                 && controller.snapshot.playlists.isEmpty && manager.settings.volume == oldVolume
         }
         try cancellation.clearRecoveryAfterReset()
         checks["ResetCleanupDoesNotResumeCurrentPartialProfileOrRetainPendingMarker"] = cancellation.allowsEditing
             && !FileManager.default.fileExists(atPath: recoveryURL.path)
 
-        WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery = true
-        SILService.defersMissingFileCleanupForPersonalSettingsRecovery = true
         try write(.init(exportedAt: originalDate, preferences: latePreferences,
             sources: [source("termination", "/offline/termination.mp4", "Interrupted by exit")], collections: lateCollections), to: profile)
         let termination = makeCoordinator(recoveryURL)
@@ -944,8 +914,6 @@ extension Notification.Name {
         catch UserCollectionsError.staleResetEpoch {
             checks["TerminationRevokesLatePreferencesButKeepsRecoveryBarrier"] = manager.settings.volume == oldVolume
                 && FileManager.default.fileExists(atPath: recoveryURL.path)
-                && WallpaperManager.defersMissingFileCleanupForPersonalSettingsRecovery
-                && SILService.defersMissingFileCleanupForPersonalSettingsRecovery
         }
         let nextLaunch = makeCoordinator(recoveryURL)
         _ = try await nextLaunch.resumeIfNeeded()

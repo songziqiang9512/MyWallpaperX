@@ -17,6 +17,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // ACTUAL_CACHE_FIELDS
     let thumbnailCacheDirectory: URL
     let staticFrameCacheDirectory: URL
+    var videoLibrary: WallpaperManager { self }
     var wallpaperIndexSaveEpoch = 0
     let importStages = ThumbnailCompletions()
     init(root: URL) throws {
@@ -34,7 +35,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     func generateStaticFrame(for url: URL) -> String? { importStages.record("static-" + url.path, nil); return nil }
     func updateWallpaperAssetPaths(forPath: String, staticFramePath: String) {}
     static func collectImportedAssetMetadata(for urls: [URL]) async -> [String] { [] }
-    func applyImportedAssetMetadataUpdates(_ updates: [String]) {}
+    func applyImportedAssetMetadataUpdates(_ updates: [String], notify: (String) -> Void) {}
     // ACTUAL_IMPORT_BATCH
 }
 

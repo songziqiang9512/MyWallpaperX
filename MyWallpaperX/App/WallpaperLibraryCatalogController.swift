@@ -39,7 +39,7 @@ import Foundation
         self.images = images
         self.steam = steam
         self.pixabay = pixabay
-        manager.$wallpapers.combineLatest(manager.$didFinishInitialIndexLoad).removeDuplicates { lhs, rhs in
+        manager.videoLibrary.$wallpapers.combineLatest(manager.videoLibrary.$didFinishInitialIndexLoad).removeDuplicates { lhs, rhs in
             lhs.1 == rhs.1 && lhs.0 == rhs.0 && zip(lhs.0, rhs.0).allSatisfy { $0.id.utf8.elementsEqual($1.id.utf8) }
         }.sink { [weak self] values, loaded in
             self?.replaceVideos(values, loaded: loaded)
@@ -224,7 +224,7 @@ import Foundation
         refreshSteam = true
         pixabay.refreshDownloadedContent()
         onlineImages.refreshLocal(Set(OnlineImageSource.allCases.filter { catalog.sourceScanStatuses[$0.provider] != nil }))
-        replaceVideos(manager.wallpapers, loaded: manager.didFinishInitialIndexLoad)
+        replaceVideos(manager.wallpapers, loaded: manager.videoLibrary.didFinishInitialIndexLoad)
         replaceImages(images.wallpapers)
         replaceSteam(steam.downloads, jobs: steam.downloadJobStore.jobs, account: steam.steamAuth.steamId,
                      loaded: steam.hasCompletedInstalledLibraryLoad)

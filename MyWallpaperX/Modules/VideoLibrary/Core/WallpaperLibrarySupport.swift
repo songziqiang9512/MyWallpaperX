@@ -56,18 +56,6 @@ enum ManualNavigationDirection {
     case next
 }
 
-struct WallpaperDeletionFailure: Identifiable {
-    let id = UUID()
-    let title: String
-    let path: String
-    let reason: String
-
-    var displayText: String {
-        let fileName = title.isEmpty ? URL(fileURLWithPath: path).lastPathComponent : title
-        return "\(fileName)：\(reason)"
-    }
-}
-
 nonisolated struct WallpaperInspectorDetails: Equatable, Sendable {
     let fileSizeText: String
     let formatText: String

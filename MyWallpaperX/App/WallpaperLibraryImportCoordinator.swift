@@ -204,7 +204,7 @@ nonisolated private struct PreparedImport: Sendable {
                     }
                     // Video's normal writer is debounced; this explicit repair
                     // waits for its existing serial index owner before linking.
-                    if reference.provider == .videoLibrary { try self.manager.persistWallpaperIndexNow(self.manager.wallpapers) }
+                    if reference.provider == .videoLibrary { try self.manager.videoLibrary.persistCurrentIndex() }
                     let revisions = try WallpaperLibraryQuery.libraryExclusionRevisions(for: [reference, replacement.reference],
                         relationships: admittedRelationships)
                     // Link and clear share one SQL transaction. A later hide on
