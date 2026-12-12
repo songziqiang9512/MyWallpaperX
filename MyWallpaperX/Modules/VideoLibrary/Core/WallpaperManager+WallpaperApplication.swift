@@ -32,87 +32,40 @@ extension WallpaperManager {
     }
 
     func updateCommittedVideoStill(with wallpaper: VideoWallpaper) {
+        let path = wallpaper.path
         let shouldSync = settings.syncSystemWallpaper
-        guard shouldSync || VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: wallpaper.path) == nil else { return }
-        let committedExecution = playbackSwitch.committed
-        generateStaticFrameIfNeeded(for: URL(fileURLWithPath: wallpaper.path)) { [weak self] path in
-            guard shouldSync, let self, let path else { return }
-            // 确认用户当前壁纸未切走
-            guard self.playbackSwitch.committed == committedExecution,
-                  self.currentWallpaper?.path == wallpaper.path,
-                  self.settings.syncSystemWallpaper else { return }
-            try? self.systemDesktop.apply(.videoPreview(URL(fileURLWithPath: path)))
+        guard shouldSync || VideoStillFrame.currentCachedPath(wallpaper.staticFramePath, forSource: path) == nil else { return }
+        let committed = playbackSwitch.committed
+        desktopFrameSync = shouldSync ? DesktopFrameSync { [weak self] in
+            guard let self, self.playbackSwitch.committed == committed, self.currentWallpaper?.path == path else { return nil }
+            return self.systemDesktop
+        } : nil
+        // The library still needs the poster after desktop sync has been cancelled.
+        generateStaticFrameIfNeeded(for: URL(fileURLWithPath: path)) { [weak sync = desktopFrameSync] path in
+            sync?.applyVideoPreview(path)
         }
     }
 
     func restoreSystemDesktopWallpaperOnTermination() {
-        pendingSystemWallpaperSyncWorkItem?.cancel()
-        pendingSystemWallpaperSyncWorkItem = nil
+        desktopFrameSync = nil
         systemDesktop.restoreOnTermination(syncEnabled: settings.syncSystemWallpaper)
     }
 
-    enum RuntimeFrameSyncKind { case web, scene }
-
-    // Let the initial transition finish before asking the committed helper for a frame.
-    private static let runtimeFrameSyncDelay: TimeInterval = 5
-
-    func scheduleRuntimeFrameSystemWallpaperSync(kind: RuntimeFrameSyncKind, recordID: String) {
-        pendingSystemWallpaperSyncWorkItem?.cancel()
-        pendingSystemWallpaperSyncWorkItem = nil
+    func scheduleRuntimeFrameSystemWallpaperSync(kind: DesktopFrameSync.Capture, recordID: String) {
         guard settings.syncSystemWallpaper, let committed = playbackSwitch.committed else { return }
-
-        let isCurrent = { [weak self] in
-            guard let self, self.settings.syncSystemWallpaper, self.playbackSwitch.committed == committed,
-                  self.pendingSystemWallpaperSyncWorkItem?.isCancelled == false else { return false }
+        desktopFrameSync = DesktopFrameSync { [weak self] in
+            guard let self, self.playbackSwitch.committed == committed else { return nil }
             switch kind {
             case .web:
-                return self.activeWallpaperRuntime == .web && WallpaperEngine.shared.currentWebRecordID == recordID
+                guard self.activeWallpaperRuntime == .web, WallpaperEngine.shared.currentWebRecordID == recordID else { return nil }
             case .scene:
                 let client = SceneDaemonClient.shared
-                return self.activeWallpaperRuntime == .scene && !recordID.isEmpty
-                    && (client.activeRecordID ?? client.launchState?.recordID) == recordID
+                guard self.activeWallpaperRuntime == .scene, !recordID.isEmpty,
+                      (client.activeRecordID ?? client.launchState?.recordID) == recordID else { return nil }
             }
+            return self.systemDesktop
         }
-        let deliver: (URL?) -> Void = { [weak self] url in
-            guard let url else { return }
-            // The capture belongs to this callback even after its manager is released.
-            defer { try? FileManager.default.removeItem(at: url) }
-            guard let self, isCurrent() else { return }
-            try? self.systemDesktop.apply(.capture(url))
-        }
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self, isCurrent() else { return }
-            switch kind {
-            case .scene:
-                SceneDaemonClient.shared.captureSurfaceFrame(completion: deliver)
-            case .web:
-                let directory = self.staticFrameCacheDirectory
-                WallpaperEngine.shared.captureWebWallpaperFrame { image in
-                    guard let image, isCurrent() else { return }
-                    DispatchQueue.global(qos: .utility).async {
-                        guard let url = Self.persistRuntimeSyncFrame(image, in: directory) else { return }
-                        DispatchQueue.main.async { deliver(url) }
-                    }
-                }
-            }
-        }
-        pendingSystemWallpaperSyncWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.runtimeFrameSyncDelay, execute: workItem)
-    }
-
-    nonisolated private static func persistRuntimeSyncFrame(_ image: NSImage, in directory: URL) -> URL? {
-        guard let tiff = image.tiffRepresentation,
-              let representation = NSBitmapImageRep(data: tiff),
-              let jpeg = representation.representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else {
-            return nil
-        }
-        let url = directory.appendingPathComponent("runtime-sync-web-\(UUID().uuidString).jpg")
-        do {
-            try jpeg.write(to: url, options: .atomic)
-            return url
-        } catch {
-            return nil
-        }
+        desktopFrameSync?.scheduleCapture(kind, in: staticFrameCacheDirectory)
     }
 
     func reportMissingIndexedFile(path: String, displayTitle: String) {

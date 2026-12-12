@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ff9ebce66b3fbe0882c351cc06fe6275a3710a259004a59d2d7b2cac9b03ad0f",
+        "sourceSHA256": "ba3f6023e6765f945d895e4c7716838ab125e404777e92caee731839c1a8e151",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对静态图、动态截帧和系统桌面写入入口与退出恢复链接。",
+        "scope": "核对动态截帧请求、播放身份和系统桌面写入入口。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
@@ -303,9 +303,9 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "d11ca71557cebf2e1001df9107a5dd3d182603a83561a4297fe1b2bffe40317c",
+        "sourceSHA256": "760176ee83e2670ef19dbe1bf36f62edaf8abe47f0645459aba708152887df56",
         "method": "document_registry --audit + document_health --check",
-        "scope": "对照系统桌面写入、部分失败、同步帧和退出恢复路径核对现役约定。",
+        "scope": "核对同步请求的持有和释放、视频封面生成、逐屏应用及退出恢复职责。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },

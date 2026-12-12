@@ -39,6 +39,9 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {',
                                 '@MainActor final class WallpaperManager: ObservableObject {' + fields)
         manager_source = (MANAGER / 'WallpaperManager.swift').read_text()
+        settings = declaration(manager_source, '    @Published var settings:').replace('WallpaperSettings', 'Settings')
+        source = source.replace('    var settings=Settings()', settings)
+        source = source.replace('desktopFrameSync: AnyObject?', 'desktopFrameSync: DesktopFrameSync?')
         desktop_fields = next(line for line in manager_source.splitlines() if 'lazy var systemDesktop =' in line) + '''
     var staticFrameCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-desktop-cache")
     var thumbnailCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-thumbnail-cache")
@@ -85,22 +88,22 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
             'NSScreen.screens', 'DesktopLeaf.screens').replace('screen: NSScreen', 'screen: DesktopScreen')
         source += '\n' + desktop.replace('private var writes:', 'var writes:').replace(
             'private struct DisplayWrite', 'struct DisplayWrite').replace('private var appliedStill', 'var appliedStill')
-        schedule = declaration(application, '    func scheduleRuntimeFrameSystemWallpaperSync(')
+        sync_path = ROOT / 'MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift'
+        schedule = sync_path.read_text()
         for original, controlled in (
-            ('DispatchQueue.global(qos: .utility).async {', 'RuntimeFrameDelivery.utility {'),
+            ('DispatchQueue.global(qos: .utility).async { [weak self] in', 'RuntimeFrameDelivery.utility { [weak self] in'),
             ('DispatchQueue.main.async {', 'RuntimeFrameDelivery.main {'),
-            ('DispatchQueue.main.asyncAfter(deadline: .now() + Self.runtimeFrameSyncDelay, execute: workItem)',
-             'RuntimeFrameDelivery.after(delay: Self.runtimeFrameSyncDelay, execute: workItem)'),
+            ('DispatchQueue.main.asyncAfter(deadline: .now() + Self.captureDelay, execute: workItem)',
+             'RuntimeFrameDelivery.after(delay: Self.captureDelay, execute: workItem)'),
         ):
             self.assertEqual(schedule.count(original), 1)
             schedule = schedule.replace(original, controlled, 1)
+        source += '\n' + schedule
         persistence_path = MANAGER / 'WallpaperManager+Persistence.swift'
         persistence = persistence_path.read_text()
         methods += '\n' + '\n'.join([
             declaration(application, '    func restoreSystemDesktopWallpaperOnTermination('),
-            declaration(application, '    enum RuntimeFrameSyncKind'),
-            next(line for line in application.splitlines() if line.startswith('    private static let runtimeFrameSyncDelay:')),
-            schedule, declaration(application, '    nonisolated private static func persistRuntimeSyncFrame('),
+            declaration(application, '    func scheduleRuntimeFrameSystemWallpaperSync('),
             declaration(persistence, '    func clearPreviewCacheArtifacts('),
             declaration(persistence, '    private func clearUnprotectedStaticFrameFiles('),
         ])
@@ -126,7 +129,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
             MANAGER / 'WallpaperManager+WallpaperApplication.swift', MANAGER / 'WallpaperManager+Removal.swift',
             MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
-            desktop_path, persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
+            desktop_path, sync_path, persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-library-playback-', dir='/private/tmp') as temporary:

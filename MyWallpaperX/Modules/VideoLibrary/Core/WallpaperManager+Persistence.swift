@@ -117,8 +117,6 @@ extension WallpaperManager {
         videoLibrary.reset()
         settingsAutoSaveWorkItem?.cancel()
         settingsAutoSaveWorkItem = nil
-        pendingSystemWallpaperSyncWorkItem?.cancel()
-        pendingSystemWallpaperSyncWorkItem = nil
         missingIndexedAlertWorkItem?.cancel()
         missingIndexedAlertWorkItem = nil
 

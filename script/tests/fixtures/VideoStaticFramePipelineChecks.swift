@@ -15,7 +15,8 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     let staticFrameCacheDirectory: URL
     struct Settings { var syncSystemWallpaper = true }
     struct SwitchState { var committed: Int? = 1 }
-    var settings = Settings()
+    // ACTUAL_SETTINGS
+    var desktopFrameSync: DesktopFrameSync?
     var playbackSwitch = SwitchState()
     var currentWallpaper: VideoWallpaper?
     let importStages = ThumbnailCompletions()
@@ -31,7 +32,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         updates.append((path, staticFramePath, Thread.isMainThread))
     }
     func notifyThumbnailReady(forPath path: String) { importStages.record("ready-" + path, nil) }
-    enum Source { case videoPreview(URL) }
+    enum Source { case videoPreview(URL), capture(URL) }
     func apply(_ source: Source) throws {
         precondition(Thread.isMainThread)
         if case .videoPreview(let url) = source { applied.append(url.path) }
@@ -41,6 +42,16 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // ACTUAL_SYNC_METHOD
 }
 
+
+typealias SystemDesktopWallpaper = WallpaperManager
+@MainActor enum WallpaperEngine {
+    static var shared: Self { fatalError("Unexpected Web capture") }
+    func captureWebWallpaperFrame(completion: @escaping (NSImage?) -> Void) {}
+}
+@MainActor enum SceneDaemonClient {
+    static var shared: Self { fatalError("Unexpected Scene capture") }
+    func captureSurfaceFrame(completion: @escaping (URL?) -> Void) {}
+}
 
 @main enum VideoStaticFramePipelineChecks {
     @MainActor static func main() throws {
@@ -283,15 +294,29 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         synced.updateCommittedVideoStill(with: synced.currentWallpaper!)
         checks["systemSyncDiskHitUpdatesAndAppliesOnceSynchronously"] = synced.applied == [expected(synced, a).path]
             && synced.updates.count == 1 && synced.updates.first?.1 == expected(synced, a).path
-        for change in ["execution", "selection", "setting"] {
+        for change in ["execution", "selection", "setting", "offThenOn", "bulkSettings", "replacedSync"] {
             let stopped = try owner("stopped-" + change)
             let release = hold(stopped)
             stopped.updateCommittedVideoStill(with: stopped.currentWallpaper!)
             if change == "execution" { stopped.playbackSwitch.committed = 2 }
             if change == "selection" { stopped.currentWallpaper = .init(title: "other", path: b.path) }
             if change == "setting" { stopped.settings.syncSystemWallpaper = false }
+            if change == "offThenOn" {
+                stopped.setSyncSystemWallpaperEnabled(false)
+                stopped.setSyncSystemWallpaperEnabled(true)
+            }
+            if change == "bulkSettings" {
+                stopped.settings = .init(syncSystemWallpaper: false)
+                stopped.settings = .init(syncSystemWallpaper: true)
+            }
+            if change == "replacedSync" { stopped.updateCommittedVideoStill(with: stopped.currentWallpaper!) }
             release.signal()
-            checks["systemSyncRejectsChanged-" + change] = pump { stopped.updates.count == 1 } && stopped.applied.isEmpty
+            if change == "replacedSync" {
+                checks["repeatedSyncForSameExecutionAppliesOnlyOnce"] = pump { stopped.updates.count == 2 }
+                    && stopped.applied == [expected(stopped, a).path]
+            } else {
+                checks["systemSyncRejectsChanged-" + change] = pump { stopped.updates.count == 1 } && stopped.applied.isEmpty
+            }
         }
         let replaced = root.appendingPathComponent("same-path.mp4")
         let staged = root.appendingPathComponent("staged-replacement.mp4")

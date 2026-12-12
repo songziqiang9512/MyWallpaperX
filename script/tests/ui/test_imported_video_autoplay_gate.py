@@ -103,7 +103,7 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     var sceneQualityReload: SceneQualityReload?
     var switchEndpoints:[UUID:PlaybackSwitchEndpoint]=[:]
     var switchSelections:[UUID:RuntimeSwitchSelection]=[:]
-    var switchDeadline:DispatchWorkItem?,pendingSystemWallpaperSyncWorkItem:DispatchWorkItem?
+    var switchDeadline:DispatchWorkItem?, desktopFrameSync: AnyObject?
     var switchEffectQueue:[(effect:PlaybackSwitchTransaction.Effect,originEpoch:UInt64)]=[]
     var drainingSwitchEffects=false
     var switchSettlementObservers:[PlaybackSwitchTicket:[()->Void]]=[:]

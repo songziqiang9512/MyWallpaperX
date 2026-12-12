@@ -387,10 +387,6 @@ extension WallpaperManager {
 
     func setSyncSystemWallpaperEnabled(_ enabled: Bool) {
         settings.syncSystemWallpaper = enabled
-        if !enabled {
-            pendingSystemWallpaperSyncWorkItem?.cancel()
-            pendingSystemWallpaperSyncWorkItem = nil
-        }
     }
 
     func applyPlaybackRateToEngine(settings source: WallpaperSettings? = nil) {

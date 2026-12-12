@@ -5830,6 +5830,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackEvents.swift",
         "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
+        "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "script/tests/fixtures/SystemDesktopWallpaperChecks.swift",
         "script/tests/fixtures/WallpaperLibraryRotationSourceChecks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
@@ -6182,6 +6183,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CachePipeline.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+StaticFramePipeline.swift",
         "script/tests/fixtures/VideoThumbnailGeneratorChecks.swift",
+        "MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift",
         "script/tests/fixtures/VideoStaticFramePipelineChecks.swift",
         "MyWallpaperX/Shared/VideoStillFrame.swift"
       ],

@@ -37,7 +37,11 @@ class WallpaperManager: ObservableObject {
 
     let videoLibrary = VideoLibraryIndex()
     var wallpapers: [VideoWallpaper] { videoLibrary.wallpapers }
-    @Published var settings: WallpaperSettings = WallpaperSettings()
+    @Published var settings: WallpaperSettings = WallpaperSettings() {
+        willSet {
+            if !newValue.syncSystemWallpaper, desktopFrameSync != nil { desktopFrameSync = nil }
+        }
+    }
     @Published var currentWallpaper: VideoWallpaper? = nil
     /// 上次播放的工坊单品（web/scene）身份；启动重放按 recordID 走原
     @Published var lastWorkshopPlaybackRecordID: String?
@@ -121,7 +125,7 @@ class WallpaperManager: ObservableObject {
     var pendingMissingIndexedTitles = Set<String>()
     var missingIndexedAlertWorkItem: DispatchWorkItem?
     var settingsAutoSaveWorkItem: DispatchWorkItem?
-    var pendingSystemWallpaperSyncWorkItem: DispatchWorkItem?
+    var desktopFrameSync: DesktopFrameSync?
     lazy var systemDesktop = SystemDesktopWallpaper(directory: staticFrameCacheDirectory)
     let importPreparationQueue = DispatchQueue(label: "com.mywallpaper.import.prepare", qos: .userInitiated)
     let importAssetPipelineQueue = DispatchQueue(label: "com.mywallpaper.import.assets", qos: .utility)

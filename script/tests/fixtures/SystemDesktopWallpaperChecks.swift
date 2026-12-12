@@ -243,7 +243,7 @@
 
 
 // Only delivery and native capture are controlled; encoding, publication,
-// desktop copies, identity guards and cleanup use the extracted Manager bodies.
+// desktop writes, identity guards and cleanup use the production owners.
 @MainActor enum RuntimeFrameDelivery {
     static var delayed: [DispatchWorkItem] = [], workers: [() -> Void] = [], mains: [() -> Void] = []
     static var delays: [TimeInterval] = [], captures = 0
@@ -296,8 +296,7 @@ extension SceneDaemonClient {
         try FileManager.default.createDirectory(at: manager.staticFrameCacheDirectory, withIntermediateDirectories: true)
         return manager
     }
-    @discardableResult func commit(_ manager: WallpaperManager, _ record: String, _ image: NSImage?,
-                                   runtime: WallpaperRuntimeKind = .web) throws -> PlaybackSwitchTicket {
+    func request(_ manager: WallpaperManager, _ record: String, runtime: WallpaperRuntimeKind) throws -> PlaybackSwitchTicket {
         let reference = WallpaperReference(provider: .steamWorkshop, sourceID: record)
         let source = try WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 1,
             entries: [.init(reference: reference, runtime: runtime, isPlayable: true)])
@@ -312,7 +311,11 @@ extension SceneDaemonClient {
                 propertiesJSON: "{}", source: .steamWorkshop, recordID: record, language: "en-us", runtimeProfile: .standard,
                 multiDisplayEnabled: false), libraryPending: pending)
         }
-        let ticket = manager.requestLibraryPlayback(reference: reference, from: source)!
+        return manager.requestLibraryPlayback(reference: reference, from: source)!
+    }
+    @discardableResult func commit(_ manager: WallpaperManager, _ record: String, _ image: NSImage?,
+                                   runtime: WallpaperRuntimeKind = .web) throws -> PlaybackSwitchTicket {
+        let ticket = try request(manager, record, runtime: runtime)
         let endpoint = NativeEndpoint(ticket)
         endpoint.onFinalize = { RuntimeFrameDelivery.recordID = record; RuntimeFrameDelivery.image = image }
         manager.switchPrepared(ticket, endpoint: endpoint.endpoint); endpoint.show(manager)
@@ -320,6 +323,35 @@ extension SceneDaemonClient {
         return ticket
     }
     let red = try jpeg(255, 0), blue = try jpeg(0, 255)
+    do {
+        let manager = try setup()
+        let current = try commit(manager, "current", red)
+        let candidate = try request(manager, "candidate", runtime: .scene)
+        manager.settings.volume = 37
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        manager.switchFailed(candidate, reason: "controlled preparation failure")
+        RuntimeFrameDelivery.workers.removeFirst()()
+        RuntimeFrameDelivery.mains.removeFirst()()
+        checks["candidate-failure-and-volume-change-keep-the-committed-sync"] = try desktop.attempts.count == 2
+            && manager.playbackSwitch.committed?.ticket == current && rgb(desktop.urls[0]!)[0] > 0.8
+    }
+    do {
+        let manager = try setup()
+        let current = try commit(manager, "lost", red)
+        let pending = RuntimeFrameDelivery.delayed.removeFirst()
+        manager.switchLost(current, reason: "controlled output loss")
+        checks["lost-output-releases-delayed-capture"] = pending.isCancelled && manager.desktopFrameSync == nil
+    }
+    do {
+        let manager = try setup()
+        try commit(manager, "quitting", red)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        RuntimeFrameDelivery.workers.removeFirst()()
+        manager.restoreSystemDesktopWallpaperOnTermination()
+        RuntimeFrameDelivery.mains.removeFirst()()
+        checks["termination-retires-an-encoded-but-undelivered-frame"] = try desktop.attempts.isEmpty
+            && temporaryFrames(manager).isEmpty
+    }
     do {
         let manager = try setup()
         let prior = desktop.urls[1]
@@ -360,9 +392,30 @@ extension SceneDaemonClient {
         RuntimeFrameDelivery.delayed.removeFirst().perform()
         manager.setSyncSystemWallpaperEnabled(false)
         manager.setSyncSystemWallpaperEnabled(true)
-        RuntimeFrameDelivery.workers.removeFirst()(); RuntimeFrameDelivery.mains.removeFirst()()
+        RuntimeFrameDelivery.workers.removeFirst()()
         checks["turning-sync-back-on-does-not-revive-cancelled-encoding"] = try desktop.attempts.isEmpty
-            && temporaryFrames(manager).isEmpty
+            && RuntimeFrameDelivery.mains.isEmpty && temporaryFrames(manager).isEmpty
+    }
+    do {
+        let manager = try setup()
+        try commit(manager, "first", red)
+        let obsolete = RuntimeFrameDelivery.delayed.removeFirst()
+        try commit(manager, "next", blue)
+        let pending = RuntimeFrameDelivery.delayed.removeFirst()
+        manager.stopCurrentPlayback()
+        checks["replacement-and-stop-release-delayed-captures"] = obsolete.isCancelled && pending.isCancelled
+            && manager.desktopFrameSync == nil && RuntimeFrameDelivery.captures == 0
+    }
+    do {
+        let manager = try setup()
+        try commit(manager, "bulk", red)
+        let delayed = RuntimeFrameDelivery.delayed.removeFirst()
+        var preferences = manager.settings
+        preferences.syncSystemWallpaper = false
+        manager.settings = preferences
+        preferences.syncSystemWallpaper = true
+        manager.settings = preferences
+        checks["replacing-preferences-cancels-the-delayed-capture"] = delayed.isCancelled && manager.desktopFrameSync == nil
     }
     do {
         let manager = try setup()
@@ -394,14 +447,25 @@ extension SceneDaemonClient {
         let b = try commit(manager, "B", blue); RuntimeFrameDelivery.delayed.removeFirst().perform()
         RuntimeFrameDelivery.workers.remove(at: 1)(); RuntimeFrameDelivery.workers.removeFirst()()
         RuntimeFrameDelivery.mains.removeFirst()()
-        let copied = desktop.urls[0]!, color = try rgb(copied), attempts = desktop.attempts.count
-        RuntimeFrameDelivery.mains.removeFirst()()
+        let copied = desktop.urls[0]!, color = try rgb(copied)
         checks["runtime-sync-reversed-workers-publish-the-current-blue-frame"] = a != b && color[2] > 0.8 && color[0] < 0.2
             && manager.playbackSwitch.committed?.ticket == b && copied.lastPathComponent.hasPrefix("system-wallpaper-active-")
-        let remaining = try temporaryFrames(manager)
-        checks["runtime-sync-stale-main-cannot-write-and-releases-its-temporary-frame"] = attempts == 2
-            && desktop.attempts.count == attempts && remaining.isEmpty
+        checks["superseded-worker-skips-encoding"] = try desktop.attempts.count == 2
+            && RuntimeFrameDelivery.mains.isEmpty && temporaryFrames(manager).isEmpty
         checks["runtime-sync-keeps-the-original-five-second-capture-request"] = RuntimeFrameDelivery.delays == [5, 5]
+    }
+    do {
+        let manager = try setup()
+        for image in [red, blue] {
+            try commit(manager, "same-record", image)
+            RuntimeFrameDelivery.delayed.removeFirst().perform()
+            RuntimeFrameDelivery.workers.removeFirst()()
+        }
+        let frames = try temporaryFrames(manager)
+        RuntimeFrameDelivery.mains.removeLast()()
+        RuntimeFrameDelivery.mains.removeFirst()()
+        checks["runtime-sync-stale-main-cannot-write-and-releases-its-temporary-frame"] = try frames.count == 2
+            && desktop.attempts.count == 2 && rgb(desktop.urls[0]!)[2] > 0.8 && temporaryFrames(manager).isEmpty
     }
     do {
         var manager: WallpaperManager? = try setup()

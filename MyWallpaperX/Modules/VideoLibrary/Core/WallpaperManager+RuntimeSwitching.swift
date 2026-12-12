@@ -381,7 +381,7 @@ extension WallpaperManager {
                 if sceneQualityReload?.candidate == ticket { sceneQualityReload = nil }
                 let hasSource = libraryPlaybackSequence.committed?.ticket == ticket
                 if playbackSwitch.pending == nil { switchDeadline?.cancel() }
-                pendingSystemWallpaperSyncWorkItem?.cancel()
+                desktopFrameSync = nil
                 currentWallpaper = nil
                 lastWorkshopPlaybackRecordID = nil
                 isPlaying = false
@@ -413,7 +413,7 @@ extension WallpaperManager {
             videoLibrary.recordInitialIndexUserSelection(wallpaper)
         }
         switchDeadline?.cancel()
-        pendingSystemWallpaperSyncWorkItem?.cancel()
+        desktopFrameSync = nil
         if !recovery {
             pendingWallpaper = nil
             switch value {

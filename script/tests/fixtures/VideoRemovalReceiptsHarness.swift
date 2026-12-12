@@ -86,7 +86,7 @@ private final class WallpaperManager {
     var playbackIntentEpoch: UInt64 = 0
     var lastWorkshopPlaybackRecordID: String?
     var switchDeadline: DispatchWorkItem?
-    var pendingSystemWallpaperSyncWorkItem: DispatchWorkItem?
+    var desktopFrameSync: AnyObject?
     var isPlaying = true
     var libraryPlaybackStopped: (() -> Void)?
     var saves: [Bool] = []

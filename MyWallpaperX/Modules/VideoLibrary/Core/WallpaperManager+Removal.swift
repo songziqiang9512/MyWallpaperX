@@ -103,7 +103,7 @@ extension WallpaperManager {
         SceneDaemonClient.shared.stop()
         guard playbackIntentEpoch == epoch else { return }
         switchDeadline?.cancel()
-        pendingSystemWallpaperSyncWorkItem?.cancel()
+        desktopFrameSync = nil
         isPlaying = false
         guard playbackIntentEpoch == epoch else { return }
         libraryPlaybackStopped?()

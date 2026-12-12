@@ -252,13 +252,20 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
     types = core / 'WallpaperLibrarySupport.swift'
     support = sources[-1]
     body = support.read_text()
-    body = body.replace('// ACTUAL_SYNC_METHOD', declaration(application.read_text(), '    func updateCommittedVideoStill('))
+    playback_settings = core / 'WallpaperManager+PlaybackSettings.swift'
+    sync = tree / 'MyWallpaperX/Core/PlaybackControl/DesktopFrameSync.swift'
+    settings = declaration(manager.read_text(), '    @Published var settings:')
+    body = body.replace('// ACTUAL_SETTINGS', settings.replace('@Published ', '').replace('WallpaperSettings', 'Settings'))
+    body = body.replace('// ACTUAL_SYNC_METHOD', '\n'.join([
+        '@MainActor ' + declaration(application.read_text(), '    func updateCommittedVideoStill('),
+        declaration(playback_settings.read_text(), '    func setSyncSystemWallpaperEnabled('),
+    ]))
     support.write_text(body)
     static = core / 'WallpaperManager+StaticFramePipeline.swift'
     actual_static = work / static.name; shutil.copy2(static, actual_static)
-    for path in [common, fixture, application, removal, types]:
+    for path in [common, fixture, application, playback_settings, sync, removal, types]:
         hashes[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return [*sources, actual_static], hashes
+    return [*sources, actual_static, sync], hashes
 
 
 class VideoThumbnailPrefetchTests(unittest.TestCase):
