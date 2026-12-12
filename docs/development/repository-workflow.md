@@ -76,7 +76,8 @@ Swift 格式用 Xcode 自带 `swift-format`：`script/governance/format_swift_ch
 - 按真实行为写产品测试；静态治理可检查文件、索引与结构，但不冒充产品行为。源码字符串断言的存量冻结只覆盖检测器明示的范围，不能据此宣称测试已经行为化。
 - 先保留当前正确行为，再按职责拆解。新增抽象必须有实际消费者与生命周期；共享 owner 变更检查迟到事件、取消、重入、释放及下一次操作，不用多一层 wrapper 掩盖错误 owner。
 - 文档角色在 `docs/document-role-index.json` 唯一登记。导航只提供链接；当前状态拥有当前事实；参考资料不决定产品行为；稳定合同和计划分别拥有目标与顺序。所有非忽略 docs Markdown（包括未提交新文件）都被检查，未声明角色不会逃过发现。
-- 文档正文受 `document_health` 只降预算约束。新增、扩展、移动、合并或退役由 owner、reason、仓库内 decision 说明，在 baseline 的 `adjustments` 精确登记 section/path 及前后规范 JSON 的 SHA256。单次核对精确端点；累计基线沿该 Git 祖先区间已提交的登记与实际预算下降串联，缺任一依据即拒绝；后继登记可替换当前旧记录，不另设台账。正文、归档载荷、锚点、索引与硬上限仍校验；机器核一致性，不代替人工设计批准。`lastReviewed` 用 UTC+08 日期绑定 Git 维护或 hash 导航审计，不代表运行复验。
+- 现役正文由角色索引确定，单篇最多 600 行。扩展前先删除已完成过程与重复说明，普通修订无需登记行数、字节或预算变动。新增、迁移、合并和退役要同步角色、入口与引用。
+- 归档内容、永久锚点和快照边界仍由 `document_health` 核对。调整归档或快照时，在基线 `adjustments` 中登记对应路径、前后标识、责任方、原因和仓库内决策依据。`lastReviewed` 采用 UTC+08 日期，说明 Git 维护记录或实际核对的导航范围和局限。
 - `check_test_assertions.py --census-expressions` 输出v1之外的字面量membership断言及operand供溯源；里面包含合法行为检查，不能整体算作源码形状债或直接扩正则执法。
 - 运行前选定必要报告、失败证据和截图；静态身份只留一份，不重复生成同类摘要。每轮清理本轮已结束的可重建执行环境，最终证据按[产物保留规则](../../.agents/skills/mywallpaperx-maintainer/references/artifact-governance.md)限量留存；`promote_scene_evidence.py --prune-expired`清理工具登记的到期包，唯一失败证据可明确保护。旧材料归档不代表磁盘空间已释放。
 - 结束前核对实际 diff、行为结果、未覆盖风险与其他会话改动。独立审查绑定具体内容；“无发现”不替代执行证据。提交、推送和发布状态分别报告，不能把它们合成“完成”。
@@ -100,7 +101,7 @@ Swift 格式用 Xcode 自带 `swift-format`：`script/governance/format_swift_ch
 | `check_code_health.py` | 管理目录内 Swift 的1000行上限（含fixtures）；其他语言、第三方来源和职责质量须人工核查，不代表全语言已达标。 |
 | `check_design_gate.py` | 上述已登记设计的准入；无法发现所有新能力，也不代替设计审查。 |
 | `check_scene_dependencies.py` / `check_scene_defense.py` / 结构清单 | 各自声明的依赖试点、重复/无消费者/吞错与家族预算；不代表全部架构质量。 |
-| `document_registry.py` / `document_health.py` / 链接测试 | 文档登记、入口、角色、预算、归档完整性及链接；内容是否仍符合实现须实际复核。 |
+| `document_registry.py` / `document_health.py` / 链接测试 | 文档登记、入口、角色、正文上限、归档完整性及链接；内容是否仍符合实现须实际复核。 |
 | `check_repository_artifacts.py` / `repository_residue.py` | Git可见大文件与已知残留路径；不扫描或清理整块磁盘。 |
 | `promote_scene_evidence.py` | 显式晋升的runs包预算/期限，调用 `--prune-expired` 才清理；其他临时环境按产物规则收尾。 |
 

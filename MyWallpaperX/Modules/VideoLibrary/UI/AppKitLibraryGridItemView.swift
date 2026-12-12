@@ -226,18 +226,13 @@ final class AppKitWallpaperItem: WallpaperCardCollectionViewItem, WallpaperGridH
                 self.thumbnailImageView.image = nil
                 self.placeholderLabel.isHidden = false
                 let normalizedPath = wallpaperManager.normalizedPath(wallpaper.path)
-                if !wallpaperManager.normalizedSourcePathExists(wallpaper.path) {
+                self.placeholderLabel.toolTip = nil
+                if !wallpaperManager.pathExists(normalizedPath) {
                     self.placeholderLabel.stringValue = String(localized: "Check the file path")
-                    self.placeholderLabel.toolTip = nil
-                } else if wallpaperManager.isThumbnailGenerationInFlight(for: normalizedPath) {
-                    self.placeholderLabel.stringValue = String(localized: "Generating...")
-                    self.placeholderLabel.toolTip = nil
                 } else if wallpaperManager.hasRecentThumbnailGenerationFailure(for: normalizedPath) {
                     self.placeholderLabel.stringValue = String(localized: "Couldn’t Generate Thumbnail")
-                    self.placeholderLabel.toolTip = nil
                 } else {
                     self.placeholderLabel.stringValue = String(localized: "Generating...")
-                    self.placeholderLabel.toolTip = nil
                 }
             }
         }

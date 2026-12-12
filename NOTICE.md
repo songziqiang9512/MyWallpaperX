@@ -6,7 +6,7 @@ MyWallpaperX 项目自有代码（另有许可声明者除外）按 **GNU Genera
 
 本软件可以在 GPL 3.0 规定的条件下修改和再分发，不附带任何担保，包括适销性或特定用途适用性担保。分发者须遵守完整许可证，包括适用的对应源码提供及声明保留要求。
 
-项目源码与正式版本：[songziqiang9512/MyWallpaperX](https://github.com/songziqiang9512/MyWallpaperX)。每个正式 Release 的源码由其 `build-<version>` 标签固定；重建入口见 [README](README.md#开发与贡献)。
+项目源码与正式版本：[songziqiang9512/MyWallpaperX](https://github.com/songziqiang9512/MyWallpaperX)。每个正式 Release 的源码由其 `build-<version>` 标签固定；本地调试构建见[构建脚本](script/build/run_checkpoint_build.sh)。
 
 ## 第三方代码、组件与资源
 

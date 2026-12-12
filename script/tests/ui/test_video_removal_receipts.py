@@ -35,7 +35,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         cache = removal.with_name("WallpaperManager+CachePipeline.swift").read_text()
         source = removal.read_text()
         methods = "\n".join(declaration(source, signature) for signature in (
-            "    struct RemovalRecord", "    func enqueueDeletionTask(", "    private func removeThumbnailCache(",
+            "    struct RemovalRecord", "    func enqueueDeletionTask(",
             "    @discardableResult\n    func removeDerivedAssets(", "    func purgeMissingIndexedWallpapersFromLibrary(", "    func applyLibraryRemoval(",
             "    func clearCurrentWallpaperReference(", "    func stopCurrentPlayback(",
             "    func removalRecord(", "    private func removeFileIfExists(",

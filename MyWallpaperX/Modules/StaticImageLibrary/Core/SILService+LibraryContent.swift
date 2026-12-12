@@ -1,18 +1,12 @@
 import Foundation
 
 extension SILService {
-    func libraryContentItems(from values: [SILWallpaper], reusing previous: [WallpaperContentItem],
-                             refreshAvailability: Bool = false) async -> [WallpaperContentItem] {
-        let old = Dictionary(previous.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })
-        // SILWallpaper remains the source model on its current actor. Only
-        // immutable references, paths and the prior result cross to the worker.
+    func libraryContentItems(from values: [SILWallpaper],
+        reusing previous: ((WallpaperReference, String) -> WallpaperContentItem?)? = nil) async -> [WallpaperContentItem] {
+        // SILWallpaper stays on its actor. Only immutable file inputs cross to the worker.
         let inputs = values.map { value in
             let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: value.id)
-            let reuse = old[reference].flatMap { item -> Bool? in
-                guard !refreshAvailability,
-                      item.locator.path?.utf8.elementsEqual(value.path.utf8) == true else { return nil }
-                return item.publishedAvailability.isAvailable
-            }
+            let reuse = previous?(reference, value.path)?.publishedAvailability.isAvailable
             return (reference, value.path, reuse)
         }
         let worker = Task.detached(priority: .utility) {

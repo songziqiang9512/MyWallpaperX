@@ -197,10 +197,7 @@ enum DebugWebPlaybackRunner {
         }
     }
 
-    /// 双击完成序倒置的实机验证序列：`--mwx-debug-web-rapid-double-launch <idA>,<idB>`
-    /// 在 A（冷缓存）解析在飞时点击 B（应预热），观察 `.steamWorkshopWebWallpaperReadyToPlay`
-    /// 实际发布序与最终壁纸归属——点击代际护栏下，B 点击之后只允许 B 的通知存在，
-    /// 最终引擎记录必须是 B。
+    /// After the second click only its selection may reach the execution endpoint.
     private static func scheduleRapidDoubleLaunchSequence(rawItemIDs: String) {
         let itemIDs = rawItemIDs
             .split(separator: ",")
@@ -212,17 +209,6 @@ enum DebugWebPlaybackRunner {
         }
         let firstID = itemIDs[0]
         let secondID = itemIDs[1]
-
-        // 通知发布序记录（代际护栏的判据面：post 事件本身）。
-        let postedObserver = NotificationCenter.default.addObserver(
-            forName: .steamWorkshopWebWallpaperReadyToPlay,
-            object: nil,
-            queue: .main
-        ) { note in
-            let recordID = note.userInfo?["recordID"] as? String ?? "-"
-            let elapsed = String(format: "%.0f", Date().timeIntervalSinceReferenceDate * 1000)
-            NSLog("MWX DEBUG RAPID LAUNCH: posted record=%@ atMs=%@", recordID, elapsed)
-        }
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
             guard hasUsableWorkshopRoot else {
@@ -255,7 +241,6 @@ enum DebugWebPlaybackRunner {
                     host?.observation?.phase ?? "unavailable",
                     host?.observation?.surfaces ?? -1
                 )
-                NotificationCenter.default.removeObserver(postedObserver)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
                     NSApp.terminate(nil)
                 }

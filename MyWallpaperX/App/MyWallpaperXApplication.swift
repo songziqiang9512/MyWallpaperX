@@ -158,7 +158,7 @@ enum MyWallpaperXApplication {
                 let epoch = pending.ticket.epoch
                 WallpaperEngine.shared.adoptIntentEpoch(epoch)
                 adapter?.prepareProcess(requestID: id)
-                return (
+                return WebPlaybackProcessPreparation(
                     requestID: id,
                     cancel: { [weak adapter] in
                         adapter?.cancelPreparedProcess(requestID: id)
@@ -168,7 +168,17 @@ enum MyWallpaperXApplication {
                         }
                     },
                     isCurrent: { manager.acceptsLibraryPlayback(pending) },
-                    intentEpoch: epoch
+                    submit: { context, profile, lifetime in
+                        let accepted = WallpaperLibraryPlaybackRouting.submitWeb(context, profile: profile, lifetime: lifetime,
+                            requestID: id, pending: pending, manager: manager, workshop: .shared)
+#if DEBUG
+                        if accepted && CommandLine.arguments.contains("--mwx-debug-web-rapid-double-launch") {
+                            NSLog("MWX DEBUG RAPID LAUNCH: posted record=%@ atMs=%.0f", context.recordID,
+                                  Date().timeIntervalSinceReferenceDate * 1000)
+                        }
+#endif
+                        return accepted
+                    }
                 )
             }
         }

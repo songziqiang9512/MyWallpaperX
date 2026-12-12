@@ -79,7 +79,10 @@ private final class SceneDaemonClient {
 
 private final class WallpaperManager {
     var protectedSystemDesktopURLs = Set<URL>()
-    let cacheGenerationLock = NSLock()
+    struct PreviewTasks {
+        func remove(_ path: String, deleting: () -> Void) { deleting() }
+    }
+    let previewTasks = PreviewTasks()
     let deletionQueue = DispatchQueue(label: "mwx.tests.video-removal", qos: .utility)
     let probe = DerivedFileProbe()
     private var storedWallpapers: [VideoWallpaper] = []
@@ -95,8 +98,6 @@ private final class WallpaperManager {
     var pendingWallpaper: VideoWallpaper?
     var wallpaperIndexSaveEpoch: UInt64 = 0
     var playbackIntentEpoch: UInt64 = 0
-    var allowsLibraryMutation = true
-    var preservesLegacyMigrationInputs = false
     var lastWorkshopPlaybackRecordID: String?
     var switchDeadline: DispatchWorkItem?
     var pendingSystemWallpaperSyncWorkItem: DispatchWorkItem?
@@ -111,9 +112,6 @@ private final class WallpaperManager {
     let thumbnailCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("thumbs")
     // ACTUAL_STATIC_SLOT_METHODS
     func cacheKey(forNormalizedPath path: String) -> String { path }
-    func clearThumbnailGenerationFailure(for path: String) {}
-    func removeThumbnailInFlight(for path: String) {}
-    func finishStaticFrameSchedule(for path: String) {}
     func persistCurrentWallpaperSnapshot() {}
     func stopAutoSwitchTimer() {}
     func presentAutoRemovedMissingIndexedFilesAlert(titles: [String]) { autoRemovedTitles.append(titles) }
@@ -141,7 +139,6 @@ private final class SILService {
         get { wallpaperReads += 1; return storedWallpapers }
         set { storedWallpapers = newValue }
     }
-    var allowsLibraryMutation = true
     var metadataLoadGeneration: UInt64 = 0
     private static func normalizedPath(_ path: String) -> String { URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path }
     // ACTUAL_IMAGE_SOURCE_DELETE
@@ -297,12 +294,14 @@ private final class SILService {
                 && receipts.allSatisfy { $0.items.first?.succeeded == true } && manager.wallpapers.count == 2
         }
         do {
-            let manager = WallpaperManager(), original = try row("readonly", "one")
-            manager.wallpapers = [original]; manager.allowsLibraryMutation = false
+            let manager = WallpaperManager(), original = try row("still-in-use", "one")
+            manager.wallpapers = [original]
+            let (ticket, _) = manager.playbackSwitch.begin(.systemStill)
+            manager.switchSelections[ticket.id] = .systemStill(URL(fileURLWithPath: original.path))
             _ = PhysicalFileProbe.shared.begin()
             var receipts: [WallpaperSourceDeletionResult] = []
             manager.deleteSourceFiles([original]) { receipts.append($0) }; drain(manager)
-            checks["recovery-readonly-refuses-before-queue-or-unlink"] = manager.wallpapers == [original] && intact(original)
+            checks["pending-static-desktop-refuses-source-unlink"] = manager.wallpapers == [original] && intact(original)
                 && derivedPresent(original) && PhysicalFileProbe.shared.reads.isEmpty && receipts.count == 1
                 && receipts[0].items.first?.succeeded == false && manager.saves.isEmpty
         }
@@ -390,11 +389,10 @@ private final class SILService {
             let manager = WallpaperManager(), missing = try row("purge", "missing"), neighbor = try row("purge", "neighbor")
             try FileManager.default.removeItem(atPath: missing.path)
             manager.wallpapers = [missing, neighbor]
-            manager.preservesLegacyMigrationInputs = true
-            manager.purgeMissingIndexedWallpapersFromLibrary([missing], notifyUser: true)
-            checks["recovery-blocks-automatic-purge-before-derived-or-index-writes"] = manager.wallpapers == [missing, neighbor]
+            let stale = VideoWallpaper(id: "previous-id", title: "removed", path: missing.path)
+            manager.purgeMissingIndexedWallpapersFromLibrary([stale], notifyUser: true)
+            checks["stale-index-id-cannot-purge-replacement-or-its-derived-files"] = manager.wallpapers == [missing, neighbor]
                 && derivedPresent(missing) && manager.probe.reads.isEmpty && manager.saves.isEmpty && manager.autoRemovedTitles.isEmpty
-            manager.preservesLegacyMigrationInputs = false
             manager.purgeMissingIndexedWallpapersFromLibrary([missing], notifyUser: true)
             checks["real-missing-source-purge-keeps-neighbor-and-cleans-only-derived-index-facts"] = manager.wallpapers == [neighbor]
                 && intact(neighbor) && derivedPresent(neighbor) && derived(missing).allSatisfy { !FileManager.default.fileExists(atPath: $0) }

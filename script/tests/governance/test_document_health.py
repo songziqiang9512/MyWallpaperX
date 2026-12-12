@@ -12,7 +12,7 @@ import tempfile
 import subprocess
 import unittest
 
-from script.governance.document_health import ROOT, BASELINE, anchors, body_size, load_json, main, schema_errors, ratchet_errors, required_adjustments, review_errors, validate
+from script.governance.document_health import ROOT, BASELINE, anchors, committed_baseline, load_json, main, schema_errors, ratchet_errors, required_adjustments, review_errors, validate
 
 
 class DocumentHealthTests(unittest.TestCase):
@@ -25,47 +25,31 @@ class DocumentHealthTests(unittest.TestCase):
         self.body = '# Authority\n\n<a id="snapshot"></a>\nShort overview.\n<a id="contract"></a>\nContract.\n'
         (self.root / self.path).write_text(self.body)
         self.index = {'documents': [{'path': self.path, 'role': 'current-state'}]}
-        self.baseline = {'schemaVersion': 1, 'maxReviewAgeDays': 60,
-                         'bodies': {self.path: body_size(self.body)}, 'archives': [],
+        self.baseline = {'schemaVersion': 2, 'maxReviewAgeDays': 60, 'archives': [],
                          'snapshots': [{'path': self.path, 'start': 'snapshot', 'end': 'contract'}]}
 
-    def test_new_authority_and_body_growth_fail_without_budget(self):
-        self.assertEqual(validate(self.root, self.index, self.baseline), [])
-        (self.root / self.path).write_text(self.body + 'New unsupported narrative.\n')
-        self.assertTrue(any('exceeds baseline' in e for e in validate(self.root, self.index, self.baseline)))
-        self.baseline['bodies'] = {}
-        self.assertTrue(any('unbudgeted' in e for e in validate(self.root, self.index, self.baseline)))
+    def test_role_index_alone_selects_current_bodies_and_applies_the_limit(self):
+        path = 'docs/second.md'
+        self.index['documents'].append({'path': path, 'role': 'active-plan'})
+        for count in (600, 5, 601):
+            (self.root / path).write_text('Current content.\n' * count)
+            errors = validate(self.root, self.index, self.baseline)
+            self.assertEqual(errors, [f'{path}: retained authority body exceeds 600 lines'] if count > 600 else [])
 
-    def test_ratchet_rejects_budget_growth_removal_archive_rewrite_and_age_extension(self):
-        old = copy.deepcopy(self.baseline)
-        old['maxReviewAgeDays'] = 59
+    def test_old_git_baseline_retains_archive_and_age_protection(self):
+        old = dict(self.baseline, schemaVersion=1, bodies={self.path: {'bytes': 1, 'lines': 1}},
+                   adjustments=[{'section': 'bodies'}], maxReviewAgeDays=59)
         old['archives'] = [{'source': self.path, 'archive': 'docs/history/one.md', 'anchors': ['one'], 'preservedBodySHA256': 'a' * 64}]
-        new = copy.deepcopy(old)
-        new['bodies'][self.path]['bytes'] += 1
-        new['archives'][0]['preservedBodySHA256'] = 'b' * 64
-        new['maxReviewAgeDays'] += 1
-        self.assertEqual(len(ratchet_errors(old, new)), 3)
-        del new['bodies'][self.path]
-        self.assertTrue(any('removed' in e for e in ratchet_errors(old, new)))
+        self.assertTrue(schema_errors(old))
+        prior = committed_baseline(json.dumps(old))
+        errors = ratchet_errors(prior, self.baseline)
+        self.assertTrue(any('archive identity' in e for e in errors))
+        self.assertTrue(any('freshness' in e for e in errors))
 
     def record_adjustments(self, old, new, decision=None):
         new['adjustments'] = [dict(change, owner='documentation', reason='Reviewed capability or lifecycle change',
                                    decision=decision or self.path + '#contract')
                               for change in required_adjustments(old, new)]
-
-    def test_documented_growth_is_exact_and_does_not_allow_following_growth(self):
-        old = copy.deepcopy(self.baseline)
-        text = self.body + 'New capability and its acceptance contract.\n'
-        (self.root / self.path).write_text(text)
-        self.baseline['bodies'][self.path] = body_size(text)
-        self.assertTrue(ratchet_errors(old, self.baseline))
-        self.record_adjustments(old, self.baseline)
-        self.assertEqual(ratchet_errors(old, self.baseline), [])
-        self.assertEqual(validate(self.root, self.index, self.baseline), [])
-        committed = copy.deepcopy(self.baseline)
-        self.baseline['bodies'][self.path]['bytes'] += 1
-        self.assertTrue(ratchet_errors(old, self.baseline))
-        self.assertTrue(ratchet_errors(committed, self.baseline))
 
     def test_authority_can_move_or_retire_with_bound_decision(self):
         for role, destination in (('current-state', 'docs/renamed.md'),
@@ -74,7 +58,6 @@ class DocumentHealthTests(unittest.TestCase):
                 old = copy.deepcopy(self.baseline)
                 new = copy.deepcopy(old)
                 (self.root / destination).write_text(self.body)
-                new['bodies'] = {destination: body_size(self.body)} if role == 'current-state' else {}
                 new['snapshots'] = [dict(old['snapshots'][0], path=destination)] if role == 'current-state' else []
                 index = {'documents': [{'path': destination, 'role': role}]}
                 self.assertTrue(ratchet_errors(old, new))
@@ -82,9 +65,6 @@ class DocumentHealthTests(unittest.TestCase):
                 self.assertEqual(ratchet_errors(old, new), [])
                 self.assertEqual(validate(self.root, index, new), [])
                 if role == 'current-state':
-                    new['bodies'][destination]['bytes'] += 1
-                    self.assertTrue(ratchet_errors(old, new))
-                    new['bodies'][destination]['bytes'] -= 1
                     new['snapshots'][0]['end'] = 'another-boundary'
                     self.assertTrue(ratchet_errors(old, new))
 
@@ -111,7 +91,7 @@ class DocumentHealthTests(unittest.TestCase):
         old = copy.deepcopy(self.baseline)
         text = self.body + 'Line\n' * 601
         (self.root / self.path).write_text(text)
-        self.baseline['bodies'][self.path] = body_size(text)
+        self.baseline['snapshots'] = []
         self.record_adjustments(old, self.baseline)
         self.assertEqual(ratchet_errors(old, self.baseline), [])
         self.assertTrue(any('600 lines' in e for e in validate(self.root, self.index, self.baseline)))
@@ -121,7 +101,7 @@ class DocumentHealthTests(unittest.TestCase):
 
     def test_malformed_and_duplicate_adjustments_are_rejected(self):
         old = copy.deepcopy(self.baseline)
-        self.baseline['bodies'][self.path]['bytes'] += 1
+        self.baseline['snapshots'] = []
         self.record_adjustments(old, self.baseline)
         for field, value in (('section', []), ('path', '../outside.md'), ('before', 'invalid'),
                              ('reason', ''), ('owner', None), ('decision', 'docs/../outside.md')):
@@ -145,9 +125,7 @@ class DocumentHealthTests(unittest.TestCase):
         git('add', str(BASELINE))
         git('commit', '-qm', 'Initial document baseline')
         old = copy.deepcopy(self.baseline)
-        text = self.body + 'Expanded contract.\n'
-        (self.root / self.path).write_text(text)
-        self.baseline['bodies'][self.path] = body_size(text)
+        self.baseline['snapshots'] = []
         for documented in (False, True):
             if documented:
                 self.record_adjustments(old, self.baseline)
@@ -159,38 +137,6 @@ class DocumentHealthTests(unittest.TestCase):
             self.assertEqual(code, 0 if documented else 1)
             self.assertFalse(result['baselineBootstrap'])
             self.assertEqual(len(result['requiredAdjustments']), 1)
-
-    def test_exact_historical_growth_chain_and_reduction_preserve_ratchet(self):
-        old = copy.deepcopy(self.baseline)
-        first = copy.deepcopy(old)
-        first['bodies'][self.path]['bytes'] += 20
-        self.record_adjustments(old, first)
-        second = copy.deepcopy(first)
-        second['bodies'][self.path]['bytes'] += 10
-        self.record_adjustments(first, second)
-        self.assertEqual(ratchet_errors(old, second, ((old, first),)), [])
-        reduced = copy.deepcopy(first)
-        reduced['adjustments'] = []
-        reduced['bodies'][self.path]['bytes'] -= 10
-        final = copy.deepcopy(reduced)
-        final['bodies'][self.path]['bytes'] += 30
-        self.record_adjustments(reduced, final)
-        self.assertTrue(ratchet_errors(old, final))
-        history = ((old, first), (first, reduced))
-        self.assertEqual(ratchet_errors(old, final, history), [])
-        # Removing a growth receipt or changing its endpoint cannot be inferred.
-        for field, value in (('before', 'e' * 64), ('after', 'f' * 64), ('path', 'docs/other.md')):
-            broken = copy.deepcopy(first)
-            broken['adjustments'][0][field] = value
-            self.assertTrue(ratchet_errors(old, final, ((old, broken), (broken, reduced))))
-        missing = copy.deepcopy(first)
-        missing['adjustments'] = []
-        missing_reduced = copy.deepcopy(reduced)
-        missing_reduced['adjustments'] = []
-        self.assertTrue(ratchet_errors(old, final, ((old, missing), (missing, missing_reduced))))
-        tightened = copy.deepcopy(old)
-        tightened['maxReviewAgeDays'] -= 1
-        self.assertTrue(any('freshness' in e for e in ratchet_errors(tightened, final, history)))
 
     def test_new_archive_then_reviewed_payload_change_needs_both_receipts(self):
         old = copy.deepcopy(self.baseline)
@@ -230,8 +176,8 @@ class DocumentHealthTests(unittest.TestCase):
         commit(old)
         base = git('rev-parse', 'HEAD').stdout.strip()
         first = copy.deepcopy(old)
-        (self.root / self.path).write_text(self.body + 'First expansion.\n')
-        first['bodies'][self.path] = body_size((self.root / self.path).read_text())
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n')
+        first['snapshots'][0]['end'] = 'other'
         self.record_adjustments(old, first)
         # A receipt on an unmerged branch cannot authorize the main branch.
         git('checkout', '-qb', 'unmerged-receipt')
@@ -239,11 +185,11 @@ class DocumentHealthTests(unittest.TestCase):
         git('checkout', '-q', '--detach', base)
         no_receipt = copy.deepcopy(first)
         no_receipt['adjustments'] = []
-        (self.root / self.path).write_text(self.body + 'First expansion.\n')
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n')
         commit(no_receipt)
         final = copy.deepcopy(first)
-        (self.root / self.path).write_text(self.body + 'First expansion.\nSecond expansion.\n')
-        final['bodies'][self.path] = body_size((self.root / self.path).read_text())
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n<a id="end"></a>\n')
+        final['snapshots'] = []
         self.record_adjustments(first, final)
         baseline_file.write_text(json.dumps(final))
         self.assertEqual(check()[0], 1)
@@ -252,30 +198,21 @@ class DocumentHealthTests(unittest.TestCase):
         git('checkout', '-q', '--detach', base)
         invalid = copy.deepcopy(first)
         invalid['adjustments'][0]['decision'] = self.path + '#missing'
-        (self.root / self.path).write_text(self.body + 'First expansion.\n')
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n')
         commit(invalid)
-        (self.root / self.path).write_text(self.body + 'First expansion.\nSecond expansion.\n')
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n<a id="end"></a>\n')
         commit(final)
         self.assertEqual(check()[0], 1)
         # Restore the recorded transition on the actual ancestor chain.
         git('checkout', '-q', '--detach', base)
-        (self.root / self.path).write_text(self.body + 'First expansion.\n')
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n')
         commit(first)
-        (self.root / self.path).write_text(self.body + 'First expansion.\nSecond expansion.\n')
+        (self.root / self.path).write_text(self.body + '<a id="other"></a>\n<a id="end"></a>\n')
         commit(final)
         self.assertEqual(check()[0], 0)
-        # A smaller uncommitted budget can follow a recorded expansion naturally.
-        reduced = copy.deepcopy(final)
-        (self.root / self.path).write_text(self.body + 'First expansion.\n')
-        reduced['bodies'][self.path] = body_size((self.root / self.path).read_text())
-        baseline_file.write_text(json.dumps(reduced))
-        self.assertEqual(check()[0], 0)
-        (self.root / self.path).write_text(self.body)
-        reduced['bodies'][self.path] = body_size(self.body)
-        commit(reduced)
-        (self.root / self.path).write_text(self.body + 'First expansion.\nSecond expansion.\n')
-        baseline_file.write_text(json.dumps(final))
-        self.assertEqual(check()[0], 1)  # Dirty growth needs a receipt from HEAD's tighter budget.
+        # A new change relative to HEAD needs its own decision.
+        baseline_file.write_text(json.dumps(old))
+        self.assertEqual(check()[0], 1)
 
     def test_archive_payload_and_original_anchor_must_survive(self):
         payload = '<a id="legacy"></a>\nOriginal bounded evidence.\n'
@@ -301,7 +238,6 @@ class DocumentHealthTests(unittest.TestCase):
     def test_snapshot_is_bounded_and_ordered(self):
         text = self.body.replace('Short overview.', '\n'.join(['Detail'] * 151))
         (self.root / self.path).write_text(text)
-        self.baseline['bodies'][self.path] = body_size(text)
         self.assertTrue(any('150 lines' in e for e in validate(self.root, self.index, self.baseline)))
         (self.root / self.path).write_text(self.body.replace('id="contract"', 'id="lost"'))
         self.assertTrue(any('snapshot anchors' in e for e in validate(self.root, self.index, self.baseline)))
@@ -339,14 +275,12 @@ class DocumentHealthTests(unittest.TestCase):
 
     def test_nonfinite_boolean_and_malformed_budgets_cannot_bypass_comparisons(self):
         for number in (float('nan'), float('inf'), -1, True, False, 3.5, '4', None):
-            for field in ('lines', 'bytes'):
-                with self.subTest(number=number, field=field):
-                    invalid = copy.deepcopy(self.baseline)
-                    invalid['bodies'][self.path][field] = number
-                    self.assertTrue(schema_errors(invalid))
-                    self.assertTrue(validate(self.root, self.index, invalid))
-                    self.assertTrue(ratchet_errors(self.baseline, invalid))
-                    self.assertTrue(ratchet_errors(invalid, self.baseline))
+            with self.subTest(number=number):
+                invalid = dict(self.baseline, maxReviewAgeDays=number)
+                self.assertTrue(schema_errors(invalid))
+                self.assertTrue(validate(self.root, self.index, invalid))
+                self.assertTrue(ratchet_errors(self.baseline, invalid))
+                self.assertTrue(ratchet_errors(invalid, self.baseline))
         for field, value in (('archives', {}), ('snapshots', [None]), ('bodies', []),
                              ('maxReviewAgeDays', True), ('schemaVersion', True)):
             invalid = copy.deepcopy(self.baseline)
@@ -359,9 +293,8 @@ class DocumentHealthTests(unittest.TestCase):
     def test_paths_cannot_escape_docs_lexically_or_through_symlinks(self):
         for path in ('/tmp/out.md', 'docs/../out.md', 'docs//current.md', 'docs/./current.md',
                      'other/current.md', 'docs/current.txt', 'docs/evil\\name.md'):
-            invalid = copy.deepcopy(self.baseline)
-            invalid['bodies'] = {path: {'lines': 1, 'bytes': 1}}
-            self.assertTrue(validate(self.root, self.index, invalid), path)
+            invalid = {'documents': [{'path': path, 'role': 'active-plan'}]}
+            self.assertTrue(validate(self.root, invalid, self.baseline), path)
         outside = self.root / 'outside.md'
         outside.write_text('outside')
         (self.root / self.path).unlink()
@@ -390,12 +323,12 @@ class DocumentHealthTests(unittest.TestCase):
         self.assertIn('e-2026-test-name', anchors(text))
         self.assertNotIn('not-an-anchor', anchors(text))
 
-    def test_snapshot_contract_and_shrinking_body_cannot_leave_loose_budget(self):
+    def test_only_snapshot_changes_require_an_adjustment_when_editing_prose(self):
         new = copy.deepcopy(self.baseline)
         new['snapshots'] = []
         self.assertTrue(any('snapshot boundaries' in e for e in ratchet_errors(self.baseline, new)))
         (self.root / self.path).write_text(self.body.replace('Contract.', 'C.'))
-        self.assertTrue(any('ratchet baseline down' in e for e in validate(self.root, self.index, self.baseline)))
+        self.assertEqual(validate(self.root, self.index, self.baseline), [])
 
     def test_repository_current_authorities_archives_and_review_evidence(self):
         index = json.loads((ROOT / 'docs/document-role-index.json').read_text())

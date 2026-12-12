@@ -84,7 +84,7 @@ import UniformTypeIdentifiers
             checks["\(provider.rawValue)-native-choice-imports-same-provider-and-explicit-proof"] = alias.alias == old
                 && alias.proof == .explicitUserRelocation && new.provider == provider && new != old
                 && RelocationOpenPanel.last?.allowsMultipleSelection == false && RelocationOpenPanel.last?.canChooseDirectories == false
-                && RelocationOpenPanel.last?.prompt == "关联此文件"
+                && RelocationOpenPanel.last?.prompt == String(localized: "Associate This File")
             checks["\(provider.rawValue)-atomic-repair-keeps-playlist-favorite-and-recent-order"] = state.playlists.map(\.id) == before.playlists.map(\.id)
                 && state.members.count == 1 && state.members[0].reference == new && state.members[0].position == 0
                 && state.members[0].addedAt == before.members[0].addedAt && state.favorites.count == 1
@@ -97,8 +97,8 @@ import UniformTypeIdentifiers
                 && state.locators[0].reference == new && storedPath == selectedPath
             let actual: [WallpaperContentItem]
             if provider == .videoLibrary {
-                actual = await manager.libraryContentItems(from: manager.wallpapers, reusing: [], refreshAvailability: true)
-            } else { actual = await images.libraryContentItems(from: images.wallpapers, reusing: [], refreshAvailability: true) }
+                actual = await manager.libraryContentItems(from: manager.wallpapers)
+            } else { actual = await images.libraryContentItems(from: images.wallpapers) }
             let catalog = provider == .videoLibrary ? WallpaperLibraryCatalog(videos: actual) : WallpaperLibraryCatalog(images: actual)
             let resolved = try WallpaperLibraryQuery.resolve([old], catalog: catalog, relationships: state)[0]
             checks["\(provider.rawValue)-old-reference-resolves-through-actual-source-projection"] = resolved.reference == new
@@ -151,7 +151,7 @@ import UniformTypeIdentifiers
             coordinator.chooseReplacement(for: old)
             try await wait { presentedImportAlerts.count > alerts }
             checks["failed-original-import-never-publishes-alias-or-phantom-success"] = controller.snapshot == before
-                && manager.wallpapers.isEmpty && workspace.catalog.refreshes == 0 && presentedImportAlerts.last?.0 == "文件未关联"
+                && manager.wallpapers.isEmpty && workspace.catalog.refreshes == 0 && presentedImportAlerts.last?.0 == String(localized: "File Not Linked")
         }
         do {
             let (_, controller, workspace, manager, _, coordinator, old, _) = try await setup(.videoLibrary)
@@ -171,7 +171,7 @@ import UniformTypeIdentifiers
             let actual = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: images.persistenceURL))
             checks["image-write-after-ack-failure-keeps-readable-source-without-any-relationship-success"] = actual.count == 1
                 && images.wallpapers == actual && controller.snapshot == before && workspace.catalog.refreshes == 0
-                && presentedImportAlerts.last?.1.contains("未获保存确认") == true
+                && presentedImportAlerts.last?.1.contains(String(localized: "Image library didn’t confirm the save:")) == true
         }
         do {
             let (_, controller, workspace, manager, _, coordinator, old, _) = try await setup(.videoLibrary)

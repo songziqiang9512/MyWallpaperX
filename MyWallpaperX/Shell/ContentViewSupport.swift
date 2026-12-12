@@ -12,10 +12,7 @@ extension Notification.Name {
     static let pixabayDownloadsPlaybackPathDidChange = Notification.Name("PixabayDownloadsPlaybackPathDidChange")
     /// Steam 创意工坊视频播放请求，由 Coordinator 中转给视频库静默导入并播放
     static let steamWorkshopVideoReadyToPlay = Notification.Name("SteamWorkshopVideoReadyToPlay")
-    /// Steam 创意工坊 HTML 网页壁纸准备播放，由 Coordinator 中转给 Web 壁纸实验宿主
-    static let steamWorkshopWebWallpaperReadyToPlay = Notification.Name("SteamWorkshopWebWallpaperReadyToPlay")
-    /// Steam 创意工坊 Scene 壁纸准备渲染，由 Coordinator 启动桌面级 Scene 宿主
-    /// userInfo: ["cacheDirectory": URL]（Scene 缓存解包目录，含解释文件和图片资源）
+    /// Steam 工坊 Scene 播放请求携带已接纳的选择和资源使用期。
     static let steamWorkshopSceneReadyToRender = Notification.Name("SteamWorkshopSceneReadyToRender")
     /// Steam 创意工坊 Scene 下载入库完成，由装配层触发 daemon 预热（best-effort）
     static let steamWorkshopSceneDownloadCompleted = Notification.Name("SteamWorkshopSceneDownloadCompleted")

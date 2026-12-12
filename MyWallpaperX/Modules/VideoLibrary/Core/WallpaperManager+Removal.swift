@@ -90,23 +90,14 @@ extension WallpaperManager {
         let cacheKey = cacheKey(forNormalizedPath: normalized)
         var failures: [WallpaperDeletionFailure] = []
         removeFileIfExists(atPath: record.thumbnailPath, title: record.title, failures: &failures)
-        failures += removeThumbnailCache(for: normalized, key: cacheKey, title: record.title)
-        removeFileIfExists(atPath: record.staticFramePath, title: record.title, failures: &failures)
-
-        removeFileIfExists(atPath: staticFrameCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
-        removeFileIfExists(atPath: legacyStaticFrameURL(forKey: cacheKey).path, title: record.title, failures: &failures)
-        finishStaticFrameSchedule(for: normalized)
-        return failures
-    }
-
-    private func removeThumbnailCache(for normalizedPath: String, key: String, title: String) -> [WallpaperDeletionFailure] {
-        cacheGenerationLock.withLock {
-            removeThumbnailInFlight(for: normalizedPath)
-            var failures: [WallpaperDeletionFailure] = []
-            removeFileIfExists(atPath: thumbnailOutputURL(forKey: key).path, title: title, failures: &failures)
-            removeFileIfExists(atPath: thumbnailCacheSlot(forKey: key).path, title: title, failures: &failures)
-            return failures
+        previewTasks.remove(normalized) {
+            removeFileIfExists(atPath: thumbnailOutputURL(forKey: cacheKey).path, title: record.title, failures: &failures)
+            removeFileIfExists(atPath: thumbnailCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
+            removeFileIfExists(atPath: record.staticFramePath, title: record.title, failures: &failures)
+            removeFileIfExists(atPath: staticFrameCacheSlot(forKey: cacheKey).path, title: record.title, failures: &failures)
+            removeFileIfExists(atPath: legacyStaticFrameURL(forKey: cacheKey).path, title: record.title, failures: &failures)
         }
+        return failures
     }
 
     func purgeMissingIndexedWallpapersFromLibrary(

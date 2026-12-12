@@ -318,22 +318,16 @@ extension WallpaperManager {
 extension WallpaperManager {
     func clearPreviewCacheArtifacts(completion: (@Sendable () -> Void)? = nil) {
         // 预览缓存可重建；仅保留当前桌面或退出恢复基线仍引用的文件。
-        cacheGenerationLock.lock()
-        cacheGeneration &+= 1
-        clearThumbnailInFlight()
-        clearStaticFrameSchedule()
-
-        // Generation change and namespace detachment share publication's lock;
-        // a new producer cannot publish into the retired directory between them.
         let retired = thumbnailCacheDirectory.appendingPathExtension("clear-" + UUID().uuidString)
-        let detached: Bool
-        do { try FileManager.default.moveItem(at: thumbnailCacheDirectory, to: retired); detached = true }
-        catch { detached = false }
-        try? FileManager.default.createDirectory(at: thumbnailCacheDirectory, withIntermediateDirectories: true)
-        // Desktop/restoration URLs retain their existing synchronous protection.
-        clearUnprotectedStaticFrameFiles()
-        try? FileManager.default.createDirectory(at: staticFrameCacheDirectory, withIntermediateDirectories: true)
-        cacheGenerationLock.unlock()
+        let detached = previewTasks.clear {
+            let moved: Bool
+            do { try FileManager.default.moveItem(at: thumbnailCacheDirectory, to: retired); moved = true }
+            catch { moved = false }
+            try? FileManager.default.createDirectory(at: thumbnailCacheDirectory, withIntermediateDirectories: true)
+            clearUnprotectedStaticFrameFiles()
+            try? FileManager.default.createDirectory(at: staticFrameCacheDirectory, withIntermediateDirectories: true)
+            return moved
+        }
         deletionQueue.async {
             if detached { try? FileManager.default.removeItem(at: retired) }
             if let completion { DispatchQueue.main.async(execute: completion) }

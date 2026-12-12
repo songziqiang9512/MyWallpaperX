@@ -948,6 +948,7 @@
         "MyWallpaperX/Core/Playback/PlaybackSpectrumDelivery.swift",
         "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift"
       ],
       "contentPatterns": []
@@ -1593,6 +1594,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebComputationCache.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebAuthorInput.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebAuthorPreparation.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebProjectSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyDefinitions.swift",

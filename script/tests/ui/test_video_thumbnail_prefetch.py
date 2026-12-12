@@ -31,7 +31,7 @@ SWIFT_ISOLATION_FLAGS = ["-swift-version", "5", "-default-isolation", "MainActor
 def cache_fields(manager: str, names: tuple[str, ...]) -> list[str]:
     fields = []
     for name in names:
-        lines = re.findall(r'^    (?:let|var) ' + name + r'\b.*$', manager, re.MULTILINE)
+        lines = re.findall(r'^    (?:nonisolated )?(?:let|var) ' + name + r'\b.*$', manager, re.MULTILINE)
         if len(lines) != 1:
             raise AssertionError('unique original cache field required: ' + name)
         fields.append(lines[0])
@@ -51,12 +51,11 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     still_frame = tree / 'MyWallpaperX/Shared/VideoStillFrame.swift'
     fixture = fixture or tree / 'script/tests/fixtures/VideoThumbnailGeneratorChecks.swift'
     request_file = tree / 'MyWallpaperX/Shared/ThumbnailRequest.swift'
-    inputs = [pipeline, manager, persistence, static_frames, application, import_processing, model, still_frame, request_file, fixture]
+    tasks = core / "VideoPreviewTasks.swift"
+    inputs = [pipeline, tasks, manager, persistence, static_frames, application, import_processing, model, still_frame, request_file, fixture]
     hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
     manager_source = manager.read_text()
-    fields = cache_fields(manager_source, ('thumbnailQueue', 'deletionQueue', 'importAssetPipelineQueue',
-        'thumbnailGenerationLimiter', 'thumbnailInFlight', 'scheduledStaticFramePaths', 'staticFrameScheduleLock',
-        'cacheGeneration', 'cacheGenerationLock', 'thumbnailGenerationFailures', 'thumbnailFailureRetryCooldown'))
+    fields = cache_fields(manager_source, ('previewTasks', 'deletionQueue', 'importAssetPipelineQueue'))
     normalizer = declaration(manager_source, '    func normalizedPath(')
     normalize_leaf = '        URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path'
     if normalizer.count(normalize_leaf) != 1: raise AssertionError('unique original normalization leaf required')
@@ -69,7 +68,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(persistence.read_text(), '    func clearPreviewCacheArtifacts(')
         + '\n' + declaration(application.read_text(), '    func clearUnprotectedStaticFrameFiles('))
     harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
-    observed = pipeline.read_text()
+    observed = pipeline.read_text() + "\n" + tasks.read_text()
     shared_decode = still_frame.read_text()
     entry = '        let result = ImageResult()'
     hash_leaf = '        let digest = SHA256.hash(data: Data(normalized.utf8))'
@@ -79,8 +78,20 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
         '        defer { VideoThumbnailObservations.shared.endDecode(generator) }\n' + entry)
     observed = observed.replace(hash_leaf, '        VideoThumbnailObservations.shared.hashed()\n' + hash_leaf)
     native_entry = '    private func thumbnailNativeSize(for asset: AVAsset) async -> CGSize? {'
+    observed += """
+extension VideoPreviewTasks {
+    nonisolated static let nativeReads = ThumbnailCompletions()
+    var noScheduledFrames: Bool { lock.withLock { scheduledFrames.isEmpty } }
+    func isThumbnailGenerationInFlight(for path: String) -> Bool { lock.withLock { thumbnailInFlight[path] != nil } }
+    var permitsThumbnailWork: Bool {
+        guard thumbnailGenerationLimiter.wait(timeout: .now()) == .success else { return false }
+        thumbnailGenerationLimiter.signal()
+        return true
+    }
+}
+"""
     assert observed.count(native_entry) == 1
-    observed = observed.replace(native_entry, native_entry + '\n        if let url = (asset as? AVURLAsset)?.url { importStages.record("native-" + url.path, nil) }', 1)
+    observed = observed.replace(native_entry, native_entry + '\n        if let url = (asset as? AVURLAsset)?.url { Self.nativeReads.record("native-" + url.path, nil) }', 1)
     source = work / pipeline.name; source.write_text(observed)
     support = work / 'VideoThumbnailGeneratorChecks.swift'; support.write_text(harness)
     frozen_model = work / model.name; shutil.copy2(model, frozen_model)
@@ -125,7 +136,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
         ['    var thumbnailReadyPublisher:', '    func notifyThumbnailReady(', '    func normalizedSourcePathExists(']]
     ensure = declaration(assets_file.read_text(), '    func ensurePreviewAssetsForWallpaper(')
     methods.append(ensure.replace('{\n', '{\n        importStages.record("ensure-" + wallpaper.path, nil)\n', 1))
-    methods.append('    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full) { importStages.record("schedule-static-" + url.path, nil) }')
+    methods.append('    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full, generation: UInt64? = nil) { importStages.record("schedule-static-" + url.path, nil) }')
     methods.append('    func reportMissingIndexedFile(path: String, displayTitle: String) { importStages.record("missing-" + path, nil) }')
     prefix = replace_once(prefix,
         '    func notifyThumbnailReady(forPath path: String) { importStages.record("ready-" + path, nil) }',
@@ -204,7 +215,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
 def thumbnail_path_methods(pipeline: str) -> list[str]:
     return [declaration(pipeline, '    func ' + signature) for signature in (
         'cacheKey(', 'thumbnailCacheSlot(', 'thumbnailOutputURL(forKey key: String)',
-        'thumbnailOutputURL(forKey key: String, revision:', 'isGeneratedThumbnailPath(', 'thumbnailPixelSize(')]
+        'thumbnailOutputURL(forKey key: String, revision:', 'isGeneratedThumbnailPath(')]
 
 
 def with_actual_video_cache_paths(tree: Path, fixture: str) -> str:
@@ -239,13 +250,11 @@ def prepare_video_static_frame_sources(tree: Path, work: Path, fixtures: Path | 
     application = core / 'WallpaperManager+WallpaperApplication.swift'
     removal = core / 'WallpaperManager+Removal.swift'
     types = core / 'WallpaperLibrarySupport.swift'
-    queues = re.findall(r'^    let staticFrameQueue\b.*$', manager.read_text(), re.MULTILINE)
-    if len(queues) != 1: raise AssertionError('one actual static frame queue required')
     support = sources[-1]
-    body = support.read_text().replace('// ACTUAL_STATIC_QUEUE', queues[0])
+    body = support.read_text()
     body = body.replace('// ACTUAL_SYNC_METHOD', declaration(application.read_text(), '    func updateCommittedVideoStill('))
     body = body.replace('// ACTUAL_REMOVAL_METHODS', '\n'.join(declaration(removal.read_text(), name) for name in (
-        '    struct RemovalRecord', '    func removeDerivedAssets(', '    private func removeThumbnailCache(',
+        '    struct RemovalRecord', '    func removeDerivedAssets(',
         '    private func removeFileIfExists(')))
     body = body.replace('// ACTUAL_DELETION_FAILURE', declaration(types.read_text(), 'struct WallpaperDeletionFailure'))
     support.write_text(body)
@@ -334,7 +343,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
         fixture = ROOT / 'script/tests/fixtures/VideoNilThumbnailChecks.swift'
         inputs = [core / 'WallpaperManager.swift', core / 'WallpaperManager+CachePipeline.swift',
             ui / 'AppKitLibraryGridSupport.swift', ui / 'AppKitLibraryGridItemView.swift',
-            ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift', fixture, shared.parent / 'VideoStillFrame.swift']
+            ROOT / 'script/tests/fixtures/VideoCardProbeFields.swift', fixture, shared.parent / 'VideoStillFrame.swift', core / 'VideoPreviewTasks.swift']
         before = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
         manager, pipeline = inputs[0].read_text(), inputs[1].read_text()
         methods = []
@@ -349,10 +358,9 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
         methods.append(declaration(manager, '    func normalizedSourcePathExists('))
         methods.extend(thumbnail_path_methods(pipeline))
         methods.extend(declaration(pipeline, signature) for signature in (
-            '    private func observeThumbnailRevision(', '    func removeThumbnailInFlight(',
             '    func existingThumbnailPath(forKey', '    func configuredThumbnailAsset(',
             '    func resolvedThumbnailAsset(', '    func resolvedThumbnailPath('))
-        methods.extend(cache_fields(manager, ('cacheGenerationLock', 'thumbnailInFlight', 'thumbnailGenerationFailures')))
+        methods.extend(cache_fields(manager, ('previewTasks',)))
         template = fixture.read_text()
         self.assertEqual(template.count('// ACTUAL_PATH_METHODS'), 1)
         template = template.replace('// ACTUAL_PATH_METHODS', '\n\n'.join(methods))
@@ -366,8 +374,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-video-nil-card-', dir='/private/tmp') as directory:
             work = Path(directory)
             source = work / 'ActualVideoNilThumbnailChecks.swift'
-            types = '\n'.join(declaration(pipeline, signature) for signature in (
-                'nonisolated struct VideoThumbnailAsset', 'nonisolated final class VideoThumbnailGeneration'))
+            types = declaration(pipeline, 'nonisolated struct VideoThumbnailAsset')
             source.write_text('import ImageIO\n' + types + '\n' + provider + '\n@MainActor final class VideoCardProbe {\n'
                 + inputs[4].read_text() + item[start:end] + '\n}\n' + template)
             revision_leaf = '        var file = stat()'
@@ -376,7 +383,7 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             observed_still = work / inputs[6].name
             observed_still.write_text(still_frame.replace(revision_leaf,
                 '        VideoPathObservations.shared.record("revision")\n' + revision_leaf, 1))
-            sources = [source, shared.parent / 'ThumbnailRequest.swift', observed_still, ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
+            sources = [source, inputs[7], shared.parent / 'ThumbnailRequest.swift', observed_still, ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift',
                 *[shared / name for name in ['GridThumbnailDecoder.swift', 'DecodedThumbnailMemoryCache.swift', 'ThumbnailCache.swift']]]
             binary = work / 'checks'
             build = subprocess.run(['xcrun', 'swiftc', *SWIFT_ISOLATION_FLAGS, '-warnings-as-errors', '-parse-as-library',

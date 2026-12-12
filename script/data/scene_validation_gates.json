@@ -499,6 +499,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/WebStaticFileSignalScanner.swift",
         "script/tests/web/test_web_launch_profile.py",
         "script/tests/fixtures/WebLaunchProfileChecks.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift",
         "script/tests/fixtures/WebCompatibilityParityHarness.swift",
@@ -636,6 +637,7 @@
         "script/tests/ui/test_playback_policy_delivery.py",
         "MyWallpaperX/Core/SteamWorkshopWeb/Engine/WallpaperEngine+WebWallpaper.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoPlaybackCommandHandler.swift",
         "script/tests/scene/test_daemon_process_transport.py",
@@ -3824,6 +3826,7 @@
         "MyWallpaperX/App/ImportedVideoPlaybackObserver.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift"
       ],
@@ -4478,6 +4481,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+LibraryContent.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
+        "script/tests/fixtures/WallpaperLibraryCatalogSupport.swift",
         "script/tests/support/library_catalog_fixture.py",
         "script/tests/ui/test_library_visible_source_lifecycle.py",
         "script/tests/fixtures/LibraryVisibleSourceLifecycleHarness.swift"
@@ -4573,6 +4577,7 @@
         "MyWallpaperX/App/Debug/DebugWebProcessIsolationRunner.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostPlaceholderAdapter+DirectorySync.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+HostBridge.swift",
         "MyWallpaperX/Core/SteamWorkshopWeb/Host/DedicatedWebWallpaperHostCompatibilityScript+BootstrapFoundation.swift",
@@ -5270,6 +5275,7 @@
         "script/tests/fixtures/VideoCardInteractionHarness.swift",
         "script/tests/support/native_app_harness.py",
         "script/tests/fixtures/NativeAppHarness.swift",
+        "script/tests/fixtures/WallpaperLibraryCatalogSupport.swift",
         "script/tests/support/library_catalog_fixture.py",
         "script/tests/ui/test_library_visible_source_lifecycle.py",
         "script/tests/fixtures/LibraryVisibleSourceLifecycleHarness.swift",
@@ -5405,6 +5411,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebAuthorInput.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebAuthorPreparation.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebComputationCache.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebProjectSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPropertyDefinitions.swift",
@@ -5615,6 +5622,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
+        "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift",
         "script/tests/ui/test_imported_video_admission.py",
         "script/tests/fixtures/ImportedVideoAdmissionHarness.swift",
@@ -5707,6 +5715,7 @@
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift",
         "script/tests/ui/test_wallpaper_library_catalog.py",
         "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift",
+        "script/tests/fixtures/WallpaperLibraryCatalogSupport.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+BrowserSupport.swift"
       ],
       "modules": [
@@ -6168,6 +6177,7 @@
     {
       "id": "video-thumbnail-generation",
       "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoPreviewTasks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CachePipeline.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+StaticFramePipeline.swift",
         "script/tests/fixtures/VideoThumbnailGeneratorChecks.swift",

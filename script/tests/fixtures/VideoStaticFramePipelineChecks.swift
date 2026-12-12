@@ -10,7 +10,6 @@ import ImageIO
 nonisolated final class WallpaperManager: @unchecked Sendable {
     var protectedSystemDesktopURLs = Set<URL>()
     // ACTUAL_CACHE_FIELDS
-    // ACTUAL_STATIC_QUEUE
     let thumbnailCacheDirectory: URL
     let staticFrameCacheDirectory: URL
     struct Settings { var syncSystemWallpaper = true }
@@ -94,7 +93,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             manager.generateStaticFrameIfNeeded(for: url) { callbacks.record(name, $0) }
         }
         func generate(_ manager: WallpaperManager, _ url: URL, _ name: String) -> String? {
-            manager.staticFrameQueue.async {
+            manager.previewTasks.staticFrameQueue.async {
                 let path = manager.generateStaticFrame(for: url)
                 DispatchQueue.main.async { callbacks.record(name, path) }
             }
@@ -103,7 +102,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         }
         func hold(_ manager: WallpaperManager) -> DispatchSemaphore {
             let entered = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
-            manager.staticFrameQueue.async {
+            manager.previewTasks.staticFrameQueue.async {
                 entered.signal()
                 precondition(release.wait(timeout: .now() + 12) == .success, "owned queue gate timed out")
             }
@@ -161,7 +160,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             && scheduled.updates.first?.0 == scheduledAlias.path
             && scheduled.updates.first?.1 == expected(scheduled, b).path
             && signature(scheduled.updates.first?.1) == pixelsB
-            && observed.count(b) == beforeSchedule + 1 && scheduled.scheduledStaticFramePaths.isEmpty
+            && observed.count(b) == beforeSchedule + 1 && scheduled.previewTasks.noScheduledFrames
             && !fm.fileExists(atPath: expected(scheduled, a).path)
 
         let fourK = root.appendingPathComponent("four-k.mp4")
@@ -178,7 +177,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
                 let request = name == "four-k-ready" ? covered : name == "undersized" ? larger : nil
                 value.scheduleStaticFrameGeneration(for: source, preparation: .thumbnailFallback(request))
             }
-            precondition(!value.scheduledStaticFramePaths.isEmpty)
+            precondition(!value.previewTasks.noScheduledFrames)
             let thumbnailURL = expectedThumbnail(value, source)
             var thumbnail: VideoThumbnailAsset?
             if name == "bad-header" {
@@ -190,16 +189,16 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
                 value.generateThumbnail(for: source, request: covered) { thumbnail = $0 }
                 precondition(pump { thumbnail != nil }, "owned thumbnail did not complete")
             }
-            let thumbnailPixels = value.thumbnailPixelSize(at: thumbnailURL.path)
+            let thumbnailPixels = VideoThumbnailAsset.pixelSize(at: thumbnailURL.path)
             if name == "four-k-ready" {
                 checks["fallbackUsesActual4KSourceAndCoveredDecodedThumbnail"] = thumbnail?.nativeSize == CGSize(width: 3840, height: 2160)
                     && thumbnailPixels.map { covered.isCovered(by: $0) } == true
             }
             let beforeStatic = observed.count(source)
             released = true; release.signal()
-            let settled = pump { value.scheduledStaticFramePaths.isEmpty }
+            let settled = pump { value.previewTasks.noScheduledFrames }
             let frame = expected(value, source)
-            let framePixels = value.thumbnailPixelSize(at: frame.path)
+            let framePixels = VideoThumbnailAsset.pixelSize(at: frame.path)
             let needsFull = ["default-full", "undersized", "bad-header", "legacy-only"].contains(name)
             checks["preparation-" + name + "-preserves-required-work"] = settled
                 && observed.count(source) == beforeStatic + (needsFull ? 1 : 0)
@@ -220,7 +219,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             checks["fallbackReusesExistingStaticWithoutThumbnailOrAVDecode"] = pump { value.updates.count == 1 }
                 && value.updates.first?.1 == frame.path && signature(frame.path) == pixelsA
                 && !fm.fileExists(atPath: expectedThumbnail(value, a).path)
-                && value.scheduledStaticFramePaths.isEmpty && observed.count(a) == before
+                && value.previewTasks.noScheduledFrames && observed.count(a) == before
         }
         do {
             let value = try owner("fallback-cleared-before-worker")
@@ -236,10 +235,21 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
             value.clearPreviewCacheArtifacts()
             released = true; release.signal()
             let drained = DecodeHold()
-            value.staticFrameQueue.async { DispatchQueue.main.async { drained.arrive() } }
+            value.previewTasks.staticFrameQueue.async { DispatchQueue.main.async { drained.arrive() } }
             checks["clearRejectsQueuedFallbackWithoutAVOrModelPublication"] = pump { drained.didEnter }
                 && observed.count(a) == before && value.updates.isEmpty
-                && value.scheduledStaticFramePaths.isEmpty && !fm.fileExists(atPath: expected(value, a).path)
+                && value.previewTasks.noScheduledFrames && !fm.fileExists(atPath: expected(value, a).path)
+        }
+
+        do {
+            let value = try owner("retired-before-reservation")
+            let retired = value.currentCacheGeneration()
+            value.clearPreviewCacheArtifacts()
+            value.scheduleStaticFrameGeneration(for: a, generation: retired)
+            let rejected = value.previewTasks.noScheduledFrames
+            value.scheduleStaticFrameGeneration(for: a)
+            checks["obsoleteFallbackCannotBlockFreshFrameAfterClear"] = rejected && pump { value.updates.count == 1 }
+                && value.updates.first?.1 == expected(value, a).path && value.previewTasks.noScheduledFrames
         }
 
         let cleared = try owner("cleared")

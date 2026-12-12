@@ -62,30 +62,14 @@ extension WallpaperEngine {
     func launchWebWallpaper(_ request: WebWallpaperLaunchRequest) {
         beginPlaybackIntent()
         prepareWebSwitch(ticket: .init(epoch: playbackIntentEpoch, id: UUID(), runtime: .web),
-            requestID: request.id, entryURL: request.entryURL, rootURL: request.rootURL,
-            propertiesJSON: request.propertiesJSON, recordID: request.recordID,
-            language: request.language, runtimeProfile: request.runtimeProfile,
-            multiDisplayEnabled: request.multiDisplayEnabled, resourceLifetime: request.resourceLifetime,
-            resourceGrants: request.resourceGrants, allowedNetworkHosts: request.allowedNetworkHosts,
-            listensToAudio: request.listensToAudio)
+            request: request)
     }
 
-    func prepareWebSwitch(ticket: PlaybackSwitchTicket, requestID: UUID,
-                          entryURL: URL, rootURL: URL, propertiesJSON: String?,
-                          recordID: String?, language: String, runtimeProfile: WebRuntimeProfile,
-                          multiDisplayEnabled: Bool, resourceLifetime: PlaybackResourceLifetime?,
-                          resourceGrants: [WebWallpaperResourceGrant] = [],
-                          allowedNetworkHosts: Set<String> = [], listensToAudio: Bool = true) {
+    func prepareWebSwitch(ticket: PlaybackSwitchTicket, request: WebWallpaperLaunchRequest) {
         guard ticket.runtime == .web, let adapter = dedicatedWebHostAdapter as? WebDaemonHostAdapter else {
             switchFailed?(ticket, "Web execution endpoint is unavailable"); return
         }
         adoptIntentEpoch(ticket.epoch)
-        var request = WebWallpaperLaunchRequest(id: requestID, entryURL: entryURL,
-            rootURL: rootURL, propertiesJSON: propertiesJSON ?? "{}", source: .steamWorkshop,
-            recordID: recordID, language: language, runtimeProfile: runtimeProfile,
-            multiDisplayEnabled: multiDisplayEnabled, resourceLifetime: resourceLifetime,
-            resourceGrants: resourceGrants, allowedNetworkHosts: allowedNetworkHosts)
-        request.listensToAudio = listensToAudio
         adapter.prepareSwitch(ticket: ticket, request: request, runtimeState: webWallpaperRuntimeState())
     }
 

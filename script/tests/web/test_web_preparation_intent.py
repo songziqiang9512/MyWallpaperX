@@ -1,6 +1,6 @@
 """Actual setAsWallpaper intent/Task cancellation with real preparation IO.
 
-UI, manager callback and notification receiver are controlled. The production
+UI and the manager handoff are controlled. The production
 setAsWallpaper and intent advance methods, capture, parser and lease owner run.
 """
 from __future__ import annotations
@@ -16,27 +16,7 @@ func presentAppAlert(_ value: Int, in window: Int, completion: (AlertResponse) -
 func appModalHostWindow() -> Int { 0 }
 nonisolated enum WallpaperEngine { enum WebRuntimeProfile { case standard, highCompatibility } }
 extension Notification.Name {
-    static let steamWorkshopWebWallpaperReadyToPlay = Notification.Name("isolated-web-ready")
     static let steamWorkshopVideoReadyToPlay = Notification.Name("isolated-video-ready")
-}
-// A lock-protected receiver merely retains the opaque delivered token. It does
-// not read token state or turn it into a Sendable product value.
-nonisolated final class ReadyReceiver: @unchecked Sendable {
-    let lock = NSLock()
-    private var deliveredIDs: [String] = []
-    private var tokens: [PlaybackResourceLifetime] = []
-    private var hostsByRecord: [String: Set<String>] = [:]
-    func receive(_ n: Notification) {
-        lock.withLock {
-            let id = n.userInfo?["recordID"] as! String
-            deliveredIDs.append(id)
-            hostsByRecord[id] = n.userInfo?["allowedNetworkHosts"] as? Set<String> ?? []
-            if let token = n.userInfo?["resourceLifetime"] as? PlaybackResourceLifetime { tokens.append(token) }
-        }
-    }
-    var ids: [String] { lock.withLock { deliveredIDs } }
-    func hosts(_ id: String) -> Set<String> { lock.withLock { hostsByRecord[id] ?? [] } }
-    func releaseTokens() { lock.withLock { tokens.removeAll() } }
 }
 @main enum IntentHarness {
     @MainActor static func main() async throws {
@@ -53,17 +33,22 @@ nonisolated final class ReadyReceiver: @unchecked Sendable {
         try JSONEncoder().encode(managedCommit).write(to: folder.appendingPathComponent(SteamWorkshopLibraryTransaction.ownershipMarkerName))
         let record = SteamWorkshopDownloadRecord(id: "123456", folderURL: folder,
             projectFileURL: folder.appendingPathComponent("project.json"), entryURL: folder.appendingPathComponent("index.html"))
-        let receiver = ReadyReceiver()
-        let token = NotificationCenter.default.addObserver(forName: .steamWorkshopWebWallpaperReadyToPlay, object: nil, queue: nil) { notification in
-            receiver.receive(notification)
-        }
-        defer { NotificationCenter.default.removeObserver(token) }
+        var ids: [String] = []
+        var deliveredHosts: Set<String> = []
+        var tokens: [PlaybackResourceLifetime] = []
         var processCancels = 0
-        service.prepareWebPlaybackProcess = { pending in
-            // Process preparation may synchronously revoke the prior provider
-            // intent. The new request must sample its generation after this.
+        var isCurrent = true
+        var accepts = true
+        service.prepareWebPlaybackProcess = { _ in
             service.advanceWebLaunchIntentGeneration()
-            return (UUID(), { processCancels += 1 }, { true }, pending.ticket.epoch)
+            return .init(requestID: UUID(), cancel: { processCancels += 1 }, isCurrent: { isCurrent },
+                submit: { context, _, lifetime in
+                    guard accepts else { return false }
+                    ids.append(context.recordID)
+                    deliveredHosts = context.allowedNetworkHosts
+                    if let lifetime { tokens.append(lifetime) }
+                    return true
+                })
         }
         var sequence = WallpaperPlaybackSequence()
         var transaction = PlaybackSwitchTransaction()
@@ -95,11 +80,11 @@ nonisolated final class ReadyReceiver: @unchecked Sendable {
         check(service.canLaunchDownloadRecord(record), "restored regular entry re-enables admission")
         try select(record)
         await service.webLaunchPreparationTask!.value
-        check(receiver.ids == ["123456"] && service.webLaunchPreparationTask == nil, "new Web survives its own intent callback and releases only its handle")
-        check(receiver.hosts("123456") == ["cdn.intent.test"], "actual ready publication carries the prepared author hosts")
+        check(ids == ["123456"] && service.webLaunchPreparationTask == nil, "new Web survives its own intent callback and releases only its handle")
+        check(deliveredHosts == ["cdn.intent.test"], "actual ready publication carries the prepared author hosts")
         let activeStorage = SteamWorkshopLibraryTransaction.storageIdentity(containing: folder, libraryRoot: service.steamDownloadLibraryRootURL)!
-        check(service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().contains(activeStorage), "actual ready notification consumer retains captured-root token after producer exits")
-        receiver.releaseTokens()
+        check(service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().contains(activeStorage), "actual request consumer retains captured-root token after producer exits")
+        tokens.removeAll()
         check(service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().isEmpty, "consumer release ends transferred source lifetime")
         let before = service.webLaunchIntentGeneration
         var invalid = record; invalid.status = .queued
@@ -119,10 +104,10 @@ nonisolated final class ReadyReceiver: @unchecked Sendable {
         await nextGate.wait()
         check(old.isCancelled && service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().contains(storage), "new selection actually cancels stored old preparation while joined read owns lease")
         oldGate.release.signal(); await old.value
-        check(service.webLaunchPreparationTask != nil && receiver.ids == ["123456"], "old defer cannot clear new handle or emit stale ready")
+        check(service.webLaunchPreparationTask != nil && ids == ["123456"], "old defer cannot clear new handle or emit stale ready")
         nextGate.release.signal(); await current.value
-        check(receiver.ids == ["123456", "B"] && service.webLaunchPreparationTask == nil, "only newest selection publishes real prepared output")
-        receiver.releaseTokens()
+        check(ids == ["123456", "B"] && service.webLaunchPreparationTask == nil, "only newest selection publishes real prepared output")
+        tokens.removeAll()
         service.removeWebRuntimeCaches(for: next.id)
         trace.reset(); let crossGate = Gate(); trace.readGate = crossGate
         try select(next)
@@ -130,15 +115,21 @@ nonisolated final class ReadyReceiver: @unchecked Sendable {
         await crossGate.wait()
         service.advanceWebLaunchIntentGeneration() // real callback target for non-Web intents/stop
         crossGate.release.signal(); await cross.value
-        check(cross.isCancelled && receiver.ids == ["123456", "B"], "non-Web/stop callback target cancels real IO and blocks ready")
+        check(cross.isCancelled && ids == ["123456", "B"], "non-Web/stop callback target cancels real IO and blocks ready")
         check(service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().isEmpty && processCancels >= 3,
             "renderer preparation and sole source lease release only after joins")
-        NotificationCenter.default.removeObserver(token)
+        let beforeRejection = ids
+        isCurrent = false
+        try select(record)
+        await service.webLaunchPreparationTask!.value
+        check(ids == beforeRejection, "revoked product selection cannot transfer even with current generation")
+        isCurrent = true
+        accepts = false
         service.removeWebRuntimeCaches(for: record.id)
         try select(record)
         await service.webLaunchPreparationTask!.value
         check(service.steamLibraryVersionLeaseRegistry.protectedStorageIdentities().isEmpty,
-            "ready notification without a consumer releases the sole source token when producer exits")
+            "rejected request releases the sole source token when producer exits")
         service.downloadError = nil
         try Data("<html>new declared entry</html>".utf8).write(to: folder.appendingPathComponent("other.html"))
         try Data(#"{"file":"other.html"}"#.utf8).write(to: record.projectFileURL!)
@@ -208,7 +199,7 @@ class WebPreparationIntentTests(unittest.TestCase):
     var webLaunchPreparationTask: Task<Void, Never>?
     var cancelWebProcessPreparation: (() -> Void)?
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
-    var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> (requestID: UUID, cancel: () -> Void, isCurrent: () -> Bool, intentEpoch: UInt64)?)?
+    var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> WebPlaybackProcessPreparation?)?
     var prepareVideoPlaybackIntent: ((WallpaperReference, WallpaperPlaybackSequence.Pending?) -> ImportedVideoPlaybackAdmission?)?
     var statusMessage = ""
     var downloadError: String?
@@ -220,7 +211,8 @@ class WebPreparationIntentTests(unittest.TestCase):
 '''
         source = source.replace('    var removingDownloadIDs = Set<String>()', fields + '\n    var removingDownloadIDs = Set<String>()', 1)
         core = (CORE / 'SteamWorkshopService.swift').read_text()
-        playback = (WEB / 'SteamWorkshopService+WebPlayback.swift').read_text()
+        playback = (CORE / 'SteamWorkshopService+Playback.swift').read_text()
+        source += '\n' + (WEB / 'SteamWorkshopService+WebPlayback.swift').read_text()
         risk = (WEB / 'SteamWorkshopWebResolvedRuntimeRiskFlags.swift').read_text()
         source += '\nextension SteamWorkshopService {\n' + '@discardableResult\n' + method(core, 'func advanceWebLaunchIntentGeneration(') + '\n' + method(playback, 'func setAsWallpaper(') + '\n' + method(risk, 'func recommendedWebRuntimeProfile(for descriptor:') + '\n}\n'
         playback_sources = tuple(ROOT / path for path in (

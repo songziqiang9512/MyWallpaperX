@@ -53,16 +53,12 @@ final class SteamWorkshopService: ObservableObject {
     /// （≤1 runloop turn 渲染加载态）；Scene launch 终态或 runtime 切换
     /// 通知清除；video/web 发送后另有 1.5s 兜底清除。
     @Published private(set) var launchPendingRecordID: String?
-    /// setAsWallpaper 的点击代际：每次进入递增。web 分支的异步解析完成
-    /// 回到主线程后必须仍是最新代际才发布启动通知或走失败出口——窗口内
-    /// 出现更新的点击（web/scene/video 任意分支）时本请求整体退役，避免
-    /// 旧请求的迟到通知覆盖用户的最后选择（完成序倒置）。
+    /// Cancelling or replacing a launch also retires its pending UI updates.
     private(set) var webLaunchIntentGeneration: UInt64 = 0
-    /// App composition injects a cancellable, request-scoped renderer preparation.
     @Published var hasCompletedInstalledLibraryLoad = false
     var requestLibraryPlayback: ((WallpaperReference) -> Void)?
     var prepareExplicitLibraryRestoration: ((WallpaperReference) -> (() -> Void)?)?
-    var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> (requestID: UUID, cancel: () -> Void, isCurrent: () -> Bool, intentEpoch: UInt64)?)?
+    var prepareWebPlaybackProcess: ((WallpaperPlaybackSequence.Pending) -> WebPlaybackProcessPreparation?)?
     var cancelWebProcessPreparation: (() -> Void)?
     var webLaunchPreparationTask: Task<Void, Never>?
     /// App injects the existing product Video ticket before import preparation.
@@ -72,8 +68,6 @@ final class SteamWorkshopService: ObservableObject {
     var prepareSceneDownloadRemoval: ((String, @escaping (Bool) -> Void) -> Void)?
     var prepareScenePlaybackIntent: ((String, Bool, WallpaperPlaybackSequence.Pending?) -> (intentEpoch: UInt64, isCurrent: () -> Bool, cancel: () -> Void)?)?
 
-    /// 递增点击代际并返回新值（仅 setAsWallpaper 入口调用；跨文件扩展
-    /// 不能直接写 private(set) 字段）。
     @discardableResult
     func advanceWebLaunchIntentGeneration() -> UInt64 {
         webLaunchPreparationTask?.cancel()
@@ -352,9 +346,10 @@ final class SteamWorkshopService: ObservableObject {
     let steamLibraryVersionLeaseRegistry = SteamWorkshopLibraryVersionLeaseRegistry()
     var libraryVersionReclamationTask: Task<Void, Never>?
     var terminalDownloadCleanupTask: Task<Void, Never>?
-    /// Coalesces overlapping installed-library scans: only the newest
-    /// scan's result is published (see reloadInstalledItems).
+    // A deletion or publication can invalidate a scan without requesting another one.
     var installedLibraryScanGeneration = 0
+    var installedLibraryScanTask: Task<Void, Never>?
+    var installedLibraryRescanRequested = false
     var selectedItemDetailTask: Task<Void, Never>?
     /// Item ID of the in-flight `selectedItemDetailTask`. A live refresh for
     /// the same item is reused instead of cancelled and re-issued (rapid

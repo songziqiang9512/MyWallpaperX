@@ -146,8 +146,8 @@ import AppKit
             let metrics = WallpaperCardBarMetrics(cardWidth: card.imageContainer.bounds.width)
             let stopSymbol = NSImage(systemSymbolName: "stop.fill", accessibilityDescription: nil)!
                 .withSymbolConfiguration(.init(pointSize: max(11, metrics.iconButtonSize * 0.56), weight: .medium))!
-            checks["video-playing-keeps-real-stop-symbol-and-accessibility"] = badge.playButton.accessibilityLabel() == "停止播放"
-                && badge.playButton.toolTip == "停止播放" && badge.playButton.contentTintColor == .controlAccentColor
+            checks["video-playing-keeps-real-stop-symbol-and-accessibility"] = badge.playButton.accessibilityLabel() == String(localized: "Stop Playback")
+                && badge.playButton.toolTip == String(localized: "Stop Playback") && badge.playButton.contentTintColor == .controlAccentColor
                 && stopSymbol.tiffRepresentation != nil && badge.playButton.image?.tiffRepresentation == stopSymbol.tiffRepresentation
         }
         if let badge = firstBadge {
@@ -208,10 +208,10 @@ import AppKit
             bar.playButton.performClick(nil)
             bar.detailButton.performClick(nil)
             checks["video.native-buttons-target-the-current-card"] = played == ["interaction"] && inspections == ["interaction"]
-            checks["video.buttons-retain-native-accessibility"] = bar.playButton.accessibilityLabel() == "停止播放"
-                && bar.detailButton.accessibilityLabel() == "详细信息"
+            checks["video.buttons-retain-native-accessibility"] = bar.playButton.accessibilityLabel() == String(localized: "Stop Playback")
+                && bar.detailButton.accessibilityLabel() == String(localized: "Detailed Information")
             checks["video.detail-keeps-one-two-key-bar-without-duplicate-corner-badge"] = bar.glass.subviews.compactMap { $0 as? NSButton }.count == 2
-                && bar.detailButton.isEnabled && bar.detailButton.accessibilityLabel() == "详细信息"
+                && bar.detailButton.isEnabled && bar.detailButton.accessibilityLabel() == String(localized: "Detailed Information")
                 && card.imageContainer.subviews.filter { $0 is NSImageView }.count == 1
                 && card.view.toolTip == nil && bar.toolTip == nil && bar.titleView.toolTip == nil
             let replacementID = String(repeating: "replacement title ", count: 10)
@@ -228,7 +228,7 @@ import AppKit
             bar.playButton.performClick(nil)
             bar.detailButton.performClick(nil)
             checks["video.reconfigure-resolves-current-identity-not-stale-closure"] = played == ["interaction", replacementID]
-                && inspections == ["interaction", replacementID] && bar.primaryState == .apply && bar.detailButton.accessibilityLabel() == "详细信息"
+                && inspections == ["interaction", replacementID] && bar.primaryState == .apply && bar.detailButton.accessibilityLabel() == String(localized: "Detailed Information")
             card.isHovering = true
             card.setThumbnailVisible(true)
             let readyDeadline = Date().addingTimeInterval(3)
@@ -331,7 +331,7 @@ import AppKit
         let pendingBar = playingCard.controlBar!
         checks["video.pending-pins-hourglass-without-hover-or-thumbnail-work"] = pendingBar.primaryState == .switching
             && !pendingBar.isHidden && pendingBar.alphaValue == 1 && pendingBar.superview != nil
-            && !pendingBar.playButton.isEnabled && pendingBar.playButton.accessibilityLabel() == "正在切换壁纸"
+            && !pendingBar.playButton.isEnabled && pendingBar.playButton.accessibilityLabel() == String(localized: "Switching Wallpaper")
             && playingCard.thumbnailImageView.image === pendingImage
         playingCard.onPlayRequested = { _ in pendingPlays += 1 }
         pendingBar.playButton.performClick(nil)

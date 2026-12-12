@@ -4,16 +4,11 @@ import Foundation
 extension WallpaperManager {
     /// Resolve only changed local resources off the main actor. Existing catalog
     /// values are the previous projection, not another persistent file index.
-    func libraryContentItems(from values: [VideoWallpaper], reusing previous: [WallpaperContentItem],
-                             refreshAvailability: Bool = false) async -> [WallpaperContentItem] {
-        let old = Dictionary(previous.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })
+    func libraryContentItems(from values: [VideoWallpaper],
+        reusing previous: ((WallpaperReference, String) -> WallpaperContentItem?)? = nil) async -> [WallpaperContentItem] {
         let inputs = values.map { value in
             let reference = WallpaperReference(provider: .videoLibrary, sourceID: value.id)
-            let reuse = old[reference].flatMap { item -> (available: Bool, revision: String?)? in
-                guard !refreshAvailability,
-                      item.locator.path?.utf8.elementsEqual(value.path.utf8) == true else { return nil }
-                return (item.publishedAvailability.isAvailable, item.metadata.resourceRevision)
-            }
+            let reuse = previous?(reference, value.path).map { ($0.publishedAvailability.isAvailable, $0.metadata.resourceRevision) }
             return (reference, value.path, reuse)
         }
         let worker = Task.detached(priority: .utility) {

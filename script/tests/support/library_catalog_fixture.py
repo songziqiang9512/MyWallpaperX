@@ -18,9 +18,8 @@ def assemble_catalog_fixture(main_fixture=None):
         data = (ROOT / path).read_bytes()
         read_inputs[path] = hashlib.sha256(data).hexdigest()
         return data.decode()
-    fixture = source("script/tests/fixtures/WallpaperLibraryCatalogHarness.swift")
-    if main_fixture is not None:
-        fixture = fixture.split("@main struct WallpaperLibraryCatalogHarness {", 1)[0] + source(main_fixture)
+    fixture = source("script/tests/fixtures/WallpaperLibraryCatalogSupport.swift")
+    fixture += source(main_fixture or "script/tests/fixtures/WallpaperLibraryCatalogHarness.swift")
     replacements = {
         "// STATIC_IMAGE_MODEL": declaration(source("MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift"), "struct SILWallpaper:"),
         "// CONTENT_RATING_SUPPORT": declaration(source("MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopAgeRatingSupport.swift"), "nonisolated enum SteamWorkshopContentRatingSupport"),
@@ -69,12 +68,12 @@ def assemble_catalog_fixture(main_fixture=None):
     ]
     controller_path = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
     controller = re.sub(r"\bprivate\s+", "", source(controller_path))
-    selection = "        ids.indices.filter { references.contains(.init(provider: provider, sourceID: ids[$0])) }"
+    selection = "        guard let rows = positions[provider] else { return [] }"
     merge = "        let byReference = Dictionary(updates.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })"
     if controller.count(selection) != 1 or controller.count(merge) != 1:
         raise AssertionError("Visible scan observation entries must be unique")
     controller = controller.replace(selection,
-        '        CatalogFileProbe.shared.noteScan("selection-" + provider.rawValue)\n        return ' + selection.strip(), 1)
+        '        CatalogFileProbe.shared.noteScan("selection-" + provider.rawValue)\n' + selection, 1)
     controller = controller.replace(merge, '        CatalogFileProbe.shared.noteScan("merge")\n' + merge, 1)
     refresh = "    func refreshVisibleAvailability() async {"
     if controller.count(refresh) != 1:

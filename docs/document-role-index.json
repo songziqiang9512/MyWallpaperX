@@ -100,13 +100,13 @@
       "role": "navigation",
       "entrypoint": "AGENTS.md",
       "purpose": "按需链接所属专题的事实、合同与路线，不拥有当前能力结论。",
-      "lastReviewed": "2026-12-03",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "1b75134f68278184c0207005430fb91c0d44afb8de0a2a0b5eb89c5ccea3977e",
+        "sourceSHA256": "fd798704eca30c60487f27179889550de930e710a9ce39112b87b1bf54730906",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核产品后续改造的导航链接及现役设计、队列权威的入口。",
-        "limitations": "导航复核，实际渲染证据仍绑定其原构建。"
+        "scope": "核对文档角色索引、正文上限及归档变更的工作流入口。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6b6ab53379d068bc01897b075764c06136dfce8bb9eca4ebea9bac40936aa7f5",
+        "sourceSHA256": "13597275cba6ce9eb210d6852800baaa850dfb2d4e6a2d726d8160930c380dc0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "沿来源发布、用户关系、播放提交和释放追踪当前接线与未迁移职责。",
-        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
+        "scope": "核对 Web 请求、工坊刷新、视频预览任务与可见项探测的归属。",
+        "limitations": "按当前实现核对入口，未覆盖真实账号、多屏或全部作者内容。"
       }
     },
     {
@@ -156,13 +156,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "16d020113ba3ffd5a07e4b93486da95bd427b43aa72a7ca77761a99ab505a076",
+        "sourceSHA256": "4f64fc9414e755ad0e561c15cb12f2c5c416a9893b31d98d81bdcc2bff1162f6",
         "method": "document_registry --audit + document_health --check",
-        "scope": "明确已保存 Scene 的播放入口与无入口副本的下载保留。",
-        "limitations": "实际入口语义由编目行为门验证，运行时仍负责格式解析。"
+        "scope": "核对作者页返回的 BrowseNavigation 入口及 LibraryPublication 移除内容的归属。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -190,13 +190,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/wallpaper-quality-work-card.md",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a7cf2cb2f95514a6a917ec50aa69ba9f32dfa5ce3e123482cc6aef19ef009fde",
+        "sourceSHA256": "fd9e624f93f0b82c69c594eb459706a3c4aae1ceea928a21aed8a8aa93d057b0",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 Web 自定 FPS、系统声音与 Video 构图／频谱的真实消费。",
-        "limitations": "源规格与质量衍生沿原 Video 交付门。"
+        "scope": "核对系统声音消费、频谱交付及本次修改的画质文档链接。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -266,13 +266,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/development/localization-plan.md",
-      "lastReviewed": "2026-11-26",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "a9f8a29d7b26cded1c665e897206c160062680137543f442ea19963e57c61270",
+        "sourceSHA256": "668689544245c3ae8ffc1af02a5dcdcb1c43c1eaaa6e5dd716575ad85ed5a5f5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "Scene 运行读数、字面量表名与按表校验",
-        "limitations": "已验证五种资源打包与中英文设置窗，仍沿当前 locale 启动机制。"
+        "scope": "对照 WallpaperLibraryPage 与主应用词表核对收藏页专用键和默认值。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -335,10 +335,10 @@
       "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "ec1d7078975ca82f4c0a3c26b39c2d7970adc1bccf30634fe7591acb28338700",
+        "sourceSHA256": "12e91aa1582fe2b815bfcf1c666ae9039f09ecc9365b12fe3117acdb4a88f425",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对从用户动作定位问题、方案取舍、行为验证与规则退出的入口。",
-        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
+        "scope": "核对以角色索引选取正文、保存归档证据与退出逐文件预算的流程。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {
@@ -984,13 +984,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/capabilities/README.md",
       "purpose": "模型、Puppet 与光照",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "e4f4ebf8515b22b5d2a78582c2b53eb22bac1227e25319cad669ffbe149faef4",
+        "sourceSHA256": "201cab68580e2127bd7e41eca9481092be1caebb126733287057fcefecd716eb",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步 LightingV1 图集及独立投影边界。",
-        "limitations": "M4 单屏 SDR。官版来宾无合格像素，Puppet 阴影、HDR、多屏和长期功耗未验。"
+        "scope": "核对作者着色器直照对应的画质设计和实测记录锚点。",
+        "limitations": "仅复核导航，未重跑 Scene 光照或多屏验证。"
       }
     },
     {
@@ -1166,13 +1166,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "673f5a8c9814bf4b217d66227b9a993d21e6927a2927654609d62c66af255775",
+        "sourceSHA256": "2a6b6a67a15152d66e1e503e5a28a394aa9bfaa669844e28349b11dea8c683ff",
         "method": "document_registry --audit + document_health --check",
-        "scope": "登记两部独立作者作品的热改档和原媒体时钟。",
-        "limitations": "签名独立 WKWebView，未量完整播放 IPC 或音频设备输出。"
+        "scope": "从预约渲染进程追踪到原选择接纳，核对正常和诊断入口。",
+        "limitations": "按当前实现核对入口，未覆盖真实账号、多屏或全部作者内容。"
       }
     },
     {
@@ -1234,13 +1234,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/web/README.md",
       "currentStateAuthority": "docs/web/current-state.md",
-      "lastReviewed": "2026-12-04",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "118e581d123a3d7215c82c90b868487cb4f29b190e74169f5f2c48c4dc1bc4fd",
+        "sourceSHA256": "db8fbfa5cbc14d09eee3d76ef6ee6a5b131e76de72c2ddce0bf8f7f620e05eb3",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对步长只进作者描述、派生缓存及原编辑路径。",
-        "limitations": "实测限工作卡的两部原作、原 AppKit 动作与签名 WebKit 窗口。"
+        "scope": "核对主题色、逐作品监听偏好及播放请求的来源与交接。",
+        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {

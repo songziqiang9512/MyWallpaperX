@@ -288,10 +288,9 @@ extension SceneDaemonClient {
             entries: [.init(reference: reference, runtime: .web, isPlayable: true)])
         manager.libraryPlaybackDispatcher = { [weak manager] pending in
             guard let manager else { return false }
-            manager.setWebWallpaper(requestID: UUID(), entryURL: root.appendingPathComponent("index.html"), rootURL: root,
-                propertiesJSON: nil, recordID: record, language: "en-us", runtimeProfile: .standard,
-                resourceLifetime: nil, intentEpoch: pending.ticket.epoch, libraryPending: pending)
-            return true
+            return manager.setWebWallpaper(.init(entryURL: root.appendingPathComponent("index.html"), rootURL: root,
+                propertiesJSON: "{}", source: .steamWorkshop, recordID: record, language: "en-us", runtimeProfile: .standard,
+                multiDisplayEnabled: false), libraryPending: pending)
         }
         let ticket = manager.requestLibraryPlayback(reference: reference, from: source)!
         let endpoint = NativeEndpoint(ticket)

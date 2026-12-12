@@ -10,21 +10,6 @@ extension MainWindowCoordinator {
             name: .pixabayVideoReadyToPlay, context: .pixabayPlayback, wallpaperManager: manager))
         observerTokens.append(ImportedVideoPlaybackObserver.make(
             name: .steamWorkshopVideoReadyToPlay, context: .steamPlayback, wallpaperManager: manager))
-        observe(.steamWorkshopWebWallpaperReadyToPlay) { notification in
-            guard let entryURL = notification.userInfo?["entryURL"] as? URL,
-                  let rootURL = notification.userInfo?["rootURL"] as? URL else { return }
-            manager.setWebWallpaper(requestID: notification.userInfo?["requestID"] as? UUID ?? UUID(),
-                entryURL: entryURL, rootURL: rootURL,
-                propertiesJSON: notification.userInfo?["propertiesJSON"] as? String,
-                recordID: notification.userInfo?["recordID"] as? String,
-                language: notification.userInfo?["language"] as? String ?? "en-us",
-                runtimeProfile: notification.userInfo?["runtimeProfile"] as? WallpaperEngine.WebRuntimeProfile ?? .standard,
-                resourceLifetime: notification.userInfo?["resourceLifetime"] as? PlaybackResourceLifetime,
-                intentEpoch: notification.userInfo?["intentEpoch"] as? UInt64,
-                resourceGrants: notification.userInfo?["resourceGrants"] as? [WebWallpaperResourceGrant] ?? [],
-                allowedNetworkHosts: notification.userInfo?["allowedNetworkHosts"] as? Set<String> ?? [],
-                libraryPending: notification.userInfo?["libraryPending"] as? WallpaperPlaybackSequence.Pending)
-        }
         observe(.steamWorkshopSceneReadyToRender) { notification in
             guard let request = notification.userInfo?["request"] as? SteamWorkshopScenePlaybackRequest else { return }
             SteamWorkshopService.shared.markLaunchPending(recordID: request.recordID)

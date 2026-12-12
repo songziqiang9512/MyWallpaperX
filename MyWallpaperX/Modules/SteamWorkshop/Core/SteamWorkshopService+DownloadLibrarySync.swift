@@ -1,18 +1,6 @@
 import Foundation
 import Darwin
 
-/// Single-flight state for the installed-library scan. The generation counter
-/// alone only discarded stale results; every overlapping reload still ran a
-/// full detached scan (three root enumerations plus per-record stats/decodes).
-/// Instances are keyed by `ObjectIdentifier` because the service's stored
-/// properties belong to the primary declaration file; the registry is
-/// main-actor confined together with every accessor below.
-@MainActor private final class SteamWorkshopInstalledLibraryScanFlight {
-    static var registry: [ObjectIdentifier: SteamWorkshopInstalledLibraryScanFlight] = [:]
-    var task: Task<Void, Never>?
-    var rescanRequested = false
-}
-
 nonisolated private struct SteamWorkshopInstalledLibrarySnapshot: Codable {
     let libraryRoot: URL
     let records: [SteamWorkshopDownloadRecord]
@@ -70,77 +58,51 @@ extension SteamWorkshopService {
         } catch { NSLog("MWX Steam library display snapshot write failed: %@", error.localizedDescription) }
     }
 
-    /// Rebuilds the installed-library index. The filesystem transaction and
-    /// the stateful schedulers stay on the main actor; the expensive pure
-    /// part (directory enumeration plus per-record construction — several
-    /// file stats and JSON decodes per record) runs detached and publishes
-    /// back through `applyInstalledLibraryRecords`. Only one scan is in
-    /// flight at any time: reloads arriving mid-scan are coalesced into a
-    /// single catch-up scan launched from the newest state once the current
-    /// scan finishes, and only the newest generation is ever applied.
     @discardableResult
     func reloadInstalledItems() -> Task<Void, Never> {
+        installedLibraryScanGeneration += 1
+        if let task = installedLibraryScanTask {
+            installedLibraryRescanRequested = true
+            return task
+        }
+        guard let first = prepareInstalledLibraryScan() else { return Task {} }
+        let task = Task { [weak self] in
+            guard let self else { return }
+            defer { installedLibraryScanTask = nil }
+            var input = first
+            while true {
+                let (generation, managed, context) = input
+                let allowMissingRoot = !downloads.contains { $0.status == .ready && $0.intentAccountSteamID == nil }
+                let result = await Task.detached(priority: .utility) {
+                    Result { try SteamWorkshopService.scanInstalledLibraryRecords(managed: managed, context: context,
+                        allowMissingRoot: allowMissingRoot) }
+                }.value
+                await finishInstalledLibraryScan(generation: generation, result: result, libraryRoot: context.libraryRoot)
+                guard installedLibraryRescanRequested else { return }
+                installedLibraryRescanRequested = false
+                guard let latest = prepareInstalledLibraryScan() else { return }
+                input = latest
+            }
+        }
+        installedLibraryScanTask = task
+        return task
+    }
+
+    // Recovery, metadata reads and reconciliation run once per actual scan, including the catch-up.
+    private func prepareInstalledLibraryScan() -> (Int, [String: SteamWorkshopDownloadMetadataSnapshot],
+                                                    SteamWorkshopInstalledLibraryScanContext)? {
         do { try SteamWorkshopLibraryTransaction.recoverPublications(libraryRoot: steamDownloadLibraryRootURL,
             retaining: referencedLibraryStorageIdentities()) }
         catch { statusMessage = String(localized: "Failed to restore the library: \(error.localizedDescription)") }
-        installedLibraryScanGeneration += 1
-        let managed: [String: SteamWorkshopDownloadMetadataSnapshot]
-        do { managed = try loadManagedDownloadSnapshots(requireComplete: false) }
-        catch {
+        do {
+            let managed = try loadManagedDownloadSnapshots(requireComplete: false)
+            reconcileDownloadCommits(managed)
+            scheduleTerminalDownloadCleanup()
+            return (installedLibraryScanGeneration, managed, installedLibraryScanContext())
+        } catch {
             statusMessage = String(localized: "Couldn’t load local wallpapers; keeping the current content: \(error.localizedDescription)")
-            return installedLibraryScanFlight.task ?? Task { }
+            return nil
         }
-        reconcileDownloadCommits(managed)
-        scheduleTerminalDownloadCleanup()
-        if let task = installedLibraryScanFlight.task {
-            installedLibraryScanFlight.rescanRequested = true
-            return task
-        }
-        return startInstalledLibraryScan(managed: managed)
-    }
-
-    /// Per-service single-flight holder (see `SteamWorkshopInstalledLibraryScanFlight`).
-    private var installedLibraryScanFlight: SteamWorkshopInstalledLibraryScanFlight {
-        let key = ObjectIdentifier(self)
-        if let flight = SteamWorkshopInstalledLibraryScanFlight.registry[key] { return flight }
-        let flight = SteamWorkshopInstalledLibraryScanFlight()
-        SteamWorkshopInstalledLibraryScanFlight.registry[key] = flight
-        return flight
-    }
-
-    private func startInstalledLibraryScan(managed: [String: SteamWorkshopDownloadMetadataSnapshot]) -> Task<Void, Never> {
-        let initialGeneration = installedLibraryScanGeneration
-        let initialContext = installedLibraryScanContext()
-        let task = Task { [weak self] in
-            var managed = managed
-            var generation = initialGeneration
-            var context = initialContext
-            while let self {
-                let scanInput = managed
-                let scanContext = context
-                let allowMissingRoot = !self.downloads.contains { $0.status == .ready && $0.intentAccountSteamID == nil }
-                let result = await Task.detached(priority: .utility) {
-                    Result { try SteamWorkshopService.scanInstalledLibraryRecords(managed: scanInput, context: scanContext,
-                        allowMissingRoot: allowMissingRoot) }
-                }.value
-                await self.finishInstalledLibraryScan(generation: generation, result: result, libraryRoot: scanContext.libraryRoot)
-                guard self.installedLibraryScanFlight.rescanRequested else {
-                    self.installedLibraryScanFlight.task = nil
-                    return
-                }
-                self.installedLibraryScanFlight.rescanRequested = false
-                do { managed = try self.loadManagedDownloadSnapshots(requireComplete: false) }
-                catch {
-                    self.statusMessage = String(localized: "Couldn’t load local wallpapers; keeping the current content: \(error.localizedDescription)")
-                    self.installedLibraryScanFlight.task = nil
-                    return
-                }
-                generation = self.installedLibraryScanGeneration
-                context = self.installedLibraryScanContext()
-            }
-        }
-        installedLibraryScanFlight.task = task
-        return task
     }
 
     /// The original flight task includes every coalesced catch-up. Its handle

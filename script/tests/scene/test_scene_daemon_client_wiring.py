@@ -77,9 +77,10 @@ class SceneDaemonClientWiringTests(unittest.TestCase):
         runtime = (
             ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC/SceneDaemonRuntime.swift"
         ).read_text(encoding="utf-8")
-        host = (
-            ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session/SceneDesktopWallpaperHost+Launch.swift"
-        ).read_text(encoding="utf-8")
+        session = ROOT / "MyWallpaperX/Core/SteamWorkshopScene/Runtime/Session"
+        launch = (session / "SceneDesktopWallpaperHost+Launch.swift").read_text(encoding="utf-8")
+        host = (session / "SceneDesktopWallpaperHost+LiveConsumers.swift").read_text(encoding="utf-8")
+        self.assertIn("Self.prepareUserTextures(", launch)
         self.assertIn("resolvingBookmarkData: bookmarkData", runtime)
         self.assertIn("options: [.withSecurityScope]", runtime)
         self.assertIn("options: []", runtime)
@@ -197,7 +198,7 @@ enum DebugSwitchControlPolicyHarness {
 
     def test_pending_clear_requires_matching_record_identity(self) -> None:
         service = (
-            ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift"
+            ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+Playback.swift"
         ).read_text(encoding="utf-8")
         terminal = service[service.index("func installLaunchPendingObservers") :]
         self.assertIn("clearLaunchPending(matching: recordID)", terminal)

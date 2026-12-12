@@ -252,7 +252,7 @@ P1 优先取得可行动证据；P2 在规模或实际消费出现时推进；P3
 
 ### V1｜P2：视频派生图像的有界异步完成与取消
 
-- **F／owner**：[CachePipeline](../../MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CachePipeline.swift) 205 行在并发 utility 队列等二槽 semaphore，263–273 行异步取图后同步 wait；已有缓存、同路径合并与 generation。
+- **F／owner**：[视频预览任务](../../MyWallpaperX/Modules/VideoLibrary/Core/VideoPreviewTasks.swift)合并同路径请求，限制两路并发解码。[帧提取](../../MyWallpaperX/Shared/VideoStillFrame.swift)仍同步等待异步取图结果。
 - **最小改法／依据**：原派生 owner 维持二槽 admission，用 completion／异步取图释放等待线程，并取消不再需要的 generator；保候选时间、400 px 缩略图、4096 px 静帧和 cache key。A16/A18；不放宽静帧零容差、不降精度。
 - **反例／验收**：现门缺该 helper 的行为覆盖，补可控 generator 的完成一次／取消／坏媒体／后备时间；删除重导入同路径不得写旧 cache，系统静态壁纸提交身份保持。隔离少量／批量导入比线程、完成时间和取消后写入。
 - **停止**：需新建常驻 pipeline/cache 或正常小批量成本退步；不能声称改善稳态 Video FPS。

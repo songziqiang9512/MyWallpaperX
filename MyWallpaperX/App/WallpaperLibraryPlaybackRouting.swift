@@ -49,48 +49,54 @@ enum WallpaperLibraryPlaybackRouting {
             return true
         }
     }
+
+    static func submitWeb(_ context: ResolvedWebPlaybackContext, profile: WallpaperEngine.WebRuntimeProfile,
+                          lifetime: PlaybackResourceLifetime?, requestID: UUID, pending: WallpaperPlaybackSequence.Pending,
+                          manager: WallpaperManager, workshop: SteamWorkshopService) -> Bool {
+        var request = WallpaperEngine.WebWallpaperLaunchRequest(id: requestID, entryURL: context.effectiveEntryURL,
+            rootURL: context.effectiveRootURL, propertiesJSON: context.propertyPayloadJSON ?? "{}",
+            source: .steamWorkshop, recordID: context.recordID, language: context.language,
+            runtimeProfile: profile, multiDisplayEnabled: manager.settings.multiDisplayEnabled,
+            resourceLifetime: lifetime, resourceGrants: context.resourceGrants, allowedNetworkHosts: context.allowedNetworkHosts)
+        request.listensToAudio = workshop.webPropertyListensToAudio(for: context.recordID)
+        return manager.setWebWallpaper(request, libraryPending: pending)
+    }
 }
 
 #if DEBUG
 extension WallpaperLibraryPlaybackRouting {
-    struct DiagnosticWebPreparation {
-        let pending: WallpaperPlaybackSequence.Pending
-        let requestID: UUID
-        let cancel: () -> Void
-        let isCurrent: () -> Bool
-        let intentEpoch: UInt64
-    }
-
-    static func prepareDiagnosticWebProcess() -> DiagnosticWebPreparation? {
-        let manager = WallpaperManager.shared
-        var result: DiagnosticWebPreparation?
-        manager.requestDiagnosticPlayback(reference: .init(provider: .steamWorkshop, sourceID: "debug-web-preparation"),
-                                          runtime: .web) { pending in
-            guard let process = SteamWorkshopService.shared.prepareWebPlaybackProcess?(pending) else { return false }
-            result = DiagnosticWebPreparation(pending: pending, requestID: process.requestID,
-                cancel: process.cancel, isCurrent: process.isCurrent, intentEpoch: process.intentEpoch)
-            return true
+    static func prepareDiagnosticWebProcess() -> WebPlaybackProcessPreparation? {
+        var result: WebPlaybackProcessPreparation?
+        WallpaperManager.shared.requestDiagnosticPlayback(
+            reference: .init(provider: .steamWorkshop, sourceID: "debug-web-preparation"), runtime: .web
+        ) { pending in
+            result = SteamWorkshopService.shared.prepareWebPlaybackProcess?(pending)
+            return result != nil
         }
         return result
     }
 
-    static func postDiagnosticWeb(entryURL: URL, rootURL: URL, recordID: String, requestID: UUID = UUID(),
-                                  preparation: DiagnosticWebPreparation? = nil) {
+    @discardableResult
+    static func postDiagnosticWeb(_ context: ResolvedWebPlaybackContext, profile: WallpaperEngine.WebRuntimeProfile,
+                                  lifetime: PlaybackResourceLifetime?, requestID: UUID = UUID()) -> Bool {
         let manager = WallpaperManager.shared
-        let post: (WallpaperPlaybackSequence.Pending) -> Bool = { pending in
-            NotificationCenter.default.post(name: .steamWorkshopWebWallpaperReadyToPlay, object: nil,
-                userInfo: ["requestID": requestID, "entryURL": entryURL, "rootURL": rootURL,
-                    "recordID": recordID, "propertiesJSON": "{}", "language": "en-us",
-                    "runtimeProfile": WallpaperEngine.WebRuntimeProfile.diagnostic,
-                    "intentEpoch": pending.ticket.epoch, "libraryPending": pending])
-            return true
-        }
+        return manager.requestDiagnosticPlayback(
+            reference: .init(provider: .steamWorkshop, sourceID: context.recordID), runtime: .web
+        ) { pending in
+            submitWeb(context, profile: profile, lifetime: lifetime, requestID: requestID,
+                      pending: pending, manager: manager, workshop: .shared)
+        } != nil
+    }
+
+    static func postDiagnosticWeb(entryURL: URL, rootURL: URL, recordID: String, requestID: UUID = UUID(),
+                                  preparation: WebPlaybackProcessPreparation? = nil) {
+        let context = ResolvedWebPlaybackContext(recordID: recordID, effectiveEntryURL: entryURL,
+            effectiveRootURL: rootURL, propertyPayloadJSON: "{}", language: "en-us")
         if let preparation {
-            guard preparation.requestID == requestID, manager.acceptsLibraryPlayback(preparation.pending) else { return }
-            _ = post(preparation.pending)
+            guard preparation.requestID == requestID else { return }
+            _ = preparation.submit(context, .diagnostic, nil)
         } else {
-            manager.requestDiagnosticPlayback(reference: .init(provider: .steamWorkshop, sourceID: recordID),
-                                              runtime: .web, prepare: post)
+            postDiagnosticWeb(context, profile: .diagnostic, lifetime: nil, requestID: requestID)
         }
     }
 }

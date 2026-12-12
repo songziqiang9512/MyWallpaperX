@@ -35,6 +35,19 @@ def load_json(text: str) -> dict:
     return json.loads(text, parse_constant=invalid_constant, parse_float=finite_float)
 
 
+def committed_baseline(text: str) -> dict:
+    """Older Git revisions also tracked the size of every current document."""
+    value = load_json(text)
+    if (isinstance(value, dict) and type(value.get('schemaVersion')) is int
+            and value['schemaVersion'] == 1 and 'bodies' in value):
+        value['schemaVersion'] = 2
+        del value['bodies']
+        if isinstance(value.get('adjustments'), list):
+            value['adjustments'] = [item for item in value['adjustments']
+                                    if not isinstance(item, dict) or item.get('section') != 'bodies']
+    return value
+
+
 def document_path(value: object, *, history: bool = False) -> bool:
     if not isinstance(value, str) or not value or any(ord(c) < 32 for c in value) or '\\' in value:
         return False
@@ -44,15 +57,15 @@ def document_path(value: object, *, history: bool = False) -> bool:
 
 
 def schema_errors(value: object) -> list[str]:
-    """Reject malformed budgets before any arithmetic or filesystem access."""
+    """Validate the archive and review contract before reading referenced files."""
     if not isinstance(value, dict):
         return ['document health baseline must be an object']
     errors = []
-    required = {'schemaVersion', 'maxReviewAgeDays', 'bodies', 'archives', 'snapshots'}
+    required = {'schemaVersion', 'maxReviewAgeDays', 'archives', 'snapshots'}
     if not required <= value.keys() or value.keys() - required - {'owner', 'policy', 'adjustments'}:
         errors.append('document health baseline fields are missing or unknown')
-    if type(value.get('schemaVersion')) is not int or value['schemaVersion'] != 1:
-        errors.append('document health schemaVersion must be integer 1')
+    if type(value.get('schemaVersion')) is not int or value['schemaVersion'] != 2:
+        errors.append('document health schemaVersion must be integer 2')
     def nonnegative(number):
         return type(number) is int and number >= 0
     if not nonnegative(value.get('maxReviewAgeDays')) or value['maxReviewAgeDays'] > 60:
@@ -60,16 +73,6 @@ def schema_errors(value: object) -> list[str]:
     for field in ('owner', 'policy'):
         if field in value and (not isinstance(value[field], str) or not value[field].strip()):
             errors.append(f'{field} must be nonempty text')
-    bodies = value.get('bodies')
-    if not isinstance(bodies, dict):
-        errors.append('bodies must map normalized docs Markdown paths to budgets')
-    else:
-        for path, budget in bodies.items():
-            if not document_path(path):
-                errors.append(f'invalid body path: {path!r}')
-            if (not isinstance(budget, dict) or set(budget) != {'lines', 'bytes'}
-                    or any(not nonnegative(budget.get(k)) for k in ('lines', 'bytes'))):
-                errors.append(f'{path}: lines and bytes must be nonnegative integers, excluding booleans')
     def string(value):
         return isinstance(value, str) and bool(value.strip())
     def fragment(value):
@@ -125,7 +128,7 @@ def schema_errors(value: object) -> list[str]:
             if not isinstance(record, dict) or set(record) != fields:
                 errors.append('adjustment needs section/path, before/after SHA256, owner, reason and decision')
                 continue
-            if record['section'] not in ('bodies', 'archives', 'snapshots') or not document_path(record['path']):
+            if record['section'] not in ('archives', 'snapshots') or not document_path(record['path']):
                 errors.append('invalid adjustment section or document path')
             if not sha(record['before']) or not sha(record['after']) or record['before'] == record['after']:
                 errors.append('adjustment must bind distinct before/after SHA256 identities')
@@ -142,10 +145,8 @@ def schema_errors(value: object) -> list[str]:
     return errors
 
 
-def body_size(text: str) -> dict[str, int]:
-    """Only exact, independently validated compatibility redirects are excluded."""
-    body = '\n'.join(line for line in text.splitlines() if not REDIRECT.fullmatch(line))
-    return {'lines': len(body.splitlines()), 'bytes': len(body.encode())}
+def current_authorities(index: dict) -> set[str]:
+    return {d['path'] for d in index['documents'] if d['role'] in AUTHORITY_ROLES}
 
 
 def value_identity(value: object) -> str:
@@ -160,11 +161,6 @@ def required_adjustments(old: dict, new: dict) -> list[dict]:
     def add(section, path, before, after):
         changes.append({'section': section, 'path': path,
                         'before': value_identity(before), 'after': value_identity(after)})
-    for path in sorted(old.get('bodies', {}).keys() | new.get('bodies', {}).keys()):
-        budget = old.get('bodies', {}).get(path)
-        current = new.get('bodies', {}).get(path)
-        if budget is None or current is None or any(current[k] > budget[k] for k in ('lines', 'bytes')):
-            add('bodies', path, budget, current)
     for section, key in (('archives', 'archive'), ('snapshots', 'path')):
         before = {r[key]: r for r in old.get(section, [])}
         after = {r[key]: r for r in new.get(section, [])}
@@ -190,11 +186,6 @@ def ratchet_errors(old: dict, new: dict, history: tuple[tuple[dict, dict], ...] 
     for snapshot in [new, *(snapshot for pair in history for snapshot in pair)]:
         for record in snapshot.get('adjustments', []):
             connect(record['section'], record['path'], record['before'], record['after'])
-    for before, after in history:
-        for path, budget in before['bodies'].items():
-            reduced = after['bodies'].get(path)
-            if reduced is not None and all(reduced[k] <= budget[k] for k in ('lines', 'bytes')):
-                connect('bodies', path, value_identity(budget), value_identity(reduced))
     for change in required_adjustments(old, new):
         reachable = {change['before']}
         pending = [change['before']]
@@ -205,8 +196,7 @@ def ratchet_errors(old: dict, new: dict, history: tuple[tuple[dict, dict], ...] 
                     reachable.add(identity)
                     pending.append(identity)
         if change['after'] not in reachable:
-            messages = {'bodies': 'authority budget was added, grew or was removed',
-                        'archives': 'preserved archive identity changed',
+            messages = {'archives': 'preserved archive identity changed',
                         'snapshots': 'snapshot boundaries changed'}
             errors.append(f"{change['path']}: {messages[change['section']]}; exact documented adjustment required")
     if new.get('maxReviewAgeDays', 0) > old.get('maxReviewAgeDays', 0):
@@ -252,7 +242,7 @@ def historical_adjustments(root: Path, base: str, current: dict) -> tuple[tuple[
     snapshots = {}
     for spec, text in read(baseline_specs).items():
         if text is not None:
-            snapshot = load_json(text)
+            snapshot = committed_baseline(text)
             if schema_errors(snapshot):
                 raise ValueError(f'invalid historical document baseline: {spec}')
             snapshots[spec.partition(':')[0]] = snapshot
@@ -324,7 +314,8 @@ def validate(root: Path, index: dict, baseline: dict, today: date | None = None)
         return ['document index needs normalized docs paths and explicit roles']
     if not (root / 'docs').resolve().is_relative_to(root.resolve()):
         return ['docs root escapes repository']
-    paths = {d['path'] for d in index['documents'] if d['role'] in AUTHORITY_ROLES}
+    current = current_authorities(index)
+    paths = current.copy()
     paths.update(r[k] for r in baseline['archives'] for k in ('source', 'archive'))
     paths.update(r['path'] for r in baseline['snapshots'])
     paths.update(r['decision'].partition('#')[0] for r in baseline.get('adjustments', []))
@@ -341,23 +332,13 @@ def validate(root: Path, index: dict, baseline: dict, today: date | None = None)
         path, separator, anchor = record['decision'].partition('#')
         if separator and anchor not in anchors((root / path).read_text()):
             errors.append(f'{path}: adjustment decision anchor missing: {anchor}')
-    current = {d['path'] for d in index['documents'] if d['role'] in AUTHORITY_ROLES}
-    budgets = baseline.get('bodies', {})
-    errors.extend(f'{p}: unbudgeted current authority' for p in sorted(current - budgets.keys()))
-    errors.extend(f'{p}: budget no longer names current authority' for p in sorted(budgets.keys() - current))
     anchor_cache = {}
     for path in sorted(current):
         text = (root / path).read_text()
-        size = body_size(text)
-        budget = budgets.get(path, {})
-        if any(size[k] > budget.get(k, 0) for k in size):
-            errors.append(f'{path}: retained body exceeds baseline {size}')
-        elif any(size[k] < budget.get(k, 0) for k in size):
-            errors.append(f'{path}: reduced retained body must ratchet baseline down')
-        if size['lines'] > 600:
-            errors.append(f'{path}: retained authority body exceeds 600 lines')
+        body_lines = 0
         for line in text.splitlines():
             if 'archive-redirect' not in line:
+                body_lines += 1
                 continue
             match = REDIRECT.fullmatch(line)
             if not match:
@@ -372,6 +353,8 @@ def validate(root: Path, index: dict, baseline: dict, today: date | None = None)
                     or not separator or fragment != anchor or not destination.is_file()
                     or anchor not in anchor_cache.get(destination, set())):
                 errors.append(f'{path}: broken permanent archive redirect {anchor}')
+        if body_lines > 600:
+            errors.append(f'{path}: retained authority body exceeds 600 lines')
     for snapshot in baseline.get('snapshots', []):
         text = (root / snapshot['path']).read_text()
         start, end = f'<a id="{snapshot["start"]}"></a>', f'<a id="{snapshot["end"]}"></a>'
@@ -406,19 +389,18 @@ def main(argv=None) -> int:
     try:
         index = load_json((ROOT / 'docs/document-role-index.json').read_text())
         baseline = load_json((ROOT / BASELINE).read_text())
-        errors = schema_errors(baseline)
+        errors = validate(ROOT, index, baseline)
         if errors:
             print(json.dumps({'errors': errors}, ensure_ascii=False, indent=2))
             return 1
-        errors = validate(ROOT, index, baseline)
         previous = subprocess.run(['git', 'show', f'{args.base}:{BASELINE}'], cwd=ROOT, text=True, capture_output=True)
         changes = []
         if previous.returncode == 0:
-            old = load_json(previous.stdout)
+            old = committed_baseline(previous.stdout)
             history = historical_adjustments(ROOT, args.base, baseline) if ratchet_errors(old, baseline) else ()
             errors.extend(ratchet_errors(old, baseline, history))
             if args.base != 'HEAD':
-                head = history[-1][0] if history else load_json(subprocess.check_output(
+                head = history[-1][0] if history else committed_baseline(subprocess.check_output(
                     ['git', 'show', f'HEAD:{BASELINE}'], cwd=ROOT, text=True))
                 errors.extend(ratchet_errors(head, baseline))
             if not schema_errors(old):
@@ -426,7 +408,7 @@ def main(argv=None) -> int:
         else:
             # Missing first-adoption baseline is allowed; an invalid base is not.
             subprocess.run(['git', 'rev-parse', '--verify', f'{args.base}^{{commit}}'], cwd=ROOT, check=True, capture_output=True)
-        print(json.dumps({'currentAuthorities': len(baseline['bodies']), 'archives': len(baseline['archives']),
+        print(json.dumps({'currentAuthorities': len(current_authorities(index)), 'archives': len(baseline['archives']),
                           'baseRef': args.base, 'baselineBootstrap': previous.returncode != 0,
                           'requiredAdjustments': changes,
                           'errors': errors}, ensure_ascii=False, indent=2))

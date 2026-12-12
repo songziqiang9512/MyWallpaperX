@@ -57,7 +57,7 @@ enum DebugWebRuntimeSwitchRunner {
                 logPreconditionFailure("web-sample-not-launchable")
                 return
             }
-            guard let context = await service.resolvedWebPlaybackContext(for: record) else {
+            guard let preparation = await service.prepareWebPlaybackContext(for: record) else {
                 logPreconditionFailure("web-sample-not-launchable")
                 return
             }
@@ -85,13 +85,12 @@ enum DebugWebRuntimeSwitchRunner {
 
             logAction("web")
             engine.setSystemAudioSpectrumEnabled(false)
-            var webInfo: [String: Any] = ["requestID": UUID(), "entryURL": context.effectiveEntryURL,
-                "rootURL": context.effectiveRootURL, "recordID": record.id, "language": context.language,
-                "resourceGrants": context.resourceGrants,
-                "runtimeProfile": service.recommendedWebRuntimeProfile(for: record)]
-            if let properties = context.propertyPayloadJSON { webInfo["propertiesJSON"] = properties }
-            NotificationCenter.default.post(name: .steamWorkshopWebWallpaperReadyToPlay, object: nil,
-                userInfo: webInfo)
+            guard WallpaperLibraryPlaybackRouting.postDiagnosticWeb(preparation.context,
+                profile: service.recommendedWebRuntimeProfile(for: preparation.descriptor),
+                lifetime: preparation.resourceLifetime) else {
+                logPreconditionFailure("web-ticket-rejected")
+                return
+            }
             logCheckpoint("web-requested")
 
             logAction("video2")

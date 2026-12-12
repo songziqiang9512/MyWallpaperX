@@ -5,16 +5,15 @@ enum ManualNavigationDirection { case previous, next }
     static var calls = 0
     static func choose(_ count: Int) -> Int { calls += 1; return count - 1 }
 }
-struct WebWallpaperResourceGrant {}
 struct ScenePlaybackLoadRequest { let recordID:String? }
-@MainActor enum PreparedLeaf { static var web:PlaybackSwitchTicket?,scene:PlaybackSwitchTicket? }
+@MainActor enum PreparedLeaf {
+    static var web:PlaybackSwitchTicket?,scene:PlaybackSwitchTicket?
+    static var webRequest: WallpaperEngine.WebWallpaperLaunchRequest?
+}
 extension WallpaperEngine {
-    enum WebRuntimeProfile { case standard,diagnostic }
-    func prepareWebSwitch(ticket:PlaybackSwitchTicket,requestID:UUID,entryURL:URL,rootURL:URL,
-        propertiesJSON:String?,recordID:String?,language:String,runtimeProfile:WebRuntimeProfile,
-        multiDisplayEnabled:Bool,resourceLifetime:PlaybackResourceLifetime?,resourceGrants:[WebWallpaperResourceGrant],
-        allowedNetworkHosts:Set<String>) {
-        PreparedLeaf.web=ticket
+    func prepareWebSwitch(ticket: PlaybackSwitchTicket, request: WebWallpaperLaunchRequest) {
+        PreparedLeaf.web = ticket
+        PreparedLeaf.webRequest = request
     }
     func stopPlayback(){activeVideoPlayback=nil;activeVideoExecution=nil}
 }
@@ -70,6 +69,8 @@ struct SteamWorkshopDownloadRecord {
 @MainActor final class SteamWorkshopService {
     let manager:WallpaperManager
     var records:[SteamWorkshopDownloadRecord]=[]
+    let requestID = UUID()
+    func webPropertyListensToAudio(for recordID: String) -> Bool { false }
     var calls:[WallpaperPlaybackSequence.Pending]=[]
     init(_ manager:WallpaperManager){self.manager=manager}
     func latestDownloadRecord(for id:String)->SteamWorkshopDownloadRecord?{records.first{$0.id == id}}
@@ -77,9 +78,13 @@ struct SteamWorkshopDownloadRecord {
         calls.append(libraryPending)
         switch value.contentType {
         case .web:
-            manager.setWebWallpaper(requestID:UUID(),entryURL:URL(fileURLWithPath:"/fixture/index.html"),
-                rootURL:URL(fileURLWithPath:"/fixture"),propertiesJSON:nil,recordID:value.id,language:"en-us",
-                runtimeProfile:.standard,resourceLifetime:nil,intentEpoch:libraryPending.ticket.epoch,libraryPending:libraryPending)
+            let root = URL(fileURLWithPath: "/fixture")
+            let context = ResolvedWebPlaybackContext(recordID: value.id, effectiveEntryURL: root.appendingPathComponent("index.html"),
+                effectiveRootURL: root, propertyPayloadJSON: nil, language: "fr",
+                resourceGrants: [.init(kind: .file, url: root.appendingPathComponent("sound.wav"))],
+                allowedNetworkHosts: ["example.org"])
+            return WallpaperLibraryPlaybackRouting.submitWeb(context, profile: .standard, lifetime: nil,
+                requestID: requestID, pending: libraryPending, manager: manager, workshop: self)
         case .scene:
             manager.setSceneWallpaper(.init(recordID:value.id),resourceLifetime:nil,
                 intentEpoch:libraryPending.ticket.epoch,libraryPending:libraryPending)
@@ -258,11 +263,19 @@ struct SteamWorkshopDownloadRecord {
             checks["noRecentOrCommittedSourceFromPendingVideo"] = events.isEmpty && manager.libraryPlaybackSequence.committed == nil
             show(manager,first)
             let second=manager.requestLibraryPlayback(reference:references[.web]!,from:snapshot)!
+            let web = PreparedLeaf.webRequest!
+            let oldSelection = manager.libraryPlaybackSequence.pending!
+            checks["webRetainsSelectionAndPreparedContext"] = PreparedLeaf.web == second && web.id == steam.requestID
+                && web.recordID == "web" && web.language == "fr" && !web.listensToAudio && web.propertiesJSON == "{}"
+                && web.allowedNetworkHosts == ["example.org"] && web.resourceGrants.first?.url.lastPathComponent == "sound.wav"
             manager.switchFailed(second,reason:"controlled prepare failure")
             checks["prepareFailureKeepsOriginalSuccessfulSourceAndHistory"] = events.count == 1
                 && manager.playbackSwitch.committed?.ticket == first && manager.libraryPlaybackSequence.committed?.ticket == first
                 && manager.libraryPlaybackSequence.backHistory.isEmpty && manager.autoSwitchTimer != nil
             let latest=manager.requestLibraryPlayback(reference:references[.scene]!,from:snapshot)!
+            PreparedLeaf.web = nil
+            checks["retiredWebRequestNeverReachesEngine"] = !manager.setWebWallpaper(web, libraryPending: oldSelection)
+                && PreparedLeaf.web == nil
             manager.switchFailed(second,reason:"late obsolete failure")
             checks["lateFailureCannotReplaceOrCancelNewTypedPending"] = manager.playbackSwitch.pending?.selection.ticket == latest
                 && manager.libraryPlaybackSequence.pending?.ticket == latest && events.count == 1

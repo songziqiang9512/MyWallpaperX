@@ -34,7 +34,7 @@
 | 按改动选择验证门 | `verify_scene_change.py` | 预览/执行门禁；`--test-scope changed\|release\|all` |
 | 运行测试 | `run_scene_tests.py` | 默认全部 `test_*.py`；`--scope`、`--module`、`--keyword`、`-j` |
 | 代码健康 | `check_code_health.py`、`check_scene_defense.py`、`check_scene_dependencies.py`、`check_test_assertions.py`、`check_repository_artifacts.py`、`check_design_gate.py` | 只读治理门；命令参数见各自 `--help` |
-| 文档与仓库健康 | `document_health.py`、`document_links.py`、`document_registry.py`、`repository_health.py`、`repository_residue.py` | 文档预算、链接、角色、结构债与残留 |
+| 文档与仓库健康 | `document_health.py`、`document_links.py`、`document_registry.py`、`repository_health.py`、`repository_residue.py` | 正文上限、链接、角色、结构债与残留 |
 | 提交预检 | `commit_preflight.py` | 读取暂存 blob，提示或拒绝不完整批次；不代替构建/测试 |
 | 本地化提交检查 | `governance/check_localization.py --changed` | 检查暂存的新增 Swift key 和变更的 catalog |
 | 帮助书 | `check_help_bundle.py`、`inline_help_assets.py` | 校验注册标识、五语页面与共享样式脚本 |

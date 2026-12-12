@@ -149,7 +149,7 @@ final class AppKitThumbnailProvider {
             if let asset {
                 if !asset.isGenerated || request == nil || self.cache.cachedImage(forKey: asset.path, request: request) != nil
                     || request.map({ demand in
-                        self.wallpaperManager.thumbnailPixelSize(at: asset.path).map { demand.isCovered(by: $0) } == true
+                        VideoThumbnailAsset.pixelSize(at: asset.path).map { demand.isCovered(by: $0) } == true
                     }) == true {
                     load(asset)
                     return

@@ -64,7 +64,7 @@ extension WallpaperManager {
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil,
                                         expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) {
         let generation = expectedGeneration ?? currentCacheGeneration()
-        thumbnailQueue.async {
+        previewTasks.thumbnailQueue.async {
             guard self.currentCacheGeneration() == generation else {
                 DispatchQueue.main.async { completion?(nil) }
                 return
@@ -73,7 +73,7 @@ extension WallpaperManager {
             let key = self.cacheKey(forNormalizedPath: normalized)
             if let configured = self.configuredThumbnailAsset(for: wallpaper, key: key) {
                 DispatchQueue.main.async {
-                    completion?(self.thumbnailForDelivery(configured, forSource: normalized, generation: generation))
+                    completion?(self.previewTasks.thumbnailForDelivery(configured, forSource: normalized, generation: generation))
                 }
                 return
             }
@@ -83,7 +83,7 @@ extension WallpaperManager {
                     completion?(asset)
                 } else {
                     DispatchQueue.main.async {
-                        completion?(self.thumbnailForDelivery(asset, forSource: normalized, generation: generation))
+                        completion?(self.previewTasks.thumbnailForDelivery(asset, forSource: normalized, generation: generation))
                     }
                 }
             }
@@ -91,9 +91,8 @@ extension WallpaperManager {
             case .ready, .retired:
                 break
             case .pending:
-                guard self.currentCacheGeneration() == generation else { return }
                 let sourceURL = URL(filePath: normalized, directoryHint: .notDirectory)
-                self.scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request))
+                self.scheduleStaticFrameGeneration(for: sourceURL, preparation: .thumbnailFallback(request), generation: generation)
             case .missingSource:
                 DispatchQueue.main.async {
                     self.reportMissingIndexedFile(path: normalized, displayTitle: wallpaper.displayTitle)

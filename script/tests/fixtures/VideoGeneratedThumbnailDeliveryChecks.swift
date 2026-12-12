@@ -141,7 +141,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
                 "aCardHasImage": card.thumbnailImageView.image != nil, "aCardPixelRGBA": pixel(card.thumbnailImageView.image),
                 "aCardRequestPending": card.thumbnailRequestIsPending, "aCardFinals": VideoReadyDeliveryTrace.cardFinals["waiting-A", default: []],
                 "aReadyCount": readyPaths.filter { $0 == a.path }.count, "aJPEG": jpegFacts(aJPEG),
-                "bHoldEntered": bHold.didEnter, "bReleased": releasedB, "bInFlight": manager.isThumbnailGenerationInFlight(for: b.path),
+                "bHoldEntered": bHold.didEnter, "bReleased": releasedB, "bInFlight": manager.previewTasks.isThumbnailGenerationInFlight(for: b.path),
                 "controlledStaticAndModelCalls": manager.importStages.recordedCounts,
                 "sourceRowsUnchanged": manager.wallpapers == originalRows]
             VideoReadyDeliveryTrace.note("snapshot", ["label": label])
@@ -154,7 +154,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let batchDrained = DecodeHold()
         manager.importAssetPipelineQueue.async { batchDrained.arrive() }
         controls["aRealAVEntryIsHeld"] = pump { aHold.didEnter }
-        controls["aGenerationIsInFlightBeforeCardRequest"] = manager.isThumbnailGenerationInFlight(for: a.path)
+        controls["aGenerationIsInFlightBeforeCardRequest"] = manager.previewTasks.isThumbnailGenerationInFlight(for: a.path)
         VideoReadyDeliveryTrace.note("card-configure")
         configure(card)
         controls["originalProviderProcessedInitialRequest"] = drainProvider()
@@ -162,7 +162,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         releasedA = true; aHold.release.signal()
         VideoReadyDeliveryTrace.note("release-A-AV-gate")
         controls["aReadyArrivesWhileBRealAVIsHeld"] = pump { readyPaths.contains(a.path) && bHold.didEnter }
-            && !releasedB && manager.isThumbnailGenerationInFlight(for: b.path)
+            && !releasedB && manager.previewTasks.isThumbnailGenerationInFlight(for: b.path)
         controls["aJPEGDecodesWithImageIOBeforeBCompletes"] = jpegFacts(aJPEG)["decoded"] as? Bool == true
         let afterReady = snapshot("A-ready-B-held")
         let directDelivery = pump { card.thumbnailImageView.image != nil }
@@ -399,16 +399,17 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             let row = VideoWallpaper(id: name, title: name, path: source.path)
             owner.wallpapers = [row]
             if name == "cooldown" {
-                let normalized = owner.normalizedPath(source.path)
-                owner.cacheGenerationLock.withLock {
-                    owner.thumbnailGenerationFailures[normalized] = (VideoStillFrame.sourceRevision(at: normalized)!, Date())
-                }
+                try Data("not a video".utf8).write(to: source)
+                var failed = false
+                owner.generateThumbnail(for: source) { failed = $0 == nil }
+                precondition(pump { failed } && owner.hasRecentThumbnailGenerationFailure(for: source.path))
             }
+            let beforeLoad = observed.count(source)
             let currentProvider = AppKitThumbnailProvider(wallpaperManager: owner)
             var finals: [Bool] = []
             let lease = currentProvider.loadThumbnail(for: row, priority: name == "prefetch" ? .prefetch : .visible) { finals.append($0 != nil) }
             controls[name + "-request-finishes-with-nil"] = pump { !finals.isEmpty } && finals == [false]
-            checks[name + "-does-not-start-real-AV"] = observed.count(source) == 0
+            checks[name + "-does-not-start-real-AV"] = observed.count(source) == beforeLoad
             if name == "prefetch" || name == "missing" {
                 checks[name + "-does-not-enter-ensure-or-report-missing"] = owner.importStages.count("ensure-" + row.path) == 0
                     && owner.importStages.count("missing-" + row.path) == 0
@@ -442,11 +443,11 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
                 owner.clearPreviewCacheArtifacts()
                 controls["clear-releases-waiting-card-once"] = pump { VideoReadyDeliveryTrace.cardFinals[name]?.count == 1 }
                     && VideoReadyDeliveryTrace.cardFinals[name] == [false]
-                checks["clear-nil-final-does-not-start-another-generation"] = !owner.isThumbnailGenerationInFlight(for: source.path)
+                checks["clear-nil-final-does-not-start-another-generation"] = !owner.previewTasks.isThumbnailGenerationInFlight(for: source.path)
             }
             hold.release.signal()
             let settled = DecodeHold()
-            owner.thumbnailQueue.async(flags: .barrier) { settled.arrive() }
+            owner.previewTasks.thumbnailQueue.async(flags: .barrier) { settled.arrive() }
             controls[name + "-old-producer-drained"] = pump { producerDone && settled.didEnter }
             checks[name + "-still-one-real-generation"] = observed.count(source) == 1
             if name == "cancel" { checks["cancel-has-no-late-callback"] = callbackCount == callbacksBeforeCancel }
@@ -465,7 +466,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             let owner = try WallpaperManager(root: root.appendingPathComponent("queued-clear-cache"))
             let row = VideoWallpaper(id: "queued-clear", title: "queued clear", path: source.path)
             let queued = DecodeHold()
-            owner.thumbnailQueue.async(flags: .barrier) {
+            owner.previewTasks.thumbnailQueue.async(flags: .barrier) {
                 queued.arrive()
                 precondition(queued.release.wait(timeout: .now() + 15) == .success)
             }
@@ -610,7 +611,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         }
         clearHold.release.signal()
         controls["clear-producers-drain"] = pump {
-            !manager.isThumbnailGenerationInFlight(for: clearURL.path) && observed.boundedOffMain
+            !manager.previewTasks.isThumbnailGenerationInFlight(for: clearURL.path) && observed.boundedOffMain
                 && (!cleared.finals.isEmpty || cleared.readyOverflow)
         } && drained(cleared)
         checks["clear-nil-does-not-regenerate-or-reload"] = cleared.finals == [false]
@@ -629,7 +630,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let currentReadyCount = switched.matchingReadyCount
         switchHold.release.signal()
         controls["switch-old-producer-drains"] = pump {
-            !manager.isThumbnailGenerationInFlight(for: switchURL.path) && observed.boundedOffMain
+            !manager.previewTasks.isThumbnailGenerationInFlight(for: switchURL.path) && observed.boundedOffMain
         } && drained(switched)
         checks["old-ready-and-late-callback-cannot-replace-new-source"] = red(switched.panel.cover.image)
             && switched.finals == [true] && switched.matchingReadyCount == currentReadyCount
@@ -644,7 +645,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let startsAtClose = closed.loadStarts
         closeHold.release.signal()
         controls["close-old-producer-drains"] = pump {
-            !manager.isThumbnailGenerationInFlight(for: closeURL.path) && observed.boundedOffMain
+            !manager.previewTasks.isThumbnailGenerationInFlight(for: closeURL.path) && observed.boundedOffMain
         } && drained(closed)
         checks["release-cancels-and-cannot-reopen-on-ready"] = closed.finals.isEmpty
             && closed.loadStarts == startsAtClose && closed.panel.cover.image == nil && closed.matchingReadyCount == 0
@@ -655,7 +656,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
         let (missing, missingSubscription) = open(missingRow)
         controls["missing-source-provider-final-arrives"] = pump { !missing.finals.isEmpty || missing.readyOverflow }
         controls["missing-source-is-quiescent"] = pump {
-            !manager.isThumbnailGenerationInFlight(for: missingURL.path) && observed.boundedOffMain
+            !manager.previewTasks.isThumbnailGenerationInFlight(for: missingURL.path) && observed.boundedOffMain
         } && drained(missing)
         checks["missing-source-final-is-nil"] = missing.finals == [false] && missing.panel.cover.image == nil
         checks["missing-source-does-not-enter-ensure-or-generation"] = observed.count(missingURL) == 0

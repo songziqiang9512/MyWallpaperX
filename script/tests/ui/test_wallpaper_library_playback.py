@@ -45,10 +45,10 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
     var staticFrameCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-desktop-cache")
     var thumbnailCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-thumbnail-cache")
     let deletionQueue = DispatchQueue(label: "fixture.desktop-cache-deletion", qos: .utility)
-    let cacheGenerationLock = NSLock()
-    var cacheGeneration: UInt64 = 0
-    func clearThumbnailInFlight() {}
-    func clearStaticFrameSchedule() {}
+    struct PreviewTasks {
+        func clear(detaching: () -> Bool) -> Bool { detaching() }
+    }
+    let previewTasks = PreviewTasks()
 '''
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {',
                                 '@MainActor final class WallpaperManager: ObservableObject {' + desktop_fields)
@@ -134,6 +134,11 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         desktop_fixture = ROOT / 'script/tests/fixtures/SystemDesktopWallpaperChecks.swift'
         support_path = MANAGER / 'WallpaperLibrarySupport.swift'
         fixture = declaration(support_path.read_text(), 'struct WallpaperDeletionFailure') + '\n'
+        host_path = ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift'
+        context_path = ROOT / 'MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopWebResolvedRuntimeModelTypes.swift'
+        host = host_path.read_text()
+        fixture += declaration(context_path.read_text(), 'nonisolated struct ResolvedWebPlaybackContext') + '\n'
+        fixture += host[host.index('nonisolated struct WebWallpaperResourceGrant'):host.index('    nonisolated struct WebWallpaperRuntimeState')] + '}\n'
         fixture += fixture_path.read_text() + '\n' + desktop_fixture.read_text()
         desktop_call = '        checks.merge(try runSystemDesktopWallpaperChecks(root: root), uniquingKeysWith: { _, newer in newer })'
         self.assertEqual(fixture.count(desktop_call), 1)
@@ -143,7 +148,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
             MANAGER / 'WallpaperManager+WallpaperApplication.swift', MANAGER / 'WallpaperManager+Removal.swift',
             MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
-            persistence_path, support_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
+            persistence_path, support_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-library-playback-', dir='/private/tmp') as temporary:

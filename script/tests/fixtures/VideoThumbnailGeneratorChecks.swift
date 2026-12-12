@@ -301,8 +301,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let replacementEntered = pump { replacementHold.didEnter }
         staleHold.release.signal()
         let oldGenerationSettled = pump {
-            guard manager.thumbnailGenerationLimiter.wait(timeout: .now()) == .success else { return false }
-            manager.thumbnailGenerationLimiter.signal()
+            guard manager.previewTasks.permitsThumbnailWork else { return false }
             return true
         }
         checks["clearReleasesTheOriginalImportCompletionWithNil"] = staleEntered && pump { results.count("stale") == 1 }
@@ -320,7 +319,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         manager.clearPreviewCacheArtifacts()
         clearHold.release.signal()
         let settled = DecodeHold()
-        manager.thumbnailQueue.async(flags: .barrier) { settled.arrive() }
+        manager.previewTasks.thumbnailQueue.async(flags: .barrier) { settled.arrive() }
         let queueDrained = pump { settled.didEnter }
         var mainDrained = false
         DispatchQueue.main.async { mainDrained = true }
@@ -373,7 +372,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         FileHandle.standardError.write(Data("\n".utf8))
         batchHold.release.signal()
         let batchDecodeDrained = DecodeHold()
-        batch.thumbnailQueue.async(flags: .barrier) { batchDecodeDrained.arrive() }
+        batch.previewTasks.thumbnailQueue.async(flags: .barrier) { batchDecodeDrained.arrive() }
         precondition(pump { batchDecodeDrained.didEnter })
         checks["callbacksOnceOnMain"] = results.onceOnMain
         checks["realDecodeRemainsBoundedOffMain"] = observed.boundedOffMain
@@ -459,8 +458,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && pump { results.count("old-revision-AV") == 1 } && results.path("old-revision-AV") == nil
         oldHold.release.signal()
         let oldDrained = pump {
-            guard manager.thumbnailGenerationLimiter.wait(timeout: .now()) == .success else { return false }
-            manager.thumbnailGenerationLimiter.signal()
+            guard manager.previewTasks.permitsThumbnailWork else { return false }
             return true
         }
         checks["lateOldAVCannotConsumeNewWaiterOrJPEG"] = newEntered && oldDrained
@@ -692,7 +690,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && mixedDefault?.path == mixedFit?.path && mixedFit?.path == mixedFill?.path
             && (mixedImage?.width ?? 0) >= 800 && (mixedImage?.height ?? 0) >= 576
             && observed.count(mixedSource) == 2
-        checks["mixedTargetUpgradeLoadsNativeMetadataOnce"] = manager.importStages.count("native-" + manager.normalizedPath(mixedSource.path)) == 1
+        checks["mixedTargetUpgradeLoadsNativeMetadataOnce"] = VideoPreviewTasks.nativeReads.count("native-" + manager.normalizedPath(mixedSource.path)) == 1
         let cleared = root.appendingPathComponent("adaptive-clear.mp4")
         try fm.copyItem(at: large, to: cleared)
         let clearHold = observed.holdNext(cleared)
@@ -703,7 +701,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && results.path("adaptive-cleared") == nil
         clearHold.release.signal()
         let drained = DecodeHold()
-        manager.thumbnailQueue.async(flags: .barrier) { drained.arrive() }
+        manager.previewTasks.thumbnailQueue.async(flags: .barrier) { drained.arrive() }
         let clearURL = manager.versionedThumbnailURL(for: cleared)
         checks["clearPreventsLateAdaptiveJPEG"] = pump { drained.didEnter } && !fm.fileExists(atPath: clearURL.path)
         checks["adaptiveWorkStaysBoundedOffMain"] = observed.boundedOffMain && results.onceOnMain

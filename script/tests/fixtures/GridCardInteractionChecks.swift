@@ -134,7 +134,9 @@ import QuartzCore
     var checks: [String: Bool] = [:]
     window.testPointer = inside
     checks[label + ".visible-dark-whole-card"] = item.view.window === window && window.isVisible && window.screen != nil
-        && NSApp.isActive && item.view.isGridPointerInside && cardRoot.isGridPointerInside
+        && NSApp.isActive && item.view.isGridPointerInside
+        // Decorative covers pass hits through to the owning collection item.
+        && (cardRoot.isGridPointerInside || item.view.libraryHoverHit(at: inside) === item.view)
         && item.view.isDarkAppearance && !cardRoot.bounds.isEmpty
         && cardRoot.bounds.contains(cardRoot.convert(inside, from: nil))
         && !cardRoot.bounds.contains(cardRoot.convert(outside, from: nil))

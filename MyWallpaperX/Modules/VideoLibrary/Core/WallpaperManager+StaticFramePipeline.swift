@@ -31,17 +31,16 @@ extension WallpaperManager {
         return pathExists(output.path) ? output.path : nil
     }
 
-    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full) {
-        let capturedGeneration = currentCacheGeneration()
+    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full, generation: UInt64? = nil) {
+        let capturedGeneration = generation ?? currentCacheGeneration()
         let normalized = normalizedPath(url.path)
-        guard beginStaticFrameSchedule(for: normalized) else { return }
+        guard previewTasks.reserveFrame(normalized, generation: capturedGeneration) else { return }
 
-        staticFrameQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+        previewTasks.staticFrameQueue.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
             let outputPath = self.generateStaticFrame(for: url, generation: capturedGeneration, preparation: preparation)
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.currentCacheGeneration() == capturedGeneration else { return }
-                self.finishStaticFrameSchedule(for: normalized)
+                guard let self, self.previewTasks.finishFrame(normalized, generation: capturedGeneration) else { return }
                 if let outputPath { self.updateWallpaperAssetPaths(forPath: url.path, staticFramePath: outputPath) }
             }
         }
@@ -55,7 +54,7 @@ extension WallpaperManager {
             return
         }
 
-        staticFrameQueue.async { [weak self] in
+        previewTasks.staticFrameQueue.async { [weak self] in
             guard let self else { return }
             guard self.currentCacheGeneration() == capturedGeneration else {
                 DispatchQueue.main.async { completion(nil) }
@@ -85,7 +84,7 @@ extension WallpaperManager {
         if pathExists(output.path) { return output.path }
         if case .thumbnailFallback(let request) = preparation,
            let thumbnailPath = existingThumbnailPath(forKey: key, sourceRevision: revision),
-           let pixels = thumbnailPixelSize(at: thumbnailPath),
+           let pixels = VideoThumbnailAsset.pixelSize(at: thumbnailPath),
            request?.isCovered(by: pixels) ?? true { return nil }
 
         let staged = staticFrameCacheDirectory.appendingPathComponent(".frame-\(UUID().uuidString).jpg")
@@ -95,16 +94,16 @@ extension WallpaperManager {
         catch { return nil }
 
         // A decode can outlive both the source inode and the cache generation.
-        cacheGenerationLock.lock()
-        defer { cacheGenerationLock.unlock() }
-        guard cacheGeneration == generation, VideoStillFrame.sourceRevision(at: url.path) == revision else { return nil }
-        if pathExists(output.path) { return output.path }
-        do { try files.createDirectory(at: slot, withIntermediateDirectories: true) }
-        catch { return nil }
-        guard rename(staged.path, output.path) == 0 else { return nil }
-        if let previous = try? files.contentsOfDirectory(at: slot, includingPropertiesForKeys: nil) {
-            for old in previous where old.lastPathComponent != output.lastPathComponent { try? files.removeItem(at: old) }
+        return previewTasks.publishFrame(generation: generation) {
+            guard VideoStillFrame.sourceRevision(at: url.path) == revision else { return nil }
+            if pathExists(output.path) { return output.path }
+            do { try files.createDirectory(at: slot, withIntermediateDirectories: true) }
+            catch { return nil }
+            guard rename(staged.path, output.path) == 0 else { return nil }
+            if let previous = try? files.contentsOfDirectory(at: slot, includingPropertiesForKeys: nil) {
+                for old in previous where old.lastPathComponent != output.lastPathComponent { try? files.removeItem(at: old) }
+            }
+            return output.path
         }
-        return output.path
     }
 }

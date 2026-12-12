@@ -117,19 +117,11 @@ class WallpaperManager: ObservableObject {
 
     let deletionQueue = DispatchQueue(label: "com.mywallpaper.delete", qos: .utility)
     
-    nonisolated let thumbnailQueue = DispatchQueue(label: "com.mywallpaper.thumbnail", qos: .utility, attributes: .concurrent)
-    let staticFrameQueue = DispatchQueue(label: "com.mywallpaper.staticframe", qos: .background)
-    nonisolated let thumbnailGenerationLimiter = DispatchSemaphore(value: 2)
-    nonisolated(unsafe) var thumbnailInFlight: [String: VideoThumbnailGeneration] = [:]
-    var scheduledStaticFramePaths = Set<String>()
-    let staticFrameScheduleLock = NSLock()
-    nonisolated(unsafe) var cacheGeneration: UInt64 = 0
-    nonisolated let cacheGenerationLock = NSLock()
+    nonisolated let previewTasks = VideoPreviewTasks()
     var missingIndexedFilePaths = Set<String>()
     var pendingMissingIndexedTitles = Set<String>()
     var missingIndexedAlertWorkItem: DispatchWorkItem?
     var missingIndexedSourceScanWorkItem: DispatchWorkItem?
-    nonisolated(unsafe) var thumbnailGenerationFailures: [String: (revision: String, date: Date)] = [:]
     var wallpapersAutoSaveWorkItem: DispatchWorkItem?
     struct WallpaperIndexSaveSnapshot {
         let wallpapers: [VideoWallpaper]
@@ -243,8 +235,6 @@ class WallpaperManager: ObservableObject {
         lastAppliedHotkeySettings = HotkeySettingsSnapshot(settings: settings)
         finishInitialIndexBootstrap()
     }
-
-    let thumbnailFailureRetryCooldown: TimeInterval = 12
 
     func normalizedPath(_ path: String) -> String {
         // 路径比较统一先做标准化，避免符号链接、相对路径和大小写差异造成重复项。

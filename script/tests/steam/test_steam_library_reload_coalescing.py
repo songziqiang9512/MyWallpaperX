@@ -15,9 +15,8 @@ import unittest
 from script.tests.steam.test_steam_library_transaction import CORE, ROOT, SOURCES
 
 COALESCING_MEMBERS = (
-    '    private func startInstalledLibraryScan(',
+    '    private func prepareInstalledLibraryScan(',
     '    private func finishInstalledLibraryScan(',
-    '    private var installedLibraryScanFlight: SteamWorkshopInstalledLibraryScanFlight {',
 )
 
 
@@ -49,7 +48,12 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
             '    nonisolated static func scanManagedDownloadSnapshots(',
             '    private func applyInstalledLibraryRecords(',
         ):
-            members.append(extract(source, signature))
+            member = extract(source, signature)
+            if 'loadManagedDownloadSnapshots(' in signature:
+                marker = '        try Self.scanManagedDownloadSnapshots('
+                assert member.count(marker) == 1
+                member = member.replace(marker, '        metadataReads += 1\n        return try Self.scanManagedDownloadSnapshots(')
+            members.append(member)
         members.append(extract((CORE / 'SteamWorkshopService+BrowseStateRecovery.swift').read_text(),
                                '    func clearAllCachedState('))
         for signature in COALESCING_MEMBERS:
@@ -77,7 +81,6 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
                 if held { precondition(ScanGate.snapshotWriteRelease.wait(timeout: .now() + 5) == .success) }
 ''')
             members.append(member)
-        flight_type = extract(source, '@MainActor private final class SteamWorkshopInstalledLibraryScanFlight {')
         snapshot_type = extract(source, 'nonisolated private struct SteamWorkshopInstalledLibrarySnapshot:')
         metadata_type = extract((CORE / 'SteamWorkshopAPIModels.swift').read_text(),
                                 'nonisolated struct SteamWorkshopDownloadMetadataSnapshot:')
@@ -91,7 +94,7 @@ class SteamLibraryReloadCoalescingTests(unittest.TestCase):
 import Foundation
 import Darwin
 
-''' + flight_type + '\n' + snapshot_type + '\n' + metadata_type + r'''
+''' + snapshot_type + '\n' + metadata_type + r'''
 nonisolated func fixtureItem(_ id: String, _ title: String) -> SteamWorkshopBrowserItem {
     SteamWorkshopBrowserItem(id: id, title: title, author: "fixture", authorProfileURL: nil, authorWorkshopURL: nil,
         hasAdultContent: false, summary: "summary", descriptionText: "description", tags: ["fixture"], workshopTypeText: "Web",
@@ -177,6 +180,10 @@ enum CacheClearOption {
     var statusMessage = ""
     let steamDownloadLibraryRootURL: URL
     var installedLibraryScanGeneration = 0
+    var installedLibraryScanTask: Task<Void, Never>?
+    var installedLibraryRescanRequested = false
+    var metadataReads = 0
+    var reconciledCounts: [Int] = []
     var removingDownloadIDs: Set<String> = []
     var downloads: [SteamWorkshopDownloadRecord] = []
     var hasCompletedInstalledLibraryLoad = false
@@ -215,7 +222,9 @@ enum CacheClearOption {
         restoreInstalledLibrarySnapshot()
     }
     func referencedLibraryStorageIdentities() -> Set<String> { [] }
-    func reconcileDownloadCommits(_ snapshots: [String: SteamWorkshopDownloadMetadataSnapshot]) {}
+    func reconcileDownloadCommits(_ snapshots: [String: SteamWorkshopDownloadMetadataSnapshot]) {
+        reconciledCounts.append(snapshots.count)
+    }
     func scheduleTerminalDownloadCleanup() {}
     func installedLibraryScanContext() -> SteamWorkshopInstalledLibraryScanContext {
         SteamWorkshopInstalledLibraryScanContext(libraryRoot: steamDownloadLibraryRootURL)
@@ -347,6 +356,8 @@ enum CacheClearOption {
         }
         var reloadHandle: Task<Void, Never>?
         for _ in 0..<5 { reloadHandle = service.reloadInstalledItems() }
+        precondition(service.metadataReads == 1 && service.reconciledCounts == [1],
+            "queued refreshes must not enumerate the index or reconcile before the current scan finishes")
         var reloadCompleted = false
         let reloadWait = Task { await reloadHandle?.value; reloadCompleted = true }
         precondition(service.installedLibraryScanGeneration == 6,
@@ -361,6 +372,8 @@ enum CacheClearOption {
             "the shared reload handle must include the coalesced scan, and the stale first scan must not publish")
         ScanGate.gate { ScanGate.holdCatchup = false }
         await reloadWait.value
+        precondition(service.metadataReads == 2 && service.reconciledCounts == [1, 6] && service.installedLibraryScanTask == nil,
+            "five overlapping refreshes require one fresh read, one reconciliation and no retained task")
         precondition(reloadCompleted && service.downloads.count == 6,
             "reload completion must follow the newest requested scan's real publication")
         try await waitUntil("coalesced catch-up applied") {

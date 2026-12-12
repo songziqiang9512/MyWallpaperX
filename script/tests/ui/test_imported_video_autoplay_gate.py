@@ -489,26 +489,14 @@ final class PreferenceWrites: UserDefaults {
 
     def test_termination_revokes_delayed_web_completion_before_cleanup(self):
         service=(REPO_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift").read_text()
-        web=(REPO_ROOT / "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebPlayback.swift").read_text()
         delegate=(REPO_ROOT / "MyWallpaperX/App/AppDelegate.swift").read_text()
-        guards=web[web.index("                guard !Task.isCancelled, launchGeneration == self.webLaunchIntentGeneration"):
-                   web.index("                guard let preparation else")]
         program=r'''
-struct Preparation {var isCurrent:()->Bool}
-struct Record {let id="fixture"}
 @MainActor final class SteamWorkshopService {
     static let shared=SteamWorkshopService()
     var webLaunchIntentGeneration:UInt64=0
     var webLaunchPreparationTask:Task<Void,Never>?
     var cancelWebProcessPreparation:(()->Void)?
-    var launches=0,cleared=0
-    func clearLaunchPending(matching:String){cleared += 1}
     // SERVICE
-    func complete(_ launchGeneration:UInt64,_ processPreparation:Preparation?) {
-        let record=Record()
-        // GUARDS
-        launches += 1
-    }
 }
 @MainActor final class ScreenSaverCoordinator {
     static let shared=ScreenSaverCoordinator()
@@ -526,15 +514,8 @@ struct Record {let id="fixture"}
 @main enum Check {
     @MainActor static func main() async {
         let manager=WallpaperManager.shared,service=SteamWorkshopService.shared,engine=WallpaperEngine.shared
-        let currentEpoch=manager.beginPlaybackIntent(runtime:.web)
-        let currentGeneration=service.advanceWebLaunchIntentGeneration()
-        service.complete(currentGeneration,.init(isCurrent:{manager.playbackIntentEpoch == currentEpoch}))
-        precondition(service.launches == 1,"current completion positive control")
-        service.complete(currentGeneration,.init(isCurrent:{false}))
-        precondition(service.launches == 1 && service.cleared == 1,"same generation still needs current product intent")
         let pendingEpoch=manager.beginPlaybackIntent(runtime:.web)
         let pendingGeneration=service.advanceWebLaunchIntentGeneration()
-        let preparation=Preparation(isCurrent:{manager.playbackIntentEpoch == pendingEpoch})
         let importToken=ImportedVideoAutoplayGate.shared.claim()
         var cancellations=0
         Trace.values=[]
@@ -547,9 +528,14 @@ struct Record {let id="fixture"}
         }
         manager.onFlush={precondition(cancellations == 1 && service.webLaunchIntentGeneration > pendingGeneration
             && manager.requestedRuntime == nil,"flush follows product and asynchronous Steam revocation")}
-        let deferred=Task{@MainActor in await Task.yield();service.complete(pendingGeneration,preparation)}
-        let app=AppDelegate();app.prepareProductTermination();await deferred.value
-        precondition(service.launches == 1 && cancellations == 1 && engine.epoch == manager.playbackIntentEpoch)
+        service.webLaunchPreparationTask = Task { @MainActor in
+            await Task.yield()
+            precondition(Task.isCancelled, "termination cancels the producer before it resumes")
+        }
+        let pendingTask=service.webLaunchPreparationTask!
+        let app=AppDelegate();app.prepareProductTermination();await pendingTask.value
+        precondition(pendingTask.isCancelled && service.webLaunchPreparationTask == nil)
+        precondition(cancellations == 1 && engine.epoch == manager.playbackIntentEpoch)
         precondition(Trace.values == ["screenSaverCancel","cancelEndpoint","adopt","steamCancel","restoreDesktop","flush","cleanup","screenSaverMonitorStop"])
         app.prepareProductTermination()
         precondition(engine.cleanups == 1 && cancellations == 1 && Trace.values.count == 8)
@@ -558,7 +544,6 @@ struct Record {let id="fixture"}
 }
 '''
         program=program.replace("// SERVICE",method(service,"func advanceWebLaunchIntentGeneration() -> UInt64"))
-        program=program.replace("// GUARDS",guards)
         program=program.replace("// DELEGATE",method(delegate,"private func prepareProductTermination()"))
         self.run_product_harness(program,"termination-revoke-pass")
 

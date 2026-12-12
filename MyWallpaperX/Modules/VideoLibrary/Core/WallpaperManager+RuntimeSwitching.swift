@@ -161,25 +161,13 @@ extension WallpaperManager {
             && playbackSwitch.committed?.ticket.runtime == .video
     }
 
-    func setWebWallpaper(requestID: UUID, entryURL: URL, rootURL: URL,
-                         propertiesJSON: String?, recordID: String?, language: String,
-                         runtimeProfile: WallpaperEngine.WebRuntimeProfile,
-                         resourceLifetime: PlaybackResourceLifetime?, intentEpoch: UInt64?,
-                         resourceGrants: [WebWallpaperResourceGrant] = [],
-                         allowedNetworkHosts: Set<String> = [],
-                         libraryPending: WallpaperPlaybackSequence.Pending? = nil) {
-        if let libraryPending {
-            guard libraryPending.ticket.runtime == .web, acceptsLibraryPlayback(libraryPending),
-                  intentEpoch == libraryPending.ticket.epoch else { return }
-        } else { return }
-        guard let ticket = playbackSwitch.pending?.selection.ticket else { return }
-        switchSelections[ticket.id] = .web(recordID)
-        WallpaperEngine.shared.prepareWebSwitch(ticket: ticket, requestID: requestID,
-            entryURL: entryURL, rootURL: rootURL, propertiesJSON: propertiesJSON,
-            recordID: recordID, language: language, runtimeProfile: runtimeProfile,
-            multiDisplayEnabled: settings.multiDisplayEnabled, resourceLifetime: resourceLifetime,
-            resourceGrants: resourceGrants, allowedNetworkHosts: allowedNetworkHosts,
-            listensToAudio: recordID.map { SteamWorkshopService.shared.webPropertyListensToAudio(for: $0) } ?? true)
+    func setWebWallpaper(_ request: WallpaperEngine.WebWallpaperLaunchRequest,
+                         libraryPending: WallpaperPlaybackSequence.Pending) -> Bool {
+        let ticket = libraryPending.ticket
+        guard ticket.runtime == .web, acceptsLibraryPlayback(libraryPending) else { return false }
+        switchSelections[ticket.id] = .web(request.recordID)
+        WallpaperEngine.shared.prepareWebSwitch(ticket: ticket, request: request)
+        return true
     }
 
     /// Resolving a Workshop request releases its empty-host reservation in a

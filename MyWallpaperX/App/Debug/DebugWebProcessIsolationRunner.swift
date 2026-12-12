@@ -297,7 +297,7 @@ enum DebugWebProcessIsolationRunner {
 
     private static func postWeb(root: URL, entry: String = "index.html", recordID: String = "debug-process-isolation",
                                 requestID: UUID = UUID(),
-                                preparation: WallpaperLibraryPlaybackRouting.DiagnosticWebPreparation? = nil) {
+                                preparation: WebPlaybackProcessPreparation? = nil) {
         WallpaperLibraryPlaybackRouting.postDiagnosticWeb(entryURL: root.appendingPathComponent(entry), rootURL: root,
             recordID: recordID, requestID: requestID, preparation: preparation)
     }
