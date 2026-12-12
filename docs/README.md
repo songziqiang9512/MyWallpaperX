@@ -2,9 +2,13 @@
 
 > 本仓库的开发文档以简体中文为主，面向贡献者；面向使用者的说明在根目录 [README](../README.md)，并提供 [English](../README.en.md) 版本。
 
-这里把当前事实、目标合同、任务顺序与历史分开。跨模块任务从[仓库开发工作流](development/repository-workflow.md)和[源码职责图](architecture/repository-map.md)定位；Scene 细节从[开发工作流](scene/development/development-workflow.md)进入。历史资料保留在[历史索引](history/README.md)，不决定当前任务。
+## 从要解决的问题进入
 
-任务查询：`python3.12 -B script/governance/document_registry.py --list`，或 `--query scene`、`--query 发布`、`--query 设计`。查询复用下方角色索引和现役 design area，仅返回指针；查询返回 `firstRead`、owner、分阶段 gate 引用与动态解析的最近测试；先读 `firstRead`，其余 `documents` 按首断点选取，不是整组必读；支持 `--query "修复 Scene 视觉缺陷"`、`--query "发布新版本"`、`--query "设计前置判定"`，不会自动执行命令。术语可查 `named source taxonomy`、`owned paths`、`家族/防御面`，每项只转到一个权威。
+- 决定一项能力应该放在哪里，先看[全仓架构与依赖方向](architecture/technology-stack-boundaries.md#product-architecture)。切换、缓存、异步回执和退出见[请求与失效](architecture/technology-stack-boundaries.md#handoff)。
+- 找当前实现，从[用户动作到提交](architecture/repository-map.md#product-flow)进入，再查[尚未收敛的职责](architecture/repository-map.md#deviations)。
+- 做重构或性能优化，从[方案取舍](development/repository-workflow.md#定位与决定)和[各阶段的工作量](architecture/technology-stack-boundaries.md#8-性能与效率合同)选验证方法。Scene 专用路径见[开发入口](scene/README.md)。
+
+任务查询：`python3.12 -B script/governance/document_registry.py --list`，或 `--query 全仓架构`、`--query scene`、`--query 发布`、`--query 设计`。查询复用下方角色索引和现役 design area，仅返回指针；查询返回 `firstRead`、owner、分阶段 gate 引用与动态解析的最近测试；先读 `firstRead`，其余 `documents` 按首断点选取，不是整组必读；支持 `--query "修复 Scene 视觉缺陷"`、`--query "发布新版本"`、`--query "设计前置判定"`，不会自动执行命令。术语可查 `named source taxonomy`、`owned paths`、`家族/防御面`，每项只转到一个权威。
 
 ## 事实角色
 
@@ -48,7 +52,7 @@
 - [视频屏保与锁定显示接入设计](development/lock-screen-screensaver-design.md)：macOS 26 系统原生Video扩展、唯一媒体发布、UI与分阶段验收；私有宿主边界和真机证据分别说明。
 - [Wallhaven在线浏览接入](development/wallhaven-online-browser-design.md)：来源接口预检、两图片来源共享的获取/发布合同及Wallhaven实施步骤。
 - [Pixiv在线浏览接入](development/pixiv-online-browser-design.md)：隔离登录会话、排行/搜索/作者、多页图片及共享库接入步骤。
-- [AppKit 迁移](architecture/appkit-migration.md)：当前 SwiftUI 残留和迁移门。
+- [AppKit 迁移](architecture/appkit-migration.md)：原生窗口、Shell 与模块的职责和验证。
 - [沉浸式 UI 设计规范](development/immersive-ui-design.md)：Folia 参考研究、二维壁纸墙、胶囊导航、统一交互与全功能迁移；[执行计划](development/immersive-ui-execution-plan.md)管理分阶段实施、旧 UI 退役和验收。此前[主界面与混合播放列表方案](development/main-window-playlists-redesign.md)仅供现役实现与关系/播放语义核对。
 - [UI正确性与交互链审查](development/ui-quality-audit.md)：本轮审查、修复与验证入口；[前轮结算](history/cross-topic/ui-quality-audit-completed-2026-10-27.md)，稳定职责归AppKit合同。
 - [代码精简专项](development/code-slimming-program.md)：先读当前范围、最近验证和未解决项；已结批次沿页内历史指针按需回查。

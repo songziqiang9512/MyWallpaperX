@@ -2,37 +2,55 @@
 
 <!-- document-role: stable-contract -->
 
-> 状态：现役长期规范
->
-> 最后复核：2026-09-15（Apple Silicon 平台边界）；2026-10-16（Steam 获取职责与合同路由）；2026-11-03（Scene技术落点）
->
-> 适用范围：MyWallpaperX 主 App、播放进程、Web / Scene runtime、SceneScript、shader 编译、测试与开发工具
+本文决定各模块能修改什么、如何协作以及何时结束工作。实际接线与尚存的偏差见[源码地图](repository-map.md)，变更方法见[开发工作流](../development/repository-workflow.md)。下列边界约束新增和替换的代码，不代表存量实现已经全部符合。
 
-本文规定项目长期由哪些技术承担哪些职责、什么情况下允许引入新语言或进程，以及迁移不得突破的产品语义、安全和发布边界。它不是能力覆盖表，也不表示文中目标已经进入产品。
+<a id="product-architecture"></a>
+## 全仓架构与依赖方向
 
-文档事实按以下入口分工：
+从用户动作看三条相交的路径。下载完成可以更新资料库，播放提交可以更新最近使用，两个结果都不能代替一次新的播放选择。
 
-1. [文档入口](../README.md)定义事实角色和冲突裁决，[`AGENTS.md`](../../AGENTS.md)约束实现、验证、提交和工作区安全；
-2. 本文是技术栈职责、跨语言边界和依赖准入的唯一长期入口；
-3. [Scene 兼容运行时架构](../scene/architecture/runtime-architecture.md)规定官方/参考证据如何转化为项目执行结构；
-4. [Scene问题队列](../scene/roadmap/scene-open-breakpoint-queue.md)记录当前缺口和待验证事项；
-5. [Scene 语义手册](../scene/capabilities/README.md)和专项覆盖表记录语义合同与当前能力；
-6. [运行证据索引](../scene/capabilities/runtime-evidence-current.md)决定当前构建、签名和真实运行证据；
-7. [Web 现役状态](../web/current-state.md)决定 Web 当前源码所有权、证据边界和待验收项。
+- 入库时，来源确认具体内容版本，再向目录发布可用项。
+- 浏览时，目录查询把来源记录和用户关系组合成页面。列表顺序可供轮换，当前视图的生命周期不约束桌面。
+- 播放时，选择发起事务，来源准备输入，执行端产生每屏结果，事务依据回执决定提交或恢复。
 
-本文使用三种状态词：
+| 边界 | 有权决定 | 传给其他模块的最小结果 |
+|---|---|---|
+| App 装配、AppKit 窗口与 Shell | 装配依赖，处理焦点、选择、可见范围与交互 | 带来源的用户动作和可见项需求。窗口关闭撤销预览，已提交桌面继续运行 |
+| 本地视频、图片、Steam、Pixabay、Wallhaven、Pixiv | 各自负责发现、导入或获取、版本发布与撤销。获取服务交付暂存文件和下载回执，Swift 完成入库 | 来源引用、能力、可用性与当前版本。只有实际使用文件的消费者取得对应访问权和使用期 |
+| 用户关系与目录 | 关系存储拥有收藏、列表和最近使用。目录把来源事实与关系组合成只读项 | 视图和轮换消费相同身份与顺序。筛选、临时离线和缓存丢失不能作为删除关系的依据 |
+| 选择、切换与公共策略 | 播放序列决定下一项，WallpaperManager 持有唯一切换事务。暂停策略、质量偏好与系统采集各自独立 | 执行端获得目标、请求和实际用到的参数。界面分别显示选择中、已提交和实际执行结果 |
+| 播放执行与系统输出 | Video 管解码与图层，Web 管文档和媒体，Scene 管场景与合成。静态图由系统桌面接口应用 | 各自报告带请求和目标屏身份的结果。屏保扩展另消费已发布媒体，不参与桌面切换 |
 
-- **现役**：已经在当前生产源码路径中承担产品职责；
-- **迁移目标**：方向已经确定，但当前残留尚未清零；
-- **评估项**：尚未选定具体依赖或落地形态，不能据此升级能力台账。
+### 新代码归属
 
-每项技术决策还必须同时维护三条轴：**目标合同**由本文和对应长期架构规定最终职责；**当前事实**由当前源码与可复现证据说明现状；**偏差债务**登记二者差异、当前 owner、route state/fallback、纠正门和退役条件。现有代码、测试和目录只证明当前事实，不得反向定义长期技术边界；触达旧实现时必须主动纠正当前纵向结果范围内的偏差，不得为兼容已知错误所有权继续扩张旧架构。
+- `App/` 装配窗口、来源和执行端。跨模块选择在此连接，状态转换由负责该状态的类型执行。`Shell/` 管交互，`Shared/` 只接收展示所需的值与动作。关闭窗口后仍要成立的业务规则不能由视图或观察者持有。
+- `Modules/` 解释各自的内容、账号和入库语义。接入一个新的图片来源时，它提供来源身份、下载和本地发布，复用目录查询、用户关系和静态桌面应用。无需在播放器里识别来源名称。
+- `Core/` 承接跨来源规则和独立的执行能力。执行端消费准备输入，不反查来源服务、界面或设置单例。新增一个 Scene 效果先找已有材质、资源和合成能力，缺哪种通用语义就补到对应阶段，不增加一条按效果名分发的渲染链。
+- 只有语义、变化原因与寿命一致的逻辑才共享。首先把状态与修改它的操作放在一起。已有类型足够就直接传值，有独立行为和真实消费方时才增加接口。目录表达依赖方向，不要求为每层建立 target、协议或转发对象。
+
+<a id="playback-boundary"></a>
+### 从 WallpaperManager 分离来源职责
+
+保留一个接纳选择、驱动切换和提交桌面的入口。按以下依赖顺序拆开视频库与公共播放，沿用现有序列、切换事务和来源分发，不再新建总协调器。
+
+1. 先把派生任务交还视频库。缩略图和静态帧的生成、去重与失效一起迁移。清理派生文件只影响相应资源，不能撤销桌面选择。当前桌面仍需使用的文件等实际消费者释放。
+2. 再让视频库独占列表写入权。导入、扫描和删除由视频库更新索引，目录和页面从同一份发布结果取值。迁走 Manager 的可写列表，不留双向同步。删除正在播放的条目时，来源报告该版本已移除，停止或切换仍由原播放入口决定。
+3. 跨类型选择只消费目录给出的顺序、引用和可用性。序列提出下一项，Manager 接纳并分发，来源按票据准备，事务决定何时交接。公共逻辑不读视频数组、缩略图队列或工坊下载记录。新增来源只需接入目录和准备分发，复用已有执行端时不改切换事务。
+
+每步随状态迁走修改它的操作，删除旧写入口。用混合列表中播放 Web 时重扫视频库、候选视频准备时移除它、切换失败后继续轮换，分别验证当前桌面、候选和已提交顺序互不覆盖。具体存量入口见[源码地图](repository-map.md#deviations)。
+
+<a id="handoff"></a>
+### 请求、回执与失效
+
+- **选择与提交分开。** 一次选择沿用原票据。来源准备返回带类型的播放输入，保留请求关联和资源使用期。必需字段由发起方提供，接收方不补造身份。一次性命令直接交给负责方，多个观察者只订阅已发生的事实。调试入口复用同一接纳和提交路径。
+- **变化只传播到受影响者。** 同路径换版只使依赖该版本的派生资产失效。选择 B 后又选 C，迟到的 B 可以完成独立入库，但不能提交桌面、清掉 C 的加载态或覆盖其错误。目录版本、选择票据和设备资源寿命分别解决不同问题，不串成全局版本锁。
+- **释放跟着最后一次真实使用。** 取消选择立即撤销提交资格。窗口、解码器、GPU 或系统宿主仍在使用的资源，由实际使用方完成后释放。移除显示器时只撤销该屏需求。切换、失败和回滚顺序以[播放事务](playback-lifecycle-transaction-design.md#三唯一产品事务)为准。
 
 ## 1. 产品基线与迁移目标
 
 **产品平台：macOS 26 及以上，仅支持 Apple Silicon（arm64），不承担 Intel／Rosetta 产品兼容。** 自有 App、helper、compiler/VM worker 的发行构建统一 arm64；第三方嵌套二进制必须具备可原生执行的 arm64 slice，不为减包盲目修改供应商签名。覆盖 M1 及更新目标设备，具体 Metal 能力按 device/pipeline 查询，不把最新芯片能力作为全机型前提。构建与发布配置保持同一最低系统声明，系统版本调整是独立验证事项。优化边界见[顶层设计](../scene/architecture/runtime-architecture.md)，设备与性能验收归[性能卡](../scene/roadmap/performance-convergence-card.md)。
 
-产品基线是 Swift-first 的原生 macOS 工程：AppKit 承担 App 生命周期、主界面、窗口和桌面宿主，SwiftUI 只作为 [AppKit 迁移计划](appkit-migration.md)列出的受控残留；Swift 承担产品模型、播放生命周期与 Scene host/runtime 所有权，Metal 承担 Scene GPU 执行，Python 承担测试、矩阵和开发自动化。Scene使用QuickJS-NG执行脚本、包内shader编译工具生成MSL、同二进制daemon承载播放；具体支持范围由能力表和运行证据说明。
+产品基线是 Swift-first 的原生 macOS 工程：AppKit 承担 App 生命周期、主界面、窗口和桌面宿主，界面职责见 [AppKit 合同](appkit-migration.md)；Swift 承担产品模型、播放生命周期与 Scene host/runtime 所有权，Metal 承担 Scene GPU 执行，Python 承担测试、矩阵和开发自动化。Scene使用QuickJS-NG执行脚本、包内shader编译工具生成MSL、同二进制daemon承载播放；具体支持范围由能力表和运行证据说明。
 
 Scene执行链为 `authored data → prepared Program/graph/resources → typed frame update → Metal encode → unique compositor/output`。Swift管理作者identity、顺序、资源与生命周期；QuickJS-NG执行脚本语言，glslang/SPIRV-Cross处理通用shader编译，数据驱动粒子解释器推进模拟，Metal完成编码和合成。当前能力边界查[Scene能力](../scene/capabilities/README.md)，职责及源码入口查[运行架构](../scene/architecture/runtime-architecture.md)。
 
@@ -41,7 +59,7 @@ Scene执行链为 `authored data → prepared Program/graph/resources → typed 
 | 技术 | 长期职责 | 不得承担的职责 |
 |---|---|---|
 | Swift + AppKit | App、窗口、设置、桌面宿主、Scene 格式/typed IR、资源、属性、生命周期、host bridge、Metal 调度、诊断与 IPC 合同 | 不重复实现完整 ECMAScript VM 或通用 HLSL/GLSL 编译器；不新增 SwiftUI 产品面 |
-| SwiftUI | 只维护现有迁移残留，直到 AppKit 替代完成 | 不作为新界面、宿主、设置页或模块的默认技术；不得扩大 `NSHostingView`/bridge 边界 |
+| SwiftUI | 产品界面统一用 AppKit | 不引入 SwiftUI 界面或 hosting bridge |
 | Metal + MSL | GPU 渲染、合成、effect、粒子和经性能证据选择的 compute kernel | 不按样本、路径、hash 或资产名决定产品算法 |
 | C | ECMAScript VM 嵌入 API、稳定跨语言 ABI、opaque handle、buffer 与销毁合同 | 不承载第二套资源/属性/RenderGraph 模型 |
 | C++ | 第三方 shader compiler、IR/reflection 转换及必要的 compiler worker 内部实现 | 不接管 App、窗口、资源生命周期、用户属性或 compositor |
@@ -106,9 +124,12 @@ Video、Web、Scene 采用一致的控制面/播放面隔离：主 App 管用户
 
 系统锁屏与屏保仅支持Video，使用单一MyWallpaperXSystemWallpaper.appex；App唯一publisher发布视频与静帧，扩展独立用AVFoundation播放，macOS管理远程surface、认证和退出。系统目录只提供screenSaver，desktop为空，不捕获、覆盖或恢复桌面；不依赖主App存活/逐帧驱动。私有协议局限ScreenSaverSources/Native，不改系统Index、不重启服务、不编入Scene/Web。旧.saver源码及target退役，已安装旧组件保留同根别名，确认后按已知ID移除；活动socket只用于桌面暂停。主动即时锁屏尚未实现，自动屏保、锁定及预览按[专项](../development/lock-screen-screensaver-design.md)分别验证。
 
-### 3.6 迁移 owner 必须显式路由
+<a id="owner-migration"></a>
+### 3.6 替换和分期迁移
 
-每个被通用执行器替代的旧 owner 必须登记以下 route state，不允许从调用顺序猜产品权威：
+能一次替换就沿原入口切换所有调用者，删除旧代码和中转状态。普通提取、合并或删除不引入迁移开关。跨批迁移按能独立交付的用户结果切分，每批让一种职责完整转移，说明仍由旧实现承担的范围、回滚位置与退出条件。
+
+仅在通用执行器分期替换旧执行器时，沿用单一选择处，显式登记以下路由。两条路径不能同时决定产品输出。
 
 | route state | 约束 |
 |---|---|
@@ -117,20 +138,11 @@ Video、Web、Scene 采用一致的控制面/播放面隔离：主 App 管用户
 | `generic-only` | 新路径独占产品执行；旧实现至多为离线 oracle |
 | `disable-generic` | 显式故障回滚；必须记录触发、影响面与退出条件 |
 
-路由、fallback reason、identity 和计数必须进入 diagnostics/metrics。进入 `generic-only` 前必须有纵向正证、局部失败反例、新组合/未见 fixture、fallback 审计和原子回滚演练；旧 owner 只有在产品引用撤销并同步权威文档后才可删除。长期双执行或长期 `disable-generic` 都是未完成迁移。
+在路由决定处保留身份、原因和计数，诊断按需读取。进入 `generic-only` 前必须有纵向正证、局部失败反例、新组合/未见 fixture、fallback 审计和原子回滚演练；旧 owner 只有在产品引用撤销并同步权威文档后才可删除。长期双执行或长期 `disable-generic` 都是未完成迁移。
 
-## 4. Scene运行单元
+## 4. Scene 运行单元
 
-```text
-MyWallpaperX.app：用户意图、设置与系统采集
-  → 同二进制Scene daemon：Host / Session / Surface
-    → Swift：作者数据、准备产物、typed状态、资源与生命周期
-    → QuickJS-NG + typed host bridge：SceneScript
-    → glslang → SPIR-V → SPIRV-Cross → MSL：shader准备
-    → Swift + Metal：GraphExecutor、合成与每屏呈现
-```
-
-每个Session持有同一QuickJS domain和场景clock；Surface持有本屏模拟实例、冻结帧与图形资源。准备、控制、脚本和draw调用在其实际进程内完成；IPC不承载逐draw、uniform或JS属性调用。当前接线见[运行架构](../scene/architecture/runtime-architecture.md)及[daemon合同](../scene/architecture/scene-runtime-daemon-contract.md)。
+[Scene 播放进程](../scene/architecture/scene-runtime-daemon-contract.md)内，Session 持有场景时钟，脚本消费者共用同一 QuickJS 域。Surface 持有本屏模拟实例、冻结帧和图形资源。多屏共享准备结果和脚本采样，各屏按实际尺寸执行与呈现。数据分期及合成顺序见[运行架构](../scene/architecture/runtime-architecture.md#data-phases)。
 
 ## 5. SceneScript
 
@@ -144,11 +156,23 @@ QuickJS-NG core和本地维护补丁位于`Systems/Script/QuickJSNG`，固定上
 
 编译与PSO准备发生在加载或实际失效边界；普通帧消费准备产物。编译失败局限到受影响的pass/effect，资源/提交身份错误仍拒绝对应无效单元。执行范围查[材质与shader能力](../scene/capabilities/render-graph-shader-coverage.md)，缓存与准备查[启动合同](../scene/architecture/scene-launch-responsiveness-contract.md)。
 
-## 7. 能力工作入口
+## 7. 各引擎的扩展入口
 
-当前未实现与待验证事项由[问题队列](../scene/roadmap/scene-open-breakpoint-queue.md)维护；实现和验收按[Scene开发工作流](../scene/development/development-workflow.md)选择真实消费者及最近门。
+Video 的准备与交接看[播放事务](playback-lifecycle-transaction-design.md)。Web 的文档、媒体与导航看[宿主合同](../web/dedicated-host-process-design.md)和[现役状态](../web/current-state.md)。Scene 从[问题队列](../scene/roadmap/scene-open-breakpoint-queue.md)与[开发工作流](../scene/development/development-workflow.md)定位消费者。
 
 ## 8. 性能与效率合同
+
+按触发工作量的因素决定数据归属。先让不需要的工作消失，再考虑把它挪到后台或缓存结果。
+
+| 触发点 | 正常工作 | 应移出的成本 |
+|---|---|---|
+| 启动、恢复和选择 | 读取目标项及必需依赖，保留旧画面到交接 | 整库补扫、可选缓存写入、非当前内容的探测。重复刷新在枚举和解码前合并 |
+| 浏览、滚动和预览 | 来源变化时更新索引，视口变化只交付可见项差异 | 每次可见性探测重建全库 ID、每次进度变化重排整个历史、在主线程做批量文件操作 |
+| 属性、显示与资源变化 | 区分实时值、准备产物失效和拓扑变化，按最小范围更新 | 只为改值重启进程，重复解析作者声明，重新验证无关资源 |
+| 连续播放 | 复用准备结果，仅为活跃消费者推进时钟、采样、生成快照和编码 | 没有脚本消费者仍发布脚本专用快照，为关闭的预览解码，按屏重复采集同一系统输入 |
+| 隐藏、暂停、退出 | 停止失去需求的生产者，保留恢复和在途释放所需状态 | 空轮询、无人消费的历史队列、无期限保留的候选和预热实例 |
+
+只有可被新值完整替代的采样才能合并。保留顺序会影响结果的输入、命令和完成事件，避免丢掉点击、终态或最后一次资源释放。详情收起只撤销预览需求，桌面仍在使用的音频或媒体继续工作。
 
 性能工作先分辨瓶颈属于 CPU、GPU、编译、资源、IPC、窗口合成还是环境；没有 profile 不进行 Swift 到 C/C++ 的性能型迁移，也不以参考项目的语言或代码行数推断瓶颈。
 
@@ -159,7 +183,7 @@ QuickJS-NG core和本地维护补丁位于`Systems/Script/QuickJSNG`，固定上
 - 运行期编译有稳定 cache key、并发合并、取消、超时、内存预算、失败缓存和 compiler/OS/GPU 失效条件；缓存命中不得绕过 Program ABI、resource/state 和 lifecycle 校验。
 - `MTLBinaryArchive` 等持久化只有在目标系统和冷启动测量证明收益后采用，损坏或升级时安全回落。[Metal shader libraries](https://developer.apple.com/documentation/metal/shader-libraries)、[MTLBinaryArchive](https://developer.apple.com/documentation/metal/mtlbinaryarchive)
 
-性能批次按影响面记录首帧、warm switch、CPU/GPU frame time p50/p95/p99、hitch、encoder 数、冷热编译、单/多 surface 内存、30/60/120 Hz frame pacing、暂停/睡眠/显示变化和长时间恢复。首次建立基线时记录硬件、OS、显示器、构建、App 身份、fixture/corpus 和采集工具；不凭主观体验预写阈值。[Analyzing Metal performance](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app)
+性能测量只选能区分本次方案的指标。启动看冷热首帧与交接，滚动看主线程停顿和工作量随库规模的变化，持续播放看帧时分布与功耗，退出看资源和唤醒是否回落。首次建立基线时记录硬件、OS、显示器、构建、App 身份、fixture/corpus 和采集工具；不凭主观体验预写阈值。[Analyzing Metal performance](https://developer.apple.com/documentation/xcode/analyzing-the-performance-of-your-metal-app)
 
 ## 9. 第三方依赖的开发门与发布门
 

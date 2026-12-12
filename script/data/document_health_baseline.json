@@ -13,8 +13,8 @@
       "bytes": 14543
     },
     "docs/architecture/repository-map.md": {
-      "lines": 76,
-      "bytes": 45935
+      "lines": 75,
+      "bytes": 33888
     },
     "docs/architecture/steam-workshop-acquisition-contract.md": {
       "lines": 96,
@@ -25,8 +25,8 @@
       "bytes": 9334
     },
     "docs/architecture/technology-stack-boundaries.md": {
-      "lines": 202,
-      "bytes": 22304
+      "lines": 226,
+      "bytes": 27516
     },
     "docs/architecture/wallpaper-quality-execution-contract.md": {
       "lines": 181,
@@ -77,8 +77,8 @@
       "bytes": 15518
     },
     "docs/development/repository-workflow.md": {
-      "lines": 110,
-      "bytes": 15110
+      "lines": 113,
+      "bytes": 14836
     },
     "docs/development/status-bar-panel-redesign.md": {
       "lines": 113,
@@ -431,11 +431,11 @@
     {
       "section": "bodies",
       "path": "docs/development/repository-workflow.md",
-      "before": "4e02c759ee869deaa87affa5e0ebe5dbaa832b1b2ca7898c1dc6b4cfcf6c7332",
-      "after": "d7abfe8f8ae37f9880c99d2bc939904c5a0e9419e9f0e90c482733969486c106",
-      "owner": "repository governance",
-      "reason": "Use the current test collection paths and repair the navigation after the script move.",
-      "decision": "docs/development/repository-workflow.md#并行与验证"
+      "before": "d7abfe8f8ae37f9880c99d2bc939904c5a0e9419e9f0e90c482733969486c106",
+      "after": "28a6d32ec2b2328fcf8fae82e84218508badf2d53ef9e6a7dd5205773342dc7a",
+      "owner": "仓库开发流程",
+      "reason": "将方案取舍与可观察的结果对应，区分现有能力维护和新能力设计。",
+      "decision": "docs/development/repository-workflow.md#定位与决定"
     },
     {
       "section": "bodies",
@@ -539,11 +539,11 @@
     {
       "section": "bodies",
       "path": "docs/architecture/technology-stack-boundaries.md",
-      "before": "4fd92b65402ed26636527b70650e3f3c57a10ff06d217520e3b0be3e4db8bb1b",
-      "after": "5e48e8654d4f4f377c9d15b7bdc81572048fdbec63a4f7c562368c04b40f22fb",
-      "owner": "playback architecture",
-      "reason": "统一质量请求与实际消费者的单一职责及导航。",
-      "decision": "docs/architecture/wallpaper-quality-execution-contract.md#quality-feedback"
+      "before": "5e48e8654d4f4f377c9d15b7bdc81572048fdbec63a4f7c562368c04b40f22fb",
+      "after": "ca83a6b6d43564342ef3c1d57dba9bfe5c38f6f2e5968b7311cfcbb945d2a459",
+      "owner": "产品架构",
+      "reason": "补齐来源、关系、目录与桌面播放的职责分界及按变化频率安排工作量的原则。",
+      "decision": "docs/architecture/technology-stack-boundaries.md#product-architecture"
     },
     {
       "section": "bodies",

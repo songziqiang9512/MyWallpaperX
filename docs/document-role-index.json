@@ -142,13 +142,13 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "全仓任务到实际 owner 的导航与已知边界，不定义新的产品权威。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0cf7637ebba751bc1dbecfcd06f12a88e71143f6f9b7b317b47a5da6948e0d9e",
+        "sourceSHA256": "6b6ab53379d068bc01897b075764c06136dfce8bb9eca4ebea9bac40936aa7f5",
         "method": "document_registry --audit + document_health --check",
-        "scope": "接到 Web 自定与 Video 构图／频谱的现役设置及消费入口。",
-        "limitations": "运行验收归画质工作卡。"
+        "scope": "沿来源发布、用户关系、播放提交和释放追踪当前接线与未迁移职责。",
+        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
       }
     },
     {
@@ -175,14 +175,14 @@
       "path": "docs/architecture/technology-stack-boundaries.md",
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
-      "currentStateAuthority": "docs/scene/architecture/runtime-architecture.md",
-      "lastReviewed": "2026-11-27",
+      "currentStateAuthority": "docs/architecture/repository-map.md",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7ead9afd2403cb28d9141ea55bc6e11a805cb3708cddd4dc4fe9e0330dfeee43",
+        "sourceSHA256": "cabe6141273373dec570d35ce8b14725c8207b5b1eaeb1a0db0a881769121a2e",
         "method": "document_registry --audit + document_health --check",
-        "scope": "统一质量请求与实际消费者的单一职责及导航。",
-        "limitations": "核对文档与运行入口；本提交不改变执行端。"
+        "scope": "核对全仓职责、依赖方向、请求交接、执行成本与分期替换边界。",
+        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
       }
     },
     {
@@ -332,13 +332,13 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-11-23",
+      "lastReviewed": "2026-12-12",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "484f7204faba2808514ec3b5bc03c7a695213c55ea3a5b52014c30a66ce8e105",
+        "sourceSHA256": "ec1d7078975ca82f4c0a3c26b39c2d7970adc1bccf30634fe7591acb28338700",
         "method": "document_registry --audit + document_health --check",
-        "scope": "当前源码职责、工具入口与文档引用核对。",
-        "limitations": "文档核对未新增App、GPU、官方对照或性能运行。"
+        "scope": "核对从用户动作定位问题、方案取舍、行为验证与规则退出的入口。",
+        "limitations": "核对源码与文档指向，未进行产品运行、性能或兼容性复验。"
       }
     },
     {
@@ -1265,7 +1265,6 @@
       "keywords": [
         "规范",
         "文档",
-        "架构",
         "质量",
         "管理"
       ],
@@ -1280,9 +1279,9 @@
         "script/data/scene_validation_gates.json",
         "script/data/code_health_baseline.json"
       ],
-      "verification": "先运行 document_registry.py --check，再按 owned paths 预览已有验证编排器。",
+      "verification": "沿用户动作确认职责与可观察结果。规则或索引变动再核对导航和对应合同。",
       "owner": "AGENTS.md",
-      "firstRead": "docs/development/repository-workflow.md",
+      "firstRead": "docs/development/repository-workflow.md#定位与决定",
       "nearestTestGroups": [
         "documentation"
       ],
@@ -1292,6 +1291,50 @@
           "gateRefs": [
             "document-links",
             "scene-structure"
+          ],
+          "requiredArguments": [
+            "--path"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "product-architecture",
+      "title": "全仓架构与模块职责",
+      "keywords": [
+        "仓库架构",
+        "架构升级",
+        "依赖方向",
+        "代码结构",
+        "职责划分",
+        "跨模块",
+        "低耦合",
+        "资源寿命",
+        "重构取舍"
+      ],
+      "documents": [
+        "docs/architecture/technology-stack-boundaries.md",
+        "docs/architecture/repository-map.md",
+        "docs/architecture/playback-lifecycle-transaction-design.md",
+        "docs/development/repository-workflow.md"
+      ],
+      "sourcePaths": [
+        "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
+        "MyWallpaperX/App/WallpaperLibraryPlaybackRouting.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
+        "MyWallpaperX/Core/PlaybackControl/PlaybackSwitchTransaction.swift"
+      ],
+      "verification": "从真实动作追到提交与释放，确认哪一处决定结果、哪些工作随输入增长、旧路径何时退出。实现验证按实际职责回到对应专题。",
+      "owner": "docs/architecture/technology-stack-boundaries.md",
+      "firstRead": "docs/architecture/technology-stack-boundaries.md#product-architecture",
+      "nearestTestGroups": [
+        "documentation"
+      ],
+      "verificationPhases": [
+        {
+          "phase": "inner",
+          "gateRefs": [
+            "document-links"
           ],
           "requiredArguments": [
             "--path"
