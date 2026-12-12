@@ -16,6 +16,7 @@
         desktop.failScreen = nil; desktop.failURLs = []; desktop.attempts = []
         let manager = WallpaperManager()
         manager.settings.syncSystemWallpaper = sync
+        manager.staticFrameCacheDirectory = root
         manager.libraryPlaybackDispatcher = { [weak manager] pending in
             guard let manager else { return false }
             manager.setStaticWallpaper(URL(fileURLWithPath: pending.proposal.entry.reference.sourceID), libraryPending: pending)
@@ -41,9 +42,9 @@
         let first = try apply(image, to: manager)
         let second = try apply(other, to: manager)
         checks["successful-static-images-retain-one-original-per-display"] = manager.playbackSwitch.committed?.ticket == second
-            && first != second && manager.didApplySystemStillThisRun && manager.systemDesktopWallpapers.count == 2
-            && manager.systemDesktopWallpapers[0]?.originalURL == original[0]
-            && manager.systemDesktopWallpapers[1]?.originalURL == original[1]
+            && first != second && manager.systemDesktop.appliedStill && manager.systemDesktop.writes.count == 2
+            && manager.systemDesktop.writes[0]?.originalURL == original[0]
+            && manager.systemDesktop.writes[1]?.originalURL == original[1]
         quit(manager)
         checks["normal-quit-restores-both-original-urls-and-options-when-sync-is-off"] = desktop.urls[0] == original[0]
             && desktop.urls[1] == original[1] && desktop.options[0]?[option] as? Int == 17
@@ -51,7 +52,7 @@
         let count = desktop.attempts.count
         manager.restoreSystemDesktopWallpaperOnTermination()
         checks["desktop-exit-restoration-settles-only-once"] = desktop.attempts.count == count
-            && manager.systemDesktopWallpapers.isEmpty && !manager.didApplySystemStillThisRun
+            && manager.systemDesktop.writes.isEmpty && !manager.systemDesktop.appliedStill
     }
     do {
         let manager = setup(sync: true)
@@ -62,30 +63,51 @@
     }
     do {
         let manager = setup(sync: true)
-        let synced = manager.applySourceImageDirectly(dynamic)
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
         manager.settings.syncSystemWallpaper = false
         _ = try apply(image, to: manager)
         quit(manager)
-        checks["first-sync-write-baseline-survives-later-static-image-and-toggle-off"] = synced
-            && desktop.urls[0] == original[0] && desktop.urls[1] == original[1]
+        checks["first-sync-write-baseline-survives-later-static-image-and-toggle-off"] = desktop.urls[0] == original[0] && desktop.urls[1] == original[1]
     }
     do {
         let manager = setup()
         _ = try apply(image, to: manager)
         manager.settings.syncSystemWallpaper = true
-        let synced = manager.applySourceImageDirectly(dynamic)
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
         manager.settings.syncSystemWallpaper = false
         quit(manager)
-        checks["later-dynamic-frame-keeps-the-first-baseline-and-static-restoration-eligibility"] = synced
-            && desktop.urls[0] == original[0] && desktop.urls[1] == original[1]
+        checks["later-dynamic-frame-keeps-the-first-baseline-and-static-restoration-eligibility"] = desktop.urls[0] == original[0] && desktop.urls[1] == original[1]
     }
     do {
         let manager = setup(sync: true)
-        let synced = manager.applySourceImageDirectly(dynamic)
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
         manager.settings.syncSystemWallpaper = false
         quit(manager)
-        checks["dynamic-only-run-does-not-gain-a-new-exit-restoration-policy"] = synced
-            && desktop.urls[0] == dynamic && desktop.urls[1] == dynamic && desktop.attempts.count == 2
+        let copy = desktop.urls[0]!
+        checks["dynamic-only-run-does-not-gain-a-new-exit-restoration-policy"] = desktop.urls[1] == copy
+            && copy != original[0] && desktop.attempts.count == 2
+        checks["video-desktop-copy-is-independent-of-the-preview"] = try copy != dynamic
+            && Data(contentsOf: copy) == Data(contentsOf: dynamic)
+    }
+    do {
+        let manager = setup(sync: true)
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
+        let first = desktop.urls[0]!
+        try Data([8]).write(to: dynamic)
+        desktop.failScreen = 1
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
+        let second = desktop.urls[0]!
+        checks["partial-sync-keeps-the-failed-displays-last-copy"] = try desktop.urls[1] == first
+            && Data(contentsOf: first) == Data([7]) && Data(contentsOf: second) == Data([8])
+        desktop.failScreen = nil
+        try manager.systemDesktop.apply(.videoPreview(dynamic))
+        let current = desktop.urls[0]!
+        checks["successful-retry-retires-both-superseded-copies"] = desktop.urls[1] == current
+            && !FileManager.default.fileExists(atPath: first.path) && !FileManager.default.fileExists(atPath: second.path)
+        let attempts = desktop.attempts.count
+        let absent = root.appendingPathComponent("absent.jpg")
+        checks["missing-preview-keeps-the-existing-desktop-copy"] = (try? manager.systemDesktop.apply(.videoPreview(absent))) == nil
+            && desktop.attempts.count == attempts && FileManager.default.fileExists(atPath: current.path)
     }
     do {
         let manager = setup()
@@ -100,7 +122,7 @@
         desktop.failScreen = 1
         let failed = try apply(image, to: manager)
         checks["partial-static-apply-failure-rolls-back-without-granting-exit-ownership"] = manager.playbackSwitch.committed?.ticket != failed
-            && !manager.didApplySystemStillThisRun && manager.systemDesktopWallpapers.isEmpty
+            && !manager.systemDesktop.appliedStill && manager.systemDesktop.writes.isEmpty
             && desktop.urls[0] == original[0] && desktop.urls[1] == original[1]
         let count = desktop.attempts.count
         desktop.failScreen = nil
@@ -112,9 +134,9 @@
         desktop.failScreen = 1; desktop.failURLs = [original[0]]
         let failed = try apply(image, to: manager)
         checks["first-partial-static-write-with-failed-rollback-retains-its-real-baseline"] = manager.playbackSwitch.committed?.ticket != failed
-            && manager.didApplySystemStillThisRun && manager.systemDesktopWallpapers.count == 1
-            && manager.systemDesktopWallpapers[0]?.originalURL == original[0]
-            && manager.systemDesktopWallpapers[0]?.lastWrittenURL == image && desktop.urls[0] == image
+            && manager.systemDesktop.appliedStill && manager.systemDesktop.writes.count == 1
+            && manager.systemDesktop.writes[0]?.originalURL == original[0]
+            && manager.systemDesktop.writes[0]?.lastWrittenURL == image && desktop.urls[0] == image
         desktop.failScreen = nil; desktop.failURLs = []
         quit(manager)
         checks["failed-selection-with-a-successful-screen-write-can-restore-at-quit"] = desktop.urls[0] == original[0]
@@ -127,8 +149,8 @@
         let failed = try apply(other, to: manager)
         checks["later-partial-failure-does-not-commit-but-tracks-the-last-real-desktop-write"] = manager.playbackSwitch.committed?.ticket == first
             && manager.playbackSwitch.committed?.ticket != failed && desktop.urls[0] == other
-            && manager.systemDesktopWallpapers[0]?.originalURL == original[0]
-            && manager.systemDesktopWallpapers[0]?.lastWrittenURL == other
+            && manager.systemDesktop.writes[0]?.originalURL == original[0]
+            && manager.systemDesktop.writes[0]?.lastWrittenURL == other
         desktop.failScreen = nil; desktop.failURLs = []
         quit(manager)
         checks["later-failed-rollback-still-restores-the-first-user-desktop"] = desktop.urls[0] == original[0]
@@ -167,7 +189,7 @@
         desktop.failURLs = [original[0]]
         quit(manager)
         checks["restoration-failure-is-local-to-one-display"] = desktop.urls[0] == image && desktop.urls[1] == original[1]
-            && desktop.attempts.suffix(2).map(\.0) == [0, 1] && manager.systemDesktopWallpapers.isEmpty
+            && desktop.attempts.suffix(2).map(\.0) == [0, 1] && manager.systemDesktop.writes.isEmpty
     }
     do {
         let manager = setup()
@@ -193,16 +215,15 @@
         manager.staticFrameCacheDirectory = directory
         manager.thumbnailCacheDirectory = root.appendingPathComponent("discardable-thumbnails", isDirectory: true)
         let baseline = directory.appendingPathComponent("system-wallpaper-active-baseline.jpg")
-        let current = directory.appendingPathComponent("system-wallpaper-active-current.jpg")
+        let frame = directory.appendingPathComponent("temporary.jpg")
         let stale = directory.appendingPathComponent("system-wallpaper-active-stale.jpg")
         let preview = directory.appendingPathComponent("ordinary-frame.jpg")
         let removed = directory.appendingPathComponent("purged-derived-frame.jpg")
-        for file in [baseline, current, stale, preview, removed] { try Data([8]).write(to: file) }
+        for file in [baseline, frame, stale, preview, removed] { try Data([8]).write(to: file) }
         desktop.urls = [0: baseline, 1: baseline]
-        let synced = manager.applySourceImageDirectly(current)
-        manager.removePreviousDesktopCopies(keeping: current)
-        checks["sync-copy-cleanup-keeps-baseline-and-current-without-retaining-all-old-copies"] = synced
-            && FileManager.default.fileExists(atPath: baseline.path) && FileManager.default.fileExists(atPath: current.path)
+        try manager.systemDesktop.apply(.capture(frame))
+        let current = desktop.urls[0]!
+        checks["sync-copy-cleanup-keeps-baseline-and-current-without-retaining-all-old-copies"] = FileManager.default.fileExists(atPath: baseline.path) && FileManager.default.fileExists(atPath: current.path)
             && !FileManager.default.fileExists(atPath: stale.path)
         manager.clearPreviewCacheArtifacts()
         checks["cache-clear-keeps-both-active-desktop-files"] = FileManager.default.fileExists(atPath: baseline.path)
@@ -225,15 +246,12 @@
 // desktop copies, identity guards and cleanup use the extracted Manager bodies.
 @MainActor enum RuntimeFrameDelivery {
     static var delayed: [DispatchWorkItem] = [], workers: [() -> Void] = [], mains: [() -> Void] = []
-    static var delays: [TimeInterval] = [], captures = 0, failCopy = false
+    static var delays: [TimeInterval] = [], captures = 0
     static var recordID: String?, image: NSImage?
+    static var sceneFrame: ((URL?) -> Void)?
     static func after(delay: TimeInterval, execute: DispatchWorkItem) { delays.append(delay); delayed.append(execute) }
     static func utility(_ work: @escaping () -> Void) { workers.append(work) }
     static func main(_ work: @escaping () -> Void) { mains.append(work) }
-    static func copy(_ source: URL, to destination: URL) throws {
-        if failCopy { throw CocoaError(.fileWriteUnknown) }
-        try FileManager.default.copyItem(at: source, to: destination)
-    }
 }
 extension WallpaperEngine {
     var currentWebRecordID: String? { RuntimeFrameDelivery.recordID }
@@ -242,9 +260,9 @@ extension WallpaperEngine {
     }
 }
 extension SceneDaemonClient {
-    var activeRecordID: String? { nil }
+    var activeRecordID: String? { RuntimeFrameDelivery.recordID }
     var launchState: ScenePlaybackLoadRequest? { nil }
-    func captureSurfaceFrame(completion: @escaping (URL?) -> Void) { preconditionFailure("Web frame checks do not capture Scene") }
+    func captureSurfaceFrame(completion: @escaping (URL?) -> Void) { RuntimeFrameDelivery.sceneFrame = completion }
 }
 
 @MainActor func runRuntimeFrameSystemWallpaperChecks(root: URL) throws -> [String: Bool] {
@@ -268,8 +286,8 @@ extension SceneDaemonClient {
     }
     func setup(sync: Bool = true) throws -> WallpaperManager {
         RuntimeFrameDelivery.delayed = []; RuntimeFrameDelivery.workers = []; RuntimeFrameDelivery.mains = []
-        RuntimeFrameDelivery.delays = []; RuntimeFrameDelivery.captures = 0; RuntimeFrameDelivery.failCopy = false
-        RuntimeFrameDelivery.recordID = nil; RuntimeFrameDelivery.image = nil
+        RuntimeFrameDelivery.delays = []; RuntimeFrameDelivery.captures = 0
+        RuntimeFrameDelivery.recordID = nil; RuntimeFrameDelivery.image = nil; RuntimeFrameDelivery.sceneFrame = nil
         desktop.attempts = []; desktop.failURLs = []; desktop.failScreen = nil
         desktop.urls = [0: root.appendingPathComponent("original-a.jpg"), 1: root.appendingPathComponent("original-b.jpg")]
         let manager = WallpaperManager(); manager.settings.syncSystemWallpaper = sync
@@ -278,12 +296,18 @@ extension SceneDaemonClient {
         try FileManager.default.createDirectory(at: manager.staticFrameCacheDirectory, withIntermediateDirectories: true)
         return manager
     }
-    @discardableResult func commit(_ manager: WallpaperManager, _ record: String, _ image: NSImage?) throws -> PlaybackSwitchTicket {
+    @discardableResult func commit(_ manager: WallpaperManager, _ record: String, _ image: NSImage?,
+                                   runtime: WallpaperRuntimeKind = .web) throws -> PlaybackSwitchTicket {
         let reference = WallpaperReference(provider: .steamWorkshop, sourceID: record)
         let source = try WallpaperPlaybackSequence.Snapshot(source: .single(reference), revision: 1,
-            entries: [.init(reference: reference, runtime: .web, isPlayable: true)])
+            entries: [.init(reference: reference, runtime: runtime, isPlayable: true)])
         manager.libraryPlaybackDispatcher = { [weak manager] pending in
             guard let manager else { return false }
+            if runtime == .scene {
+                manager.setSceneWallpaper(.init(recordID: record), resourceLifetime: nil,
+                    intentEpoch: pending.ticket.epoch, libraryPending: pending)
+                return true
+            }
             return manager.setWebWallpaper(.init(entryURL: root.appendingPathComponent("index.html"), rootURL: root,
                 propertiesJSON: "{}", source: .steamWorkshop, recordID: record, language: "en-us", runtimeProfile: .standard,
                 multiDisplayEnabled: false), libraryPending: pending)
@@ -298,13 +322,81 @@ extension SceneDaemonClient {
     let red = try jpeg(255, 0), blue = try jpeg(0, 255)
     do {
         let manager = try setup()
+        let prior = desktop.urls[1]
+        let scene = try commit(manager, "scene", nil, runtime: .scene)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        let temporary = root.appendingPathComponent("capture.jpg")
+        try Data([1, 2, 3]).write(to: temporary)
+        desktop.failScreen = 1
+        RuntimeFrameDelivery.sceneFrame!(temporary)
+        let output = desktop.urls[0]!
+        checks["scene-sync-transfers-only-the-successful-display"] = try !FileManager.default.fileExists(atPath: temporary.path)
+            && Data(contentsOf: output) == Data([1, 2, 3]) && desktop.urls[1] == prior
+            && manager.playbackSwitch.committed?.ticket == scene
+        desktop.failScreen = nil
+        try commit(manager, "other-scene", nil, runtime: .scene)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        try Data([4]).write(to: temporary)
+        try commit(manager, "successor", red)
+        RuntimeFrameDelivery.sceneFrame!(temporary)
+        checks["late-scene-capture-is-consumed-without-overwriting-successor"] = !FileManager.default.fileExists(atPath: temporary.path)
+            && desktop.urls[0] == output && desktop.attempts.count == 2
+    }
+    do {
+        var manager: WallpaperManager? = try setup()
+        weak var released = manager
+        try commit(manager!, "released-scene", nil, runtime: .scene)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        let temporary = root.appendingPathComponent("orphan.jpg")
+        try Data([8]).write(to: temporary)
+        manager = nil
+        RuntimeFrameDelivery.sceneFrame!(temporary)
+        checks["released-owner-removes-late-scene-capture"] = released == nil
+            && !FileManager.default.fileExists(atPath: temporary.path) && desktop.attempts.isEmpty
+    }
+    do {
+        let manager = try setup()
+        try commit(manager, "toggle", blue)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        manager.setSyncSystemWallpaperEnabled(false)
+        manager.setSyncSystemWallpaperEnabled(true)
+        RuntimeFrameDelivery.workers.removeFirst()(); RuntimeFrameDelivery.mains.removeFirst()()
+        checks["turning-sync-back-on-does-not-revive-cancelled-encoding"] = try desktop.attempts.isEmpty
+            && temporaryFrames(manager).isEmpty
+    }
+    do {
+        let manager = try setup()
+        DesktopLeaf.screens = [DesktopScreen(id: 0)]
+        desktop.failScreen = 0
+        let original = desktop.urls
+        let ticket = try commit(manager, "write-failure", blue)
+        RuntimeFrameDelivery.delayed.removeFirst().perform()
+        RuntimeFrameDelivery.workers.removeFirst()(); RuntimeFrameDelivery.mains.removeFirst()()
+        let files = try FileManager.default.contentsOfDirectory(atPath: manager.staticFrameCacheDirectory.path)
+        checks["failed-sync-keeps-playback-and-reclaims-unapplied-jpeg"] = manager.playbackSwitch.committed?.ticket == ticket
+            && desktop.urls == original && desktop.attempts.count == 1 && files.isEmpty
+        DesktopLeaf.screens = [DesktopScreen(id: 0), DesktopScreen(id: 1)]
+    }
+    do {
+        let manager = try setup()
+        let nested = manager.staticFrameCacheDirectory.appendingPathComponent("cached", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        let selected = nested.appendingPathComponent("desktop.jpg")
+        try Data([9]).write(to: selected)
+        desktop.urls[0] = selected
+        manager.clearPreviewCacheArtifacts()
+        checks["clear-before-first-app-write-preserves-system-desktop-in-nested-cache"] =
+            (try? Data(contentsOf: selected)) == Data([9])
+    }
+    do {
+        let manager = try setup()
         let a = try commit(manager, "A", red); RuntimeFrameDelivery.delayed.removeFirst().perform()
         let b = try commit(manager, "B", blue); RuntimeFrameDelivery.delayed.removeFirst().perform()
         RuntimeFrameDelivery.workers.remove(at: 1)(); RuntimeFrameDelivery.workers.removeFirst()()
         RuntimeFrameDelivery.mains.removeFirst()()
         let copied = desktop.urls[0]!, color = try rgb(copied), attempts = desktop.attempts.count
         RuntimeFrameDelivery.mains.removeFirst()()
-        checks["runtime-sync-reversed-workers-copy-the-current-blue-frame"] = a != b && color[2] > 0.8 && color[0] < 0.2
+        checks["runtime-sync-reversed-workers-publish-the-current-blue-frame"] = a != b && color[2] > 0.8 && color[0] < 0.2
             && manager.playbackSwitch.committed?.ticket == b && copied.lastPathComponent.hasPrefix("system-wallpaper-active-")
         let remaining = try temporaryFrames(manager)
         checks["runtime-sync-stale-main-cannot-write-and-releases-its-temporary-frame"] = attempts == 2
@@ -325,24 +417,27 @@ extension SceneDaemonClient {
         let manager = try setup()
         let stable = manager.staticFrameCacheDirectory.appendingPathComponent("runtime-sync-web.jpg"), previous = Data([4, 8, 15, 16])
         try previous.write(to: stable)
-        let protected = manager.applySourceImageDirectly(stable)
+        try manager.systemDesktop.apply(.still(stable))
         desktop.attempts = []
         try commit(manager, "clear", blue); RuntimeFrameDelivery.delayed.removeFirst().perform()
         RuntimeFrameDelivery.workers.removeFirst()()
         manager.clearPreviewCacheArtifacts(); RuntimeFrameDelivery.mains.removeFirst()()
         let remaining = try temporaryFrames(manager), preserved = try Data(contentsOf: stable)
-        checks["runtime-sync-cache-clear-makes-publication-fail-without-a-desktop-write"] = protected && desktop.attempts.isEmpty
+        checks["runtime-sync-cache-clear-makes-publication-fail-without-a-desktop-write"] = desktop.attempts.isEmpty
             && preserved == previous && remaining.isEmpty
     }
     do {
         let manager = try setup()
-        RuntimeFrameDelivery.failCopy = true
-        try commit(manager, "copy-fallback", blue); RuntimeFrameDelivery.delayed.removeFirst().perform()
-        RuntimeFrameDelivery.workers.removeFirst()(); RuntimeFrameDelivery.mains.removeFirst()()
-        let stable = manager.staticFrameCacheDirectory.appendingPathComponent("runtime-sync-web.jpg")
-        let color = try rgb(stable), remaining = try temporaryFrames(manager)
-        checks["runtime-sync-copy-failure-retains-a-readable-stable-source"] = desktop.urls[0] == stable && desktop.urls[1] == stable
-            && color[2] > 0.8 && remaining.isEmpty
+        try commit(manager, "direct-frame", blue); RuntimeFrameDelivery.delayed.removeFirst().perform()
+        RuntimeFrameDelivery.workers.removeFirst()()
+        let staged = try temporaryFrames(manager).first!
+        let before = try FileManager.default.attributesOfItem(atPath: staged.path)[.systemFileNumber] as? NSNumber
+        RuntimeFrameDelivery.mains.removeFirst()()
+        let applied = desktop.urls[0]!
+        let after = try FileManager.default.attributesOfItem(atPath: applied.path)[.systemFileNumber] as? NSNumber
+        let color = try rgb(applied)
+        checks["runtime-sync-transfers-the-encoded-file-without-a-stable-copy"] = try before != nil && before == after
+            && desktop.urls[1] == applied && color[2] > 0.8 && FileManager.default.contentsOfDirectory(atPath: manager.staticFrameCacheDirectory.path) == [applied.lastPathComponent]
     }
     do {
         let manager = try setup(sync: false)

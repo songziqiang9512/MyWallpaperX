@@ -8,7 +8,8 @@ import ImageIO
 // state shell. Desktop application records its argument; NSWorkspace is never
 // called. Original AV generation, queues, epochs and sync callback bodies run.
 nonisolated final class WallpaperManager: @unchecked Sendable {
-    var protectedSystemDesktopURLs = Set<URL>()
+    var systemDesktop: WallpaperManager { self }
+    var protectedCacheEntries = Set<String>()
     // ACTUAL_CACHE_FIELDS
     let thumbnailCacheDirectory: URL
     let staticFrameCacheDirectory: URL
@@ -30,9 +31,10 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
         updates.append((path, staticFramePath, Thread.isMainThread))
     }
     func notifyThumbnailReady(forPath path: String) { importStages.record("ready-" + path, nil) }
-    private func applySystemWallpaperSync(from path: String) {
+    enum Source { case videoPreview(URL) }
+    func apply(_ source: Source) throws {
         precondition(Thread.isMainThread)
-        applied.append(path)
+        if case .videoPreview(let url) = source { applied.append(url.path) }
     }
     // ACTUAL_PATH_METHODS
     // ACTUAL_CLEAR_METHOD

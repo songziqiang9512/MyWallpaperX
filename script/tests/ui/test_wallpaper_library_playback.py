@@ -39,9 +39,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         source = source.replace('@MainActor final class WallpaperManager: ObservableObject {',
                                 '@MainActor final class WallpaperManager: ObservableObject {' + fields)
         manager_source = (MANAGER / 'WallpaperManager.swift').read_text()
-        desktop_fields = declaration(manager_source, '    struct SystemDesktopWallpaper') + '''
-    var systemDesktopWallpapers: [UInt32: SystemDesktopWallpaper] = [:]
-    var didApplySystemStillThisRun = false
+        desktop_fields = next(line for line in manager_source.splitlines() if 'lazy var systemDesktop =' in line) + '''
     var staticFrameCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-desktop-cache")
     var thumbnailCacheDirectory = URL(fileURLWithPath: "/private/tmp/unconfigured-thumbnail-cache")
     let deletionQueue = DispatchQueue(label: "fixture.desktop-cache-deletion", qos: .utility)
@@ -79,47 +77,33 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
             '    func setLoopPlaybackEnabled(', '    func setRandomPlaybackEnabled(',
             '    func setSequentialPlaybackEnabled(', '    func normalizePlaybackSettings(',
             '    func playbackMode(', '    func applyPlaybackMode(', '    func syncAutoSwitchPlaybackPolicy('))
-        still = declaration(routing, '    func setStaticWallpaper(')
-        self.assertEqual(still.count('NSWorkspace.shared'), 1)
-        self.assertEqual(still.count('NSScreen.screens'), 1)
-        still = still.replace('NSWorkspace.shared', 'DesktopLeaf.shared').replace('NSScreen.screens', 'DesktopLeaf.screens')
-        methods += '\n' + still
-        desktop_methods = '\n'.join(declaration(application, signature) for signature in (
-            '    func rememberSystemDesktopWrite(', '    func restoreSystemDesktopWallpaperOnTermination(',
-            '    var protectedSystemDesktopURLs:', '    func clearUnprotectedStaticFrameFiles(',
-            '    @discardableResult\n    private func applySourceImageDirectly(', '    private func removePreviousDesktopCopies('))
-        # Only the native workspace/display boundary and private test visibility
-        # change. All ownership, rollback and restoration policy is production.
-        desktop_methods = desktop_methods.replace('NSWorkspace.shared', 'DesktopLeaf.shared').replace(
-            'NSScreen.screens', 'DesktopLeaf.screens').replace('on screen: NSScreen', 'on screen: DesktopScreen')
-        for name in ('applySourceImageDirectly', 'removePreviousDesktopCopies'):
-            marker = '    private func ' + name + '('
-            self.assertEqual(desktop_methods.count(marker), 1)
-            desktop_methods = desktop_methods.replace(marker, '    func ' + name + '(', 1)
+        methods += '\n' + declaration(routing, '    func setStaticWallpaper(')
+        methods += '\n' + declaration(playback_settings, '    func setSyncSystemWallpaperEnabled(')
+        desktop_path = ROOT / 'MyWallpaperX/Core/System/SystemDesktopWallpaper.swift'
+        # Use the whole writer and replace only AppKit display access.
+        desktop = desktop_path.read_text().replace('NSWorkspace.shared', 'DesktopLeaf.shared').replace(
+            'NSScreen.screens', 'DesktopLeaf.screens').replace('screen: NSScreen', 'screen: DesktopScreen')
+        source += '\n' + desktop.replace('private var writes:', 'var writes:').replace(
+            'private struct DisplayWrite', 'struct DisplayWrite').replace('private var appliedStill', 'var appliedStill')
         schedule = declaration(application, '    func scheduleRuntimeFrameSystemWallpaperSync(')
         for original, controlled in (
-            ('DispatchQueue.global(qos: .utility).async { [weak self] in', 'RuntimeFrameDelivery.utility { [weak self] in'),
-            ('DispatchQueue.main.async { [weak self] in', 'RuntimeFrameDelivery.main { [weak self] in'),
-            ('DispatchQueue.main.asyncAfter(\n            deadline: .now() + Self.runtimeFrameSyncDelay,\n            execute: workItem\n        )',
+            ('DispatchQueue.global(qos: .utility).async {', 'RuntimeFrameDelivery.utility {'),
+            ('DispatchQueue.main.async {', 'RuntimeFrameDelivery.main {'),
+            ('DispatchQueue.main.asyncAfter(deadline: .now() + Self.runtimeFrameSyncDelay, execute: workItem)',
              'RuntimeFrameDelivery.after(delay: Self.runtimeFrameSyncDelay, execute: workItem)'),
         ):
             self.assertEqual(schedule.count(original), 1)
             schedule = schedule.replace(original, controlled, 1)
-        set_desktop = declaration(application, '    private func setDesktopWallpaper(')
-        copy_leaf = 'try FileManager.default.copyItem(at: sourceURL, to: desktopCopyURL)'
-        self.assertEqual(set_desktop.count(copy_leaf), 1)
-        set_desktop = set_desktop.replace(copy_leaf, 'try RuntimeFrameDelivery.copy(sourceURL, to: desktopCopyURL)', 1)
-        desktop_methods += '\n' + '\n'.join([
+        persistence_path = MANAGER / 'WallpaperManager+Persistence.swift'
+        persistence = persistence_path.read_text()
+        methods += '\n' + '\n'.join([
+            declaration(application, '    func restoreSystemDesktopWallpaperOnTermination('),
             declaration(application, '    enum RuntimeFrameSyncKind'),
             next(line for line in application.splitlines() if line.startswith('    private static let runtimeFrameSyncDelay:')),
-            schedule, set_desktop,
-            declaration(application, '    private func activeRuntimeMatchesFrameSyncTarget('),
-            declaration(application, '    private func applyRuntimeSyncFrameFile('),
-            declaration(application, '    private func persistRuntimeSyncFrame('),
+            schedule, declaration(application, '    nonisolated private static func persistRuntimeSyncFrame('),
+            declaration(persistence, '    func clearPreviewCacheArtifacts('),
+            declaration(persistence, '    private func clearUnprotectedStaticFrameFiles('),
         ])
-        persistence_path = MANAGER / 'WallpaperManager+Persistence.swift'
-        desktop_methods += '\n' + declaration(persistence_path.read_text(), '    func clearPreviewCacheArtifacts(')
-        methods += '\n' + desktop_methods
         source += '\nextension WallpaperManager {\n' + methods + '\n}\n'
         # Keep the original Timer callback and all admission checks. Replace
         # scheduling/delivery only so a cancelled callback can be forced late.
@@ -142,7 +126,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
             MANAGER / 'WallpaperManager+WallpaperApplication.swift', MANAGER / 'WallpaperManager+Removal.swift',
             MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
-            persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
+            desktop_path, persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']
         hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}
         with tempfile.TemporaryDirectory(prefix='mwx-library-playback-', dir='/private/tmp') as temporary:

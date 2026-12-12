@@ -145,9 +145,9 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4ede0119ccd503aba19601bc6c11e029c258f45f8fb465177508ab68b8e5ee00",
+        "sourceSHA256": "ff9ebce66b3fbe0882c351cc06fe6275a3710a259004a59d2d7b2cac9b03ad0f",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频索引、预览、播放请求和目录可用性入口，移除已完成的启动清理与列表迁移条目。",
+        "scope": "核对静态图、动态截帧和系统桌面写入入口与退出恢复链接。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
@@ -179,9 +179,9 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "08384457cbe864d15b95dcbfca7cb96d0ad3fb92b1c01697a327127fc8a16b9b",
+        "sourceSHA256": "afd5f74d275828824c578ea5cbf6660bad85efa0152303232ba22b9385710b38",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频列表唯一写入者、启动增量、播放选择及来源可用性边界。",
+        "scope": "核对系统桌面写入者与播放事务的职责，检查静态图和截帧链接。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
@@ -303,9 +303,9 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "be60294cdd658fcc3c3c96245f5cb06757056746f7f3da7d0d206b008b9939e0",
+        "sourceSHA256": "d11ca71557cebf2e1001df9107a5dd3d182603a83561a4297fe1b2bffe40317c",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频与图片暂时不可用、重新定位和明确移除时的来源与关系语义。",
+        "scope": "对照系统桌面写入、部分失败、同步帧和退出恢复路径核对现役约定。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },

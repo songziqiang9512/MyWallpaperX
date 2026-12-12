@@ -176,12 +176,13 @@ extension WallpaperManager {
     func clearPreviewCacheArtifacts(completion: (@Sendable () -> Void)? = nil) {
         // 预览缓存可重建；仅保留当前桌面或退出恢复基线仍引用的文件。
         let retired = thumbnailCacheDirectory.appendingPathExtension("clear-" + UUID().uuidString)
+        let protected = systemDesktop.protectedCacheEntries
         let detached = previewTasks.clear {
             let moved: Bool
             do { try FileManager.default.moveItem(at: thumbnailCacheDirectory, to: retired); moved = true }
             catch { moved = false }
             try? FileManager.default.createDirectory(at: thumbnailCacheDirectory, withIntermediateDirectories: true)
-            clearUnprotectedStaticFrameFiles()
+            clearUnprotectedStaticFrameFiles(keeping: protected)
             try? FileManager.default.createDirectory(at: staticFrameCacheDirectory, withIntermediateDirectories: true)
             return moved
         }
@@ -191,4 +192,12 @@ extension WallpaperManager {
         }
     }
 
+    private func clearUnprotectedStaticFrameFiles(keeping protected: Set<String>) {
+        let directory = staticFrameCacheDirectory
+        if protected.isEmpty { try? FileManager.default.removeItem(at: directory); return }
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where !protected.contains(file.lastPathComponent) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
 }

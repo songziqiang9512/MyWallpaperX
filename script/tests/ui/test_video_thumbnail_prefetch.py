@@ -66,7 +66,7 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
         '    private func scheduleImportedAssetsProcessing(').replace('    private func ', '    func ', 1))
     harness = harness.replace('// ACTUAL_PATH_METHODS', normalizer + '\n' + declaration(manager_source, '    func pathExists('))
     harness = harness.replace('// ACTUAL_CLEAR_METHOD', declaration(persistence.read_text(), '    func clearPreviewCacheArtifacts(')
-        + '\n' + declaration(application.read_text(), '    func clearUnprotectedStaticFrameFiles('))
+        + '\n' + declaration(persistence.read_text(), '    private func clearUnprotectedStaticFrameFiles('))
     harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
     observed = pipeline.read_text() + "\n" + tasks.read_text()
     shared_decode = still_frame.read_text()

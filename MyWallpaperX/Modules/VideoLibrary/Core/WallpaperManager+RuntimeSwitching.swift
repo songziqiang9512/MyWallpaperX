@@ -224,39 +224,12 @@ extension WallpaperManager {
         let id = UUID()
         let endpoint = PlaybackSwitchEndpoint(id: id, activate: { [weak self] in
             guard let self, self.playbackSwitch.pending?.selection.ticket == ticket else { return }
-            let workspace = NSWorkspace.shared
-            let screens = NSScreen.screens
-            let previous = screens.map { ($0, workspace.desktopImageURL(for: $0), workspace.desktopImageOptions(for: $0) ?? [:]) }
-            var applied: [Int] = []
-            var failures: [String] = []
-            for (index, screen) in screens.enumerated() {
-                do { try workspace.setDesktopImageURL(url, for: screen, options: [:]); applied.append(index) }
-                catch { failures.append(error.localizedDescription) }
+            do {
+                try self.systemDesktop.apply(.still(url))
+                self.switchVisible(ticket, executionID: id)
+            } catch {
+                self.switchFailed(ticket, reason: error.localizedDescription)
             }
-            guard !screens.isEmpty, failures.isEmpty else {
-                for index in applied {
-                    let (screen, oldURL, options) = previous[index]
-                    if let oldURL {
-                        do {
-                            try workspace.setDesktopImageURL(oldURL, for: screen, options: options)
-                            continue
-                        } catch { failures.append(String(localized: "Restore failed: \(error.localizedDescription)")) }
-                    } else { failures.append(String(localized: "Couldn’t restore the original system wallpaper")) }
-                    // This screen still contains a successful App image write.
-                    // Keep its first baseline even though the whole selection
-                    // failed and must not become the committed wallpaper.
-                    self.rememberSystemDesktopWrite(url, on: screen, previousURL: oldURL, options: options)
-                    self.didApplySystemStillThisRun = true
-                }
-                let failureDetail = failures.joined(separator: "; ")
-                self.switchFailed(ticket, reason: String(localized: "Couldn’t set the system wallpaper: \(failureDetail)"))
-                return
-            }
-            for (screen, oldURL, options) in previous {
-                self.rememberSystemDesktopWrite(url, on: screen, previousURL: oldURL, options: options)
-            }
-            self.didApplySystemStillThisRun = true
-            self.switchVisible(ticket, executionID: id)
         }, finalize: {}, cancel: { $0() }, setOutputActive: { _, done in done(true) }, retire: { _, done in done() })
         switchPrepared(ticket, endpoint: endpoint)
     }

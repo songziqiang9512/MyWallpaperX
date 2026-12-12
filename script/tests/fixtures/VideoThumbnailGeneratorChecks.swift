@@ -8,7 +8,8 @@ import ImageIO
 // Only storage/state leaves are supplied. The complete CachePipeline extension,
 // original path methods and actual clearPreviewCacheArtifacts body are compiled.
 nonisolated final class WallpaperManager: @unchecked Sendable {
-    var protectedSystemDesktopURLs = Set<URL>()
+    var systemDesktop: WallpaperManager { self }
+    var protectedCacheEntries = Set<String>()
     func versionedThumbnailURL(for url: URL) -> URL {
         let normalized = normalizedPath(url.path)
         return thumbnailOutputURL(forKey: cacheKey(forNormalizedPath: normalized),

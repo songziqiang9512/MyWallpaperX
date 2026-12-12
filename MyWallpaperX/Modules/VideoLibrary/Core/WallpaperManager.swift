@@ -122,14 +122,7 @@ class WallpaperManager: ObservableObject {
     var missingIndexedAlertWorkItem: DispatchWorkItem?
     var settingsAutoSaveWorkItem: DispatchWorkItem?
     var pendingSystemWallpaperSyncWorkItem: DispatchWorkItem?
-    struct SystemDesktopWallpaper {
-        let originalURL: URL?
-        let originalOptions: [NSWorkspace.DesktopImageOptionKey: Any]
-        var lastWrittenURL: URL
-        var lastWrittenOptions: [NSWorkspace.DesktopImageOptionKey: Any]
-    }
-    var systemDesktopWallpapers: [UInt32: SystemDesktopWallpaper] = [:]
-    var didApplySystemStillThisRun = false
+    lazy var systemDesktop = SystemDesktopWallpaper(directory: staticFrameCacheDirectory)
     let importPreparationQueue = DispatchQueue(label: "com.mywallpaper.import.prepare", qos: .userInitiated)
     let importAssetPipelineQueue = DispatchQueue(label: "com.mywallpaper.import.assets", qos: .utility)
     let importPreparationStateLock = NSLock()

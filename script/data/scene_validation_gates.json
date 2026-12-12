@@ -5829,6 +5829,7 @@
         "MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackEvents.swift",
+        "MyWallpaperX/Core/System/SystemDesktopWallpaper.swift",
         "script/tests/fixtures/SystemDesktopWallpaperChecks.swift",
         "script/tests/fixtures/WallpaperLibraryRotationSourceChecks.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",

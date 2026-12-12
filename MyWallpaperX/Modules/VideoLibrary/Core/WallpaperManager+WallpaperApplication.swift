@@ -5,8 +5,6 @@
 
 import Foundation
 import AppKit
-import QuartzCore
-import Darwin
 
 extension WallpaperManager {
     func setAsWallpaper(_ wallpaper: VideoWallpaper,
@@ -43,281 +41,72 @@ extension WallpaperManager {
             guard self.playbackSwitch.committed == committedExecution,
                   self.currentWallpaper?.path == wallpaper.path,
                   self.settings.syncSystemWallpaper else { return }
-            self.applySystemWallpaperSync(from: path)
+            try? self.systemDesktop.apply(.videoPreview(URL(fileURLWithPath: path)))
         }
     }
 
-    private func applySystemWallpaperSync(from imagePath: String) {
-        setDesktopWallpaper(from: imagePath, allowSourceFallback: false)
-    }
-
-    private func setDesktopWallpaper(from imagePath: String, allowSourceFallback: Bool = true) {
-        let sourceURL = URL(fileURLWithPath: imagePath)
-        // macOS 桌面服务以文件 URL 为缓存键：同 URL 重复 setDesktop
-        // ImageURL 会被静默去重（文件内容覆盖也不刷新桌面）。同步帧的
-        // 同一同步源的 URL 可能不变，即便内容更新。因此同步先拷贝到
-        // 唯一命名的副本，用新 URL 强制桌面刷新，写完清掉上一次的副本。
-        let stamp = Int(Date().timeIntervalSince1970 * 1000)
-        let desktopCopyURL = staticFrameCacheDirectory
-            .appendingPathComponent("system-wallpaper-active-\(stamp).jpg")
-        do {
-            try? FileManager.default.removeItem(at: desktopCopyURL)
-            try FileManager.default.copyItem(at: sourceURL, to: desktopCopyURL)
-        } catch {
-            // Video 的派生帧会随源版本回收，不能作为系统持有的 URL。
-#if DEBUG
-            NSLog(
-                "MWX SystemWallpaperSync: desktop copy failed: %@",
-                String(describing: error)
-            )
-#endif
-            if allowSourceFallback { applySourceImageDirectly(sourceURL) }
-            return
-        }
-        if applySourceImageDirectly(desktopCopyURL) {
-            // 至少一屏成功才清理历史副本；全屏失败时桌面偏好仍指向上一份
-            // 副本，不能把它删成悬挂引用。
-            removePreviousDesktopCopies(keeping: desktopCopyURL)
-        }
-    }
-
-    /// 逐屏应用；返回是否至少一屏成功。
-    @discardableResult
-    private func applySourceImageDirectly(_ imageURL: URL) -> Bool {
-        let workspace = NSWorkspace.shared
-        var didApplyAnyScreen = false
-        for screen in NSScreen.screens {
-            let previousURL = workspace.desktopImageURL(for: screen)
-            let previousOptions = workspace.desktopImageOptions(for: screen) ?? [:]
-            do {
-                try workspace.setDesktopImageURL(imageURL, for: screen, options: [:])
-                rememberSystemDesktopWrite(imageURL, on: screen, previousURL: previousURL, options: previousOptions)
-                didApplyAnyScreen = true
-            } catch {
-                // 系统壁纸同步失败时静默忽略，不影响视频壁纸播放。
-            }
-        }
-        return didApplyAnyScreen
-    }
-
-    /// A process-local baseline over the existing desktop writer. Repeated
-    /// pictures and later sync frames never replace the user's first settings.
-    func rememberSystemDesktopWrite(_ url: URL, on screen: NSScreen, previousURL: URL?,
-                                    options: [NSWorkspace.DesktopImageOptionKey: Any]) {
-        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return }
-        let id = number.uint32Value
-        let actualOptions = NSWorkspace.shared.desktopImageOptions(for: screen) ?? [:]
-        if systemDesktopWallpapers[id] != nil {
-            systemDesktopWallpapers[id]?.lastWrittenURL = url
-            systemDesktopWallpapers[id]?.lastWrittenOptions = actualOptions
-        } else {
-            systemDesktopWallpapers[id] = .init(originalURL: previousURL, originalOptions: options,
-                lastWrittenURL: url, lastWrittenOptions: actualOptions)
-        }
-    }
-
-    /// Only a successful static-image application grants exit restoration.
-    /// Dynamic-only runs preserve their existing exit behavior. A subsequent
-    /// external desktop choice is not an App-owned value to replace.
     func restoreSystemDesktopWallpaperOnTermination() {
-        defer { systemDesktopWallpapers.removeAll(); didApplySystemStillThisRun = false }
-        guard didApplySystemStillThisRun, !settings.syncSystemWallpaper else { return }
-        let workspace = NSWorkspace.shared
-        for screen in NSScreen.screens {
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
-                  let saved = systemDesktopWallpapers[number.uint32Value], let original = saved.originalURL,
-                  workspace.desktopImageURL(for: screen) == saved.lastWrittenURL,
-                  NSDictionary(dictionary: workspace.desktopImageOptions(for: screen) ?? [:])
-                    .isEqual(NSDictionary(dictionary: saved.lastWrittenOptions)) else { continue }
-            do { try workspace.setDesktopImageURL(original, for: screen, options: saved.originalOptions) }
-            catch { NSLog("MWX desktop restoration failed: %@", error.localizedDescription) }
-        }
-    }
-
-    /// At most two URLs per display, never a library or copied user media.
-    /// Existing cache cleanup must not remove the baseline or current desktop.
-    var protectedSystemDesktopURLs: Set<URL> {
-        Set(systemDesktopWallpapers.values.flatMap { [$0.originalURL, $0.lastWrittenURL].compactMap { $0 } })
-    }
-
-    func clearUnprotectedStaticFrameFiles() {
-        let protected = protectedSystemDesktopURLs
-        let directory = staticFrameCacheDirectory
-        if protected.isEmpty { try? FileManager.default.removeItem(at: directory); return }
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
-        for file in files where !protected.contains(file) { try? FileManager.default.removeItem(at: file) }
-    }
-
-    /// Retain only the current sync copy and the bounded desktop ownership URLs.
-    private func removePreviousDesktopCopies(keeping current: URL) {
-        let contents = (try? FileManager.default.contentsOfDirectory(
-            at: staticFrameCacheDirectory,
-            includingPropertiesForKeys: nil
-        )) ?? []
-        let protected = protectedSystemDesktopURLs
-        for item in contents where item.lastPathComponent.hasPrefix("system-wallpaper-active-") {
-            guard item != current, !protected.contains(item) else { continue }
-            try? FileManager.default.removeItem(at: item)
-        }
-    }
-
-    /// web/scene 壁纸同步系统壁纸的运行时种类。
-    enum RuntimeFrameSyncKind {
-        case web
-        case scene
-
-        var logLabel: String {
-            switch self {
-            case .web: return "web"
-            case .scene: return "scene"
-            }
-        }
-    }
-
-    /// 截帧延迟：覆盖 web/scene 样本常见的启动过渡动画后再取帧。
-    private static let runtimeFrameSyncDelay: TimeInterval = 5
-
-    /// web/scene 没有可提取的媒体静帧；按用户语义在启动过渡结束后截取
-    /// 壁纸层一帧作为系统壁纸。延迟覆盖样本的开场动画；迟到帧不得写进
-    /// 已切换走的壁纸，回调时按运行时身份二次守卫。Web/Scene 表面均属独立播放进程，经各自的自截回传通道。
-    func scheduleRuntimeFrameSystemWallpaperSync(
-        kind: RuntimeFrameSyncKind,
-        recordID: String
-    ) {
         pendingSystemWallpaperSyncWorkItem?.cancel()
         pendingSystemWallpaperSyncWorkItem = nil
-        guard settings.syncSystemWallpaper else { return }
-        let committedExecution = playbackSwitch.committed
-        let workItem = DispatchWorkItem { [weak self] in
-            guard let self,
-                  self.settings.syncSystemWallpaper,
-                  self.playbackSwitch.committed == committedExecution,
-                  self.activeRuntimeMatchesFrameSyncTarget(kind, recordID: recordID)
-            else { return }
+        systemDesktop.restoreOnTermination(syncEnabled: settings.syncSystemWallpaper)
+    }
+
+    enum RuntimeFrameSyncKind { case web, scene }
+
+    // Let the initial transition finish before asking the committed helper for a frame.
+    private static let runtimeFrameSyncDelay: TimeInterval = 5
+
+    func scheduleRuntimeFrameSystemWallpaperSync(kind: RuntimeFrameSyncKind, recordID: String) {
+        pendingSystemWallpaperSyncWorkItem?.cancel()
+        pendingSystemWallpaperSyncWorkItem = nil
+        guard settings.syncSystemWallpaper, let committed = playbackSwitch.committed else { return }
+
+        let isCurrent = { [weak self] in
+            guard let self, self.settings.syncSystemWallpaper, self.playbackSwitch.committed == committed,
+                  self.pendingSystemWallpaperSyncWorkItem?.isCancelled == false else { return false }
             switch kind {
             case .web:
-                WallpaperEngine.shared.captureWebWallpaperFrame { [weak self] image in
-                        guard let self,
-                              self.settings.syncSystemWallpaper,
-                              self.playbackSwitch.committed == committedExecution,
-                  self.activeRuntimeMatchesFrameSyncTarget(
-                                  kind,
-                                  recordID: recordID
-                              ),
-                              let image else {
-                            return
-                        }
-                        // TIFF→JPEG 编码与落盘是 CPU/IO 重活，移出主线程，
-                        // 避免卡住正在播放的壁纸 UI；应用桌面仍回主线程
-                        // （NSScreen/setDesktopImageURL 的 AppKit 主线程合同）。
-                        DispatchQueue.global(qos: .utility).async { [weak self] in
-                            guard let self,
-                                  let imageURL = self.persistRuntimeSyncFrame(
-                                      image,
-                                      kind: kind
-                                  ) else {
-                                return
-                            }
-                            // 编码窗口内壁纸可能已切走，应用前二次守卫：
-                            // 迟到帧不得写进已切换走的壁纸。
-                            DispatchQueue.main.async { [weak self] in
-                                defer { try? FileManager.default.removeItem(at: imageURL) }
-                                guard let self,
-                                      self.settings.syncSystemWallpaper,
-                                      self.playbackSwitch.committed == committedExecution,
-                  self.activeRuntimeMatchesFrameSyncTarget(
-                                          kind,
-                                          recordID: recordID
-                                      ) else {
-                                    return
-                                }
-                                let destination = self.staticFrameCacheDirectory
-                                    .appendingPathComponent("runtime-sync-\(kind.logLabel).jpg")
-                                guard rename(imageURL.path, destination.path) == 0 else { return }
-                                self.setDesktopWallpaper(from: destination.path)
-                            }
-                        }
-                    }
+                return self.activeWallpaperRuntime == .web && WallpaperEngine.shared.currentWebRecordID == recordID
             case .scene:
-                SceneDaemonClient.shared.captureSurfaceFrame { [weak self] frameURL in
-                    guard let self, let frameURL else { return }
-                    // 守卫失败也清掉 daemon 侧临时帧，避免 /private/tmp 残留。
-                    defer { try? FileManager.default.removeItem(at: frameURL) }
-                    guard self.settings.syncSystemWallpaper,
-                          self.playbackSwitch.committed == committedExecution,
-                  self.activeRuntimeMatchesFrameSyncTarget(
-                              kind,
-                              recordID: recordID
-                          ) else {
-                        return
+                let client = SceneDaemonClient.shared
+                return self.activeWallpaperRuntime == .scene && !recordID.isEmpty
+                    && (client.activeRecordID ?? client.launchState?.recordID) == recordID
+            }
+        }
+        let deliver: (URL?) -> Void = { [weak self] url in
+            guard let url else { return }
+            // The capture belongs to this callback even after its manager is released.
+            defer { try? FileManager.default.removeItem(at: url) }
+            guard let self, isCurrent() else { return }
+            try? self.systemDesktop.apply(.capture(url))
+        }
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, isCurrent() else { return }
+            switch kind {
+            case .scene:
+                SceneDaemonClient.shared.captureSurfaceFrame(completion: deliver)
+            case .web:
+                let directory = self.staticFrameCacheDirectory
+                WallpaperEngine.shared.captureWebWallpaperFrame { image in
+                    guard let image, isCurrent() else { return }
+                    DispatchQueue.global(qos: .utility).async {
+                        guard let url = Self.persistRuntimeSyncFrame(image, in: directory) else { return }
+                        DispatchQueue.main.async { deliver(url) }
                     }
-                    self.applyRuntimeSyncFrameFile(frameURL, kind: kind)
                 }
             }
         }
         pendingSystemWallpaperSyncWorkItem = workItem
-        DispatchQueue.main.asyncAfter(
-            deadline: .now() + Self.runtimeFrameSyncDelay,
-            execute: workItem
-        )
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.runtimeFrameSyncDelay, execute: workItem)
     }
 
-    private func activeRuntimeMatchesFrameSyncTarget(
-        _ kind: RuntimeFrameSyncKind,
-        recordID: String
-    ) -> Bool {
-        switch kind {
-        case .web:
-            return activeWallpaperRuntime == .web
-                && WallpaperEngine.shared.currentWebRecordID == recordID
-        case .scene:
-            let activeRecordID = SceneDaemonClient.shared.activeRecordID
-                ?? SceneDaemonClient.shared.launchState?.recordID
-            return activeWallpaperRuntime == .scene
-                && activeRecordID == recordID
-                && !recordID.isEmpty
-        }
-    }
-
-    /// scene 的 JPEG 已由 daemon 写好：拷入静帧缓存目录获得稳定文件名后
-    /// 应用；daemon 侧临时帧由调用方的 defer 统一清理。
-    private func applyRuntimeSyncFrameFile(
-        _ source: URL,
-        kind: RuntimeFrameSyncKind
-    ) {
-        let destination = staticFrameCacheDirectory
-            .appendingPathComponent("runtime-sync-\(kind.logLabel).jpg")
-        do {
-            try? FileManager.default.removeItem(at: destination)
-            try FileManager.default.copyItem(at: source, to: destination)
-        } catch {
-#if DEBUG
-            NSLog(
-                "MWX SystemWallpaperSync: scene frame copy failed: %@",
-                String(describing: error)
-            )
-#endif
-            return
-        }
-        setDesktopWallpaper(from: destination.path)
-    }
-
-    /// 每次截帧独立落盘，通过主线程身份守卫后再发布到稳定文件名，
-    /// 避免迟到 worker 覆盖当前帧。格式与视频静帧管线一致（JPEG 0.9）。
-    private func persistRuntimeSyncFrame(
-        _ image: NSImage,
-        kind: RuntimeFrameSyncKind
-    ) -> URL? {
+    nonisolated private static func persistRuntimeSyncFrame(_ image: NSImage, in directory: URL) -> URL? {
         guard let tiff = image.tiffRepresentation,
               let representation = NSBitmapImageRep(data: tiff),
-              let jpeg = representation.representation(
-                  using: .jpeg,
-                  properties: [.compressionFactor: 0.9]
-              ) else {
+              let jpeg = representation.representation(using: .jpeg, properties: [.compressionFactor: 0.9]) else {
             return nil
         }
-        let url = staticFrameCacheDirectory
-            .appendingPathComponent("runtime-sync-\(kind.logLabel)-\(UUID().uuidString).jpg")
+        let url = directory.appendingPathComponent("runtime-sync-web-\(UUID().uuidString).jpg")
         do {
             try jpeg.write(to: url, options: .atomic)
             return url
@@ -325,8 +114,6 @@ extension WallpaperManager {
             return nil
         }
     }
-
-
 
     func reportMissingIndexedFile(path: String, displayTitle: String) {
         let normalized = normalizedPath(path)
