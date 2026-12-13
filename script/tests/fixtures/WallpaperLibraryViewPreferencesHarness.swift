@@ -259,6 +259,41 @@ import Foundation
         let uninitialized = WallpaperLibraryPresentation(collections: nil, defaults: defaults)
         checks["type-counts-without-accepted-inputs-stay-empty"] = facetCounts(uninitialized, "uninitialized").isEmpty
             && uninitialized.queryResult.items.isEmpty && uninitialized.queryState == .init()
+        let other = WallpaperPlaylist(id: imageOnly, name: "Other", sidebarRank: 1)
+        let directoryRows = UserCollectionsSnapshot(revision: 1, resetEpoch: relationships.resetEpoch,
+            playlists: [other, mixed], members: [
+                .init(playlistID: shared, reference: second, position: 7, addedAt: .now),
+                .init(playlistID: imageOnly, reference: new, position: 0, addedAt: .now),
+                .init(playlistID: shared, reference: first, position: 0, addedAt: .now),
+                .init(playlistID: shared, reference: second, position: 0, addedAt: .now)
+            ], favorites: [], recent: [], aliases: [], locators: [])
+        var coverCatalog = facetCatalog
+        coverCatalog.videos = [.init(reference: first, providerReference: a, locator: .init(), title: "Backing",
+            kind: .video, publishedAvailability: .available, capabilities: [.play], metadata: .init(), acquisition: .idle, update: .idle, aliases: [])]
+        let directory = uninitialized
+        checks["directory-honors-sidebar-order-interleaved-members-ties-and-missing-first-owner"] =
+            directory.update(catalog: coverCatalog, relationships: directoryRows) && directory.switchPage(.playlists)
+            && directory.directoryEntries.map(\.id) == [shared, imageOnly] && directory.directoryEntries.map(\.count) == [2, 1]
+            && directory.directoryEntries.map(\.coverReference) == [a, new]
+        coverCatalog.videos.append(item(first, date: 2))
+        coverCatalog.revision += 1
+        checks["directory-search-keeps-canonical-cover-after-native-publication"] =
+            directory.setQueryState(.init(search: "mixed")) && directory.update(catalog: coverCatalog, relationships: directoryRows)
+            && directory.directoryEntries.map(\.coverReference) == [first] && directory.directoryEntries.first?.count == 2
+        let linked = UserCollectionsSnapshot(revision: 2, resetEpoch: relationships.resetEpoch,
+            playlists: directoryRows.playlists, members: directoryRows.members, favorites: [], recent: [],
+            aliases: [.init(alias: first, canonical: b, proof: .publishedDownload),
+                      .init(alias: b, canonical: ref("owner"), proof: .publishedDownload)], locators: [])
+        coverCatalog.videos += [item(ref("extra1"), date: 0), item(ref("extra2"), date: 0)]
+        coverCatalog.revision += 1
+        checks["sparse-directory-finds-original-backing-through-an-alias-chain"] =
+            directory.update(catalog: coverCatalog, relationships: linked)
+            && directory.directoryEntries.map(\.coverReference) == [a] && directory.directoryEntries.first?.count == 2
+        let acceptedEntries = directory.directoryEntries
+        checks["empty-directory-still-rejects-catalog-alias-cycles-and-keeps-accepted-entries"] =
+            !directory.update(catalog: coverCatalog, relationships: badRelationships)
+            && directory.lastError == UserCollectionsError.corruptData("alias cycle").localizedDescription
+            && directory.directoryEntries == acceptedEntries
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }
 }

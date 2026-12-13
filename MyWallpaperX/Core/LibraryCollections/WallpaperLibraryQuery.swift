@@ -55,7 +55,7 @@ nonisolated enum WallpaperLibraryQuery {
 
     static func resolve(_ references: [WallpaperReference], catalog: WallpaperLibraryCatalog,
                         relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
-        let resolver = try Resolver(catalog: catalog, relationships: relationships, only: references)
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: .references(references))
         return try references.map { try resolver.resolve($0) }
     }
 
@@ -98,13 +98,13 @@ nonisolated enum WallpaperLibraryQuery {
         // Small lists need only their canonical owners. For dense pages a
         // target set costs more than preparing the full catalog directly.
         let limit = (catalog.videos.count + catalog.images.count + catalog.downloads.count) / 2
-        let targets: [WallpaperReference]?
+        let scope: Resolver.Scope
         if let members, members.count < limit {
-            targets = members.map(\.reference)
+            scope = .references(members.map(\.reference))
         } else if page == .favorites, relationships.favorites.count < limit {
-            targets = relationships.favorites.map(\.reference)
-        } else { targets = nil }
-        let resolver = try Resolver(catalog: catalog, relationships: relationships, only: targets)
+            scope = .references(relationships.favorites.map(\.reference))
+        } else { scope = .all }
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let memberships = try searchMemberships(search: search, relationships: relationships, resolver: resolver)
         return try project(page: page, state: state, catalog: catalog, relationships: relationships,
@@ -347,19 +347,33 @@ nonisolated enum WallpaperLibraryQuery {
         guard !state.hasFacets else {
             throw WallpaperLibraryQueryError.unsupportedDirectoryFilter
         }
-        let resolver = try Resolver(catalog: catalog, relationships: relationships)
-        let members = Dictionary(grouping: relationships.members, by: \.playlistID)
-        var entries: [WallpaperPlaylistDirectoryEntry] = []
-        for playlist in relationships.playlists {
-            var seen = Set<WallpaperReference>()
-            var firstMember: (position: Int, reference: WallpaperReference)?
-            for member in members[playlist.id] ?? [] {
-                let reference = try resolver.canonical(member.reference)
-                seen.insert(reference)
-                if let firstMember, firstMember.position <= member.position { continue }
-                firstMember = (member.position, reference)
+        let members = relationships.members
+        let groups = Dictionary(grouping: members.indices) { members[$0].playlistID }
+        let firstIndices = relationships.playlists.map { playlist in
+            groups[playlist.id]?.min {
+                let lhs = members[$0].position, rhs = members[$1].position
+                return lhs == rhs ? $0 < $1 : lhs < rhs
             }
-            let coverReference = try firstMember.map { try resolver.resolve($0.reference).providerReference }
+        }
+        let scope: Resolver.Scope
+        let limit = (catalog.videos.count + catalog.images.count + catalog.downloads.count) / 2
+        if firstIndices.isEmpty || members.isEmpty {
+            scope = .covers([])
+        } else if firstIndices.count + relationships.aliases.count < limit {
+            scope = .covers(firstIndices.compactMap { index in index.map { members[$0].reference } })
+        } else { scope = .all }
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, scope: scope)
+        var entries: [WallpaperPlaylistDirectoryEntry] = []
+        for (playlist, first) in zip(relationships.playlists, firstIndices) {
+            let indices = groups[playlist.id] ?? []
+            var seen = Set<WallpaperReference>(minimumCapacity: indices.count)
+            var cover: WallpaperReference?
+            for index in indices {
+                let reference = try resolver.canonical(members[index].reference)
+                seen.insert(reference)
+                if index == first { cover = reference }
+            }
+            let coverReference = try cover.map { try resolver.resolve($0).providerReference }
             entries.append(.init(id: playlist.id, name: playlist.name, count: seen.count, coverReference: coverReference,
                                  createdAt: playlist.createdAt, modifiedAt: playlist.modifiedAt))
         }
@@ -401,11 +415,24 @@ nonisolated enum WallpaperLibraryQuery {
             self.aliases = try WallpaperLibraryQuery.aliasMap(aliases)
         }
 
-        init(catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot, only references: [WallpaperReference]? = nil) throws {
+        enum Scope {
+            case all
+            case references([WallpaperReference])
+            case covers([WallpaperReference])
+        }
+
+        init(catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot, scope: Scope = .all) throws {
             try self.init(aliases: relationships.aliases)
-            // nil prepares a reusable catalog; explicit requests only index their
-            // canonical owners. Still visit all aliases before dropping a row.
-            let targets = try references.map { try Set($0.map(canonical)) }
+            let targets: Set<WallpaperReference>?
+            switch scope {
+            case .all: targets = nil
+            case .references(let requests): targets = try Set(requests.map(canonical))
+            case .covers(let covers):
+                // A cover is either its raw reference or an alias destination.
+                // Index this superset without resolving any member before the
+                // catalog and locators have been validated, even on empty lists.
+                targets = covers.isEmpty ? [] : Set(covers).union(aliases.values)
+            }
             if targets?.isEmpty == true && aliases.isEmpty { return }
             let single = targets?.count == 1 ? targets?.first : nil
             func includes(_ key: WallpaperReference) -> Bool {
