@@ -101,6 +101,33 @@ nonisolated func checkedPrefetchKey(for url: URL, maxPixelSize: Int) -> String {
         memory.removeAllObjects()
         checks["pressureAndExplicitReleaseEmptyMemoryTier"] = (0..<5).allSatisfy { memory.object(forKey: "thread-\($0)" as NSString) == nil }
 
+        do {
+            let square = ThumbnailRequest(width: 16, height: 16, mode: .fill)
+            let wide = ThumbnailRequest(width: 16, height: 8, mode: .fill)
+            func addPair() {
+                memory.setObject(red, forKey: "scope/item", cost: 70, pixels: CGSize(width: 16, height: 16),
+                    crop: square, preservingCompatibleResults: true)
+                memory.setObject(blue, forKey: "scope/item", cost: 70, pixels: CGSize(width: 16, height: 8),
+                    crop: wide, preservingCompatibleResults: true)
+            }
+            addPair()
+            memory.setObject(red, forKey: "neighbor", cost: 100)
+            _ = memory.object(forKey: "scope/item", request: square)
+            memory.setObject(blue, forKey: "extra", cost: 80)
+            checks["evictionRemovesOnlyOldestComposition"] = !memory.containsObject(forKey: "scope/item", request: wide)
+                && memory.object(forKey: "scope/item", request: square) === red
+            memory.removeObject(forKey: "extra")
+            addPair()
+            memory.removeObjects(withKeyPrefix: "scope/")
+            memory.setObject(blue, forKey: "reclaimed", cost: 200)
+            checks["scopedPurgeReturnsEveryVariantByte"] = memory.object(forKey: "neighbor") === red
+                && memory.object(forKey: "reclaimed") === blue && !memory.containsObject(forKey: "scope/item", request: square)
+                && !memory.containsObject(forKey: "scope/item", request: wide)
+            memory.removeAllObjects()
+            memory.setObject(red, forKey: "after-clear", cost: 300)
+            checks["clearRestoresTheEntireByteBudget"] = memory.object(forKey: "after-clear") === red
+        }
+
         func stillBytes(width: Int, height: Int, orientation: Int = 1, color: NSColor = .red) -> Data {
             let cg = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
                 bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),

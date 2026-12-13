@@ -82,45 +82,68 @@ nonisolated final class DecodedThumbnailMemoryCache: @unchecked Sendable {
             .map { CGSize(width: $0.width, height: $0.height) } ?? image.size
         let entry = Entry(key: key, image: image, cost: cost, pixels: pixels, nativeSize: nativeSize, crop: crop, signature: signature)
         lock.lock(); defer { lock.unlock() }
-        let previous = entries[key] ?? []
-        if preservingCompatibleResults {
+        if !preservingCompatibleResults {
+            removeEntries(forKey: key)
+        } else if let previous = entries[key] {
             guard !previous.contains(where: { $0.signature == signature && $0.dominates(entry) }) else { return }
-            for old in previous where old.signature != signature || entry.dominates(old) { remove(old) }
-        } else {
-            for old in previous { remove(old) }
+            entries[key]?.removeAll { old in
+                guard old.signature != signature || entry.dominates(old) else { return false }
+                discard(old)
+                return true
+            }
         }
         entries[key, default: []].append(entry); append(entry)
         entryCount += 1; totalCost += cost
         while entryCount > countLimit || totalCost > totalCostLimit {
             guard let victim = oldest else { break }
-            remove(victim)
+            evict(victim)
         }
     }
 
     func removeObject(forKey key: NSString) {
         lock.lock(); defer { lock.unlock() }
-        for entry in entries[key] ?? [] { remove(entry) }
+        removeEntries(forKey: key)
     }
 
     func removeObjects(withKeyPrefix prefix: String) {
         lock.lock(); defer { lock.unlock() }
         for key in entries.keys.filter({ ($0 as String).hasPrefix(prefix) }) {
-            for entry in entries[key] ?? [] { remove(entry) }
+            removeEntries(forKey: key)
         }
     }
 
     func removeAllObjects() {
         lock.lock(); defer { lock.unlock() }
-        // Detaching each node also avoids a recursive release of a long chain.
-        while let entry = oldest { remove(entry) }
+        // Break the strong chain before releasing all buckets without rehashing each key.
+        while let entry = oldest {
+            oldest = entry.next
+            entry.next = nil
+        }
+        newest = nil
+        entryCount = 0
+        totalCost = 0
         entries.removeAll(keepingCapacity: false)
     }
 
-    private func remove(_ entry: Entry) {
-        entries[entry.key]?.removeAll { $0 === entry }
-        if entries[entry.key]?.isEmpty == true { entries.removeValue(forKey: entry.key) }
+    private func removeEntries(forKey key: NSString) {
+        for entry in entries.removeValue(forKey: key) ?? [] { discard(entry) }
+    }
+
+    private func evict(_ entry: Entry) {
+        // Update one source bucket without removing and reinserting surviving compositions.
+        func removeVariant(from variants: inout [Entry]?) {
+            if variants?.count == 1 { variants = nil }
+            else { variants?.removeAll { $0 === entry } }
+        }
+        removeVariant(from: &entries[entry.key])
+        discard(entry)
+    }
+
+    // Callers own the per-key arrays. Only unlink and account for the discarded entry here.
+    private func discard(_ entry: Entry) {
         detach(entry); entryCount -= 1; totalCost -= entry.cost
     }
+
     private func detach(_ entry: Entry) {
         if let previous = entry.previous { previous.next = entry.next } else { oldest = entry.next }
         if let next = entry.next { next.previous = entry.previous } else { newest = entry.previous }
