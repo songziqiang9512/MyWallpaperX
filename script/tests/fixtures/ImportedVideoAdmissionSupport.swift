@@ -44,7 +44,6 @@ extension WallpaperManager {
     func updateRecentWallpapers(_ value: VideoWallpaper) { recentRequests += 1 }
     func applySystemAudioSpectrumToEngine() {}
     func handleMissingWallpaperDuringSwitch(_ value: VideoWallpaper, userInitiated: Bool) { unexpectedMissingFallbacks += 1 }
-    func presentImportSummary(_ value: ImportSummary, in window: NSWindow?) { importSummaryCount += 1; onImportSummary?() }
     func scheduleImportedAssetsProcessing(_ urls: [URL]) { importedAssetRequests.append(contentsOf: urls) }
 
     // IMPORT_AND_APPLY_METHODS

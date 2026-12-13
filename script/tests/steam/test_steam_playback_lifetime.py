@@ -12,6 +12,7 @@ class SteamPlaybackLifetimeTests(unittest.TestCase):
         ipc = ROOT / 'MyWallpaperX/Core/SteamWorkshopScene/Runtime/IPC'
         client = (ipc / 'SceneDaemonClient.swift').read_text()
         events = (ipc / 'SceneDaemonClient+Events.swift').read_text()
+        storage = (ipc / 'SceneDaemonClient+ScriptStorage.swift').read_text()
         reclamation = (CORE / 'SteamWorkshopService+LibraryReclamation.swift').read_text()
         scene = CORE.parent / 'Scene/SteamWorkshopSceneService+ScenePlayback.swift'
         harness = r'''
@@ -76,6 +77,9 @@ extension Notification.Name {
     var expectedTerminationGenerations: Set<UInt64> = []
     var restartWorkItem: DispatchWorkItem?
     var handshakeWorkItem: DispatchWorkItem?
+    var scriptStorageResets: [String: ScriptStorageReset] = [:]
+    func advanceScriptStorageResets() { precondition(scriptStorageResets.isEmpty) }
+    func replayPendingIntent() { fatalError("Shutdown must not replay a stopped selection") }
     var pendingIntent: ScenePlaybackLoadRequest?
     var activeIntent: ScenePlaybackLoadRequest?
     var pendingPresentationRequestID: UUID?
@@ -132,7 +136,9 @@ extension Notification.Name {
 ''' + '\n'.join(method(client, signature) for signature in (
             '    func hasIntent(', '    func retainResourceLifetime(',
             '    func shutdown(', '    func stop(postsLaunchState:',
-        )) + '\n' + '\n'.join(method(events, signature) for signature in (
+        )) + '\n' + method(storage, '    struct ScriptStorageReset {') + '\n' + method(
+            storage, '    func resumeScriptStorageResets('
+        ) + '\n' + '\n'.join(method(events, signature) for signature in (
             '    func handleLaunchState(', '    private func handleFirstFrame(', '    func handleTermination(',
             '    func finishShutdownIfPossible(',
         )) + '\n' + method((ipc / 'SceneDaemonClient+SwitchEndpoint.swift').read_text(), '    func commitPresentedScene(') + r'''

@@ -36,17 +36,13 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
         "    func reconcileInitialVideoSelection(", "    func flushPersistentState(",
     ])
     imports = (core / "WallpaperManager+ImportProcessing.swift").read_text()
-    presentation = (core / "WallpaperManager+ImportPresentation.swift").read_text()
-    for signature in ["    private struct ImportCounters", "    private struct PreparedImportEntry",
+    for signature in ["    enum VideoImport", "    private struct PreparedImportEntry",
                       "    private struct ImportPreparationResult", "    private func applyPreparedImportResult(",
-                      "    private func makePreparedWallpaper(",
-                      "    private func makeImportSummary("]:
+                      "    private func makePreparedWallpaper("]:
         methods += "\n" + declaration(imports, signature)
-    methods += "\n" + declaration(presentation, "    func importFailureBreakdown(")
     methods += "\n" + video_import_cache_methods(tree)
-    support = (core / "WallpaperLibrarySupport.swift").read_text()
     still_frame = tree / "MyWallpaperX/Shared/VideoStillFrame.swift"
-    import_types = still_frame.read_text() + "\n" + declaration(support, "struct ImportSummary") + "\n" + declaration(support, "enum ImportContext")
+    import_types = still_frame.read_text()
     playback = tree / "MyWallpaperX/Core/PlaybackControl"
     import_types += "\n" + (playback / "PlaybackResourceLifetime.swift").read_text()
     import_types += "\n" + (tree / "MyWallpaperX/Models/WallpaperReference.swift").read_text()
@@ -123,8 +119,7 @@ extension WallpaperIndexStore {
     model = tree / "MyWallpaperX/Models/VideoWallpaper.swift"
     inputs = [core / name for name in (
         "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
-        "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift",
-        "WallpaperManager+ImportPresentation.swift", "WallpaperLibrarySupport.swift")]
+        "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift")]
     inputs += [still_frame, core / "WallpaperManager+CachePipeline.swift", core / "WallpaperManager+StaticFramePipeline.swift",
         Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",

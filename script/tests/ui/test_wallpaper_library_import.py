@@ -55,13 +55,11 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     video_path = Path(import_processing_override) if import_processing_override is not None else core / 'WallpaperManager+ImportProcessing.swift'
     image_path = Path(sil_service_override) if sil_service_override is not None else tree / 'MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift'
-    summary_path = core / 'WallpaperLibrarySupport.swift'
-    presentation_path = core / 'WallpaperManager+ImportPresentation.swift'
     fixture_path = fixture_tree / 'script/tests/fixtures/WallpaperLibraryImportHarness.swift'
     manager_path, cache_path, static_path = (core / name for name in (
         'WallpaperManager.swift', 'WallpaperManager+CachePipeline.swift', 'WallpaperManager+StaticFramePipeline.swift'))
-    inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path, summary_path,
-        presentation_path, fixture_path, manager_path, cache_path, static_path, core / 'VideoLibraryIndex.swift']
+    inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path,
+        fixture_path, manager_path, cache_path, static_path, core / 'VideoLibraryIndex.swift']
     video, image = video_path.read_text(), image_path.read_text()
     fixture = fixture_path.read_text()
     image_model = declaration(image, 'struct SILWallpaper:')
@@ -116,17 +114,12 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         image_methods = image_methods.replace(dispatch, dispatch + '\n                defer { ImageWorkProbe.shared.record("finished") }')
     fixture = fixture.replace('// PRODUCTION_IMAGE_METHODS', image_methods)
     fixture = fixture.replace('// PRODUCTION_VIDEO_METHODS', '\n'.join(declaration(video, marker) for marker in (
-        '    private struct ImportCounters', '    private enum ImportSourceValidationResult',
+        '    enum VideoImport', '    private enum ImportSourceValidationResult',
         '    private struct PreparedImportEntry', '    private struct ImportPreparationResult',
-        '    func processImportedVideos(', '    private func makeImportSummary(', '    private func prepareImportEntries(',
-        '    private func beginImportPreparationRequest(', '    private func setImportPreparationWorkItem(',
-        '    private func isImportPreparationRequestCurrent(', '    private func applyPreparedImportResult(',
+        '    func processImportedVideos(', '    private func prepareImportEntries(',
+        '    private func applyPreparedImportResult(',
         '    private func validateImportSourceURL(', '    private func makePreparedWallpaper(',
     )) + '\n' + declaration((core / 'VideoLibraryIndex.swift').read_text(), '    func append('))
-    fixture = fixture.replace('// PRODUCTION_IMPORT_VALUES', '\n'.join(declaration(summary_path.read_text(), marker)
-        for marker in ('struct ImportSummary', 'enum ImportContext')))
-    fixture = fixture.replace('// PRODUCTION_FAILURE_SUMMARY',
-        declaration(presentation_path.read_text(), '    func importFailureBreakdown('))
     manager = manager_path.read_text()
     leaves = '\n'.join(declaration(manager, marker) for marker in (
         '    func normalizedPath(', '    func pathExists(', '    func isReadablePath(')) + '\n' + video_import_cache_methods(tree)
@@ -169,10 +162,10 @@ class WallpaperLibraryImportTests(unittest.TestCase):
             "staticFrameOutput": keys, "exists": exists} for phase, (normalizations, keys, exists) in {
                 "nilMiss": (1, 1, 3), "receiptMixed": (5, 1, 5), "bothHits": (3, 1, 3),
                 "thumbnailOnly": (3, 1, 3), "staticOnly": (3, 1, 3), "queuedAliasRetarget": (3, 1, 3),
-                "reset": (1, 1, 3), "summaryEpochReentry": (1, 1, 3), "summaryAliasRetarget": (3, 1, 3),
+                "reset": (1, 1, 3), "publicationEpochReentry": (1, 1, 3), "publicationAliasRetarget": (3, 1, 3),
                 "bulkReceipt": (434, 48, 146), "firstExistingReceipt": (3, 0, 1),
                 "firstExistingNoReceipt": (2, 0, 1), "aliasFirstReceipt": (10, 0, 4),
-                "summaryReordered": (98, 0, 1), "summaryDeleted": (97, 0, 1),
+                "existingReordered": (98, 0, 1), "existingDeleted": (97, 0, 1),
                 "assetReordered": (195, 1, 3), "assetDeleted": (290, 1, 3), "assetReset": (193, 1, 3),
             }.items()}
         with tempfile.TemporaryDirectory(prefix='mwx-import-work-', dir='/private/tmp') as directory:

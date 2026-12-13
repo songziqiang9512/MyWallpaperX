@@ -139,8 +139,7 @@ enum DebugPlaybackCoexistenceRunner {
         guard let videoURL = DebugVideoFixture.videoURL(named: "A"),
               let alternateVideoURL = DebugVideoFixture.videoURL(named: "B")
         else { throw Failure("debug videos unavailable") }
-        manager.processImportedVideos(from: [videoURL, alternateVideoURL],
-            presentingIn: nil, context: .library, presentsSummary: false)
+        manager.processImportedVideos(.library([videoURL, alternateVideoURL]))
         let video = try await wait("real video index") {
             manager.wallpapers.first { URL(fileURLWithPath: $0.path).standardizedFileURL == videoURL.standardizedFileURL }
         }

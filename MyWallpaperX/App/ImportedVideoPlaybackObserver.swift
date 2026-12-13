@@ -8,18 +8,12 @@ import Foundation
 enum ImportedVideoPlaybackObserver {
     static func make(
         name: Notification.Name,
-        context: ImportContext,
+        source: WallpaperProvider,
         wallpaperManager: WallpaperManager
     ) -> NSObjectProtocol {
         NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { notification in
             guard let request = ImportedVideoPlaybackRequest(notification: notification) else { return }
-            wallpaperManager.processImportedVideos(
-                from: [request.localURL],
-                presentingIn: nil,
-                context: context,
-                admission: request.admission,
-                resourceLifetime: request.resourceLifetime
-            )
+            wallpaperManager.processImportedVideos(.playback(request, source: source))
         }
     }
 }

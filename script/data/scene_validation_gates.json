@@ -5638,6 +5638,7 @@
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoPlaybackAdmission.swift",
         "MyWallpaperX/Core/PlaybackControl/ImportedVideoAutoplayGate.swift",
         "MyWallpaperX/App/ImportedVideoPlaybackObserver.swift",
+        "MyWallpaperX/App/MainWindowCoordinator+PlaybackRouting.swift",
         "MyWallpaperX/App/MyWallpaperXApplication.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
@@ -5769,8 +5770,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ProfileSettings.swift",
         "script/tests/ui/test_library_profile_readonly.py",
         "script/tests/fixtures/LibraryProfileReadOnlyHarness.swift",
-        "MyWallpaperX/Shell/UIActionHelper.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportPresentation.swift"
+        "MyWallpaperX/Shell/UIActionHelper.swift"
       ],
       "modules": [
         "test_library_profile_readonly"

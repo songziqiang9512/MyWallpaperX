@@ -4,16 +4,12 @@
 //
 
 import Foundation
-import AppKit
 import UniformTypeIdentifiers
 
 extension WallpaperManager {
-    private struct ImportCounters {
-        var duplicate = 0
-        var linked = 0
-        var missing = 0
-        var unreadable = 0
-        var failures: [String: String] = [:]
+    enum VideoImport {
+        case library([URL], completion: ((WallpaperSourceImportResult) -> Void)? = nil)
+        case playback(ImportedVideoPlaybackRequest, source: WallpaperProvider)
     }
 
     private enum ImportSourceValidationResult {
@@ -35,70 +31,31 @@ extension WallpaperManager {
         let orderedPaths: [String]
         let preparedImports: [PreparedImportEntry]
         let existingPathsToLink: [String]
-        let counters: ImportCounters
+        let failures: [String: String]
     }
 
-    func processImportedVideos(from urls: [URL], presentingIn window: NSWindow?, context: ImportContext,
-                               admission: ImportedVideoPlaybackAdmission? = nil,
-                               resourceLifetime: PlaybackResourceLifetime? = nil,
-                               presentsSummary: Bool = true, completion: ((WallpaperSourceImportResult) -> Void)? = nil) {
-        guard !urls.isEmpty else {
-            if let admission { failImportedVideoPlayback(admission, reason: String(localized: "No videos to import; the original wallpaper was kept")) }
-            return
+    func processImportedVideos(_ command: VideoImport) {
+        let urls: [URL]
+        let recordsResults: Bool
+        switch command {
+        case .library(let sources, let completion):
+            guard !sources.isEmpty else { return }
+            urls = sources
+            recordsResults = completion != nil
+        case .playback(let request, _):
+            urls = [request.localURL]
+            recordsResults = false
         }
+
         let indexEpoch = videoLibrary.wallpaperIndexSaveEpoch
         let existingRows = wallpapers
-        // Independent explicit organization imports complete in the original
-        // serial queue. The old single-selection preparation slot still
-        // supersedes its own legacy requests, never another import command.
-        let generation = admission == nil && completion == nil ? beginImportPreparationRequest() : nil
-
-        // 导入先做后台预处理，再回主线程应用结果，避免导入大批量文件时阻塞前台交互。
-        let workItem = DispatchWorkItem { [weak self] in
+        importPreparationQueue.async { [weak self] in
             guard let self else { return }
-            guard let prepared = self.prepareImportEntries(
-                urls,
-                existingRows: existingRows,
-                requestGeneration: generation, recordsResults: completion != nil
-            ) else {
-                return
-            }
+            let prepared = self.prepareImportEntries(urls, existingRows: existingRows, recordsResults: recordsResults)
             DispatchQueue.main.async { [weak self] in
-                guard let self else { return }
-                guard self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-                if let generation, !self.isImportPreparationRequestCurrent(generation) { return }
-                self.applyPreparedImportResult(
-                    prepared,
-                    presentingIn: window,
-                    context: context,
-                    indexEpoch: indexEpoch,
-                    admission: admission,
-                    resourceLifetime: resourceLifetime,
-                    presentsSummary: presentsSummary, completion: completion
-                )
+                self?.applyPreparedImportResult(prepared, command: command, indexEpoch: indexEpoch)
             }
         }
-        if generation != nil { setImportPreparationWorkItem(workItem) }
-        importPreparationQueue.async(execute: workItem)
-    }
-
-    private func makeImportSummary(
-        requestedCount: Int,
-        importedCount: Int,
-        counters: ImportCounters
-    ) -> ImportSummary {
-        ImportSummary(
-            requestedCount: requestedCount,
-            importedCount: importedCount,
-            linkedCount: counters.linked,
-            skippedCount: requestedCount - importedCount - counters.linked,
-            thumbnailFailureCount: 0,
-            failureBreakdown: importFailureBreakdown(
-                duplicateCount: counters.duplicate,
-                missingFileCount: counters.missing,
-                unreadableFileCount: counters.unreadable
-            )
-        )
     }
 
     private func scheduleImportedAssetsProcessing(_ urls: [URL]) {
@@ -141,8 +98,8 @@ extension WallpaperManager {
     private func prepareImportEntries(
         _ sources: [URL],
         existingRows: [VideoWallpaper],
-        requestGeneration: UInt64?, recordsResults: Bool
-    ) -> ImportPreparationResult? {
+        recordsResults: Bool
+    ) -> ImportPreparationResult {
         // Folder expansion belongs to this existing background worker. The
         // source importer filters video files; the image importer owns images.
         var urls: [URL] = []
@@ -155,8 +112,7 @@ extension WallpaperManager {
                 folderFailures[source.path] = String(localized: "Couldn’t read the folder"); urls.append(source); continue
             }
             let first = urls.count
-            for (index, candidate) in enumerator.enumerated() {
-                if index.isMultiple(of: 96), let requestGeneration, !isImportPreparationRequestCurrent(requestGeneration) { return nil }
+            for candidate in enumerator {
                 guard let file = candidate as? URL,
                       (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
                       let type = UTType(filenameExtension: file.pathExtension),
@@ -167,9 +123,8 @@ extension WallpaperManager {
                 folderFailures[source.path] = String(localized: "No supported videos found in the folder"); urls.append(source)
             }
         }
-        // 分块 + 取消检查点：大批次导入要可中断，不能在单轮扫描里长时间占住后台队列。
         let chunkSize = 96
-        var counters = ImportCounters()
+        var failures: [String: String] = [:]
         var existing = VideoLibraryPathLookup(existingRows)
         var seen = Set<String>()
         var preparedImports: [PreparedImportEntry] = []
@@ -179,16 +134,16 @@ extension WallpaperManager {
         var orderedPaths: [String] = []
         if recordsResults { orderedPaths.reserveCapacity(urls.count) }
 
-        var start = 0
-        while start < urls.count {
-            if let requestGeneration, !isImportPreparationRequestCurrent(requestGeneration) { return nil }
+        for start in stride(from: 0, to: urls.count, by: chunkSize) {
             let end = min(start + chunkSize, urls.count)
             autoreleasepool {
                 for url in urls[start..<end] {
                     if let failure = folderFailures[url.path] {
-                        let path = normalizedPath(url.path)
-                        counters.unreadable += 1; counters.failures[path] = failure
-                        if recordsResults { orderedPaths.append(path) }
+                        if recordsResults {
+                            let path = normalizedPath(url.path)
+                            failures[path] = failure
+                            orderedPaths.append(path)
+                        }
                         continue
                     }
                     let fileName = url.lastPathComponent
@@ -215,17 +170,18 @@ extension WallpaperManager {
                             )
                         )
                     case .missing(let path):
-                        counters.missing += 1
-                        counters.failures[path] = String(localized: "File not found")
-                        if recordsResults { orderedPaths.append(path) }
+                        if recordsResults {
+                            failures[path] = String(localized: "File not found")
+                            orderedPaths.append(path)
+                        }
                     case .unreadable(let path):
-                        counters.unreadable += 1
-                        counters.failures[path] = String(localized: "Couldn’t read the file")
-                        if recordsResults { orderedPaths.append(path) }
+                        if recordsResults {
+                            failures[path] = String(localized: "Couldn’t read the file")
+                            orderedPaths.append(path)
+                        }
                     }
                 }
             }
-            start = end
         }
 
         return ImportPreparationResult(
@@ -233,57 +189,21 @@ extension WallpaperManager {
             orderedPaths: orderedPaths,
             preparedImports: preparedImports,
             existingPathsToLink: existingPathsToLink,
-            counters: counters
+            failures: failures
         )
     }
 
-    private func beginImportPreparationRequest() -> UInt64 {
-        importPreparationStateLock.lock()
-        importPreparationGeneration &+= 1
-        let generation = importPreparationGeneration
-        let previousWorkItem = importPreparationWorkItem
-        importPreparationWorkItem = nil
-        importPreparationStateLock.unlock()
-        previousWorkItem?.cancel()
-        return generation
-    }
-
-    private func setImportPreparationWorkItem(_ workItem: DispatchWorkItem?) {
-        importPreparationStateLock.lock()
-        importPreparationWorkItem = workItem
-        importPreparationStateLock.unlock()
-    }
-
-    private func isImportPreparationRequestCurrent(_ generation: UInt64) -> Bool {
-        importPreparationStateLock.lock()
-        let isCurrent = importPreparationGeneration == generation
-        importPreparationStateLock.unlock()
-        return isCurrent
-    }
-
-    private func applyPreparedImportResult(
-        _ prepared: ImportPreparationResult,
-        presentingIn window: NSWindow?,
-        context: ImportContext,
-        indexEpoch: UInt64,
-        admission: ImportedVideoPlaybackAdmission?,
-        resourceLifetime: PlaybackResourceLifetime?,
-        presentsSummary: Bool, completion: ((WallpaperSourceImportResult) -> Void)?
-    ) {
+    private func applyPreparedImportResult(_ prepared: ImportPreparationResult, command: VideoImport, indexEpoch: UInt64) {
         guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-        // 应用阶段只在主线程改模型，后台预处理结果不直接碰 @Published 属性。
-        var counters = prepared.counters
         var playableExistingPaths = prepared.existingPathsToLink
         var current = VideoLibraryPathLookup(wallpapers)
         var newWallpapers: [VideoWallpaper] = []
         newWallpapers.reserveCapacity(prepared.preparedImports.count)
         var insertedURLs: [URL] = []
         insertedURLs.reserveCapacity(prepared.preparedImports.count)
-        counters.duplicate += prepared.existingPathsToLink.count
 
         for entry in prepared.preparedImports {
             if current.firstIndex(for: entry.normalizedPath, normalize: normalizedPath) != nil {
-                counters.duplicate += 1
                 playableExistingPaths.append(entry.normalizedPath)
                 continue
             }
@@ -293,36 +213,20 @@ extension WallpaperManager {
             insertedURLs.append(entry.sourceURL)
         }
 
-        // pixabayPlayback / steamPlayback 静默导入，不弹任何提示
-        if presentsSummary, context != .pixabayPlayback && context != .steamPlayback {
-            presentImportSummary(
-                makeImportSummary(
-                    requestedCount: prepared.requestedCount,
-                    importedCount: newWallpapers.count,
-                    counters: counters
-                ),
-                in: window
-            )
-        }
-
-        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
         videoLibrary.append(newWallpapers)
         guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
 
-        // The successful import publisher supplies provenance independently of
-        // playback admission. Stop cancels playback, not an accepted download.
-        if let admission, prepared.requestedCount == 1,
-           (context == .pixabayPlayback && admission.reference.provider == .pixabay)
-            || (context == .steamPlayback && admission.reference.provider == .steamWorkshop),
-           let importedBacking = newWallpapers.first ?? playableExistingPaths.first.flatMap({ path in
-               wallpapers.first(where: { normalizedPath($0.path) == path })
-           }) {
-            libraryBackingPublished?(WallpaperContentBackingPublication(backingVideoID: importedBacking.id,
-                publishedReference: admission.reference, proof: .publishedDownload))
-        }
-        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-        // 在线库静默导入后立即播放：优先播放新导入的，已存在则从库中找
-        if let admission {
+        if case .playback(let request, let source) = command {
+            // Stop revokes autoplay, but a completed download still supplies its backing.
+            let admission = request.admission
+            if prepared.requestedCount == 1, admission.reference.provider == source,
+               let backing = newWallpapers.first ?? playableExistingPaths.first.flatMap({ path in
+                   wallpapers.first(where: { normalizedPath($0.path) == path })
+               }) {
+                libraryBackingPublished?(WallpaperContentBackingPublication(backingVideoID: backing.id,
+                    publishedReference: admission.reference, proof: .publishedDownload))
+                guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
+            }
             if acceptsImportedVideoPlayback(admission) {
                 if let first = newWallpapers.first {
                     setAsWallpaper(first, admission: admission)
@@ -337,41 +241,34 @@ extension WallpaperManager {
                 // old admission never gets a fresh ticket or starts playback.
                 failImportedVideoPlayback(admission, reason: String(localized: "Video playback request canceled"))
             }
+            guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
         }
 
-        // 先把导入结果反馈给用户，缩略图/静帧放到后台补齐。
         scheduleImportedAssetsProcessing(insertedURLs)
-        // Once this function returns, every accepted source is represented in
-        // the video index and is included in Steam version GC's
-        // persistent-path protection set.
-        withExtendedLifetime(resourceLifetime) {}
-        guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-        if let completion {
-            let added = Set(newWallpapers.map { normalizedPath($0.path) })
-            let accepted = Set(playableExistingPaths).union(added)
-            // Summary, model publication and playback callbacks can replace the
-            // library. Receipt lookup starts from the current committed rows.
-            let currentWallpapers = wallpapers
-            var receipt = VideoLibraryPathLookup(currentWallpapers)
-            var reportedNew = Set<String>()
-            let results = prepared.orderedPaths.map { path -> WallpaperSourceImportResult.Item in
-                let url = URL(fileURLWithPath: path)
-                guard accepted.contains(path),
-                      let matchedIndex = receipt.firstIndex(for: path, normalize: normalizedPath) else {
-                    return .init(sourceURL: url, disposition: .failed, organizationItem: nil,
-                                 failureMessage: counters.failures[path] ?? String(localized: "Library contents changed; the import didn’t complete"))
-                }
-                let item = currentWallpapers[matchedIndex]
-                let disposition: WallpaperSourceImportResult.Disposition = added.contains(path) && reportedNew.insert(path).inserted ? .added : .existing
-                return .init(sourceURL: url, disposition: disposition,
-                    organizationItem: .init(reference: .init(provider: .videoLibrary, sourceID: item.id),
-                        locator: .init(path: item.path, titleHint: item.title, mediaKind: .video),
-                        isPublishedLocally: true, isAvailable: true), failureMessage: nil)
+        // Keep Steam's version lease until the index protects the accepted paths.
+        withExtendedLifetime(command) {}
+        guard case .library(_, let completion?) = command, videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
+        let added = Set(newWallpapers.map { normalizedPath($0.path) })
+        let accepted = Set(playableExistingPaths).union(added)
+        let currentWallpapers = wallpapers
+        var receipt = VideoLibraryPathLookup(currentWallpapers)
+        var reportedNew = Set<String>()
+        let results = prepared.orderedPaths.map { path -> WallpaperSourceImportResult.Item in
+            let url = URL(fileURLWithPath: path)
+            guard accepted.contains(path),
+                  let matchedIndex = receipt.firstIndex(for: path, normalize: normalizedPath) else {
+                return .init(sourceURL: url, disposition: .failed, organizationItem: nil,
+                             failureMessage: prepared.failures[path] ?? String(localized: "Library contents changed; the import didn’t complete"))
             }
-            completion(.init(items: results))
+            let item = currentWallpapers[matchedIndex]
+            let disposition: WallpaperSourceImportResult.Disposition = added.contains(path) && reportedNew.insert(path).inserted ? .added : .existing
+            return .init(sourceURL: url, disposition: disposition,
+                organizationItem: .init(reference: .init(provider: .videoLibrary, sourceID: item.id),
+                    locator: .init(path: item.path, titleHint: item.title, mediaKind: .video),
+                    isPublishedLocally: true, isAvailable: true), failureMessage: nil)
         }
+        completion(.init(items: results))
     }
-
 
     private func validateImportSourceURL(_ url: URL) -> ImportSourceValidationResult {
         let normalizedURL = URL(fileURLWithPath: normalizedPath(url.path))

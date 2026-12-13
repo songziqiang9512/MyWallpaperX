@@ -94,8 +94,7 @@ nonisolated private struct PreparedImport: Sendable {
             self.finish(batch, page: page, collections: collections, epoch: epoch)
         }
         if !prepared.videoURLs.isEmpty {
-            manager.processImportedVideos(from: prepared.videoURLs, presentingIn: hostWindow(), context: .library,
-                presentsSummary: false, completion: accept)
+            manager.processImportedVideos(.library(prepared.videoURLs, completion: accept))
         }
         if !prepared.imageURLs.isEmpty {
             images.importImages(from: prepared.imageURLs, presentingIn: hostWindow(), presentsSummary: false, completion: accept)
@@ -227,7 +226,7 @@ nonisolated private struct PreparedImport: Sendable {
         if reference.provider == .staticImageLibrary {
             images.importImages(from: [url], presentingIn: hostWindow(), presentsSummary: false, completion: accept)
         } else {
-            manager.processImportedVideos(from: [url], presentingIn: hostWindow(), context: .library, presentsSummary: false, completion: accept)
+            manager.processImportedVideos(.library([url], completion: accept))
         }
     }
 

@@ -26,14 +26,10 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
     var wallpaperIndexSaveEpoch: UInt64 = 0
     var libraryBackingPublished: ((WallpaperContentBackingPublication) -> Void)?
     var backingPublications: [WallpaperContentBackingPublication] = []
-    var onImportSummary: (() -> Void)?
-    var importPreparationGeneration: UInt64 = 0
-    let importPreparationStateLock = NSLock()
-    var importPreparationWorkItem: DispatchWorkItem?
     let importPreparationQueue = DispatchQueue(label: "mwx.admission.test-import")
     let thumbnailCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).appendingPathComponent("thumbnails")
     let staticFrameCacheDirectory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).appendingPathComponent("static-frames")
-    var importSummaryCount = 0, recentRequests = 0, historyRequests = 0, unexpectedMissingFallbacks = 0
+    var recentRequests = 0, historyRequests = 0, unexpectedMissingFallbacks = 0
     var timerRefreshAudit = 0
     var importedAssetRequests: [URL] = []
 '''
@@ -45,21 +41,16 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         self.assertEqual(source.count(refresh), 1)
         source = source.replace(refresh, refresh + "\n        timerRefreshAudit += 1")
         imports = (MANAGER / 'WallpaperManager+ImportProcessing.swift').read_text()
-        presentation = (MANAGER / 'WallpaperManager+ImportPresentation.swift').read_text()
         application = (MANAGER / 'WallpaperManager+WallpaperApplication.swift').read_text()
-        library = (MANAGER / 'WallpaperLibrarySupport.swift').read_text()
-        types = '\n'.join(declaration(library, sig) for sig in ['struct ImportSummary', 'enum ImportContext'])
         methods = '\n'.join(declaration(imports, sig) for sig in [
-            '    private struct ImportCounters', '    private enum ImportSourceValidationResult',
+            '    enum VideoImport', '    private enum ImportSourceValidationResult',
             '    private struct PreparedImportEntry', '    private struct ImportPreparationResult',
             '    func processImportedVideos(', '    private func prepareImportEntries(',
-            '    private func beginImportPreparationRequest(', '    private func setImportPreparationWorkItem(',
-            '    private func isImportPreparationRequestCurrent(', '    private func applyPreparedImportResult(',
-            '    private func makeImportSummary(', '    private func makePreparedWallpaper(',
+            '    private func applyPreparedImportResult(',
+            '    private func makePreparedWallpaper(',
             '    private func validateImportSourceURL(',
         ])
         methods += '\n' + declaration((MANAGER / 'VideoLibraryIndex.swift').read_text(), '    func append(')
-        methods += '\n' + declaration(presentation, '    func importFailureBreakdown(')
         methods += '\n' + declaration(application, '    func setAsWallpaper(')
         persistence = (MANAGER / 'WallpaperManager+Persistence.swift').read_text()
         methods += '\n' + declaration(persistence, '    func saveCodableValue<')
@@ -77,7 +68,7 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='mwx-import-admission-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             harness = work / 'Checks.swift'
-            harness.write_text(source + '\n' + types + '\n' + support + '\n' + program)
+            harness.write_text(source + '\n' + support + '\n' + program)
             originals = [*GATE_SOURCES, MANAGER / 'VideoLibraryPathLookup.swift',
                          ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift',
                          ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift',

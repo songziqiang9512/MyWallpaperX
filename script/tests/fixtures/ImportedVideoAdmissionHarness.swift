@@ -29,7 +29,7 @@
                 _ = manager.requestLibraryPlayback(reference: reference, from: snapshot)
             }
             let observer = ImportedVideoPlaybackObserver.make(name: .pixabayVideoReadyToPlay,
-                context: .pixabayPlayback, wallpaperManager: manager)
+                source: .pixabay, wallpaperManager: manager)
             return (manager, service, observer)
         }
         func hold(_ manager: WallpaperManager) -> DispatchSemaphore {
@@ -79,7 +79,7 @@
             await wait { WallpaperEngine.shared.videoPreparations == preparations + 1 }
             checks["readyObserverImportAndPrepareKeepSameTicket"] = WallpaperEngine.shared.lastPreparedVideoTicket == ticket
                 && manager.playbackIntentEpoch == ticket.epoch && manager.playbackSwitch.pending?.selection.ticket == ticket
-                && manager.wallpapers.contains(where: { $0.path == firstURL.path }) && manager.importSummaryCount == 0
+                && manager.wallpapers.contains(where: { $0.path == firstURL.path })
             checks["successfulImportPublishesExactBackingReceipt"] = manager.backingPublications == [
                 WallpaperContentBackingPublication(backingVideoID: manager.pendingWallpaper!.id,
                     publishedReference: .init(provider: .pixabay, sourceID: "1"), proof: .publishedDownload)
@@ -101,7 +101,7 @@
             await wait { manager.wallpapers.contains(where: { $0.path == firstURL.path }) }
             checks["stopKeepsSilentImportButNeverResurrectsPlayback"] = WallpaperEngine.shared.videoPreparations == preparations
                 && manager.playbackSwitch.pending == nil && manager.currentWallpaper == nil
-                && manager.playbackIntentEpoch == stoppedEpoch && !manager.isPlaying && manager.importSummaryCount == 0
+                && manager.playbackIntentEpoch == stoppedEpoch && !manager.isPlaying
             checks["stopDoesNotDiscardSuccessfulDownloadProvenance"] = manager.backingPublications.count == 1
                 && manager.backingPublications[0].backingVideoID == manager.wallpapers.first(where: { $0.path == firstURL.path })?.id
         }
@@ -302,7 +302,7 @@
             let release = hold(manager)
             let preparations = WallpaperEngine.shared.videoPreparations
             if admitted { service.setLocalFileAsWallpaper(id: 1) }
-            else { manager.processImportedVideos(from: [firstURL], presentingIn: nil, context: .library) }
+            else { manager.processImportedVideos(.library([firstURL])) }
             // The real reset owner invalidates this existing index epoch before
             // clearing media. A blocked worker must not cross that boundary.
             manager.wallpaperIndexSaveEpoch &+= 1
@@ -316,20 +316,25 @@
             await drainMainQueue()
             checks[admitted ? "resetRejectsLateAdmittedImportAndReceipt" : "resetRejectsLateNormalImport"] = manager.wallpapers.isEmpty
                 && manager.backingPublications.isEmpty && manager.importedAssetRequests.isEmpty
-                && manager.importSummaryCount == 0 && manager.playbackIntentEpoch == epoch
+                && manager.playbackIntentEpoch == epoch
                 && WallpaperEngine.shared.videoPreparations == preparations && manager.playbackSwitch.pending == nil
         }
         do {
-            let (manager, _, observer) = setup()
+            let (manager, service, observer) = setup()
             defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
-            manager.onImportSummary = {
+            let preparations = WallpaperEngine.shared.videoPreparations
+            manager.libraryBackingPublished = { [weak manager] publication in
+                guard let manager else { return }
+                manager.backingPublications.append(publication)
                 manager.wallpaperIndexSaveEpoch &+= 1
                 manager.wallpapers.removeAll()
+                manager.stopCurrentPlayback()
             }
-            manager.processImportedVideos(from: [firstURL], presentingIn: nil, context: .library)
-            await wait { manager.importSummaryCount == 1 }
-            checks["resetReentryFromSummaryCannotAppendOldPreparedRows"] = manager.wallpapers.isEmpty
-                && manager.backingPublications.isEmpty && manager.importedAssetRequests.isEmpty
+            service.setLocalFileAsWallpaper(id: 1)
+            await wait { manager.backingPublications.count == 1 }
+            checks["resetReentryFromBackingPublicationRejectsLateAutoplayAndAssetJobs"] =
+                manager.wallpapers.isEmpty && manager.importedAssetRequests.isEmpty
+                && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
             let (manager, _, observer) = setup()
@@ -337,14 +342,13 @@
             var receipt: WallpaperSourceImportResult?
             let preparations = WallpaperEngine.shared.videoPreparations
             let missing = root.appendingPathComponent("missing-import.mp4")
-            manager.processImportedVideos(from: [secondURL, oldURL, missing, secondURL], presentingIn: nil, context: .library,
-                presentsSummary: false) { receipt = $0 }
+            manager.processImportedVideos(.library([secondURL, oldURL, missing, secondURL], completion: { receipt = $0 }))
             await wait { receipt != nil }
             checks["explicitImportReceiptPreservesEachInputOutcomeAndStableReference"] = receipt?.items.map(\.disposition) == [.added, .existing, .failed, .existing]
                 && receipt?.items[0].organizationItem?.reference == receipt?.items[3].organizationItem?.reference
                 && receipt?.items[1].organizationItem?.reference.sourceID == "old"
                 && receipt?.items[2].failureMessage == String(localized: "File not found")
-                && receipt?.organizationItems.count == 2 && manager.importSummaryCount == 0
+                && receipt?.organizationItems.count == 2
                 && WallpaperEngine.shared.videoPreparations == preparations
         }
         do {
@@ -352,15 +356,28 @@
             defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
             let release = hold(manager)
             var a: WallpaperSourceImportResult?, b: WallpaperSourceImportResult?
-            manager.processImportedVideos(from: [firstURL], presentingIn: nil, context: .library,
-                presentsSummary: false) { a = $0 }
-            manager.processImportedVideos(from: [secondURL], presentingIn: nil, context: .library,
-                presentsSummary: false) { b = $0 }
+            manager.processImportedVideos(.library([firstURL], completion: { a = $0 }))
+            manager.processImportedVideos(.library([secondURL], completion: { b = $0 }))
             release.signal()
             await wait { a != nil && b != nil }
             checks["independentExplicitImportCommandsBothFinishInOriginalSerialQueue"] = a?.organizationItems.first?.locator.path == firstURL.path
                 && b?.organizationItems.first?.locator.path == secondURL.path && manager.wallpapers.count == 3
-                && manager.importSummaryCount == 0 && manager.backingPublications.isEmpty
+                && manager.backingPublications.isEmpty
+        }
+        do {
+            let (manager, _, observer) = setup()
+            defer { NotificationCenter.default.removeObserver(observer); manager.stopAutoSwitchTimer() }
+            let release = hold(manager)
+            manager.processImportedVideos(.library([firstURL]))
+            manager.processImportedVideos(.library([secondURL]))
+            release.signal()
+            await withCheckedContinuation { continuation in
+                manager.importPreparationQueue.async { continuation.resume() }
+            }
+            await drainMainQueue()
+            checks["libraryImportsWithoutReceiptsDoNotCancelEachOther"] =
+                manager.wallpapers.map(\.path) == [oldURL.path, firstURL.path, secondURL.path]
+                && manager.importedAssetRequests == [firstURL, secondURL]
         }
         print(String(decoding: try JSONEncoder().encode(checks), as: UTF8.self))
     }

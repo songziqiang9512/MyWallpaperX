@@ -7,50 +7,6 @@ import Foundation
 import AVFoundation
 import CoreMedia
 
-struct ImportSummary {
-    let requestedCount: Int
-    let importedCount: Int
-    let linkedCount: Int
-    let skippedCount: Int
-    let thumbnailFailureCount: Int
-    let failureBreakdown: [String]
-
-    var informativeText: String {
-        var lines: [String] = [
-            String(localized: "Total selected: \(requestedCount)"),
-            String(localized: "Newly imported: \(importedCount)")
-        ]
-
-        if linkedCount > 0 {
-            lines.append(String(localized: "Added to the current list: \(linkedCount)"))
-        }
-
-        lines.append(String(localized: "Skipped: \(skippedCount)"))
-
-        if importedCount > 0 {
-            if thumbnailFailureCount > 0 {
-                lines.append(String(localized: "Thumbnails not generated: \(thumbnailFailureCount)"))
-            } else {
-                lines.append(String(localized: "Thumbnails and still frames are being generated in the background"))
-            }
-        }
-
-        if !failureBreakdown.isEmpty {
-            lines.append("")
-            lines.append(contentsOf: failureBreakdown)
-        }
-
-        return lines.joined(separator: "\n")
-    }
-}
-
-enum ImportContext: Equatable {
-    case library
-    case pixabayPlayback  // 在线库静默导入并立即播放，不弹任何提示
-    case steamPlayback   // Steam 创意工坊静默导入并立即播放，不弹任何提示
-}
-
-
 enum ManualNavigationDirection {
     case previous
     case next

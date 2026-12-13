@@ -8,7 +8,6 @@ import UniformTypeIdentifiers
 private func importFixtureIsMainThread() -> Bool { Thread.isMainThread }
 
 // PRODUCTION_IMAGE_MODEL
-// PRODUCTION_IMPORT_VALUES
 
 nonisolated enum WallpaperPlaybackSequence { struct Pending: Equatable, Sendable {} }
 nonisolated final class ImageWorkProbe: @unchecked Sendable {
@@ -306,7 +305,7 @@ extension WallpaperLibraryImportHarness {
         try Data("owned readable A".utf8).write(to: a); try Data("owned readable B".utf8).write(to: b)
         var functional: [String: Any] = [:], work: [String: Any] = [:]
         let phases = ["nilMiss", "receiptMixed", "bothHits", "thumbnailOnly", "staticOnly",
-                      "queuedAliasRetarget", "reset", "summaryEpochReentry", "summaryAliasRetarget"]
+                      "queuedAliasRetarget", "reset", "publicationEpochReentry", "publicationAliasRetarget"]
         for phase in phases {
             let caseRoot = root.appendingPathComponent(phase, isDirectory: true)
             try FileManager.default.createDirectory(at: caseRoot, withIntermediateDirectories: true)
@@ -331,10 +330,9 @@ extension WallpaperLibraryImportHarness {
             let inputs = phase == "receiptMixed" ? [alias, a, missing] : [alias]
             var callbacks = 0, receipt: WallpaperSourceImportResult?
             let needsReceipt = phase != "nilMiss"
-            let summary = phase == "summaryEpochReentry" || phase == "summaryAliasRetarget"
-            if phase == "summaryEpochReentry" { manager.summaryAction = { manager.resetForAudit() } }
-            if phase == "summaryAliasRetarget" {
-                manager.summaryAction = {
+            if phase == "publicationEpochReentry" { manager.onPublication = { manager.resetForAudit() } }
+            if phase == "publicationAliasRetarget" {
+                manager.onPublication = {
                     try! FileManager.default.removeItem(at: alias)
                     try! FileManager.default.createSymbolicLink(at: alias, withDestinationURL: b)
                 }
@@ -344,8 +342,7 @@ extension WallpaperLibraryImportHarness {
             let started = Date()
             ImportRequestWorkProbe.shared.reset()
             let completion: ((WallpaperSourceImportResult) -> Void)? = needsReceipt ? { callbacks += 1; receipt = $0 } : nil
-            manager.processImportedVideos(from: inputs, presentingIn: nil, context: needsReceipt ? .library : .pixabayPlayback,
-                presentsSummary: summary, completion: completion)
+            manager.processImportedVideos(.library(inputs, completion: completion))
             if phase == "queuedAliasRetarget" {
                 try FileManager.default.removeItem(at: alias)
                 try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: b)
@@ -354,7 +351,7 @@ extension WallpaperLibraryImportHarness {
             held?.1.signal()
             await drain(manager)
             let finished = Date(), measured = ImportRequestWorkProbe.shared.snapshot()
-            let revoked = phase == "reset" || phase == "summaryEpochReentry"
+            let revoked = phase == "reset" || phase == "publicationEpochReentry"
             let rows = manager.wallpapers
             var checks: [String: Bool] = [
                 "mainThread": importFixtureIsMainThread(),
@@ -373,7 +370,6 @@ extension WallpaperLibraryImportHarness {
                 },
                 "sourceFilesRemain": FileManager.default.fileExists(atPath: a.path) && FileManager.default.fileExists(atPath: b.path),
                 "derivedWorkUsesCapturedSource": manager.assetJobs.flatMap { $0 }.map(\.path) == (revoked ? [] : [canonical]),
-                "summaryBoundary": manager.summaries.count == (summary ? 1 : 0),
             ]
             let rowByID = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0) })
             let items = receipt?.items ?? []
@@ -416,27 +412,24 @@ extension WallpaperLibraryImportHarness {
                 return ["sourceURL": item.sourceURL.absoluteString, "disposition": String(describing: item.disposition),
                     "organization": organization, "failureMessage": item.failureMessage as Any? ?? NSNull()]
             }
-            let summaries = manager.summaries.map { ["requestedCount": $0.requestedCount, "importedCount": $0.importedCount,
-                "linkedCount": $0.linkedCount, "skippedCount": $0.skippedCount, "thumbnailFailureCount": $0.thumbnailFailureCount] }
             functional[phase] = ["rows": normalizedRows, "receipts": normalizedItems, "checks": checks,
                 "events": ["callbacks": callbacks, "assetJobs": manager.assetJobs.map { $0.map(\.path) },
-                    "summaries": summaries, "summaryFailures": manager.summaries.map(\.failureBreakdown),
                     "indexEpoch": manager.wallpaperIndexSaveEpoch]]
             work[phase] = measured
-            manager.summaryAction = nil
+            manager.onPublication = nil
         }
         let indexed = (0..<96).map { sourceRoot.appendingPathComponent("indexed-\($0).mp4") }
         let bulk = (0..<48).map { sourceRoot.appendingPathComponent("bulk-\($0).mp4") }
         for url in indexed + bulk { try Data("owned import source".utf8).write(to: url) }
         for phase in ["bulkReceipt", "firstExistingReceipt", "firstExistingNoReceipt", "aliasFirstReceipt",
-                      "summaryReordered", "summaryDeleted", "assetReordered", "assetDeleted", "assetReset"] {
+                      "existingReordered", "existingDeleted", "assetReordered", "assetDeleted", "assetReset"] {
             let directory = root.appendingPathComponent(phase, isDirectory: true)
             let manager = WallpaperManager(cacheRoot: directory)
             try FileManager.default.createDirectory(at: manager.thumbnailCacheDirectory, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: manager.staticFrameCacheDirectory, withIntermediateDirectories: true)
             let alias = directory.appendingPathComponent("source-alias.mp4")
             try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: a)
-            let firstExisting = phase.hasPrefix("firstExisting") || phase.hasPrefix("summary")
+            let firstExisting = phase.hasPrefix("firstExisting") || phase.hasPrefix("existing")
             let seedURLs = phase == "aliasFirstReceipt" ? [a, alias, b]
                 : firstExisting ? [a] + Array(indexed.dropFirst()) : indexed
             manager.wallpapers = seedURLs.enumerated().map {
@@ -445,9 +438,6 @@ extension WallpaperLibraryImportHarness {
             let inputs = phase == "bulkReceipt" ? bulk + [bulk[0], missing]
                 : phase == "aliasFirstReceipt" ? [alias, b, a, missing] : [alias]
             let needsReceipt = phase != "firstExistingNoReceipt"
-            let summary = phase.hasPrefix("summary")
-            if phase == "summaryReordered" { manager.summaryAction = { manager.wallpapers.reverse() } }
-            if phase == "summaryDeleted" { manager.summaryAction = { manager.wallpapers.removeFirst() } }
             if phase == "assetReordered" { manager.assetAction = { manager.wallpapers.reverse() } }
             if phase == "assetDeleted" { manager.assetAction = { manager.wallpapers.removeLast() } }
             if phase == "assetReset" { manager.assetAction = { manager.resetForAudit() } }
@@ -456,9 +446,10 @@ extension WallpaperLibraryImportHarness {
             let hold = manager.holdQueue()
             precondition(hold.0.wait(timeout: .now() + 3) == .success)
             ImportRequestWorkProbe.shared.reset()
-            manager.processImportedVideos(from: inputs, presentingIn: nil, context: .library,
-                presentsSummary: summary, completion: completion)
+            manager.processImportedVideos(.library(inputs, completion: completion))
             let beforeWorker = ImportRequestWorkProbe.shared.snapshot()
+            if phase == "existingReordered" { manager.wallpapers.reverse() }
+            if phase == "existingDeleted" { manager.wallpapers.removeFirst() }
             hold.1.signal()
             await drain(manager)
             let measured = ImportRequestWorkProbe.shared.snapshot(), rows = manager.wallpapers
@@ -469,13 +460,13 @@ extension WallpaperLibraryImportHarness {
             let noReceipt = !needsReceipt || phase == "assetReset"
             let expectedInputs = phase == "bulkReceipt" ? bulk.map { canonical($0.path) } + [canonical(bulk[0].path), missing.path]
                 : phase == "aliasFirstReceipt" ? [canonical(a.path), canonical(b.path), canonical(a.path), missing.path] : [canonical(a.path)]
-            let removed = phase == "summaryDeleted" || phase == "assetDeleted"
+            let removed = phase == "existingDeleted" || phase == "assetDeleted"
             let expectedDispositions = noReceipt ? [] : phase == "bulkReceipt"
                 ? Array(repeating: "added", count: 48) + ["existing", "failed"]
                 : phase == "aliasFirstReceipt" ? ["existing", "existing", "existing", "failed"]
                 : removed ? ["failed"] : firstExisting ? ["existing"] : ["added"]
             let expectedCount = phase == "assetReset" ? 0 : phase == "bulkReceipt" ? 144
-                : phase == "aliasFirstReceipt" ? 3 : phase == "summaryDeleted" ? 95 : phase == "assetReordered" ? 97 : 96
+                : phase == "aliasFirstReceipt" ? 3 : phase == "existingDeleted" ? 95 : phase == "assetReordered" ? 97 : 96
             let checks: [String: Bool] = [
                 "noFileWorkBeforePreparation": beforeWorker.values.allSatisfy { $0 == 0 },
                 "callbackOwnership": callbacks == (noReceipt ? 0 : 1),
@@ -493,9 +484,6 @@ extension WallpaperLibraryImportHarness {
                     || items.count == 4 && items[0].organizationItem?.reference.sourceID == "seed-0"
                         && items[2].organizationItem?.reference.sourceID == "seed-0"
                         && items[1].organizationItem?.reference.sourceID == "seed-2",
-                "summaryUsesExistingDuplicateCount": !summary || manager.summaries.count == 1
-                    && manager.summaries[0].requestedCount == 1 && manager.summaries[0].importedCount == 0
-                    && manager.summaries[0].failureBreakdown == [String(localized: "\(1) files are already in the list")],
                 "removedRowsStayFailed": !removed || items.first?.failureMessage == String(localized: "Library contents changed; the import didn’t complete"),
                 "missingSourceKeepsFailure": !(phase == "bulkReceipt" || phase == "aliasFirstReceipt")
                     || items.last?.failureMessage == String(localized: "File not found"),
@@ -510,7 +498,7 @@ extension WallpaperLibraryImportHarness {
                 "failures": items.map { $0.failureMessage as Any? ?? NSNull() },
                 "assetJobs": manager.assetJobs.map { $0.map(\.path) }, "indexEpoch": manager.wallpaperIndexSaveEpoch]
             work[phase] = measured
-            manager.summaryAction = nil; manager.assetAction = nil
+            manager.assetAction = nil
         }
         print(String(data: try JSONSerialization.data(withJSONObject: ["functional": functional, "work": work], options: [.sortedKeys]), encoding: .utf8)!)
     }
@@ -580,20 +568,22 @@ final class SILService {
 @MainActor final class WallpaperManager {
     var videoLibrary: WallpaperManager { self }
     var wallpaperIndexSaveEpoch: UInt64 = 0
-    var wallpapers: [VideoWallpaper] = []
+    var wallpapers: [VideoWallpaper] = [] {
+        didSet {
+            let action = onPublication
+            onPublication = nil
+            action?()
+        }
+    }
     let importPreparationQueue = DispatchQueue(label: "mwx.test.actual-import")
-    let importPreparationStateLock = NSLock()
-    var importPreparationGeneration: UInt64 = 0
-    var importPreparationWorkItem: DispatchWorkItem?
     var libraryBackingPublished: ((WallpaperContentBackingPublication) -> Void)?
-    var summaries: [ImportSummary] = []
     var assetJobs: [[URL]] = []
     var automaticPlays = 0
     var indexAcknowledgements = 0
     var indexAcknowledgementFails = false
     let thumbnailCacheDirectory: URL
     let staticFrameCacheDirectory: URL
-    var summaryAction: (() -> Void)?
+    var onPublication: (() -> Void)?
     var assetAction: (() -> Void)?
     init(cacheRoot: URL? = nil) {
         let root = cacheRoot ?? URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("video-cache")
@@ -605,19 +595,16 @@ final class SILService {
         if indexAcknowledgementFails { throw CocoaError(.fileWriteNoPermission) }
     }
     // ACTUAL_VIDEO_CACHE_LEAVES
-    func recordInitialIndexImportContext(_ context: ImportContext, wallpaper: VideoWallpaper) {}
     func scheduleImportedAssetsProcessing(_ urls: [URL]) { assetJobs.append(urls); assetAction?() }
     func acceptsImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission) -> Bool { false }
     func setAsWallpaper(_ value: VideoWallpaper, admission: ImportedVideoPlaybackAdmission) { automaticPlays += 1 }
     func failImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission, reason: String) {}
-    func presentImportSummary(_ value: ImportSummary, in window: NSWindow?) { summaries.append(value); summaryAction?() }
     func holdQueue() -> (DispatchSemaphore, DispatchSemaphore) {
         let pair = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
         importPreparationQueue.async { pair.0.signal(); precondition(pair.1.wait(timeout: .now() + 5) == .success) }
         return pair
     }
     func resetForAudit() { wallpaperIndexSaveEpoch &+= 1; wallpapers = [] }
-    // PRODUCTION_FAILURE_SUMMARY
     // PRODUCTION_VIDEO_METHODS
 }
 @MainActor final class WallpaperLibraryWorkspace {
@@ -765,10 +752,9 @@ struct ImportAlert { let title: String; let message: String }
         let manager = WallpaperManager()
         var firstVideo: WallpaperSourceImportResult?, secondVideo: WallpaperSourceImportResult?, samePathVideo: WallpaperSourceImportResult?
         let videoHold = manager.holdQueue(); precondition(videoHold.0.wait(timeout: .now() + 3) == .success)
-        manager.processImportedVideos(from: [videoA, videoA, missingVideo, unreadableVideo], presentingIn: nil, context: .library,
-            presentsSummary: false) { firstVideo = $0 }
-        manager.processImportedVideos(from: [videoB], presentingIn: nil, context: .library, presentsSummary: false) { secondVideo = $0 }
-        manager.processImportedVideos(from: [videoA], presentingIn: nil, context: .library, presentsSummary: false) { samePathVideo = $0 }
+        manager.processImportedVideos(.library([videoA, videoA, missingVideo, unreadableVideo], completion: { firstVideo = $0 }))
+        manager.processImportedVideos(.library([videoB], completion: { secondVideo = $0 }))
+        manager.processImportedVideos(.library([videoA], completion: { samePathVideo = $0 }))
         videoHold.1.signal()
         try await wait { firstVideo != nil && secondVideo != nil && samePathVideo != nil }
         checks["TwoIndependentVideoCommandsBothCompleteWithoutSuperseding"] = firstVideo?.addedCount == 1 && secondVideo?.addedCount == 1
@@ -781,10 +767,10 @@ struct ImportAlert { let title: String; let message: String }
             && firstVideo?.items.map(\.disposition) == [.added, .existing, .failed, .failed]
             && firstVideo?.items[2].failureMessage == String(localized: "File not found") && firstVideo?.items[3].failureMessage == String(localized: "Couldn’t read the file")
         checks["VideoReceiptUsesStableSourceIDAndNoOrganizationAutoplay"] = firstVideo?.organizationItems.first?.reference.sourceID == manager.wallpapers[0].id
-            && manager.automaticPlays == 0 && manager.summaries.isEmpty
+            && manager.automaticPlays == 0
         let resetHold = manager.holdQueue(); precondition(resetHold.0.wait(timeout: .now() + 3) == .success)
         var lateVideoCallback = false
-        manager.processImportedVideos(from: [videoA], presentingIn: nil, context: .library, presentsSummary: false) { _ in lateVideoCallback = true }
+        manager.processImportedVideos(.library([videoA], completion: { _ in lateVideoCallback = true }))
         manager.resetForAudit(); resetHold.1.signal()
         try await Task.sleep(nanoseconds: 120_000_000)
         checks["ResetRevokesActualVideoWorkerAndOldReceipt"] = manager.wallpapers.isEmpty && !lateVideoCallback

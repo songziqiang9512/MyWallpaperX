@@ -129,9 +129,6 @@ class WallpaperManager: ObservableObject {
     lazy var systemDesktop = SystemDesktopWallpaper(directory: staticFrameCacheDirectory)
     let importPreparationQueue = DispatchQueue(label: "com.mywallpaper.import.prepare", qos: .userInitiated)
     let importAssetPipelineQueue = DispatchQueue(label: "com.mywallpaper.import.assets", qos: .utility)
-    let importPreparationStateLock = NSLock()
-    var importPreparationWorkItem: DispatchWorkItem?
-    var importPreparationGeneration: UInt64 = 0
     var lastAppliedHotkeySettings: HotkeySettingsSnapshot?
     /// 上一次已投影到引擎的 settings 基线；sink 差分投影的比较源。
     var lastEngineProjectionBaseline: WallpaperSettings?

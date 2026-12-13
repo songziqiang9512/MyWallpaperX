@@ -26,7 +26,6 @@ nonisolated enum WallpaperPlaybackSequence {
     var pendingWallpaper: VideoWallpaper?
     let recentWallpapersKey = "RecentWallpapers"
     var unreadableRecoveryCount = 0
-    var importSummaries: [ImportSummary] = []
     var scheduledImportURLs: [URL] = []
     var autoplayRequests = 0
     var libraryBackingPublished: ((WallpaperContentBackingPublication) -> Void)?
@@ -47,22 +46,25 @@ nonisolated enum WallpaperPlaybackSequence {
     func startInitialLoad() { videoLibrary.loadWallpapers() }
     func pathExists(_ path: String) -> Bool { true }
     func refreshAutoSwitchTimerIfNeeded() {}
-    func presentImportSummary(_ summary: ImportSummary, in window: NSWindow?) { importSummaries.append(summary) }
     func scheduleImportedAssetsProcessing(_ urls: [URL]) { scheduledImportURLs.append(contentsOf: urls) }
     func setAsWallpaper(_ value: VideoWallpaper, userInitiated: Bool = true, admission: ImportedVideoPlaybackAdmission? = nil) { autoplayRequests += 1 }
-    // This storage/context harness never submits a playback admission. The
-    // actual acceptance/failure transaction is exercised by its focused gate.
     func acceptsImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission) -> Bool { false }
     func failImportedVideoPlayback(_ admission: ImportedVideoPlaybackAdmission, reason: String) {}
-    func applyExistingImportForAudit(path: String, context: ImportContext, preparedBranch: Bool) {
+    func applyExistingImportForAudit(path: String, source: WallpaperProvider, preparedBranch: Bool) {
         let entry = PreparedImportEntry(sourceURL: URL(fileURLWithPath: path), title: "filename",
                                        normalizedPath: path, cachedThumbnailPath: nil, cachedStaticFramePath: nil)
         let result = ImportPreparationResult(requestedCount: 1, orderedPaths: [path],
                                              preparedImports: preparedBranch ? [entry] : [],
-                                             existingPathsToLink: preparedBranch ? [] : [path], counters: ImportCounters())
-        applyPreparedImportResult(result, presentingIn: nil, context: context, indexEpoch: videoLibrary.wallpaperIndexSaveEpoch,
-                                  admission: nil, resourceLifetime: nil,
-                                  presentsSummary: true, completion: nil)
+                                             existingPathsToLink: preparedBranch ? [] : [path], failures: [:])
+        let command: VideoImport
+        if source == .videoLibrary {
+            command = .library([entry.sourceURL])
+        } else {
+            let admission = ImportedVideoPlaybackAdmission(ticket: .init(epoch: 1, id: UUID(), runtime: .video),
+                autoplayToken: ImportedVideoAutoplayGate.shared.claim(), reference: .init(provider: source, sourceID: "1"))
+            command = .playback(.init(localURL: entry.sourceURL, admission: admission), source: source)
+        }
+        applyPreparedImportResult(result, command: command, indexEpoch: videoLibrary.wallpaperIndexSaveEpoch)
     }
     private var previewRoot: URL {
         URL(fileURLWithPath: ProcessInfo.processInfo.environment["MWX_VIDEO_INDEX_TEST_ROOT"]!, isDirectory: true)
@@ -134,10 +136,10 @@ nonisolated enum WallpaperPlaybackSequence {
                 && dated.lastUsed != date
             let before = Date()
             manager.videoLibrary.wallpapers = []
-            manager.applyExistingImportForAudit(path: "/fixture/new-admission.mp4", context: .library, preparedBranch: true)
+            manager.applyExistingImportForAudit(path: "/fixture/new-admission.mp4", source: .videoLibrary, preparedBranch: true)
             let imported = manager.videoLibrary.wallpapers[0], after = Date()
             checks["realPreparedImportRecordsItsAdmissionClock"] = imported.firstIndexedAt.map { $0 >= before && $0 <= after } == true
-            manager.applyExistingImportForAudit(path: imported.path, context: .library, preparedBranch: true)
+            manager.applyExistingImportForAudit(path: imported.path, source: .videoLibrary, preparedBranch: true)
             checks["duplicatePreparedImportPreservesOriginalAdmission"] = manager.videoLibrary.wallpapers.count == 1
                 && manager.videoLibrary.wallpapers[0].firstIndexedAt == imported.firstIndexedAt
             manager.videoLibrary.wallpapers = [dated, a]
@@ -161,7 +163,7 @@ nonisolated enum WallpaperPlaybackSequence {
             store.holdQueueForAudit(entered: entered, release: release)
             precondition(entered.wait(timeout: .now() + 3) == .success)
             let loading = WallpaperManager(); loading.startInitialLoad()
-            loading.applyExistingImportForAudit(path: a.path, context: .library, preparedBranch: true)
+            loading.applyExistingImportForAudit(path: a.path, source: .videoLibrary, preparedBranch: true)
             checks["provisionalImportBeforeSQLiteHasItsOwnUncommittedClock"] = loading.videoLibrary.wallpapers.first?.firstIndexedAt != nil
             release.signal()
             wait("admission merge did not finish") { loading.videoLibrary.didFinishInitialIndexLoad && loading.idle }
@@ -446,7 +448,7 @@ nonisolated enum WallpaperPlaybackSequence {
 
         case "startup-import-context":
             for preparedBranch in [false, true] {
-                for context in [ImportContext.library, .pixabayPlayback, .steamPlayback] {
+                for source in [WallpaperProvider.videoLibrary, .pixabay, .steamWorkshop] {
                     var stored = a; stored.tags = ["kept"]
                     try store.saveWallpapers([stored])
                     let subject = WallpaperManager()
@@ -455,18 +457,20 @@ nonisolated enum WallpaperPlaybackSequence {
                     provisional.isFavorite = true; provisional.tags = ["import-tag", "stale-snapshot-tag"]
                     subject.videoLibrary.wallpapers = [provisional] // restored current snapshot, before bootstrap finishes
                     _ = try store.loadWallpapers() // leave the complete SQLite baseline callback queued
-                    subject.applyExistingImportForAudit(path: a.path, context: context, preparedBranch: preparedBranch)
+                    var published: [WallpaperContentBackingPublication] = []
+                    subject.libraryBackingPublished = { published.append($0) }
+                    subject.applyExistingImportForAudit(path: a.path, source: source, preparedBranch: preparedBranch)
                     subject.videoLibrary.saveWallpapers()
                     wait("no-op import context did not settle") { subject.videoLibrary.didFinishInitialIndexLoad && subject.idle }
                     let merged = subject.videoLibrary.wallpapers[0]
-                    let label = (preparedBranch ? "preparedExisting" : "existingLink") + "-" + String(describing: context)
+                    let label = (preparedBranch ? "preparedExisting" : "existingLink") + "-" + source.rawValue
                     checks[label + "SourceImportPreservesStableLegacyValuesWithoutRelationshipWrite"] = merged.id == a.id
                         && merged.title == a.title && !merged.isFavorite && merged.tags == ["kept"]
-                    checks[label + "NoDuplicateAssetsOrAutoplayAndOriginalSummary"] = subject.videoLibrary.wallpapers.count == 1
+                    checks[label + "NoDuplicateAssetsOrAutoplay"] = subject.videoLibrary.wallpapers.count == 1
                         && subject.scheduledImportURLs.isEmpty && subject.autoplayRequests == 0
-                        && (context == .library
-                            ? subject.importSummaries.last?.linkedCount == 0 && subject.importSummaries.last?.skippedCount == 1
-                            : subject.importSummaries.isEmpty)
+                    checks[label + "OnlyDownloadsPublishBacking"] = source == .videoLibrary ? published.isEmpty
+                        : published.count == 1 && published.first?.backingVideoID == provisional.id
+                            && published.first?.publishedReference.provider == source
                 }
             }
 
