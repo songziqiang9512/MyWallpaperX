@@ -55,12 +55,15 @@ final class AppKitThumbnailProvider {
     /// Visibility grants this provider permission to repair its derived asset.
     /// Repeated geometry/state input retains the same lease and does no I/O.
     func updateVisiblePreviewDemand(with wallpapers: [VideoWallpaper], sourceRevisions: [Data: String] = [:]) {
-        let wanted = Set(wallpapers.map { Data($0.id.utf8) })
-        for id in Array(visiblePreviews.keys) where !wanted.contains(id) {
-            visiblePreviews.removeValue(forKey: id)?.cancellation.cancel()
+        guard !wallpapers.isEmpty || !visiblePreviews.isEmpty else { return }
+        let identities = wallpapers.map { Data($0.id.utf8) }
+        if !visiblePreviews.isEmpty {
+            let wanted = Set(identities)
+            for id in Array(visiblePreviews.keys) where !wanted.contains(id) {
+                visiblePreviews.removeValue(forKey: id)?.cancellation.cancel()
+            }
         }
-        for wallpaper in wallpapers {
-            let id = Data(wallpaper.id.utf8)
+        for (wallpaper, id) in zip(wallpapers, identities) {
             if let old = visiblePreviews[id], old.wallpaper.path == wallpaper.path,
                old.wallpaper.thumbnailPath == wallpaper.thumbnailPath, old.sourceRevision == sourceRevisions[id] { continue }
             visiblePreviews.removeValue(forKey: id)?.cancellation.cancel()
@@ -174,15 +177,25 @@ final class AppKitThumbnailProvider {
     /// another visible consumer of the same derived path remains unaffected.
     func replacePrefetch(with wallpapers: [VideoWallpaper], retainingVisible visible: [VideoWallpaper] = [],
                          request: ThumbnailRequest? = nil, sourceRevisions: [Data: String] = [:]) {
-        let wanted = Set((wallpapers + visible).map { Data($0.id.utf8) })
-        for id in Array(prefetches.keys) where !wanted.contains(id) { prefetches.removeValue(forKey: id)?.cancellation.cancel() }
-        for (wallpaper, startsIfMissing) in wallpapers.map({ ($0, true) }) + visible.map({ ($0, false) }) {
-            let identity = Data(wallpaper.id.utf8)
+        guard !wallpapers.isEmpty || !prefetches.isEmpty else { return }
+        var identities = wallpapers.map { Data($0.id.utf8) }
+        identities.append(contentsOf: visible.lazy.map { Data($0.id.utf8) })
+        if !prefetches.isEmpty {
+            let wanted = Set(identities)
+            for id in Array(prefetches.keys) where !wanted.contains(id) {
+                prefetches.removeValue(forKey: id)?.cancellation.cancel()
+            }
+        }
+        for (index, identity) in identities.enumerated() {
+            let startsIfMissing = index < wallpapers.count
+            let wallpaper = startsIfMissing ? wallpapers[index] : visible[index - wallpapers.count]
             let revision = sourceRevisions[identity]
-            if let old = prefetches[identity], old.path == wallpaper.path,
-               old.thumbnailPath == wallpaper.thumbnailPath, old.sourceRevision == revision, old.request == request,
-               old.readyKey.map({ cache.hasCachedResult(forKey: $0, request: request) }) ?? true { continue }
-            cancelPrefetch(id: wallpaper.id)
+            if let old = prefetches[identity] {
+                if old.path == wallpaper.path, old.thumbnailPath == wallpaper.thumbnailPath,
+                   old.sourceRevision == revision, old.request == request,
+                   old.readyKey.map({ cache.hasCachedResult(forKey: $0, request: request) }) ?? true { continue }
+                prefetches.removeValue(forKey: identity)?.cancellation.cancel()
+            }
             guard startsIfMissing else { continue }
             let cancellation = ThumbnailCacheRequestCancellation()
             prefetches[identity] = Prefetch(path: wallpaper.path, thumbnailPath: wallpaper.thumbnailPath,
@@ -196,7 +209,6 @@ final class AppKitThumbnailProvider {
         }
     }
 
-    func cancelPrefetch(id: String) { prefetches.removeValue(forKey: Data(id.utf8))?.cancellation.cancel() }
     func cancelAllPrefetch() {
         prefetches.values.forEach { $0.cancellation.cancel() }
         prefetches.removeAll()

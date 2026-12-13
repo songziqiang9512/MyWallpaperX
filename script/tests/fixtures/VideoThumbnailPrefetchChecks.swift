@@ -57,13 +57,14 @@ final class WallpaperManager {
             while !test(), Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.005)) }
             return test()
         }
-        provider.replacePrefetch(with: [a])
+        provider.replacePrefetch(with: [a, a])
         checks["controlledSourceValidationEntered"] = manager.entered.wait(timeout: .now() + 2) == .success
         // A's visible card still has to validate its source. Preserve its
         // already-started prefetch until that consumer actually joins.
         provider.replacePrefetch(with: [], retainingVisible: [a])
         provider.replacePrefetch(with: [b], retainingVisible: [a])
-        provider.cancelPrefetch(id: b.id)
+        // Drive removal through the same next-viewport update as the grid.
+        provider.replacePrefetch(with: [], retainingVisible: [a])
         manager.release.signal()
         checks["nearToVisibleHandoffKeepsCurrentProducer"] = pump {
             VideoLibraryThumbnailStore.sharedCache.cachedImage(forKey: path) != nil
@@ -75,9 +76,13 @@ final class WallpaperManager {
         checks["completedNearbyLeaseRewarmsAfterMemoryRelease"] = pump {
             VideoLibraryThumbnailStore.sharedCache.cachedImage(forKey: path) != nil
         } && manager.count(a.id) == 2
+        // A's validation on the same serial queue drains any accidental
+        // prefetch of B, which is visible but was not requested as a neighbor.
+        provider.replacePrefetch(with: [], retainingVisible: [a, b])
         var image: NSImage?
         provider.loadThumbnail(for: a) { image = $0 }
         checks["visibleConsumerReusesReadyPixelsAfterValidation"] = pump { image != nil } && manager.count(a.id) == 3
+        checks["visibleOnlyDoesNotStartNewPrefetch"] = manager.count(b.id) == 0
         let countBeforeRevision = manager.count(a.id)
         provider.replacePrefetch(with: [a], sourceRevisions: [Data(a.id.utf8): "replacement"])
         checks["changedSourceRevisionRevalidatesOtherwiseUnchangedPrefetch"] =
