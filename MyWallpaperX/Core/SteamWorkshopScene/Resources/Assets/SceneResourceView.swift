@@ -250,7 +250,7 @@ nonisolated struct SceneResourceView: Sendable {
         let index: SceneResourceIndex
         let canonicalRootURL: URL?
         let packageBacking: PackageBacking?
-        private let resourcesByIdentity: [String: SceneResourceIndex.Resource]
+        fileprivate let resourcesByIdentity: [String: SceneResourceIndex.Resource]
         private let resourcesByInvariantIdentity: [String: SceneResourceIndex.Resource]
         private let packageDirectoriesByIdentity: [String: String]
         private let literalPackagePathsByIdentity: [String: String]
@@ -820,16 +820,19 @@ nonisolated struct SceneResourceView: Sendable {
 
     nonisolated func resolvedResource(relativePath rawPath: String) -> Handle? {
         guard let normalized = Self.normalizedRelativePath(rawPath) else { return nil }
+        return indexedHandle(normalizedPath: normalized)
+    }
+
+    nonisolated private func indexedHandle(normalizedPath path: String) -> Handle? {
+        let key = path.localizedLowercase
         for root in roots {
-            if let resource = root.resource(relativePath: normalized) {
+            if let resource = root.resourcesByIdentity[key] {
                 return Handle(owner: root, indexedResource: resource, isLiteralEntry: true,
                     relativePath: resource.relativePath, wasSelectedEntry: true)
             }
             if root.source == .stock,
-               normalized.localizedLowercase.hasPrefix("assets/"),
-               let resource = root.resource(
-                   relativePath: String(normalized.dropFirst("assets/".count))
-               ) {
+               key.hasPrefix("assets/"),
+               let resource = root.resource(relativePath: String(path.dropFirst("assets/".count))) {
                 return Handle(owner: root, indexedResource: resource, isLiteralEntry: true,
                     relativePath: resource.relativePath, wasSelectedEntry: true)
             }
@@ -843,12 +846,13 @@ nonisolated struct SceneResourceView: Sendable {
 
     nonisolated func resolvedResource(forReference rawReference: String) -> Handle? {
         guard let reference = Self.normalizedRelativePath(rawReference) else { return nil }
-        for candidate in Self.referenceCandidates(reference) {
-            if let resource = resolvedResource(relativePath: candidate) {
-                return resource
-            }
-        }
-        return nil
+        if let direct = indexedHandle(normalizedPath: reference) { return direct }
+        guard URL(fileURLWithPath: reference).pathExtension.isEmpty else { return nil }
+        // Only fixed prefixes and suffixes extend the validated path. Try all roots per spelling.
+        return indexedHandle(normalizedPath: reference + ".json")
+            ?? indexedHandle(normalizedPath: "materials/" + reference + ".json")
+            ?? indexedHandle(normalizedPath: "materials/" + reference + ".tex")
+            ?? indexedHandle(normalizedPath: reference + ".tex")
     }
 
     nonisolated static func defaultStockAssetsRootURL(in bundle: Bundle = .main) -> URL? {
@@ -880,19 +884,6 @@ nonisolated struct SceneResourceView: Sendable {
                     relativePath: resource.relativePath, wasSelectedEntry: true)
             }
         }
-    }
-
-    nonisolated private static func referenceCandidates(_ reference: String) -> [String] {
-        var candidates = [reference]
-        if URL(fileURLWithPath: reference).pathExtension.isEmpty {
-            candidates += [
-                reference + ".json",
-                "materials/" + reference + ".json",
-                "materials/" + reference + ".tex",
-                reference + ".tex",
-            ]
-        }
-        return candidates
     }
 
     nonisolated private static func normalizedRelativePath(_ rawPath: String) -> String? {

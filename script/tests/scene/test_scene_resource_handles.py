@@ -160,6 +160,10 @@ import Darwin
         try write(loose, "models/dynamic-unreferenced.json", Data("loose model".utf8))
         try write(loose, "choice.json", Data("literal candidate".utf8))
         try write(stock, "materials/stock-only.json", Data("stock".utf8))
+        for path in ["plain", "plain.json", "materials/tint.tex", "tint.tex",
+                     "poster.jpg.tex", "assets/materials/tint.tex"] {
+            try write(stock, path, Data(path.utf8))
+        }
         let view = SceneResourceView(projectRootURL: loose, packageRootURL: package,
                                      stockAssetsRootURL: stock)
         let handles = view.authorHandles
@@ -172,6 +176,14 @@ import Darwin
             "authorHandleMetadataProjectionKeepsLegacyResults": handles.map(\.relativePath)
                 == view.authorResources.map(\.relativePath),
             "authorNamespaceExcludesUnreferencedStock": handles.allSatisfy { $0.source != .stock },
+            "directNameWinsBeforeExtensionFallback": view.resolvedResource(forReference: "PLAIN")?.relativePath == "plain",
+            "materialTextureBeforeBareTexture": view.resolvedResource(forReference: "tint")?.relativePath == "materials/tint.tex",
+            "exactStockEntryBeforeVirtualAlias": view.resolvedResource(forReference: "ASSETS\\materials\\tint.tex")?.relativePath
+                == "assets/materials/tint.tex",
+            "extensionBlocksImplicitSuffix": view.resolvedResource(forReference: "poster.jpg") == nil,
+            "referenceRejectsUnsafeOrEmptyComponents": ["/plain", "../plain", "materials//tint", "./plain", "plain\0"].allSatisfy {
+                view.resolvedResource(forReference: $0) == nil
+            },
             "referenceCandidatePriorityPrecedesRootPriority": reference.source == .loose
                 && reference.relativePath == "choice.json",
             "explicitStockAliasKeepsItsActualRelativePath": explicitStock.source == .stock
