@@ -54,7 +54,7 @@ nonisolated enum WallpaperLibraryQuery {
 
     static func resolve(_ references: [WallpaperReference], catalog: WallpaperLibraryCatalog,
                         relationships: UserCollectionsSnapshot) throws -> [WallpaperContentItem] {
-        let resolver = try Resolver(catalog: catalog, relationships: relationships, only: references.count == 1 ? references[0] : nil)
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, only: references)
         return try references.map { try resolver.resolve($0) }
     }
 
@@ -109,7 +109,7 @@ nonisolated enum WallpaperLibraryQuery {
 
     private static func project(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,
                                 catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
-                                resolver: Resolver, search: String, memberships: [WallpaperReference: [String]],
+                                resolver: Resolver, search: String, memberships: Set<WallpaperReference>,
                                 omitsPendingMembers: Bool = false) throws -> WallpaperLibraryPageResult {
         func canonical(_ reference: WallpaperReference) throws -> WallpaperReference { try resolver.canonical(reference) }
         func resolve(_ reference: WallpaperReference) throws -> WallpaperContentItem { try resolver.resolve(reference) }
@@ -177,25 +177,39 @@ nonisolated enum WallpaperLibraryQuery {
             candidates = []
         }
         let steamIDSearch = WallpaperProvider.workshopItemIDSearchID(from: search) ?? search
-        var visible = candidates.filter { item in
+        func matches(_ term: String) -> Bool {
+            term.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+        }
+        var providerMatches: [WallpaperProvider: Bool] = [:]
+        func matchesProvider(_ provider: WallpaperProvider) -> Bool {
+            if let matched = providerMatches[provider] { return matched }
+            let matched = provider.librarySearchTerms.contains(where: matches)
+            providerMatches[provider] = matched
+            return matched
+        }
+        var visible = search.isEmpty && !state.hasFacets ? candidates : candidates.filter { item in
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
                   state.kinds.isEmpty || state.kinds.contains(item.kind),
                   state.ratings.isEmpty || state.ratings.contains(item.metadata.contentRating ?? .unknown),
                   state.resolutions.isEmpty || state.resolutions.contains(.init(metadataText: item.metadata.resolutionText)) else { return false }
             guard !search.isEmpty else { return true }
-            var terms = [item.title] + item.reference.provider.librarySearchTerms + (memberships[item.reference] ?? [])
-            if item.providerReference.provider == .steamWorkshop {
-                terms += [item.metadata.author, item.metadata.summary, item.metadata.descriptionText].compactMap { $0 }
-                    + item.metadata.sourceTags
+            if matchesProvider(item.reference.provider) || matches(item.title) || memberships.contains(item.reference) { return true }
+            switch item.providerReference.provider {
+            case .steamWorkshop:
+                let metadata = item.metadata
+                if metadata.author.map(matches) == true || metadata.summary.map(matches) == true
+                    || metadata.descriptionText.map(matches) == true || metadata.sourceTags.contains(where: matches) { return true }
+            case .staticImageLibrary:
+                if let path = item.locator.path, matches(path) { return true }
+            default: break
             }
-            if item.providerReference.provider == .staticImageLibrary, let path = item.locator.path { terms.append(path) }
-            if terms.contains(where: { $0.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }) { return true }
             // A proven video backing retains its canonical Steam ID, but a
             // numeric URL never searches unrelated provider IDs or file paths.
-            return [item.reference, item.providerReference].contains { reference in
+            func matchesID(_ reference: WallpaperReference) -> Bool {
                 reference.provider == .steamWorkshop
                     && reference.sourceID.range(of: steamIDSearch, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
+            return matchesID(item.reference) || (item.providerReference != item.reference && matchesID(item.providerReference))
         }
         if sortsItems {
             let usesFileOrder: Bool
@@ -251,14 +265,17 @@ nonisolated enum WallpaperLibraryQuery {
     }
 
     private static func searchMemberships(search: String, relationships: UserCollectionsSnapshot,
-                                          resolver: Resolver) throws -> [WallpaperReference: [String]] {
-        var memberships: [WallpaperReference: [String]] = [:]
+                                          resolver: Resolver) throws -> Set<WallpaperReference> {
+        var memberships = Set<WallpaperReference>()
         if !search.isEmpty {
-            let playlistNames = Dictionary(relationships.playlists.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+            let matches = Dictionary(relationships.playlists.map {
+                ($0.id, $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil)
+            }, uniquingKeysWith: { first, _ in first })
             for member in relationships.members {
-                if let name = playlistNames[member.playlistID] {
-                    memberships[try resolver.canonical(member.reference), default: []].append(name)
-                }
+                guard let matched = matches[member.playlistID] else { continue }
+                // Resolve even unmatched names to preserve alias validation and error order.
+                let key = try resolver.canonical(member.reference)
+                if matched { memberships.insert(key) }
             }
         }
         return memberships
@@ -289,7 +306,9 @@ nonisolated enum WallpaperLibraryQuery {
         }
         let ranks = Dictionary(relationships.playlists.map { ($0.id, $0.sidebarRank) }, uniquingKeysWith: { first, _ in first })
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
-        entries = entries.filter { search.isEmpty || $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+        if !search.isEmpty {
+            entries.removeAll { $0.name.range(of: search, options: [.caseInsensitive, .diacriticInsensitive]) == nil }
+        }
         entries.sort { left, right in
             let a = ranks[left.id] ?? 0, b = ranks[right.id] ?? 0
             return a == b ? left.id.uuidString < right.id.uuidString : a < b
@@ -321,22 +340,31 @@ nonisolated enum WallpaperLibraryQuery {
             self.aliases = try WallpaperLibraryQuery.aliasMap(aliases)
         }
 
-        init(catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot, only reference: WallpaperReference? = nil) throws {
+        init(catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot, only references: [WallpaperReference]? = nil) throws {
             try self.init(aliases: relationships.aliases)
-            let target = try reference.map { try canonical($0) }
+            // nil prepares a reusable catalog; explicit requests only index their
+            // canonical owners. Still visit all aliases before dropping a row.
+            let targets = try references.map { try Set($0.map(canonical)) }
+            if targets?.isEmpty == true && aliases.isEmpty { return }
+            let single = targets?.count == 1 ? targets?.first : nil
+            func includes(_ key: WallpaperReference) -> Bool {
+                if let single { return key == single }
+                return targets?.contains(key) ?? true
+            }
             for item in [catalog.videos, catalog.images, catalog.downloads].joined() {
                 let key = try canonical(item.reference)
-                guard target == nil || key == target else { continue }
-                let normalized = WallpaperLibraryQuery.replacingReference(item, with: key)
-                if items[key] == nil || normalized.providerReference == key { items[key] = normalized }
+                guard includes(key), item.providerReference == key || items[key] == nil else { continue }
+                let normalized = item.reference == key ? item : WallpaperLibraryQuery.replacingReference(item, with: key)
+                items[key] = normalized
             }
             for item in relationships.locators {
                 let key = try canonical(item.reference)
-                if target == nil || key == target { locators[key] = item.locator }
+                if includes(key), items[key] == nil { locators[key] = item.locator }
             }
         }
 
         func canonical(_ reference: WallpaperReference) throws -> WallpaperReference {
+            guard !aliases.isEmpty else { return reference }
             var value = reference, visited = Set<WallpaperReference>()
             while let next = aliases[value] {
                 guard visited.insert(value).inserted else { throw UserCollectionsError.corruptData("alias cycle") }

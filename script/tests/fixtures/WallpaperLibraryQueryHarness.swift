@@ -812,7 +812,7 @@ import Foundation
             let ordinaryRelations = resolutionRelationships(locators: manyLocators)
             let tailResult = try resolveMeasured("tail", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["single-tail-preserves-complete-source-dto-including-current-locator"] = tailResult.items == [tail]
-            checks["single-tail-only-normalizes-and-indexes-requested-row"] = tailResult.work == [1, 0, 1, 1]
+            checks["single-tail-reuses-original-row-without-stored-locator"] = tailResult.work == [0, 0, 1, 0]
             checks["single-tail-retains-all-locator-canonical-reads"] = tailResult.locatorReads == 5000
 
             let native = ref(.steamWorkshop, "single-native"), firstBacking = ref(.videoLibrary, "single-first-backing")
@@ -832,7 +832,7 @@ import Foundation
             let ownerRelations = resolutionRelationships(aliases: aliases, locators: manyLocators)
             let nativeResult = try resolveMeasured("native", [relocated], catalog: mixed, relationships: ownerRelations)
             checks["single-chain-alias-keeps-last-native-owner-over-earlier-and-later-backings"] = nativeResult.items == [nativeLast]
-            checks["single-native-only-prepares-matching-owners-with-original-decision-order"] = nativeResult.work == [4, 0, 3, 0]
+            checks["single-native-only-prepares-matching-owners-with-original-decision-order"] = nativeResult.work == [1, 0, 3, 0]
             var backingOnly = many
             backingOnly.videos = [first]
             backingOnly.downloads = [second]
@@ -843,7 +843,7 @@ import Foundation
                 capabilities: [.inspect, .play, .organize], metadata: .init(fileSizeBytes: 42),
                 acquisition: .idle, update: .idle, aliases: [])
             checks["single-without-native-keeps-complete-first-backing-dto-and-owner"] = backingResult.items == [expectedBacking]
-            checks["single-backing-does-not-index-unrelated-items-or-later-fallback"] = backingResult.work == [2, 0, 1, 0]
+            checks["single-backing-does-not-index-unrelated-items-or-later-fallback"] = backingResult.work == [1, 0, 1, 0]
 
             let missing = ref(.steamWorkshop, "single-missing"), missingAlias = ref(.videoLibrary, "single-missing-alias")
             let finalLocator = WallpaperLocator(path: "/single/missing-final.jpg", titleHint: "Final missing", mediaKind: .image)
@@ -871,22 +871,29 @@ import Foundation
 
             let repeated = try resolveMeasured("repeated", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["repeated-single-request-keeps-complete-result"] = repeated.items == [tail]
-            checks["repeated-single-request-keeps-bounded-preparation"] = repeated.work == [1, 0, 1, 1]
+            checks["repeated-single-request-keeps-bounded-preparation"] = repeated.work == [0, 0, 1, 0]
             let updatedTail = item(tailReference, "Updated source", kind: .image, size: 7,
                 path: "/single/new.jpg", acquisition: .init(phase: .failed, failureMessage: "new fact"), capabilities: [.inspect])
             many.images[4999] = updatedTail
             let updated = try resolveMeasured("updated", [tailReference], catalog: many,
                 relationships: resolutionRelationships(locators: [.init(reference: tailReference, locator: .init(titleHint: "Not source"))]))
             checks["next-single-request-uses-updated-source-without-retaining-old-dto-or-locator"] = updated.items == [updatedTail]
-            checks["updated-single-keeps-request-local-work"] = updated.work == [1, 0, 1, 1]
+            checks["updated-single-keeps-request-local-work"] = updated.work == [0, 0, 1, 0]
             let duplicateResult = try resolveMeasured("duplicates", [tailReference, relocated, missingAlias, tailReference],
                 catalog: mixed, relationships: missingRelations)
             checks["multi-resolve-keeps-input-order-repeated-request-and-original-owner"] = duplicateResult.items
                 == [tail, nativeLast, expectedMissing, tail]
-            checks["multi-resolve-retains-full-original-preparation-path"] = duplicateResult.work == [5004, 1, 5003, 5003]
+            checks["multi-resolve-only-indexes-requested-owners-and-missing-locators"] = duplicateResult.work == [1, 1, 4, 3]
             let emptyResult = try resolveMeasured("empty", [], catalog: many, relationships: ordinaryRelations)
-            checks["empty-resolve-retains-empty-result-and-full-original-preparation-path"] = emptyResult.items.isEmpty
-                && emptyResult.work == [5000, 0, 5000, 5000]
+            checks["empty-resolve-avoids-unneeded-indexes"] = emptyResult.items.isEmpty
+                && emptyResult.work == [0, 0, 0, 0]
+
+            let composed = ref(.staticImageLibrary, "é"), decomposed = ref(.staticImageLibrary, "e\u{301}")
+            let sameBytes = ref(.staticImageLibrary, String(decoding: [0xC3, 0xA9], as: UTF8.self))
+            let literalCatalog = WallpaperLibraryCatalog(images: [item(composed, "NFC"), item(decomposed, "NFD")])
+            checks["bulk-identity-preserves-distinct-unicode-bytes-and-matches-identical-bytes"] =
+                try WallpaperLibraryQuery.resolve([decomposed, sameBytes, composed], catalog: literalCatalog,
+                    relationships: ordinaryRelations).map(\.title) == ["NFD", "NFC", "NFC"]
 
             let cycleA = ref(.videoLibrary, "single-cycle-a"), cycleB = ref(.steamWorkshop, "single-cycle-b")
             let cycle: [WallpaperReferenceAlias] = [

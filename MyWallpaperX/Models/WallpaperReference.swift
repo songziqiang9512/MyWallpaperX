@@ -34,8 +34,12 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(provider)
-        hasher.combine(sourceID.utf8.count)
-        for byte in sourceID.utf8 { hasher.combine(byte) }
+        // Match byte-exact identity without normalizing Unicode or hashing one byte at a time.
+        var id = sourceID
+        id.withUTF8 { bytes in
+            hasher.combine(bytes.count)
+            hasher.combine(bytes: UnsafeRawBufferPointer(bytes))
+        }
     }
 
 
