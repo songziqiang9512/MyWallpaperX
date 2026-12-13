@@ -167,15 +167,14 @@ nonisolated enum SceneLaunchOriginTransitionLexer {
                 token = opaque ? .symbol("opaque-string") : .string(String(characters[start..<index]))
                 index += 1
             } else {
-                let three = index + 2 < characters.count
-                    ? String(characters[index...index + 2]) : ""
-                let two = index + 1 < characters.count
-                    ? String(characters[index...index + 1]) : ""
-                if three == "===" { token = .symbol(three); index += 3 }
-                else if ["==", "!=", "+=", "-="].contains(two) {
-                    token = .symbol(two); index += 2
-                }
-                else {
+                // Every compound operator has "=" as its second character.
+                if index + 1 < characters.count, characters[index + 1] == "=",
+                   character == "=" || character == "!" || character == "+" || character == "-" {
+                    let width = character == "=" && index + 2 < characters.count
+                        && characters[index + 2] == "=" ? 3 : 2
+                    token = .symbol(String(characters[index..<(index + width)]))
+                    index += width
+                } else {
                     guard referenceMode || "(){}[]?;.*+-/=<>:,".contains(character) else {
                         return .init(tokens: result, complete: false)
                     }

@@ -339,6 +339,21 @@ enum Harness {
                 ($0.key, $0.value - (before[$0.key] ?? 0))
             })
         }
+        func requests(_ source: String) -> [String]? {
+            SceneScriptDynamicImageReferenceAnalysis.references(
+                in: source, availableModelPaths: selectedModels)?.map(\.modelPath)
+        }
+        let registration = "engine.registerAsset('models/literal.json');"
+        let paths = ["C:/bad.json", "/absolute.json", "../escape.json", "models//part.json", "models/a:b.json"]
+        let calls = paths.map { "thisScene.createLayer('\($0)')" }.joined(separator: ";")
+        let accepted = SceneScriptDynamicImageReferenceAnalysis.references(in: calls, availableModelPaths: paths)
+        result["dynamicReferenceBoundaries"] = [
+            accepted?.map(\.modelPath) == ["models/a:b.json"],
+            requests(registration) == nil,
+            requests("/* thisScene.createLayer(name) */") == nil,
+            requests("thisScene.createLayer(name)") == [],
+            requests(registration + "thisScene /* gap */ .\ncreateLayer(name)") == ["models/literal.json"]
+        ]
         let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
         print(String(decoding: data, as: UTF8.self))
     }
@@ -843,6 +858,9 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
     def test_effect_reference_resolves_extensionless_material_from_global_namespace(self) -> None:
         self.assertIn("materials/effects-only.json", self.result["materialCatalogPaths"])
         self.assertIn("effect-only", self.result["shaderContractIdentities"])
+
+    def test_dynamic_references_distinguish_absent_computed_and_split_calls(self):
+        self.assertEqual(self.result["dynamicReferenceBoundaries"], [True, True, True, True, True])
 
     def test_reference_closure_reads_only_actual_consumers_and_parses_particles_once(self) -> None:
         # Root handles preserve the index's actual spelling. On a case-insensitive

@@ -119,7 +119,15 @@ enum Harness {
         let rejected = cases.mapValues {
             ownership(SceneIdentityDisplayScriptProjection.apply(to: base, sourceEvidence: [$0]))
         }
+        let operators = "=== == != += -= ==== !== + - / /* gap\n */ ="
+        let normal = SceneLaunchOriginTransitionLexer.lex(operators)
+        let references = SceneLaunchOriginTransitionLexer.referenceTokens(operators)
         let payload: [String: Any] = [
+            "operators": normal?.compactMap(\.symbolValue) ?? [],
+            "referenceOperators": references?.compactMap(\.symbolValue) ?? [],
+            "lineBreak": normal?.last?.lineBreakBefore == true,
+            "standaloneBangRejected": SceneLaunchOriginTransitionLexer.lex("! =") == nil,
+            "standaloneBangPreserved": SceneLaunchOriginTransitionLexer.referenceTokens("! =")?.compactMap(\.symbolValue) ?? [],
             "accepted": ownership(accepted),
             "renamedArgumentAccepted": ownership(renamed),
             "authoredFalseAccepted": SceneIdentityDisplayScriptProjection.apply(
@@ -153,6 +161,12 @@ class SceneIdentityDisplayScriptProjectionTests(unittest.TestCase):
             )
             payload = json.loads(result.stdout)
 
+        operators = ["===", "==", "!=", "+=", "-=", "===", "=", "!=", "=", "+", "-", "/", "="]
+        self.assertEqual(payload["operators"], operators)
+        self.assertEqual(payload["referenceOperators"], operators)
+        self.assertTrue(payload["lineBreak"])
+        self.assertTrue(payload["standaloneBangRejected"])
+        self.assertEqual(payload["standaloneBangPreserved"], ["!", "="])
         self.assertEqual(payload["accepted"], [False, True])
         self.assertEqual(payload["renamedArgumentAccepted"], [False, True])
         self.assertTrue(payload["authoredFalseAccepted"])

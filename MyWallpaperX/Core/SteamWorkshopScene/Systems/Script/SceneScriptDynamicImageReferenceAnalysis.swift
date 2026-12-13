@@ -22,6 +22,11 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
         availableModelPaths: [String]
     ) -> [SceneScriptDynamicImageReference]? {
         guard source.utf8.count <= 65_536 else { return nil }
+        // The lexer reads both identifiers in thisScene.createLayer as
+        // literal ASCII. Missing either capital rules out a request; let the
+        // lexer decide everything else, including comments between tokens.
+        guard source.utf8.contains(UInt8(ascii: "L")),
+              source.utf8.contains(UInt8(ascii: "S")) else { return nil }
         guard let tokens = SceneLaunchOriginTransitionLexer.referenceTokens(source) else { return nil }
         var literals: [String] = []
         var hasInvocation = false
@@ -91,13 +96,11 @@ nonisolated enum SceneScriptDynamicImageReferenceAnalysis {
     }
 
     private static func normalizedPath(_ raw: String) -> String? {
-        let path = raw.replacingOccurrences(of: "\\", with: "/")
+        let path = raw.utf8.contains(UInt8(ascii: "\\")) ? raw.replacingOccurrences(of: "\\", with: "/") : raw
         guard !path.isEmpty, path.utf8.count <= 1_024,
-              !path.hasPrefix("/"),
-              path.range(
-                of: #"^[A-Za-z]:/"#,
-                options: .regularExpression
-              ) == nil else { return nil }
+              !path.hasPrefix("/") else { return nil }
+        if path.utf8.contains(UInt8(ascii: ":")),
+           path.range(of: #"^[A-Za-z]:/"#, options: .regularExpression) != nil { return nil }
         let components = path.split(
             separator: "/", omittingEmptySubsequences: false
         )
