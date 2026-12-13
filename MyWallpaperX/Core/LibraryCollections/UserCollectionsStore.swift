@@ -613,8 +613,18 @@ actor UserCollectionsStore {
             playlists.append(try playlist(statement))
         }
         var members: [WallpaperPlaylistMember] = []
+        // Members arrive grouped by playlist. Only reuse an ID for an exact repeat of validated text.
+        var lastPlaylist: (key: String, id: UUID)?
         try rows("SELECT playlist_id,ref_key,position,added_at FROM members ORDER BY playlist_id,position") { statement in
-            guard let id = UUID(uuidString: try text(statement, 0)) else { throw UserCollectionsError.corruptData("member playlist") }
+            let key = try text(statement, 0)
+            let id: UUID
+            if let previous = lastPlaylist, previous.key.utf8.elementsEqual(key.utf8) {
+                id = previous.id
+            } else {
+                guard let parsed = UUID(uuidString: key) else { throw UserCollectionsError.corruptData("member playlist") }
+                lastPlaylist = (key, parsed)
+                id = parsed
+            }
             members.append(WallpaperPlaylistMember(playlistID: id, reference: try reference(statement, 1), position: Int(sqlite3_column_int64(statement, 2)), addedAt: Date(timeIntervalSince1970: sqlite3_column_double(statement, 3))))
         }
         var favorites: [WallpaperFavorite] = []

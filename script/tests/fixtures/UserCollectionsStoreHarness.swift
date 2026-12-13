@@ -182,6 +182,25 @@ import SQLite3
         let unicodeReopened = UserCollectionsStore(url: root.appendingPathComponent("unicode.sqlite3"), allowCreate: false)
         let unicodeState = try await unicodeReopened.snapshot()
         checks["unicodeDistinctAliasesReopenWithoutDictionaryTrap"] = unicodeState.aliases.count == 2 && Set(unicodeState.aliases.map(\.alias)).count == 2
+        let groupsURL = root.appendingPathComponent("member-groups.sqlite3")
+        let groups = UserCollectionsStore(url: groupsURL)
+        let groupEpoch = try await groups.snapshot().resetEpoch
+        let grouped = try await groups.apply([.createPlaylist(playlist), .createPlaylist(duplicateName),
+            .addMembers(playlist.id, [item(a), item(b)], date),
+            .addMembers(duplicateName.id, [item(b), item(a)], date)], expectedEpoch: groupEpoch)
+        let ids = [playlist.id, duplicateName.id].sorted { $0.uuidString < $1.uuidString }
+        checks["adjacentMemberRowsRespectPlaylistBoundaries"] = grouped.members.map(\.playlistID) == [ids[0], ids[0], ids[1], ids[1]]
+            && grouped.members.filter { $0.playlistID == duplicateName.id }.map(\.reference) == [b, a]
+        var groupDB: OpaquePointer?
+        precondition(sqlite3_open(groupsURL.path, &groupDB) == SQLITE_OK)
+        let brokenID = ids[1].uuidString.dropLast() + "Z"
+        let breakLastRow = "PRAGMA foreign_keys=OFF; UPDATE members SET playlist_id='\(brokenID)' WHERE playlist_id='\(ids[1].uuidString)' AND position=1"
+        precondition(sqlite3_exec(groupDB, breakLastRow, nil, nil, nil) == SQLITE_OK && sqlite3_changes(groupDB) == 1)
+        sqlite3_close(groupDB)
+        do {
+            _ = try await groups.snapshot()
+            checks["invalidMemberPlaylistAfterValidRowsIsRejected"] = false
+        } catch UserCollectionsError.corruptData("member playlist") { checks["invalidMemberPlaylistAfterValidRowsIsRejected"] = true }
         let cycleURL = root.appendingPathComponent("cycle.sqlite3")
         let cycleStore = UserCollectionsStore(url: cycleURL)
         _ = try await cycleStore.snapshot()
