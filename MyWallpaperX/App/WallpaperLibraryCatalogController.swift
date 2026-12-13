@@ -116,12 +116,20 @@ import Foundation
     /// replaces the retired Video/SIL grids' visible-file probes. Hidden pages
     /// and closed pickers release their leases; ordinary queries never stat files.
     func setVisibleReferences(_ references: Set<WallpaperReference>, sourceToken: UUID) {
-        let local = references.filter { $0.provider == .videoLibrary || $0.provider == .staticImageLibrary }
-        guard (visibleReferences[sourceToken] ?? []) != local else { return }
-        let previous = Set(visibleReferences.values.flatMap { $0 })
+        let isLocal: (WallpaperReference) -> Bool = { $0.provider == .videoLibrary || $0.provider == .staticImageLibrary }
+        let local = references.allSatisfy(isLocal) ? references : references.filter(isLocal)
+        let previous = visibleReferences[sourceToken] ?? []
+        guard previous != local else { return }
         if local.isEmpty { visibleReferences.removeValue(forKey: sourceToken) }
         else { visibleReferences[sourceToken] = local }
-        guard previous != Set(visibleReferences.values.flatMap({ $0 })) else { return }
+        // Only changed references not held by another viewport affect the worker.
+        if visibleReferences.count > (local.isEmpty ? 0 : 1) {
+            var changed = previous.symmetricDifference(local)
+            for (token, references) in visibleReferences where token != sourceToken {
+                changed.subtract(references)
+                if changed.isEmpty { return }
+            }
+        }
         visibleAvailabilityGeneration = UUID()
         if visibleReferences.isEmpty { visibleAvailabilityTask?.cancel() }
         else { startVisibleAvailabilityIfNeeded() }
@@ -154,7 +162,9 @@ import Foundation
 
     private func refreshVisibleAvailability() async {
         let generation = visibleAvailabilityGeneration
-        let references = Set(visibleReferences.values.flatMap { $0 })
+        let references = visibleReferences.count < 2
+            ? visibleReferences.values.first ?? []
+            : Set(visibleReferences.values.flatMap { $0 })
         let videoRevision = revisions[.videoLibrary]
         let videoValues: [VideoWallpaper]
         if references.contains(where: { $0.provider == .videoLibrary }) {

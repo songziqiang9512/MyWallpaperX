@@ -40,12 +40,9 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
             load, declaration(image_source, "    func invalidatePendingMetadataLoad()"),
             declaration(image_source, "    private func applyLoadedImageDimensions(")])
         fixture = fixture.replace("// IMAGE_METADATA_RECEIPT", methods)
-        for marker in (
-            "        let previous = Set(visibleReferences.values.flatMap { $0 })",
-            "        guard previous != Set(visibleReferences.values.flatMap({ $0 })) else { return }",
-        ):
-            self.assertEqual(controller.count(marker), 1, marker)
-            controller = controller.replace(marker, "        CatalogVisibleFilterProbe.unionBuilds += 1\n" + marker)
+        difference = "            var changed = previous.symmetricDifference(local)"
+        self.assertEqual(controller.count(difference), 1)
+        controller = controller.replace(difference, "            CatalogVisibleFilterProbe.peerDifferences += 1\n" + difference)
         for marker, counter in (("    @discardableResult func publish(", "publishEntries"),
                                 ("    func install(", "installEntries")):
             method = declaration(controller, marker)

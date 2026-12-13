@@ -230,31 +230,39 @@
         let firstVideoScans = CatalogVisibleFilterProbe.videoScans
         let stableGeneration = controller.visibleAvailabilityGeneration
         let remote = WallpaperReference(provider: .steamWorkshop, sourceID: "remote-viewport")
-        CatalogVisibleFilterProbe.unionBuilds = 0
+        CatalogVisibleFilterProbe.peerDifferences = 0
         for _ in 0..<8 {
             controller.setVisibleReferences([video.providerReference], sourceToken: boundedToken)
             controller.setVisibleReferences([video.providerReference, remote], sourceToken: boundedToken)
         }
-        checks["same-token-local-demand-and-remote-only-changes-skip-both-unions"] = CatalogVisibleFilterProbe.unionBuilds == 0
+        checks["same-token-local-demand-and-remote-only-changes-skip-peer-difference"] = CatalogVisibleFilterProbe.peerDifferences == 0
             && controller.visibleAvailabilityGeneration == stableGeneration && controller.visibleAvailabilityTask?.isCancelled == false
         let emptyToken = UUID()
-        CatalogVisibleFilterProbe.unionBuilds = 0
+        CatalogVisibleFilterProbe.peerDifferences = 0
         for _ in 0..<3 {
             controller.setVisibleReferences([], sourceToken: emptyToken)
             controller.setVisibleReferences([remote], sourceToken: emptyToken)
         }
-        checks["repeated-empty-or-remote-only-token-skips-both-unions"] = CatalogVisibleFilterProbe.unionBuilds == 0
+        checks["repeated-empty-or-remote-only-token-skips-peer-difference"] = CatalogVisibleFilterProbe.peerDifferences == 0
             && controller.visibleReferences[emptyToken] == nil && controller.visibleAvailabilityGeneration == stableGeneration
         let peerToken = UUID()
         controller.setVisibleReferences([video.providerReference], sourceToken: peerToken)
         checks["another-consumer-retains-the-same-reference-without-changing-generation"] =
             controller.visibleReferences[peerToken] == [video.providerReference] && controller.visibleAvailabilityGeneration == stableGeneration
+            && CatalogVisibleFilterProbe.peerDifferences == 1
         controller.setVisibleReferences([], sourceToken: boundedToken)
         checks["releasing-one-same-reference-consumer-keeps-the-other-worker-lease"] =
             controller.visibleReferences[boundedToken] == nil && controller.visibleReferences[peerToken] == [video.providerReference]
             && controller.visibleAvailabilityGeneration == stableGeneration && controller.visibleAvailabilityTask?.isCancelled == false
         controller.setVisibleReferences([video.providerReference], sourceToken: boundedToken)
+        controller.setVisibleReferences([video.providerReference, still.providerReference], sourceToken: peerToken)
+        let expanded = controller.visibleAvailabilityGeneration
+        controller.setVisibleReferences([still.providerReference, remote], sourceToken: peerToken)
+        checks["covered-removal-keeps-expanded-scope"] = expanded != stableGeneration
+            && controller.visibleAvailabilityGeneration == expanded && controller.visibleReferences[peerToken] == [still.providerReference]
         controller.setVisibleReferences([], sourceToken: peerToken)
+        checks["removing-last-image-lease-updates-worker-without-cancelling-video"] =
+            controller.visibleAvailabilityGeneration != expanded && controller.visibleAvailabilityTask?.isCancelled == false
         controller.setVisibleReferences([], sourceToken: boundedToken)
         let releasedGeneration = controller.visibleAvailabilityGeneration
         checks["last-consumer-release-retires-the-original-worker-generation"] = controller.visibleReferences.isEmpty
@@ -266,11 +274,13 @@
         var mainQueueResponded = false
         DispatchQueue.main.async { mainQueueResponded = true }
         _ = await wait { mainQueueResponded }
+        CatalogVisibleFilterProbe.peerDifferences = 0
         for index in 0..<30 {
             controller.setVisibleReferences(index.isMultiple(of: 2) ? [] : [still.providerReference], sourceToken: boundedToken)
         }
         controller.setVisibleReferences([video.providerReference], sourceToken: boundedToken)
         try await Task.sleep(for: .milliseconds(35))
+        checks["single-consumer-scroll-needs-no-peer-difference"] = CatalogVisibleFilterProbe.peerDifferences == 0
         let duringHold = CatalogFileProbe.shared.snapshot
         checks["slow-visible-source-stat-does-not-block-main-or-fan-out-on-hide-reopen"] = mainQueueResponded
             && duringHold.active == 1 && duringHold.maximum == 1 && duringHold.total == 1 && duringHold.offMain

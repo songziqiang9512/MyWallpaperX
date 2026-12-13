@@ -16,7 +16,7 @@ import ImageIO
 @MainActor enum CatalogVisibleFilterProbe {
     static var videoScans: Int { CatalogFileProbe.shared.scans.visits["selection-videoLibrary", default: 0] }
     static var imageScans: Int { CatalogFileProbe.shared.scans.visits["selection-staticImageLibrary", default: 0] }
-    static var unionBuilds = 0
+    static var peerDifferences = 0
     static var publishEntries = 0
     static var installEntries = 0
 }
