@@ -20,9 +20,11 @@ ROOT = Path(__file__).resolve().parents[3]
 BROWSER_PREVIEW_LEAF = '''
     var browserPreviews: [WallpaperReference: URL] = [:]
     var browserPreviewRequests: [WallpaperReference] = []
+    var onBrowserPreview: (() -> Void)?
     func browserItemForDownload(id: String) -> ToolbarPreviewItem? {
         let reference = WallpaperReference(provider: .steamWorkshop, sourceID: id)
         browserPreviewRequests.append(reference)
+        onBrowserPreview?()
         return browserPreviews[reference].map { ToolbarPreviewItem(previewImageURL: $0) }
     }
 '''
@@ -123,6 +125,23 @@ TASK_SNAPSHOT_PREVIEW_CHECKS = r'''
                 publishedPreviewURL: service.latestDownloadRecord(for: "record-preview")?.previewURL)
             checks["thumbnail-url-consumer-can-use-the-current-record-after-a-snapshot"] = freshPreview == skippedURL
                 && service.latestDownloadRecordCalls == 2
+
+            let pixabay = taskCommands.pixabay
+            let original = pixabay.downloadedContent
+            let receiptID = DownloadTaskIdentity(reference: .init(provider: .pixabay, sourceID: "42"), attemptID: "frozen")
+            defer { pixabay.downloadedContent = original; service.onBrowserPreview = nil }
+            try taskCommands.history?.record(.init(id: receiptID, title: "Local video", outcome: .completed, recordedAt: nil))
+            pixabay.downloadedContent.entries = [
+                .init(id: 42, isAvailable: true, thumbnailSourceKey: "first", localURL: recordURL),
+                .init(id: 42, isAvailable: false, thumbnailSourceKey: "duplicate", localURL: skippedURL)]
+            service.onBrowserPreview = { pixabay.downloadedContent.entries = [] }
+            let frozen = taskCommands.snapshot().history.first { $0.id == receiptID }
+            let missing = taskCommands.snapshot().history.first { $0.id == receiptID }
+            checks["receipt-keeps-first-record-captured-before-preview-callbacks"] =
+                frozen?.thumbnailKey == "first" && frozen?.actions == [.removeHistory, .revealFile]
+            checks["next-snapshot-rechecks-missing-source-before-retrying"] =
+                missing?.thumbnailKey == nil && missing?.actions == [.removeHistory, .retry]
+            try taskCommands.history?.remove(receiptID)
         }
 '''
 
@@ -298,7 +317,7 @@ class LibraryRemoteToolbarTests(unittest.TestCase):
         template = fixture.read_text()
         lookup = method(accessors.read_text(), '    func latestDownloadRecord(').replace(
             'SteamWorkshopDownloadRecord', 'ToolbarDownloadRecord')
-        lookup = lookup.replace('        downloads.first(', '        latestDownloadRecordCalls += 1\n        return downloads.first(')
+        lookup = lookup.replace('{', '{\n        latestDownloadRecordCalls += 1', 1)
         for marker, content in {
             '// ACTUAL_STEAM_SEARCH_ORDER': declaration(api_models.read_text(), 'struct SteamWorkshopSearchOrder:'),
             '// ACTUAL_STEAM_QUERY_FIELDS': '\n'.join(

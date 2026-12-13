@@ -70,18 +70,29 @@ import Combine
     private func snapshot() -> DownloadTaskSnapshot {
         let jobs = SteamWorkshopDownloadTaskProjection.currentJobs(from: steam.downloadJobStore.jobs)
         let pixabayTasks = pixabay.downloadActivities, imageTasks = images.downloadActivities
-        let steamRecords = Dictionary(steam.downloads.map { (WallpaperReference(provider: .steamWorkshop, sourceID: $0.id), $0) },
-            uniquingKeysWith: { first, _ in first })
+        // Capture publications before preview callbacks. Index each source on first
+        // use, keeping the earliest duplicate without copying whole records.
+        let downloads = steam.downloads
+        lazy var steamIndices = Dictionary(downloads.indices.lazy.map {
+            (WallpaperReference(provider: .steamWorkshop, sourceID: downloads[$0].id), $0)
+        }, uniquingKeysWith: { first, _ in first })
         var steamPreviewURLs: [WallpaperReference: URL?] = [:]
         func steamPreview(for reference: WallpaperReference) -> URL? {
             if let cached = steamPreviewURLs[reference] { return cached }
-            let url = steamPreviewURL(id: reference.sourceID, publishedPreviewURL: steamRecords[reference]?.previewURL)
+            let publishedURL = steamIndices[reference].flatMap { downloads[$0].previewURL }
+            let url = steamPreviewURL(id: reference.sourceID, publishedPreviewURL: publishedURL)
             // Keep the first resolved result, including nil, for this snapshot.
             steamPreviewURLs[reference] = .some(url)
             return url
         }
-        let pixabayRecords = Dictionary(pixabay.downloadedContent.entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let imageRecords = Dictionary(images.snapshot.records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let pixabayEntries = pixabay.downloadedContent.entries
+        let imageEntries = images.snapshot.records
+        lazy var pixabayIndices = Dictionary(pixabayEntries.indices.lazy.map {
+            (pixabayEntries[$0].id, $0)
+        }, uniquingKeysWith: { first, _ in first })
+        lazy var imageIndices = Dictionary(imageEntries.indices.lazy.map {
+            (imageEntries[$0].id, $0)
+        }, uniquingKeysWith: { first, _ in first })
         var current = jobs.map { job -> DownloadTaskRow in
             let reference = WallpaperReference(provider: .steamWorkshop, sourceID: job.workshopItemId)
             let phase = steamPhase(job)
@@ -117,10 +128,11 @@ import Combine
             let phase: DownloadTaskPhase = entry.outcome == .completed ? .completed
                 : entry.outcome == .failed ? .failed : .cancelled
             var actions: Set<DownloadTaskAction> = [.removeHistory]
+            let isReady = steamIndices[reference].map { downloads[$0].status == .ready } ?? false
             if entry.accountSteamId == steam.steamAuth.steamId, !activeReferences.contains(reference) {
-                if phase == .failed || phase == .cancelled || steamRecords[reference]?.status != .ready { actions.insert(.retry) }
+                if phase == .failed || phase == .cancelled || !isReady { actions.insert(.retry) }
             }
-            if steamRecords[reference]?.status == .ready { actions.insert(.revealFile) }
+            if isReady { actions.insert(.revealFile) }
             return .init(id: .init(reference: reference,
                 attemptID: "\(entry.jobID)-\(entry.attempt)"), title: entry.title, phase: phase,
                 statusText: entry.failureMessage, recordedAt: entry.terminalAt,
@@ -131,10 +143,12 @@ import Combine
             let reference = receipt.id.reference
             let localKey: String?
             let available: Bool
-            if reference.provider == .pixabay, let id = Int(reference.sourceID), let record = pixabayRecords[id] {
+            if reference.provider == .pixabay, let id = Int(reference.sourceID), let index = pixabayIndices[id] {
+                let record = pixabayEntries[index]
                 available = record.isAvailable; localKey = record.thumbnailSourceKey ?? record.localURL.absoluteString
-            } else if let id = OnlineImageAssetID(reference: reference), let record = imageRecords[id] {
-                available = !images.snapshot.unavailable.contains(id); localKey = record.revision.uuidString
+            } else if let id = OnlineImageAssetID(reference: reference), let index = imageIndices[id] {
+                available = !images.snapshot.unavailable.contains(id)
+                localKey = imageEntries[index].revision.uuidString
             } else { available = false; localKey = nil }
             var actions: Set<DownloadTaskAction> = [.removeHistory]
             if available { actions.insert(.revealFile) }
