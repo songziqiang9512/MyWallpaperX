@@ -334,8 +334,14 @@ enum Harness {
                 && repeated.resolvePrimaryTexture(modelPath: "card")?.lastPathComponent == "loose.tex"
                 && repeated.resolvePrimaryTexture(for: overrideLayer)?.lastPathComponent == "stock.tex"
         }
+        let kindPaths = [
+            "scene.json", "SCENE.PKG", "shaders\\blobssm_1\\frame.DXS", "shaders/pass.js",
+            "effects/bloom/effect.json", "materials\\星空.TEX", "materials/blobssm/settings.json",
+            "models/actor.js", "particles/smoke.js", "fonts/main.ttf", "scripts/overlay.JS", "scripts/overlay.js.txt"
+        ]
         let result: [String: Any] = [
             "stableLookups": stableLookups,
+            "resourceKinds": kindPaths.map { SceneResourceIndexBuilder.kind(for: $0).rawValue },
             "unicodeBackslash": view.resource(relativePath: "materials\\星空.tex")?.directoryURL?.path ?? "missing",
             "trimmedInvariant": view.roots.first?.invariantResource(relativePath: " .\\materials\\星空.tex ")?.directoryURL?.path ?? "missing",
             "backslashParent": view.resource(relativePath: "materials\\..\\materials\\duplicate.tex") == nil,
@@ -469,6 +475,12 @@ class SceneResourceViewTests(unittest.TestCase):
         self.assertEqual(self.result["unicodeBackslash"], selected)
         self.assertEqual(self.result["trimmedInvariant"], selected)
         self.assertTrue(self.result["backslashParent"])
+
+    def test_resource_kinds_preserve_directory_and_extension_priority(self) -> None:
+        self.assertEqual(self.result["resourceKinds"], [
+            "sceneJSON", "package", "shaderBlob", "shader", "effectDefinition", "texture",
+            "material", "model", "particle", "font", "script", "other",
+        ])
 
     def test_stock_assets_prefix_maps_to_the_same_read_only_namespace(self) -> None:
         self.assertEqual(

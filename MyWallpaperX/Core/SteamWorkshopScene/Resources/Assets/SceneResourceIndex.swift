@@ -203,9 +203,18 @@ nonisolated struct SceneResourceIndexBuilder {
         return String(filePath.dropFirst(rootPath.count + 1))
     }
 
+    // Skip only the no-op replacement. Callers retain their distinct
+    // validation, trimming and case rules.
+    nonisolated static func withForwardSlashes(_ path: String) -> String {
+        guard path.utf8.contains(UInt8(ascii: "\\")) else { return path }
+        return path.replacingOccurrences(of: "\\", with: "/")
+    }
+
     nonisolated static func kind(for relativePath: String) -> SceneResourceIndex.ResourceKind {
-        let normalized = relativePath.replacingOccurrences(of: "\\", with: "/").localizedLowercase
-        let ext = URL(fileURLWithPath: normalized).pathExtension
+        let normalized = withForwardSlashes(relativePath).localizedLowercase
+        // Keep URL extension semantics, but only build a URL when the kind
+        // depends on it. A shader blob still outranks directory rules.
+        lazy var ext = URL(fileURLWithPath: normalized).pathExtension
 
         if normalized == "scene.json" { return .sceneJSON }
         if normalized == "scene.pkg" { return .package }

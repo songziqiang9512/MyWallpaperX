@@ -329,7 +329,7 @@ nonisolated struct SceneResourceView: Sendable {
         /// Preserve the complete legacy particle key normalization, including
         /// authored separator variants and outer whitespace in indexed names.
         nonisolated static func invariantPathIdentity(_ rawPath: String) -> String {
-            var value = SceneResourceView.withForwardSlashes(rawPath.trimmingCharacters(in: .whitespacesAndNewlines))
+            var value = SceneResourceIndexBuilder.withForwardSlashes(rawPath.trimmingCharacters(in: .whitespacesAndNewlines))
             while value.hasPrefix("./") { value.removeFirst(2) }
             return value.lowercased()
         }
@@ -403,7 +403,7 @@ nonisolated struct SceneResourceView: Sendable {
             guard let packageBacking, !rawPath.isEmpty, !rawPath.hasPrefix("/"), !rawPath.utf8.contains(0) else {
                 return .failure(.invalidPath)
             }
-            let components = SceneResourceView.withForwardSlashes(rawPath)
+            let components = SceneResourceIndexBuilder.withForwardSlashes(rawPath)
                 .split(separator: "/", omittingEmptySubsequences: false)
             var current: [String] = []
             for (i, component) in components.enumerated() {
@@ -755,7 +755,7 @@ nonisolated struct SceneResourceView: Sendable {
         case .authoredLiteral:
             path = relativePath; indexedPath = nil; stockPath = nil
         case .indexedReference:
-            path = Self.withForwardSlashes(relativePath)
+            path = SceneResourceIndexBuilder.withForwardSlashes(relativePath)
             let components = path.split(separator: "/", omittingEmptySubsequences: false)
             // Dot/empty separators name the same indexed virtual leaf. Do not
             // fold parent traversal or turn an explicit directory into a file.
@@ -887,15 +887,8 @@ nonisolated struct SceneResourceView: Sendable {
         }
     }
 
-    // Skip only the no-op replacement. Callers retain their distinct
-    // validation, trimming and case rules.
-    nonisolated static func withForwardSlashes(_ path: String) -> String {
-        guard path.utf8.contains(UInt8(ascii: "\\")) else { return path }
-        return path.replacingOccurrences(of: "\\", with: "/")
-    }
-
     nonisolated private static func normalizedRelativePath(_ rawPath: String) -> String? {
-        let path = withForwardSlashes(rawPath)
+        let path = SceneResourceIndexBuilder.withForwardSlashes(rawPath)
         guard !path.isEmpty,
               !path.hasPrefix("/"),
               !path.utf8.contains(0) else {
@@ -909,6 +902,6 @@ nonisolated struct SceneResourceView: Sendable {
     }
 
     nonisolated static func identity(_ path: String) -> String {
-        withForwardSlashes(path).localizedLowercase
+        SceneResourceIndexBuilder.withForwardSlashes(path).localizedLowercase
     }
 }
