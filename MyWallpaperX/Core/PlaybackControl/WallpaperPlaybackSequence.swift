@@ -273,21 +273,31 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             }
             return
         }
-        if reason == .availability {
-            let existing = [oldPending, oldCommitted, oldReserved].compactMap { $0 }
-            guard existing.contains(where: { availability(snapshot, retaining: $0).entries != $0.entries }) else { return }
-        }
         var improved = false
-        if affectsCommitted, var session = committed, !session.isDetached || reason == .availability {
-            let next = reason == .availability ? availability(snapshot, retaining: session.snapshot) : snapshot
-            improved = resourceImproved(from: session.snapshot, to: next)
-            replaceSnapshot(&session, with: next)
-            committed = session
-        }
-        if affectsPending, let pending, !pendingDetached || reason == .availability {
-            let previous = pendingSnapshot ?? pending.proposal.snapshot
-            pendingSnapshot = reason == .availability ? availability(snapshot, retaining: previous) : snapshot
-            if let pendingSnapshot { improved = improved || resourceImproved(from: previous, to: pendingSnapshot) }
+        if reason == .availability {
+            var facts: [WallpaperReference: Entry]?
+            func refresh(_ previous: Snapshot?) -> Snapshot? {
+                previous.map { availability(snapshot, retaining: $0, facts: &facts) }
+            }
+            let nextPending = refresh(oldPending), nextCommitted = refresh(oldCommitted)
+            guard nextPending?.entries != oldPending?.entries || nextCommitted?.entries != oldCommitted?.entries
+                || refresh(oldReserved)?.entries != oldReserved?.entries else { return }
+            if let oldCommitted, let nextCommitted {
+                improved = resourceImproved(from: oldCommitted, to: nextCommitted)
+                // Availability keeps exactly the original identities and order,
+                // including any removal boundary already captured by the session.
+                committed?.snapshot = nextCommitted
+            }
+            if let oldPending, let nextPending {
+                improved = improved || resourceImproved(from: oldPending, to: nextPending)
+                pendingSnapshot = nextPending
+            }
+        } else {
+            if affectsCommitted, var session = committed, !session.isDetached {
+                replaceSnapshot(&session, with: snapshot)
+                committed = session
+            }
+            if affectsPending, !pendingDetached { pendingSnapshot = snapshot }
         }
         // Any old retry/queued tick is revoked, but the original product ticket
         // is not cancelled here. Its success still selects only its fixed ID.
@@ -435,18 +445,26 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         session.snapshot = snapshot
     }
 
-    private func availability(_ update: Snapshot, retaining old: Snapshot) -> Snapshot {
-        let facts = Dictionary(update.entries.map { ($0.reference, $0) }, uniquingKeysWith: { first, _ in first })
-        // Both inputs have already validated their source and unique entries.
-        return Snapshot(source: old.source, revision: update.revision, sourceQuery: old.sourceQuery, validatedEntries: old.entries.map {
-            facts[$0.reference] ?? Entry(reference: $0.reference, runtime: $0.runtime, isPlayable: false, resourceRevision: $0.resourceRevision)
-        })
+    private func availability(_ update: Snapshot, retaining old: Snapshot,
+                              facts: inout [WallpaperReference: Entry]?) -> Snapshot {
+        let entries: [Entry]
+        if old.entries.count == update.entries.count,
+           zip(old.entries, update.entries).allSatisfy({ $0.reference == $1.reference }) {
+            entries = update.entries
+        } else {
+            // Different captured queries can share the same source refresh.
+            // Only index it once, and never add foreign members to either list.
+            if facts == nil { facts = Dictionary(uniqueKeysWithValues: update.entries.lazy.map { ($0.reference, $0) }) }
+            entries = old.entries.map {
+                facts?[$0.reference] ?? Entry(reference: $0.reference, runtime: $0.runtime, isPlayable: false, resourceRevision: $0.resourceRevision)
+            }
+        }
+        return Snapshot(source: old.source, revision: update.revision, sourceQuery: old.sourceQuery, validatedEntries: entries)
     }
 
     private func resourceImproved(from old: Snapshot, to next: Snapshot) -> Bool {
-        let previous = Dictionary(old.entries.map { ($0.reference, $0) }, uniquingKeysWith: { first, _ in first })
-        return next.entries.contains { entry in
-            guard entry.reference != committed?.reference, entry.isPlayable, let before = previous[entry.reference] else { return false }
+        zip(old.entries, next.entries).contains { before, entry in
+            guard entry.reference != committed?.reference, entry.isPlayable else { return false }
             return !before.isPlayable || entry.resourceRevision != nil && entry.resourceRevision != before.resourceRevision
         }
     }

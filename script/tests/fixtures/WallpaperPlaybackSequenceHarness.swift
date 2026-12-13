@@ -233,6 +233,19 @@ typealias Sequence = WallpaperPlaybackSequence
         checks["resourceRefreshCannotAppendForeignMembers"] = availability.committed?.snapshot.entries.map(\.reference) == all.entries.map(\.reference)
             && availability.proposeAdvance(mode: .sequential, expectedGeneration: beforeResourceGeneration, chooseIndex: { _ in 0 }) == nil
             && availability.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })?.entry == c
+        var sharedRefresh = start()
+        let captured = try Sequence.Snapshot(source: source, revision: 1, entries: [d, b, entry("pending-only")],
+            sourceQuery: .init(search: "captured"))
+        let capturedProposal = sharedRefresh.proposeSelection(d.reference, from: captured)!
+        let capturedTicket = ticket(.video)
+        sharedRefresh.stage(capturedProposal, ticket: capturedTicket)
+        sharedRefresh.updateSource(try snapshot([d, c, a, entry("foreign")], 2), reason: .availability)
+        checks["sharedRefreshPreservesCommittedOrderAndMissingMembers"] = sharedRefresh.committed?.snapshot.entries
+            == [a, entry("b", playable: false), c, d] && sharedRefresh.pending?.ticket == capturedTicket
+        _ = sharedRefresh.commit(capturedTicket)
+        checks["sharedRefreshKeepsPendingQueryAndIndependentMissingMembers"] = sharedRefresh.committed?.snapshot.entries
+            == [d, entry("b", playable: false), entry("pending-only", playable: false)]
+            && sharedRefresh.committed?.snapshot.sourceQuery == captured.sourceQuery && sharedRefresh.committed?.snapshot.revision == 2
         var scoped = start(from: try snapshot([a], source: .single(a.reference)))
         checks["singleItemOrEmptySourceNeverEscapesToOtherLibrary"] = scoped.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in 0 }) == nil
         var invalidChoice = start()
