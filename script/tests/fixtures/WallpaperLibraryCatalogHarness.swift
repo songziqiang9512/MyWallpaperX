@@ -672,6 +672,19 @@
             && imagePublications.first?.downloads.map(\.reference) == otherProviders.map(\.reference) + [wallhaven.id.reference, pixiv.id.reference]
             && imagePublications.first?.downloads == controller.catalog.downloads
         let imageDownloads = controller.catalog.downloads
+        let extraPage = onlineRecord(.pixiv, page: 3)
+        imagePublications.removeAll()
+        OnlineImageLibrary.shared.snapshot = .init(records: [extraPage, wallhaven, pixiv, extraPage],
+            unavailable: [wallhaven.id], sourceStatuses: [.pixiv: readyWarnings], revision: imageSnapshot.revision + 1)
+        let partialRows = imagePublications.first?.downloads ?? []
+        let untouched = imageDownloads.filter { $0.providerReference.provider != .pixiv }
+        checks["partial-image-scan-keeps-omitted-source-facts-and-repeated-item-order"] =
+            imagePublications.count == 1 && Array(partialRows.prefix(untouched.count)) == untouched
+            && partialRows.dropFirst(untouched.count).map(\.providerReference) ==
+                [extraPage.id.reference, pixiv.id.reference, extraPage.id.reference]
+            && imagePublications.first?.sourceScanStatuses[.pixiv] == readyWarnings
+        imageSnapshot.revision += 2
+        OnlineImageLibrary.shared.snapshot = imageSnapshot
         imagePublications.removeAll()
         imageSnapshot.sourceStatuses = onlineStatuses(.init(phase: .failed(message: "Shared image scan failed"), hasSuccessfulScan: true))
         imageSnapshot.revision += 1

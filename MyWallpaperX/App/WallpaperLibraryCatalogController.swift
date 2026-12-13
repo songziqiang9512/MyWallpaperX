@@ -383,13 +383,41 @@ import Foundation
         publish(items, provider: .pixabay, revision: revision, loaded: snapshot.status.hasSuccessfulScan, scanStatus: snapshot.status)
     }
 
+    private func mergedDownloads(
+        _ current: [WallpaperContentItem], replacing replacements: [WallpaperProvider: [WallpaperContentItem]]
+    ) -> [WallpaperContentItem] {
+        let order: [WallpaperProvider] = [.steamWorkshop, .pixabay, .wallhaven, .pixiv]
+        // Keep runs, not copies of superseded cards. A provider can occupy several runs;
+        // preserve their relative order and every occurrence of an ambiguous ID.
+        var retained: [WallpaperProvider: [Range<Int>]] = [:]
+        var start = 0
+        while start < current.count {
+            let provider = current[start].providerReference.provider
+            var end = start + 1
+            while end < current.count && current[end].providerReference.provider == provider { end += 1 }
+            if replacements[provider] == nil { retained[provider, default: []].append(start..<end) }
+            start = end
+        }
+        var result: [WallpaperContentItem] = []
+        for provider in order {
+            if let rows = replacements[provider] {
+                if result.isEmpty { result = rows }
+                else { result.append(contentsOf: rows) }
+            } else if let ranges = retained[provider] {
+                for range in ranges { result.append(contentsOf: current[range]) }
+            }
+        }
+        return result
+    }
+
     private func replaceOnlineImages(_ snapshot: OnlineImageLocalSnapshot) {
-        let records = Dictionary(grouping: snapshot.records, by: { $0.assetID.source })
-        var sources = Dictionary(grouping: catalog.downloads, by: { $0.providerReference.provider })
+        let recordIndices = Dictionary(grouping: snapshot.records.indices) { snapshot.records[$0].assetID.source }
+        var replacements: [WallpaperProvider: [WallpaperContentItem]] = [:]
         var next = catalog
         for source in OnlineImageSource.allCases {
             guard let status = snapshot.sourceStatuses[source] else { continue }
-            sources[source.provider] = (records[source] ?? []).compactMap { record -> WallpaperContentItem? in
+            replacements[source.provider] = (recordIndices[source] ?? []).compactMap { index -> WallpaperContentItem? in
+                let record = snapshot.records[index]
                 guard let url = onlineImages.localURL(for: record) else { return nil }
                 return OnlineImageContentProjection.local(record, url: url, available: !snapshot.unavailable.contains(record.id))
             }
@@ -397,7 +425,7 @@ import Foundation
             if status.hasSuccessfulScan { next.loadedProviders.insert(source.provider) }
             next.sourceScanStatuses[source.provider] = status
         }
-        next.downloads = [.steamWorkshop, .pixabay, .wallhaven, .pixiv].flatMap { sources[$0] ?? [] }
+        next.downloads = mergedDownloads(next.downloads, replacing: replacements)
         install(next)
     }
 
@@ -415,9 +443,7 @@ import Foundation
         case .videoLibrary: next.videos = items
         case .staticImageLibrary: next.images = items
         case .steamWorkshop, .pixabay, .wallhaven, .pixiv:
-            var sources = Dictionary(grouping: catalog.downloads, by: { $0.providerReference.provider })
-            sources[provider] = items
-            next.downloads = [.steamWorkshop, .pixabay, .wallhaven, .pixiv].flatMap { sources[$0] ?? [] }
+            next.downloads = mergedDownloads(next.downloads, replacing: [provider: items])
         }
         if loaded { next.loadedProviders.insert(provider) }
         if let scanStatus { next.sourceScanStatuses[provider] = scanStatus }
