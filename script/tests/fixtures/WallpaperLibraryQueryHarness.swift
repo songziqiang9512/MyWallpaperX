@@ -813,7 +813,7 @@ import Foundation
             let tailResult = try resolveMeasured("tail", [tailReference], catalog: many, relationships: ordinaryRelations)
             checks["single-tail-preserves-complete-source-dto-including-current-locator"] = tailResult.items == [tail]
             checks["single-tail-reuses-original-row-without-stored-locator"] = tailResult.work == [0, 0, 1, 0]
-            checks["single-tail-retains-all-locator-canonical-reads"] = tailResult.locatorReads == 5000
+            checks["single-tail-skips-stored-locators-on-unaliased-hit"] = tailResult.locatorReads == 0
 
             let native = ref(.steamWorkshop, "single-native"), firstBacking = ref(.videoLibrary, "single-first-backing")
             let secondBacking = ref(.videoLibrary, "single-second-backing"), relocated = ref(.videoLibrary, "single-relocated")
@@ -884,6 +884,9 @@ import Foundation
             checks["multi-resolve-keeps-input-order-repeated-request-and-original-owner"] = duplicateResult.items
                 == [tail, nativeLast, expectedMissing, tail]
             checks["multi-resolve-only-indexes-requested-owners-and-missing-locators"] = duplicateResult.work == [1, 1, 4, 3]
+            let mixedResult = try WallpaperLibraryQuery.resolve([tailReference, missing, tailReference], catalog: many,
+                relationships: resolutionRelationships(locators: [.init(reference: missing, locator: finalLocator)]))
+            checks["unaliased-partial-hit-still-uses-stored-locator"] = mixedResult == [updatedTail, expectedMissing, updatedTail]
             let emptyResult = try resolveMeasured("empty", [], catalog: many, relationships: ordinaryRelations)
             checks["empty-resolve-avoids-unneeded-indexes"] = emptyResult.items.isEmpty
                 && emptyResult.work == [0, 0, 0, 0]

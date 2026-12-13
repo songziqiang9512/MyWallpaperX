@@ -126,9 +126,13 @@ nonisolated enum WallpaperLibraryQuery {
         if page == .videos || page == .images {
             excluded = Set(try relationships.excludedLibraryReferences.map { try canonical($0.reference) })
         } else { excluded = [] }
-        func unique(_ items: [WallpaperContentItem]) -> [WallpaperContentItem] {
+        func unique<Row>(_ rows: [Row], resolving: (Row) throws -> WallpaperContentItem?,
+                         including: (WallpaperReference) -> Bool = { _ in true }) rethrows -> [WallpaperContentItem] {
             var seen = Set<WallpaperReference>()
-            return items.filter { seen.insert($0.reference).inserted }
+            return try rows.compactMap { row in
+                guard let item = try resolving(row), seen.insert(item.reference).inserted, including(item.reference) else { return nil }
+                return item
+            }
         }
         var addedAt: [WallpaperReference: Date] = [:]
         var memberPositions: [WallpaperReference: Int] = [:]
@@ -147,19 +151,21 @@ nonisolated enum WallpaperLibraryQuery {
         let candidates: [WallpaperContentItem]
         switch page {
         case .videos:
-            candidates = try unique(catalog.videos.map { try resolve($0.reference) })
-                .filter { $0.reference.provider == .videoLibrary && !excluded.contains($0.reference) }
+            candidates = try unique(catalog.videos, resolving: { try resolve($0.reference) }) {
+                $0.provider == .videoLibrary && !excluded.contains($0)
+            }
         case .images:
-            candidates = try unique(catalog.images.map { try resolve($0.reference) })
-                .filter { !excluded.contains($0.reference) }
+            candidates = try unique(catalog.images, resolving: { try resolve($0.reference) }) { !excluded.contains($0) }
         case .downloads:
             let hidden = Set(try catalog.sessionHiddenDownloadReferences.map { try canonical($0) })
-            candidates = try unique(catalog.downloads.filter { !catalog.excludedDownloadReferences.contains($0.providerReference) }
-                .map { try resolve($0.reference) }).filter { !hidden.contains($0.reference) }
+            candidates = try unique(catalog.downloads, resolving: { item in
+                guard !catalog.excludedDownloadReferences.contains(item.providerReference) else { return nil }
+                return try resolve(item.reference)
+            }) { !hidden.contains($0) }
         case .recent:
             // Filter/search only these 50; never refill from older history.
             candidates = try recentReferences(relationships, resolver: resolver).compactMap(resolveMember)
-        case .favorites: candidates = try unique(relationships.favorites.compactMap { try resolveMember($0.reference) })
+        case .favorites: candidates = try unique(relationships.favorites, resolving: { try resolveMember($0.reference) })
         case .playlist(let id):
             guard relationships.playlists.contains(where: { $0.id == id }) else { throw UserCollectionsError.missingPlaylist }
             let members = relationships.members.filter { $0.playlistID == id }.sorted { $0.position < $1.position }
@@ -170,7 +176,7 @@ nonisolated enum WallpaperLibraryQuery {
                     memberPositions[reference] = min(memberPositions[reference] ?? member.position, member.position)
                 }
             }
-            candidates = try unique(members.compactMap { try resolveMember($0.reference) })
+            candidates = try unique(members, resolving: { try resolveMember($0.reference) })
         case .playlists, .workshop, .pixabay, .wallhaven, .pixiv:
             // Directory and server-paginated browser pages use their own typed
             // projections, rather than silently sorting them as local items.
@@ -351,12 +357,22 @@ nonisolated enum WallpaperLibraryQuery {
                 if let single { return key == single }
                 return targets?.contains(key) ?? true
             }
-            for item in [catalog.videos, catalog.images, catalog.downloads].joined() {
-                let key = try canonical(item.reference)
-                guard includes(key), item.providerReference == key || items[key] == nil else { continue }
-                let normalized = item.reference == key ? item : WallpaperLibraryQuery.replacingReference(item, with: key)
-                items[key] = normalized
+            if targets == nil, aliases.isEmpty {
+                items.reserveCapacity(catalog.videos.count + catalog.images.count + catalog.downloads.count)
             }
+            for rows in [catalog.videos, catalog.images, catalog.downloads] {
+                for index in rows.indices {
+                    let key = try canonical(rows[index].reference)
+                    guard includes(key) else { continue }
+                    let item = rows[index]
+                    guard item.providerReference == key || items[key] == nil else { continue }
+                    let normalized = item.reference == key ? item : WallpaperLibraryQuery.replacingReference(item, with: key)
+                    items[key] = normalized
+                }
+            }
+            // A stored locator can only supply a missing owner. With aliases,
+            // even an unrelated locator may still expose a cycle.
+            if aliases.isEmpty, let targets, items.count == targets.count { return }
             for item in relationships.locators {
                 let key = try canonical(item.reference)
                 if includes(key), items[key] == nil { locators[key] = item.locator }
