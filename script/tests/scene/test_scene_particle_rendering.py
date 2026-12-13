@@ -450,6 +450,9 @@ class SceneParticleRenderingTests(unittest.TestCase):
                 self.assertTrue(result["jointCovered"])
                 self.assertGreater(result["visiblePixels"], 1000)
                 self.assertLessEqual(result["maximumAlpha"], 129)
+                # First span covers t=0...1/4 with subdivision 3, the whole interval otherwise.
+                expected = [0.875, 0.125, 0, 0.140625] if result["transform"] == 6 else [0.5, 0.5, 0, 0.1875]
+                self.assertEqual(result["firstTint"], expected)
         taper = results[5]["columnWidths"]
         self.assertLess(taper[0], taper[1])
         self.assertLess(taper[1], taper[2])

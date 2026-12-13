@@ -407,7 +407,7 @@ RopeTrail复用[公共renderer Worldspace选项](https://docs.wallpaperengine.io
 <a id="rope-span-uv"></a>
 ### Rope 同位采样的逐段 UV
 
-原 RopePlan 的几何采样仍只为同位连续样本保留首个 Sample，位置、join、宽度、size/color/alpha 不重建。纹理端点属于各个可画 span：合并几何位置时，保该节点第一次到达的 incoming UV，并将 outgoing UV 推进到最后一个同位采样；原 instance 读取 tail.outgoing 与 head.incoming。退出“几何节点只有一个 UV、强迫相邻段共值”的旧职责，不改原 `uvPositions` 的 index/lifetime、fallback、scale 或 scrolling 规则。只在同一临时 samples 中加一个端值，复用原 per-segment frame/range；无新数组、持久状态、shader/ABI、资源或 owner。
+RopePlan 的有序节点与插值样本共用 Sample，只存变换后的位置和尺寸、当前颜色与透明度。直线仍按线性插值，曲线每段只计算一次首尾切线供该段细分复用；UV 仍从排序后的原粒子单独计算。几何采样仍只为同位连续样本保留首个 Sample，位置、join、宽度、size/color/alpha 不重建。纹理端点属于各个可画 span：合并几何位置时，保该节点第一次到达的 incoming UV，并将 outgoing UV 推进到最后一个同位采样；原 instance 读取 tail.outgoing 与 head.incoming。退出“几何节点只有一个 UV、强迫相邻段共值”的旧职责，不改原 `uvPositions` 的 index/lifetime、fallback、scale 或 scrolling 规则。只在同一临时 samples 中加一个端值，复用原 per-segment frame/range；无新数组、持久状态、shader/ABI、资源或 owner。
 
 固定官方的非对称静态输入在显式 subdivision0、uvsmoothing=false 下，以六点及同向斜线作正控，在两个重复节点见 UV 跳变、连续节点保持连续；低画幅读口失败保留，高画幅仅修采集资格，所有 oracle/阈值保持。此证据支持逐 span 端值供货，不决定默认 UV 模式、曲线或内部出生/去重阶段。subdivision>0 仍完整生成原曲线样本，再沿原距离阈值合并；不能先按原节点位置跳过整条 span。RopeTrail 沿原历史消费者。
 

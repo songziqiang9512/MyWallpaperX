@@ -80,12 +80,13 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
               zip(particles, particles.dropFirst()).allSatisfy({ $0.id < $1.id }) else {
             return []
         }
-        let nodes = particles.map { particle -> Node in
+        let nodes = particles.map { particle -> Sample in
             let authoredOrigin = particleOrigins[particle.id] ?? origin
-            return Node(
-                particle: particle,
+            return Sample(
                 position: authoredOrigin + scale * particle.position,
-                size: scale.x * particle.size
+                color: particle.color,
+                size: scale.x * particle.size,
+                alpha: particle.alpha
             )
         }
         guard nodes.allSatisfy({ Self.valid($0.position) }) else { return [] }
@@ -99,15 +100,27 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         var samples: [(value: Sample, incomingUV: Float, outgoingUV: Float)] = []
         samples.reserveCapacity(generatedCount + 1)
         for index in 0..<(nodes.count - 1) {
+            let current = nodes[index]
+            let next = nodes[index + 1]
+            let tangents: (SIMD3<Double>, SIMD3<Double>)?
+            if subdivisionCount == 0 {
+                tangents = nil
+            } else {
+                let previous = nodes[max(index - 1, 0)].position
+                let after = nodes[min(index + 2, nodes.count - 1)].position
+                let tangent0 = (next.position - previous) * 0.5
+                let tangent1 = (after - current.position) * 0.5
+                tangents = (tangent0, tangent1)
+            }
             let first = index == 0 ? 0 : 1
             for subdivision in first...(subdivisionCount + 1) {
                 let t = Double(subdivision) / Double(subdivisionCount + 1)
-                let value = sample(nodes: nodes, index: index, t: t)
+                let value = Self.sample(current, next, tangents: tangents, t: t)
                 let uv = Self.mix(nodeUVs[index], nodeUVs[index + 1], Float(t))
                 // Share the first geometry sample, while each surviving span
                 // keeps its own UV endpoint across the stationary interval.
-                if let previous = samples.last,
-                   simd_distance(previous.value.position, value.position) <= 0.0001 {
+                if let previous = samples.last?.value.position,
+                   simd_distance(previous, value.position) <= 0.0001 {
                     samples[samples.count - 1].outgoingUV = uv
                     continue
                 }
@@ -159,25 +172,26 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         return values.map { $0 * uvScale + phase }
     }
 
-    private nonisolated func sample(nodes: [Node], index: Int, t: Double) -> Sample {
-        let current = nodes[index]
-        let next = nodes[index + 1]
-        guard subdivisionCount > 0 else { return Sample.linear(current, next, t) }
-        let previous = nodes[max(index - 1, 0)].position
-        let after = nodes[min(index + 2, nodes.count - 1)].position
-        let tangent0 = (next.position - previous) * 0.5
-        let tangent1 = (after - current.position) * 0.5
-        let t2 = t * t
-        let t3 = t2 * t
-        let position = current.position * (2 * t3 - 3 * t2 + 1)
-            + tangent0 * (t3 - 2 * t2 + t)
-            + next.position * (-2 * t3 + 3 * t2)
-            + tangent1 * (t3 - t2)
+    private nonisolated static func sample(
+        _ current: Sample, _ next: Sample,
+        tangents: (SIMD3<Double>, SIMD3<Double>)?, t: Double
+    ) -> Sample {
+        let position: SIMD3<Double>
+        if let (tangent0, tangent1) = tangents {
+            let t2 = t * t
+            let t3 = t2 * t
+            position = current.position * (2 * t3 - 3 * t2 + 1)
+                + tangent0 * (t3 - 2 * t2 + t)
+                + next.position * (-2 * t3 + 3 * t2)
+                + tangent1 * (t3 - t2)
+        } else {
+            position = Self.mix(current.position, next.position, t)
+        }
         return Sample(
             position: position,
+            color: Self.mix(current.color, next.color, t),
             size: Self.mix(current.size, next.size, t),
-            color: Self.mix(current.particle.color, next.particle.color, t),
-            alpha: Self.mix(current.particle.alpha, next.particle.alpha, t)
+            alpha: Self.mix(current.alpha, next.alpha, t)
         )
     }
 
@@ -267,25 +281,10 @@ nonisolated struct SceneParticleRopePlan: Equatable, Sendable {
         SIMD3(Float(value.x), Float(value.y), Float(value.z))
     }
 
-    nonisolated private struct Node {
-        let particle: SceneParticleState
-        let position: SIMD3<Double>
-        let size: Double
-    }
-
     nonisolated private struct Sample {
         let position: SIMD3<Double>
-        let size: Double
         let color: SIMD3<Double>
+        let size: Double
         let alpha: Double
-
-        static func linear(_ first: Node, _ second: Node, _ t: Double) -> Sample {
-            Sample(
-                position: SceneParticleRopePlan.mix(first.position, second.position, t),
-                size: SceneParticleRopePlan.mix(first.size, second.size, t),
-                color: SceneParticleRopePlan.mix(first.particle.color, second.particle.color, t),
-                alpha: SceneParticleRopePlan.mix(first.particle.alpha, second.particle.alpha, t)
-            )
-        }
     }
 }

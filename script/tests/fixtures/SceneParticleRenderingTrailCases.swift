@@ -43,6 +43,7 @@ extension Harness {
                     particles: [.init(id: 1, position: point, size: i == 1 ? 0.5 : 0.3,
                                       color: SIMD3(repeating: 1), alpha: 0.5)], layerAlpha: 1)
             }
+            var firstTint: [Float] = []
             if connectParticles {
                 let ropeDefinition = SceneParticleDefinitionParser().parse(root: [
                     "maxcount": points.count, "material": "materials/particle.json",
@@ -59,6 +60,14 @@ extension Harness {
                         initialAlpha: 0.5, initialSize: size)
                 }
                 values = rope.instances(particles: particles, layerAlpha: 1)
+                var gradient = particles
+                gradient[0].color = SIMD3(1, 0, 0)
+                gradient[0].alpha = 0.25
+                gradient[1].color = SIMD3(0, 1, 0)
+                if let first = rope.instances(particles: gradient.reversed(), layerAlpha: 0.5).first {
+                    firstTint = [first.colorAndFrameMix.x, first.colorAndFrameMix.y,
+                                 first.colorAndFrameMix.z, first.rotationAndAlpha.w]
+                }
             }
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: .bgra8Unorm, width: 256, height: 256, mipmapped: false)
@@ -95,7 +104,7 @@ extension Harness {
             return ["completed": true, "transform": transformIndex,
                     "maximumAlpha": Int(alphas.max() ?? 0),
                     "visiblePixels": alphas.filter { $0 > 0 }.count,
-                    "jointCovered": jointCovered,
+                    "jointCovered": jointCovered, "firstTint": firstTint,
                     "columnWidths": [44, 96, 128, 160, 214].map { x in
                         (0..<256).filter { y in pixels[(y * 256 + x) * 4 + 3] > 0 }.count
                     }]
