@@ -181,13 +181,17 @@ private final class SteamTopGapClip: NSClipView {
             window.contentView = grid
         }
         mount(); window.orderFront(nil)
-        func settle(until ready: () -> Bool = { true }) {
+        func settle(until ready: () -> Bool = { true }, line: UInt = #line) {
+            // The Combine sinks run on the main queue. Until they run, even a stale grid looks idle.
+            var inputsDelivered = false
+            DispatchQueue.main.async { inputsDelivered = true }
             let until = Date().addingTimeInterval(2)
             repeat {
+                precondition(Date() < until, "Steam grid did not settle at line \(line)")
                 RunLoop.main.run(until: Date().addingTimeInterval(0.003))
                 window.contentView?.layoutSubtreeIfNeeded()
-            } while (grid.isApplyingSnapshot || grid.isItemsApplyScheduled || grid.pendingItems != nil
-                     || grid.pendingLayoutItemSizeUpdate || !ready()) && Date() < until
+            } while !inputsDelivered || grid.isApplyingSnapshot || grid.isItemsApplyScheduled || grid.pendingItems != nil
+                || grid.pendingLayoutItemSizeUpdate || !ready()
             window.displayIfNeeded()
         }
         let all = (1...150).map { SteamWorkshopBrowserItem(id: String(format: "%03d", $0)) }
