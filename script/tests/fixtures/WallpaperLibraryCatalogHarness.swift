@@ -565,6 +565,23 @@
         // @Published emits each snapshot before the source getter is replaced.
         let statusSource = PixabayService()
         statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: .initial)
+        do {
+            let source = SteamWorkshopService()
+            source.downloads = [record(id: "42", video: sharedFile, status: .queued, owner: "account-A"),
+                record(id: "e\u{301}", video: sharedFile), record(id: "é", video: sharedFile, status: .failed("old"), owner: "account-A"),
+                record(id: "tail", video: sharedFile)]
+            let probe = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
+                steam: source, pixabay: statusSource)
+            let before = probe.catalog
+            probe.updateDownloadsExclusions(source.downloads, account: "account-B")
+            let expected = [WallpaperReference(provider: .steamWorkshop, sourceID: "e\u{301}"),
+                .init(provider: .steamWorkshop, sourceID: "tail"), .init(provider: .pixabay, sourceID: "42")]
+            checks["revocation-keeps-byte-distinct-and-cross-provider-rows-in-source-order"] =
+                before.downloads.count == 5 && probe.catalog.downloads.map(\.providerReference) == expected
+            probe.updateDownloadsExclusions(source.downloads, account: "account-B")
+            checks["unchanged-foreign-intents-never-trigger-a-second-revision"] =
+                probe.catalog.revision == before.revision + 1 && probe.catalog.downloads.map(\.providerReference) == expected
+        }
         let statusCatalog = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
             steam: SteamWorkshopService(), pixabay: statusSource)
         let initialOnlineItems = statusCatalog.catalog.downloads

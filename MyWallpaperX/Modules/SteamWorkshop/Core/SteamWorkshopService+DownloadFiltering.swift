@@ -17,19 +17,19 @@ extension SteamWorkshopService {
     ) -> Set<WallpaperReference> {
         var excluded: Set<WallpaperReference> = []
         var failedHistoryItemIDs: Set<String>?
-        for record in records {
-            let reference = WallpaperReference(provider: .steamWorkshop, sourceID: record.id)
-            if let intentAccount = record.intentAccountSteamID,
+        for index in records.indices {
+            let reference = WallpaperReference(provider: .steamWorkshop, sourceID: records[index].id)
+            if let intentAccount = records[index].intentAccountSteamID,
                accountSteamID != intentAccount || accountSteamID?.isEmpty != false {
                 excluded.insert(reference)
                 continue
             }
-            switch record.status {
+            switch records[index].status {
             case .ready, .failed:
                 break
             case .queued, .downloading:
                 guard let accountSteamID, !accountSteamID.isEmpty,
-                      hasFailedDownloadHistory(itemID: record.id, accountSteamId: accountSteamID,
+                      hasFailedDownloadHistory(itemID: records[index].id, accountSteamId: accountSteamID,
                                                failedItemIDs: &failedHistoryItemIDs) else {
                     excluded.insert(reference)
                     continue

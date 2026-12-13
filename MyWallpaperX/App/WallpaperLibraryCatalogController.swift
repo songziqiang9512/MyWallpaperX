@@ -234,18 +234,33 @@ import Foundation
         let excluded = steam.excludedDownloadReferences(in: records, accountSteamID: account)
         // Revoke foreign task-only facts synchronously with account willSet.
         // Published local rows remain shared even if an old task has the same ID.
-        let published = Set(records.filter { $0.intentAccountSteamID == nil }.map {
-            WallpaperReference(provider: .steamWorkshop, sourceID: $0.id)
-        })
-        let foreign = Set(records.filter { record in
-            guard let owner = record.intentAccountSteamID else { return false }
-            guard let account, !account.isEmpty else { return true }
-            return !owner.utf8.elementsEqual(account.utf8)
-        }.map { WallpaperReference(provider: .steamWorkshop, sourceID: $0.id) }).subtracting(published)
-        let downloads = catalog.downloads.filter { !foreign.contains($0.providerReference) }
-        guard catalog.excludedDownloadReferences != excluded || downloads != catalog.downloads else { return }
+        var foreign = Set<WallpaperReference>()
+        for index in records.indices {
+            guard let owner = records[index].intentAccountSteamID else { continue }
+            if let account, !account.isEmpty, owner.utf8.elementsEqual(account.utf8) { continue }
+            foreign.insert(WallpaperReference(provider: .steamWorkshop, sourceID: records[index].id))
+        }
+        if !foreign.isEmpty {
+            for index in records.indices where records[index].intentAccountSteamID == nil {
+                foreign.remove(WallpaperReference(provider: .steamWorkshop, sourceID: records[index].id))
+                if foreign.isEmpty { break }
+            }
+        }
+        // Preserve source order. Do not copy unrelated provider rows unless a task is actually revoked.
+        var retained: [WallpaperContentItem]?
+        if !foreign.isEmpty {
+            let downloads = catalog.downloads
+            for index in downloads.indices {
+                if foreign.contains(downloads[index].providerReference) {
+                    if retained == nil { retained = Array(downloads[..<index]) }
+                } else {
+                    retained?.append(downloads[index])
+                }
+            }
+        }
+        guard retained != nil || catalog.excludedDownloadReferences != excluded else { return }
         var next = catalog
-        next.downloads = downloads
+        if let retained { next.downloads = retained }
         next.excludedDownloadReferences = excluded
         next.revision &+= 1
         catalog = next
