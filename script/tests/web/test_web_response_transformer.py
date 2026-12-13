@@ -365,6 +365,24 @@ class WebResponseTransformerTests(unittest.TestCase):
             expect(String(data: transformedCSSResponse, encoding: .utf8) == transformedScreenQualified, "CSS response retains authored qualifier semantics")
             expect(responseUTF8Decodes == beforeOpaqueResources + 2, "only transformable response bodies are decoded")
 
+            let cssURL = URL(fileURLWithPath: "/fixture/site.CSS")
+            let beforePlainCSS = responseUTF8Decodes
+            for original in [Data(), Data([0xff, 0x80]), Data("/* 星空🌌 */ @keyframes sky {} @media print {} @".utf8)] {
+                expect(WebWallpaperResponseTransformer.transform(original, fileURL: cssURL) == original,
+                       "CSS without an import marker preserves the original bytes")
+            }
+            expect(responseUTF8Decodes == beforePlainCSS, "CSS without an import marker skips UTF8 decoding")
+
+            let mixedImport = screenQualifiedImport.replacingOccurrences(of: "@import", with: "@ImPoRt")
+            let cssSuffix = "\nbody { color: blue; }\n" + screenQualifiedImport
+            let cssGap = "\n/* 🌙 e\u{301} */\n" + conditionalImport + "\n"
+            for lead in ["", "/*" + String(repeating: "@media ", count: 80) + "*/\n@import 'local.css';\n"] {
+                let original = lead + mixedImport + cssGap + layeredImport + cssSuffix
+                let expected = lead + transformedScreenQualified + cssGap + transformedLayered + cssSuffix
+                expect(WebWallpaperResponseTransformer.transform(Data(original.utf8), fileURL: cssURL) == Data(expected.utf8),
+                       "mixed imports preserve comments, case-insensitive matching, conditional and late rules byte for byte")
+            }
+
             let htmlURL = URL(fileURLWithPath: "/fixture/index.HTM")
             let noLink = Data([0xef, 0xbb, 0xbf]) + Data("<title>原作</title><script>const id = 'x';</script>".utf8)
             let beforePlainHTML = responseUTF8Decodes

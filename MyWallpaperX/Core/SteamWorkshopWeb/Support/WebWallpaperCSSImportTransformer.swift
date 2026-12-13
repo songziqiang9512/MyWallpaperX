@@ -16,22 +16,28 @@ enum WebWallpaperCSSImportTransformer {
         options: [.caseInsensitive]
     )
 
-    static func transform(_ css: String) -> String {
-        let source = css as NSString
-        let importRanges = topLevelImportRanges(in: source)
-        guard !importRanges.isEmpty else { return css }
-
-        let output = NSMutableString(string: css)
-        for range in importRanges.reversed() {
-            let statement = source.substring(with: range)
-            guard let rewritten = rewriteGoogleFontImport(statement) else { continue }
-            output.replaceCharacters(in: range, with: rewritten)
+    static func mayContainImport(in data: Data) -> Bool {
+        data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
+            guard bytes.count >= 2, let start = bytes.baseAddress else { return false }
+            let end = start + bytes.count - 1
+            var cursor = start
+            // Bound the preflight on dense input; only the parser decides what to rewrite.
+            for _ in 0..<32 {
+                guard cursor < end, let marker = memchr(cursor, 64, end - cursor) else { return false } // @
+                cursor = UnsafeRawPointer(marker) + 1
+                let initial = cursor.load(as: UInt8.self)
+                // Leave all non-ASCII case folding to the existing parser.
+                if initial >= 128 || initial == 73 || initial == 105 { return true } // I/i
+            }
+            return true
         }
-        return output as String
     }
 
-    private static func topLevelImportRanges(in source: NSString) -> [NSRange] {
-        var ranges: [NSRange] = []
+    static func transform(_ css: String) -> String {
+        let source = css as NSString
+        var replacement = ""
+        var rewriteStart: Int?
+        var copiedThrough = 0
         var cursor = skipIgnorables(in: source, from: 0)
         var allowsCharset = true
 
@@ -60,11 +66,25 @@ enum WebWallpaperCSSImportTransformer {
                   !statement.opensBlock else {
                 break
             }
-            if keyword == "import" { ranges.append(statement.range) }
+            if keyword == "import",
+               let rewritten = rewriteGoogleFontImport(source.substring(with: statement.range)) {
+                // Copy untouched spans once, using the parser's original UTF-16 offsets.
+                if rewriteStart == nil {
+                    rewriteStart = cursor
+                } else if copiedThrough < cursor {
+                    replacement += source.substring(with: NSRange(location: copiedThrough, length: cursor - copiedThrough))
+                }
+                replacement += rewritten
+                copiedThrough = NSMaxRange(statement.range)
+            }
             allowsCharset = false
             cursor = skipIgnorables(in: source, from: NSMaxRange(statement.range))
         }
-        return ranges
+        guard let rewriteStart else { return css }
+        let output = NSMutableString(string: css)
+        let range = NSRange(location: rewriteStart, length: copiedThrough - rewriteStart)
+        output.replaceCharacters(in: range, with: replacement)
+        return output as String
     }
 
     private static func consumeStatement(

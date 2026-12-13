@@ -11,7 +11,8 @@ enum WebWallpaperResponseTransformer {
         switch type {
         case "html", "htm":
             guard WebWallpaperHTMLTransformer.mayContainLink(in: data) else { return data }
-        case "css": break
+        case "css":
+            guard WebWallpaperCSSImportTransformer.mayContainImport(in: data) else { return data }
         default: return data
         }
         guard let source = String(data: data, encoding: .utf8) else { return data }
