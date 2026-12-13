@@ -800,6 +800,26 @@
             checks["steam-fresh-does-not-reuse-unchecked-warm-availability"] = warm.catalog.loadedProviders.contains(.steamWorkshop)
                 && warm.publishedRevisions[.steamWorkshop] == warm.revisions[.steamWorkshop]
                 && warm.catalog.downloads.first { $0.reference.sourceID == "warm-video" }?.publishedAvailability == .unavailable
+
+            func terminal(_ id: String, _ attempt: Int) -> SteamDownloadJob {
+                SteamDownloadJob(id: id, workshopItemId: "warm-web", title: "Web", state: .completed, attempt: attempt,
+                    queueOrdinal: 0, accountSteamId: "account-A", stagingPath: nil, failureMessage: nil,
+                    createdAt: Date(timeIntervalSince1970: 1), updatedAt: Date(timeIntervalSince1970: 2))
+            }
+            func webPlayable(after jobs: [SteamDownloadJob]) async -> Bool {
+                warm.replaceSteam(source.downloads, jobs: jobs, account: "account-A", loaded: true)
+                await warm.steamTask?.value
+                return warm.catalog.downloads.first { $0.reference.sourceID == "warm-web" }?.capabilities.contains(.play) == true
+            }
+            let first = terminal("\u{e9}", 1)
+            _ = await webPlayable(after: [first, terminal("\u{e9}", 2)])
+            try FileManager.default.removeItem(at: entry)
+            checks["terminal-change-ignores-later-duplicate-job-ids"] =
+                await webPlayable(after: [first, terminal("\u{e9}", 3)])
+            checks["terminal-id-byte-change-rechecks-selected-web-entry"] =
+                !(await webPlayable(after: [terminal("e\u{301}", 1), terminal("e\u{301}", 3)]))
+            try Data("<html></html>".utf8).write(to: entry)
+            checks["removing-terminal-job-rechecks-original-item"] = await webPlayable(after: [])
         }
         do {
             func row(_ provider: WallpaperProvider, _ id: String, size: Int64 = 3,

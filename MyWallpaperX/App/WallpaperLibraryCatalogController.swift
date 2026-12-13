@@ -351,16 +351,32 @@ import Foundation
         }
     }
 
-    private func replaceSteam(_ records: [SteamWorkshopDownloadRecord], jobs: [SteamDownloadJob], account: String?, loaded: Bool) {
-        let oldTerminal = Dictionary(latestSteamJobs.filter { $0.isTerminal }.map { (Data($0.id.utf8), $0) },
-                                     uniquingKeysWith: { first, _ in first })
-        let newTerminal = Dictionary(jobs.filter { $0.isTerminal }.map { (Data($0.id.utf8), $0) },
-                                     uniquingKeysWith: { first, _ in first })
-        for id in Set(oldTerminal.keys).union(newTerminal.keys) where oldTerminal[id] != newTerminal[id] {
-            if let job = newTerminal[id] ?? oldTerminal[id] {
-                steamRefreshReferences.insert(WallpaperReference(provider: .steamWorkshop, sourceID: job.workshopItemId))
-            }
+    private func markSteamTerminalChanges(from previous: [SteamDownloadJob], to jobs: [SteamDownloadJob]) {
+        // Active updates need no file probes. Equal terminal jobs must also have
+        // byte-identical IDs, since String equality merges Unicode spellings.
+        let changed = previous.count != jobs.count || jobs.indices.contains { index in
+            guard previous[index].isTerminal || jobs[index].isTerminal else { return false }
+            return !previous[index].id.utf8.elementsEqual(jobs[index].id.utf8) || previous[index] != jobs[index]
         }
+        guard changed else { return }
+
+        func terminalIndices(_ rows: [SteamDownloadJob]) -> [Data: Int] {
+            Dictionary(rows.indices.lazy.filter { rows[$0].isTerminal }.map { (Data(rows[$0].id.utf8), $0) },
+                       uniquingKeysWith: { first, _ in first })
+        }
+        let oldTerminal = terminalIndices(previous)
+        let newTerminal = terminalIndices(jobs)
+        for (id, index) in newTerminal {
+            if let old = oldTerminal[id], previous[old] == jobs[index] { continue }
+            steamRefreshReferences.insert(WallpaperReference(provider: .steamWorkshop, sourceID: jobs[index].workshopItemId))
+        }
+        for (id, index) in oldTerminal where newTerminal[id] == nil {
+            steamRefreshReferences.insert(WallpaperReference(provider: .steamWorkshop, sourceID: previous[index].workshopItemId))
+        }
+    }
+
+    private func replaceSteam(_ records: [SteamWorkshopDownloadRecord], jobs: [SteamDownloadJob], account: String?, loaded: Bool) {
+        markSteamTerminalChanges(from: latestSteamJobs, to: jobs)
         latestSteamJobs = jobs
         steamTask?.cancel()
         let previous = catalog.downloads
