@@ -93,6 +93,25 @@ assert.equal(main.messages.length, 5, 'click permission is part of the shared co
 assert.equal(main.messages[4].regions[0].allowsClick, true);
 main.project();
 assert.equal(main.messages.length, 5);
+const capped = fixture(true);
+const sample = capped.context.document.querySelectorAll()[0];
+let reads = 0, snapshotSize = 0;
+const tiny = { ...sample, getBoundingClientRect() { snapshotSize = reads; return { width: 1, height: 1 }; } };
+const canvas = { ...sample, tagName: 'CANVAS' };
+const nodes = { length: 400, [Symbol.iterator]: Array.prototype.values };
+for (let i = 0; i < nodes.length; i++) {
+  Object.defineProperty(nodes, i, { get() { reads++; return i === 0 ? tiny : i === 23 ? canvas : sample; } });
+}
+capped.context.document.querySelectorAll = () => nodes;
+capped.project();
+assert.equal(reads, 24, 'the static NodeList tail is not copied');
+assert.equal(snapshotSize, 24, 'capture the entire prefix before invoking geometry callbacks');
+const regions = capped.messages[0].regions;
+assert.equal(regions.length, 23, 'tiny first node is not replaced by match 25');
+assert.equal(regions[0].id, 'button-default-2');
+assert.equal(regions[22].id, 'canvas-default-24');
+assert.equal(regions[22].allowsDrag, true);
+
 const child = fixture(false);
 for (let i = 0; i < 20; i++) child.project();
 assert.equal(child.queries(), 0, 'subframe auto projection exits before the DOM scan');

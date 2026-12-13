@@ -68,18 +68,10 @@ let webCompatibilityScriptDOMLifecycleMutation = #"""
         if (typeof window.__myWallpaperRegisterInteractiveRegions !== 'function') return;
         const rootWidth = Math.max(window.innerWidth || 0, 1);
         const rootHeight = Math.max(window.innerHeight || 0, 1);
-        const selector = [
-          'a[href]',
-          'button',
-          '[role="button"]',
-          '[onclick]',
-          '[draggable="true"]',
-          'input:not([type="hidden"])',
-          'select',
-          'textarea',
-          'canvas'
-        ].join(',');
-        const candidates = Array.from(document.querySelectorAll(selector)).slice(0, 24);
+        const selector = 'a[href],button,[role="button"],[onclick],[draggable="true"],'
+          + 'input:not([type="hidden"]),select,textarea,canvas';
+        // The cap applies to DOM order before filtering, not to the first 24 visible matches.
+        const candidates = Array.prototype.slice.call(document.querySelectorAll(selector), 0, 24);
         const regions = candidates.map((element, index) => {
           if (!element || typeof element.getBoundingClientRect !== 'function') return null;
           const rect = element.getBoundingClientRect();
