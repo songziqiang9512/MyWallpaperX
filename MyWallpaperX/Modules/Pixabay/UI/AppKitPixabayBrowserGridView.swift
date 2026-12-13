@@ -62,7 +62,17 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
     var orderedSelection: [WallpaperReference] { collectionView.selectedReferences(in: orderedIDs.lazy.map(Self.reference)) }
     var selectedPrimaryAction: (() -> Void)? { selectedItem.flatMap { primaryAction(for: $0.id) } }
     private var currentColumnCount = 1
-    private var itemsByID:  [Int: PixabayVideoItem] = [:]
+
+    // Deferred deliveries must resolve IDs against their own rows, not a newer service index.
+    private struct GridItems {
+        let rows: [PixabayVideoItem]
+        let positions: [Int: Int]
+
+        subscript(id: Int) -> PixabayVideoItem? {
+            positions[id].map { rows[$0] }
+        }
+    }
+    private var itemsByID = GridItems(rows: [], positions: [:])
     private var lastConsumedProgress: [Int: Double] = [:]
     private var lastPrioritizedVisibleIDs: [Int]?
     private var lastPrioritizedRequest: ThumbnailRequest?
@@ -271,19 +281,23 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
 
     private func applyItems(_ items: [PixabayVideoItem]) {
         let previousSelection = selectedItem
-        var byID: [Int: PixabayVideoItem] = [:]
-        byID.reserveCapacity(items.count)
-        for item in items { byID[item.id] = item }
-        let nextIDs = items.map(\.id)
-        let changedIDs = Set(items.compactMap { item -> Int? in
-            guard let previous = itemsByID[item.id], previous != item else { return nil }
-            return item.id
-        })
+        var nextIDs: [Int] = []
+        nextIDs.reserveCapacity(items.count)
+        var positions = [Int: Int](minimumCapacity: items.count)
+        var changedIDs = Set<Int>()
+        for index in items.indices {
+            let id = items[index].id
+            nextIDs.append(id)
+            positions[id] = index
+            if let previous = itemsByID.positions[id], itemsByID.rows[previous] != items[index] {
+                changedIDs.insert(id)
+            }
+        }
         let topologyChanged = orderedIDs != nextIDs
         guard topologyChanged || !changedIDs.isEmpty else { return }
 
-        itemsByID = byID
-        collectionView.reconcileSelection(contains: { Int($0.sourceID).flatMap { byID[$0] } != nil })
+        itemsByID = GridItems(rows: items, positions: positions)
+        collectionView.reconcileSelection(contains: { Int($0.sourceID).flatMap { positions[$0] } != nil })
         if let current = selectedItem, previousSelection != current { onSelectionChange?(current) }
         lastPrioritizedVisibleIDs = nil
         guard topologyChanged else {
@@ -306,7 +320,7 @@ final class AppKitPixabayBrowserContainerView: NSView, ModuleFocusable, ListThum
             && nextIDs.prefix(previousIDs.count).elementsEqual(previousIDs)
         let animated = lastLoadedCount != 0 && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !isAppend
         lastLoadedCount = items.count
-        dataSource.apply(snap, animatingDifferences: animated) { [weak self] in
+        dataSource.apply(snap, animatingDifferences: animated) { [weak self, changedIDs] in
             // Animated topology changes do not reconfigure retained rows.
             // Read current DTOs/native identifiers if a later apply won first.
             if !changedIDs.isEmpty { self?.reloadVisibleItems(forIDs: changedIDs) }

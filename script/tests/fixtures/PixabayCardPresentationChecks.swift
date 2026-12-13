@@ -68,8 +68,9 @@ import QuartzCore
         onDownload: { downloads.append($0) }, onSetAsWallpaper: { applications.append($0) })
     grid.makeOrganization = { item in configurations[item.id, default: 0] += 1; return nil }
     grid.onInspect = { inspections.append($0) }
-    var selections: [Int?] = []
-    grid.onSelectionChange = { selections.append($0?.id) }
+    var selectionEvents: [PixabayVideoItem?] = []
+    var selections: [Int?] { selectionEvents.map { $0?.id } }
+    grid.onSelectionChange = { selectionEvents.append($0) }
     let window = CardWindow(contentRect: NSRect(x: 120, y: 120, width: 900, height: 620),
         styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     window.toolbarStyle = .unified
@@ -180,6 +181,14 @@ import QuartzCore
     key(123)
     facts.expect("Pixabay-arrow-only-selects-and-reports-current-content-for-an-existing-inspector", selections.last! == 601
         && grid.keyboardFocusedID == 601 && inspections.count == beforeSelectionDetails + 1, selectionReceipt())
+    let beforeMetadata = selectionEvents.count
+    service.items = [updated, neighbor]
+    service.items = [updated, neighbor]
+    service.items = [final, neighbor]
+    _ = waitUntil { selectionEvents.count > beforeMetadata && grid.selectedItem == final }
+    facts.expect("Pixabay-selected-metadata-notifies-in-order-without-echo-or-focus-loss",
+        Array(selectionEvents.dropFirst(beforeMetadata)) == [updated, final] && grid.keyboardFocusedID == 601
+            && currentCard(601)?.presentedItem == final && inspections.count == beforeSelectionDetails + 1, selectionReceipt())
     key(36)
     key(36, repeated: true)
     facts.expect("Pixabay-Return-downloads-the-current-fixed-ID-once-without-opening-details", grid.selectedItem == final
