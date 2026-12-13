@@ -130,23 +130,30 @@ nonisolated enum SceneAuthoredShaderSyntaxAnalyzer {
             ))
         }
         for index in tokens.indices.dropLast() {
-            guard let valueType = SceneAuthoredShaderValueType(
-                authoredName: tokens[index].text
-            ), tokens[index + 1].kind == .identifier else { continue }
+            guard tokens[index + 1].kind == .identifier,
+                  let valueType = SceneAuthoredShaderValueType(authoredName: tokens[index].text)
+            else { continue }
             record(index + 1, type: valueType.rawValue, typeIndex: index)
             guard index + 2 < tokens.count,
                   tokens[index + 2].text != "(" else { continue }
             var depth = 0
             var cursor = index + 2
-            while cursor < tokens.count {
-                let text = tokens[cursor].text
-                if depth == 0, [";", ")", "{", "}"].contains(text) { break }
-                if ["(", "["].contains(text) { depth += 1 }
-                if [")", "]"].contains(text) { depth -= 1 }
-                if text == ",", depth == 0, cursor + 2 < tokens.count,
-                   tokens[cursor + 1].kind == .identifier,
-                   ["=", ";", ",", "["].contains(tokens[cursor + 2].text) {
-                    record(cursor + 1, type: valueType.rawValue, typeIndex: index)
+            scan: while cursor < tokens.count {
+                switch tokens[cursor].text {
+                case ";", "{", "}":
+                    if depth == 0 { break scan }
+                case "(", "[": depth += 1
+                case ")":
+                    if depth == 0 { break scan }
+                    depth -= 1
+                case "]": depth -= 1
+                case ",":
+                    if depth == 0, cursor + 2 < tokens.count,
+                       tokens[cursor + 1].kind == .identifier,
+                       ["=", ";", ",", "["].contains(tokens[cursor + 2].text) {
+                        record(cursor + 1, type: valueType.rawValue, typeIndex: index)
+                    }
+                default: break
                 }
                 cursor += 1
             }

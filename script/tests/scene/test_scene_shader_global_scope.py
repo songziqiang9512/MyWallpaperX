@@ -23,6 +23,12 @@ SCOPE_FACTS = r'''
         var referenced: [String: Bool] = [:]
         var referenceTokenSites: [String: [[Int]]] = [:]
         if let unit = syntax.unit {
+            if let bindings = unit.bindingFacts {
+                let globals = bindings.globalDeclarations
+                result["globalDeclarationTypes"] = globals.mapValues { $0.map(\.type) }
+                result["uniqueGlobalValueTypes"] = SceneAuthoredShaderSyntaxAnalyzer
+                    .uniqueValueDeclarations(from: globals).mapValues { $0.type }
+            }
             let globalTokens = SceneAuthoredShaderGlobalReferenceAnalyzer.referenceTokens(in: unit)
             for declaration in unit.declarations {
                 references[declaration.name] = SceneAuthoredShaderGlobalReferenceAnalyzer
@@ -827,6 +833,18 @@ void main() {
                     pixels = self.probe.pixels(result, directory)
                     record["pixels"] = pixels
                     self.assert_pixels(name, pixels, "uv-offset")
+
+    def test_global_declarators_preserve_comma_depth_and_array_shape(self) -> None:
+        # Only lexical ownership is at issue, not constant initializer legality.
+        fragment = """float bins[2];
+vec2 first = vec2(0.0, bins[1]), second;
+void main() { float local = 0.0; gl_FragColor = vec4(first, second); }
+"""
+        result, _ = self.probe.compile(fragment, resource="global-declarators")
+        self.assertEqual(result["syntaxDiagnostics"], [])
+        self.assertEqual(result["globalDeclarationTypes"],
+            {"bins": ["float"], "first": ["float2"], "second": ["float2"]})
+        self.assertEqual(result["uniqueGlobalValueTypes"], {"first": "float2", "second": "float2"})
 
     def test_struct_array_dimension_preserves_real_global_reference_fact(self) -> None:
         fragment, references = marked_fragment("""varying vec2 signal;
