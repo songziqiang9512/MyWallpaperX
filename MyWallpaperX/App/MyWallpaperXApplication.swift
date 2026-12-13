@@ -108,6 +108,7 @@ enum MyWallpaperXApplication {
                 userCollectionsStartup = try LibraryCollectionsStartupAdmission.waitForResult {
                     try await LibraryCollectionsStartupAdmission.prepare(at: url)
                 }
+                personalSettingsRecoveryURL = url.deletingLastPathComponent().appendingPathComponent("personal-settings-import.json")
             } catch {
                 let alert = NSAlert()
                 alert.messageText = String(localized: "The library didn’t finish starting")
@@ -115,10 +116,6 @@ enum MyWallpaperXApplication {
                 _ = runAppAlert(alert)
                 return
             }
-        }
-        if !usesDirectPlaybackHarness, let url = try? LibraryCollectionsStartupAdmission.databaseURL() {
-            let recoveryURL = url.deletingLastPathComponent().appendingPathComponent("personal-settings-import.json")
-            personalSettingsRecoveryURL = recoveryURL
         }
         let delegate = AppDelegate()
         app.delegate = delegate

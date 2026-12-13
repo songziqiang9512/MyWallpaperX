@@ -280,48 +280,49 @@ import AppKit
 
         let oldAnchor = visibleAnchor()
         let wasAtTop = scrollView.isGridAtTop
-        var replacedCells = Set(zip(self.items, items).enumerated().compactMap { index, pair in
-            pair.0.reference == pair.1.reference && pair.0.providerReference.provider != pair.1.providerReference.provider
-                ? IndexPath(item: index, section: 0) : nil
-        })
-        if let needsCellReplacement, !orderChanged, !entering {
-            for path in collection.indexPathsForVisibleItems() where items.indices.contains(path.item) {
-                if let cell = collection.item(at: path), needsCellReplacement(cell, items[path.item]) {
-                    replacedCells.insert(path)
-                }
-
+        let reloadTopology = orderChanged || entering || headerChanged || footerChanged
+        var replacedCells = Set<IndexPath>()
+        if !reloadTopology {
+            // Equal references in the same order; only the owning provider or cell class can change.
+            for index in items.indices where self.items[index].providerReference.provider != items[index].providerReference.provider {
+                replacedCells.insert(IndexPath(item: index, section: 0))
             }
-
+            if let needsCellReplacement {
+                for path in collection.indexPathsForVisibleItems() where items.indices.contains(path.item) {
+                    if let cell = collection.item(at: path), needsCellReplacement(cell, items[path.item]) {
+                        replacedCells.insert(path)
+                    }
+                }
+            }
         }
 
-        var changedProvider = false
-        if orderChanged {
-            let previous = Dictionary(uniqueKeysWithValues: self.items.map { ($0.reference, $0.providerReference.provider) })
-            changedProvider = items.contains { value in previous[value.reference].map { $0 != value.providerReference.provider } == true }
-            if let needsCellReplacement, !changedProvider {
-                let incoming = Dictionary(uniqueKeysWithValues: items.map { ($0.reference, $0) })
-                changedProvider = collection.visibleItems().contains { cell in
-                    guard let reference = cell.representedObject as? WallpaperReference, let value = incoming[reference] else { return false }
-                    return needsCellReplacement(cell, value)
-                }
-
+        // Reloading replaces all cells. Only an animated diff needs to match surviving owners.
+        var animateStructure = animatesStructure && orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
+            && !self.items.isEmpty && viewportIsVisible
+        var incoming: [WallpaperReference: Int] = [:]
+        if animateStructure {
+            incoming = Dictionary(uniqueKeysWithValues: items.indices.lazy.map { (items[$0].reference, $0) })
+            animateStructure = !self.items.contains { previous in
+                guard let index = incoming[previous.reference] else { return false }
+                return previous.providerReference.provider != items[index].providerReference.provider
             }
-
+            if animateStructure, let needsCellReplacement {
+                animateStructure = !collection.visibleItems().contains { cell in
+                    guard let reference = cell.representedObject as? WallpaperReference, let index = incoming[reference] else { return false }
+                    return needsCellReplacement(cell, items[index])
+                }
+            }
         }
-
-        let animateStructure = animatesStructure && orderChanged && !entering && !zoomChanged && !headerChanged && !footerChanged
-            && !changedProvider && !self.items.isEmpty && viewportIsVisible
         let difference = animateStructure ? items.map(\.reference).difference(from: self.items.map(\.reference)).inferringMoves() : nil
         footerLabel.stringValue = footerText ?? ""
         applying = true
         defer { applying = false }
         if animateStructure {
-            let retained = Set(items.map(\.reference))
-            for cell in collection.visibleItems() where (cell.representedObject as? WallpaperReference).map(retained.contains) != true {
+            for cell in collection.visibleItems() where (cell.representedObject as? WallpaperReference).flatMap({ incoming[$0] }) == nil {
                 invalidateAccessibilityActivation(cell); setCellVisible?(cell, nil)
             }
 
-        } else if orderChanged || entering || headerChanged || footerChanged {
+        } else if reloadTopology {
             collection.visibleItems().forEach { invalidateAccessibilityActivation($0); setCellVisible?($0, nil) }
         } else if !replacedCells.isEmpty {
             replacedCells.compactMap { collection.item(at: $0) }.forEach(invalidateAccessibilityActivation)
@@ -382,7 +383,7 @@ import AppKit
                     self.scheduleViewport()
                 })
             }
-        } else if orderChanged || entering || headerChanged || footerChanged {
+        } else if reloadTopology {
             collection.reloadData()
         } else if !replacedCells.isEmpty {
             collection.reloadItems(at: replacedCells)
@@ -831,7 +832,7 @@ import AppKit
     func collectionView(_ collectionView: NSCollectionView, didSelectItemsAt indexPaths: Set<IndexPath>) {
         guard !applying else { return }
         let references = Set(collectionView.selectionIndexPaths.compactMap { item(at: $0)?.reference })
-        let focus = indexPaths.sorted().last.flatMap { item(at: $0)?.reference }
+        let focus = indexPaths.max().flatMap { item(at: $0)?.reference }
         select(references, focus: focus)
     }
     func collectionView(_ collectionView: NSCollectionView, shouldDeselectItemsAt indexPaths: Set<IndexPath>) -> Set<IndexPath> {
