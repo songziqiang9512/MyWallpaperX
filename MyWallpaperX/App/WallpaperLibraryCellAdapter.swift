@@ -78,39 +78,49 @@ import Combine
     /// cards keep their existing priority and producers; an earlier prefetch
     /// remains leased while it becomes visible, without starting another one.
     func updateViewport(visible: [WallpaperContentItem], prefetch: [WallpaperContentItem], request: ThumbnailRequest? = nil) {
-        let visible = visible.filter { $0.publishedAvailability.isAvailable }
-        let prefetch = prefetch.filter { $0.publishedAvailability.isAvailable }
-        let wanted = Set((visible + prefetch).map(\.providerReference))
+        var wanted = Set<WallpaperReference>(minimumCapacity: visible.count + prefetch.count)
+        func availableIndices(_ items: [WallpaperContentItem]) -> [Int] {
+            var indices: [Int] = []
+            indices.reserveCapacity(items.count)
+            for index in items.indices where items[index].publishedAvailability.isAvailable {
+                wanted.insert(items[index].providerReference)
+                indices.append(index)
+            }
+            return indices
+        }
+        let visibleIndices = availableIndices(visible)
+        let prefetchIndices = availableIndices(prefetch)
         let sources = resolveSources(for: wanted)
         var videoRevisions: [Data: String] = [:]
         func video(_ content: WallpaperContentItem) -> VideoWallpaper? {
-            guard case .video(let value) = sources[content.providerReference, default: .missing] else { return nil }
+            guard content.providerReference.provider == .videoLibrary,
+                  case .video(let value) = sources[content.providerReference] else { return nil }
             if let revision = content.metadata.resourceRevision { videoRevisions[Data(value.id.utf8)] = revision }
             return value
         }
-        let visibleVideos = visible.compactMap(video)
-        let prefetchedVideos = prefetch.compactMap(video)
+        let visibleVideos = visibleIndices.compactMap { video(visible[$0]) }
+        let prefetchedVideos = prefetchIndices.compactMap { video(prefetch[$0]) }
         videoThumbnails.replacePrefetch(with: prefetchedVideos, retainingVisible: visibleVideos, request: request,
                                         sourceRevisions: videoRevisions)
         videoThumbnails.updateVisiblePreviewDemand(with: visibleVideos, sourceRevisions: videoRevisions)
         for reference in Array(prefetches.keys) where !wanted.contains(reference) {
             prefetches.removeValue(forKey: reference)?.cancel()
         }
-        let nearby = Set(prefetch.map(\.providerReference))
+        guard !wanted.isEmpty else { return }
         let requestKey = request.map { "\($0.width)x\($0.height):\($0.mode == .fill ? "fill" : "fit")" } ?? ""
         let steamPixelLimit = request.map { min(800, GridThumbnailDecoder.pixelLimit(width: CGFloat($0.width), scale: 1)) } ?? 256
-        var seen = Set<WallpaperReference>()
-        for content in prefetch + visible {
+        // Neighbors claim each reference first. A visible-only row may
+        // retain an existing lease, but it must not start another one.
+        func reconcile(_ content: WallpaperContentItem, isNearby: Bool) {
             let reference = content.providerReference
-            guard seen.insert(reference).inserted else { continue }
+            guard wanted.remove(reference) != nil else { return }
             let source = sources[reference, default: .missing]
-            if case .video = source { continue }
-            let isNearby = nearby.contains(reference)
-            guard isNearby || prefetches[reference] != nil else { continue }
+            if case .video = source { return }
+            guard isNearby || prefetches[reference] != nil else { return }
             let assets = prefetchAssets(content, source: source, requestKey: requestKey, steamPixelLimit: steamPixelLimit)
-            if let old = prefetches[reference], old.assets == assets, old.isWarm() { continue }
+            if let old = prefetches[reference], old.assets == assets, old.isWarm() { return }
             prefetches.removeValue(forKey: reference)?.cancel()
-            guard isNearby else { continue }
+            guard isNearby else { return }
             let demand = Prefetch(assets: assets)
             switch source {
             case .image(let value):
@@ -141,7 +151,7 @@ import Combine
                 preview.configure(previewURL: urls.primary, fallbackImageURL: urls.fallback, fallbackVideoURL: value.videoURL,
                     refreshToken: steam.previewReloadToken, maxPixelSize: steamPixelLimit)
             case .onlineImage(let record):
-                guard let url = OnlineImageLibrary.shared.localURL(for: record) else { continue }
+                guard let url = OnlineImageLibrary.shared.localURL(for: record) else { return }
                 let cancellation = ThumbnailCacheRequestCancellation()
                 demand.cancel = { cancellation.cancel() }
                 demand.isWarm = { !cancellation.cancelled }
@@ -149,10 +159,12 @@ import Combine
                     guard !cancellation.cancelled, case .image = result else { return }
                     demand?.isWarm = { !cancellation.cancelled && cache.hasCachedResult(forKey: url.path, request: request) }
                 }
-            case .video, .missing: continue
+            case .video, .missing: return
             }
             prefetches[reference] = demand
         }
+        for index in prefetchIndices { reconcile(prefetch[index], isNearby: true) }
+        for index in visibleIndices { reconcile(visible[index], isNearby: false) }
     }
 
     func repairVisiblePreviews() { videoThumbnails.repairVisiblePreviews() }

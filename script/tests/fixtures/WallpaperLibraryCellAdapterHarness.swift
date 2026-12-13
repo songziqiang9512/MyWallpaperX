@@ -826,6 +826,18 @@ final class AdapterCollectionDataSource: NSObject, NSCollectionViewDataSource {
         adapter.updateViewport(visible: [], prefetch: [sizeVideo, sizeImage], request: .init(width: 640, height: 640, mode: .fill))
         checks["same-target-keeps-the-current-prefetch-lease"] =
             !sizeLease.cancelled && SILThumbnailProvider.requests.count == sizeCount
+        let otherImageVersion = content(.staticImageLibrary, "size-image", resourceRevision: "other")
+        let unavailableNeighbor = content(.staticImageLibrary, "size-image", capabilities: [.inspect], resourceRevision: "absent")
+        let nearVideo = content(.videoLibrary, "size-video", resourceRevision: "near")
+        adapter.updateViewport(visible: [otherImageVersion, revisedVideo],
+            prefetch: [unavailableNeighbor, sizeImage, otherImageVersion, nearVideo, sizeVideo],
+            request: .init(width: 640, height: 640, mode: .fill))
+        checks["first-available-neighbor-retains-lease-before-visible-or-duplicate-version"] =
+            !sizeLease.cancelled && SILThumbnailProvider.requests.count == sizeCount
+        checks["video-preserves-duplicates-and-last-nonnil-revision-across-both-lists"] =
+            AppKitThumbnailProvider.batches.last?.0 == ["size-video", "size-video"]
+            && AppKitThumbnailProvider.batches.last?.1 == ["size-video"]
+            && AppKitThumbnailProvider.observedVideoRevisions[Data("size-video".utf8)] == "near"
         adapter.updateViewport(visible: [], prefetch: [sizeVideo, sizeImage], request: .init(width: 320, height: 320, mode: .fill))
         checks["new-target-retires-obsolete-nearby-interest"] = sizeLease.cancelled
             && SILThumbnailProvider.requests.count == sizeCount + 1 && SILThumbnailProvider.thumbnailRequests.last == ThumbnailRequest(width: 320, height: 320, mode: .fill)
