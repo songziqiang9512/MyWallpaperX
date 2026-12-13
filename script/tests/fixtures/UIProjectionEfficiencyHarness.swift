@@ -1,7 +1,7 @@
 // Production bodies are inserted by test_ui_projection_efficiency.py. Services,
 // grid rendering, and diffable application are recording boundaries; Combine,
-// dispatch delivery, NSViewController replacement and snapshots use platform
-// implementations. The separate downloaded-source gate covers filesystem facts.
+// dispatch delivery and snapshots use platform implementations. Selection goes
+// through the same keyboard collection and binding as the browser grid.
 import AppKit
 import Combine
 import Foundation
@@ -11,7 +11,6 @@ struct PixabayVideoItem: Equatable {
     var previewThumbnailURL: URL? { URL(string: "https://fixture.invalid/\(id).jpg")! }
 }
 @MainActor final class PixabayService: ObservableObject {
-    static let shared = PixabayService()
     static var downloadDirectory = URL(fileURLWithPath: "/not-configured")
     @Published var items: [PixabayVideoItem] = []
     @Published var downloadingIDs: Set<Int> = []
@@ -27,8 +26,6 @@ enum ModuleIdentifier: String { case pixabay }
     static func permitsInput(in window: NSWindow?) -> Bool { window?.attachedSheet == nil }
 }
 extension Notification.Name {
-    static let inspectorHostDidPresent = Self("fixture.inspector.present")
-    static let inspectorHostDidClose = Self("fixture.inspector.close")
     static let moduleDidBecomeActive = Self("fixture.module.active")
 }
 @MainActor final class AppKitPixabayBrowserItem: NSCollectionViewItem {
@@ -58,7 +55,8 @@ extension Notification.Name {
         inspectAction = onInspect
     }
     func beginDisplayingThumbnail(request: ThumbnailRequest?) {}
-    func setKeyboardFocus(_ focused: Bool) { isSelected = focused }
+    var highlighted = false
+    func updateBrowseSelection(highlighted: Bool, selecting: Bool) { self.highlighted = highlighted }
     func updateOrganization(_ actions: WallpaperInspectorActions?, for itemID: Int) {
         // A recording boundary only: the complete real card gate proves its
         // wrong-ID guard. Do not reproduce that guard as this gate's oracle.
@@ -66,6 +64,20 @@ extension Notification.Name {
     }
 }
 @MainActor final class RecordingCollection: NSResponder {
+    let owner: SteamWorkshopKeyboardCollectionView
+    init(selection: WallpaperLibrarySelectionBinding) {
+        owner = SteamWorkshopKeyboardCollectionView(selection: selection)
+        super.init()
+    }
+    required init?(coder: NSCoder) { nil }
+    func select<C: RandomAccessCollection>(at index: C.Index, in order: C,
+        action: SteamWorkshopKeyboardCollectionView.SelectionAction) -> Bool where C.Element == WallpaperReference {
+        owner.select(at: index, in: order, action: action)
+    }
+    func reconcileSelection(contains: (WallpaperReference) -> Bool) {
+        owner.reconcileSelection(contains: contains)
+    }
+
     var visible: Set<IndexPath> = []
     var cells: [IndexPath: NSCollectionViewItem] = [:]
     func makeItem(withIdentifier: NSUserInterfaceItemIdentifier, for indexPath: IndexPath) -> NSCollectionViewItem { AppKitPixabayBrowserItem() }
@@ -112,9 +124,6 @@ extension Notification.Name {
         guard indexPath.section == 0, identifiers.indices.contains(indexPath.item) else { return nil }
         return identifiers[indexPath.item]
     }
-    func indexPath(for item: Item) -> IndexPath? {
-        identifiers.firstIndex(of: item).map { IndexPath(item: $0, section: 0) }
-    }
     func materializeVisible() {
         for indexPath in collectionView.visible where indexPath.item < identifiers.count {
             collectionView.cells[indexPath] = provider(collectionView, indexPath, identifiers[indexPath.item])
@@ -129,28 +138,28 @@ extension Notification.Name {
     var onSetAsWallpaper: (PixabayVideoItem) -> Void = { _ in }
     var onInspect: ((PixabayVideoItem) -> Void)?
     var onSelectionChange: ((PixabayVideoItem?) -> Void)?
-    var keyboardFocusedID: Int?
+    let selection = WallpaperLibrarySelectionProbe().binding
     var cancellables = Set<AnyCancellable>()
     var orderedIDs: [Int] = []
-    var itemsByID: [Int: PixabayVideoItem] = [:]
+    // ONLINE_ROWS
     var lastConsumedProgress: [Int: Double] = [:]
     var lastPrioritizedVisibleIDs: [Int]?
     var lastPrioritizedRequest: ThumbnailRequest?
     var isThumbnailDemandUpdateScheduled = false
     var canLoadThumbnails = true
     let window: NSWindow? = nil
-    let flowLayout = NSCollectionViewFlowLayout()
     var thumbnailRequest: ThumbnailRequest? { .init(width: 512, height: 512, mode: .fill) }
     var lastLoadedCount = 0
-    let scrollView = NSScrollView()
-    let collectionView = RecordingCollection()
+    let scrollView = WallpaperGridScrollView()
+    lazy var collectionView = RecordingCollection(selection: selection)
     // ONLINE_ORGANIZATION_FACTORY
     // ONLINE_PROVIDER
     init(_ service: PixabayService) { self.service = service }
     func bind() {
+        let cv = collectionView.owner
+        // ONLINE_SELECTION_CALLBACK
         // ONLINE_BINDINGS
     }
-    func scheduleLayoutItemSizeUpdate() {}
     func checkLoadMore() {}
     func requestFocus() {}
     func pauseThumbnailDemand() { service.cancelThumbnailPrefetch() }
@@ -170,6 +179,7 @@ extension Notification.Name {
         PixabayService.downloadDirectory = downloadRoot
         var checks: [String: Bool] = [:]
         try testOnline(&checks)
+        testSelection(&checks)
         testOrganization(&checks)
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
@@ -267,7 +277,7 @@ extension Notification.Name {
         transient?.bind()
         pump(0.25)
         let retainedCell = transient!.collectionView.cell(0)
-        weak var weakOnline = transient
+        weak let weakOnline = transient
         transient = nil
         checks["onlineCombineProviderAndCellActionsDoNotRetainContainer"] = weakOnline == nil
         retainedCell.downloadAction?()
@@ -275,6 +285,46 @@ extension Notification.Name {
         service.downloadProgressByID = [1: 0.99]
         pump(0.25)
         checks["onlineReleasedContainerIsNotRevivedByQueuedProgress"] = weakOnline == nil
+    }
+
+    @MainActor static func testSelection(_ checks: inout [String: Bool]) {
+        let service = PixabayService(), grid = PixabayProbe(service)
+        let a = PixabayVideoItem(id: 51), b = PixabayVideoItem(id: 52)
+        let revision = PixabayVideoItem(id: 51, title: "revised")
+        var events: [PixabayVideoItem?] = [], opened: [PixabayVideoItem] = []
+        grid.onSelectionChange = { events.append($0) }
+        grid.onInspect = { opened.append($0) }
+        grid.collectionView.visible = [IndexPath(item: 0, section: 0), IndexPath(item: 1, section: 0)]
+        grid.bind()
+        service.items = [a, b]
+        pump(0.25)
+        let first = grid.collectionView.cell(0), second = grid.collectionView.cell(1)
+        first.inspectAction?()
+        let beforeA = first.states.count, beforeB = second.states.count
+        service.items = [revision, b]
+        service.items = [revision, b]
+        pump()
+        checks["onlineSelectedRevisionNotifiesOnceAndOnlyRefreshesItsCard"] = events == [a, revision]
+            && opened == [a] && grid.selectedItem == revision && first.highlighted && !second.highlighted
+            && first.states.count == beforeA + 1 && first.states.last?.title == revision.title && second.states.count == beforeB
+
+        events.removeAll()
+        grid.dataSource.defersApplications = true
+        service.items = [b, revision]
+        pump()
+        grid.dataSource.finishPendingApplication()
+        let moved = grid.collectionView.cell(1)
+        checks["onlineSelectionFollowsIDAcrossReorder"] = moved.states.last?.id == a.id && moved.highlighted
+            && !grid.collectionView.cell(0).highlighted && grid.selectedItem == revision && events.isEmpty
+
+        events.removeAll()
+        service.items = [b]
+        pump()
+        let state = grid.selection.current()
+        checks["onlineRemovedSelectionClearsBeforeDeferredHandoff"] = grid.dataSource.identifiers == [52, 51]
+            && state.focusedReference == nil && state.references.isEmpty && !moved.highlighted
+            && grid.selectedItem == nil && events == [nil] && opened == [a]
+        grid.dataSource.finishPendingApplication()
     }
 
     @MainActor static func testOrganization(_ checks: inout [String: Bool]) {

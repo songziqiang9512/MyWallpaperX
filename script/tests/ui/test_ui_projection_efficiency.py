@@ -11,7 +11,9 @@ This is an event/output regression gate, not a visual or wall-clock benchmark.
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -41,6 +43,9 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
 
         fragments = {
             '// ONLINE_BINDINGS': bindings,
+            '// ONLINE_SELECTION_CALLBACK': method(pixabay, '        cv.onSelectionChanged ='),
+            '// ONLINE_ROWS': pixabay[pixabay.index('    private struct GridItems {'):
+                                     pixabay.index('    private var lastConsumedProgress:')],
             '// ONLINE_PROVIDER': provider,
             '// ONLINE_ORGANIZATION_FACTORY': method(pixabay, '    var makeOrganization:'),
             '// ONLINE_METHODS': methods(pixabay, [
@@ -48,20 +53,35 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 '    private func reloadVisibleItems(', '    private func isItemDownloaded(',
                 '    private func primaryAction(', '    private func performPrimaryAction(',
                 '    func refreshOrganization(',
-                '    private func selectItem(', '    private func updateKeyboardFocus(',
+                '    private var keyboardFocusedID:', '    var selectedItem:',
+                '    private nonisolated static func reference(', '    private func selectItem(',
+                '    private func applySelection(', '    private func refreshSelection(',
                 '    private func updateVisibleThumbnailPriorities(',
                 '    private func applyThumbnailDemand(']),
         }
         for marker, fragment in fragments.items():
             self.assertEqual(template.count(marker), 1, marker)
             template = template.replace(marker, fragment)
+        if sys.platform != 'darwin':
+            # Exercise extraction and reject malformed generated Swift even without AppKit.
+            if swiftc := shutil.which('swiftc'):
+                parsed = subprocess.run([swiftc, '-frontend', '-parse', '-'], input=template,
+                                        capture_output=True, text=True, timeout=30)
+                self.assertEqual(parsed.returncode, 0, parsed.stderr)
+            self.skipTest('Production fragments assembled; AppKit and Combine require macOS')
         with tempfile.TemporaryDirectory(prefix='mwx-ui-projection-', dir='/private/tmp') as directory:
             work = Path(directory)
             source = work / 'Harness.swift'
             source.write_text(template)
             binary = work / 'ui-projection'
             build = subprocess.run([
-                'xcrun', 'swiftc', '-parse-as-library', str(source),
+                'xcrun', 'swiftc', '-parse-as-library', '-default-isolation', 'MainActor', str(source),
+                str(APP / 'Models/WallpaperReference.swift'),
+                str(APP / 'Models/WallpaperContent.swift'),
+                str(APP / 'Models/WallpaperLibraryPage.swift'),
+                str(APP / 'Modules/SteamWorkshop/UI/SteamWorkshopKeyboardCollectionView.swift'),
+                str(APP / 'Shared/UI/WallpaperGridScrollView.swift'),
+                str(ROOT / 'script/tests/fixtures/WallpaperLibrarySelectionProbe.swift'),
                 str(APP / 'Shared/ThumbnailRequest.swift'),
                 str(APP / 'Shared/UI/ListThumbnailTintSource.swift'),
                 str(APP / 'Shared/UI/WallpaperInspectorActions.swift'),
@@ -82,6 +102,9 @@ class UIProjectionEfficiencyTests(unittest.TestCase):
                 (output / 'checks.json').write_text(json.dumps(checks, indent=2) + '\n')
                 (output / 'runtime.log').write_text(run.stderr)
             self.assertEqual(set(checks), {'onlineLowFrequencyStatusDoesNotGuessExternalFileAvailability', 'onlineSourcePublicationRefreshesUnrelatedExternalDownload', 'onlineChangedVisibleWindowUpdatesPriorityInIndexOrder', 'onlineNewItemsGenerationInvalidatesSameVisibleIDPriorityWindow', 'onlineQueuedOldIDProgressCannotReconfigureReplacementAtSameIndex', 'onlineProgressRemovalClearsPreviousValue', 'onlineCompletionKeepsFullLowFrequencyStateRefresh', 'onlineRemovedOldProgressKeyDoesNotTouchReplacementCell', 'onlineRepeatedVisibleWindowSendsOneOrderedPriorityUpdate', 'onlineNewlyVisibleCellUsesCurrentStateWithoutNewProgressEvent', 'onlineThrottledBurstDeliversLatestProgress', 'onlineCombineProviderAndCellActionsDoNotRetainContainer', 'onlineProgressARefreshesAWithoutReconfiguringB', 'onlineReleasedContainerIsNotRevivedByQueuedProgress', 'onlineUnchangedProgressDoesNoCellWork'} | {
+                'onlineSelectedRevisionNotifiesOnceAndOnlyRefreshesItsCard',
+                'onlineSelectionFollowsIDAcrossReorder',
+                'onlineRemovedSelectionClearsBeforeDeferredHandoff',
                 'onlineOrganizationFactorySuppliesOnlyEligibleVisibleCards',
                 'onlineDownloadedIDsAloneCannotCreateOrganization',
                 'onlineRelationshipEchoUsesVisibleIDsWithoutReconfiguration',
