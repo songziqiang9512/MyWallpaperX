@@ -334,6 +334,16 @@ enum Harness {
                 && repeated.resolvePrimaryTexture(modelPath: "card")?.lastPathComponent == "loose.tex"
                 && repeated.resolvePrimaryTexture(for: overrideLayer)?.lastPathComponent == "stock.tex"
         }
+        let keys = ["particles/early.json", "\u{2003}././particles\\late.JSON\u{2029}", "particles/late.json"]
+        let keyIndex = SceneResourceIndex(resources: keys.enumerated().map { i, path in
+            .init(relativePath: path, directoryURL: nil, kind: .particle, fileSize: Int64(i))
+        })
+        let namespace = SceneResourceView.Root(source: .loose, directoryURL: nil, index: keyIndex,
+            canonicalRootURL: nil, packageBacking: nil)
+        let distinctRules = namespace.invariantResource(relativePath: keys[0])?.fileSize == 0
+            && namespace.resource(relativePath: keys[2])?.fileSize == 2
+            && namespace.invariantResource(relativePath: keys[2])?.fileSize == 1
+            && namespace.invariantResource(relativePath: "  ./particles\\late.json\n")?.fileSize == 1
         let kindPaths = [
             "scene.json", "SCENE.PKG", "shaders\\blobssm_1\\frame.DXS", "shaders/pass.js",
             "effects/bloom/effect.json", "materials\\星空.TEX", "materials/blobssm/settings.json",
@@ -341,6 +351,7 @@ enum Harness {
         ]
         let result: [String: Any] = [
             "stableLookups": stableLookups,
+            "distinctRules": distinctRules,
             "resourceKinds": kindPaths.map { SceneResourceIndexBuilder.kind(for: $0).rawValue },
             "unicodeBackslash": view.resource(relativePath: "materials\\星空.tex")?.directoryURL?.path ?? "missing",
             "trimmedInvariant": view.roots.first?.invariantResource(relativePath: " .\\materials\\星空.tex ")?.directoryURL?.path ?? "missing",
@@ -475,6 +486,7 @@ class SceneResourceViewTests(unittest.TestCase):
         self.assertEqual(self.result["unicodeBackslash"], selected)
         self.assertEqual(self.result["trimmedInvariant"], selected)
         self.assertTrue(self.result["backslashParent"])
+        self.assertTrue(self.result["distinctRules"])
 
     def test_resource_kinds_preserve_directory_and_extension_priority(self) -> None:
         self.assertEqual(self.result["resourceKinds"], [

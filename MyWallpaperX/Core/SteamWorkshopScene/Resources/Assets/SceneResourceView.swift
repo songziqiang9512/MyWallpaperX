@@ -268,15 +268,21 @@ nonisolated struct SceneResourceView: Sendable {
             self.source = source; self.directoryURL = directoryURL; self.index = index
             self.canonicalRootURL = canonicalRootURL; self.packageBacking = packageBacking
             var resourcesByIdentity: [String: SceneResourceIndex.Resource] = [:]
-            var resourcesByInvariantIdentity: [String: SceneResourceIndex.Resource] = [:]
+            var resourcesByInvariantIdentity: [String: SceneResourceIndex.Resource]?
             var packageDirectoriesByIdentity: [String: String] = [:]
             var literalPackagePathsByIdentity: [String: String] = [:]
+            resourcesByIdentity.reserveCapacity(index.resources.count)
             for resource in index.resources {
                 let identity = SceneResourceView.identity(resource.relativePath)
-                if resourcesByIdentity[identity] == nil { resourcesByIdentity[identity] = resource }
                 let invariantIdentity = Self.invariantPathIdentity(resource.relativePath)
-                if resourcesByInvariantIdentity[invariantIdentity] == nil {
-                    resourcesByInvariantIdentity[invariantIdentity] = resource
+                // The two projections have identical first-wins entries until
+                // their keys first differ. Split before inserting either key.
+                if resourcesByInvariantIdentity == nil, identity != invariantIdentity {
+                    resourcesByInvariantIdentity = resourcesByIdentity
+                }
+                if resourcesByIdentity[identity] == nil { resourcesByIdentity[identity] = resource }
+                if resourcesByInvariantIdentity?[invariantIdentity] == nil {
+                    resourcesByInvariantIdentity?[invariantIdentity] = resource
                 }
             }
             if let packageBacking {
@@ -296,7 +302,7 @@ nonisolated struct SceneResourceView: Sendable {
                 }
             }
             self.resourcesByIdentity = resourcesByIdentity
-            self.resourcesByInvariantIdentity = resourcesByInvariantIdentity
+            self.resourcesByInvariantIdentity = resourcesByInvariantIdentity ?? resourcesByIdentity
             self.packageDirectoriesByIdentity = packageDirectoriesByIdentity
             self.literalPackagePathsByIdentity = literalPackagePathsByIdentity
         }
@@ -329,7 +335,17 @@ nonisolated struct SceneResourceView: Sendable {
         /// Preserve the complete legacy particle key normalization, including
         /// authored separator variants and outer whitespace in indexed names.
         nonisolated static func invariantPathIdentity(_ rawPath: String) -> String {
-            var value = SceneResourceIndexBuilder.withForwardSlashes(rawPath.trimmingCharacters(in: .whitespacesAndNewlines))
+            // Visible ASCII at both ends rules out whitespace. Foundation
+            // still handles control characters and non-ASCII boundaries.
+            let trimmed: String
+            let visible = UInt8(ascii: "!")...UInt8(ascii: "~")
+            if let first = rawPath.utf8.first, let last = rawPath.utf8.last,
+               visible.contains(first), visible.contains(last) {
+                trimmed = rawPath
+            } else {
+                trimmed = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            var value = SceneResourceIndexBuilder.withForwardSlashes(trimmed)
             while value.hasPrefix("./") { value.removeFirst(2) }
             return value.lowercased()
         }
