@@ -336,6 +336,9 @@ enum Harness {
         }
         let result: [String: Any] = [
             "stableLookups": stableLookups,
+            "unicodeBackslash": view.resource(relativePath: "materials\\星空.tex")?.directoryURL?.path ?? "missing",
+            "trimmedInvariant": view.roots.first?.invariantResource(relativePath: " .\\materials\\星空.tex ")?.directoryURL?.path ?? "missing",
+            "backslashParent": view.resource(relativePath: "materials\\..\\materials\\duplicate.tex") == nil,
             "duplicate": view.resource(relativePath: "materials/duplicate.tex")?.directoryURL?.path ?? "missing",
             "loose": resolver.resolvePrimaryTexture(for: layer).map { $0.diagnosticPath } ?? "missing",
             "stock": resolver.resolveTextureFile(named: "stock").map { $0.diagnosticPath } ?? "missing",
@@ -397,6 +400,7 @@ class SceneResourceViewTests(unittest.TestCase):
             (directory / "materials").mkdir(parents=True)
 
         (cls.package / "materials/duplicate.tex").write_bytes(b"package")
+        (cls.package / "materials/星空.tex").write_bytes(b"sky")
         (cls.package / "materials/missing.tex.tex").write_bytes(b"suffix-lure")
         colon_relative_resource = cls.package / "C:/outside.tex"
         colon_relative_resource.parent.mkdir(parents=True)
@@ -459,6 +463,12 @@ class SceneResourceViewTests(unittest.TestCase):
             self.result["stock"],
             str((self.stock / "materials/stock.tex").resolve()),
         )
+
+    def test_separator_variants_keep_unicode_and_path_rules(self) -> None:
+        selected = str((self.package / "materials/星空.tex").resolve())
+        self.assertEqual(self.result["unicodeBackslash"], selected)
+        self.assertEqual(self.result["trimmedInvariant"], selected)
+        self.assertTrue(self.result["backslashParent"])
 
     def test_stock_assets_prefix_maps_to_the_same_read_only_namespace(self) -> None:
         self.assertEqual(

@@ -45,7 +45,7 @@ nonisolated extension SceneResourceView.Root {
             let payloadSize = UInt64(opened.index.fileSize - opened.index.dataStartOffset)
             for entry in opened.index.entries {
                 try checkCancellation?()
-                let path = entry.path.replacingOccurrences(of: "\\", with: "/")
+                let path = SceneResourceView.withForwardSlashes(entry.path)
                 let parts = path.split(separator: "/", omittingEmptySubsequences: false)
                 guard !path.hasPrefix("/"), !path.utf8.contains(0),
                       parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
@@ -73,7 +73,7 @@ nonisolated extension SceneResourceView.Root {
             guard !rawPath.isEmpty, !rawPath.hasPrefix("/"), !rawPath.utf8.contains(0) else {
                 throw SceneResourceView.ReadError.invalidPath
             }
-            let components = rawPath.replacingOccurrences(of: "\\", with: "/")
+            let components = SceneResourceView.withForwardSlashes(rawPath)
                 .split(separator: "/", omittingEmptySubsequences: false)
             var result: [String] = []
             for (i, component) in components.enumerated() {
@@ -100,7 +100,7 @@ nonisolated extension SceneResourceView.Root {
 
         func validatePath(_ path: String, within directory: String?) throws {
             func normalized(_ raw: String) throws -> String {
-                let value = raw.replacingOccurrences(of: "\\", with: "/")
+                let value = SceneResourceView.withForwardSlashes(raw)
                 guard !value.hasPrefix("/"), !value.utf8.contains(0),
                       value.split(separator: "/", omittingEmptySubsequences: false)
                         .allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }) else {
