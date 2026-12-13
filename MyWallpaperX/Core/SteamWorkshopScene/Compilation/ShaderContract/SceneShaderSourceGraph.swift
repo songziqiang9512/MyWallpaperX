@@ -25,58 +25,67 @@ nonisolated struct SceneShaderLexicalLine {
 
 nonisolated enum SceneShaderLexicalScanner {
     static func scan(_ line: String, inBlockComment: inout Bool) -> SceneShaderLexicalLine {
+        if !inBlockComment, !line.isEmpty, line.utf8.allSatisfy({
+            $0 < 128 && $0 != UInt8(ascii: "/") && $0 != UInt8(ascii: "\"") && $0 != UInt8(ascii: "'")
+        }) {
+            return .init(segments: [.init(kind: .code, text: line)])
+        }
         var segments: [SceneShaderLexicalLine.Segment] = []
-        func append(_ kind: SceneShaderLexicalLine.SegmentKind, _ text: String) {
-            guard !text.isEmpty else { return }
+        var start = line.startIndex
+        func emit(_ kind: SceneShaderLexicalLine.SegmentKind, to end: String.Index) {
+            guard start < end else { return }
+            let text = line[start..<end]
             if segments.last?.kind == kind {
                 segments[segments.count - 1].text.append(contentsOf: text)
             } else {
-                segments.append(.init(kind: kind, text: text))
+                segments.append(.init(kind: kind, text: String(text)))
             }
+            start = end
         }
 
+        // Advance by Character as before, but copy only at segment boundaries.
         var index = line.startIndex
         while index < line.endIndex {
+            let character = line[index]
             let next = line.index(after: index)
-            let pair = next < line.endIndex ? String(line[index ... next]) : ""
             if inBlockComment {
-                append(.blockComment, String(line[index]))
                 index = next
-                if pair == "*/" {
-                    append(.blockComment, "/")
+                if character == "*", next < line.endIndex, line[next] == "/" {
                     index = line.index(after: next)
+                    emit(.blockComment, to: index)
                     inBlockComment = false
                 }
                 continue
             }
-            if pair == "//" {
-                append(.lineComment, String(line[index...]))
-                break
+            if character == "/", next < line.endIndex {
+                if line[next] == "/" {
+                    emit(.code, to: index)
+                    emit(.lineComment, to: line.endIndex)
+                    break
+                }
+                if line[next] == "*" {
+                    emit(.code, to: index)
+                    index = line.index(after: next)
+                    inBlockComment = true
+                    continue
+                }
             }
-            if pair == "/*" {
-                append(.blockComment, "/*")
-                index = line.index(after: next)
-                inBlockComment = true
-                continue
-            }
-            let character = line[index]
             if character == "\"" || character == "'" {
-                let start = index
-                let quote = character
+                emit(.code, to: index)
                 var escaped = false
                 repeat {
                     let value = line[index]
                     index = line.index(after: index)
                     if escaped { escaped = false }
                     else if value == "\\" { escaped = true }
-                    else if value == quote, index > line.index(after: start) { break }
+                    else if value == character, index > next { break }
                 } while index < line.endIndex
-                append(.quoted, String(line[start ..< index]))
+                emit(.quoted, to: index)
                 continue
             }
-            append(.code, String(character))
             index = next
         }
+        emit(inBlockComment ? .blockComment : .code, to: line.endIndex)
         return .init(segments: segments)
     }
 }

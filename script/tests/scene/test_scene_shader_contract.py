@@ -350,6 +350,9 @@ class SceneShaderContractTests(unittest.TestCase):
         add("adjacent-quotes", '\"a\"\'b\'\"c\"')
         add("cross-line", "prefix/* hidden", '\" // #define still hidden', "*/real // tail")
         add("initial-comment", "", "inside*/next", initial=True)
+        add("plain-in-comment", "x/*", "float hidden = 1;", "*/y")
+        add("adjacent-blocks", "before/**//**/after")
+        add("combined-delimiters", "/\u0301* value // tail", "/* hidden *\u0301/ still hidden", "*/z")
         add("unterminated-comment", "code /* comment", "still hidden")
         add("unterminated-quote", '\"not closed /* still quoted')
         add("unicode", 'α = "e\u0301👩‍🚀 //"; /*e\u0301👩‍🚀*/ β //尾')
@@ -367,9 +370,12 @@ class SceneShaderContractTests(unittest.TestCase):
                                        cwd=REPO_ROOT, check=True, capture_output=True, text=True)
         rows = json.loads(completed.stdout)
         self.assertEqual([row["name"] for row in rows], [item["name"] for item in cases])
-        for row in rows:
+        for row, item in zip(rows, cases, strict=True):
             with self.subTest(case=row["name"]):
                 self.assertEqual(row["actual"], row["oracle"])
+                for line, snapshot in zip(item["lines"], row["actual"], strict=True):
+                    rebuilt = "".join(part["text"] for part in snapshot["segments"])
+                    self.assertEqual(rebuilt.encode("utf-8"), line.encode("utf-8"))
         observed = {row["name"]: row["actual"] for row in rows}
         self.assertEqual(observed["empty"][0], dict(segments=[], code="", inBlockComment=False))
         quoted = observed["quotes"][0]
@@ -382,6 +388,9 @@ class SceneShaderContractTests(unittest.TestCase):
         self.assertEqual([line["inBlockComment"] for line in observed["cross-line"]], [True, True, False])
         self.assertEqual(observed["cross-line"][-1]["code"], "  real ")
         self.assertEqual([line["inBlockComment"] for line in observed["initial-comment"]], [True, False])
+        self.assertEqual(observed["plain-in-comment"][1]["code"], " " * len("float hidden = 1;"))
+        self.assertEqual([s["kind"] for s in observed["adjacent-blocks"][0]["segments"]],
+                         ["code", "blockComment", "code"])
         self.assertTrue(observed["unterminated-comment"][-1]["inBlockComment"])
         self.assertFalse(observed["unterminated-quote"][0]["inBlockComment"])
         unicode = observed["unicode"][0]
