@@ -155,6 +155,26 @@ import SQLite3
             && edited.members.map(\.reference) == [b,a] && edited.members.map(\.position) == [0,1]
         edited = try await edits.apply(.removeMembers(named.id, [a], t3), expectedEpoch: editsEpoch)
         checks["removalUpdatesModificationTimeAndKeepsSurvivorPosition"] = edited.playlists[0].modifiedAt == t3 && edited.members.map(\.reference) == [b] && edited.members[0].position == 0
+        let beforeRenumber = try await edits.apply(.addMembers(named.id, [item(a), item(nfc), item(nfd)], t3), expectedEpoch: editsEpoch)
+        var renumberDB: OpaquePointer?
+        precondition(sqlite3_open(root.appendingPathComponent("edits.sqlite3").path, &renumberDB) == SQLITE_OK)
+        let failSecond = """
+            CREATE TRIGGER stop_renumber BEFORE UPDATE OF position ON members WHEN NEW.position=1
+            BEGIN SELECT RAISE(ABORT,'renumber blocked'); END
+            """
+        precondition(sqlite3_exec(renumberDB, failSecond, nil, nil, nil) == SQLITE_OK)
+        do {
+            _ = try await edits.apply(.removeMembers(named.id, [b], t3), expectedEpoch: editsEpoch)
+            checks["secondPositionUpdateFailureRollsBackRemovalAndFirstUpdate"] = false
+        } catch UserCollectionsError.database(let message) {
+            let durable = try await reopenedNames.snapshot()
+            checks["secondPositionUpdateFailureRollsBackRemovalAndFirstUpdate"] = message.contains("renumber blocked") && durable == beforeRenumber
+        }
+        precondition(sqlite3_exec(renumberDB, "DROP TRIGGER stop_renumber", nil, nil, nil) == SQLITE_OK)
+        sqlite3_close(renumberDB)
+        let retried = try await edits.apply(.removeMembers(named.id, [b], t3), expectedEpoch: editsEpoch)
+        checks["positionRetryRebindsEachOpaqueKeyInOrder"] = retried.members.map(\.reference) == [a, nfc, nfd]
+            && retried.members.map(\.position) == [0, 1, 2] && retried.revision == beforeRenumber.revision + 1
         let aliasStore = UserCollectionsStore(url: root.appendingPathComponent("alias-members.sqlite3"))
         let aliasEpoch = try await aliasStore.snapshot().resetEpoch
         let x = WallpaperReference(provider: .videoLibrary, sourceID: "x")

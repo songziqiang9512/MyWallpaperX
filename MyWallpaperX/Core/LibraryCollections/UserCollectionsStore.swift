@@ -486,9 +486,16 @@ actor UserCollectionsStore {
     }
 
     private func normalizePositions(_ id: UUID) throws {
-        let keys = try strings("SELECT ref_key FROM members WHERE playlist_id=? ORDER BY position,added_at,rowid", [.text(id.uuidString)])
+        let playlist = Value.text(id.uuidString)
+        let keys = try strings("SELECT ref_key FROM members WHERE playlist_id=? ORDER BY position,added_at,rowid", [playlist])
+        guard !keys.isEmpty else { return }
+        let update = try prepare("UPDATE members SET position=? WHERE playlist_id=? AND ref_key=?")
+        defer { sqlite3_finalize(update) }
         for (position, key) in keys.enumerated() {
-            try execute("UPDATE members SET position=? WHERE playlist_id=? AND ref_key=?", [.integer(Int64(position)), .text(id.uuidString), .text(key)])
+            if position > 0 {
+                guard sqlite3_reset(update) == SQLITE_OK, sqlite3_clear_bindings(update) == SQLITE_OK else { throw databaseError() }
+            }
+            try execute(update, [.integer(Int64(position)), playlist, .text(key)])
         }
     }
 
@@ -739,35 +746,42 @@ actor UserCollectionsStore {
             throw original
         }
     }
-    private func statement(_ sql: String, _ values: [Value]) throws -> OpaquePointer {
+    private func prepare(_ sql: String) throws -> OpaquePointer {
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(database, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw databaseError() }
+        return statement
+    }
+    private func bind(_ values: [Value], to statement: OpaquePointer) throws {
         for (offset, value) in values.enumerated() {
             let index = Int32(offset + 1)
             let result: Int32
             switch value {
             case .text(let text):
-                guard let length = Int32(exactly: text.utf8.count) else { sqlite3_finalize(statement); throw UserCollectionsError.database("text too large") }
+                guard let length = Int32(exactly: text.utf8.count) else { throw UserCollectionsError.database("text too large") }
                 result = text.withCString { sqlite3_bind_text(statement, index, $0, length, Self.transient) }
             case .integer(let integer): result = sqlite3_bind_int64(statement, index, integer)
             case .real(let real): result = sqlite3_bind_double(statement, index, real)
             case .blob(let data): result = data.withUnsafeBytes { sqlite3_bind_blob(statement, index, $0.baseAddress, Int32($0.count), Self.transient) }
             case .null: result = sqlite3_bind_null(statement, index)
             }
-            guard result == SQLITE_OK else { sqlite3_finalize(statement); throw databaseError() }
+            guard result == SQLITE_OK else { throw databaseError() }
         }
-        return statement
     }
     private func execute(_ sql: String, _ values: [Value] = []) throws {
-        let statement = try statement(sql, values)
+        let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
+        try execute(statement, values)
+    }
+    private func execute(_ statement: OpaquePointer, _ values: [Value]) throws {
+        try bind(values, to: statement)
         var result = sqlite3_step(statement)
         while result == SQLITE_ROW { result = sqlite3_step(statement) }
         guard result == SQLITE_DONE else { throw databaseError() }
     }
     private func rows(_ sql: String, _ values: [Value] = [], body: (OpaquePointer) throws -> Void) throws {
-        let statement = try statement(sql, values)
+        let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
+        try bind(values, to: statement)
         var result = sqlite3_step(statement)
         while result == SQLITE_ROW { try body(statement); result = sqlite3_step(statement) }
         guard result == SQLITE_DONE else { throw databaseError() }
