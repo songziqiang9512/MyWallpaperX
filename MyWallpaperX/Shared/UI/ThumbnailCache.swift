@@ -12,6 +12,22 @@ import CryptoKit
 import Darwin
 import ImageIO
 
+/// Existing disk and scoped URL keys use a lowercase SHA-256 digest of the exact UTF-8 bytes.
+nonisolated enum ThumbnailCacheKey {
+    private static let hex = Array("0123456789abcdef".utf8)
+
+    static func digest(_ value: String) -> String {
+        let digest = SHA256.hash(data: Data(value.utf8))
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(64)
+        for byte in digest {
+            bytes.append(hex[Int(byte >> 4)])
+            bytes.append(hex[Int(byte & 0x0f)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+}
+
 /// A consumer cancellation, distinct from the shared producer's task lifetime.
 nonisolated protocol ThumbnailCacheLoadCancellation: Sendable {
     var cancelled: Bool { get }
@@ -905,9 +921,7 @@ nonisolated final class ThumbnailCache: @unchecked Sendable {
     // MARK: - 内部
 
     private func diskCacheURL(for key: String) -> URL {
-        // 用 SHA256 哈希作为文件名，避免路径中的特殊字符
-        let hash = SHA256.hash(data: Data(key.utf8))
-            .compactMap { String(format: "%02x", $0) }.joined()
+        let hash = ThumbnailCacheKey.digest(key)
         return diskCacheDir.appendingPathComponent(hash).appendingPathExtension("jpg")
     }
 

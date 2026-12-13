@@ -895,6 +895,15 @@ enum GridThumbnailDecoder {
         let coldCancel = binding(row(.pixiv, "art:p2"), target) { delivered = $0 }
         await wait { remote.pending.count == 1 }
         let cold = remote.imageCalls[0], peek = remote.readyCalls.last!
+        func legacyDigest(_ key: String) -> String {
+            SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        for key in ["", "cache/\u{e9}", "cache/e\u{301}", "part\0two", "壁纸/🌅.png"] {
+            check(ThumbnailCacheKey.digest(key) == legacyDigest(key), "thumbnail keys preserve the exact input bytes")
+        }
+        let scope = legacyDigest("pixiv-session"), resource = legacyDigest(browser.absoluteString)
+        check(cold.0.cacheURL.absoluteString == "mwx-thumbnail://\(scope)/\(resource)",
+            "scoped thumbnails keep the installed disk cache identity")
         check(cold.1 == target && peek.1 == target && cold.2 == .visible && cold.0.url == browser
             && cold.0.scopeID == "pixiv-session" && cold.0.session === controller.images.session
             && cold.0.referer == URL(string: "https://fixture.invalid/author/")
@@ -928,7 +937,10 @@ enum GridThumbnailDecoder {
                 '    private func loadThumbnail(', '    private func loadRemoteThumbnail(')),
             '// ACTUAL_ONLINE_MODELS': '\n'.join(declaration(models, signature) for signature in (
                 'nonisolated enum OnlineImageSource:', 'nonisolated struct OnlineImageAssetID:')),
-            '// ACTUAL_REMOTE_REQUEST': declaration(remote, 'nonisolated struct OnlineImageThumbnailRequest:'),
+            '// ACTUAL_REMOTE_REQUEST': '\n'.join([
+                declaration(cache, 'nonisolated enum ThumbnailCacheKey {'),
+                declaration(remote, 'nonisolated struct OnlineImageThumbnailRequest:'),
+            ]),
             '// ACTUAL_PIXEL_LIMIT': method(decoder, '    static func pixelLimit('),
             '// ACTUAL_CANCELLATION_AND_PRIORITIES': '\n'.join([
                 *(declaration(cache, signature) for signature in ('nonisolated protocol ThumbnailCacheLoadCancellation:',

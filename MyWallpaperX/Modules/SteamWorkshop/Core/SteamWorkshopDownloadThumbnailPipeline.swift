@@ -1,7 +1,6 @@
 import Foundation
 import AppKit
 import AVFoundation
-import CryptoKit
 import Darwin
 
 final class SteamWorkshopDownloadThumbnailPipeline {
@@ -182,9 +181,7 @@ final class SteamWorkshopDownloadThumbnailPipeline {
 
     private func cacheKey(for videoURL: URL) -> String {
         let rawKey = steamWorkshopLocalPreviewCacheKey(for: videoURL)
-        return SHA256.hash(data: Data(rawKey.utf8))
-            .map { String(format: "%02x", $0) }
-            .joined()
+        return ThumbnailCacheKey.digest(rawKey)
     }
 
     private static let cacheRootURL: URL = {

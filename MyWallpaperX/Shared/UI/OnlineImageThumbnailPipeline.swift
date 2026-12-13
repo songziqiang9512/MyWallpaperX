@@ -4,7 +4,6 @@
 //
 
 import AppKit
-import CryptoKit
 import Foundation
 
 /// Shared Pixabay, Wallhaven and Pixiv thumbnail transport/cache.
@@ -19,8 +18,8 @@ nonisolated struct OnlineImageThumbnailRequest: Sendable {
     init(url: URL, scopeID: String? = nil, session: WallpaperNetworkSession? = nil, referer: URL? = nil) {
         self.url = url; self.scopeID = scopeID; self.session = session; self.referer = referer
         if let scopeID {
-            let scope = SHA256.hash(data: Data(scopeID.utf8)).map { String(format: "%02x", $0) }.joined()
-            let resource = SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined()
+            let scope = ThumbnailCacheKey.digest(scopeID)
+            let resource = ThumbnailCacheKey.digest(url.absoluteString)
             cacheURL = URL(string: "mwx-thumbnail://\(scope)/\(resource)")!
         } else { cacheURL = url }
     }
