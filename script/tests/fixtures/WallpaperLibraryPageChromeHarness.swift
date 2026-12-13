@@ -765,6 +765,20 @@ private final class ChromeToolbar: NSObject, NSToolbarDelegate {
         let headerButtons = descendants(probe.header, NSButton.self)
         let retainedPlay = headerButtons.first { $0.tag == 0 }!
         let retainedRandom = headerButtons.first { $0.tag == 1 }!
+        let inspectOnly = WallpaperContentItem(reference: reference(80), providerReference: reference(80), locator: .init(mediaKind: .video),
+            title: "Preview", kind: .video, publishedAvailability: .available, capabilities: [.inspect],
+            metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+        var filteredHeader = headerState
+        filteredHeader.query.search = "subset"
+        filteredHeader.queryResult = .init(items: [inspectOnly], unfilteredCount: values.count)
+        probe.applyHeader(filteredHeader)
+        checks["header-with-no-playable-results-disables-both-actions"] = !retainedPlay.isEnabled && !retainedRandom.isEnabled
+        filteredHeader.queryResult = .init(items: [values[0], inspectOnly, values[1]], unfilteredCount: values.count)
+        probe.applyHeader(filteredHeader)
+        let scope = String(localized: " the \(2) playable wallpapers in the current results")
+        checks["header-counts-only-playable-visible-results"] = retainedPlay.isEnabled && retainedRandom.isEnabled
+            && retainedPlay.toolTip == String(localized: "Play") + scope && retainedRandom.toolTip == String(localized: "Shuffle") + scope
+        probe.applyHeader(headerState)
         retainedPlay.performClick(nil); retainedRandom.performClick(nil)
         checks["actual-composition-header-factory-keeps-native-play-and-random-actions"] =
             probe.commands.displayedPlayRequests == [false, true] && headerButtons.count == 3

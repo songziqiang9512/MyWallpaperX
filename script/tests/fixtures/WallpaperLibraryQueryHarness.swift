@@ -294,6 +294,10 @@ import Foundation
         let recents = (0..<52).map { i in
             WallpaperRecentUse(reference: ref(.videoLibrary, String(i)), lastSuccessfulUseAt: Date(timeIntervalSince1970: Double(100-i)), commitSequence: Int64(i), migrationOrder: nil)
         }
+        var tiedHistory = [recents[3], recents[2], recents[1]]
+        tiedHistory[2].commitSequence = 3
+        checks["recent-preserves-input-ties-across-out-of-order-sequences"] = try WallpaperLibraryQuery.project(page: .recent,
+            state: .init(), catalog: catalog, relationships: snapshot(recent: tiedHistory)).items.map(\.reference.sourceID) == ["3", "1", "2"]
         let recentSnapshot = snapshot(recent: recents)
         let recent = try WallpaperLibraryQuery.project(page: .recent, state: .init(sort: .name), catalog: catalog, relationships: recentSnapshot)
         checks["recentUsesSuccessSequenceDespiteClockRollback"] = recent.items.first?.reference.sourceID == "51" && recent.items.last?.reference.sourceID == "2"
@@ -671,6 +675,13 @@ import Foundation
             }
             let conflict = batchRelationships(aliases: [.init(alias: x, canonical: y, proof: .publishedDownload),
                 .init(alias: x, canonical: video, proof: .publishedDownload)])
+            checks["empty-member-pages-ignore-unused-conflicting-aliases"] = try [missing, .favorites].allSatisfy {
+                try WallpaperLibraryQuery.requiredProviders(page: $0, state: .init(), relationships: conflict).isEmpty
+            }
+            do {
+                _ = try WallpaperLibraryQuery.requiredProviders(page: .recent, state: .init(), relationships: conflict)
+                checks["empty-recent-still-validates-aliases"] = false
+            } catch let error as UserCollectionsError { checks["empty-recent-still-validates-aliases"] = error == .corruptData("conflicting alias") }
             do {
                 _ = try WallpaperLibraryQuery.project(pages: [missing], state: .init(), catalog: sourceCatalog, relationships: conflict)
                 checks["batch-retains-conflicting-alias-before-missing-playlist"] = false

@@ -27,27 +27,28 @@ nonisolated enum WallpaperLibraryQuery {
     /// status or media filters can hide an as-yet-unloaded member.
     static func requiredProviders(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,
                                   relationships: UserCollectionsSnapshot) throws -> Set<WallpaperProvider> {
-        let providers: Set<WallpaperProvider>
-        let references: [WallpaperReference]
-        switch page {
-        case .videos: providers = [.videoLibrary]; references = []
-        case .images: providers = [.staticImageLibrary]; references = []
-        case .downloads: providers = [.steamWorkshop, .pixabay, .wallhaven, .pixiv]; references = []
-        case .recent:
-            // Use the same canonical deduplication-before-limit rule as the
-            // visible history. Raw aliases must not consume the 50-item cap.
-            references = []; providers = []
-        case .favorites: references = relationships.favorites.map(\.reference); providers = []
-        case .playlist(let id): references = relationships.members.filter { $0.playlistID == id }.map(\.reference); providers = []
-        case .playlists, .workshop, .pixabay, .wallhaven, .pixiv: references = []; providers = []
-        }
-        var result = providers
-        if page == .recent || !references.isEmpty {
+        var result = Set<WallpaperProvider>()
+        func collect(_ references: some Collection<WallpaperReference>) throws {
+            // Keep the first match so a sparse list does not scan its prefix
+            // twice. Empty lists have no alias dependency.
+            let first = references.startIndex
+            guard first != references.endIndex else { return }
             let resolver = try Resolver(aliases: relationships.aliases)
-            let canonical: [WallpaperReference]
-            if page == .recent { canonical = try recentReferences(relationships, resolver: resolver) }
-            else { canonical = try references.map { try resolver.canonical($0) } }
-            result.formUnion(canonical.map(\.provider))
+            for reference in references[first...] { result.insert(try resolver.canonical(reference).provider) }
+        }
+        switch page {
+        case .videos: result = [.videoLibrary]
+        case .images: result = [.staticImageLibrary]
+        case .downloads: result = [.steamWorkshop, .pixabay, .wallhaven, .pixiv]
+        case .favorites:
+            try collect(relationships.favorites.lazy.map(\.reference))
+        case .playlist(let id):
+            try collect(relationships.members.lazy.filter { $0.playlistID == id }.map(\.reference))
+        case .recent:
+            // Share the visible history's canonical deduplication before the limit.
+            let resolver = try Resolver(aliases: relationships.aliases)
+            for reference in try recentReferences(relationships, resolver: resolver) { result.insert(reference.provider) }
+        case .playlists, .workshop, .pixabay, .wallhaven, .pixiv: break
         }
         return state.providers.isEmpty ? result : result.intersection(state.providers)
     }
@@ -375,14 +376,16 @@ nonisolated enum WallpaperLibraryQuery {
     }
 
     static func recentReferences(_ relationships: UserCollectionsSnapshot, resolver: Resolver) throws -> [WallpaperReference] {
-        let ordered = relationships.recent.enumerated().sorted {
-            if $0.element.commitSequence != $1.element.commitSequence { return $0.element.commitSequence > $1.element.commitSequence }
-            return $0.offset < $1.offset
+        let recent = relationships.recent
+        var order = Array(recent.indices)
+        order.sort {
+            let lhs = recent[$0].commitSequence, rhs = recent[$1].commitSequence
+            return lhs == rhs ? $0 < $1 : lhs > rhs
         }
         var seen = Set<WallpaperReference>()
         var references: [WallpaperReference] = []
-        for recent in ordered {
-            let reference = try resolver.canonical(recent.element.reference)
+        for index in order {
+            let reference = try resolver.canonical(recent[index].reference)
             if seen.insert(reference).inserted { references.append(reference) }
             if references.count == 50 { break }
         }

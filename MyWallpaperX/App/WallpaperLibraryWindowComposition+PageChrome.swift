@@ -49,7 +49,8 @@ import AppKit
 
     func updateHeader(_ state: WallpaperLibraryPresentationState) {
         guard case .playlist(let id) = state.page, let entry = allEntries.first(where: { $0.id == id }) else { return }
-        let playable = state.queryResult.items.filter { $0.capabilities.contains(.play) }.count
+        let items = state.queryResult.items
+        let playable = items.indices.count { items[$0].capabilities.contains(.play) }
         let query = state.query
         let filtered = !query.search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || query.hasFacets
         let summary =
