@@ -107,8 +107,8 @@ enum Harness {
         let original = builder.buildWithCompleteness(rootURL: stock)
         let generated = try builder.bundledManifestData(rootURL: stock)
         let envelope = try JSONSerialization.jsonObject(with: generated) as! [String: Any]
-        let rows = try JSONSerialization.jsonObject(with: Data(base64Encoded: envelope["payload"] as! String)!)
-            as! [[String: Any]]
+        let payload = Data(base64Encoded: envelope["payload"] as! String)!
+        let rows = try JSONSerialization.jsonObject(with: payload) as! [[String: Any]]
         func encoded(_ entries: [[String: Any]], schema: Int = 1) throws -> Data {
             let data = try JSONSerialization.data(withJSONObject: entries, options: [.sortedKeys])
             let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -168,6 +168,8 @@ enum Harness {
         let actual = view(), reference = fresh()
         return ["locale": Locale.current.identifier, "loadedManifest": true,
                 "complete": original.isComplete,
+                "producerDigestMatchesPayload": envelope["sha256"] as? String ==
+                    SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined(),
                 "orderedIndexMatchesOriginal": index.resources.map(\.relativePath) == original.index.resources.map(\.relativePath),
                 "completeNamespaceMatchesOriginal": namespace(actual) == namespace(reference),
                 "stockRootShared": actual.roots.last === view().roots.last,

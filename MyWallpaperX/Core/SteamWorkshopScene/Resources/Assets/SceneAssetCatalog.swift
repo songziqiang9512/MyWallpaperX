@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 nonisolated struct SceneAssetCatalog {
@@ -412,9 +411,7 @@ nonisolated struct SceneAssetCatalogLoader {
             passes: passes
         )
 #if DEBUG
-        material.rawSHA256 = SHA256.hash(data: data)
-            .map { String(format: "%02x", $0) }
-            .joined()
+        material.rawSHA256 = SceneResourceDigest.sha256(data)
 #endif
         return material
     }
@@ -436,9 +433,7 @@ nonisolated struct SceneAssetCatalogLoader {
               ) else {
             return ""
         }
-        return SHA256.hash(data: data)
-            .map { String(format: "%02x", $0) }
-            .joined()
+        return SceneResourceDigest.sha256(data)
     }
 
     /// 随包 material 同时使用规范拼写与历史兼容拼写（`depthtesting`/`depthwriting`/`culling`），

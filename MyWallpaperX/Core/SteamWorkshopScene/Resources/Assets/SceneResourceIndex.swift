@@ -2,6 +2,22 @@ import Foundation
 import UniformTypeIdentifiers
 import CryptoKit
 
+/// Resource fingerprints use SHA-256 of each caller's exact bytes.
+/// Keep their lowercase, zero-padded hex representation independent of locale.
+nonisolated enum SceneResourceDigest {
+    private static let hex = Array("0123456789abcdef".utf8)
+
+    static func sha256(_ data: Data) -> String {
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(64)
+        for byte in SHA256.hash(data: data) {
+            bytes.append(hex[Int(byte >> 4)])
+            bytes.append(hex[Int(byte & 0x0F)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
+    }
+}
+
 nonisolated struct SceneResourceIndex: Sendable {
     nonisolated enum ResourceKind: String, Sendable {
         case sceneJSON
@@ -92,7 +108,7 @@ nonisolated struct SceneResourceIndexBuilder {
         }
         let payload = try encoder.encode(entries)
         let data = try encoder.encode(BundledManifest(
-            schemaVersion: 1, payload: payload, sha256: Self.manifestSHA256(payload)))
+            schemaVersion: 1, payload: payload, sha256: SceneResourceDigest.sha256(payload)))
         guard data.count <= Self.maximumBundledManifestBytes else {
             throw NSError(domain: "SceneStockIndex", code: 2,
                           userInfo: [NSLocalizedDescriptionKey: "Stock index exceeds the manifest budget"])
@@ -115,7 +131,7 @@ nonisolated struct SceneResourceIndexBuilder {
               data.count <= Self.maximumBundledManifestBytes,
               let manifest = try? JSONDecoder().decode(BundledManifest.self, from: data),
               manifest.schemaVersion == 1,
-              Self.manifestSHA256(manifest.payload) == manifest.sha256,
+              SceneResourceDigest.sha256(manifest.payload) == manifest.sha256,
               let entries = try? JSONDecoder().decode([ManifestEntry].self, from: manifest.payload)
         else { return nil }
 
@@ -140,10 +156,6 @@ nonisolated struct SceneResourceIndexBuilder {
                 url: rootURL.appendingPathComponent($0.relativePath),
                 kind: Self.kind(for: $0.relativePath), fileSize: $0.fileSize)
         })
-    }
-
-    nonisolated private static func manifestSHA256(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
     /// Preserve the existing best-effort namespace for this request, while

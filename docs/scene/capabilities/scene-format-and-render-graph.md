@@ -8,6 +8,7 @@
 `project.json` 选择 Scene 文档并声明用户属性；`scene.json` 提供 general/camera 与有序 objects。资源经 `SceneResourceView` 的实际所选 Root/entry 读取，loose、package 与 stock 保持原相对路径和来源身份。结构读取与可选播放资源失败分开，不能因无关目录文件或可选缓存变化阻止合法内容。
 
 - `SceneAssetCatalog` 读取实际引用闭包及动态创建需要的模板，不枚举整个作者目录来决定能力。
+- 内置资源清单、材质与 shader 源码只共用小写十六进制 SHA-256 编码，不共用输入。清单校验原始 payload；材质形状指纹先把各 pass 的字符串 shader 替换为 `$shader`，再按键排序编码 JSON。DEBUG 原始材质和 shader 源文件指纹都按各自文件字节计算；shader 合同仍按规范化载荷计算。
 - Effect definition 的资源类别使用 `effects/**/effect.json`。material 引用独立文件，其 `passes` 继续保序；shader identity 与 `shaders/<identity>.vert/.frag` 对应。
 - `SceneStockAssets.bundle/assets/...` 提供原路径资源。Particle、字体及已接入的材质/纹理 consumer 复用它；文件存在不证明该资源类别均有运行消费者。
 - 用户纹理、视频、字体、TEX sidecar 与 shader include 沿原资源入口校验一次；帧消费 typed 引用与 generation。
