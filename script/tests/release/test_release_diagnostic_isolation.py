@@ -401,7 +401,7 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
         from script.tests.web.test_web_response_transformer import remote_stylesheet_behavior_script
         host = ROOT / "MyWallpaperX/Core/SteamWorkshopWeb/Host"
         sources = [host / ("DedicatedWebWallpaperHostCompatibilityScript+" + part + ".swift")
-                   for part in ["BootstrapFoundation", "MediaObservers", "InteractionAndRuntimeMedia",
+                   for part in ["BootstrapFoundation", "MediaDiscovery", "MediaObservers", "InteractionAndRuntimeMedia",
                                 "InteractionAndRuntimeLogging", "HostBridge", "Scheduling", "RemoteStylesheets"]]
         harness = r'''
         import Foundation
@@ -466,21 +466,19 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 precondition(!interaction.contains("media.event"))
                 precondition(media.contains("__mwxOriginalMediaPause"))
                 precondition(media.contains("applyWallpaperMediaVolume(node, wallpaperHostVolume())"))
-                precondition(media.contains("node.playbackRate = hostPlaybackRate"))
                 precondition(media.contains("attachWallpaperMediaNodesFromRoot"))
                 precondition(interaction.contains("originalPlay.apply(this, args)"))
                 precondition(properties.contains("callback.call(listener, singleProperty)"))
                 precondition(properties.contains("myWallpaperSchedulePendingPropertyApply(80)"))
                 precondition(properties.contains("myWallpaperColorArrayCompatibleProperty(value)"))
-                print("foundation-script=" + String(data: try! JSONEncoder().encode(foundation), encoding: .utf8)!)
-                print("xhr-script=" + String(data: try! JSONEncoder().encode(logging), encoding: .utf8)!)
-                print("property-script=" + String(data: try! JSONEncoder().encode(properties), encoding: .utf8)!)
-                print("scheduling-script=" + String(data: try! JSONEncoder().encode(webCompatibilityScriptScheduling), encoding: .utf8)!)
-                print("media-script-isolation-pass")
-                print("remote-script=" + String(data: try! JSONEncoder().encode(webRemoteStylesheetCompatibilityScript), encoding: .utf8)!)
+                let scripts = ["foundation": foundation, "logging": logging, "properties": properties,
+                               "media": media, "discovery": webCompatibilityScriptMediaDiscovery,
+                               "scheduling": webCompatibilityScriptScheduling, "remote": webRemoteStylesheetCompatibilityScript]
+                print(String(decoding: try! JSONEncoder().encode(scripts), as: UTF8.self))
             }
         }
         '''
+        compiler = ["xcrun", "swiftc"] if shutil.which("xcrun") else ["swiftc"]
         for debug in [False, True]:
             with self.subTest(debug=debug), tempfile.TemporaryDirectory(prefix="mwx-web-media-exclusion-") as raw:
                 directory = Path(raw)
@@ -488,30 +486,62 @@ class ReleaseDiagnosticIsolationTests(unittest.TestCase):
                 swift.write_text(harness)
                 flags = ["-D", "DEBUG"] if debug else []
                 compiled = subprocess.run(
-                    ["xcrun", "swiftc", "-parse-as-library", "-O", *flags,
+                    [*compiler, "-parse-as-library", "-O", *flags,
                      *map(str, sources), str(swift), "-o", str(binary)],
                     capture_output=True, text=True, timeout=90,
                 )
                 self.assertEqual(compiled.returncode, 0, compiled.stderr)
                 executed = subprocess.run([str(binary)], capture_output=True, text=True, timeout=15)
                 self.assertEqual(executed.returncode, 0, executed.stdout + executed.stderr)
-                self.assertIn("media-script-isolation-pass", executed.stdout)
-                remote = json.loads(next(line.removeprefix("remote-script=") for line in executed.stdout.splitlines()
-                                         if line.startswith("remote-script=")))
+                scripts = json.loads(executed.stdout)
+                remote = scripts["remote"]
                 observed_remote = subprocess.run(
                     ["node", "-e", remote_stylesheet_behavior_script(remote, debug)],
                     capture_output=True, text=True, timeout=15,
                 )
                 self.assertEqual(observed_remote.returncode, 0, observed_remote.stdout + observed_remote.stderr)
                 self.assertIn("remote-stylesheet-state-machine-pass", observed_remote.stdout)
-                logging = json.loads(next(line.removeprefix("xhr-script=") for line in executed.stdout.splitlines()
-                                          if line.startswith("xhr-script=")))
-                foundation = json.loads(next(line.removeprefix("foundation-script=") for line in executed.stdout.splitlines()
-                                             if line.startswith("foundation-script=")))
-                properties = json.loads(next(line.removeprefix("property-script=") for line in executed.stdout.splitlines()
-                                             if line.startswith("property-script=")))
-                scheduling = json.loads(next(line.removeprefix("scheduling-script=") for line in executed.stdout.splitlines()
-                                             if line.startswith("scheduling-script=")))
+                foundation, logging = scripts["foundation"], scripts["logging"]
+                properties, scheduling = scripts["properties"], scripts["scheduling"]
+                # Keep attachment, tracking, traversal and host updates from the compiled
+                # scripts. Control the page boundary, not the rate application or refresh logic.
+                media = scripts["media"]
+                rate_fixture = r"""
+                const assert = require('node:assert/strict');
+                const attached = [], audioStreams = [], Node = {DOCUMENT_NODE: 9}, hostLogger = undefined;
+                class HTMLMediaElement extends EventTarget {
+                  ownerDocument = document;
+                  paused = true; defaultPlaybackRate = 1; playbackRate = 1;
+                  get volume() { return this.level ?? 1; }
+                  set volume(value) { this.level = value; }
+                }
+                const window = Object.assign(new EventTarget(), {HTMLMediaElement});
+                const document = {nodeType: Node.DOCUMENT_NODE, defaultView: window,
+                  createElement: () => new HTMLMediaElement(),
+                  querySelectorAll: selector => selector === 'audio,video' ? attached : []};
+                """
+                rate_fixture += "\n".join([
+                    foundation[foundation.index("  const wallpaperHostVolume ="):foundation.index("  if (mediaVolumeDescriptor) {")],
+                    scripts["discovery"], media[media.index("    const registeredMediaNodes ="):],
+                    properties[properties.index("  window.__myWallpaperSetPlaybackRate ="):
+                               properties.index("  const wallpaperShouldResumeMediaAfterHostPause =")],
+                ]) + r"""
+                const node = new HTMLMediaElement();
+                window.__myWallpaperSetPlaybackRate(1.5);
+                attached.push(node);
+                attachWallpaperMediaNodesFromRoot(document);
+                assert.equal(node.playbackRate, 1.5, 'late media adopts the current host rate');
+                node.paused = false;
+                node.dispatchEvent(new Event('playing'));
+                attached.length = 0;
+                window.__myWallpaperSetPlaybackRate(0.75);
+                assert.equal(node.playbackRate, 0.75, 'detached active media still follows its host-owned rate');
+                node.playbackRate = 1.25;
+                window.__myWallpaperSetPlaybackRate(0.5);
+                assert.equal(node.playbackRate, 1.25, 'a host snapshot preserves a detached author override');
+                """
+                rate = subprocess.run(["node", "-e", rate_fixture], capture_output=True, text=True, timeout=15)
+                self.assertEqual(rate.returncode, 0, rate.stdout + rate.stderr)
                 audio_body = properties[properties.index("  window.__myWallpaperPushAudioSpectrum ="):
                                         properties.index("  window.__myWallpaperSetGlobalVolume =")]
                 audio_state = "\n".join(line for line in foundation.splitlines() if any(name in line for name in (
