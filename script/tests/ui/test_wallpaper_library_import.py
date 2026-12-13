@@ -93,6 +93,10 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     if image_methods.count(sync) != 1: raise AssertionError("Image sync fault leaf must be unique")
     image_methods = image_methods.replace(sync, sync + '\n        if ImageImportProbe.shared.consumeSynchronizationFailure() { throw CocoaError(.fileWriteUnknown) }')
     if observe_image_work:
+        resolve = 'URL(fileURLWithPath: path).resolvingSymlinksInPath()'
+        if image_methods.count(resolve) != 1: raise AssertionError("One actual image path resolution required")
+        image_methods = image_methods.replace(resolve,
+            'ImageWorkProbe.shared.record("pathNormalizations")\n        return ' + resolve)
         candidate_loop = '            for url in fileURLs {'
         if image_methods.count(candidate_loop) != 1: raise AssertionError("One actual image candidate loop required")
         image_methods = image_methods.replace(candidate_loop,
@@ -303,6 +307,7 @@ class WallpaperLibraryImportTests(unittest.TestCase):
             result = json.loads(image_run.stdout)
             expected = {
                 # epoch / summary / publication / model construction / persist / sync
+                'missingInLibrary': (4, 1, 0, 0, 0, 0),
                 'newReceipt': (3, 0, 1, 1, 1, 1), 'duplicatesOnly': (3, 0, 0, 3, 1, 1),
                 'missingOnly': (3, 0, 0, 0, 0, 0), 'noReceiptDuplicate': (3, 0, 0, 3, 0, 0),
                 'noReceiptNew': (3, 0, 1, 1, 1, 0), 'ackFailure': (3, 0, 1, 1, 1, 0),
@@ -322,6 +327,8 @@ class WallpaperLibraryImportTests(unittest.TestCase):
                 expected_reads = 2 if phase in ('duplicatesOnly', 'noReceiptDuplicate') else counters[3]
                 self.assertEqual(result['work'][phase]['metadataStatReads'], expected_reads, phase + image_run.stdout)
                 self.assertEqual(result['work'][phase]['metadataHeaderReads'], expected_reads, phase + image_run.stdout)
+            self.assertGreater(result['work']['duplicatesOnly']['pathNormalizations'], 0)
+            self.assertEqual(result['work']['missingInLibrary']['pathNormalizations'], 0)
             metadata_run = subprocess.run([str(binary), str(work), 'image-metadata'], capture_output=True, text=True,
                 timeout=45, env=dict(os.environ, HOME=str(home), CFFIXED_USER_HOME=str(home)))
             if retained:

@@ -251,9 +251,12 @@ final class SILService: ObservableObject {
         guard metadataLoadGeneration == importEpoch else { return }
         var staged = wallpapers
         var indexByNormalizedPath: [String: Int] = [:]
-        for (index, wallpaper) in wallpapers.enumerated() {
-            let key = Self.normalizedPath(wallpaper.path)
-            if indexByNormalizedPath[key] == nil { indexByNormalizedPath[key] = index }
+        // Nothing to deduplicate for a rejected batch. Keep the summary and receipt below.
+        if !candidates.isEmpty {
+            for (index, wallpaper) in wallpapers.enumerated() {
+                let key = Self.normalizedPath(wallpaper.path)
+                if indexByNormalizedPath[key] == nil { indexByNormalizedPath[key] = index }
+            }
         }
         var added = 0
         var addedPaths = Set<String>()

@@ -35,7 +35,7 @@ nonisolated final class ImageWorkProbe: @unchecked Sendable {
     }
     func snapshot() -> [String: Int] {
         lock.lock(); defer { lock.unlock() }
-        return Dictionary(uniqueKeysWithValues: ["epochReads", "summaryBuilds", "publications", "metadataInitializations", "persistEntries", "syncEntries", "metadataStatReads", "metadataHeaderReads"].map { ($0, counts[$0] ?? 0) })
+        return Dictionary(uniqueKeysWithValues: ["epochReads", "summaryBuilds", "publications", "metadataInitializations", "persistEntries", "syncEntries", "metadataStatReads", "metadataHeaderReads", "pathNormalizations"].map { ($0, counts[$0] ?? 0) })
     }
 }
 nonisolated final class ImportRequestWorkProbe: @unchecked Sendable {
@@ -59,13 +59,13 @@ extension WallpaperLibraryImportHarness {
         try png(a); try png(b)
         try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: a)
         var functional: [String: Any] = [:], work: [String: Any] = [:]
-        let phases = ["newReceipt", "duplicatesOnly", "missingOnly", "noReceiptDuplicate", "noReceiptNew",
+        let phases = ["newReceipt", "duplicatesOnly", "missingOnly", "missingInLibrary", "noReceiptDuplicate", "noReceiptNew",
             "ackFailure", "syncUncertain", "workerReset", "publicationEpoch", "summaryReset", "membershipChanged"]
         for phase in phases {
             let started = Date(), directory = root.appendingPathComponent(phase, isDirectory: true)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let service = SILService(directory.appendingPathComponent("images.json"))
-            let seedsExisting = ["duplicatesOnly", "noReceiptDuplicate", "ackFailure", "syncUncertain", "membershipChanged"].contains(phase)
+            let seedsExisting = ["missingInLibrary", "duplicatesOnly", "noReceiptDuplicate", "ackFailure", "syncUncertain", "membershipChanged"].contains(phase)
             let original = seedsExisting ? SILWallpaper(path: a.path) : nil
             service.wallpapers = original.map { [$0] } ?? []
             service.save()
@@ -78,11 +78,12 @@ extension WallpaperLibraryImportHarness {
                 }
             }
             let duplicate = phase == "duplicatesOnly" || phase == "noReceiptDuplicate"
-            let inputs = duplicate ? [a, alias, a] : [phase == "missingOnly" ? missing : phase == "syncUncertain" ? b : a]
+            let allMissing = phase == "missingOnly" || phase == "missingInLibrary"
+            let inputs = duplicate ? [a, alias, a] : [allMissing ? missing : phase == "syncUncertain" ? b : a]
             let needsReceipt = phase != "noReceiptDuplicate" && phase != "noReceiptNew"
-            let presentsSummary = phase == "summaryReset"
+            let presentsSummary = phase == "summaryReset" || phase == "missingInLibrary"
             presentedImportAlerts = []
-            if presentsSummary { presentedImportAlertAction = { service.resetForAudit() } }
+            if phase == "summaryReset" { presentedImportAlertAction = { service.resetForAudit() } }
             defer { presentedImportAlertAction = nil }
             if phase == "ackFailure" { ImageImportProbe.shared.failNextWrite() }
             if phase == "syncUncertain" { ImageImportProbe.shared.failNextSynchronization() }
@@ -103,7 +104,7 @@ extension WallpaperLibraryImportHarness {
             let rows = service.wallpapers
             let persisted = try JSONDecoder().decode([SILWallpaper].self, from: Data(contentsOf: service.persistenceURL))
             let revoked = ["workerReset", "publicationEpoch", "summaryReset"].contains(phase)
-            let failed = phase == "ackFailure" || phase == "syncUncertain" || phase == "missingOnly"
+            let failed = phase == "ackFailure" || phase == "syncUncertain" || allMissing
             let expectedPaths = phase == "workerReset" || phase == "summaryReset" || phase == "missingOnly" ? []
                 : phase == "syncUncertain" ? [a.path, b.path] : [a.path]
             let items = receipt?.items ?? []
