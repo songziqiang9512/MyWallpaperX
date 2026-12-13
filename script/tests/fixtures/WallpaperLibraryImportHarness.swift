@@ -690,6 +690,21 @@ struct ImportAlert { let title: String; let message: String }
         images.importImages(from: [imageA, imageA, missingImage, unreadableImage, directory], presentsSummary: false) { receipt = $0 }
         try await wait { receipt != nil }
         let sourceResult = receipt!
+        do {
+            func attempt(_ url: URL, _ disposition: WallpaperSourceImportResult.Disposition = .existing,
+                         id: String = "same", published: Bool = true, available: Bool = true) -> WallpaperSourceImportResult.Item {
+                .init(sourceURL: url, disposition: disposition, organizationItem: .init(
+                    reference: .init(provider: .staticImageLibrary, sourceID: id), locator: .init(path: url.path, mediaKind: .image),
+                    isPublishedLocally: published, isAvailable: available), failureMessage: available ? nil : "unreadable")
+            }
+            let mixed = WallpaperSourceImportResult(items: [
+                attempt(unreadableImage, .added, available: false), attempt(missingImage, published: false), attempt(imageA, id: "other"),
+                .init(sourceURL: missingImage, disposition: .failed, organizationItem: nil, failureMessage: "missing"),
+                attempt(imageB), attempt(imageA)])
+            checks["FirstEligibleReceiptWinsInInputOrder"] = mixed.organizationItems.compactMap(\.locator.path) == [imageA.path, imageB.path]
+            checks["SkippedOrganizationKeepsPerInputCountsAndFailures"] = mixed.addedCount == 1 && mixed.existingCount == 4
+                && mixed.failures.map(\.sourceURL) == [unreadableImage, missingImage]
+        }
         checks["ActualImageWorkerReportsPerInputAddedExistingAndMissing"] = sourceResult.items.filter { $0.sourceURL == imageA }.map(\.disposition) == [.added, .existing]
             && sourceResult.items.contains { $0.sourceURL == missingImage && $0.disposition == .failed && $0.failureMessage == String(localized: "File not found") }
         checks["ActualImageWorkerKeepsUnreadableSourceButExcludesOrganization"] = !FileManager.default.isReadableFile(atPath: unreadableImage.path)

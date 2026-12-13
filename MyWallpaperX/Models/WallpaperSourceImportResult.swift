@@ -14,13 +14,21 @@ nonisolated struct WallpaperSourceImportResult: Sendable {
 
     var organizationItems: [WallpaperOrganizationItem] {
         var seen = Set<WallpaperReference>()
-        return items.compactMap(\.organizationItem).filter {
-            $0.isPublishedLocally && $0.isAvailable && seen.insert($0.reference).inserted
+        var result: [WallpaperOrganizationItem] = []
+        for index in items.indices {
+            guard let value = items[index].organizationItem, value.isPublishedLocally, value.isAvailable else { continue }
+            if seen.isEmpty { seen.reserveCapacity(items.count) }
+            guard seen.insert(value.reference).inserted else { continue }
+            result.append(value)
         }
+        return result
     }
-    var addedCount: Int { items.filter { $0.disposition == .added }.count }
-    var existingCount: Int { items.filter { $0.disposition == .existing }.count }
-    var failures: [Item] { items.filter { $0.disposition == .failed || $0.organizationItem?.isAvailable == false } }
+    var addedCount: Int { items.count(where: { $0.disposition == .added }) }
+    var existingCount: Int { items.count(where: { $0.disposition == .existing }) }
+    var failures: [Item] {
+        let failed: (Item) -> Bool = { $0.disposition == .failed || $0.organizationItem?.isAvailable == false }
+        return items.allSatisfy(failed) ? items : items.filter(failed)
+    }
 }
 
 /// Physical deletion is separate from relationship SQL. A failed durability
