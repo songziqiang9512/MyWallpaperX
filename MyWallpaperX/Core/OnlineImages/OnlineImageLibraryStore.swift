@@ -79,10 +79,17 @@ actor OnlineImageLibraryStore {
         do { entries = try FileManager.default.contentsOfDirectory(at: directory,
             includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) }
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { entries = [] }
-        for url in entries.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
-            let path = relativeDirectory + "/" + url.lastPathComponent
-            guard !excluded.contains(path), !["pending", "staging", "part", "tmp"].contains(url.pathExtension.lowercased()),
-                  let resolved = try? containedURL(relativePath: path),
+        var candidates: [(url: URL, name: String)] = []
+        for url in entries {
+            let name = url.lastPathComponent
+            guard !excluded.contains(relativeDirectory + "/" + name),
+                  !["pending", "staging", "part", "tmp"].contains(url.pathExtension.lowercased()) else { continue }
+            candidates.append((url, name))
+        }
+        candidates.sort { $0.name < $1.name }
+        for (url, name) in candidates {
+            let path = relativeDirectory + "/" + name
+            guard let resolved = try? containedURL(relativePath: path),
                   resolved.leafAttributes?[.type] as? FileAttributeType == .typeRegular,
                   let info = try? Self.imageInfo(url) else { continue }
             let attributes = try FileManager.default.attributesOfItem(atPath: url.path)

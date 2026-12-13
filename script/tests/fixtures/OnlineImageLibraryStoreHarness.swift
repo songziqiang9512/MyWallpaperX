@@ -303,8 +303,11 @@ nonisolated private struct SourceImageIndex: Encodable {
             width: 3, height: 2, fileSizeBytes: Int64(image.count), fileExtension: "png")
         let wallDirectory = discoveryRoot.appendingPathComponent("Wallhaven")
         let looseURL = wallDirectory.appendingPathComponent("an ordinary image.png")
-        try image.write(to: looseURL)
-        for name in [".hidden.png", "image.pending", "image.staging", "image.part", "image.tmp"] {
+        let looseURLs = [looseURL, wallDirectory.appendingPathComponent("z #2.png"),
+                         wallDirectory.appendingPathComponent("壁纸 3.png")]
+        for url in looseURLs.reversed() { try image.write(to: url) }
+        try files.createSymbolicLink(at: wallDirectory.appendingPathComponent("linked.png"), withDestinationURL: looseURL)
+        for name in [".hidden.png", "image.pending", "image.staging", "image.part", "image.tmp", "mixed.TmP"] {
             try image.write(to: wallDirectory.appendingPathComponent(name))
         }
         try Data("<html>not a static image</html>".utf8).write(to: wallDirectory.appendingPathComponent("invalid.png"))
@@ -315,17 +318,22 @@ nonisolated private struct SourceImageIndex: Encodable {
             && indexed.sourceStatuses[.pixiv] == nil && indexed.sourceStatuses[.wallhaven]?.hasSuccessfulScan == false
             && !OnlineImageStoreProbe.shared.readPaths.contains { $0.hasSuffix("/.pixiv.json") }
         let discovered = try await cold.scan(.wallhaven)
-        let loose = discovered.records.first { $0.sourceURL.isFileURL }!
+        let loose = discovered.records.first { $0.sourceURL == looseURL }!
         let looseContent = OnlineImageContentProjection.local(loose, url: looseURL, available: true)
-        checks["real-image-discovery-assigns-local-only-identity-and-no-remote-permissions"] = discovered.records.count == 2
-            && loose.id.source == .wallhaven && loose.id.artworkID.hasPrefix("local:") && loose.sourceURL == looseURL
+        checks["real-image-discovery-assigns-local-only-identity-and-no-remote-permissions"] = discovered.records.count == 1 + looseURLs.count
+            && loose.id.source == .wallhaven && loose.id.artworkID.hasPrefix("local:")
             && loose.pixelWidth == 3 && loose.pixelHeight == 2 && loose.fileSizeBytes == Int64(image.count)
             && looseContent.capabilities.contains([.play, .organize, .export])
             && !looseContent.capabilities.contains(.openSource) && !looseContent.capabilities.contains(.retryDownload)
         let retiredImageURL = try discovery.fileURL(for: oldImage)
         checks["discovery-never-revives-retired-hidden-pending-or-invalid-files"] = !discovered.records.contains { $0.relativePath == oldImage.relativePath }
-            && discovered.records.filter { $0.sourceURL.isFileURL }.map(\.sourceURL) == [looseURL]
+            && discovered.records.allSatisfy { !$0.sourceURL.isFileURL || looseURLs.contains($0.sourceURL) }
             && files.fileExists(atPath: retiredImageURL.path)
+        checks["new-images-append-in-filename-order-after-indexed-records"] = discovered.records.first == imageReplacement
+            && discovered.records.dropFirst().map(\.sourceURL) == looseURLs
+        let rescanned = try await cold.scan(.wallhaven)
+        checks["repeat-scan-preserves-all-revisions-and-order"] = rescanned.records == discovered.records
+            && rescanned.unavailable.isEmpty
         let stable = try await OnlineImageLibraryStore(root: discoveryRoot).load([.wallhaven])
         checks["discovered-local-identity-revision-and-time-survive-real-index-reload"] = stable.records == discovered.records
         try files.removeItem(at: looseURL)
