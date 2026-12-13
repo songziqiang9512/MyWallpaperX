@@ -199,9 +199,17 @@ import Combine
     private func values() -> [WallpaperContentItem] {
         if projectedArtworks != session.state.items || localRevision != library.snapshot.revision {
             projectedArtworks = session.state.items; localRevision = library.snapshot.revision
-            artworkByReference = Dictionary(projectedArtworks.map { ($0.firstAssetID.reference, $0) }, uniquingKeysWith: { _, last in last })
-            projectedItems = projectedArtworks.map { library.content(for: $0.firstAssetID.reference) ?? OnlineImageContentProjection.remote($0) }
-            contentByReference = Dictionary(projectedItems.map { ($0.reference, $0) }, uniquingKeysWith: { _, last in last })
+            var artworks = Dictionary<WallpaperReference, OnlineImageArtwork>(minimumCapacity: projectedArtworks.count)
+            var contents = Dictionary<WallpaperReference, WallpaperContentItem>(minimumCapacity: projectedArtworks.count)
+            projectedItems = projectedArtworks.map { artwork in
+                let reference = artwork.firstAssetID.reference
+                let item = library.content(for: reference) ?? OnlineImageContentProjection.remote(artwork)
+                artworks[reference] = artwork
+                contents[item.reference] = item
+                return item
+            }
+            artworkByReference = artworks
+            contentByReference = contents
         }
         return projectedItems
     }

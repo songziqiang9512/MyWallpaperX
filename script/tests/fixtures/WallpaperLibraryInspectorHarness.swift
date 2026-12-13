@@ -409,11 +409,12 @@ final class ForeignPreviewOwner: NSObject, QLPreviewPanelDataSource {
             OnlineImageArtwork(source: .pixiv, artworkID: id, title: "remote-" + id,
                 sourceURL: URL(string: "https://example.invalid/" + id)!, author: "remote artist", authorID: "88", kind: .image)
         }
-        let browser = ImageSelectionBrowserLeaf(), assembly = ImageSelectionAssemblyProbe(coordinator)
+        let assembly = ImageSelectionAssemblyProbe(coordinator)
         assembly.pixiv.state.items = shells
-        browser.contents = Dictionary(imageContents.map { ($0.reference, $0) }, uniquingKeysWith: { _, newer in newer })
+        let browser = ImageSelectionBrowserLeaf(session: assembly.pixiv, library: library)
         let remoteImage = OnlineImageContentProjection.remote(shells[2])
-        browser.contents[remoteImage.reference] = remoteImage
+        checks["browser-projects-local-page-zero-and-remote-fallback-in-order"] =
+            browser.values() == [imageContents[0], imageContents[2], remoteImage]
         browser.bindGrid(); assembly.bind(browser, session: assembly.pixiv, source: .pixiv)
         coordinator.inspectOnlineArtwork(shells[0]); await pump()
         _ = coordinator.preview(content: imageContents[0]); await pump()

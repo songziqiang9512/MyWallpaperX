@@ -438,10 +438,14 @@ final class ImageSelectionBrowserLeaf {
     private var selection = WallpaperLibrarySelectionState()
     var acceptsInput = true
     let grid = ImageSelectionGridLeaf()
-    var contents: [WallpaperReference: WallpaperContentItem] = [:]
+    let session: ImageSelectionSessionLeaf
+    let library: OnlineImageLibrary
+    init(session: ImageSelectionSessionLeaf, library: OnlineImageLibrary) {
+        self.session = session; self.library = library
+    }
     var onSelectionChange: ((WallpaperContentItem?) -> Void)?
     var onEscape: (() -> Void)?
-    var contentByReference: [WallpaperReference: WallpaperContentItem] { contents }
+    // ACTUAL_IMAGE_BROWSER_PROJECTION
     // ACTUAL_IMAGE_SELECTED_CONTENT
     func currentSelection() -> WallpaperLibrarySelectionState { selection }
     func commitSelection(_ next: WallpaperLibrarySelectionState) -> UUID? {

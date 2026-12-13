@@ -238,12 +238,16 @@ class WallpaperLibraryInspectorTests(unittest.TestCase):
                     render = declaration(assembly, "    func render()")
                     selection = render[render.index("        let selected = state.selectionState"):]
                     actual = actual.replace("// ACTUAL_CARD_INSPECT_SELECTION_SYNC", "\n".join(selection.splitlines()[:2]))
+                    browser = image_browser.read_text()
+                    fields = browser[browser.index("    private var projectedItems:"):browser.index("    private var cardTransitions:")]
+                    actual = actual.replace("// ACTUAL_IMAGE_BROWSER_PROJECTION", fields + declaration(
+                        browser, "    private func values()").replace("private func", "func", 1))
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_SELECTION", declaration(
-                        image_browser.read_text(), "        grid.onSelection ="))
+                        browser, "        grid.onSelection ="))
                     actual = actual.replace("// ACTUAL_IMAGE_SELECTED_CONTENT", declaration(
-                        image_browser.read_text(), "    var selectedContent: WallpaperContentItem?"))
+                        browser, "    var selectedContent: WallpaperContentItem?"))
                     actual = actual.replace("// ACTUAL_IMAGE_BROWSER_ESCAPE", declaration(
-                        image_browser.read_text(), "        grid.onEscape ="))
+                        browser, "        grid.onEscape ="))
                     actual = actual.replace("// ACTUAL_IMAGE_SELECTION_ASSEMBLY", declaration(
                         image_assembly.read_text(), "        browser.onSelectionChange ="))
                     actual = actual.replace("// ACTUAL_IMAGE_ESCAPE_ASSEMBLY", declaration(
