@@ -306,10 +306,10 @@ final class WebWallpaperFrameEndpointRegistry {
 
     private var endpointsByWebView: [ObjectIdentifier: [String: Endpoint]] = [:]
 
-    func endpoints(in webView: WKWebView) -> [Endpoint] {
-        Array(endpointsByWebView[ObjectIdentifier(webView)]?.values ?? [:].values)
+    // A values view keeps snapshot semantics across revocation without copying every delivery.
+    func endpoints(in webView: WKWebView) -> Dictionary<String, Endpoint>.Values {
+        endpointsByWebView[ObjectIdentifier(webView)]?.values ?? [:].values
     }
-
 
     func contains(_ endpoint: Endpoint, in webView: WKWebView) -> Bool {
         endpointsByWebView[ObjectIdentifier(webView)]?[endpoint.token] === endpoint

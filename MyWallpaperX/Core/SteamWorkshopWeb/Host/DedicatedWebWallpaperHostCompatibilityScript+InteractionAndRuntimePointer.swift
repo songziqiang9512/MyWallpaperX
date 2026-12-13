@@ -177,6 +177,8 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
     try { return performance.now(); } catch (_) { return Date.now(); }
   })();
   const buttonedPointerTypes = new Set(['pointerdown', 'pointerup', 'pointercancel']);
+  const pointerLikeTypes = new Set(['pointermove', 'pointerdown', 'pointerup', 'pointercancel']);
+  const pointerToMouseType = { 'pointerdown': 'mousedown', 'pointerup': 'mouseup', 'pointermove': 'mousemove', 'pointercancel': 'mouseleave' };
   const readyInteractiveSelector = [
     'canvas',
     'video',
@@ -333,8 +335,6 @@ let webCompatibilityScriptInteractionAndRuntimePointer = #"""
         }
         return;
       }
-      const pointerLikeTypes = new Set(['pointermove', 'pointerdown', 'pointerup', 'pointercancel']);
-      const pointerToMouseType = { 'pointerdown': 'mousedown', 'pointerup': 'mouseup', 'pointermove': 'mousemove', 'pointercancel': 'mouseleave' };
       const mouseEventInit = mouseEventInitBase(clientX, clientY, buttonValue, buttonsValue);
       let pointerEvent = null;
       if (pointerLikeTypes.has(String(type)) && typeof PointerEvent === 'function') {

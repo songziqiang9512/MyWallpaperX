@@ -86,15 +86,15 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
     /// Navigation and surface teardown withdraw only this display's documents;
     /// another display's valid endpoints must retain their shared capture lease.
     func clearAudioSpectrumDemand(for screenID: CGDirectDisplayID) {
-        let surface = surfaces[screenID]
-        let endpoints = surface.map { frameEndpointRegistry.endpoints(in: $0.webView) } ?? []
+        guard let surface = surfaces[screenID] else { refreshAudioSpectrumDemand(); return }
+        let endpoints = frameEndpointRegistry.endpoints(in: surface.webView)
         let withdrawn = endpoints.filter { $0.audioDemandActive }
         for endpoint in endpoints {
             endpoint.audioDemandActive = false
             endpoint.pendingSpectrumPush = nil
         }
         refreshAudioSpectrumDemand()
-        if let surface, lastPublishedAudioSpectrumDemand {
+        if lastPublishedAudioSpectrumDemand {
             for endpoint in withdrawn { clearAudioSpectrum(to: endpoint, webView: surface.webView) }
         }
     }
