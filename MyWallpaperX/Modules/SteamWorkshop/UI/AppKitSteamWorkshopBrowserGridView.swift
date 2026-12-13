@@ -587,8 +587,9 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     @discardableResult
     private func openItem(withID id: String, opensDetails: Bool = true, extending: Bool = false,
                           togglesDetails: Bool = true) -> Bool {
-        guard let item = itemsByID[id], let index = orderedIDs.firstIndex(of: id),
-              WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
+        guard let index = itemIndex(for: id) else { return false }
+        let item = itemsByID.rows[index]
+        guard WallpaperLibrarySheetPresentation.permitsInput(in: window) else { return false }
         let selecting = selection.current().isSelecting
         let action: SteamWorkshopKeyboardCollectionView.SelectionAction = extending ? .extend : selecting ? .toggle : .single
         guard collectionView.select(at: index, in: orderedIDs.lazy.map(Self.reference), action: action) else { return false }
@@ -638,7 +639,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func handleArrowKey(_ keyCode: UInt16, extending: Bool) -> Bool {
-        let currentIndex = keyboardFocusedID.flatMap { orderedIDs.firstIndex(of: $0) }
+        let currentIndex = keyboardFocusedID.flatMap { itemIndex(for: $0) }
         guard let destination = SteamWorkshopGridKeyboardNavigation.destinationIndex(
             keyCode: keyCode,
             currentIndex: currentIndex,
@@ -731,8 +732,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
     }
 
+    private func itemIndex(for id: String) -> Int? {
+        orderedIDs.count <= 32 ? orderedIDs.firstIndex(of: id) : itemsByID.indexByID[id] // Avoid hashing short lists.
+    }
+
     private func indexPathForItemID(_ id: String) -> IndexPath? {
-        guard let index = orderedIDs.firstIndex(of: id) else { return nil }
+        guard let index = itemIndex(for: id) else { return nil }
         return IndexPath(item: index, section: 0)
     }
 
@@ -767,12 +772,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         let visible = collectionView.indexPathsForVisibleItems().filter { $0.section == 0 }.map(\.item)
         let indices = GridThumbnailPrefetchDemand.indices(visibleIndices: visible, itemCount: orderedIDs.count,
             neighborLimit: min(24, currentColumnCount * 2), direction: direction)
-        let demand = (indices + visible).filter(orderedIDs.indices.contains)
-        let records = service.latestDownloadRecords(for: demand.map { Self.reference(orderedIDs[$0]) })
-        let candidates = demand.compactMap { index -> SteamWorkshopPreviewPrefetchController.Candidate? in
-            let id = orderedIDs[index]
-            guard let item = itemsByID[id] else { return nil }
-            return .init(id: id, item: item, record: records[Self.reference(id)], startsIfMissing: !visible.contains(index))
+        let rows = itemsByID.rows
+        let demand = (indices + visible).filter(rows.indices.contains)
+        let records = service.latestDownloadRecords(for: demand.map { Self.reference(rows[$0].id) })
+        let candidates = demand.map { index -> SteamWorkshopPreviewPrefetchController.Candidate in
+            let item = rows[index]
+            return .init(id: item.id, item: item, record: records[Self.reference(item.id)], startsIfMissing: !visible.contains(index))
         }
         let pixels = min(800, GridThumbnailDecoder.pixelLimit(width: flowLayout.itemSize.width,
             scale: window?.backingScaleFactor ?? 2))

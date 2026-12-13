@@ -114,13 +114,13 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "产品目标内的 SwiftUI import、NSHosting 接点和 SwiftUI-to-AppKit bridge 经可复现扫描与构建门证明全部为零，且长期架构合同已接管最终职责后，将本文转为 historical-evidence。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7e65349e835f65e411fbf91a1681334e044ef59c327331c516fb088bcaa7e91e",
+        "sourceSHA256": "e562d7d77efbab2840ef0d0de0fff8995454075795ee1aedd991bf89ac471703",
         "method": "document_registry --audit + document_health --check",
-        "scope": "明确 Scene 公共取景控件与主菜单语义的现役所有权。",
-        "limitations": "验证原生编辑与菜单接线，未改变 Scene 渲染。"
+        "scope": "核对 AppKit 入口及 Steam 工坊网格的行定位、近邻预取顺序与下载记录身份边界。",
+        "limitations": "仅复核文档导航及网格取数语义，未验证 macOS 原生交互和滚动表现。"
       }
     },
     {

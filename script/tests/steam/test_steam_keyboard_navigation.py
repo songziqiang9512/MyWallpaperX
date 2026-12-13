@@ -15,7 +15,13 @@ KEYBOARD = UI / "SteamWorkshopGridKeyboardNavigation.swift"
 class SteamKeyboardNavigationTests(unittest.TestCase):
     def test_actual_mouse_policy_keeps_focus_double_click_and_explicit_details(self):
         browser = (UI / "AppKitSteamWorkshopBrowserGridView.swift").read_text()
+        support = (UI / "SteamWorkshopGridLayoutSupport.swift").read_text()
         fragments = {
+            "// GRID_ROWS": declaration(support, "struct SteamWorkshopGridItems {"),
+            "// GRID_LOOKUP": declaration(browser, "    private func itemIndex(for"),
+            "// GRID_PATH": declaration(browser, "    private func indexPathForItemID(").replace("private func", "func", 1),
+            "// GRID_ARROWS": declaration(browser, "    private func handleArrowKey(").replace("private func", "func", 1),
+            "// GRID_FOCUS": declaration(browser, "    private func focusItem("),
             "// ACTUAL_CLICK_WIRING": declaration(browser, "        collectionView.primaryClickHandler = "),
             "// ACTUAL_REFERENCE_WIRING": declaration(browser, "        collectionView.referenceAt ="),
             "// ACTUAL_REFERENCE": declaration(browser, "    private nonisolated static func reference("),
@@ -34,6 +40,7 @@ class SteamKeyboardNavigationTests(unittest.TestCase):
 import AppKit
 
 struct SteamWorkshopBrowserItem { let id: String }
+// GRID_ROWS
 struct SteamWorkshopDownloadRecord { let id: String; var requiredWebDependencyID: String? = nil }
 enum TestProgressPhase { case transferring, saving, failed }
 struct TestProgress { let phase: TestProgressPhase }
@@ -70,9 +77,12 @@ enum AppKitSteamWorkshopBrowserItem {
     let collectionView: SteamWorkshopKeyboardCollectionView
     let dataSource: NSCollectionViewDiffableDataSource<Int, String>
     var window: NSWindow? { collectionView.window }
-    var itemsByID = ["first": SteamWorkshopBrowserItem(id: "first"), "second": SteamWorkshopBrowserItem(id: "second")]
+    var itemsByID = SteamWorkshopGridItems([.init(id: "first"), .init(id: "second")])
     let selection: WallpaperLibrarySelectionBinding
-    let orderedIDs = ["first", "second"]
+    var orderedIDs: [String] { itemsByID.orderedIDs }
+    let currentColumnCount = 2
+    var scrolled: IndexPath?
+    func scrollToItem(_ id: String) { scrolled = indexPathForItemID(id) }
     var keyboardFocusedID: String? { selection.current().focusedReference?.sourceID }
     let service = TestService()
     var makeOrganization: ((SteamWorkshopBrowserItem) -> AppKitSteamWorkshopBrowserItem.OrganizationPresentation?)?
@@ -102,6 +112,10 @@ enum AppKitSteamWorkshopBrowserItem {
         // ACTUAL_REFERENCE_WIRING
         // ACTUAL_CLICK_WIRING
     }
+    // GRID_LOOKUP
+    // GRID_PATH
+    // GRID_ARROWS
+    // GRID_FOCUS
     // ACTUAL_OPEN_ITEM
     // ACTUAL_PRIMARY_ACTION
     // ACTUAL_PERFORM_PRIMARY
@@ -224,7 +238,15 @@ enum AppKitSteamWorkshopBrowserItem {
             "the original onOpen producer used by detail controls and AX must bypass the mouse-only preference")
         explicit()
         precondition(grid.service.detail == nil, "the card detail button toggles its own open detail")
-        grid.itemsByID.removeValue(forKey: "first")
+        let prefixRows = (0..<40).map { SteamWorkshopBrowserItem(id: String($0)) }
+        grid.itemsByID = SteamWorkshopGridItems(prefixRows + [.init(id: "second"), .init(id: "first")], replacing: grid.itemsByID)
+        precondition(grid.handleArrowKey(123, extending: false) && grid.keyboardFocusedID == "second"
+            && grid.scrolled == IndexPath(item: prefixRows.count, section: 0), "arrow navigation must follow the reordered rows")
+        precondition(grid.openItem(withID: "first", opensDetails: false) && grid.keyboardFocusedID == "first",
+            "selection must resolve against the new order without opening details")
+        grid.itemsByID = SteamWorkshopGridItems([.init(id: "second")], replacing: grid.itemsByID)
+        precondition(grid.indexPathForItemID("first") == nil && grid.indexPathForItemID("second") == IndexPath(item: 0, section: 0),
+            "positions must drop removed items and keep surviving rows")
         explicit()
         precondition(grid.opened.count == 4, "a retained explicit action cannot open a removed source item")
         withExtendedLifetime(source) {}
@@ -243,7 +265,7 @@ enum AppKitSteamWorkshopBrowserItem {
             collection.write_bytes((UI / collection.name).read_bytes())
             binary = root / "checks"
             build = subprocess.run(
-                ["xcrun", "swiftc", "-parse-as-library", "-warnings-as-errors", str(collection),
+                ["xcrun", "swiftc", "-parse-as-library", "-warnings-as-errors", str(collection), str(KEYBOARD),
                  *[str(ROOT / "MyWallpaperX/Models" / name) for name in
                    ("WallpaperReference.swift", "WallpaperContent.swift", "WallpaperLibraryPage.swift")],
                  str(ROOT / "script/tests/fixtures/WallpaperLibrarySelectionProbe.swift"),
