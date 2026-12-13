@@ -65,10 +65,8 @@ final class GridCell: NSCollectionViewItem {
         layout.sectionInset = SteamWorkshopGridLayoutSupport.sectionInset
         return layout
     }()
-    var orderedIDs: [String] = []
     var keyboardFocusedID: String? { selectionProbe.state.focusedReference?.sourceID }
     var focusScrolls = 0
-    var metadataRefreshes = 0
     lazy var dataSource = ProbeDataSource(NSCollectionViewDiffableDataSource<Section, String>(collectionView: collectionView) { _, _, id in
         let cell = GridCell()
         (cell.view as? NSTextField)?.stringValue = id
@@ -98,7 +96,10 @@ final class GridCell: NSCollectionViewItem {
 }
 
 @MainActor final class BrowserProbe: GridProbe, NSCollectionViewDelegateFlowLayout {
-    var itemsByID: [String: GridEntry] = [:]
+    typealias AppKitSteamWorkshopBrowserItem = GridCell
+    var itemsByID = SteamWorkshopGridItems()
+    var orderedIDs: [String] { itemsByID.orderedIDs }
+    var metadataIDs: [String] = []
     var footerState = SteamWorkshopBrowserFooterSupport.State.hidden
     var pendingItems: [GridEntry]?
     var isItemsApplyScheduled = false
@@ -120,8 +121,8 @@ final class GridCell: NSCollectionViewItem {
     func prioritizeVisibleItemsForHydration() {}
     func schedulePreviewPrefetch() {}
     func checkLoadMore() {}
-    func reloadVisibleMetadata(for ids: Set<String>) { metadataRefreshes += 1 }
-    func reloadVisibleItems() { metadataRefreshes += 1 }
+    func configureCell(_ cell: GridCell, for id: String) { metadataIDs.append(id) }
+    func reloadVisibleItems() {}
     func configureVisibleFooterIfNeeded() {}
     // BROWSER_METHODS
 }
@@ -167,6 +168,18 @@ final class GridCell: NSCollectionViewItem {
         update(all)
         checks["sameTurnUpdatesCoalesceToLatest"] = browser.actualIDs().isEmpty
             && pump { idle() && browser.actualIDs() == all.map(\.id) }
+        browser.collectionView.layoutSubtreeIfNeeded()
+        let visible = Set(browser.collectionView.indexPathsForVisibleItems().compactMap { browser.dataSource.itemIdentifier(for: $0) })
+        let hydration = "sameOrderHydrationPublishesAllRowsButReconfiguresOnlyChangedVisibleCards"
+        if let front = all.firstIndex(where: { visible.contains($0.id) }),
+           let back = all.lastIndex(where: { !visible.contains($0.id) }) {
+            var hydrated = all
+            hydrated[front].title = "Visible update"
+            hydrated[back].title = "Offscreen update"
+            update(hydrated)
+            checks[hydration] = pump { idle() && browser.itemsByID[all[back].id] == hydrated[back] }
+                && browser.itemsByID[all[front].id] == hydrated[front] && browser.metadataIDs == [all[front].id]
+        } else { checks[hydration] = false }
         browser.focusItem(at: 15, action: .focus)
         browser.scrollView.contentView.setBoundsOrigin(NSPoint(x: 0, y: 330))
         try capture("before-removal")
@@ -200,14 +213,20 @@ final class GridCell: NSCollectionViewItem {
             && browser.itemsByID["01"]?.title == "Latest metadata"
         // The old short author document cannot clamp/consume a saved offset
         // before the restored long discovery snapshot has laid out.
-        update(Array(all.prefix(2)))
+        var shortFeed = Array(all.prefix(2))
+        shortFeed[0].title = "Before append"
+        update(shortFeed)
         _ = pump { idle() && browser.actualIDs().count == 2 }
+        let refreshesBeforeAppend = browser.metadataIDs
         browser.service.displayedBrowserItems = all
         browser.service.pendingBrowserScrollRestoreOffset = 700
         checks["restoredOffsetWaitsForLongFeedLayout"] = pump {
             idle() && browser.actualIDs().count == all.count && browser.service.pendingBrowserScrollRestoreOffset == nil
                 && abs(browser.scrollView.contentView.bounds.origin.y - 700) < 1
         }
+        checks["paginationReplacesPriorMetadataAndKeepsAppendedIDsInOrder"] =
+            browser.actualIDs() == all.map(\.id) && browser.itemsByID["01"] == all.first
+            && browser.itemsByID["36"] == all.last && browser.metadataIDs == refreshesBeforeAppend
         // The real source can publish a second navigation before the first
         // receive(on:) offset callback has reached this view. Do not infer
         // readiness solely from container flags before new-items delivery.

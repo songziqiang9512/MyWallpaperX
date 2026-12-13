@@ -141,7 +141,7 @@ class SteamGridUpdateTests(unittest.TestCase):
         browser_methods = '\n'.join(method(browser, signature) for signature in [
             '    private func applyItems(', '    private func applyPendingItemsIfReady(',
             '    private func commitItems(', '    private func finishContentCommit(', '    private func refreshFooterState(',
-            '    private func publishListThumbnailTint(',
+            '    private func publishListThumbnailTint(', '    private func reloadVisibleMetadata(',
             '    func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout, sizeForItemAt indexPath: IndexPath)',
             '    private func ensureKeyboardFocus(', '    private func focusItem(', '    private nonisolated static func reference(',
             '    private func restoreScrollOffset(',

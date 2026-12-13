@@ -73,8 +73,8 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private var cancellables = Set<AnyCancellable>()
-    private var itemsByID: [String: SteamWorkshopBrowserItem] = [:]
-    private var orderedIDs: [String] = []
+    private var itemsByID = SteamWorkshopGridItems()
+    private var orderedIDs: [String] { itemsByID.orderedIDs }
     private var keyboardFocusedID: String? { selection.current().focusedReference?.sourceID }
     var selectedItem: SteamWorkshopBrowserItem? {
         selection.current().isSelecting ? nil : keyboardFocusedID.flatMap { itemsByID[$0] }
@@ -387,7 +387,8 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     private func applyItems(_ items: [SteamWorkshopBrowserItem]) {
-        guard items.map(\.id) == service.displayedBrowserItems.map(\.id) else { return }
+        let current = service.displayedBrowserItems
+        guard items.count == current.count, items.indices.allSatisfy({ items[$0].id == current[$0].id }) else { return }
         pendingItems = items
         guard !isItemsApplyScheduled else { return }
         isItemsApplyScheduled = true
@@ -410,27 +411,22 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         let applyTicket = cardTransitionTicket
         let previousItemsByID = itemsByID
         let previousOrderedIDs = orderedIDs
-        let previousFocusIndex = keyboardFocusedID.flatMap { previousOrderedIDs.firstIndex(of: $0) }
-        itemsByID = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-        orderedIDs = items.map(\.id)
+        let previousFocusIndex = keyboardFocusedID.flatMap { previousItemsByID.indexByID[$0] }
+        itemsByID = SteamWorkshopGridItems(items, replacing: previousItemsByID)
         publishListThumbnailTint()
         let fallback = previousFocusIndex.flatMap { orderedIDs.isEmpty ? nil : Self.reference(orderedIDs[min($0, orderedIDs.count - 1)]) }
-        collectionView.reconcileSelection(contains: { itemsByID[$0.sourceID] != nil }, fallbackFocus: fallback)
+        collectionView.reconcileSelection(contains: { itemsByID.indexByID[$0.sourceID] != nil }, fallbackFocus: fallback)
         footerState = SteamWorkshopBrowserFooterSupport.resolvedState(
             failureMessage: service.browserLoadMoreFailureMessage,
             isLoadingMore: service.isLoadingMoreBrowserItems,
             hasMore: service.hasMoreBrowserItems,
             itemIDs: orderedIDs
         )
-        let changedIDs = orderedIDs.filter { id in
-            guard let previous = previousItemsByID[id], let current = itemsByID[id] else { return false }
-            return previous != current
-        }
         let footerWasVisible = dataSource.snapshot().itemIdentifiers.contains(SteamWorkshopBrowserFooterSupport.itemID)
         let structureUnchanged = previousOrderedIDs == orderedIDs && footerWasVisible == (footerState != .hidden)
         if structureUnchanged {
-            if !changedIDs.isEmpty {
-                reloadVisibleMetadata(for: Set(changedIDs))
+            if previousItemsByID.rows != itemsByID.rows {
+                reloadVisibleMetadata(from: previousItemsByID)
             } else if footerState != .hidden {
                 configureVisibleFooterIfNeeded()
             }
@@ -506,7 +502,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
     }
 
     func clearForRouteTransition() {
-        pendingItems = nil; itemsByID.removeAll(); orderedIDs = []
+        pendingItems = nil; itemsByID = SteamWorkshopGridItems()
         var empty = NSDiffableDataSourceSnapshot<Section, String>(); empty.appendSections([.main])
         applyingSnapshotCount += 1
         dataSource.apply(empty, animatingDifferences: false) { [weak self] in
@@ -515,12 +511,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         }
     }
 
-    private func reloadVisibleMetadata(for changedIDs: Set<String>) {
-        guard !changedIDs.isEmpty else { return }
+    private func reloadVisibleMetadata(from previous: SteamWorkshopGridItems) {
         for indexPath in collectionView.indexPathsForVisibleItems() {
-            guard let id = dataSource.itemIdentifier(for: indexPath), changedIDs.contains(id) else { continue }
-            guard let cell = collectionView.item(at: indexPath) as? AppKitSteamWorkshopBrowserItem else { continue }
-            guard itemsByID[id] != nil else { continue }
+            guard let id = dataSource.itemIdentifier(for: indexPath),
+                  let index = itemsByID.indexByID[id], let oldIndex = previous.indexByID[id],
+                  previous.rows[oldIndex] != itemsByID.rows[index],
+                  let cell = collectionView.item(at: indexPath) as? AppKitSteamWorkshopBrowserItem else { continue }
             configureCell(cell, for: id)
         }
     }
