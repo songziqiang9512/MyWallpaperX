@@ -56,22 +56,21 @@ import AppKit
         let stills = SILThumbnailProvider()
         return { content, completion in
             let reference = content.providerReference
-            func matches(_ id: String) -> Bool { id.utf8.elementsEqual(reference.sourceID.utf8) }
             guard content.publishedAvailability == .available else { completion(nil); return {} }
             switch reference.provider {
             case .videoLibrary:
-                guard let row = manager.wallpapers.first(where: { matches($0.id) }) else { completion(nil); return {} }
+                guard let row = manager.wallpapers.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
                 let cancellation = videos.loadThumbnail(for: row, priority: .prefetch, completion: completion)
                 return { cancellation.cancel() }
             case .staticImageLibrary:
-                guard let row = images.wallpapers.first(where: { matches($0.id) }) else { completion(nil); return {} }
+                guard let row = images.wallpapers.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
                 let cancellation = ThumbnailCacheRequestCancellation()
                 stills.load(path: row.path, priority: .prefetch, cancellation: cancellation) { result in
                     if case .image(let image) = result { completion(image) } else { completion(nil) }
                 }
                 return { cancellation.cancel() }
             case .steamWorkshop:
-                guard let row = steam.downloads.first(where: { matches($0.id) }) else { completion(nil); return {} }
+                guard let row = steam.downloads.first(where: { reference.matchesSourceID($0.id) }) else { completion(nil); return {} }
                 let item = row.displayItem ?? SteamWorkshopDownloadGridSupport.fallbackDisplayItem(for: row)
                 let urls = steamWorkshopPreviewSources(item: item, record: row)
                 let state = SteamWorkshopPreviewState(loaders: .live(priority: .prefetch))
@@ -85,7 +84,7 @@ import AppKit
                                 fallbackVideoURL: row.videoURL, maxPixelSize: 256)
                 return { state.onChange = nil; state.reset() }
             case .pixabay:
-                guard let id = Int(reference.sourceID), String(id).utf8.elementsEqual(reference.sourceID.utf8),
+                guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)),
                       let row = pixabay.downloadedContent.entries.first(where: { $0.id == id }) else { completion(nil); return {} }
                 let cancellation = ThumbnailCacheRequestCancellation()
                 PixabayDownloadedThumbnailStore.loadThumbnail(row, priority: .prefetch, cancellation: cancellation) { _, image in completion(image) }

@@ -27,6 +27,18 @@ import Foundation
             if reference == other, reference.hashValue != other.hashValue { hashBreaks += 1 }
             if WallpaperReference(storageKey: reference.storageKey) != reference { storageBreaks += 1 }
         }
+        let prefix = String(repeating: "图像/", count: 128)
+        let opaque = ["", "a", "a\0b", "a\0c", "01", "1", "é", "e\u{301}", "👩🏽‍💻", "👩‍💻",
+                      prefix + "01", prefix + "02", NSString(string: prefix + "01") as String]
+        for id in opaque {
+            let reference = WallpaperReference(provider: .staticImageLibrary, sourceID: id)
+            for candidate in opaque {
+                let expected = id.utf8.elementsEqual(candidate.utf8)
+                let other = WallpaperReference(provider: .staticImageLibrary, sourceID: candidate)
+                if reference.matchesSourceID(candidate) != expected || (reference == other) != expected { equalityBreaks += 1 }
+                if expected, reference.hashValue != other.hashValue { hashBreaks += 1 }
+            }
+        }
         let emptyID = WallpaperReference(provider: .videoLibrary, sourceID: "")
         if WallpaperReference(storageKey: emptyID.storageKey) != nil { malformedAccepted += 1 }
         let encoded = Data("x".utf8).base64EncodedString()

@@ -256,15 +256,12 @@ import Combine
     }
 
     private func resolveSource(_ reference: WallpaperReference) -> Source {
-        // Source IDs are opaque UTF8. String's canonical Unicode equality must
-        // not cause two distinct source records to share a card or command.
-        func matches(_ id: String) -> Bool { id.utf8.elementsEqual(reference.sourceID.utf8) }
         switch reference.provider {
-        case .videoLibrary: return manager.wallpapers.first(where: { matches($0.id) }).map(Source.video) ?? .missing
-        case .staticImageLibrary: return images.wallpapers.first(where: { matches($0.id) }).map(Source.image) ?? .missing
-        case .steamWorkshop: return steam.downloads.first(where: { matches($0.id) }).map(Source.steam) ?? .missing
+        case .videoLibrary: return manager.wallpapers.first(where: { reference.matchesSourceID($0.id) }).map(Source.video) ?? .missing
+        case .staticImageLibrary: return images.wallpapers.first(where: { reference.matchesSourceID($0.id) }).map(Source.image) ?? .missing
+        case .steamWorkshop: return steam.downloads.first(where: { reference.matchesSourceID($0.id) }).map(Source.steam) ?? .missing
         case .pixabay:
-            guard let id = Int(reference.sourceID), String(id).utf8.elementsEqual(reference.sourceID.utf8) else { return .missing }
+            guard let id = Int(reference.sourceID), reference.matchesSourceID(String(id)) else { return .missing }
             return pixabay.downloadedContent.entries.first(where: { $0.id == id }).map(Source.pixabay) ?? .missing
         case .wallhaven, .pixiv:
             return OnlineImageLibrary.shared.record(for: reference).map(Source.onlineImage) ?? .missing

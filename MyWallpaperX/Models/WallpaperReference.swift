@@ -29,7 +29,23 @@ nonisolated struct WallpaperReference: Hashable, Codable, Sendable {
     var storageKey: String { provider.rawValue + ":" + Data(sourceID.utf8).base64EncodedString() }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.provider == rhs.provider && lhs.sourceID.utf8.elementsEqual(rhs.sourceID.utf8)
+        lhs.matchesSourceID(rhs.sourceID) && lhs.provider == rhs.provider
+    }
+
+    /// IDs are opaque bytes, including embedded NULs and distinct Unicode
+    /// spellings. Compare contiguous storage in place during grid lookups.
+    @inline(__always)
+    func matchesSourceID(_ candidate: String) -> Bool {
+        let left = sourceID.utf8, right = candidate.utf8
+        guard left.first == right.first else { return false }
+        let same = left.withContiguousStorageIfAvailable { a in
+            right.withContiguousStorageIfAvailable { b in
+                guard a.count == b.count else { return false }
+                guard let lhs = a.baseAddress, let rhs = b.baseAddress else { return a.isEmpty }
+                return memcmp(lhs, rhs, a.count) == 0
+            }
+        }
+        return same.flatMap { $0 } ?? left.elementsEqual(right)
     }
 
     func hash(into hasher: inout Hasher) {

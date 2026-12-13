@@ -57,7 +57,6 @@ class WallpaperLibraryArtworkTests(unittest.TestCase):
 @MainActor func makeActualSteamArtworkLoader(_ steam: SteamWorkshopService) -> WallpaperLibraryArtworkProvider.Loader {
     return { content, completion in
         let reference = content.providerReference
-        func matches(_ id: String) -> Bool { id.utf8.elementsEqual(reference.sourceID.utf8) }
         guard content.publishedAvailability == .available else { completion(nil); return {} }
 ''' + branch + "\n    }\n}\n"
                     if proof: (proof / "actual-steam-artwork.swift").write_text(source)
