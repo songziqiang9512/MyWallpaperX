@@ -478,6 +478,20 @@
         let failedItems = await steam.libraryContentItems(from: [failed], jobs: [], account: nil, reusing: [], previousRecords: [])
         checks["failed-initial-intent-retains-original-owner-discard-without-fake-media"] = failedItems[0].publishedAvailability == .remote
             && failedItems[0].capabilities.contains([.delete, .retryDownload]) && !failedItems[0].capabilities.contains(.play)
+        let published = record(id: "42", video: sharedFile)
+        var earlier = job(state: .failed), tied = job(state: .failed)
+        earlier.updatedAt = earlier.updatedAt.addingTimeInterval(-1)
+        earlier.failureMessage = "older"
+        tied.failureMessage = "later tie"
+        let failures = [job(state: .completed), earlier, job(state: .failed), tied, job(state: .cancelled)]
+        let retry = steam.initialLibraryContentItems(from: [published], jobs: failures, account: "account-A")
+        checks["steam-update-keeps-first-of-newest-failures"] = retry.first?.update.failureMessage == "replacement failed"
+            && retry.first?.capabilities.contains(.retryUpdate) == true
+        let active = await steam.libraryContentItems(from: [published], jobs: failures + [job(state: .queued), job(state: .running)],
+            account: "account-A", reusing: retry, previousRecords: [published])
+        checks["steam-update-prefers-first-active-over-failures"] = active.first?.update.phase == .queued
+            && active.first?.capabilities.contains(.cancelDownload) == true
+            && active.first?.capabilities.contains(.retryUpdate) == false
         // The fourth provider consumes actual source facts, with no probing of
         // the supplied path by the catalog or false aliases to a Video row.
         let pixabayDate = Date(timeIntervalSince1970: 900)

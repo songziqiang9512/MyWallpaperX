@@ -113,13 +113,20 @@ extension SteamWorkshopService {
     private func libraryContentTransfers(from jobs: [SteamDownloadJob], account: String?)
         -> [WallpaperReference: WallpaperContentTransferState] {
         guard let account, !account.isEmpty else { return [:] }
-        let owned = jobs.filter { $0.accountSteamId.utf8.elementsEqual(account.utf8) }
-        var grouped: [WallpaperReference: [SteamDownloadJob]] = [:]
-        for job in owned { grouped[Self.libraryContentReference(job.workshopItemId), default: []].append(job) }
-        return grouped.compactMapValues { values in
-            let job = values.first(where: { $0.isActive })
-                ?? values.filter { $0.state == .failed }.max { $0.updatedAt < $1.updatedAt }
-            guard let job else { return nil }
+        // Keep the first active job, otherwise the newest failure (first on ties).
+        var selected: [WallpaperReference: Int] = [:]
+        for index in jobs.indices {
+            guard jobs[index].isActive || jobs[index].state == .failed,
+                  jobs[index].accountSteamId.utf8.elementsEqual(account.utf8) else { continue }
+            let reference = Self.libraryContentReference(jobs[index].workshopItemId)
+            if let current = selected[reference] {
+                guard !jobs[current].isActive,
+                      jobs[index].isActive || jobs[current].updatedAt < jobs[index].updatedAt else { continue }
+            }
+            selected[reference] = index
+        }
+        return selected.compactMapValues { index in
+            let job = jobs[index]
             if job.state == .running,
                let progress = downloadProgressStore.snapshot(for: job.workshopItemId),
                progress.jobKey.utf8.elementsEqual(job.id.utf8), progress.attempt == job.attempt {
