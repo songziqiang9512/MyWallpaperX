@@ -479,23 +479,21 @@ extension SceneDesktopWallpaperSession {
                 initializationFailures: initialization.failures
             )
         }
-        if cursorResult.inputBatchOverflowed {
 #if DEBUG
-        NSLog(
+        if cursorResult.inputBatchOverflowed {
+            NSLog(
                 "MWX SceneScript VM: event=cursor batch=rejected reason=event-budget fallback=previous-current"
             )
-#endif
         }
         for (target, failure) in cursorResult.failures {
-#if DEBUG
-        NSLog(
+            NSLog(
                 "MWX SceneScript VM: target=%@ event=cursor failure=%@ code=%@ fallback=previous-current",
                 String(describing: target),
                 String(describing: failure),
                 failure.code
             )
-#endif
         }
+#endif
         let coordinatedSceneScript: SceneScriptMediaFrameCoordinatorResult
         if let failure = sceneScriptLayerSnapshotFailure {
             coordinatedSceneScript = .init(
@@ -552,31 +550,29 @@ extension SceneDesktopWallpaperSession {
         let sceneScriptVectorResult = coordinatedSceneScript.vector
         let sceneScriptStringResult = coordinatedSceneScript.string
         let sceneScriptResult = coordinatedSceneScript.scalar
+#if DEBUG
         for failures in [
             sceneScriptVectorResult.failures,
             sceneScriptStringResult.failures,
             sceneScriptResult.failures,
         ] {
             for (target, failure) in failures {
-#if DEBUG
-            NSLog(
+                NSLog(
                     "MWX SceneScript VM: target=%@ failure=%@ code=%@ fallback=current-frame-lower-priority",
                     String(describing: target),
                     String(describing: failure),
                     failure.code
                 )
-#endif
             }
         }
+#endif
         let layerTopology = layerMutationSnapshot
         // Cursor callbacks run before update; preserve that order for writes
         // to the same owner/bone in one frame.
         let ownerEffects = initialization.effects + cursorResult.ownerEffects
             + coordinatedSceneScript.ownerEffects
-        let layerMutationCount = ownerEffects.reduce(0) {
-            $0 + $1.layerMutations.count
-        }
 #if DEBUG
+        let layerMutationCount = ownerEffects.reduce(0) { $0 + $1.layerMutations.count }
         if SceneDesktopWallpaperHost.usesDebugEvidenceWindow, timing.frameIndex == 0 {
             let effectSummary = ownerEffects.map { effect in
                 let dynamicCount = effect.layerMutations.filter(\.isDynamic).count
@@ -596,33 +592,24 @@ extension SceneDesktopWallpaperSession {
                 effectSummary
             )
         }
+        var runtimeValidationFailures: [SceneScriptOwnerEffectsRuntimeFailure] = []
 #endif
-        var runtimeValidationFailures:
-            [SceneScriptOwnerEffectsRuntimeFailure] = []
         // A later callback can fail after this owner has already produced
         // cursor effects. Reject the whole owner result before admission.
         // A pure visible return has no side-effect bundle. Seed its rejection
         // here so its value, any earlier cursor writes and storage readers
         // share the same fixed-point owner decision as an explicit setter.
-        let unpreparedParticleVisibilityOwners: Set<SceneDynamicTarget> = Set([
-            sceneScriptVectorResult.values,
-            sceneScriptStringResult.values,
-            sceneScriptResult.values,
-        ].flatMap { values in
-            values.compactMap { entry -> SceneDynamicTarget? in
-                guard case let .layer(layerID, .visibility) = entry.key,
-                      case .bool(true) = entry.value,
-                      !self.layerVisibilityResourcesPrepared(
-                        layerID: layerID, context: launchContext
-                      ) else { return nil }
-                return entry.key
+        var executionFailedOwners = Set(cursorResult.failures.keys)
+        executionFailedOwners.formUnion(sceneScriptVectorResult.failures.keys)
+        executionFailedOwners.formUnion(sceneScriptStringResult.failures.keys)
+        executionFailedOwners.formUnion(sceneScriptResult.failures.keys)
+        for values in [sceneScriptVectorResult.values, sceneScriptStringResult.values, sceneScriptResult.values] {
+            for (target, value) in values {
+                guard case let .layer(layerID, .visibility) = target, case .bool(true) = value,
+                      !layerVisibilityResourcesPrepared(layerID: layerID, context: launchContext) else { continue }
+                executionFailedOwners.insert(target)
             }
-        })
-        let executionFailedOwners = Set(cursorResult.failures.keys)
-            .union(sceneScriptVectorResult.failures.keys)
-            .union(sceneScriptStringResult.failures.keys)
-            .union(sceneScriptResult.failures.keys)
-            .union(unpreparedParticleVisibilityOwners)
+        }
         // Authored transforms and visibility consume the admitted callback order
         // before the one frame hierarchy is resolved for every surface.
         func frameScriptValues(_ admitted: [SceneScriptOwnerEffects],
@@ -631,7 +618,7 @@ extension SceneDesktopWallpaperSession {
                                timelineValues: [SceneDynamicTarget: SceneDynamicValue])
             -> [SceneDynamicTarget: SceneDynamicValue] {
             var values: [SceneDynamicTarget: SceneDynamicValue] = [:]
-            let layerMutations = admitted.filter({ !rejected.contains($0.ownerTarget) }).flatMap(\.layerMutations)
+            let layerMutations = admitted.lazy.filter { !rejected.contains($0.ownerTarget) }.flatMap(\.layerMutations)
             for mutation in layerMutations
                 where !mutation.isDynamic && mutation.kind == .upsert {
                 if mutation.fields.contains(.origin) {
@@ -667,7 +654,9 @@ extension SceneDesktopWallpaperSession {
                     }
                 }
             }
-            values.merge(sceneScriptStringResult.values.filter { !rejected.contains($0.key) }) { _, current in current }
+            for (target, value) in sceneScriptStringResult.values where !rejected.contains(target) {
+                values[target] = value
+            }
             values.merge(sceneScriptResult.valuesForAdmission(
                 timelineValues: timelineValues, excluding: rejected)) { _, current in current }
             for (target, value) in sceneScriptVectorResult.valuesForAdmission(
@@ -700,9 +689,11 @@ extension SceneDesktopWallpaperSession {
                 }
                 return true
             }
+#if DEBUG
             runtimeValidationFailures += failed.map { .init(ownerTarget: $0.ownerTarget,
                 subsystem: .animation, commandCount: $0.animationMutations.count,
                 reason: String(describing: failure)) }
+#endif
             return Set(failed.map(\.ownerTarget))
         }
         let fixedPoint = launchContext.sceneScriptDynamicLayerRuntime
@@ -759,7 +750,9 @@ extension SceneDesktopWallpaperSession {
                         timing: timing,
                         puppetAnimationRuntime: launchContext.puppetAnimationPlaybackRuntime
                     )
+#if DEBUG
                 runtimeValidationFailures.append(contentsOf: failures)
+#endif
                 let unpreparedParticleOwners = admitted.compactMap {
                     owner -> SceneDynamicTarget? in
                     guard owner.layerMutations.contains(where: { mutation in
@@ -807,29 +800,25 @@ extension SceneDesktopWallpaperSession {
                 launchContext.sceneScriptDynamicLayerRuntime.topologyRevision
             )
         }
-#endif
         for rejected in admission.rejectedOwners {
-#if DEBUG
-        NSLog(
+            NSLog(
                 "MWX SceneScript VM: layerMutations=%d owner=%@ callback=rejected failure=%@ fallback=previous-current",
                 layerMutationCount,
                 rejected.ownerTarget.map(String.init(describing:))
                     ?? "frame-integrity",
                 String(describing: rejected.failure)
             )
-#endif
         }
         for failure in runtimeValidationFailures {
-#if DEBUG
-        NSLog(
+            NSLog(
                 "MWX SceneScript VM: %@=%d owner=%@ callback=rejected failure=%@ fallback=previous-current",
                 failure.subsystem.rawValue,
                 failure.commandCount,
                 String(describing: failure.ownerTarget),
                 failure.reason
             )
-#endif
         }
+#endif
         let animationMutations = SceneScriptAnimationHandleBridge.orderedMutations(in: admittedOwnerEffects)
         let puppetBoneMutations = SceneScriptPuppetBoneMutationBridge.orderedMutations(in: admittedOwnerEffects)
         let mediaPlaybackCommands = SceneScriptMediaPlaybackCommandBridge.orderedCommands(in: admittedOwnerEffects)

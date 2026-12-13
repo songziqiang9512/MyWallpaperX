@@ -300,8 +300,9 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                     }
                 }
                 local.members[index].state = state
-                samples.append(state.visible ? Self.sample(clip: clip, state: state) : nil)
-                animationSnapshots.append(Self.snapshot(clip: clip, state: state))
+                let sample = Self.sample(clip: clip, state: state)
+                samples.append(state.visible ? sample : nil)
+                animationSnapshots.append(Self.snapshot(clip: clip, state: state, sample: sample))
             }
             if eventBatchOverflowed {
                 for index in eventSources { local.members[index].state.eventFailure = .eventBudgetExceeded }
@@ -356,6 +357,8 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         let retired = Set(definitions.keys.filter {
             destroyedAuthoredLayerIDs.contains($0) || ($0 < 0 && !live.contains($0))
         })
+        dynamicTopologyRevision = topologyRevision
+        guard !retired.isEmpty else { return }
         for layerID in retired {
             definitions.removeValue(forKey: layerID)
             states.removeValue(forKey: layerID)
@@ -368,7 +371,6 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
                 animationEvents: frame.animationEvents.filter { !retired.contains($0.identity.layerID) },
                 eventFailures: frame.eventFailures.filter { !retired.contains($0.key.layerID) })
         }
-        dynamicTopologyRevision = topologyRevision
     }
 
     /// Validation is side-effect free; a rejected owner cannot partially control a clip.
@@ -437,7 +439,8 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
         defer { lock.unlock() }
         return Self.sorted(states.flatMap { _, layer in
             layer.members.map { member in
-                Self.snapshot(clip: member.clip, state: member.state)
+                Self.snapshot(clip: member.clip, state: member.state,
+                              sample: Self.sample(clip: member.clip, state: member.state))
             }
         })
     }
@@ -577,8 +580,8 @@ nonisolated final class ScenePuppetAnimationPlaybackRuntime: @unchecked Sendable
             rate: 1, animation: clip.animation)
     }
 
-    private static func snapshot(clip: ClipDefinition, state: ClipState) -> ScenePuppetAnimationSnapshot {
-        let sample = sample(clip: clip, state: state)
+    private static func snapshot(clip: ClipDefinition, state: ClipState,
+                                 sample: ScenePuppetAnimationEvaluator.FrameSample) -> ScenePuppetAnimationSnapshot {
         let fps = Double(clip.animation.framesPerSecond)
         return .init(identity: clip.identity, animationID: clip.animation.id,
             name: clip.layer.name ?? clip.animation.name, framesPerSecond: fps,
