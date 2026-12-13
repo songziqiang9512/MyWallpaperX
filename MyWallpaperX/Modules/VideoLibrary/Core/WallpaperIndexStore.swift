@@ -80,24 +80,25 @@ final class WallpaperIndexStore {
         }
         defer { sqlite3_finalize(statement) }
 
+        let tagDecoder = JSONDecoder()
         var items: [VideoWallpaper] = []
         var step = sqlite3_step(statement)
         while step == SQLITE_ROW {
             let id = stringColumn(statement, index: 0) ?? UUID().uuidString
             let title = stringColumn(statement, index: 1) ?? ""
             let path = stringColumn(statement, index: 2) ?? ""
-            let thumbnailPath = nullableStringColumn(statement, index: 3)
-            let staticFramePath = nullableStringColumn(statement, index: 4)
+            let thumbnailPath = stringColumn(statement, index: 3)
+            let staticFramePath = stringColumn(statement, index: 4)
             let isFavorite = sqlite3_column_int(statement, 5) != 0
             let lastUsed = Date(timeIntervalSince1970: sqlite3_column_double(statement, 6))
-            let tags = decodeTags(nullableStringColumn(statement, index: 7))
+            let tags = decodeTags(stringColumn(statement, index: 7), using: tagDecoder)
             let fileSize: Int64? = sqlite3_column_type(statement, 8) != SQLITE_NULL
                 ? sqlite3_column_int64(statement, 8)
                 : nil
             let duration: Int? = sqlite3_column_type(statement, 9) != SQLITE_NULL
                 ? Int(sqlite3_column_int(statement, 9))
                 : nil
-            let resolution = nullableStringColumn(statement, index: 10)
+            let resolution = stringColumn(statement, index: 10)
             let firstIndexedAt = sqlite3_column_type(statement, 11) == SQLITE_NULL ? nil
                 : Date(timeIntervalSinceReferenceDate: sqlite3_column_double(statement, 11))
 
@@ -232,6 +233,7 @@ final class WallpaperIndexStore {
         }
         defer { sqlite3_finalize(statement) }
 
+        let tagEncoder = JSONEncoder()
         for (index, wallpaper) in wallpapers.enumerated() {
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
@@ -244,7 +246,7 @@ final class WallpaperIndexStore {
             bindOptionalText(wallpaper.staticFramePath, to: statement, index: 6)
             sqlite3_bind_int(statement, 7, wallpaper.isFavorite ? 1 : 0)
             sqlite3_bind_double(statement, 8, wallpaper.lastUsed.timeIntervalSince1970)
-            bindText(encodeTags(wallpaper.tags), to: statement, index: 9)
+            bindText(encodeTags(wallpaper.tags, using: tagEncoder), to: statement, index: 9)
             if let fileSize = wallpaper.fileSize {
                 sqlite3_bind_int64(statement, 10, sqlite3_int64(fileSize))
             } else {
@@ -295,7 +297,7 @@ final class WallpaperIndexStore {
 
         let step = sqlite3_step(statement)
         if step == SQLITE_ROW {
-            return nullableStringColumn(statement, index: 0)
+            return stringColumn(statement, index: 0)
         }
         if step == SQLITE_DONE {
             return nil
@@ -343,35 +345,28 @@ final class WallpaperIndexStore {
         bindText(value, to: statement, index: index)
     }
 
-    private func nullableStringColumn(_ statement: OpaquePointer?, index: Int32) -> String? {
+    private func stringColumn(_ statement: OpaquePointer?, index: Int32) -> String? {
         guard let cText = sqlite3_column_text(statement, index) else { return nil }
         return String(cString: cText)
     }
 
-    private func stringColumn(_ statement: OpaquePointer?, index: Int32) -> String? {
-        nullableStringColumn(statement, index: index)
-    }
-
-    private func encodeTags(_ tags: [String]) -> String {
+    private func encodeTags(_ tags: [String], using encoder: JSONEncoder) -> String {
         // tags 作为 JSON 存储，方便保持顺序并兼容未来扩展字段。
-        guard let data = try? JSONEncoder().encode(tags),
+        guard !tags.isEmpty, let data = try? encoder.encode(tags),
               let string = String(data: data, encoding: .utf8) else {
             return "[]"
         }
         return string
     }
 
-    private func decodeTags(_ payload: String?) -> [String] {
+    private func decodeTags(_ payload: String?, using decoder: JSONDecoder) -> [String] {
         // 解码失败直接回空数组，不让损坏的 tags 字段阻塞整条壁纸记录读取。
-        guard let payload,
-              let data = payload.data(using: .utf8),
-              let tags = try? JSONDecoder().decode([String].self, from: data) else {
+        guard let payload, payload != "[]",
+              let tags = try? decoder.decode([String].self, from: Data(payload.utf8)) else {
             return []
         }
         return tags
     }
-
-
 
     private func lastSQLiteErrorMessage() -> String {
         guard let db else { return "sqlite error" }

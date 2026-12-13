@@ -169,6 +169,20 @@ nonisolated enum WallpaperPlaybackSequence {
             wait("admission merge did not finish") { loading.videoLibrary.didFinishInitialIndexLoad && loading.idle }
             checks["realInitialLoadPreservesUnseenLegacyUnknownAndIdentity"] = try loading.videoLibrary.wallpapers.first?.id == a.id
                 && loading.videoLibrary.wallpapers.first?.firstIndexedAt == nil && store.loadWallpapers().first?.firstIndexedAt == nil
+        case "tag-json-write", "tag-json-read":
+            var middle = b, last = c
+            middle.tags = ["first", "second"]
+            last.tags = ["a\0b", "é", "e\u{301}", "重复", "重复", "a/b"]
+            if mode == "tag-json-write" {
+                try store.saveWallpapers([a, middle, last])
+            } else {
+                // The harness corrupts only the middle row between processes.
+                middle.tags = []
+            }
+            let loaded = try store.loadWallpapers()
+            checks["tagCodecKeepsRowOrderAndIsolatesMalformedJSON"] = loaded == [a, middle, last]
+            checks["followingTagsKeepExactUnicodeBytesAndDuplicates"] =
+                loaded.last?.tags.map { Array($0.utf8) } == last.tags.map { Array($0.utf8) }
         case "first-indexed-sql-write":
             var dated = b; dated.firstIndexedAt = Date(timeIntervalSinceReferenceDate: 800_000_000.0000001)
             try store.saveWallpapers([a, dated])

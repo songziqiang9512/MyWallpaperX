@@ -1,4 +1,5 @@
 """Exercise real SQLite transactions and the product manager's bounded save owner."""
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -156,6 +157,7 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
                           ["startup-failure-write", "startup-failure-read"], ["startup-retry"],
                           ["startup-global"], ["startup-import-context"], ["startup-size"], ["startup-corrupt"], ["read-interrupt"],
                           ["first-indexed"], ["first-indexed-sql-write", "first-indexed-sql-read"],
+                          ["tag-json-write", "tag-json-read"],
                           ["first-indexed-fallback-write", "first-indexed-fallback-read"]]:
                 home = work / modes[0]
                 home.mkdir()
@@ -166,6 +168,11 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
                     run = subprocess.run([str(binary), mode], env=env,
                                          capture_output=True, text=True, timeout=30)
                     self.assertEqual(run.returncode, 0, mode + "\n" + run.stdout + run.stderr)
+                    if mode == "tag-json-write":
+                        with closing(sqlite3.connect(home / "index.sqlite3")) as db:
+                            self.assertEqual(db.execute("SELECT tags_json FROM wallpapers WHERE sort_index = 0").fetchone(), ("[]",))
+                            db.execute("UPDATE wallpapers SET tags_json = 'malformed' WHERE sort_index = 1")
+                            db.commit()
                     checks = json.loads(run.stdout)
                     self.assertTrue(checks)
                     print(json.dumps({"mode": mode, "checks": checks}, sort_keys=True))
