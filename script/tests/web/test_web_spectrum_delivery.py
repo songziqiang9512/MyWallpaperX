@@ -40,9 +40,14 @@ enum WKContentWorld { case page }
 }
 
 @MainActor var formattedValueCount = 0
-@MainActor func formatSpectrumValue(_ value: Float) -> String {
-    formattedValueCount += 1
-    return String(format: "%.6f", value)
+@MainActor var formattingCalls = 0
+@MainActor func recordSpectrum(format: String, arguments: [CVarArg]) -> String {
+    formattingCalls += 1
+    formattedValueCount += arguments.count
+    return String(format: format, arguments: arguments)
+}
+@MainActor func recordSpectrum(format: String, _ value: Float) -> String {
+    recordSpectrum(format: format, arguments: [value])
 }
 
 // PRODUCTION_TYPES
@@ -76,7 +81,7 @@ enum WKContentWorld { case page }
         expect(formattedValueCount == 0, "constructing a push must not format its values")
         adapter.pushAudioSpectrum(initial, to: first)
         adapter.pushAudioSpectrum(initial, to: second)
-        expect(formattedValueCount == 128, "all endpoints/displays share one formatted body")
+        expect(formattedValueCount == 128 && formattingCalls == 1, "all endpoints/displays share one formatting pass")
         expect(passive.pushSequence == 0, "a registered frame without audio demand receives no periodic push")
         expect(first.sent.count == 2 && second.sent.count == 1, "every endpoint receives the push")
         for delivery in first.sent + second.sent {
@@ -100,7 +105,7 @@ enum WKContentWorld { case page }
         second.finish(3)
         await settle()
         expect(first.sent.count == 4 && second.sent.count == 2, "both slower endpoints receive latest silence")
-        expect(formattedValueCount == 256, "delayed deliveries reuse the already prepared body")
+        expect(formattedValueCount == 256 && formattingCalls == 2, "delayed deliveries reuse the already prepared body")
         expect(endpoint2.pushSequence == 2 && endpoint3.pushSequence == 2, "other documents keep their own sequences")
 
         let afterNavigation = WebWallpaperSpectrumPush(levels)
@@ -145,6 +150,16 @@ enum WKContentWorld { case page }
         await settle()
         expect(first.sent.count == beforeDisabledReply && disabled.pendingSpectrumPush == nil,
                "an old completion cannot flush a document whose audio demand was withdrawn")
+        let edges: [Float] = [-0.0, .leastNonzeroMagnitude, 1 / 128, 3 / 128, -1.25, 1.5, .greatestFiniteMagnitude]
+        for count in [0, 1, 127, 128, 129] {
+            let values = (0..<count).map { edges[$0 % edges.count] }
+            let expected = "window.__myWallpaperPushAudioSpectrum(["
+                + values.map { String(format: "%.6f", $0) }.joined(separator: ",") + "]);"
+            let prior = formattedValueCount
+            let body = WebWallpaperSpectrumPush(values).scriptBody()
+            expect(body.utf8.elementsEqual(expected.utf8) && formattedValueCount - prior == count,
+                   "fixed precision, sign, order and non-frame lengths must match individual conversions")
+        }
         print("spectrum delivery checks passed")
     }
 }
@@ -156,7 +171,7 @@ class WebSpectrumDeliveryTests(unittest.TestCase):
         types = (HOST / "WebWallpaperHostTypes.swift").read_text()
         payload = source_block(types, "final class WebWallpaperSpectrumPush")
         # Count actual formatting calls without adding a product diagnostic seam.
-        payload = payload.replace('String(format: "%.6f", $0)', 'formatSpectrumValue($0)')
+        payload = payload.replace("String(format:", "recordSpectrum(format:")
         registry = source_block(types, "final class WebWallpaperFrameEndpointRegistry")
         delivery = (HOST / "DedicatedWebWallpaperHostPlaceholderAdapter+FrameReply.swift").read_text()
         methods = "\n".join(method(delivery, marker) for marker in [

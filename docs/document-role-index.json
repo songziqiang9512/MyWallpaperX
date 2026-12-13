@@ -1183,10 +1183,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2506da12d58f8a61063ddce34ef99628561fb3ae4bcbc7c14edeaa97e57643de",
+        "sourceSHA256": "7d767fde821cd9ff552e1a89ddfd766b70ee86daa80d353bbe88fe3284c1350d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对 CSS 转换预检、批量改写和既有实验的证据范围。",
-        "limitations": "只核对实现、测试入口和既有记录，未重测实际页面性能。"
+        "scope": "核对独立 Web 宿主频谱正文的生成、快照和撤需语义及文档入口。",
+        "limitations": "仅核对变更范围内的职责与链接，不代表原生 WebKit 或系统音频采集验证。"
       }
     },
     {

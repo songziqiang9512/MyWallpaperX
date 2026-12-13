@@ -216,9 +216,21 @@ final class WebWallpaperSpectrumPush {
 
     init(_ levels: [Float]) { self.levels = levels }
 
+    // Bound the variadic format to a normal Web spectrum frame. Keep
+    // Foundation's per-value conversion for other payload lengths.
+    private static let frameCount = 128
+    private static let frameFormat = Array(repeating: "%.6f", count: frameCount).joined(separator: ",")
+
+    static func literals(for levels: [Float]) -> String {
+        guard levels.count == frameCount else {
+            return levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+        }
+        return String(format: frameFormat, arguments: levels)
+    }
+
     func scriptBody() -> String {
         if let preparedBody { return preparedBody }
-        let literals = levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+        let literals = Self.literals(for: levels)
         let body = "window.__myWallpaperPushAudioSpectrum([\(literals)]);"
         preparedBody = body
         return body

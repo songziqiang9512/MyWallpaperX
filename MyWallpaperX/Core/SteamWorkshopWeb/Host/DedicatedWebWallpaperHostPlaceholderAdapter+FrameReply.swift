@@ -32,7 +32,7 @@ extension DedicatedWebWallpaperHostPlaceholderAdapter {
             // final consumer retires; it cannot restore bars in a passive page.
             spectrumLiteral = "new Array(128).fill(0)"
         } else if let levels = currentSpectrumLevels {
-            let joinedLevels = levels.map { String(format: "%.6f", $0) }.joined(separator: ",")
+            let joinedLevels = WebWallpaperSpectrumPush.literals(for: levels)
             spectrumLiteral = "[\(joinedLevels)]"
         } else {
             spectrumLiteral = "null"
