@@ -461,6 +461,19 @@
                                                       previousRecords: [web], refreshAll: true)
         checks["valid-web-remains-playable-through-original-provider-admission"] = validWeb[0].kind == .web
             && validWeb[0].capabilities.contains([.play, .organize])
+        var revisedWeb = web
+        revisedWeb.publishedRevision = "different-publication"
+        let priorWeb = missingWeb + validWeb
+        let reusedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
+            reusing: priorWeb, previousRecords: [web, revisedWeb])
+        let changedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
+            reusing: priorWeb, previousRecords: [revisedWeb, web])
+        let targetedWeb = await steam.libraryContentItems(from: [web], jobs: [], account: nil,
+            reusing: priorWeb, previousRecords: [web], refreshAvailabilityFor: [selectedWeb[0].providerReference])
+        checks["web-reuse-takes-first-card-and-first-matching-resource-by-id"] =
+            reusedWeb.first?.publishedAvailability == .unavailable && changedWeb.first?.publishedAvailability == .available
+        checks["targeted-web-refresh-rechecks-the-selected-file-despite-reusable-facts"] =
+            targetedWeb.first?.capabilities.contains(.play) == true
         let failed = record(id: "failed-local-intent", video: root.appendingPathComponent("not-published.mp4"), status: .failed("failed"))
         let failedItems = await steam.libraryContentItems(from: [failed], jobs: [], account: nil, reusing: [], previousRecords: [])
         checks["failed-initial-intent-retains-original-owner-discard-without-fake-media"] = failedItems[0].publishedAvailability == .remote

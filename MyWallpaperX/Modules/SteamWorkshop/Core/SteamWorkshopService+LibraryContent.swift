@@ -45,23 +45,28 @@ extension SteamWorkshopService {
                              refreshAvailabilityFor references: Set<WallpaperReference> = [],
                              refreshAll: Bool = false) async -> [WallpaperContentItem] {
         let records = libraryContentRecords(records, account: account)
-        let oldItems = Dictionary(previous.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })
-        let oldRecords = Dictionary(previousRecords.map { (Self.libraryContentReference($0.id), $0) },
-                                    uniquingKeysWith: { first, _ in first })
+        // Previous cards span all providers. Index only Steam positions, and only
+        // when a row is eligible for reuse. The first duplicate still wins.
+        lazy var oldItems = Dictionary(previous.indices.lazy
+            .filter { previous[$0].providerReference.provider == .steamWorkshop }
+            .map { (previous[$0].providerReference, $0) }, uniquingKeysWith: { first, _ in first })
+        lazy var oldRecords = Dictionary(previousRecords.indices.lazy.map {
+            (Self.libraryContentReference(previousRecords[$0].id), $0)
+        }, uniquingKeysWith: { first, _ in first })
         let transfers = libraryContentTransfers(from: jobs, account: account)
-        let inputs = records.map { record in
+        let reused = records.map { record -> WallpaperContentLocalFacts? in
+            guard !refreshAll, !previousRecords.isEmpty else { return nil }
             let reference = Self.libraryContentReference(record.id)
-            let reused = oldItems[reference].flatMap { item -> WallpaperContentLocalFacts? in
-                guard !refreshAll, !references.contains(reference), let old = oldRecords[reference],
-                      Self.sameLibraryContentResource(old, record) else { return nil }
-                return Self.libraryContentFacts(record: record, available: item.publishedAvailability.isAvailable,
-                                                localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
-            }
-            return (record, reused)
+            guard !references.contains(reference), let itemIndex = oldItems[reference],
+                  let recordIndex = oldRecords[reference],
+                  Self.sameLibraryContentResource(previousRecords[recordIndex], record) else { return nil }
+            let item = previous[itemIndex]
+            return Self.libraryContentFacts(record: record, available: item.publishedAvailability.isAvailable,
+                                            localURL: item.locator.path.map { URL(fileURLWithPath: $0) })
         }
         let worker = Task.detached(priority: .utility) { [self] in
             var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]
-            for (record, reuse) in inputs {
+            for (record, reuse) in zip(records, reused) {
                 guard !Task.isCancelled else { return facts }
                 let reference = Self.libraryContentReference(record.id)
                 if let reuse { facts[reference] = reuse; continue }
