@@ -28,6 +28,8 @@ LayerImage 继续使用原 compiler：原 base-image owner 将 provider 缺 outc
 
 存量基线、Movement、AlphaFade 和 Turbulence 各一次同步借用原粒子数组，保算子及逐粒顺序、半衰积分、Vortex 半径和局部失败。AlphaFade 复用当步归一寿命，保淡入后淡出两次乘法的原次序及边界。Turbulence 的空间场、时钟及随机采样见[持续力合同](#continuous-turbulence)。指针不逃逸。见[基线](runtime-evidence-current.md#particle-baseline-borrow)与[Movement](runtime-evidence-current.md#particle-movement-borrow)。同一 Simulator 按原序收集死亡事件并清振荡缓存。粒子存储的连续 live 区间是死亡前缀之后的后缀：队首死亡只前移区间起点（O(1)），累计前缀达到 64 时做一次摊销压缩；遇到首个非队首死亡仍按原 read/write 压紧已读存活段。reset、operator、事件与快照只观察连续 live 区间；renderer 和 child 的 live-range 交接直接共享 ArraySlice，保留视图时由原 Array COW 隔离后续写入；Sprite 当前回调仅在合并 transient births 时物化并排序样本。Rope/RopeTrail 的既有几何准备保持，顺序、payload 与 rollback 不变。死亡扫描仅为 live 事件或振荡缓存复制死亡 payload；预热不生成事件，见[死亡移除证据](runtime-evidence-current.md#particle-death-compaction)、[前缀存储证据](runtime-evidence-current.md#particle-lead-death-buffer)与[预热证据](runtime-evidence-current.md#particle-prewarm-hotpath)。reset 仅写实际算子改变的 alpha/size/color，其余属性自出生保持初值。步进内 GPU 有限性接受与拒绝边界不变，仅把逐 lane 转换合为一次 `SIMD3<Float>` 转换。两者都不改算子次序、固定步进、RNG、出生/死亡、快照与 live handoff；实测与限制见[预热热路径](runtime-evidence-current.md#particle-prewarm-hotpath)。
 
+根层 Sprite 和 SpriteTrail 在打包后仍只对至少 256 个实例的 translucent 批次按局部 Z 顺序排列，同深度保留原顺序。若排序索引不变，直接保留本批实例数组；首尾变位之间的区间不超过半批时只重排该段，超过半批则沿用整批重排，避免再复制一个大区间。上传边界的有限值与容量检查不变。Rope、RopeTrail 和子系统沿用原路径。
+
 Remap 和 Position Offset 保现有八角三维梯度噪声，格点求和及插值顺序有原生位值和首屏计时验收。`prewarmStepBudget` 只截断本次模拟，Snapshot 无续热游标。默认隐藏 root 在零步初始 advance 清人口和轨迹，保 RNG、ID、模拟时间及已完成 emitter，未完成者沿原 rearm。
 
 <a id="particle-normalized-life-step"></a>

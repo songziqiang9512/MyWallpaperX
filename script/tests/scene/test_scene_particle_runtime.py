@@ -955,6 +955,9 @@ class SceneParticleRuntimeTests(
         # the allocation path instead of growing the buffer without bound.
         self.assertTrue(result["withinBudgetAccepted"])
         self.assertTrue(result["overBudgetRejected"])
+        self.assertTrue(result["noTranslucentRemap"])
+        self.assertTrue(result["stableTranslucentTies"])
+        self.assertTrue(result["localTranslucentRemap"])
 
 
     def test_delayed_child_emitters_survive_until_their_actual_emission_finishes(self) -> None:

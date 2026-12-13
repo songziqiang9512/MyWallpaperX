@@ -114,7 +114,20 @@ extension Harness {
                 instances: Array(repeating: instance, count: count)
             )
         }
+        var rows = Array(repeating: instance, count: 256)
+        let flat = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
+        rows[255].positionAndSize.z = 4
+        let ordered = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
+        rows[255].positionAndSize.z = 2
+        let moved = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
+        let small = SceneParticleRootRenderRuntime.translucentOrder(for: Array(rows.dropFirst()))
+        for index in rows.indices { rows[index].positionAndSize.z = Float(index) }
+        rows.swapAt(127, 128)
+        let local = SceneParticleRootRenderRuntime.translucentOrder(for: rows)
         return [
+            "noTranslucentRemap": flat == nil && ordered == nil && small == nil,
+            "stableTranslucentTies": moved?.elementsEqual([255] + Array(0..<255)) == true,
+            "localTranslucentRemap": local?.indices == 127..<129 && local?.elementsEqual([128, 127]) == true,
             "withinBudgetAccepted": accepts(
                 SceneParticleRopeTrailPlan.maximumSegmentInstanceCount
             ),

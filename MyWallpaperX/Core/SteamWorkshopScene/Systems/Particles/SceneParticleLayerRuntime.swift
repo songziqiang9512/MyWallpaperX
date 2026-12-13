@@ -228,6 +228,21 @@ nonisolated struct SceneParticleRootRenderRuntime {
         }
     }
 
+    /// Only remap the changed span of the stable local-Z permutation. When it
+    /// covers most of the array, replacing the whole buffer avoids a second copy.
+    static func translucentOrder(for instances: [SceneParticleGPUInstance]) -> ArraySlice<Int>? {
+        guard instances.count >= 256 else { return nil }
+        let order = instances.indices.sorted { lhs, rhs in
+            let lhsZ = instances[lhs].positionAndSize.z
+            let rhsZ = instances[rhs].positionAndSize.z
+            return lhsZ == rhsZ ? lhs < rhs : lhsZ < rhsZ
+        }
+        guard let first = order.indices.first(where: { order[$0] != $0 }),
+              let last = order.indices.last(where: { order[$0] != $0 }) else { return nil }
+        let changed = order[first...last]
+        return changed.count <= order.count / 2 ? changed : order[...]
+    }
+
     mutating func rebuildInstances(worldFrame: simd_float4x4?) {
         let worldBasis: simd_double3x3?
         if definition.flags.isWorldSpace, outputs.contains(where: { $0.renderer.trail != nil }) {
@@ -287,16 +302,15 @@ nonisolated struct SceneParticleRootRenderRuntime {
                     nextFrameAspect: frames.nextAspect, frameMix: frames.mix
                 ))
             }
-            // Preserve the existing local-Z far-to-near proxy and stable ties;
-            // only large translucent populations pay for sorting.
-            if renderer.renderState.blendMode == .translucent, outputs[index].instances.count >= 256 {
+            if renderer.renderState.blendMode == .translucent,
+               let order = Self.translucentOrder(for: outputs[index].instances) {
                 let instances = outputs[index].instances
-                let order = instances.indices.sorted { lhs, rhs in
-                    let lhsZ = instances[lhs].positionAndSize.z
-                    let rhsZ = instances[rhs].positionAndSize.z
-                    return lhsZ == rhsZ ? lhs < rhs : lhsZ < rhsZ
+                let reordered = order.map { instances[$0] }
+                if order.count == instances.count {
+                    outputs[index].instances = reordered
+                } else {
+                    outputs[index].instances.replaceSubrange(order.indices, with: reordered)
                 }
-                outputs[index].instances = order.map { instances[$0] }
             }
         }
     }
