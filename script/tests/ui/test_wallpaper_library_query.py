@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
+from script.tests.support.native_app_harness import prepare_native_app
 from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -30,7 +31,8 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
                  "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
                  "MyWallpaperX/Core/LibraryCollections/WallpaperLibraryQuery.swift",
                  "script/tests/fixtures/WallpaperLibraryQueryHarness.swift"]
-        observed = paths + ['script/tests/ui/test_wallpaper_library_query.py']
+        catalog = 'MyWallpaperX/Resources/Localizable.xcstrings'
+        observed = paths + [catalog, 'script/tests/ui/test_wallpaper_library_query.py']
         identities = {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in observed}
         with tempfile.TemporaryDirectory(prefix="mwx-library-query-", dir="/private/tmp") as directory:
             work = Path(directory)
@@ -72,12 +74,19 @@ class WallpaperLibraryQueryTests(unittest.TestCase):
             for marker in locator_assignments:
                 query = query.replace(marker, 'WallpaperLibraryQuery.locatorWrites += 1; ' + marker)
             query_path.write_text(query)
-            binary = work / "checks"
+            # Source names come from Bundle.main even in this windowless query test.
+            binary = prepare_native_app(work, "WallpaperLibraryQueryChecks")
+            resources = binary.parents[1] / "Resources"
+            resources.mkdir()
+            compiled = subprocess.run(["xcrun", "xcstringstool", "compile", str(ROOT / catalog),
+                "--language", "zh-Hans", "--output-directory", str(resources)],
+                capture_output=True, text=True, timeout=30)
+            self.assertEqual(compiled.returncode, 0, compiled.stdout + compiled.stderr)
             build = subprocess.run(["xcrun", "swiftc", *SWIFT_ISOLATION_FLAGS, "-warnings-as-errors", "-parse-as-library",
                 *[str(work / Path(p).name) for p in paths], "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                 capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
-            run = subprocess.run([str(binary)], capture_output=True, text=True, timeout=30)
+            run = subprocess.run([str(binary), "-AppleLanguages", "(zh-Hans)"], capture_output=True, text=True, timeout=30)
             self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
             checks = json.loads(run.stdout)
             self.assertTrue(checks)
