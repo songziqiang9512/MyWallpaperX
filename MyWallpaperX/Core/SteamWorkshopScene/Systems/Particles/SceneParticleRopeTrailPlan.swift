@@ -158,9 +158,8 @@ nonisolated struct SceneParticleRopeTrailHistory {
         particles: [SceneParticleRopeTrailParticle],
         layerAlpha: Float
     ) -> [SceneParticleGPUInstance] {
-        let validParticles = update(by: frameDelta, particles: particles)
+        let (validParticles, liveIDs) = update(by: frameDelta, particles: particles)
         let safeLayerAlpha = layerAlpha.isFinite ? min(max(layerAlpha, 0), 1) : 0
-        let liveIDs = Set(validParticles.map(\.id))
         var result: [SceneParticleGPUInstance] = []
         result.reserveCapacity(validParticles.count + retiredIDs.count)
         for particle in validParticles {
@@ -193,11 +192,11 @@ nonisolated struct SceneParticleRopeTrailHistory {
     private mutating func update(
         by frameDelta: TimeInterval,
         particles: [SceneParticleRopeTrailParticle]
-    ) -> [SceneParticleRopeTrailParticle] {
+    ) -> ([SceneParticleRopeTrailParticle], Set<UInt64>) {
         let delta = frameDelta.isFinite ? max(frameDelta, 0) : 0
         elapsed += delta
         let validParticles = particles.filter(Self.valid)
-        let liveIDs = Set(validParticles.map(\.id))
+        let liveIDs = Set(validParticles.lazy.map(\.id))
         // Revival is an explicit transition recorded in the same value as
         // retirement, so a rolled-back frame restores both flags together: a
         // retired id that is live again this frame rejoins the appending path
@@ -264,7 +263,7 @@ nonisolated struct SceneParticleRopeTrailHistory {
             retiredIDs.removeFirst()
             tracks.removeValue(forKey: oldest)
         }
-        return validParticles
+        return (validParticles, liveIDs)
     }
 
     private func commit(_ sample: TimedSample, to track: inout Track) {
@@ -300,9 +299,8 @@ nonisolated struct SceneParticleRopeTrailHistory {
         layerAlpha: Float
     ) -> [SceneParticleGPUInstance] {
         var samples = track.committed
-        if let latest = samples.last, latest.time == track.current.time {
-            samples[samples.count - 1] = track.current
-        } else {
+        // commit has already appended or replaced a same-time sample.
+        if samples.last?.time != track.current.time {
             samples.append(track.current)
         }
         guard let first = samples.first, samples.count >= 2 else { return [] }
@@ -312,7 +310,9 @@ nonisolated struct SceneParticleRopeTrailHistory {
         // samples so a curved path keeps its curvature; the authored
         // segments/subdivision pair only decides how densely that history is
         // sampled. Shared endpoint joins below keep coverage continuous.
-        var nodes: [TimedSample] = [track.current]
+        var nodes: [TimedSample] = []
+        nodes.reserveCapacity(samples.count)
+        nodes.append(track.current)
         let oldest = elapsed - plan.length
         for sample in samples.dropLast().reversed() {
             guard sample.time > oldest else { break }

@@ -147,6 +147,17 @@ extension Harness {
             )
         }
 
+        var replay = history
+        let ghost = replay.advance(by: 0, particles: [], layerAlpha: 1)
+        let retiredOnce = replay.retiredTrackCount == 1 && ghost.count == values.count
+        let endpoint = SceneParticleRopeTrailParticle(
+            id: 1, position: SIMD3(0.6, 0.2, 0), size: 0.24, color: SIMD3(repeating: 1), alpha: 1
+        )
+        let revived = replay.advance(by: 0, particles: [endpoint], layerAlpha: 1)
+        let revivedOnce = replay.retiredTrackCount == 0 && revived.count == values.count
+        let next = replay.advance(by: 0.125, particles: [endpoint], layerAlpha: 1)
+        let drained = replay.advance(by: 1, particles: [], layerAlpha: 1)
+
         let size = 128
         guard let device = MTLCreateSystemDefaultDevice(),
               let pipeline = SceneParticleMetalPipeline(device: device),
@@ -246,6 +257,9 @@ extension Harness {
             .max() ?? 0
         return [
             "available": true,
+            "retiredAndRevivedOnce": retiredOnce && revivedOnce,
+            "sameTimeHeadRetained": abs((next.first?.positionAndSize.x ?? 0) - 0.2) < 0.0001,
+            "expiredAtBoundary": drained.isEmpty && replay.totalTrackCount == 0,
             "instanceCount": values.count,
             "width": (xs.max() ?? 0) - (xs.min() ?? 0) + 1,
             "height": (ys.max() ?? 0) - (ys.min() ?? 0) + 1,

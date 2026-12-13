@@ -462,6 +462,9 @@ class SceneParticleRenderingTests(unittest.TestCase):
         if not contract["available"]:
             self.skipTest("Metal offscreen draw is unavailable")
         self.assertEqual(contract["instanceCount"], 4)
+        self.assertTrue(contract["retiredAndRevivedOnce"])
+        self.assertTrue(contract["sameTimeHeadRetained"])
+        self.assertTrue(contract["expiredAtBoundary"])
         self.assertEqual(contract["horizontalSegments"], 2)
         self.assertEqual(contract["verticalSegments"], 2)
         self.assertGreater(contract["width"], 45)
