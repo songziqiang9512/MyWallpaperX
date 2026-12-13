@@ -63,7 +63,7 @@ import AppKit
     private var inputLeaseIsCurrent: Bool {
         queuedUpdate.map { $0.page == page && $0.sessionID == selection.sessionID } ?? true
     }
-    private var boxSelection: BoxSelectionState?
+    private var boxSelection: BoxSelectionState<WallpaperReference>?
     private var gestureSessionID: UUID?
     private var mouseDownSelectionReceipt: (reference: WallpaperReference, page: WallpaperLibraryPage, sessionID: UUID)?
     private var pendingRangeClick = false
@@ -740,9 +740,19 @@ import AppKit
         let previousApplying = applying
         applying = true
         collection.allowsMultipleSelection = selection.isSelecting
-        collection.selectionIndexPaths = Set(items.indices.compactMap {
-            selection.references.contains(items[$0].reference) ? IndexPath(item: $0, section: 0) : nil
-        })
+        let selected = selection.references
+        var paths = Set<IndexPath>()
+        if selected.count == 1, let reference = selected.first {
+            for i in items.indices where items[i].reference == reference {
+                paths.insert(IndexPath(item: i, section: 0))
+            }
+        } else if !selected.isEmpty {
+            paths.reserveCapacity(min(selected.count, items.count))
+            for i in items.indices where selected.contains(items[i].reference) {
+                paths.insert(IndexPath(item: i, section: 0))
+            }
+        }
+        collection.selectionIndexPaths = paths
         applying = previousApplying
         refreshVisibleCells()
     }
@@ -853,18 +863,21 @@ import AppKit
         guard selection.isSelecting, !collection.cancelSelectionTracking else { return }
         if boxSelection == nil {
             let deselect = item(at: index).map { selection.references.contains($0.reference) } ?? false
+            // Keep the storage-key decoder's exclusion of empty IDs, but
+            // don't serialize and parse every reference on each drag event.
             boxSelection = BoxSelectionState(mode: deselect ? .deselect : .select,
-                initialIDs: Set(selection.references.map(\.storageKey)))
+                initialIDs: selection.references.filter { !$0.sourceID.isEmpty })
             gestureSessionID = selection.sessionID
         }
         guard gestureSessionID == selection.sessionID else { return }
         let query = NSRect(x: rect.minX, y: rect.minY, width: max(1, rect.width), height: max(1, rect.height))
-        let touched = Set(layout.layoutAttributesForElements(in: query).compactMap { attribute -> String? in
-            guard attribute.representedElementCategory == .item else { return nil }
-            return item(at: attribute.indexPath)?.reference.storageKey
+        let touched = Set(layout.layoutAttributesForElements(in: query).compactMap { attribute -> WallpaperReference? in
+            guard attribute.representedElementCategory == .item,
+                  let reference = item(at: attribute.indexPath)?.reference, !reference.sourceID.isEmpty else { return nil }
+            return reference
         })
         if let resolved = boxSelection?.resolve(touching: touched) {
-            select(Set(resolved.compactMap(WallpaperReference.init(storageKey:))), focus: item(at: index)?.reference)
+            select(resolved, focus: item(at: index)?.reference)
         }
         if finished {
             boxSelection = nil; gestureSessionID = nil

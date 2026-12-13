@@ -342,9 +342,7 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         next.focusedReference = focused
         next.isSelecting = isSelecting
         if !page.isRemoteBrowse, catalog != nil {
-            let visible = Set(queryResult.items.map(\.reference))
-            next.references.formIntersection(visible)
-            if let focus = next.focusedReference, !visible.contains(focus) { next.focusedReference = nil }
+            (next.references, next.focusedReference) = visibleSelection(references, focus: focused, in: queryResult.items)
         }
         guard next != session.selection else { return true }
         next.sessionID = UUID()
@@ -572,6 +570,24 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         return try WallpaperLibraryQuery.project(page: page, state: query, catalog: catalog, relationships: relationships, omitsPendingMembers: true)
     }
 
+    /// Skip a page-wide set for zero or one selection. A drag can leave focus
+    /// on a visible but unselected card, so validate it independently.
+    private func visibleSelection(_ references: Set<WallpaperReference>, focus: WallpaperReference?,
+                                  in items: [WallpaperContentItem]) -> (Set<WallpaperReference>, WallpaperReference?) {
+        if references.count <= 1 {
+            let target = references.first
+            func visible(_ ref: WallpaperReference) -> Bool {
+                items.indices.contains { items[$0].reference == ref }
+            }
+            let selected = target.map(visible) == true ? references : Set<WallpaperReference>()
+            let focused = focus == target ? selected.first : focus.flatMap { visible($0) ? $0 : nil }
+            return (selected, focused)
+        }
+        var visible = Set<WallpaperReference>(minimumCapacity: items.count)
+        for index in items.indices { visible.insert(items[index].reference) }
+        return (references.intersection(visible), focus.flatMap { visible.contains($0) ? $0 : nil })
+    }
+
     private func reconcile(_ session: inout Session, page: WallpaperLibraryPage,
                            items: [WallpaperContentItem], relationships: UserCollectionsSnapshot) throws {
         // Remote pagination/selection belongs to the existing browser owner;
@@ -581,9 +597,8 @@ nonisolated struct WallpaperLibrarySelectionReceipt: Sendable {
         if let focus = session.selection.focusedReference { references.insert(focus) }
         if let anchor = session.query.scrollAnchor { references.insert(anchor) }
         let aliases = try WallpaperLibraryQuery.canonicalReferences(references, relationships: relationships)
-        let visible = Set(items.map(\.reference))
-        let selected = Set(session.selection.references.compactMap { aliases[$0] }).intersection(visible)
-        let focused = session.selection.focusedReference.flatMap { aliases[$0] }.flatMap { visible.contains($0) ? $0 : nil }
+        let (selected, focused) = visibleSelection(Set(session.selection.references.compactMap { aliases[$0] }),
+            focus: session.selection.focusedReference.flatMap { aliases[$0] }, in: items)
         if selected != session.selection.references || focused != session.selection.focusedReference {
             session.selection.sessionID = UUID()
             session.selection.references = selected

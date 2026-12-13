@@ -140,6 +140,15 @@ import Foundation
         checks["injectedControllerIsOnlyRelationshipWriter"] = model.canEditCollections && model.collections === controller
         checks["publishedCatalogIsOnlyQueryInput"] = model.update(catalog: catalog, relationships: relations) && model.queryResult.items.map(\.reference) == [a, b, nfc, nfd]
         checks["relationshipRevisionIsDerivedFromTheAcceptedQuerySnapshot"] = model.relationshipsRevision == relations.revision
+        model.setSelection([image], focused: nfd, isSelecting: true)
+        checks["off-page-selection-cannot-clear-an-independent-visible-focus"] =
+            model.selectionState.references.isEmpty && model.selectionState.focusedReference == nfd
+        model.setSelection([nfc], focused: nfd, isSelecting: true)
+        checks["single-selection-and-unselected-focus-resolve-byte-exactly"] =
+            model.selectionState.references == [nfc] && model.selectionState.focusedReference == nfd
+        model.setSelection([nfd], focused: image, isSelecting: true)
+        checks["off-page-focus-is-not-kept-just-because-the-selection-is-visible"] =
+            model.selectionState.references == [nfd] && model.selectionState.focusedReference == nil
         model.setSelection([a, nfc, nfd], focused: a, isSelecting: true)
         let originalSelection = model.selectionState
         model.setSelection([a, nfc, nfd], focused: a, isSelecting: true)

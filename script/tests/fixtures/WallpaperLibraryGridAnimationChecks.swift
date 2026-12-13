@@ -219,6 +219,39 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
         checks["locate-centers-the-selected-card-in-the-native-viewport"] = grid.collection.selectionIndexPaths == [path]
             && centeredViewport.midY > initialViewport.midY
             && targetCenter.map { abs($0 - centeredViewport.midY) < 2 } == true
+
+        let opaque = [
+            WallpaperReference(provider: .videoLibrary, sourceID: "é"),
+            WallpaperReference(provider: .videoLibrary, sourceID: "e\u{301}"),
+            WallpaperReference(provider: .staticImageLibrary, sourceID: "é"),
+            WallpaperReference(provider: .videoLibrary, sourceID: "a\0z"),
+            WallpaperReference(provider: .videoLibrary, sourceID: "")
+        ]
+        let cards = opaque.map { ref in
+            WallpaperContentItem(reference: ref, providerReference: ref, locator: .init(mediaKind: .video),
+                title: "Box", kind: .video, publishedAvailability: .available,
+                capabilities: [.inspect], metadata: .init(), acquisition: .idle, update: .idle, aliases: [])
+        }
+        selection = .init(references: [opaque[2], opaque[4]], isSelecting: true)
+        publish(cards, page: .images)
+        settle(0.04)
+        grid.collection.cancelSelectionTracking = false
+        let first = IndexPath(item: 0, section: 0)
+        let third = IndexPath(item: 2, section: 0)
+        let hit = grid.collection.collectionViewLayout!.layoutAttributesForItem(at: first)!.frame.insetBy(dx: 4, dy: 4)
+        let full = opaque.indices.reduce(hit) { area, i in
+            area.union(grid.collection.collectionViewLayout!.layoutAttributesForItem(at: .init(item: i, section: 0))!.frame)
+        }
+        grid.collection.onBoxSelection?(first, full, false)
+        checks["box-preserves-provider-and-opaque-identity-but-rejects-empty-ids"] =
+            grid.selection.references == Set(opaque.prefix(4))
+        grid.collection.onBoxSelection?(first, hit, true)
+        checks["narrow-box-reuses-initial-selection-instead-of-accumulating"] =
+            grid.selection.references == [opaque[0], opaque[2]] && grid.collection.selectionIndexPaths == [first, third]
+        grid.collection.onBoxSelection?(first, hit, true)
+        checks["subtractive-box-keeps-focus-distinct-from-single-native-selection"] =
+            grid.selection.references == [opaque[2]] && grid.selection.focusedReference == opaque[0]
+            && grid.collection.selectionIndexPaths == [third]
         return checks
     }
 }
