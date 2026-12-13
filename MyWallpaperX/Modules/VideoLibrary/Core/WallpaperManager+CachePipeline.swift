@@ -65,17 +65,15 @@ extension WallpaperManager {
         return VideoThumbnailAsset(path: path, nativeSize: nil, isGenerated: false)
     }
 
-    func resolvedThumbnailAsset(for wallpaper: VideoWallpaper) -> VideoThumbnailAsset? {
+    func lookupThumbnail(for wallpaper: VideoWallpaper) -> (asset: VideoThumbnailAsset?, canGenerate: Bool) {
         let normalized = normalizedPath(wallpaper.path)
         let key = cacheKey(forNormalizedPath: normalized)
-        if let configured = configuredThumbnailAsset(for: wallpaper, key: key) { return configured }
-        guard let revision = previewTasks.revision(at: normalized),
-              let path = existingThumbnailPath(forKey: key, sourceRevision: revision) else { return nil }
-        return VideoThumbnailAsset(path: path, nativeSize: nil)
-    }
-
-    func resolvedThumbnailPath(for wallpaper: VideoWallpaper) -> String? {
-        resolvedThumbnailAsset(for: wallpaper)?.path
+        if let configured = configuredThumbnailAsset(for: wallpaper, key: key) { return (configured, false) }
+        guard let revision = previewTasks.revision(at: normalized) else { return (nil, false) }
+        let asset = existingThumbnailPath(forKey: key, sourceRevision: revision).map {
+            VideoThumbnailAsset(path: $0, nativeSize: nil)
+        }
+        return (asset, true)
     }
 
     func generateThumbnail(for url: URL, request: ThumbnailRequest? = nil, completion: @escaping (VideoThumbnailAsset?) -> Void) {

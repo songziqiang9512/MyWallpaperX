@@ -88,8 +88,7 @@ def prepare_inspector_sources(workdir: pathlib.Path, *, observe: bool = True) ->
                 declaration(content, signature) for signature in ("    func cacheKey(forNormalizedPath", "    func thumbnailCacheSlot(", "    func thumbnailOutputURL(forKey key: String) ->",
                     "    func thumbnailOutputURL(forKey key: String, revision:", "    func isGeneratedThumbnailPath(")) + "\n}\n"
         elif source == MANAGER_SOURCE:
-            content = "import Foundation\nextension WallpaperManager {\n" + "\n".join(
-                declaration(content, signature) for signature in ("    func pathExists(", "    func normalizedSourcePathExists(")) + "\n}\n"
+            content = "import Foundation\nextension WallpaperManager {\n" + declaration(content, "    func pathExists(") + "\n}\n"
         elif source == DECODER_SOURCE:
             boundary = "        case .sourceFile(let url, let onFailure):"
             if content.count(boundary) != 1:

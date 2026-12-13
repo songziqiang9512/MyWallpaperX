@@ -148,17 +148,28 @@ final class WallpaperManager {
         var prefetchDrained = false
         provider.decodeQueue.async { DispatchQueue.main.async { prefetchDrained = true } }
         controls["adaptivePrefetchMissNeverGenerates"] = pump { prefetchDrained } && manager.preparedIDs.count == beforePrefetch
+        let beforeMiss = VideoPathObservations.shared.counts
         var visibleMissCompleted = false
         let adaptiveMissLease = provider.loadThumbnail(for: nilRecord, request: ThumbnailRequest(width: 128, height: 128, mode: .fill)) { image in
             visibleMissCompleted = image == nil
         }
         controls["visibleMissHandsRequestedSideToOriginalGeneratorOnce"] = pump { visibleMissCompleted }
             && manager.preparedIDs.count == beforePrefetch + 1 && manager.preparedRequests.last! == ThumbnailRequest(width: 128, height: 128, mode: .fill)
+        let afterMiss = VideoPathObservations.shared.counts
+        controls["visibleMissResolvesSourceOnce"] = afterMiss["normalized", default: 0] - beforeMiss["normalized", default: 0] == 1
+        let beforeRepair = VideoPathObservations.shared.counts
+        provider.updateVisiblePreviewDemand(with: [nilRecord])
+        controls["visibleRepairFindsMissingThumbnail"] = pump { manager.preparedIDs.count == beforePrefetch + 2 }
+        let afterRepair = VideoPathObservations.shared.counts
+        controls["visibleRepairResolvesSourceOnce"] = afterRepair["normalized", default: 0] - beforeRepair["normalized", default: 0] == 1
+            && afterRepair["exists", default: 0] - beforeRepair["exists", default: 0] == 1
+        provider.updateVisiblePreviewDemand(with: [])
         provider.cancelAllPrefetch()
         withExtendedLifetime((squareLease, uncroppedLease, adaptiveMissLease)) {}
         withExtendedLifetime((warmLease, configuredLease)) {}
         let result: [String: Any] = ["controls": controls, "observations": observations,
-            "work": ["beforeWarmConfigure": syncBefore, "afterWarmConfigure": syncAfter],
+            "work": ["beforeWarmConfigure": syncBefore, "afterWarmConfigure": syncAfter,
+                     "beforeMiss": beforeMiss, "afterMiss": afterMiss, "beforeRepair": beforeRepair, "afterRepair": afterRepair],
             "paths": ["source": source.path, "alias": alias.path, "resolvedThumbnail": derived.path],
             "scope": "actual path methods/provider/cache/card configure; Manager state leaves; no AV video decode or real window/screen"]
         print(String(data: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), encoding: .utf8)!)

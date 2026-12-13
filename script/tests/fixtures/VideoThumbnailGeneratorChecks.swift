@@ -246,21 +246,21 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && results.path("disk") == results.path("cold")
         let diskResolver = try WallpaperManager(root: root.appendingPathComponent("cache"))
         observed.resetWork()
-        let resolvedDisk = diskResolver.resolvedThumbnailPath(for: .init(id: "disk", title: "owned", path: first.path))
+        let resolvedDisk = diskResolver.lookupThumbnail(for: .init(id: "disk", title: "owned", path: first.path)).asset?.path
         work["resolvedDisk"] = observed.work
         checks["resolvedMemoryAndDiskUseSameOutput"] = resolvedDisk == expectedOutput(first).path
-            && manager.resolvedThumbnailPath(for: .init(id: "memory", title: "owned", path: first.path)) == resolvedDisk
+            && manager.lookupThumbnail(for: .init(id: "memory", title: "owned", path: first.path)).asset?.path == resolvedDisk
         let unmanaged = root.appendingPathComponent("explicit.jpg")
         try firstJPEG.write(to: unmanaged)
         let configured = VideoWallpaper(id: "configured", title: "owned", path: missing.path, thumbnailPath: unmanaged.path)
-        let explicit = manager.resolvedThumbnailAsset(for: configured)
+        let explicit = manager.lookupThumbnail(for: configured).asset
         checks["explicitCoverWinsWhenVideoUnavailable"] = explicit?.path == unmanaged.path && explicit?.isGenerated == false
         let foreign = VideoWallpaper(id: "foreign", title: "owned", path: first.path, thumbnailPath: expectedOutput(second).path)
-        let foreignCover = manager.resolvedThumbnailAsset(for: foreign)
+        let foreignCover = manager.lookupThumbnail(for: foreign).asset
         checks["configuredForeignManagedCoverWins"] = foreignCover?.path == expectedOutput(second).path
             && foreignCover?.isGenerated == false
-        checks["missingConfiguredThumbnailUsesRealCache"] = manager.resolvedThumbnailPath(for: .init(id: "fallback",
-            title: "owned", path: first.path, thumbnailPath: root.appendingPathComponent("absent.jpg").path)) == resolvedDisk
+        checks["missingConfiguredThumbnailUsesRealCache"] = manager.lookupThumbnail(for: .init(id: "fallback",
+            title: "owned", path: first.path, thumbnailPath: root.appendingPathComponent("absent.jpg").path)).asset?.path == resolvedDisk
         checks["warmJPEGBytesUnchanged"] = try Data(contentsOf: expectedOutput(first)) == firstJPEG
 
         try fm.removeItem(at: alias)
@@ -423,15 +423,15 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let legacyJPEG = try Data(contentsOf: manager.versionedThumbnailURL(for: root.appendingPathComponent("first.mp4")))
         try legacyJPEG.write(to: legacy)
         let legacyRow = VideoWallpaper(id: "legacy", title: "legacy", path: sourcePath, thumbnailPath: legacy.path)
-        checks["ownLegacyJPEGIsAMissEvenWhenIndexed"] = manager.resolvedThumbnailAsset(for: legacyRow) == nil
+        checks["ownLegacyJPEGIsAMissEvenWhenIndexed"] = manager.lookupThumbnail(for: legacyRow).asset == nil
         request("revision-original")
         let originalCompleted = pump { results.count("revision-original") == 1 }
         checks["firstRealVersionPublishesRedInsteadOfLegacy"] = originalCompleted && red(results.path("revision-original"))
             && results.path("revision-original") == original.path
-            && manager.resolvedThumbnailAsset(for: legacyRow)?.path == original.path
+            && manager.lookupThumbnail(for: legacyRow).asset?.path == original.path
         let legacyCover = VideoWallpaper(id: "legacy-cover", title: "legacy cover",
             path: root.appendingPathComponent("other.mp4").path, thumbnailPath: legacy.path)
-        let explicitCover = manager.resolvedThumbnailAsset(for: legacyCover)
+        let explicitCover = manager.lookupThumbnail(for: legacyCover).asset
         checks["firstVersionKeepsLegacyJPEGAvailableAsAnotherRowsExplicitCover"] = explicitCover?.path == legacy.path
             && explicitCover?.isGenerated == false && (try? Data(contentsOf: legacy)) == legacyJPEG
         request("revision-original-warm")
@@ -452,7 +452,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let indexedOld = VideoWallpaper(id: "old", title: "old", path: sourcePath, thumbnailPath: original.path)
         let diskResolver = try WallpaperManager(root: root.appendingPathComponent("cache"))
         checks["oldOwnJPEGIsNotServedAfterSourceReplacement"] = replacement != original
-            && fm.fileExists(atPath: original.path) && diskResolver.resolvedThumbnailPath(for: indexedOld) == nil
+            && fm.fileExists(atPath: original.path) && diskResolver.lookupThumbnail(for: indexedOld).asset?.path == nil
         let replacementHold = observed.holdNext(source)
         request("new-revision-AV")
         let newEntered = pump { replacementHold.didEnter }
@@ -470,7 +470,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
             && blue(results.path("new-revision-AV")) && results.path("new-revision-AV") == replacement.path
             && results.count("old-revision-AV") == 1 && !fm.fileExists(atPath: original.path)
             && (try? fm.contentsOfDirectory(atPath: replacement.deletingLastPathComponent().path)) == [replacement.lastPathComponent]
-            && manager.resolvedThumbnailAsset(for: indexedOld)?.path == replacement.path
+            && manager.lookupThumbnail(for: indexedOld).asset?.path == replacement.path
         request("revision-replacement-warm")
         checks["replacementIsWarmWithoutNewAV"] = results.path("revision-replacement-warm") == replacement.path
             && observed.count(source) == 3
@@ -631,7 +631,7 @@ nonisolated final class ThumbnailCompletions: @unchecked Sendable {
         let failingRow = VideoWallpaper(id: "failed-replacement", title: "failed replacement", path: failure.path,
             thumbnailPath: previousURL.path)
         checks["failedReplacementDoesNotPublishTheOriginalJPEG"] = failureBaseCompleted && failureCompleted
-            && results.path("failed-upgrade") == nil && manager.resolvedThumbnailPath(for: failingRow) == nil
+            && results.path("failed-upgrade") == nil && manager.lookupThumbnail(for: failingRow).asset?.path == nil
             && previousBytes != nil && retainedBytes == previousBytes
         let fitSource = root.appendingPathComponent("rect-fit.mp4")
         try fm.copyItem(at: large, to: fitSource)

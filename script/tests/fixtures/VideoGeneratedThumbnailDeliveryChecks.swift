@@ -454,7 +454,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             else {
                 checks["clear-keeps-final-nil-and-no-late-image"] = VideoReadyDeliveryTrace.cardFinals[name] == [false]
                     && waitingCard.thumbnailImageView.image == nil
-                    && owner.resolvedThumbnailPath(for: row) == nil
+                    && owner.lookupThumbnail(for: row).asset?.path == nil
             }
             recoveryFacts[name] = ["callbacks": callbackCount, "callbacksBeforeCancel": callbacksBeforeCancel,
                 "cardFinals": VideoReadyDeliveryTrace.cardFinals[name, default: []], "realAVCalls": observed.count(source),
@@ -477,7 +477,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             queued.release.signal()
             checks["pre-clear-queued-demand-completes-nil-without-restarting-generation"] =
                 pump { !finals.isEmpty } && finals == [false] && observed.count(source) == 0
-                && owner.resolvedThumbnailPath(for: row) == nil
+                && owner.lookupThumbnail(for: row).asset?.path == nil
                 && owner.importStages.count("schedule-static-" + source.path) == 0
 
             let provider = AppKitThumbnailProvider(wallpaperManager: owner)
@@ -493,7 +493,7 @@ nonisolated final class VideoProviderDeliveryObservation: @unchecked Sendable {
             decodeQueued.release.signal()
             checks["pre-clear-provider-demand-cannot-reopen-retired-generation"] =
                 pump { !providerFinals.isEmpty } && providerFinals == [false] && observed.count(source) == 0
-                && owner.resolvedThumbnailPath(for: row) == nil
+                && owner.lookupThumbnail(for: row).asset?.path == nil
             withExtendedLifetime(demand) {}
         }
         let output: [String: Any] = ["controls": controls, "checks": checks, "recovery": recoveryFacts,

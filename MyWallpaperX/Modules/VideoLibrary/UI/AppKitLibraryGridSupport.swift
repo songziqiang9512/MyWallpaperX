@@ -85,8 +85,8 @@ final class AppKitThumbnailProvider {
         let generation = manager.currentCacheGeneration()
         decodeQueue.async { [weak self, weak demand] in
             guard !cancellation.cancelled else { return }
-            let exists = manager.normalizedSourcePathExists(snapshot.path)
-            let needsPreview = exists && manager.resolvedThumbnailPath(for: snapshot) == nil
+            let lookup = manager.lookupThumbnail(for: snapshot)
+            let needsPreview = lookup.canGenerate && lookup.asset == nil
             DispatchQueue.main.async { [weak self, weak demand] in
                 guard let self, let demand else { return }
                 demand.isChecking = false
@@ -145,8 +145,8 @@ final class AppKitThumbnailProvider {
             }
 
             guard self.wallpaperManager.currentCacheGeneration() == generation else { load(nil); return }
-            let asset = self.wallpaperManager.resolvedThumbnailAsset(for: wallpaper)
-            if let asset {
+            let lookup = self.wallpaperManager.lookupThumbnail(for: wallpaper)
+            if let asset = lookup.asset {
                 if !asset.isGenerated || request == nil || self.cache.cachedImage(forKey: asset.path, request: request) != nil
                     || request.map({ demand in
                         VideoThumbnailAsset.pixelSize(at: asset.path).map { demand.isCovered(by: $0) } == true
@@ -159,8 +159,8 @@ final class AppKitThumbnailProvider {
                 load(.init(path: fallbackImagePath, nativeSize: nil, isGenerated: false))
                 return
             }
-            guard priority == .visible, self.wallpaperManager.normalizedSourcePathExists(wallpaper.path) else { load(nil); return }
-            if asset == nil, let sourceRevision {
+            guard priority == .visible, lookup.canGenerate else { load(nil); return }
+            if lookup.asset == nil, let sourceRevision {
                 let key = self.wallpaperManager.cacheKey(forNormalizedPath: wallpaper.path)
                 self.cache.remove(forKey: self.wallpaperManager.thumbnailOutputURL(forKey: key, revision: sourceRevision).path)
             }

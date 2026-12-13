@@ -207,8 +207,9 @@ final class WallpaperManager: ObservableObject {
 
     func currentCacheGeneration() -> UInt64 { 0 }
 
-    func resolvedThumbnailAsset(for wallpaper: VideoWallpaper) -> VideoThumbnailAsset? {
-        resolvedThumbnailPath(for: wallpaper).map { .init(path: $0, nativeSize: nil, isGenerated: false) }
+    func lookupThumbnail(for wallpaper: VideoWallpaper) -> (asset: VideoThumbnailAsset?, canGenerate: Bool) {
+        let asset = resolvedThumbnailPath(for: wallpaper).map { VideoThumbnailAsset(path: $0, nativeSize: nil, isGenerated: false) }
+        return (asset, asset == nil && pathExists(wallpaper.path))
     }
 
     func normalizedPath(_ path: String) -> String {

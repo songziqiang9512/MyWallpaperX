@@ -235,12 +235,6 @@ class WallpaperManager: ObservableObject {
     func isReadablePath(_ path: String) -> Bool {
         FileManager.default.isReadableFile(atPath: path)
     }
-
-    func normalizedSourcePathExists(_ path: String) -> Bool {
-        pathExists(normalizedPath(path))
-    }
-
-
 }
 
 extension Notification.Name {

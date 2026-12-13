@@ -18,7 +18,7 @@ final class WallpaperManager: @unchecked Sendable {
     let release = DispatchSemaphore(value: 0)
     func block(_ path: String) { lock.lock(); blockPath = path; lock.unlock() }
     var observations: ([String], [String], Bool) { lock.lock(); defer { lock.unlock() }; return (calls, previewCalls, checksOffMain) }
-    func normalizedSourcePathExists(_ path: String) -> Bool {
+    func pathExists(_ path: String) -> Bool {
         lock.lock(); calls.append(path); checksOffMain = checksOffMain && !Thread.isMainThread
         let blocked = blockPath == path
         if blocked { blockPath = nil }
@@ -26,13 +26,10 @@ final class WallpaperManager: @unchecked Sendable {
         if blocked { entered.signal(); release.wait() }
         return !path.contains("absent")
     }
-    func pathExists(_ path: String) -> Bool { normalizedSourcePathExists(path) }
-    func resolvedThumbnailPath(for value: VideoWallpaper) -> String? {
+    func lookupThumbnail(for value: VideoWallpaper) -> (asset: VideoThumbnailAsset?, canGenerate: Bool) {
+        guard pathExists(value.path) else { return (nil, false) }
         lock.lock(); previewCalls.append(value.path); checksOffMain = checksOffMain && !Thread.isMainThread; lock.unlock()
-        return value.thumbnailPath
-    }
-    func resolvedThumbnailAsset(for value: VideoWallpaper) -> VideoThumbnailAsset? {
-        resolvedThumbnailPath(for: value).map { VideoThumbnailAsset(path: $0, nativeSize: nil, isGenerated: false) }
+        return (value.thumbnailPath.map { VideoThumbnailAsset(path: $0, nativeSize: nil, isGenerated: false) }, true)
     }
     func currentCacheGeneration() -> UInt64 { 0 }
     func ensurePreviewAssetsForWallpaper(_ value: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparationOnMain = preparationOnMain && Thread.isMainThread; prepared.append(value.id); completion?(nil) }

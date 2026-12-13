@@ -43,7 +43,6 @@ nonisolated enum WallpaperPlaybackSequence {
 #endif
     // PRODUCTION_METHODS
 
-    nonisolated func normalizedSourcePathExists(_ path: String) -> Bool { path != "/fixture/bundled-old.mp4" }
     func normalizedPath(_ path: String) -> String { URL(fileURLWithPath: path).standardizedFileURL.path }
     func startInitialLoad() { videoLibrary.loadWallpapers() }
     func pathExists(_ path: String) -> Bool { true }

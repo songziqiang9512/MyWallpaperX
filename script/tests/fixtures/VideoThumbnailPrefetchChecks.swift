@@ -22,23 +22,19 @@ final class WallpaperManager {
     var blockedID: String?
     func count(_ id: String) -> Int { lock.lock(); defer { lock.unlock() }; return counts[Data(id.utf8), default: 0] }
     func normalizedPath(_ path: String) -> String { path }
-    func normalizedSourcePathExists(_ path: String) -> Bool { !path.contains("absent") }
-    func pathExists(_ path: String) -> Bool { normalizedSourcePathExists(path) }
+    func pathExists(_ path: String) -> Bool { !path.contains("absent") }
     func isThumbnailGenerationInFlight(for path: String) -> Bool { false }
     func hasRecentThumbnailGenerationFailure(for path: String) -> Bool { false }
     func currentCacheGeneration() -> UInt64 { 0 }
     func ensurePreviewAssetsForWallpaper(_ wallpaper: VideoWallpaper, request: ThumbnailRequest? = nil, expectedGeneration: UInt64? = nil, completion: ((VideoThumbnailAsset?) -> Void)? = nil) { preparedIDs.append(wallpaper.id); completion?(nil) }
-    func resolvedThumbnailPath(for wallpaper: VideoWallpaper) -> String? {
-        resolvedThumbnailAsset(for: wallpaper)?.path
-    }
-    func resolvedThumbnailAsset(for wallpaper: VideoWallpaper) -> VideoThumbnailAsset? {
+    func lookupThumbnail(for wallpaper: VideoWallpaper) -> (asset: VideoThumbnailAsset?, canGenerate: Bool) {
         lock.lock(); counts[Data(wallpaper.id.utf8), default: 0] += 1
         let block = blockedID == wallpaper.id
         if block { blockedID = nil }
         lock.unlock()
         if block { entered.signal(); release.wait() }
-        guard let path = wallpaper.thumbnailPath, FileManager.default.fileExists(atPath: path) else { return nil }
-        return VideoThumbnailAsset(path: path, nativeSize: nil, isGenerated: false)
+        guard let path = wallpaper.thumbnailPath, FileManager.default.fileExists(atPath: path) else { return (nil, pathExists(wallpaper.path)) }
+        return (VideoThumbnailAsset(path: path, nativeSize: nil, isGenerated: false), false)
     }
 }
 

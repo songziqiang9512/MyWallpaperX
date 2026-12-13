@@ -133,7 +133,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
         '        set { sharedStorage = newValue }\n'
         '    }')
     methods = [declaration(manager, signature) for signature in
-        ['    var thumbnailReadyPublisher:', '    func notifyThumbnailReady(', '    func normalizedSourcePathExists(']]
+        ['    var thumbnailReadyPublisher:', '    func notifyThumbnailReady(']]
     ensure = declaration(assets_file.read_text(), '    func ensurePreviewAssetsForWallpaper(')
     methods.append(ensure.replace('{\n', '{\n        importStages.record("ensure-" + wallpaper.path, nil)\n', 1))
     methods.append('    func scheduleStaticFrameGeneration(for url: URL, preparation: StaticFramePreparation = .full, generation: UInt64? = nil) { importStages.record("schedule-static-" + url.path, nil) }')
@@ -358,11 +358,10 @@ class VideoThumbnailPrefetchTests(unittest.TestCase):
             self.assertEqual(actual.count(expression), 1)
             methods.append(actual.replace(expression,
                 f'VideoPathObservations.shared.record("{label}")\n        return ' + expression, 1))
-        methods.append(declaration(manager, '    func normalizedSourcePathExists('))
         methods.extend(thumbnail_path_methods(pipeline))
         methods.extend(declaration(pipeline, signature) for signature in (
             '    func existingThumbnailPath(forKey', '    func configuredThumbnailAsset(',
-            '    func resolvedThumbnailAsset(', '    func resolvedThumbnailPath('))
+            '    func lookupThumbnail('))
         methods.extend(cache_fields(manager, ('previewTasks',)))
         template = fixture.read_text()
         self.assertEqual(template.count('// ACTUAL_PATH_METHODS'), 1)
