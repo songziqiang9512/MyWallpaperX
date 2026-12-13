@@ -130,15 +130,17 @@ import SQLite3
         let a = WallpaperReference(provider: .videoLibrary, sourceID: "42")
         let b = WallpaperReference(provider: .steamWorkshop, sourceID: "42")
         let expected = state.playlists[0].metadata
-        _ = try await controller.perform(.addMembers(id, [item(a)], date.addingTimeInterval(1)))
+        let beforeEdit = try await controller.perform(.addMembers(id, [item(a)], date.addingTimeInterval(1)))
         let secondCover = WallpaperPlaylistCoverAsset(imageData: Data([5,6,7]), pixelWidth: 3, pixelHeight: 1)
         state = try await controller.editPlaylistMetadata(id: id, expected: expected,
             replacement: .init(name: "Renamed", descriptionText: "\n ", customCoverAssetID: secondCover.id),
             coverAsset: secondCover, at: date.addingTimeInterval(2), expectedEpoch: epoch)
         checks["member-change-does-not-invalidate-an-otherwise-current-metadata-draft"] = state.members.map(\.reference) == [a]
             && state.playlists[0].name == "Renamed" && state.playlists[0].descriptionText == nil
-        checks["metadata-edit-emits-one-original-organization-undo-transaction"] = undoEvents.count == 2 && undoEvents.last?.2 == "编辑播放列表"
         let editEvent = undoEvents.last!
+        checks["metadata-edit-emits-one-original-organization-undo-transaction"] = undoEvents.count == 2
+            && editEvent.2 == String(localized: "Edit Playlist")
+            && editEvent.0 == beforeEdit.organizationState && editEvent.1 == state.organizationState
         let restored = try await controller.restoreOrganization(expected: editEvent.1, replacement: editEvent.0, expectedEpoch: epoch)
         let retainedSecondCover = try await controller.playlistCoverAsset(id: secondCover.id, expectedEpoch: epoch)
         checks["metadata-undo-restores-original-description-and-asset-with-members-intact"] = restored.playlists[0].metadata == expected
