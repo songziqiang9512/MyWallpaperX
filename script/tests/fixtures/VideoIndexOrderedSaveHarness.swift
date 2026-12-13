@@ -510,6 +510,21 @@ nonisolated enum WallpaperPlaybackSequence {
             let first = record("first", path: file.path), second = record("second", path: alias.path)
             try store.saveWallpapers([first, second])
             try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: file)
+            var journal = WallpaperIndexStartupChanges(), changed = first
+            changed.isFavorite.toggle()
+            journal.record(path: manager.normalizedPath(first.path), old: first, new: changed)
+            var resolved: [String] = []
+            let recovered = journal.merged(with: [first, second]) { path in
+                resolved.append(path)
+                return manager.normalizedPath(path)
+            }
+            checks["startupJournalStopsAtFirstMatchingAlias"] = recovered == [changed, second] && resolved == [first.path]
+            var global = WallpaperIndexStartupChanges()
+            global.steps = [.clearPreviews]
+            var preview = first
+            preview.staticFramePath = "derived.png"
+            let cleared = global.merged(with: [preview]) { path in resolved.append(path); return manager.normalizedPath(path) }
+            checks["startupGlobalOnlyDoesNotResolvePaths"] = cleared == [first] && resolved == [first.path]
             store.clearAudit()
             manager.startInitialLoad()
             manager.currentWallpaper = second

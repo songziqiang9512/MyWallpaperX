@@ -31,8 +31,8 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
         guard version == 1 else { return false }
         for step in steps {
             if case .changes(let batch) = step {
-                guard Set(batch.order).count == batch.order.count,
-                      Set(batch.order) == Set(batch.changes.keys) else { return false }
+                let paths = Set(batch.order)
+                guard paths.count == batch.order.count, paths == Set(batch.changes.keys) else { return false }
                 for (path, change) in batch.changes {
                     guard !path.isEmpty, normalize(path) == path else { return false }
                     if let wallpaper = change.wallpaper, normalize(wallpaper.path) != path { return false }
@@ -107,9 +107,14 @@ nonisolated struct WallpaperIndexStartupChanges: Codable {
         // a pending change, never as the identity of already indexed rows.
         var rows = baseline.map(Optional.some)
         var firstIndex: [String: Int] = [:]
-        for (index, wallpaper) in baseline.enumerated() {
-            let path = normalize(wallpaper.path)
-            if firstIndex[path] == nil { firstIndex[path] = index }
+        if !baseline.isEmpty {
+            var pending = Set<String>()
+            for case .changes(let batch) in steps { pending.formUnion(batch.order) }
+            for index in baseline.indices {
+                guard !pending.isEmpty else { break }
+                let path = normalize(baseline[index].path)
+                if pending.remove(path) != nil { firstIndex[path] = index }
+            }
         }
         for step in steps {
             switch step {

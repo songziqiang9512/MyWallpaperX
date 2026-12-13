@@ -121,23 +121,24 @@ import Foundation
 
     private func recordInitialIndexChanges(from old: [VideoWallpaper], to new: [VideoWallpaper]) {
         guard !didFinishInitialIndexLoad, initialIndexGlobalMutationDepth == 0 else { return }
-        let oldByPath = firstWallpapersByPath(old), newByPath = firstWallpapersByPath(new)
-        for wallpaper in old {
-            let path = normalizedPath(wallpaper.path)
-            if newByPath[path] == nil { initialIndexChanges.record(path: path, old: wallpaper, new: nil) }
-        }
-        for wallpaper in new {
-            let path = normalizedPath(wallpaper.path)
-            if oldByPath[path] != wallpaper {
-                initialIndexChanges.record(path: path, old: oldByPath[path], new: wallpaper)
+        // Resolve each row once for this publication only. Keep removal order
+        // and compare every incoming alias against the first previous owner.
+        let oldPaths = old.map { normalizedPath($0.path) }
+        let newPaths = new.map { normalizedPath($0.path) }
+        let retained = Set(newPaths)
+        var previous: [String: Int] = [:]
+        for (index, path) in oldPaths.enumerated() {
+            if !retained.contains(path) {
+                initialIndexChanges.record(path: path, old: old[index], new: nil)
+            } else if previous[path] == nil {
+                previous[path] = index
             }
         }
-    }
-
-    private func firstWallpapersByPath(_ source: [VideoWallpaper]) -> [String: VideoWallpaper] {
-        source.reduce(into: [:]) { values, wallpaper in
-            let path = normalizedPath(wallpaper.path)
-            if values[path] == nil { values[path] = wallpaper }
+        for (index, path) in newPaths.enumerated() {
+            let existing = previous[path].map { old[$0] }
+            if existing != new[index] {
+                initialIndexChanges.record(path: path, old: existing, new: new[index])
+            }
         }
     }
 
