@@ -2,9 +2,7 @@
 
 <!-- document-role: active-plan -->
 
-> 状态：2026-11-05。当前实现职责见§3–§9；本批用户指定修正为§5.2列表排序、§5.3独立失败反馈及§6.3下载会话隐藏。历史工作卡只作限定证据，不作当前任务/提交授权；当前审查入口见[代码精简专项速览](code-slimming-program.md)。
->
-> 2026-11-13 用户已指定全新的沉浸式 UI 方向；本文的 Apple Music 侧栏、工具栏、方卡及旧交互条款停止作为后续 UI 目标。新目标只由[沉浸式设计规范](immersive-ui-design.md)定义，[执行计划](immersive-ui-execution-plan.md)管理完整替换；效果图获用户认可并同意执行前不修改产品 UI。本文暂留现役实现、关系与播放语义供迁移核对，不能用旧视觉条款裁决新方案；相应稳定语义接管后退出旧正文。
+> 页面、用户关系和播放职责见第 3 至 9 节及第 14 节。视觉目标由[沉浸式设计规范](immersive-ui-design.md)和[执行计划](immersive-ui-execution-plan.md)接管，旧侧栏、工具栏、方卡和交互条款只供迁移核对。效果图获用户认可并同意执行前不修改产品 UI。历史工作卡记录当时的验证范围，当前审查入口见[代码精简专项](code-slimming-program.md)。
 
 <a id="design-overview"></a>
 ## 1. 已确认的范围与裁决
@@ -178,6 +176,8 @@ Video 当前“添加时间”分支读取 lastUsed，不能直接当成统一�
 
 下载任务面板用[NSTableViewDiffableDataSource](https://developer.apple.com/documentation/appkit/nstableviewdiffabledatasource-c5gl)及原生行复用，仅创建可见控件；保留400×460面板、76pt任务行、48pt图片、16pt横向内边距和分组/提示、动作、键盘、关闭行为。不截断历史，不限制原首屏外图片准备；来源snapshot、执行与持久化不变，面板只观察原进度/错误，只呈现来源真实支持的取消/重试。Steam账号仅管Steam，离线/未登录不阻断Pixabay及本地内容。
 
+`DownloadTaskProjection` 先取当前任务，再取历史，同一次尝试只保留第一条。活动项按队列顺序显示，终态按记录时间倒序，同时间保留输入顺序，无时间放末尾。`DownloadTasksController` 在预览回调前捕获已发布记录，只为面板用到的来源建立行号索引，重复记录取首条。
+
 原RowView的行身份、图片租约/保图、进度和速率样本迁至唯一`DownloadTaskRowPresentation`；RowView只渲染并交原命令。ContentController按原identity持有状态，以NSWindow backing按来源顺序准备全部图片；回收视图只解绑，删除/关闭才沿原unbind撤模型，不增第二缓存/队列/模型镜像。顺序/分组变化交原生snapshot，禁差异动画；同值echo保正在操作的控件，终态日期仅在视图消费时格式化，原源/目标/attempt拒迟到边界不变。验收归E组；图片回访、动作或生命周期退化即停止候选，不叠状态机补丁。
 
 #### 独立失败反馈的窗口所有权
@@ -220,6 +220,8 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 本地发布状态与获取/更新意图是两个独立维度，不能压成一个 availability：Steam 旧版本 ready、更新 failed/downloading 时仍可播放旧健康版本并显示更新进度/“重试更新”。保留下载页现有多选“重试 N 项”，只作用于明确合格的 N 个任务；“不新增远端批量下载”不意味着删除已有本地失败任务批量重试。普通首次下载失败和“有旧版可用的更新失败”必须有不同呈现与能力。
 
 “可组织”与“可播放”分开：已有本地发布记录但暂不支持播放的内容仍可收藏/加入列表，避免以启动校验过严限制用户组织；尚未完成本地发布或文件已丢失的引用不能新加入，只保留此前关系。Steam 作者标签、分类和远端筛选字段继续由原服务持有，不因本地“标签”改名而迁成播放列表。
+
+批量导入保留逐文件回执。加入列表时，先排除尚未本地发布或不可用的项，再按引用保留第一条合格记录。较早的失效项不会挡住同批后续成功项，失败明细仍按回执顺序呈现。
 
 当前 bar 的 hovering、keyboard focus、playing、launch pending、download progress、multi-select 各自显隐规则先行为冻结再抽取。滚动期间沿原 WallpaperGridScrollView 退让 hover/GIF，滚动结束恢复；不可在统一卡片时退回每帧全网格扫描、常驻 mouse monitor 或焦点抢占。最近出现但未复现的“删除后 hover bar 不出现”仅作为回归场景，不写成已证根因或顺带增加防护。
 
@@ -312,7 +314,7 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 | 页面状态 | 按 PageID / PlaylistID 保存搜索、筛选、排序、缩放、scrollAnchor；不按可变名称保存；不把搜索结果当实际成员 |
 | 播放来源 | 持久化来源描述与上次规范引用，可重建候选；不持久化 NSView、URLSessionTask、daemon execution 或过期租约 |
 
-首选单个版本化 SQLite 用户关系数据库（系统 SQLite3，项目已有 SQLite 使用经验），以事务保证同名合并、关系增删、删除列表与撤销的一致性；其体量与媒体索引分离，不复用 VideoLibrary 私有 WallpaperIndexStore 造成上行依赖。若实施 spike 证明现有持久化设施可直接满足上述原子性，则复用设施并修订本节，不在 UI 层分散多个 UserDefaults 数组。
+`UserCollectionsStore` 用独立的版本化 SQLite 关系库，在事务内处理同名合并、关系增删、删除列表与撤销。相邻成员行的列表 ID 只有在 UTF-8 字节完全相同时才复用已解析的 UUID，成员引用仍逐行读取。每次整理一个列表的成员位置时只准备一次更新语句，逐项重新绑定参数。
 
 数据库路径放现应用 Application Support 下，迁移前备份仅涉及旧索引/设置和关系元数据，不复制真实媒体。写事务串行，快照异步生成并绑定 revision；主线程只应用值快照，不做全库 JSON 序列化、磁盘扫描、文件 hash 或 SQLite 大查询。损坏/未知新 schema 不能按空库自动覆盖：保留原文件、可读来源库仍可用，受影响的关系列表显示明确恢复错误。
 
@@ -324,11 +326,17 @@ ModalPresentation增加显式固定parent策略，默认继续支持编辑panel�
 
 ### 7.3 页面、命令和快照
 
-页面提供一个不可变 `PageSnapshot`：有序内容 ID、总数/过滤数、选择、loading/error、capabilities、revision；同一次快照派生 toolbar、菜单和网格，避免各自从来源计算出不同可用性。选择 owner 是当前内容页；两家下载服务继续拥有其业务状态，但不同时持有混合网格的选择真值。同份在线图片来源快照的Wallhaven/Pixiv子集、加载及扫描状态一起安装到Catalog，保各自来源回执，不发布半更新中间值；独立异步来源仍分别提交。
+`WallpaperLibraryQuery` 从目录和关系快照生成 `WallpaperLibraryPageResult`，只返回有序卡片和过滤前总数。选择由当前内容页维护，来源服务持有各自的任务状态。工具栏、菜单与网格共用同一页面结果。同份在线图片快照里的 Wallhaven 和 Pixiv 记录、加载与扫描状态一起更新到目录，独立异步来源分别提交。
+
+“我的下载”依次合并 Steam、Pixabay、Wallhaven 和 Pixiv 的记录，再交给页面排序。只替换有新快照的来源，保留其余来源的相对顺序和重复记录。仅排除集合变化时更新过滤条件，账号切换撤下其他账号的任务时保留同引用的共享发布记录。
 
 组合查询顺序固定为“页面基础成员 → 规范引用去重 → 搜索/筛选 → 稳定排序 → 显示快照”；最近页先限制 50 再过滤。删除/播放/加列表命令捕获稳定 ID 和页面代次，执行时重新解析当前能力，不能捕获 indexPath 后跨 await 删除另一张卡。批量动作默认所有目标均支持时才启用，否则显示可执行子项数量并要求明确选择，不能静默丢掉不支持项。
 
-现有 NSCollectionView 复用/diffable 能力优先保留；不要借改版重写全套 grid renderer。新混合页可采用原生 [NSCollectionViewDiffableDataSource](https://developer.apple.com/documentation/appkit/nscollectionviewdiffabledatasource-axww)，前提是保留选择、可见锚点、drag 与缩略图租约；不能仅因采用原生 API 就声称流畅度已提升。
+- `WallpaperLibraryQuery.Resolver` 对显式请求只索引目标规范引用。无别名时空请求直接返回，目标都已找到就跳过定位记录。有别名时仍遍历各来源和定位记录，避免漏报环。来源引用与规范引用一致的记录优先于通过别名匹配的记录，缺项才用最后一条匹配的定位记录。
+- 单页查询中，自建列表或收藏的原始成员数小于 `(视频数 + 图片数 + 下载数) / 2`（整数除法）时也只索引目标。密集页面和多页联合查询使用完整索引。缩小索引仍可能扫描整个目录。
+- 搜索先汇总命中列表名的规范引用，按来源复用本次查询的名称匹配结果。按收藏、最近使用或加入时间排序时，每张筛选后的卡片只取一次日期。日期相同仍按所在页面的名称或引用规则排序。卡片和封面查找按 UTF-8 字节匹配来源 ID。验证中文来源搜索时，[查询测试](../../script/tests/ui/test_wallpaper_library_query.py)编译应用的 `Localizable.xcstrings`，用 `zh-Hans` 运行。
+
+网格按规范引用顺序判断结构变化。无需整体重载时，只对来源变化或可见单元格类型不符的位置换卡。结构动画要求保留项仍能复用对应的单元格，否则走整体重载。确定整体重载后跳过逐卡替换检查，选择与可见锚点按引用恢复。
 
 Inspector 仍唯一使用现 InspectorHost，内容由 provider 挂载；方向换选的真实预览框不得先位移再复位，保既有最终排版/隐藏滚动条，Host门不能代替真实来源子内容布局验证（V09）；快速 Steam→Pixabay→图片切换要撤销旧挂载/异步详情，隐藏页面不得重新打开 Inspector。Quick Look 在装配层把支持的引用映射到原本地 URL，Web/Scene 继续原能力；不为每个混合页面新增一个全局 QLPreviewPanel singleton。
 
@@ -341,9 +349,9 @@ Inspector 仍唯一使用现 InspectorHost，内容由 provider 挂载；方向�
 
 ### 8.1 唯一播放来源与候选
 
-在现产品播放/导航职责上扩展一份类型无关的队列状态（下称 PlaybackSequence），不是另建播放器。它拥有“来源描述、候选引用顺序、当前位置、前后历史、是否轮换”；Manager 继续唯一拥有意图和切换提交，原 policy/command multiplexer 拥有暂停音量，执行端保留各自生命周期。timer 只允许一份，最终从原 Video-only 调度迁入同一 sequence 调度职责，旧 timer 和 CrossRuntimeWallpaperNavigator 的旧候选算法明确退役。
+`WallpaperManager` 持有唯一的[播放序列](../../MyWallpaperX/Core/PlaybackControl/WallpaperPlaybackSequence.swift)，由它记录来源、候选顺序、当前位置、前后历史和轮换状态。Manager 负责意图、切换提交与轮换计时，暂停和音量沿用原策略与命令分发。App 装配各来源能力，`UserCollectionsStore` 不启动播放器或计时器。
 
-PlaybackSequence 是 WallpaperManager 现产品导航职责内的状态；纯候选/顺序算法可放 Core，实际提交/计时撤权仍由原 Manager 驱动，不再创建全局 SequenceService。App 只装配 provider 解析与来源能力，UserCollectionsStore 不启动播放器或 timer。manual、timer、ended、候选失败、已提交输出丢失、缺文件后的产品级后继全部进入同一来源规则；原 `playbackControl`/`WallpaperApplication` 的全库失败 fallback 同时撤权，不能迁走 timer 后仍从旧分支越过列表选视频。执行端内部同内容恢复保留原 owner。
+手动切换、定时轮换、播放结束、候选失败、已提交输出丢失与文件缺失，都从同一来源选取后继。失败时不能越过当前列表从全库挑选视频。同一内容的内部恢复仍由执行端处理。
 
 | 来源 | 选择 / 顺序规则 |
 |---|---|
@@ -356,9 +364,13 @@ PlaybackSequence 是 WallpaperManager 现产品导航职责内的状态；纯候
 
 浏览页面不改播放来源，明确点击播放/设为壁纸只创建 **pendingSource/pendingCursor**，与唯一 ticket、意图 epoch、sequence revision 和推进代次绑定；只有该次非 recovery 成功提交才原子采纳 committedSource、cursor、成功历史与新截止期；撤销现 prepare 前对 recent/history/index/source 的写权，同内容明确重选与内部恢复分别结算。失败/取消保留旧来源、位置和剩余计时；A→B 坏 Scene→C 的迟到 B 不能改 C 的队列，自动 visited/失败跳过集合也不能跨代次生效。
 
-菜单/热键/状态栏的上下张遵循同一当前来源和播放模式：随机模式下“下一张”先消费已成功返回的前进历史，历史耗尽后从当前来源的其他可用项抽样；“上一张”回到实际成功播放历史，无历史时保相邻回退。顺序/循环模式的手动上下张保相邻项。全部复用唯一PlaybackSequence，不按入口另建队列或强制顺序；跨类型自动推进继续按顺序/随机设置。此处按2026-10-28用户反馈修订原全局相邻裁决。无合法来源的显式全局导航才使用后备；空列表、失败或来源尚未加载不触发后备。
+菜单、热键和状态栏共用当前来源与播放模式。顺序和循环模式下，手动上下张按方向环绕查找，找到首个合格候选即停。队列预览和移除当前项时的后继计算沿用同一顺序。只有用户显式全局导航且没有合法来源时才使用后备，空列表、失败或来源尚未加载都不触发后备。
+
+随机模式下，“下一张”先消费前进历史，耗尽后从当前来源的其他可用项抽样。“上一张”回到成功播放过的项，无历史时回退到相邻项。前进和后退只为有限的历史记录建立位置表，重复访问同一项时以最近一次为准。跨类型自动推进仍按用户选择的顺序或随机模式执行。
 
 队列是来源的一个运行快照，不是第二份持久化成员表。用户明确修改当前列表成员/手动顺序时，在当前项后续边界更新队列 revision；已被移除的当前项继续显示到下一次切换，下一项从当前已解析后继中选择。临时排序/搜索只在下次明确播放时建立新快照；更改排序不会直接切壁纸。删除列表使当前队列变成可结算的会话快照，当前播放继续；不把自动轮换悄悄退回全库。
+
+仅刷新可用性时，保留各播放快照的成员和顺序，缺项标为不可播，不并入外部成员。引用逐项相同时直接采用新条目，否则本次刷新只建一份临时索引，供各快照共用。[播放序列测试](../../script/tests/ui/test_wallpaper_playback_sequence.py)覆盖成员缺失、顺序变化和来源隔离。
 
 来源初载未完成与来源不存在分开：等待初载不写“全库来源”，期间不自动跳走；当前队列非资源租约，只在开始准备时由原来源申请正确版本的 lifetime。列表/最近被用户显式删成员时更新后继，但普通最近自动移首不重排在播快照；候选归零保持当前健康输出并停止推进。删列表后的会话快照只在本次会话使用，重启按上表的已删来源政策处理。
 
@@ -488,9 +500,7 @@ Steam退出旧获取组件自动清理、旧JobStore格式/路径搜索、真正
 | 轮换扩大引发 Scene/Web 生命周期回归 | 仅给原事务增加引用关联和统一候选/调度；不改其可见确认与退休；跨类型真实证据不满足则不开放新版自动轮换 |
 
 <a id="documentation-decision"></a>
-本文是主窗口、用户关系迁移及后续视觉修订的唯一 active-plan，接入 docs 入口、任务查询与设计登记；`approved` 只表示设计边界明确可供后续实施，不代表本轮代码/运行/提交授权或验收。2026-10-25 按600行权威上限将旧源码快照、P/W/B 过程和初版审计安排保留原文归档，永久锚点转向历史；当前保安全/轮换/页面规范及新V工作卡；U/A/R/N历史保原载荷和永久锚点，不能据已被替换的历史目标续工。文档预算收紧到实际正文，归档载荷/链接/角色分别校验，不调高硬上限，也不把文档门当产品验证。
-
-后续完成实施时，把稳定 UI/关系/轮换边界移交对应架构合同，本文仅保留专项阶段与链接；全部阶段验收并由用户关闭专项后归档。现有 [AppKit 迁移](../architecture/appkit-migration.md)记录的是已完成的技术迁移与既有目标，不把本设计提前写成已实现现状。
+当前关系和轮换边界由本文维护，稳定后交给对应架构合同。专项验收并由用户关闭后归档，保留原有引用锚点。[AppKit 迁移](../architecture/appkit-migration.md)记录已完成的技术迁移。
 
 <a id="22-2026-10-24-源码核对结果"></a> [归档记录](../history/development/main-window-playlists-foundation-2026-10-25.md#22-2026-10-24-源码核对结果) <!-- archive-redirect -->
 <a id="持续执行工作卡唯一完成状态"></a> [归档记录](../history/development/main-window-playlists-foundation-2026-10-25.md#持续执行工作卡唯一完成状态) <!-- archive-redirect -->
@@ -500,8 +510,6 @@ Steam退出旧获取组件自动清理、旧JobStore格式/路径搜索、真正
 <a id="基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收"></a> [归档记录](../history/development/main-window-playlists-foundation-2026-10-25.md#基础交付记录b5-统一网格来源播放与主窗口装配尚未最终验收) <!-- archive-redirect -->
 
 ## 13. 前轮审计与N15候选的历史入口
-
-前轮U/A/R/N是当时的目标、实施与限定证据；新10项覆盖冲突规则。保留以下永久旧锚点，当前工作顺序只查§19。
 
 <a id="ui-refinement"></a> [归档记录](../history/development/main-window-playlists-ui-n15-2026-10-25.md#ui-refinement) <!-- archive-redirect -->
 <a id="user-ui-corrections"></a> [归档记录](../history/development/main-window-playlists-ui-n15-2026-10-25.md#user-ui-corrections) <!-- archive-redirect -->
@@ -520,8 +528,6 @@ Steam退出旧获取组件自动清理、旧JobStore格式/路径搜索、真正
 隐藏与删除分层：显式库隐藏记录归同一关系Store，Query仅在资料库/下载候选投影消费，保完整source事实给既有列表/收藏/播放，不新增scanner或provider私有隐藏defaults。显式重新导入/重新下载成功或浏览页“重新加入我的下载”才解除隐藏，本轮不新增库隐藏Undo；扫描/mtime/播放不自行复活。原App运行期桥接在显式下载准入时从现有workspace捕获Store回执，不依赖主窗口或Commands存活；权限在准入时核，已准入成功结算沿原FIFO/profile CAS（不因后来的临时只读丢回执）；恢复捕原隐藏revision及epoch，晚到成功不能清之后的新隐藏，alias链接与条件clear同事务。物理删除只在用户勾选并确认后走原source的活动资源/owned-tree/权限与逐项结果；文件I/O和关系SQL不能假整体回滚，源删成功但关系提交失败须如实显示缺失并报告，旧page/reset/selection闭包不能清新目标。删除列表容器仍只删列表并确认，不让其批量删除成员文件。
 
 ## 15. 前轮 V/T/F 完成记录
-
-基础迭代已合入本轮基线；完整工作卡与历史验证移至归档。仍有效的引用、删除、隐藏滚动条、安全距离、原生输入及轮换合同保留在§4–§9、§14；本轮变更只以§22为准。
 
 <a id="user-ui-revision-10"></a> [归档记录](../history/development/main-window-playlists-v-t-f-completed-2026-10-27.md#user-ui-revision-10) <!-- archive-redirect -->
 <a id="inspector-playback-appearance-round"></a> [归档记录](../history/development/main-window-playlists-v-t-f-completed-2026-10-27.md#inspector-playback-appearance-round) <!-- archive-redirect -->

@@ -156,12 +156,12 @@
       "role": "stable-contract",
       "entrypoint": "docs/README.md",
       "currentStateAuthority": "docs/architecture/repository-map.md",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "4f64fc9414e755ad0e561c15cb12f2c5c416a9893b31d98d81bdcc2bff1162f6",
+        "sourceSHA256": "87467a702d87649b206d6155fd44437c6dceed4093274ff9912c27f8cf74da90",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对作者页返回的 BrowseNavigation 入口及 LibraryPublication 移除内容的归属。",
+        "scope": "核对网格更新、视口预取和账号内任务投影的入口与测试。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
@@ -252,12 +252,12 @@
       "role": "active-plan",
       "entrypoint": "docs/development/main-window-playlists-redesign.md",
       "retirementCondition": "两项本地首显/回访目标由真实启动与滚动验收完成或用户结束后，稳定边界归原source/缓存合同，结算归精简专项并退役本卡。",
-      "lastReviewed": "2026-12-13",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "c841e707fa64ec8cd316ab1a3d25e324d690362cfa54b4048c569efe178f21c1",
+        "sourceSHA256": "12dbce49170589d577ba0b770906631c268f0f6bbadc4079af4ceb0a795aa77a",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频目录的索引订阅、可用性探测和导入入口。",
+        "scope": "核对启动索引变更回放、图片尺寸补全和导入去重的入口。",
         "limitations": "只核对变更范围内的职责与链接，不据此判断真实用户库的性能。"
       }
     },
@@ -300,12 +300,12 @@
       "role": "active-plan",
       "entrypoint": "docs/README.md",
       "retirementCondition": "主界面、混合用户关系和轮换各阶段完成验收或由用户结束专项后，稳定职责交回所属合同并归档；未实施设计不宣称现有能力。",
-      "lastReviewed": "2026-12-13",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "760176ee83e2670ef19dbe1bf36f62edaf8abe47f0645459aba708152887df56",
+        "sourceSHA256": "7d4e306c71bf3723518f3a58de9d49e8bffa954d9148cf48e340732132db39ae",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对同步请求的持有和释放、视频封面生成、逐屏应用及退出恢复职责。",
+        "scope": "核对下载任务、关系查询、网格复用和播放队列刷新职责。",
         "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
       }
     },
@@ -904,13 +904,13 @@
       "role": "current-state",
       "entrypoint": "docs/scene/README.md",
       "purpose": "Scene 当前架构与源码地图",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "3796547b6812bf9f4a1df2920e0067673078bc50c9ec35f4a6b3f164b00cf73f",
+        "sourceSHA256": "c98b866e061b8d72696de78039533a3891c811842910379cdfc4adc8a16d00a8",
         "method": "document_registry --audit + document_health --check",
-        "scope": "同步普通正交根图的纹理旋转资格和实际读数。",
-        "limitations": "适用独立普通色。精确用途及祖先变化沿原准备。"
+        "scope": "核对 Puppet 动画采样、脚本失败处理和调试统计的分界。",
+        "limitations": "按源码核对帧内职责，不据此推断 GPU 性能或视觉一致性。"
       }
     },
     {
@@ -1166,12 +1166,12 @@
       "role": "current-state",
       "entrypoint": "docs/README.md",
       "purpose": "限定专题的实现状态、偏差或证据；运行结论须复核身份和边界，不决定任务顺序。",
-      "lastReviewed": "2026-12-12",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "2a6b6a67a15152d66e1e503e5a28a394aa9bfaa669844e28349b11dea8c683ff",
+        "sourceSHA256": "b94680374164282bd4b6a19bc28e7c8ed063990d57a621ae8c79420700130ef4",
         "method": "document_registry --audit + document_health --check",
-        "scope": "从预约渲染进程追踪到原选择接纳，核对正常和诊断入口。",
+        "scope": "核对资源转换、自动交互区域和按屏撤销频谱需求的入口。",
         "limitations": "按当前实现核对入口，未覆盖真实账号、多屏或全部作者内容。"
       }
     },
@@ -1180,13 +1180,13 @@
       "role": "active-plan",
       "entrypoint": "docs/web/README.md",
       "retirementCondition": "唯一生产 Web 独立宿主及有界切换/生命周期验收完成，稳定合同接管后归档。",
-      "lastReviewed": "2026-12-05",
+      "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "7a472b423d2f0e7513c107ae81af199fca9ee9663fa587e221ced45fbcc6efb0",
+        "sourceSHA256": "2506da12d58f8a61063ddce34ef99628561fb3ae4bcbc7c14edeaa97e57643de",
         "method": "document_registry --audit + document_health --check",
-        "scope": "定义离 DOM 媒体的显式倍速、原生复播和状态回放。",
-        "limitations": "复用现有弱引用和媒体记录。"
+        "scope": "核对 CSS 转换预检、批量改写和既有实验的证据范围。",
+        "limitations": "只核对实现、测试入口和既有记录，未重测实际页面性能。"
       }
     },
     {

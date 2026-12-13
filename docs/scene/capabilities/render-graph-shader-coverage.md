@@ -9,6 +9,10 @@
 
 冷准备接口、变体与PSO，帧内只取变体及当前值。uniform与静态循环取 `material` 注解键，实例同键覆盖，缺键用默认；无注解沿GLSL名。动态校验和脚本沿绑定。
 
+`SceneShaderSourceGraph` 只把块注释外、不含斜杠或引号的非空 ASCII 行直接当作代码段。其余行沿字符边界区分代码、字符串和注释，保留跨行块注释状态。`SceneShaderContract` 复用 include、声明和标记的正则表达式，匹配结果和位置仍取自当前源码。
+
+声明扫描区分顶层逗号与括号、下标内的逗号。音频频谱下标改写先识别完整读取和对应的数组声明，再分析作用域、遮蔽和类型。仅有同名标识符不足以改写表达式。
+
 - shader 注解保留源行、原声明和诊断。仅被现入口分类为纯注释 COMBO 损坏记录的情形可跳过该条 metadata；不伪造 annotation/default，也不吞代码、inline 声明或来源完整性错误。
 - Win DX11/SM4 条件按官版 2.8.0.42，`PLATFORM_ANDROID` 缺席、`SHADERVERSION=69`。普通读、`VERSION` 与作者覆盖保原边界。
 - sampler 的 editor `require` 不代替运行 readiness。实际声明、候选绑定与编译后的接口决定资源需求。

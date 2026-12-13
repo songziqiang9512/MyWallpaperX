@@ -35,7 +35,7 @@ Wallhaven首版闭环：浏览/搜索 → 按需详情 → 下载原图 → 统�
 
 [Wallhaven官方API入口](https://wallhaven.cc/help/api)的浏览器读取曾返回403；实施P0改用普通HTTP读取已获得200与完整帮助正文。官方确认45次/分钟、固定24项分页、API key可用`X-API-Key`、NSFW需key；本项目只用header。已实测匿名SFW搜索、详情、过滤末页、零结果及一张1920×1080原图；实际限流header为45。`meta.query`实际可为字符串、tag对象或null，不沿用参考的单一字符串假设。
 
-官方文档的random seed与本次服务行为不一致：同一`seed=abcdef&page=1`两次请求都返回不同seed和不同作品顺序。首版随机仅取一批并提示不连续翻页，稳定排序正常分页；不增加补偿性重试。无真实key，认证/NSFW仍未验收。脱敏P0证据放本任务忽略目录`.artifacts/online-sources/p0-wallhaven/`，不包含用户凭据。
+官方文档的random seed与本次服务行为不一致：同一`seed=abcdef&page=1`两次请求都返回不同seed和不同作品顺序。当前随机续页按[服务端回传的 seed](#102-分页与作者上下文)判断能否接续，不增加补偿性重试。无真实key，认证/NSFW仍未验收。脱敏P0证据放本任务忽略目录`.artifacts/online-sources/p0-wallhaven/`，不包含用户凭据。
 
 参考根为主仓忽略目录`Reference Project/WaifuX-main`，只读研究、独立实现：
 
@@ -78,9 +78,7 @@ flowchart LR
 
 ### 4.1 职责和目录
 
-路径是计划职责，不表示已有实现；产品实施时按最近职责收敛，文件保持1000行以下。
-
-| 计划职责 | 放置/既有接线点 | 不拥有 |
+| 当前职责 | 放置/既有接线点 | 不拥有 |
 |---|---|---|
 | 站点DTO、Query、client、按需详情 | `Modules/Wallhaven/Core/`、`Modules/Pixiv/Core/` | 网格布局、关系、播放计时 |
 | 图片值、两来源共用浏览会话、下载/发布 | `Core/OnlineImages/`；来源特定Query保留类型，不用任意字典抹平 | 站点认证、Shell页面、全库数据库 |
@@ -90,7 +88,7 @@ flowchart LR
 
 浏览会话只拥有查询、页token、结果、失败和请求代次；Shell继续拥有当前页、缩放、滚动锚点和命令域。来源专用筛选/排序/搜索只在typed Query保存一份，工具栏读写该Query，不与Shell通用search再互相镜像。借用Grid处理远端值时，远端页面不进入本地Catalog，不启用本地下拉计数、拖入列表或删除文件。浏览容器实现原`ListThumbnailTintProviding`和网格可见/退出回调，沿原首内容轻染及模态输入边界，不另建滚动观察时钟。
 
-一个新在线图片publication owner管理两站的本地文件、下载任务和记录。它不导入SIL生成第二UUID/索引；本地图片卡可复用SIL现有路径缩略图provider，文件可用性仍归此publication owner。Pixabay视频、Steam获取和用户自己导入的图片继续归原owner。
+`OnlineImageLibrary` 统一管理两站的本地文件、下载任务和记录。它不导入SIL生成第二UUID/索引；本地图片卡可复用SIL现有路径缩略图provider，文件可用性仍归此publication owner。Pixabay视频、Steam获取和用户自己导入的图片继续归原owner。
 
 ### 4.2 身份、记录和持久化
 
@@ -98,6 +96,7 @@ flowchart LR
 - Pixiv：作品ID与图片页分开；本地资产为`.pixiv / "{illustID}:p{0-based}"`。浏览作品壳不能伪装本地已发布图片，细则见Pixiv方案。
 - 现OnlineImageLibraryStore唯一actor按来源管理版本化隐藏索引：`Wallhaven/.wallhaven.json`、`Pixiv/.pixiv.json`；记录ID、元数据、相对路径、首下载时间和revision保持。正常需求只读所需来源，未加载来源不冒充ready；聚合下载/播放恢复显式请求所需来源。API key、Cookie、私有响应不持久化。
 - 文件按来源目录发现，路径只作locator；已记录项保原远端身份。索引外有效图片经现图片准入生成稳定本地命名空间身份和file来源URL，不猜UUID对应哪个远端作品；此类local-only记录没有原站/重下能力。原索引owner写记录，关系仍归原Store。当前记录路径、retiredPaths、隐藏/pending/staging不重收，避免旧修订复活和同源重复。
+- 发现时只对新增候选排序。`OnlineImageLibrary` 把已接纳的记录数组和资产行号索引一起更新，再发布快照。同步观察者回查时读到同一批记录，重复资产 ID 取最后一行。浏览页在生成卡片时同步建立行号映射。
 - 索引损坏保留原件和已知内存状态并按来源报告，不能写空库替代；新发现的local-only文件只证明本地可用，不伪造下载成功history。已有有效本地文件不因网络/凭据失效而不可播放。先读索引交已有内容，再后台检查/发现；各来源readiness独立，扫描失败不清另一源。
 - 当前关系DB v2存储通用ref_key，没有四来源SQL白名单；不为加枚举无故升级DB。个人设置使用schema8：保旧1–8导入与现格式往返，让不理解新来源的旧版明确拒绝且保留原文件。同步审查所有`==7`分支为等价版本范围，不只改版本常量；不迁移媒体文件。
 - reset/个人设置导入、来源缺失、移除/重新下载及aliases沿原合同验收。缺少下载资产的关系显示不可用，不能按标题/路径重新绑定其他作品。
@@ -105,6 +104,8 @@ flowchart LR
 ### 4.3 请求、分页和缓存
 
 完整请求身份包含来源、typed Query、页token、认证作用域/修订和generation。搜索A→B、刷新、取消与返回只由会话owner结算；旧完成不能清掉新loading。每页单flight，成功才推进页token；失败重试原页，按服务端continuation判到尾，不能按去重后/过滤后数量判断。
+
+[续页合并](../../MyWallpaperX/Core/OnlineImages/OnlineImageBrowserSession.swift)用作品第 0 页的资产标识 `firstAssetID` 区分来源与作品，只为新到的一页建立临时索引。已显示作品原位更新，新作品按首次出现顺序追加，同页重复取最后一次的元数据。[浏览测试](../../script/tests/ui/test_online_image_browse.py)按作品验证续页去重，Pixiv 下载仍逐页区分资产。
 
 保留当前查询结果及一次作者/详情返回上下文，不存无限历史或整站索引。离开页面取消只为该页存在的请求/预取，保留模型与锚点；显式下载不随离页取消。同查询5分钟内重入不自动重新拉取；过期先显示缓存，后台只核首页。元数据原位更新；成员/顺序变化提示“有新内容可刷新”，不偷偷重排已翻页网格。手动刷新明确重置分页/随机seed，失败保留旧结果并给重试。五分钟是本项目策略，不是网站承诺。
 

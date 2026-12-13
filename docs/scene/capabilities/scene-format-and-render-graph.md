@@ -7,7 +7,10 @@
 
 `project.json` 选择 Scene 文档并声明用户属性；`scene.json` 提供 general/camera 与有序 objects。资源经 `SceneResourceView` 的实际所选 Root/entry 读取，loose、package 与 stock 保持原相对路径和来源身份。结构读取与可选播放资源失败分开，不能因无关目录文件或可选缓存变化阻止合法内容。
 
-- `SceneAssetCatalog` 读取实际引用闭包及动态创建需要的模板，不枚举整个作者目录来决定能力。
+- `SceneResourceView.resolvedResource(forReference:)` 先按原引用查找。仅无扩展名且未命中时，依次尝试 `<引用>.json`、`materials/<引用>.json`、`materials/<引用>.tex`、`<引用>.tex`。每种写法都按 package、loose、stock 的优先级查找，命中即停。stock 还接受 `assets/` 前缀。
+- 每个 Root 的本地化和固定规则查找表都保留首个匹配项，键相同就共用存储，首次分歧才分开。包内目录向上查找父级时，只有已处理过的同一 UTF-8 拼写才能提前结束。
+- `SceneAssetCatalog` 合并作者资源时按首次出现的相对路径身份确定顺序，同时收集模型 JSON 候选。stock 不占作者顺序，按实际引用和动态创建所需的模板读取资源正文。
+- `SceneTexturePathResolver` 优先使用图层提供的基础纹理路径。沿模型查找时，先取材质链接，再取首个匹配的材质通道中的第一张纹理。每张表先顺序查找，累计跳过的行数达到表长的 16 倍后，下次查询才建立行号索引。[顺序查找和索引查找](../../../script/tests/scene/test_scene_resource_view.py)都取首个匹配行，即使该行缺少材质或纹理，也不改取后面的重复项。
 - Effect definition 的资源类别使用 `effects/**/effect.json`。material 引用独立文件，其 `passes` 继续保序；shader identity 与 `shaders/<identity>.vert/.frag` 对应。
 - `SceneStockAssets.bundle/assets/...` 提供原路径资源。Particle、字体及已接入的材质/纹理 consumer 复用它；文件存在不证明该资源类别均有运行消费者。
 - 用户纹理、视频、字体、TEX sidecar 与 shader include 沿原资源入口校验一次；帧消费 typed 引用与 generation。
