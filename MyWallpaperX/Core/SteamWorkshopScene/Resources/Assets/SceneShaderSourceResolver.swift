@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 /// Resolves one shader virtual path through the ordered Scene resource view.
@@ -130,7 +129,7 @@ nonisolated struct SceneShaderSourceResolver {
         }
         return .resolved(.init(virtualPath: virtualPath,
             provenance: Self.provenance(root.source), source: shaderSource,
-            rawSHA256: sha256(data), byteCount: data.count, parsedIncludes: nil))
+            rawSHA256: SceneResourceDigest.sha256(data), byteCount: data.count, parsedIncludes: nil))
     }
 
     nonisolated private func isMissing(_ resolution: Resolution) -> Bool {
@@ -228,9 +227,5 @@ nonisolated struct SceneShaderSourceResolver {
         case .loose: .loose
         case .stock: .stock
         }
-    }
-
-    nonisolated private func sha256(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

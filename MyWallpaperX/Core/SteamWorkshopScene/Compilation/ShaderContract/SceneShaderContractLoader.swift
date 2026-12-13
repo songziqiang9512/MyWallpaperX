@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 nonisolated struct SceneShaderContractLoader {
@@ -280,7 +279,7 @@ nonisolated struct SceneShaderContractLoader {
             kind: kind,
             relativePath: relativePath,
             source: source,
-            rawSHA256: Self.sha256(data),
+            rawSHA256: SceneResourceDigest.sha256(data),
             includes: parsed.includes,
             annotations: parsed.annotations,
             declarations: parsed.declarations
@@ -370,10 +369,6 @@ nonisolated struct SceneShaderContractLoader {
         // makes SceneShaderMalformedMetadataAdmission treat it as fatal instead
         // of a skippable malformed COMBO annotation.
         guard let data = try? encoder.encode(payload) else { return nil }
-        return Self.sha256(data)
-    }
-
-    nonisolated private static func sha256(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return SceneResourceDigest.sha256(data)
     }
 }

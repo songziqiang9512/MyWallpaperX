@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import base64
 import os
@@ -148,6 +149,9 @@ enum Harness {
         let brokenPuppetModel = catalog.models.first { $0.relativePath == "models/broken-puppet-owner.json" }
         let renamedPuppetModel = catalog.models.first { $0.relativePath == "models/renamed-owner.json" }
         var result: [String: Any] = [
+            "materialFingerprints": Dictionary(uniqueKeysWithValues: catalog.materials.map {
+                ($0.relativePath, $0.shaderPathIndependentSHA256)
+            }),
             "modelFound": model != nil,
             "solid": model?.isSolidLayer ?? false,
             "materialPath": model?.materialPath ?? "missing",
@@ -858,6 +862,14 @@ class SceneAssetCatalogResourceViewTests(unittest.TestCase):
     def test_effect_reference_resolves_extensionless_material_from_global_namespace(self) -> None:
         self.assertIn("materials/effects-only.json", self.result["materialCatalogPaths"])
         self.assertIn("effect-only", self.result["shaderContractIdentities"])
+
+    def test_material_fingerprint_replaces_shader_but_keeps_other_fields(self) -> None:
+        fingerprints = self.result["materialFingerprints"]
+        canonical = hashlib.sha256(b'{"passes":[{"shader":"$shader"}]}').hexdigest()
+        self.assertEqual(fingerprints["materials/shared.json"], canonical)
+        self.assertEqual(fingerprints["materials/linked-only.json"], canonical)
+        self.assertEqual(len(fingerprints["materials/literal.json"]), 64)
+        self.assertNotEqual(fingerprints["materials/literal.json"], canonical)
 
     def test_dynamic_references_distinguish_absent_computed_and_split_calls(self):
         self.assertEqual(self.result["dynamicReferenceBoundaries"], [True, True, True, True, True])
