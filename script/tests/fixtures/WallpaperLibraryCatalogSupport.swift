@@ -99,8 +99,7 @@ nonisolated final class CatalogSteamIOProbe: @unchecked Sendable {
 nonisolated struct SteamWorkshopStagingLeaseIdentity: Codable, Equatable {}
 nonisolated struct SteamWorkshopStagedReceipt: Codable, Equatable {}
 nonisolated struct SteamWorkshopLibraryCommit: Codable, Equatable {}
-final class WallpaperManager {
-    var videoLibrary: WallpaperManager { self }
+final class VideoLibraryIndex {
     @Published var wallpapers: [VideoWallpaper] = []
     @Published var didFinishInitialIndexLoad = false
     // VIDEO_METADATA_RECEIPT

@@ -48,7 +48,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         'Core/PlaybackControl/WallpaperRuntimeSwitch.swift', 'Core/PlaybackControl/PlaybackSwitchTransaction.swift',
         'Core/PlaybackControl/ImportedVideoPlaybackAdmission.swift', 'Core/PlaybackControl/ImportedVideoAutoplayGate.swift',
         'App/WallpaperLibraryImportCoordinator.swift',
-        'Modules/VideoLibrary/Core/WallpaperManager+LibraryContent.swift',
+        'Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift',
         'Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift',
         'Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift',
         'Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift')]

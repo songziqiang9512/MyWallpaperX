@@ -8,7 +8,7 @@ import Foundation
 @MainActor final class WallpaperLibraryCatalogController: ObservableObject {
     @Published private(set) var catalog = WallpaperLibraryCatalog()
     let visibleLocalFactsRefreshed = PassthroughSubject<Void, Never>()
-    private let manager: WallpaperManager
+    private let videoLibrary: VideoLibraryIndex
     private let images: SILService
     private let steam: SteamWorkshopService
     private let pixabay: PixabayService
@@ -34,12 +34,12 @@ import Foundation
     private var downloadHides: [WallpaperReference: Int64] = [:]
     private var downloadHideRevision: Int64 = 0
 
-    init(manager: WallpaperManager, images: SILService, steam: SteamWorkshopService, pixabay: PixabayService) {
-        self.manager = manager
+    init(videoLibrary: VideoLibraryIndex, images: SILService, steam: SteamWorkshopService, pixabay: PixabayService) {
+        self.videoLibrary = videoLibrary
         self.images = images
         self.steam = steam
         self.pixabay = pixabay
-        manager.videoLibrary.$wallpapers.combineLatest(manager.videoLibrary.$didFinishInitialIndexLoad).removeDuplicates { lhs, rhs in
+        videoLibrary.$wallpapers.combineLatest(videoLibrary.$didFinishInitialIndexLoad).removeDuplicates { lhs, rhs in
             lhs.1 == rhs.1 && lhs.0 == rhs.0 && zip(lhs.0, rhs.0).allSatisfy { $0.id.utf8.elementsEqual($1.id.utf8) }
         }.sink { [weak self] values, loaded in
             self?.replaceVideos(values, loaded: loaded)
@@ -158,13 +158,13 @@ import Foundation
         let videoRevision = revisions[.videoLibrary]
         let videoValues: [VideoWallpaper]
         if references.contains(where: { $0.provider == .videoLibrary }) {
-            let values = manager.wallpapers
+            let values = videoLibrary.wallpapers
             let indices = await Self.visibleSourceIndices(localPositions, references: references, provider: .videoLibrary)
             guard !Task.isCancelled, generation == visibleAvailabilityGeneration else { return }
             videoValues = indices.map { values[$0] }
         } else { videoValues = [] }
         if !videoValues.isEmpty {
-            let updates = await manager.libraryContentItems(from: videoValues)
+            let updates = await VideoLibraryLocalFiles.items(for: videoValues)
             guard !Task.isCancelled, generation == visibleAvailabilityGeneration else { return }
             await mergeVisibleAvailability(updates, provider: .videoLibrary, revision: videoRevision, generation: generation)
             guard !Task.isCancelled, generation == visibleAvailabilityGeneration else { return }
@@ -224,7 +224,7 @@ import Foundation
         refreshSteam = true
         pixabay.refreshDownloadedContent()
         onlineImages.refreshLocal(Set(OnlineImageSource.allCases.filter { catalog.sourceScanStatuses[$0.provider] != nil }))
-        replaceVideos(manager.wallpapers, loaded: manager.videoLibrary.didFinishInitialIndexLoad)
+        replaceVideos(videoLibrary.wallpapers, loaded: videoLibrary.didFinishInitialIndexLoad)
         replaceImages(images.wallpapers)
         replaceSteam(steam.downloads, jobs: steam.downloadJobStore.jobs, account: steam.steamAuth.steamId,
                      loaded: steam.hasCompletedInstalledLibraryLoad)
@@ -272,19 +272,34 @@ import Foundation
         let previous = previousLocalItem(.videoLibrary)
         let reuse = !refreshVideos && publishedRevisions[.videoLibrary] == revisions[.videoLibrary]
         let revision = nextRevision(.videoLibrary)
-        let initial = values.map { value in
+        var pending: [Int] = []
+        let initial = values.enumerated().map { index, value in
             let reference = WallpaperReference(provider: .videoLibrary, sourceID: value.id)
-            let previous = previous(reference, value.path)
-            let available = previous?.publishedAvailability.isAvailable ?? true
+            let prior = previous(reference, value.path)
+            if !reuse || prior == nil { pending.append(index) }
+            let available = prior?.publishedAvailability.isAvailable ?? true
             return VideoLibraryContentProjection.project(value, facts: .init(isPublishedLocally: true,
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
-                localURL: URL(fileURLWithPath: value.path), resourceRevision: previous?.metadata.resourceRevision))
+                resourceRevision: prior?.metadata.resourceRevision))
         }
-        publish(initial, provider: .videoLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.videoLibrary), availabilityChecked: false)
-        videoTask = Task { [weak self, manager] in
-            let items = await manager.libraryContentItems(from: values, reusing: reuse ? previous : nil)
-            guard !Task.isCancelled, let self, self.publish(items, provider: .videoLibrary, revision: revision, loaded: loaded) else { return }
-            self.refreshVideos = false
+        if pending.isEmpty {
+            videoTask = nil
+            refreshVideos = false
+            publish(initial, provider: .videoLibrary, revision: revision, loaded: loaded, availability: .reused)
+            return
+        }
+        publish(initial, provider: .videoLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.videoLibrary), availability: .provisional)
+        videoTask = Task { [weak self, pending] in
+            let all = pending.count == values.count
+            let updates = await VideoLibraryLocalFiles.items(for: all ? values : pending.map { values[$0] })
+            guard !Task.isCancelled, let self else { return }
+            var items = all ? updates : initial
+            if !all {
+                for (index, item) in zip(pending, updates) { items[index] = item }
+            }
+            if self.publish(items, provider: .videoLibrary, revision: revision, loaded: loaded) {
+                self.refreshVideos = false
+            }
         }
     }
 
@@ -300,7 +315,7 @@ import Foundation
                 isAvailable: available, canPlay: available, canDelete: true, canQuickLook: true,
                 localURL: URL(fileURLWithPath: value.path)))
         }
-        publish(initial, provider: .staticImageLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.staticImageLibrary), availabilityChecked: false)
+        publish(initial, provider: .staticImageLibrary, revision: revision, loaded: catalog.loadedProviders.contains(.staticImageLibrary), availability: .provisional)
         imageTask = Task { [weak self, images] in
             let items = await images.libraryContentItems(from: values, reusing: reuse ? previous : nil)
             guard !Task.isCancelled, let self, self.publish(items, provider: .staticImageLibrary, revision: revision) else { return }
@@ -325,7 +340,7 @@ import Foundation
         let revision = nextRevision(.steamWorkshop)
         if !loaded {
             let initial = steam.initialLibraryContentItems(from: records, jobs: jobs, account: account)
-            publish(initial, provider: .steamWorkshop, revision: revision, loaded: false, availabilityChecked: false)
+            publish(initial, provider: .steamWorkshop, revision: revision, loaded: false, availability: .provisional)
             return
         }
         let previousRecords = projectedSteamRecords
@@ -371,12 +386,13 @@ import Foundation
         install(next)
     }
 
+    private enum Availability { case provisional, reused, checked }
+
     @discardableResult private func publish(_ items: [WallpaperContentItem], provider: WallpaperProvider, revision: UInt64,
-                                          loaded: Bool = true, scanStatus: WallpaperSourceScanStatus? = nil, availabilityChecked: Bool = true) -> Bool {
+                                          loaded: Bool = true, scanStatus: WallpaperSourceScanStatus? = nil, availability: Availability = .checked) -> Bool {
         guard revisions[provider] == revision else { return false }
-        if availabilityChecked {
-            publishedRevisions[provider] = revision
-        } else if provider == .videoLibrary || provider == .staticImageLibrary {
+        if availability != .provisional { publishedRevisions[provider] = revision }
+        if availability != .checked, provider == .videoLibrary || provider == .staticImageLibrary {
             localPositions[provider] = Dictionary(grouping: items.indices) { items[$0].providerReference }
         }
         var next = catalog

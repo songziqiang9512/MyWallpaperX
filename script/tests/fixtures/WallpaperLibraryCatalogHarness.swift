@@ -4,7 +4,7 @@
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         let sharedFile = root.appendingPathComponent("shared.mp4")
         try Data([1, 2, 3]).write(to: sharedFile)
-        let manager = WallpaperManager(), images = SILService(), steam = SteamWorkshopService(), pixabay = PixabayService()
+        let manager = VideoLibraryIndex(), images = SILService(), steam = SteamWorkshopService(), pixabay = PixabayService()
         manager.wallpapers = [VideoWallpaper(id: "42", title: "same title", path: sharedFile.path)]
         images.wallpapers = [try image(id: "42", path: sharedFile.path)]
         steam.downloads = [record(id: "42", video: sharedFile), record(id: "video:offline", video: root.appendingPathComponent("missing.mp4"))]
@@ -14,7 +14,7 @@
         steam.replayRecords["replay-only"] = record(id: "replay-only", video: sharedFile)
         let replay = steam.libraryContentItemForExplicitPlayback(id: "replay-only")
         let initialBarrier = CatalogFileProbe.shared.holdNext()
-        let controller = WallpaperLibraryCatalogController(manager: manager, images: images, steam: steam, pixabay: pixabay)
+        let controller = WallpaperLibraryCatalogController(videoLibrary: manager, images: images, steam: steam, pixabay: pixabay)
         var checks: [String: Bool] = [:]
         checks["persisted-video-and-image-rows-project-before-file-workers-start"] =
             controller.catalog.videos.map(\.title) == ["same title"] && controller.catalog.images.map(\.title) == images.wallpapers.map(\.title)
@@ -133,9 +133,12 @@
         // grids retire. No page/query operation performs this filesystem work.
         let offscreen = root.appendingPathComponent("offscreen.mp4")
         try Data([2]).write(to: offscreen)
+        CatalogFileProbe.shared.resetScans("video-stat")
         manager.wallpapers.append(VideoWallpaper(id: "offscreen", title: "offscreen", path: offscreen.path))
         _ = await wait { controller.catalog.videos.count == 2 }
         await controller.videoTask?.value
+        checks["adding-one-video-only-probes-the-new-path"] =
+            CatalogFileProbe.shared.scans.visits["video-stat"] == 1 && !CatalogFileProbe.shared.scans.onMain.contains("video-stat")
         let videoToken = UUID(), imageToken = UUID()
         CatalogFileProbe.shared.resetScans("selection-videoLibrary"); CatalogFileProbe.shared.resetScans("selection-staticImageLibrary")
         var visiblePreviewRepairs = 0
@@ -345,7 +348,7 @@
         precondition(catalogHeaderReady.wait(timeout: .now() + 3) == .success)
         try FileManager.default.removeItem(at: metadataPNG)
         let metadataVideoStat = CatalogFileProbe.shared.holdNext()
-        let (sizes, _) = await WallpaperManager.initialFileSizes(manager.wallpapers)
+        let (sizes, _) = await VideoLibraryIndex.initialFileSizes(manager.wallpapers)
         manager.applyInitialMetadata(sizes)
         let videoMetadataPublished = await wait { manager.wallpapers.first?.fileSize != nil && CatalogFileProbe.shared.snapshot.active == 3 }
         let metadataVideoProjection = controller.videoTask!
@@ -373,7 +376,7 @@
         manager.wallpapers = savedVideos; images.wallpapers = savedImages
         await controller.videoTask?.value; await controller.imageTask?.value
 
-        var transient: WallpaperLibraryCatalogController? = WallpaperLibraryCatalogController(manager: manager, images: images, steam: steam, pixabay: pixabay)
+        var transient: WallpaperLibraryCatalogController? = WallpaperLibraryCatalogController(videoLibrary: manager, images: images, steam: steam, pixabay: pixabay)
         transient?.setVisibleReferences([video.providerReference], sourceToken: UUID())
         weak let weakTransient = transient
         transient = nil
@@ -562,7 +565,7 @@
         // @Published emits each snapshot before the source getter is replaced.
         let statusSource = PixabayService()
         statusSource.downloadedContent = .init(revision: 1, entries: [pixabayEntry], status: .initial)
-        let statusCatalog = WallpaperLibraryCatalogController(manager: WallpaperManager(), images: SILService(),
+        let statusCatalog = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
             steam: SteamWorkshopService(), pixabay: statusSource)
         let initialOnlineItems = statusCatalog.catalog.downloads
         checks["entry-only-content-revision-is-playable-but-does-not-claim-a-successful-source-scan"] =
@@ -604,7 +607,7 @@
             && statusCatalog.catalog.downloads == initialOnlineItems && statusSource.refreshRequests == 0
         let warmSource = PixabayService()
         warmSource.downloadedContent = .init(revision: 9, entries: [pixabayEntry], status: warmLoading)
-        let lateSubscriber = WallpaperLibraryCatalogController(manager: WallpaperManager(), images: SILService(),
+        let lateSubscriber = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(),
             steam: SteamWorkshopService(), pixabay: warmSource)
         checks["initial-subscription-to-a-warm-refresh-preserves-real-success-without-waiting-for-next-scan"] =
             lateSubscriber.catalog.loadedProviders.contains(.pixabay)
@@ -714,7 +717,7 @@
                 record(id: "foreign", video: warmVideo, status: .downloading, owner: "account-B")]
             source.downloadJobStore.jobs = [job(state: .running)]
             CatalogSteamIOProbe.shared.reset()
-            let warm = WallpaperLibraryCatalogController(manager: WallpaperManager(), images: SILService(), steam: source, pixabay: PixabayService())
+            let warm = WallpaperLibraryCatalogController(videoLibrary: VideoLibraryIndex(), images: SILService(), steam: source, pixabay: PixabayService())
             let local = warm.catalog.downloads.filter { $0.reference.sourceID.hasPrefix("warm-") }
             checks["steam-stored-video-web-scene-publish-synchronously-with-inspect-only"] = local.count == 3
                 && Set(local.map(\.kind)) == [.video, .web, .scene] && local.allSatisfy { $0.capabilities == [.inspect] }
@@ -760,7 +763,7 @@
                 rows.append(rows[3])
                 let revision: UInt64 = 777
                 controller.revisions[provider] = revision; controller.publishedRevisions[provider] = revision
-                controller.publish(rows, provider: provider, revision: revision, availabilityChecked: false)
+                controller.publish(rows, provider: provider, revision: revision, availability: .provisional)
                 let selected = await WallpaperLibraryCatalogController.visibleSourceIndices(controller.localPositions,
                     references: [rows[4000].providerReference, rows[3].providerReference, row(provider, "absent").providerReference],
                     provider: provider)
@@ -808,7 +811,7 @@
                 controller.publishedRevisions[provider] = revision
                 let replacement = revision + 1
                 controller.revisions[provider] = replacement
-                controller.publish([rows[4000], rows[3]], provider: provider, revision: replacement, availabilityChecked: false)
+                controller.publish([rows[4000], rows[3]], provider: provider, revision: replacement, availability: .provisional)
                 controller.publish([rows[4000], rows[3]], provider: provider, revision: replacement)
                 await controller.mergeVisibleAvailability([metadata], provider: provider, revision: revision, generation: controller.visibleAvailabilityGeneration)
                 await controller.mergeVisibleAvailability([unavailable], provider: provider, revision: replacement, generation: controller.visibleAvailabilityGeneration)

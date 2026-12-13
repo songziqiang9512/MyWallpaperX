@@ -235,7 +235,7 @@ nonisolated private struct PreparedImport: Sendable {
         switch reference.provider {
         case .videoLibrary:
             guard let value = manager.wallpapers.first(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) }) else { return false }
-            return await manager.libraryContentItems(from: [value]).first?.publishedAvailability.isAvailable == true
+            return await VideoLibraryLocalFiles.isAvailable(at: value.path)
         case .staticImageLibrary:
             guard let value = images.wallpapers.first(where: { $0.id.utf8.elementsEqual(reference.sourceID.utf8) }) else { return false }
             return await images.libraryContentItems(from: [value]).first?.publishedAvailability.isAvailable == true

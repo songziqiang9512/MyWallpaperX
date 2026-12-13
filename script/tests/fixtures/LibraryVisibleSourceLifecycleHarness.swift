@@ -18,7 +18,7 @@
             let a = folder.appendingPathComponent("A.media"), b = folder.appendingPathComponent("B.media")
             let replacement = folder.appendingPathComponent("replacement.media")
             for url in [a, b, replacement] { try Data([1, 2, 3]).write(to: url) }
-            let manager = WallpaperManager(), images = SILService(), steam = SteamWorkshopService(), pixabay = PixabayService()
+            let manager = VideoLibraryIndex(), images = SILService(), steam = SteamWorkshopService(), pixabay = PixabayService()
             manager.didFinishInitialIndexLoad = true
             steam.hasCompletedInstalledLibraryLoad = true
             pixabay.downloadedContent = .init(revision: 1, entries: [], status: .init(phase: .ready(warnings: []), hasSuccessfulScan: true))
@@ -33,7 +33,7 @@
                 }
             }
             try replace([("A", a), ("B", b)])
-            let controller = WallpaperLibraryCatalogController(manager: manager, images: images, steam: steam, pixabay: pixabay)
+            let controller = WallpaperLibraryCatalogController(videoLibrary: manager, images: images, steam: steam, pixabay: pixabay)
             func items() -> [WallpaperContentItem] { provider == .videoLibrary ? controller.catalog.videos : controller.catalog.images }
             let ready = await wait { controller.catalog.loadedProviders.count == 4 && items().count == 2 }
             precondition(ready, "initial catalog must settle before controlling its existing file worker")
@@ -140,10 +140,10 @@
                      && oldFile[.modificationDate] as? Date == newFile[.modificationDate] as? Date
                      && oldFile[.systemFileNumber] as? UInt64 != newFile[.systemFileNumber] as? UInt64)
 
-        let manager = WallpaperManager()
+        let manager = VideoLibraryIndex()
         manager.didFinishInitialIndexLoad = true
         manager.wallpapers = [.init(id: "movie", title: "Original", path: source.path)]
-        let controller = WallpaperLibraryCatalogController(manager: manager, images: SILService(),
+        let controller = WallpaperLibraryCatalogController(videoLibrary: manager, images: SILService(),
                                                            steam: SteamWorkshopService(), pixabay: PixabayService())
         await controller.videoTask?.value
         let before = controller.catalog.videos[0]
@@ -155,24 +155,21 @@
         controller.setVisibleReferences([], sourceToken: token)
         _ = await wait { controller.visibleAvailabilityTask == nil }
 
-        let pending = CatalogFileProbe.shared.holdNext()
-        defer { pending.signal(); CatalogFileProbe.shared.stop() }
+        CatalogFileProbe.shared.resetScans("video-stat")
         try FileManager.default.moveItem(at: source, to: replacement)
         manager.wallpapers[0].lastUsed = date
-        let published = await wait {
-            controller.catalog.videos[0].metadata.lastUsedAt == date && CatalogFileProbe.shared.snapshot.active == 1
-        }
         let initial = controller.catalog.videos[0]
-        pending.signal()
         await controller.videoTask?.value
         let settled = controller.catalog.videos[0]
+        let published = initial.metadata.lastUsedAt == date && controller.videoTask == nil
+            && CatalogFileProbe.shared.scans.visits["video-stat", default: 0] == 0
 
         return [
             "visible-atomic-replacement-updates-video-revision-with-same-size-and-mtime": observed
                 && before.providerReference == after.providerReference && before.metadata.resourceRevision != nil
                 && after.metadata.resourceRevision != nil && before.publishedAvailability == .available
                 && after.publishedAvailability == .available,
-            "same-path-model-publication-retains-checked-video-revision": published
+            "same-path-model-publication-retains-checked-video-revision-without-worker": published
                 && initial.metadata.resourceRevision != nil && after.metadata.resourceRevision == initial.metadata.resourceRevision
                 && settled.metadata.resourceRevision == initial.metadata.resourceRevision && settled.publishedAvailability == .available,
         ]

@@ -4478,7 +4478,7 @@
       "id": "library-visible-source-lifecycle",
       "patterns": [
         "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+LibraryContent.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/VideoLibrary/UI/AppKitLibraryGridSupport.swift",
         "script/tests/fixtures/WallpaperLibraryCatalogSupport.swift",
@@ -5721,7 +5721,7 @@
       "id": "main-library-live-catalog",
       "patterns": [
         "MyWallpaperX/App/WallpaperLibraryCatalogController.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+LibraryContent.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Web/Core/SteamWorkshopService+WebValidation.swift",

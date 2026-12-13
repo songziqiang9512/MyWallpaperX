@@ -20,7 +20,9 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
 // Source owners and the final prepared/visible boundary are controlled leaves.
 // The real App binding, SQLite, query, sessions and pure transaction/sequence
 // run here. Native provider dispatch and renderer handoff have their own gates.
+@MainActor final class VideoLibraryIndex {}
 @MainActor final class WallpaperManager {
+    let videoLibrary = VideoLibraryIndex()
     var libraryPlaybackSequence = WallpaperPlaybackSequence()
     var playbackSwitch = PlaybackSwitchTransaction()
     var playbackIntentEpoch: UInt64 { playbackSwitch.epoch }
@@ -107,7 +109,7 @@ nonisolated enum WorkspaceIdentityQueryProbe { nonisolated(unsafe) static var ca
 }
 @MainActor final class WallpaperLibraryCatalogController {
     @Published private(set) var catalog = WallpaperLibraryCatalog()
-    init(manager: WallpaperManager, images: SILService, steam: SteamWorkshopService, pixabay: PixabayService) {}
+    init(videoLibrary: VideoLibraryIndex, images: SILService, steam: SteamWorkshopService, pixabay: PixabayService) {}
     func publish(_ value: WallpaperLibraryCatalog) { catalog = value }
     func downloadHideRevisions(for references: Set<WallpaperReference>, canonical: [WallpaperReference: WallpaperReference]) -> [WallpaperReference: Int64] { [:] }
 

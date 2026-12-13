@@ -70,7 +70,7 @@ import Foundation
         if case .ready(let store, let snapshot) = startup {
             collections = UserCollectionsController(store: store, snapshot: snapshot)
         } else { collections = nil }
-        catalog = WallpaperLibraryCatalogController(manager: manager, images: images, steam: steam, pixabay: pixabay)
+        catalog = WallpaperLibraryCatalogController(videoLibrary: manager.videoLibrary, images: images, steam: steam, pixabay: pixabay)
         presentation = WallpaperLibraryPresentation(collections: collections, defaults: defaults)
         // Source rows can be warm while unresolved relationship members wait
         // for their own provider's first completed load.

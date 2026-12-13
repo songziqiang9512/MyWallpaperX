@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "5c55d56ee4f5c5ddd084e52e7288c1f4e337bc553541973ddc6f9cb41d304c26",
+        "sourceSHA256": "d3fcacc812187e31a7d00fd9b61c660d05659f99acef6e091b588823aa94930d",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频索引、启动元数据补齐与预览任务的入口。",
-        "limitations": "仅核对视频索引与预览相关职责和链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对视频目录的索引订阅、可用性探测和导入入口。",
+        "limitations": "只核对变更范围内的职责与链接，不据此判断真实用户库的性能。"
       }
     },
     {
@@ -252,13 +252,13 @@
       "role": "active-plan",
       "entrypoint": "docs/development/main-window-playlists-redesign.md",
       "retirementCondition": "两项本地首显/回访目标由真实启动与滚动验收完成或用户结束后，稳定边界归原source/缓存合同，结算归精简专项并退役本卡。",
-      "lastReviewed": "2026-11-25",
+      "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "6bf8c208fa7fa998d3f9dcf69ea81504028a968858e276cf527ac966a4d68948",
+        "sourceSHA256": "c841e707fa64ec8cd316ab1a3d25e324d690362cfa54b4048c569efe178f21c1",
         "method": "document_registry --audit + document_health --check",
-        "scope": "Video 索引预发布复用已确认同路径版本",
-        "limitations": "沿原后台检查范围"
+        "scope": "核对视频目录的索引订阅、可用性探测和导入入口。",
+        "limitations": "只核对变更范围内的职责与链接，不据此判断真实用户库的性能。"
       }
     },
     {

@@ -1,7 +1,7 @@
 """Assemble real Catalog/provider sources with the shared controlled service leaves.
 
 Filesystem facts and projection methods remain production bodies. Optional
-instrumentation observes the existing detached batch, never substitutes results.
+instrumentation observes the existing background batch, never substitutes results.
 """
 import hashlib
 from pathlib import Path
@@ -56,7 +56,7 @@ def assemble_catalog_fixture(main_fixture=None):
         "MyWallpaperX/Shared/VideoStillFrame.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayLibraryContentProjection.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+LibraryContent.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift",
         "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopModels.swift",
@@ -88,12 +88,16 @@ def assemble_catalog_fixture(main_fixture=None):
 def write_catalog_sources(work, paths):
     compiled = []
     for path in paths:
-        if path.endswith(("WallpaperManager+LibraryContent.swift", "SILService+LibraryContent.swift")):
+        if path.endswith(("VideoLibraryLocalFiles.swift", "SILService+LibraryContent.swift")):
             original = (ROOT / path).read_text()
-            marker = "            var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]"
+            marker = ("        var items: [WallpaperContentItem] = []" if path.endswith("VideoLibraryLocalFiles.swift")
+                      else "            var facts: [WallpaperReference: WallpaperContentLocalFacts] = [:]")
             if original.count(marker) != 1:
                 raise AssertionError("Provider worker instrumentation is no longer exact: " + path)
             instrumented = original.replace(marker, "            let observed = CatalogFileProbe.shared.begin()\n            defer { CatalogFileProbe.shared.end(observed) }\n" + marker)
+            if path.endswith("VideoLibraryLocalFiles.swift"):
+                read = "            let file = readableFile(at: value.path)"
+                instrumented = instrumented.replace(read, '            CatalogFileProbe.shared.noteScan("video-stat")\n' + read)
             copy = work / Path(path).name
             copy.write_text(instrumented)
             compiled.append(str(copy))
