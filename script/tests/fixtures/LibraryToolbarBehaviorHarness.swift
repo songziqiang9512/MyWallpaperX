@@ -173,6 +173,23 @@ final class DimmingSurface: NSView, ToolbarGridScrollDismissalSurface {}
         checks["signedOutProjectionCannotSynthesizeFailedIntents"] = intent.visibleRecords(intent.downloadsWithFailedIntents(from: [ready]), account: intent.steamAuth.steamId) == [ready]
         intentSubscription.cancel()
 
+        let precedenceProbe = SteamWorkshopService()
+        let foreign = SteamWorkshopDownloadRecord(id: "shared-task", status: .queued, intentAccountSteamID: "B")
+        let tail = SteamWorkshopDownloadRecord(id: "tail", title: "Retain source order",
+                                               updatedAt: Date(timeIntervalSince1970: 2))
+        let staleRows = [ready, foreign, tail]
+        checks["emptyQueueDropsStaleIntentWithoutReorderingPublishedRows"] =
+            precedenceProbe.downloadsWithFailedIntents(from: staleRows) == [ready, tail]
+        precedenceProbe.downloadJobStore.jobs = [
+            .init(accountSteamId: "A", workshopItemId: foreign.id, state: .queued),
+            .init(accountSteamId: "A", workshopItemId: foreign.id, state: .failed)]
+        let repaired = precedenceProbe.downloadsWithFailedIntents(from: staleRows)
+        checks["synthesizedCardsSortNewestFirstAndFollowTiedOriginals"] =
+            repaired.map(\.id) == [tail.id, ready.id, foreign.id]
+        checks["foreignRowAndHistoryMissDoNotSuppressLaterFailure"] = repaired.count == 3
+            && repaired.first { $0.id == foreign.id } == precedenceProbe.synthesizedFailedIntentRecord(
+                from: precedenceProbe.downloadJobStore.jobs[1])
+
         // Count reads at the real history input; projection and synthesis bodies
         // remain production code. Each measured call gets its own input snapshot.
         var historyReadMetrics: [String: Int] = [:]

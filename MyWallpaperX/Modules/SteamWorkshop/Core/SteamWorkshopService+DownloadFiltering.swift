@@ -53,28 +53,33 @@ extension SteamWorkshopService {
         // independent. A committed job retains its transient card until its saving
         // snapshot hands off to the installed record.
         let account = currentSteamDownloadAccount
-        let admittedItemIDs = Set(downloadJobStore.jobs.lazy.filter {
+        let jobs = downloadJobStore.jobs
+        let admittedItemIDs = Set(jobs.lazy.filter {
             guard $0.accountSteamId == account, $0.state != .cancelled else { return false }
             if $0.state != .completed { return true }
             let progress = self.downloadProgressStore.snapshot(for: $0.workshopItemId)
             return progress?.jobKey == "\($0.id)-\($0.attempt)" && progress?.phase == .saving
         }.map(\.workshopItemId))
-        let sourceRecords = records.filter {
-            guard let intentAccount = $0.intentAccountSteamID else { return true }
-            return intentAccount == account && admittedItemIDs.contains($0.id)
+        // 只跟踪待补任务；首次遇到过期意图前复用原数组，避免每次刷新复制全部已下载卡片。
+        var pending = admittedItemIDs
+        var retained: [SteamWorkshopDownloadRecord]?
+        for index in records.indices {
+            if let owner = records[index].intentAccountSteamID,
+               owner != account || !admittedItemIDs.contains(records[index].id) {
+                if retained == nil { retained = Array(records[..<index]) }
+                continue
+            }
+            retained?.append(records[index])
+            if !pending.isEmpty { pending.remove(records[index].id) }
         }
-        guard let account else { return sourceRecords }
-        // 同 item 只合成一张卡：knownIDs 之外的每个 workshop intent 只取第一条
-        // 命中意图。存量形态里同账号同 item 可能有多条 failed job（旧版本落盘
-        // 的重复 failed intents，见 discardFailedDownload 的去重注释）；多余的
-        // 意图仍由既有 discardFailedDownload / terminal cleanup 路径清理，投影
-        // 不删 job，只保证不产生同 item 两张卡。
-        var synthesizedItemIDs = Set(sourceRecords.map(\.id))
+        let sourceRecords = retained ?? records
+        guard let account, !pending.isEmpty else { return sourceRecords }
+        // 未命中失败历史的重试不能遮住同 ID 的后续失败记录，实际合成卡片后才移出待补集合。
         var synthesized: [SteamWorkshopDownloadRecord] = []
         var failedHistoryItemIDs: Set<String>?
-        for job in downloadJobStore.jobs {
+        for job in jobs {
             guard job.accountSteamId == account,
-                  synthesizedItemIDs.contains(job.workshopItemId) == false else { continue }
+                  pending.contains(job.workshopItemId) else { continue }
             let record: SteamWorkshopDownloadRecord?
             switch job.state {
             case .failed:
@@ -91,10 +96,17 @@ extension SteamWorkshopService {
             }
             guard let record else { continue }
             synthesized.append(record)
-            synthesizedItemIDs.insert(job.workshopItemId)
+            pending.remove(job.workshopItemId)
         }
         guard synthesized.isEmpty == false else { return sourceRecords }
-        return (sourceRecords + synthesized).sorted { $0.updatedAt > $1.updatedAt }
+        // 按原先“已有记录在前、新卡在后”的顺序稳定排序，仅移动索引，最后再取完整记录。
+        let pivot = sourceRecords.count
+        func timestamp(_ index: Int) -> Date {
+            index < pivot ? sourceRecords[index].updatedAt : synthesized[index - pivot].updatedAt
+        }
+        return (0..<(pivot + synthesized.count)).sorted { timestamp($0) > timestamp($1) }.map {
+            $0 < pivot ? sourceRecords[$0] : synthesized[$0 - pivot]
+        }
     }
 
     /// 现役下载账号（合成与历史判定的账号隔离边界：跨账号不接管旧失败意图）。
