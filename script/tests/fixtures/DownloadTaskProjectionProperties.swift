@@ -16,17 +16,20 @@ import Foundation
         var currentLost = 0
         var terminalOrder = 0
         var activeOrder = 0
-        for _ in 0..<60 {
+        var unstableTies = 0
+        for iteration in 0..<120 {
+            // Keep the original seed sequence, then force more ties and duplicate attempts.
+            let crowded = iteration >= 60
             let currentCount = random.int(6)
             let historyCount = random.int(6)
-            var current: [DownloadTaskRow] = []
-            var history: [DownloadTaskRow] = []
-            for index in 0..<currentCount {
-                current.append(row(index, phases[random.int(phases.count)], "current-\(index)", random.int(2) == 0 ? nil : Date(timeIntervalSince1970: Double(random.int(100)))))
+            func input(_ index: Int, _ source: String) -> DownloadTaskRow {
+                let id = crowded ? random.int(4) : index
+                let phase = phases[random.int(phases.count)]
+                let date = random.int(2) == 0 ? nil : Date(timeIntervalSince1970: Double(random.int(crowded ? 2 : 100)))
+                return row(id, phase, "\(source)-\(index)", date)
             }
-            for index in 0..<historyCount {
-                history.append(row(index, phases[random.int(phases.count)], "history-\(index)", random.int(2) == 0 ? nil : Date(timeIntervalSince1970: Double(random.int(100)))))
-            }
+            let current = (0..<currentCount).map { input($0, "current") }
+            let history = (0..<historyCount).map { input($0, "history") }
             let snapshot = DownloadTaskProjection.snapshot(current: current, history: history)
             let rows = snapshot.active + snapshot.history
             if Set(rows.map(\.id)).count != rows.count { duplicateIDs += 1 }
@@ -43,10 +46,12 @@ import Foundation
                 if dates[index - 1] == nil && dates[index] != nil { terminalOrder += 1 }
             }
             var seenIDs = Set<DownloadTaskIdentity>()
-            let nonTerminalInput = (current + history)
-                .filter { seenIDs.insert($0.id).inserted }
-                .filter { !$0.phase.isTerminal }
+            let unique = (current + history).filter { seenIDs.insert($0.id).inserted }
+            let nonTerminalInput = unique.filter { !$0.phase.isTerminal }
             if snapshot.active.map(\.id) != nonTerminalInput.map(\.id) { activeOrder += 1 }
+            let delivered = Dictionary(grouping: unique.filter { $0.phase.isTerminal }, by: \.recordedAt)
+            let displayed = Dictionary(grouping: snapshot.history, by: \.recordedAt)
+            if delivered.mapValues({ $0.map(\.id) }) != displayed.mapValues({ $0.map(\.id) }) { unstableTies += 1 }
         }
         let checks = [
             "downloadProjectionKeepsOneRowPerIdentity": duplicateIDs == 0,
@@ -55,6 +60,7 @@ import Foundation
             "downloadProjectionPrefersCurrentFacts": currentLost == 0,
             "downloadProjectionSortsHistoryNewestFirst": terminalOrder == 0,
             "downloadProjectionKeepsActiveInputOrder": activeOrder == 0,
+            "downloadProjectionPreservesTiedAndUnknownDateOrder": unstableTies == 0,
         ]
         print(String(data: try! JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
         if checks.values.contains(false) { exit(1) }

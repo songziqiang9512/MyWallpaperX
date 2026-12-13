@@ -40,16 +40,23 @@ nonisolated struct DownloadTaskSnapshot: Sendable {
 /// facts win over the same attempt's history during a terminal publication.
 nonisolated enum DownloadTaskProjection {
     static func snapshot(current: [DownloadTaskRow], history: [DownloadTaskRow]) -> DownloadTaskSnapshot {
-        var seen: Set<DownloadTaskIdentity> = []
-        let rows = [current, history].joined().filter { seen.insert($0.id).inserted }
-        let terminal = rows.enumerated().filter { $0.element.phase.isTerminal }.sorted { lhs, rhs in
-            switch (lhs.element.recordedAt, rhs.element.recordedAt) {
-            case let (left?, right?) where left != right: return left > right
-            case (_?, nil): return true
-            case (nil, _?): return false
-            default: return lhs.offset < rhs.offset
+        var seen = Set<DownloadTaskIdentity>(minimumCapacity: current.count + history.count)
+        var active: [DownloadTaskRow] = []
+        var terminal: [DownloadTaskRow] = []
+        for rows in [current, history] {
+            for row in rows where seen.insert(row.id).inserted {
+                if row.phase.isTerminal { terminal.append(row) }
+                else { active.append(row) }
             }
-        }.map(\.element)
-        return DownloadTaskSnapshot(active: rows.filter { !$0.phase.isTerminal }, history: terminal)
+        }
+        // Swift's stable sort keeps delivery order for tied or missing dates.
+        terminal.sort { lhs, rhs in
+            switch (lhs.recordedAt, rhs.recordedAt) {
+            case let (left?, right?): return left > right
+            case (_?, nil): return true
+            default: return false
+            }
+        }
+        return DownloadTaskSnapshot(active: active, history: terminal)
     }
 }
