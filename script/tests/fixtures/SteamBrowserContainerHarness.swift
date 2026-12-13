@@ -47,10 +47,8 @@ enum SteamWorkshopItemMenu {
     @Published var pendingBrowserScrollRestoreOffset: CGFloat?
     var selectedBrowserItem: SteamWorkshopBrowserItem?
     func presentItemDetail(_ item: SteamWorkshopBrowserItem) { selectedBrowserItem = item }
-    var publishedRecords: [String: SteamWorkshopDownloadRecord] = [:]
     var allowsAutomaticBrowserContinuation = false
-    func latestDownloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { publishedRecords[id] }
-    func downloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { publishedRecords[id] }
+    func downloadRecord(for id: String) -> SteamWorkshopDownloadRecord? { latestDownloadRecord(for: id) }
     let downloadProgressStore = SteamGridProgressStore()
     let steamAuth = SteamGridAuth()
     let downloadJobStore = SteamGridJobStore()
@@ -153,6 +151,21 @@ private final class SteamTopGapClip: NSClipView {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         let service = SteamWorkshopService()
+        let reference = WallpaperReference(provider: .steamWorkshop, sourceID: "é")
+        let alternate = WallpaperReference(provider: .steamWorkshop, sourceID: "e\u{301}")
+        service.downloads = [.init(id: alternate.sourceID, requiredWebDependencyID: "alternate"),
+                             .init(id: reference.sourceID, requiredWebDependencyID: "first"),
+                             .init(id: reference.sourceID, requiredWebDependencyID: "later"),
+                             .init(id: "unrequested")]
+        let matched = service.latestDownloadRecords(for: [reference, alternate, reference,
+            .init(provider: .steamWorkshop, sourceID: "missing")])
+        precondition(matched.count == 2 && matched[reference]?.requiredWebDependencyID == "first"
+            && matched[alternate]?.requiredWebDependencyID == "alternate")
+        precondition(service.latestDownloadRecord(for: reference.sourceID)?.requiredWebDependencyID == "first")
+        service.downloads.remove(at: 1)
+        precondition(service.latestDownloadRecords(for: [reference])[reference]?.requiredWebDependencyID == "later")
+        service.downloads = []
+        precondition(service.latestDownloadRecords(for: [reference]).isEmpty)
         var window = NSWindow(contentRect: NSRect(x: 14000, y: 14000, width: 1150, height: 680),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -354,7 +367,7 @@ private final class SteamTopGapClip: NSClipView {
         settle()
         _ = grid.openItem(withID: all[1].id, opensDetails: false)
         grid.selectedPrimaryAction?.action()
-        service.publishedRecords[all[1].id] = .init(id: all[1].id)
+        service.downloads = [.init(id: all[1].id)]
         grid.selectedPrimaryAction?.action()
         selectionFacts["single primary downloads the remote item and plays its published record"] =
             requestedDownloads == [all[1].id] && requestedPlayback == [all[1].id]
@@ -377,7 +390,7 @@ private final class SteamTopGapClip: NSClipView {
                 $0.selecting && $0.keyboardFocused == selectedIDs.contains($0.id)
             }
         grid.resetSelection()
-        service.publishedRecords = [:]
+        service.downloads = []
         failures += selectionFacts.filter { !$0.value }.map(\.key)
         let selectionData = try! JSONSerialization.data(withJSONObject: selectionFacts, options: [.sortedKeys])
         FileHandle.standardError.write(Data("SteamSelectionFacts \(String(decoding: selectionData, as: UTF8.self))\n".utf8))

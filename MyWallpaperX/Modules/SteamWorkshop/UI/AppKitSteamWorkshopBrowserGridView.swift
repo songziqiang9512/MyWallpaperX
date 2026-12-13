@@ -771,11 +771,12 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         let visible = collectionView.indexPathsForVisibleItems().filter { $0.section == 0 }.map(\.item)
         let indices = GridThumbnailPrefetchDemand.indices(visibleIndices: visible, itemCount: orderedIDs.count,
             neighborLimit: min(24, currentColumnCount * 2), direction: direction)
-        let candidates = (indices + visible).compactMap { index -> SteamWorkshopPreviewPrefetchController.Candidate? in
-            guard index >= 0, index < orderedIDs.count else { return nil }
+        let demand = (indices + visible).filter(orderedIDs.indices.contains)
+        let records = service.latestDownloadRecords(for: demand.map { Self.reference(orderedIDs[$0]) })
+        let candidates = demand.compactMap { index -> SteamWorkshopPreviewPrefetchController.Candidate? in
             let id = orderedIDs[index]
             guard let item = itemsByID[id] else { return nil }
-            return .init(id: id, item: item, record: service.latestDownloadRecord(for: id), startsIfMissing: !visible.contains(index))
+            return .init(id: id, item: item, record: records[Self.reference(id)], startsIfMissing: !visible.contains(index))
         }
         let pixels = min(800, GridThumbnailDecoder.pixelLimit(width: flowLayout.itemSize.width,
             scale: window?.backingScaleFactor ?? 2))

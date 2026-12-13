@@ -98,7 +98,11 @@ class SteamGridUpdateTests(unittest.TestCase):
             source = work / 'ActualGrid.swift'
             # Only expose state for settling/geometry checks. Keep the real
             # provider, delegate, bindings and layout/snapshot scheduling.
-            source.write_text((UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text().replace('private ', ''))
+            downloads = (UI.parent / 'Core/SteamWorkshopService+DownloadAccessors.swift').read_text()
+            lookups = '\n'.join(method(downloads, name) for name in (
+                '    func latestDownloadRecord(', '    func latestDownloadRecords('))
+            source.write_text((UI / 'AppKitSteamWorkshopBrowserGridView.swift').read_text().replace('private ', '')
+                              + '\nextension SteamWorkshopService {\n' + lookups + '\n}\n')
             preview = work / 'ActualPreviewSources.swift'
             preview.write_text(steam_source_projection()[1])
             names = ['SteamWorkshopGridLayoutSupport.swift',
