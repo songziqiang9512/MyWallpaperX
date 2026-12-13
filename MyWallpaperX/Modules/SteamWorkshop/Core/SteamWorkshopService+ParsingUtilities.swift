@@ -85,9 +85,14 @@ extension SteamWorkshopService {
         }
     }
 
+    private nonisolated static let resolutionTagExpression = try! NSRegularExpression(
+        pattern: #"\d{3,5}\s*[x×]\s*\d{3,5}"#, options: [.caseInsensitive]
+    )
+
     nonisolated static func isResolutionTag(_ tag: String) -> Bool {
-        tag.range(of: #"\d{3,5}\s*x\s*\d{3,5}"#, options: [.regularExpression, .caseInsensitive]) != nil
-            || tag.range(of: #"\d{3,5}\s*×\s*\d{3,5}"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let length = tag.utf16.count
+        guard length >= 7 else { return false } // At least three digits per side and one separator.
+        return resolutionTagExpression.firstMatch(in: tag, range: NSRange(location: 0, length: length)) != nil
     }
 
     nonisolated static func isSystemWorkshopTag(_ tag: String) -> Bool {

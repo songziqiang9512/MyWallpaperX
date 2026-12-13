@@ -368,9 +368,17 @@ import Combine
         service.consumePendingBrowserScrollRestoreOffset()
         let authorKey = service.steamKitBrowseStore.currentKey!
         precondition(authorKey.contentTypeTags.isEmpty && authorKey.filters.isEmpty)
-        reply = page(1, [value("3221354414"), value("100002", kind: "Web"), value("100003", kind: "Video")], more: true)
+        var webResult = value("100002", kind: "Web")
+        webResult["tags"] = ["Web", "96x720", "🌃 Wide 3440 × 1440", "1920x1080"]
+        var videoResult = value("100003", kind: "Video")
+        videoResult["tags"] = ["Video", "1920✕1080", "3840X2160"]
+        reply = page(1, [value("3221354414"), webResult, videoResult], more: true)
         let author = try await service.steamKitBrowseStore.fetch(page: 1, generation: service.steamKitBrowseStore.bumpGeneration())
         service.browserItems = author.items.map(SteamWorkshopBrowserItem.make(from:))
+        precondition(service.browserItems.map(\.resolutionText) == [nil, "🌃 Wide 3440 × 1440", "3840X2160"],
+            "resolution keeps the first matching tag verbatim; short dimensions and lookalikes do not count")
+        precondition(SteamWorkshopService.isResolutionTag("800x600")
+            && SteamWorkshopService.isResolutionTag("１２３４\t×\u{a0}７２０"))
         service.browserState = .loaded; service.hasMoreBrowserItems = true
         service.setBrowserQuery("no-match")
         let grid = GridProbe(service)
