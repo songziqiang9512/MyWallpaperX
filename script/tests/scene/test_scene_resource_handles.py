@@ -167,10 +167,17 @@ import Darwin
         let view = SceneResourceView(projectRootURL: loose, packageRootURL: package,
                                      stockAssetsRootURL: stock)
         let handles = view.authorHandles
+        var models: [String] = []
+        let order = view.authorResourceOrder { handle in
+            if handle.kind == .model { models.append(handle.displayPath) }
+        }
         let selected = view.resolvedResource(relativePath: "MODELS/SHARED.JSON")!
         let reference = view.resolvedResource(forReference: "choice")!
         let explicitStock = view.resolvedResource(forReference: "assets/materials/stock-only")!
         var checks = [
+            "authorOrderKeepsWinningRootsAndSkipsStock": order == [
+                "materials/choice.json": 0, "models/shared.json": 1, "choice.json": 2, "models/dynamic-unreferenced.json": 3
+            ] && models == ["models/shared.json", "loose:models/dynamic-unreferenced.json"],
             "authorHandlesKeepFullOrderedNamespace": handles.map(\.relativePath) == [
                 "materials/choice.json", "models/shared.json", "choice.json", "models/dynamic-unreferenced.json"],
             "authorHandleMetadataProjectionKeepsLegacyResults": handles.map(\.relativePath)

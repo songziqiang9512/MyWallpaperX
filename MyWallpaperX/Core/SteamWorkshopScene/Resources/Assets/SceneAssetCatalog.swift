@@ -135,13 +135,13 @@ nonisolated struct SceneAssetCatalogLoader {
     ) throws -> SceneAssetCatalog {
         try checkCancellation?()
         // Retain the complete name namespace, but read only selected consumers.
-        let authorNames = resourceView.authorHandles
-        var modelNames = authorNames.filter {
-            $0.kind == .model && $0.relativePath.localizedLowercase.hasSuffix(".json")
-        }.map(\.relativePath) + additionalModelPaths
-        var order = Dictionary(uniqueKeysWithValues: authorNames.enumerated().map {
-            (SceneResourceView.identity($0.element.relativePath), $0.offset)
-        })
+        var modelNames: [String] = []
+        var order = resourceView.authorResourceOrder { resource in
+            if resource.kind == .model, resource.relativePath.localizedLowercase.hasSuffix(".json") {
+                modelNames.append(resource.relativePath)
+            }
+        }
+        modelNames.append(contentsOf: additionalModelPaths)
         var queue: [(resource: SceneResourceView.Handle, roles: ParseRoles)] = []
         var queueIndex: [String: Int] = [:]
         var next = 0

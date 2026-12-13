@@ -819,16 +819,24 @@ nonisolated struct SceneResourceView: Sendable {
     }
 
     nonisolated var authorHandles: [Handle] {
-        mergedHandles(from: roots.filter { $0.source != .stock })
+        var handles: [Handle] = []
+        _ = authorResourceOrder { handles.append($0) }
+        return handles
+    }
+
+    /// Keep the complete author namespace for catalog ordering without
+    /// retaining every handle or normalizing its path a second time.
+    nonisolated func authorResourceOrder(_ visit: (Handle) -> Void) -> [String: Int] {
+        mergedResourceOrder(from: roots.filter { $0.source != .stock }, visit: visit)
     }
 
     nonisolated var availableRelativePaths: [String] {
-        let virtualPaths = mergedHandles(from: roots).map(\.relativePath)
-        let explicitStockPaths = roots
-            .filter { $0.source == .stock }
-            .flatMap(\.index.resources)
-            .map { "assets/" + $0.relativePath }
-        return virtualPaths + explicitStockPaths
+        var paths: [String] = []
+        _ = mergedResourceOrder(from: roots) { paths.append($0.relativePath) }
+        for root in roots where root.source == .stock {
+            for resource in root.index.resources { paths.append("assets/" + resource.relativePath) }
+        }
+        return paths
     }
 
     nonisolated func resource(relativePath rawPath: String) -> SceneResourceIndex.Resource? {
@@ -890,17 +898,20 @@ nonisolated struct SceneResourceView: Sendable {
         return FileManager.default.fileExists(atPath: assets.path) ? assets : nil
     }
 
-    nonisolated private func mergedHandles(
-        from selectedRoots: [Root]
-    ) -> [Handle] {
-        var identities: Set<String> = []
-        return selectedRoots.flatMap { root in
-            root.index.resources.compactMap { resource in
-                guard identities.insert(Self.identity(resource.relativePath)).inserted else { return nil }
-                return Handle(owner: root, indexedResource: resource, isLiteralEntry: true,
-                    relativePath: resource.relativePath, wasSelectedEntry: true)
+    nonisolated private func mergedResourceOrder(
+        from selectedRoots: [Root], visit: (Handle) -> Void
+    ) -> [String: Int] {
+        var order: [String: Int] = [:]
+        for root in selectedRoots {
+            for resource in root.index.resources {
+                let key = Self.identity(resource.relativePath)
+                guard order[key] == nil else { continue }
+                order[key] = order.count
+                visit(Handle(owner: root, indexedResource: resource, isLiteralEntry: true,
+                    relativePath: resource.relativePath, wasSelectedEntry: true))
             }
         }
+        return order
     }
 
     nonisolated private static func normalizedRelativePath(_ rawPath: String) -> String? {
