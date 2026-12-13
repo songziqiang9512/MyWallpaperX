@@ -236,6 +236,17 @@ import Foundation
             selection.clearFacets()
             checks["clearing-all-filter-groups-restores-original-source-order-and-count"] =
                 try filtered(selection).items.map(\.reference) == [a, b, c, d, e, f, g, h] && !selection.hasFacets
+            let withUndated = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [], members: [],
+                favorites: [.init(reference: h), .init(reference: e, favoritedAt: Date(timeIntervalSince1970: 3)),
+                            .init(reference: a), .init(reference: c, favoritedAt: Date(timeIntervalSince1970: 1)),
+                            .init(reference: b, favoritedAt: Date(timeIntervalSince1970: 2)), .init(reference: h)],
+                recent: [], aliases: [], locators: [])
+            for ascending in [true, false] {
+                let order = WallpaperLibraryQueryState(providers: [.steamWorkshop, .pixabay], sort: .favoritedAt, ascending: ascending)
+                let visible = try WallpaperLibraryQuery.project(page: .favorites, state: order, catalog: mixed, relationships: withUndated)
+                checks["filtered-undated-favorites-keep-source-order-after-known-dates-\(ascending)"] =
+                    visible.unfilteredCount == 5 && visible.items.map(\.reference) == (ascending ? [c, b, h, a] : [b, c, h, a])
+            }
             let custom = UserCollectionsSnapshot(revision: 1, resetEpoch: UUID(), playlists: [playlist],
                 members: [h, c, a, d, b, e, g, f].enumerated().map {
                     .init(playlistID: playlist.id, reference: $0.element, position: $0.offset, addedAt: playlist.createdAt)

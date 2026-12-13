@@ -193,7 +193,7 @@ nonisolated enum WallpaperLibraryQuery {
             providerMatches[provider] = matched
             return matched
         }
-        var visible = search.isEmpty && !state.hasFacets ? candidates : candidates.filter { item in
+        let visible = search.isEmpty && !state.hasFacets ? candidates : candidates.filter { item in
             guard state.providers.isEmpty || state.providers.contains(item.reference.provider),
                   state.kinds.isEmpty || state.kinds.contains(item.kind),
                   state.ratings.isEmpty || state.ratings.contains(item.metadata.contentRating ?? .unknown),
@@ -217,54 +217,73 @@ nonisolated enum WallpaperLibraryQuery {
             }
             return matchesID(item.reference) || (item.providerReference != item.reference && matchesID(item.providerReference))
         }
-        if sortsItems {
+        if sortsItems, visible.count > 1, sort != .favoritedAt || !favoritedAt.isEmpty {
             let usesFileOrder: Bool
             switch page { case .downloads, .playlist: usesFileOrder = true; default: usesFileOrder = false }
-            let originalPositions = sort == .favoritedAt
-                ? Dictionary(candidates.enumerated().map { ($0.element.reference, $0.offset) }, uniquingKeysWith: { first, _ in first }) : [:]
             let locale = Locale(identifier: "en_US_POSIX")
             var foldedTitles: [String: String] = [:]
-            func titleComparison(_ left: WallpaperContentItem, _ right: WallpaperContentItem) -> ComparisonResult {
-                guard usesFileOrder else { return left.title.localizedStandardCompare(right.title) }
+            func titleComparison(_ left: Int, _ right: Int) -> ComparisonResult {
+                guard usesFileOrder else { return visible[left].title.localizedStandardCompare(visible[right].title) }
                 func folded(_ title: String) -> String {
                     if let cached = foldedTitles[title] { return cached }
                     let value = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: locale)
                     foldedTitles[title] = value
                     return value
                 }
-                let comparison = folded(left.title).compare(folded(right.title), options: [.numeric], locale: locale)
+                let comparison = folded(visible[left].title).compare(folded(visible[right].title), options: [.numeric], locale: locale)
                 if comparison != .orderedSame { return comparison }
-                let identity = left.reference.sourceID.compare(right.reference.sourceID, options: [.literal])
-                return identity == .orderedSame ? stableKey(left).compare(stableKey(right), options: [.literal]) : identity
+                let identity = visible[left].reference.sourceID.compare(visible[right].reference.sourceID, options: [.literal])
+                guard identity == .orderedSame else { return identity }
+                return visible[left].reference.storageKey.compare(visible[right].reference.storageKey, options: [.literal])
             }
-            func tieBefore(_ left: WallpaperContentItem, _ right: WallpaperContentItem) -> Bool {
-                guard usesFileOrder else { return stableKey(left) < stableKey(right) }
+            func tieBefore(_ left: Int, _ right: Int) -> Bool {
+                guard usesFileOrder else { return visible[left].reference.storageKey < visible[right].reference.storageKey }
                 return titleComparison(left, right) == (ascending ? .orderedAscending : .orderedDescending)
             }
-            visible.sort { left, right in
+            // Resolve relationship dates once per card, not per comparison.
+            let dates: [Date?]
+            switch sort {
+            case .favoritedAt: dates = visible.map { favoritedAt[$0.reference] }
+            case .lastUsed: dates = visible.map { recentAt[$0.reference] }
+            case .addedAt: dates = visible.map { addedAt[$0.reference] }
+            default: dates = []
+            }
+            // Move positions rather than full cards during sorting.
+            var order = Array(visible.indices)
+            order.sort { left, right in
                 let comparison: ComparisonResult
                 switch sort {
                 case .name: comparison = titleComparison(left, right)
-                case .fileSize: return compareOptional(left.metadata.fileSizeBytes, right.metadata.fileSizeBytes, ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .createdAt: return compareOptional(left.metadata.createdAt, right.metadata.createdAt, ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .modifiedAt: return compareOptional(left.metadata.modifiedAt, right.metadata.modifiedAt, ascending: ascending, tieBefore: { tieBefore(left, right) })
-                case .lastUsed: return compareOptional(recentAt[left.reference], recentAt[right.reference], ascending: ascending, tieBefore: { tieBefore(left, right) })
+                case .fileSize:
+                    return compareOptional(visible[left].metadata.fileSizeBytes, visible[right].metadata.fileSizeBytes,
+                                           ascending: ascending, tieBefore: { tieBefore(left, right) })
+                case .createdAt:
+                    return compareOptional(visible[left].metadata.createdAt, visible[right].metadata.createdAt,
+                                           ascending: ascending, tieBefore: { tieBefore(left, right) })
+                case .modifiedAt:
+                    return compareOptional(visible[left].metadata.modifiedAt, visible[right].metadata.modifiedAt,
+                                           ascending: ascending, tieBefore: { tieBefore(left, right) })
+                case .lastUsed: return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: { tieBefore(left, right) })
                 case .addedAt:
-                    return compareOptional(addedAt[left.reference], addedAt[right.reference], ascending: ascending, tieBefore: {
-                        if let lhs = memberPositions[left.reference], let rhs = memberPositions[right.reference], lhs != rhs {
+                    return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: {
+                        if let lhs = memberPositions[visible[left].reference], let rhs = memberPositions[visible[right].reference], lhs != rhs {
                             return ascending ? lhs < rhs : lhs > rhs
                         }
                         return tieBefore(left, right)
                     })
                 case .favoritedAt:
-                    if favoritedAt[left.reference] == nil, favoritedAt[right.reference] == nil {
-                        return (originalPositions[left.reference] ?? 0) < (originalPositions[right.reference] ?? 0)
+                    if dates[left] == nil, dates[right] == nil {
+                        // Filtering preserves relative input order for undated favorites.
+                        return left < right
                     }
-                    return compareOptional(favoritedAt[left.reference], favoritedAt[right.reference], ascending: ascending, tieBefore: { tieBefore(left, right) })
+                    return compareOptional(dates[left], dates[right], ascending: ascending, tieBefore: { tieBefore(left, right) })
                 case .sourceOrder: comparison = .orderedSame
                 }
                 if comparison == .orderedSame { return tieBefore(left, right) }
                 return ascending ? comparison == .orderedAscending : comparison == .orderedDescending
+            }
+            if !order.elementsEqual(visible.indices) {
+                return WallpaperLibraryPageResult(items: order.map { visible[$0] }, unfilteredCount: candidates.count)
             }
         }
         return WallpaperLibraryPageResult(items: visible, unfilteredCount: candidates.count)
@@ -430,8 +449,6 @@ nonisolated enum WallpaperLibraryQuery {
             return a == b ? tieBefore() : (ascending ? a < b : a > b)
         }
     }
-
-    private static func stableKey(_ item: WallpaperContentItem) -> String { item.reference.storageKey }
 
     private static func aliasMap(_ values: [WallpaperReferenceAlias]) throws -> [WallpaperReference: WallpaperReference] {
         var result: [WallpaperReference: WallpaperReference] = [:]
