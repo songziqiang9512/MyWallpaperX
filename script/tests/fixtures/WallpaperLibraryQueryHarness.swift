@@ -902,6 +902,24 @@ import Foundation
             checks["empty-resolve-avoids-unneeded-indexes"] = emptyResult.items.isEmpty
                 && emptyResult.work == [0, 0, 0, 0]
 
+            let subset = [tailReference, relocated, missingAlias]
+            let shortLists = UserCollectionsSnapshot(revision: 1, resetEpoch: relations.resetEpoch, playlists: [playlist],
+                members: subset.enumerated().reversed().map { .init(playlistID: playlist.id, reference: $0.element,
+                    position: $0.offset, addedAt: playlist.createdAt) },
+                favorites: subset.map { .init(reference: $0, favoritedAt: nil) }, recent: [],
+                aliases: missingRelations.aliases, locators: missingRelations.locators)
+            for (label, page) in [("playlist", WallpaperLibraryPage.playlist(playlist.id)), ("favorites", .favorites)] {
+                let before = WallpaperLibraryQuery.itemWrites
+                let result = try WallpaperLibraryQuery.project(page: page, state: .init(sort: .sourceOrder),
+                    catalog: mixed, relationships: shortLists)
+                checks["small-\(label)-preserves-order-owner-and-last-locator"] =
+                    result.items == [tail, nativeLast, expectedMissing] && result.unfilteredCount == 3
+                checks["small-\(label)-only-indexes-the-requested-owners"] = WallpaperLibraryQuery.itemWrites - before <= 4
+                let pending = try WallpaperLibraryQuery.project(page: page, state: .init(sort: .sourceOrder),
+                    catalog: mixed, relationships: shortLists, omitsPendingMembers: true)
+                checks["small-\(label)-still-omits-pending-owner"] = pending.items == [tail, nativeLast] && pending.unfilteredCount == 2
+            }
+
             let composed = ref(.staticImageLibrary, "é"), decomposed = ref(.staticImageLibrary, "e\u{301}")
             let sameBytes = ref(.staticImageLibrary, String(decoding: [0xC3, 0xA9], as: UTF8.self))
             let literalCatalog = WallpaperLibraryCatalog(images: [item(composed, "NFC"), item(decomposed, "NFD")])
@@ -913,6 +931,15 @@ import Foundation
             let cycle: [WallpaperReferenceAlias] = [
                 .init(alias: cycleA, canonical: cycleB, proof: .publishedDownload),
                 .init(alias: cycleB, canonical: cycleA, proof: .publishedDownload)]
+            let orphaned = UserCollectionsSnapshot(revision: 1, resetEpoch: relations.resetEpoch, playlists: [],
+                members: [.init(playlistID: playlist.id, reference: cycleA, position: 0, addedAt: playlist.createdAt)],
+                favorites: [], recent: [], aliases: cycle, locators: [])
+            do {
+                _ = try WallpaperLibraryQuery.project(page: .playlist(playlist.id), state: .init(), catalog: many, relationships: orphaned)
+                checks["missing-playlist-does-not-resolve-orphaned-members"] = false
+            } catch let error as UserCollectionsError {
+                checks["missing-playlist-does-not-resolve-orphaned-members"] = error == .missingPlaylist
+            }
             var brokenCatalog = many
             brokenCatalog.downloads = [item(cycleA, "Unrequested cycle")]
             let cycleRelations = resolutionRelationships(aliases: cycle)

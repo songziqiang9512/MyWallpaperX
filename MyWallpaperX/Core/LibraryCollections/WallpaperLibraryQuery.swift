@@ -81,17 +81,34 @@ nonisolated enum WallpaperLibraryQuery {
         return result
     }
 
+    private static func playlistMembers(for page: WallpaperLibraryPage,
+                                        in relationships: UserCollectionsSnapshot) -> [WallpaperPlaylistMember]? {
+        guard case let .playlist(id) = page, relationships.playlists.contains(where: { $0.id == id }) else { return nil }
+        return relationships.members.filter { $0.playlistID == id }.sorted { $0.position < $1.position }
+    }
+
     static func project(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,
                         catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
                         omitsPendingMembers: Bool = false) throws -> WallpaperLibraryPageResult {
         if page == .playlists || page.isRemoteBrowse {
             return WallpaperLibraryPageResult(items: [], unfilteredCount: 0)
         }
-        let resolver = try Resolver(catalog: catalog, relationships: relationships)
+        let members = playlistMembers(for: page, in: relationships)
+        // Small lists need only their canonical owners. For dense pages a
+        // target set costs more than preparing the full catalog directly.
+        let limit = (catalog.videos.count + catalog.images.count + catalog.downloads.count) / 2
+        let targets: [WallpaperReference]?
+        if let members, members.count < limit {
+            targets = members.map(\.reference)
+        } else if page == .favorites, relationships.favorites.count < limit {
+            targets = relationships.favorites.map(\.reference)
+        } else { targets = nil }
+        let resolver = try Resolver(catalog: catalog, relationships: relationships, only: targets)
         let search = state.search.trimmingCharacters(in: .whitespacesAndNewlines)
         let memberships = try searchMemberships(search: search, relationships: relationships, resolver: resolver)
         return try project(page: page, state: state, catalog: catalog, relationships: relationships,
-                           resolver: resolver, search: search, memberships: memberships, omitsPendingMembers: omitsPendingMembers)
+                           resolver: resolver, search: search, memberships: memberships,
+                           playlistMembers: members, omitsPendingMembers: omitsPendingMembers)
     }
 
     static func project(pages: [WallpaperLibraryPage], state: WallpaperLibraryQueryState,
@@ -103,13 +120,15 @@ nonisolated enum WallpaperLibraryQuery {
         let memberships = try searchMemberships(search: search, relationships: relationships, resolver: resolver)
         return try localPages.flatMap {
             try project(page: $0, state: state, catalog: catalog, relationships: relationships,
-                        resolver: resolver, search: search, memberships: memberships).items
+                        resolver: resolver, search: search, memberships: memberships,
+                        playlistMembers: playlistMembers(for: $0, in: relationships)).items
         }
     }
 
     private static func project(page: WallpaperLibraryPage, state: WallpaperLibraryQueryState,
                                 catalog: WallpaperLibraryCatalog, relationships: UserCollectionsSnapshot,
                                 resolver: Resolver, search: String, memberships: Set<WallpaperReference>,
+                                playlistMembers: [WallpaperPlaylistMember]?,
                                 omitsPendingMembers: Bool = false) throws -> WallpaperLibraryPageResult {
         func canonical(_ reference: WallpaperReference) throws -> WallpaperReference { try resolver.canonical(reference) }
         func resolve(_ reference: WallpaperReference) throws -> WallpaperContentItem { try resolver.resolve(reference) }
@@ -166,9 +185,8 @@ nonisolated enum WallpaperLibraryQuery {
             // Filter/search only these 50; never refill from older history.
             candidates = try recentReferences(relationships, resolver: resolver).compactMap(resolveMember)
         case .favorites: candidates = try unique(relationships.favorites, resolving: { try resolveMember($0.reference) })
-        case .playlist(let id):
-            guard relationships.playlists.contains(where: { $0.id == id }) else { throw UserCollectionsError.missingPlaylist }
-            let members = relationships.members.filter { $0.playlistID == id }.sorted { $0.position < $1.position }
+        case .playlist:
+            guard let members = playlistMembers else { throw UserCollectionsError.missingPlaylist }
             if sortsItems, sort == .addedAt {
                 for member in members {
                     let reference = try canonical(member.reference)
