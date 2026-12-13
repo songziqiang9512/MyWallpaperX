@@ -566,7 +566,7 @@ enum Harness {
 
         let objects = Dictionary(uniqueKeysWithValues: document.objects.map { ($0.id, $0) })
         let layers = Dictionary(uniqueKeysWithValues: descriptor.layers.map { ($0.id, $0) })
-        let sourceResolver = SceneTexturePathResolver(
+        var sourceResolver = SceneTexturePathResolver(
             resourceView: SceneResourceView(projectRootURL: project.rootURL,
                 packageRootURL: nil, stockAssetsRootURL: nil),
             descriptor: descriptor

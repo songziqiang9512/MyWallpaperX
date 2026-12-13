@@ -316,9 +316,26 @@ enum Harness {
                 .init(materialPath: "materials/loose.json", texturePaths: ["loose"])
             ]
         )
-        let resolver = SceneTexturePathResolver(resourceView: view, descriptor: descriptor)
+        var resolver = SceneTexturePathResolver(resourceView: view, descriptor: descriptor)
         let layer = SceneRenderDescriptor.Layer(imagePath: "models/loose.json")
+        var repeated = SceneTexturePathResolver(resourceView: view, descriptor: .init(
+            modelMaterialLinks: [
+                .init(modelPath: "unbound", materialPath: nil), .init(modelPath: "unbound", materialPath: "live"),
+                .init(modelPath: "empty", materialPath: "blank"), .init(modelPath: "card", materialPath: "live")
+            ], materialPasses: [
+                .init(materialPath: "blank", texturePaths: []), .init(materialPath: "blank", texturePaths: ["stock"]),
+                .init(materialPath: "live", texturePaths: ["loose", "stock"])
+            ]))
+        let overrideLayer = SceneRenderDescriptor.Layer(imagePath: "card", staticBaseTexturePath: "stock")
+        let stableLookups = (0..<128).allSatisfy { _ in
+            repeated.resolvePrimaryTexture(modelPath: "unbound") == nil
+                && repeated.resolvePrimaryTexture(modelPath: "empty") == nil
+                && repeated.resolvePrimaryTexture(modelPath: "CARD") == nil
+                && repeated.resolvePrimaryTexture(modelPath: "card")?.lastPathComponent == "loose.tex"
+                && repeated.resolvePrimaryTexture(for: overrideLayer)?.lastPathComponent == "stock.tex"
+        }
         let result: [String: Any] = [
+            "stableLookups": stableLookups,
             "duplicate": view.resource(relativePath: "materials/duplicate.tex")?.directoryURL?.path ?? "missing",
             "loose": resolver.resolvePrimaryTexture(for: layer).map { $0.diagnosticPath } ?? "missing",
             "stock": resolver.resolveTextureFile(named: "stock").map { $0.diagnosticPath } ?? "missing",
@@ -425,6 +442,9 @@ class SceneResourceViewTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls) -> None:
         cls.temporary_directory.cleanup()
+
+    def test_repeated_queries_keep_first_rows_and_instance_texture_priority(self) -> None:
+        self.assertTrue(self.result["stableLookups"])
 
     def test_precedence_is_package_then_loose_then_stock(self) -> None:
         self.assertEqual(

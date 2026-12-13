@@ -87,7 +87,7 @@ func sceneUserShortcutFallbackChecks(project: SceneProject) throws -> [String: [
         assetCatalog: catalog, resourceReferences: .init(missingReferences: [],
             builtInReferenceCount: 0, runtimeProvidedReferenceCount: 0),
         capabilityProfile: .init(firstStageRendererGaps: []))!
-    let resolver = SceneTexturePathResolver(cacheDirectory: project.rootURL, descriptor: descriptor)
+    var resolver = SceneTexturePathResolver(cacheDirectory: project.rootURL, descriptor: descriptor)
     return Dictionary(uniqueKeysWithValues: zip(document.objects, descriptor.layers).map { object, layer -> (String, [String: Any]) in
         let row: [String: Any] = ["staticPath": layer.staticBaseTexturePath ?? "",
             "resolvedFile": resolver.resolvePrimaryTexture(for: layer)?.lastPathComponent ?? "",

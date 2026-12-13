@@ -252,7 +252,7 @@ class SceneMetalView: NSView {
         logURL: URL? = nil
     ) {
         let loader = preparedBaseImages.textureLoader
-        let resolver = SceneTexturePathResolver(
+        var resolver = SceneTexturePathResolver(
             resourceView: resourceView,
             descriptor: renderer.renderDescriptor
         )

@@ -13,7 +13,29 @@ nonisolated struct SceneTexturePathResolver {
     }
 
     let resourceView: SceneResourceView
-    let descriptor: SceneRenderDescriptor
+    private let descriptor: SceneRenderDescriptor
+    private var modelLinks = FirstIndex()
+    private var materialPasses = FirstIndex()
+
+    private struct FirstIndex {
+        private var skipped = 0
+        private var positions: [String: Int]?
+
+        mutating func first<Row>(_ path: String, in rows: [Row], by key: (Row) -> String) -> Int? {
+            if let positions { return positions[path] }
+            // Hashing every path costs more than a scan. Count skipped rows so leading hits stay cheap.
+            if rows.isEmpty || skipped < 16 * rows.count {
+                let match = rows.firstIndex { key($0) == path }
+                skipped += match ?? rows.count
+                return match
+            }
+            var index = [String: Int](minimumCapacity: rows.count)
+            // Keep the first row even when its material or texture is missing.
+            for i in rows.indices.reversed() { index[key(rows[i])] = i }
+            positions = index
+            return index[path]
+        }
+    }
 
     private static let candidatePathTemplates: [String] = [
         "materials/%@.tex",
@@ -44,7 +66,7 @@ nonisolated struct SceneTexturePathResolver {
         )
     }
 
-    func resolvePrimaryTexture(for layer: SceneRenderDescriptor.Layer) -> SceneResourceView.FileInput? {
+    mutating func resolvePrimaryTexture(for layer: SceneRenderDescriptor.Layer) -> SceneResourceView.FileInput? {
         guard let modelPath = layer.imagePath else { return nil }
         if let texturePath = layer.staticBaseTexturePath {
             return resolveTextureFile(named: texturePath)
@@ -52,13 +74,11 @@ nonisolated struct SceneTexturePathResolver {
         return resolvePrimaryTexture(modelPath: modelPath)
     }
 
-    func resolvePrimaryTexture(modelPath: String) -> SceneResourceView.FileInput? {
-        guard let materialPath = descriptor.modelMaterialLinks
-            .first(where: { $0.modelPath == modelPath })?
-            .materialPath else { return nil }
-        guard let textureName = descriptor.materialPasses
-            .first(where: { $0.materialPath == materialPath })?
-            .texturePaths.first else { return nil }
+    mutating func resolvePrimaryTexture(modelPath: String) -> SceneResourceView.FileInput? {
+        guard let link = modelLinks.first(modelPath, in: descriptor.modelMaterialLinks, by: \.modelPath),
+              let materialPath = descriptor.modelMaterialLinks[link].materialPath,
+              let pass = materialPasses.first(materialPath, in: descriptor.materialPasses, by: \.materialPath),
+              let textureName = descriptor.materialPasses[pass].texturePaths.first else { return nil }
         return resolveTextureFile(named: textureName)
     }
 

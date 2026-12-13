@@ -13,7 +13,7 @@ HARNESS = builder.HARNESS_SOURCE.split('@main', 1)[0] + r'''
         let root = URL(fileURLWithPath: CommandLine.arguments[1])
         let facts = try SceneRuntimeSourceFactsBuilder().build(rootURL: root)
         let descriptor = facts.renderDescriptor!
-        let resolver = SceneTexturePathResolver(resourceView: facts.resourceView, descriptor: descriptor)
+        var resolver = SceneTexturePathResolver(resourceView: facts.resourceView, descriptor: descriptor)
         let encoded = try JSONEncoder().encode(descriptor)
         var legacy = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
         legacy["layers"] = (legacy["layers"] as! [[String: Any]]).map { layer in
@@ -21,7 +21,7 @@ HARNESS = builder.HARNESS_SOURCE.split('@main', 1)[0] + r'''
         }
         let old = try JSONDecoder().decode(SceneRenderDescriptor.self,
             from: JSONSerialization.data(withJSONObject: legacy))
-        let oldResolver = SceneTexturePathResolver(resourceView: facts.resourceView, descriptor: old)
+        var oldResolver = SceneTexturePathResolver(resourceView: facts.resourceView, descriptor: old)
         let result: [String: Any] = [
             "layers": descriptor.layers.map { layer -> [String: Any] in
                 ["id": layer.id,

@@ -333,7 +333,7 @@ nonisolated extension ScenePreparedBaseImageResources {
 
     static func modelDefaultProfile(
         _ layer: SceneRenderDescriptor.Layer, model: String, entry: Entry,
-        materials: ScenePreparedImageMaterialCatalog, resolver: SceneTexturePathResolver, loader: SceneTextureLoader
+        materials: ScenePreparedImageMaterialCatalog, resolver: inout SceneTexturePathResolver, loader: SceneTextureLoader
     ) throws -> SceneBaseMaterialLightingProfile? {
         guard let profile = materials.profiles[SceneModelResourceIdentity(model).value],
               layer.puppetMeshPath == nil || !profile.surfaceEnabled else { return nil }

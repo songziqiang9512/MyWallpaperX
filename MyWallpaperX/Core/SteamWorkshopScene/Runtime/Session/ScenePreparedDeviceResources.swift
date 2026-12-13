@@ -184,7 +184,7 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                 uploadCommandQueue: uploadCommandQueue,
                 decodeCacheBudget: decodeCacheBudget
             )
-            let resolver = SceneTexturePathResolver(
+            var resolver = SceneTexturePathResolver(
                 resourceView: resourceView,
                 descriptor: descriptor
             )
@@ -560,7 +560,7 @@ nonisolated final class ScenePreparedBaseImageResources: @unchecked Sendable {
                       case let .loaded(loaded)? = entry.outcome, loaded.animation == nil,
                       let candidate = loaded.candidate, candidate.texture === loaded.texture,
                       let profile = try Self.modelDefaultProfile(layer, model: modelPath,
-                        entry: entry, materials: imageMaterials, resolver: resolver, loader: textureLoader) else { continue }
+                        entry: entry, materials: imageMaterials, resolver: &resolver, loader: textureLoader) else { continue }
                 let pose = puppets.defaultPose(for: layer)
                 guard layer.puppetMeshPath == nil || pose != nil else { continue }
                 let product: ScenePreparedDynamicImageResource.Product
