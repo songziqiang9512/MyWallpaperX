@@ -93,6 +93,42 @@ final class ArtworkRequests {
         guard let image, let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         return NSBitmapImageRep(cgImage: cg).colorAt(x: x * cg.width / 256, y: y * cg.height / 256)?.usingColorSpace(.deviceRGB)
     }
+    static func checkBatch(_ checks: inout [String: Bool], image: NSImage) {
+        let requests = ArtworkRequests(), provider = WallpaperLibraryArtworkProvider(loader: { requests.load($0, $1) })
+        let ids = (0..<5).map { UUID(uuidString: "00000000-0000-0000-0000-00000000000\($0)")! }
+        let composed = item("é"), decomposed = item("e\u{301}")
+        func entry(_ index: Int, _ row: WallpaperContentItem?) -> WallpaperPlaylistDirectoryEntry {
+            .init(id: ids[index], name: "List", count: row == nil ? 0 : 1, coverReference: row?.reference)
+        }
+        let rows = [entry(4, decomposed), entry(0, item("custom")), entry(2, decomposed), entry(3, nil),
+                    entry(1, composed), entry(3, item("ignored")), entry(1, item("later"))]
+        let asset = UUID(), token = UUID()
+        var rendered: [UUID: WallpaperPlaylistArtwork] = [:], batches: [[WallpaperReference]] = []
+        provider.onCoversChanged = { rendered = $0 }
+        func update(_ result: [WallpaperContentItem]) {
+            provider.update(entries: rows, customCovers: [ids[0]: asset]) { batches.append($0); return result }
+        }
+        update([composed])
+        provider.setDemand(sourceToken: token, playlistIDs: Set(ids))
+        checks["partial-batch-leaves-every-automatic-cover-pending"] = requests.requests.isEmpty
+            && rendered.count == ids.count && rendered[ids[0]]?.isCustom == true
+        update([composed, decomposed, item("extra")])
+        checks["extra-result-also-rejects-whole-batch"] = requests.requests.isEmpty
+        provider.update(entries: rows, customCovers: [ids[0]: asset]) { refs in
+            batches.append(refs)
+            return refs.map { $0 == composed.reference ? composed : decomposed }
+        }
+        checks["first-entry-and-uuid-order-deduplicate-only-exact-automatic-references"] =
+            batches == Array(repeating: [composed.reference, decomposed.reference], count: 3)
+        for request in requests.requests where request.content.reference == decomposed.reference { request.completion(image) }
+        checks["one-resolved-reference-can-back-independent-leases"] = requests.requests.count == 3
+            && Set(rendered.compactMap { $0.value.image == nil ? nil : $0.key }) == [ids[2], ids[4]]
+        provider.setDemand(sourceToken: token, playlistIDs: [ids[1]])
+        checks["retiring-shared-covers-does-not-cancel-a-byte-distinct-source"] = requests.requests.allSatisfy {
+            $0.cancelled == ($0.content.reference == decomposed.reference)
+        } && batches.last == [composed.reference]
+    }
+
     static func main() {
         _ = NSApplication.shared
         var checks: [String: Bool] = [:]
@@ -116,6 +152,7 @@ final class ArtworkRequests {
         checks["visible-demand-uses-one-shared-catalog-resolution-per-batch"] = resolutionBatches == 2
         let red = solid(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
         let green = solid(NSColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)), blue = solid(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+        checkBatch(&checks, image: red)
         requests.requests[0].completion(red)
         checks["one-image-fills-the-full-square-with-aspect-fill"] = (color(rendered[firstID]?.image, 250, 250)?.redComponent ?? 0) > 0.9
         let oldImage = rendered[firstID]?.image

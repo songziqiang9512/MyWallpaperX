@@ -108,7 +108,7 @@ import AppKit
                 customCovers: [UUID: UUID] = [:], resolve: @escaping ([WallpaperReference]) -> [WallpaperContentItem]) {
         let expected = UUID()
         reconciliation = expected
-        self.entries = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.entries = Dictionary(entries.lazy.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         self.resolve = resolve
         self.customCovers = customCovers
         if self.resetEpoch != resetEpoch {
@@ -188,13 +188,21 @@ import AppKit
         var desired = demands.values.reduce(into: Set<UUID>()) { $0.formUnion($1) }
         if directoryTintDemanded, case .directory(let id) = tintTarget { desired.insert(id) }
         desired.formIntersection(entries.keys)
-        var seen = Set<WallpaperReference>()
-        let references = desired.sorted(by: { $0.uuidString < $1.uuidString }).filter { customCovers[$0] == nil }.compactMap { entries[$0]?.coverReference }
-            .filter { seen.insert($0).inserted }
+        let candidates = desired.compactMap { id -> (key: String, reference: WallpaperReference)? in
+            guard customCovers[id] == nil, let reference = entries[id]?.coverReference else { return nil }
+            return (desired.count > 1 ? id.uuidString : "", reference)
+        }.sorted { $0.key < $1.key }
+        var positions = [WallpaperReference: Int](minimumCapacity: candidates.count)
+        var references = [WallpaperReference]()
+        references.reserveCapacity(candidates.count)
+        for (_, reference) in candidates where positions[reference] == nil {
+            positions[reference] = references.count
+            references.append(reference)
+        }
         let resolved = references.isEmpty ? [] : resolve(references)
         // A failed batch has no optional visual result. Never pair a partial
         // result with another source's input reference.
-        let contents = resolved.count == references.count ? Dictionary(uniqueKeysWithValues: zip(references, resolved)) : [:]
+        let completeBatch = resolved.count == references.count
         var changed = false
         for id in Array(covers.keys) where !desired.contains(id) {
             guard reconciliation == expected else { return }
@@ -205,7 +213,8 @@ import AppKit
         for id in desired {
             guard reconciliation == expected else { return }
             let assetID = customCovers[id]
-            let content = assetID == nil ? entries[id]?.coverReference.flatMap { contents[$0] } : nil
+            let position = assetID == nil && completeBatch ? entries[id]?.coverReference.flatMap { positions[$0] } : nil
+            let content = position.map { resolved[$0] }
             let identity = content.map(Identity.init)
             if let old = covers[id], old.identity == identity, old.customAssetID == assetID { continue }
             let previous = covers.removeValue(forKey: id)

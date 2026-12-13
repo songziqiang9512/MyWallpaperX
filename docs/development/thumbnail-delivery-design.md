@@ -23,6 +23,8 @@ R122稳定bar留在原卡片Root，保封面hover、命令、alpha、卸载、�
 
 Steam资源寿命裁决：非显示预取在同一State中完成原image→fallback→video与有界重试，成功交付缓存后解除取消闭包对临时State的强持有，原展示State仍保图。真实多图、缓存淘汰及显示State验证回收；不增加预取模式或新cache/任务owner，也不直接迁入缺video/retry/reload语义的旧PrefetchController。保当前Steam完成后的best-effort兴趣，不在每次viewport里强补全部已淘汰项；未约束字节与方向预算时，大于cache容量的近邻集可能循环解码。来源/档位/reload token变化仍由原assets撤旧。
 
+列表封面解析：合并侧栏、目录、页眉和目录取色的需求后，只有未选自定义封面且有首项的列表参与来源解析。按列表 UUID 字符串升序收集首项，按提供方和来源 ID 的 UTF-8 字节去重。每批只解析一次相同引用，按请求位置匹配结果。返回数量不符时，整批自动封面留空；自选图照常加载。各列表仍独立持有和撤销请求。
+
 列表封面寿命：Artwork显示独立方图，未裁源图仅供同实例回执去重，弱持有；弱源归零后nil回执仍清现图。保构图、alpha、取色、来源身份与实际消费者寿命。Steam liveLoader的单次临时State不启用动画、不再configure/reload，首个成功后局部保image、清onChange并reset，再交原completion；失败/pending继续原fallback/重试，外层Identity变化重建，取消仍可撤未完成需求。真实State/cache须验证同步暖借图、异步/视频fallback、失败不提前清、取消/迟到/回调重入与输出不变；只退无消费者源图，不加owner/cache/模式，也不全局缩小方图。封面backing需求汇总另评。
 
 下载行尺寸补齐：48pt图框以同一常量定义布局和需求，Row首次挂到真实window后按其backing生成fit请求，经原Bindings交Controller和来源cache；Steam仍用原256/512/800档，其他来源接原ThumbnailRequest。唯一已申请目标替换重复thumbnailKey字段，来源身份读现有row。初次configure可先绑定进度；挂窗/backing变化只准备图片，同值退出；同源变目标保图，换attempt/key沿原占位，回执核原attempt/key/目标。Popover重排临时离窗不撤租约，最后关闭仍由原unbind撤销，不加挂载状态、cache或任务owner。验收须覆盖真实挂窗、backing、重排、暖/冷及迟到；小目标不代表所有暖母版都缩小，SIL仍保512冷解码下限。
