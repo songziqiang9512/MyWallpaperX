@@ -566,10 +566,13 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await waitFor("cursor initial") { !session.state.isLoading }
     session.loadMore(); let duplicatePage = try await request(library, count: 2)
     let third = OnlineImagePageRequest(page: 3, seed: "cursor-seed")
-    try await respond(library, index: duplicatePage, result: .success(.init(items: [artwork(.wallhaven, "61")], next: third)))
+    try await respond(library, index: duplicatePage, result: .success(.init(items: [
+        artwork(.wallhaven, "61", "earlier"), artwork(.wallhaven, "61", "latest")
+    ], next: third)))
     try await waitFor("cursor duplicate page") { !session.state.isLoading }
     checks["duplicate-page-with-new-cursor-keeps-continuation"] =
         session.state.items.map(\.artworkID) == ["61"] && session.state.next == third
+    checks["duplicate-only-page-keeps-the-last-update"] = session.state.items.first?.title == "latest"
     session.loadMore(); let repeatedPage = try await request(library, count: 3)
     try await respond(library, index: repeatedPage, result: .success(.init(items: [artwork(.wallhaven, "61")], next: third)))
     try await waitFor("cursor repeated page") { !session.state.isLoading }
@@ -595,7 +598,7 @@ private struct BrowseFixtureFailure: LocalizedError {
     try await respond(library, index: empty, result: .success(.init(items: [], next: third)))
     try await waitFor("author empty continuation") { !session.state.isLoading }
     checks[source.rawValue + "-author-empty-page-reports-status-without-dropping-items-or-next"] =
-        session.state.notice == "暂未获取到更多内容" && session.state.next == third
+        session.state.notice == String(localized: "No more content yet") && session.state.next == third
         && session.state.items.map(\.artworkID) == ["103"]
     checks[source.rawValue + "-author-empty-page-produces-no-items-change"] = emptyItems.isEmpty
     checks[source.rawValue + "-author-empty-page-retains-complete-original-items"] = session.state.items == beforeEmptyItems

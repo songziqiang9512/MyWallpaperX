@@ -174,14 +174,8 @@ import Foundation
                     state.next = next; state.notice = page.notice
                     onResetScroll?()
                 } else {
-                    var merged = state.items
-                    let previousCount = merged.count
-                    var indices = Dictionary(merged.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
-                    for value in page.items {
-                        if let index = indices[value.id] { merged[index] = value }
-                        else { indices[value.id] = merged.count; merged.append(value) }
-                    }
-                    if !page.items.isEmpty { state.items = merged }
+                    let previousCount = state.items.count
+                    if !page.items.isEmpty { state.items = Self.merging(page.items, into: state.items) }
                     state.next = next; state.notice = page.notice
                     if state.items.count == previousCount, state.query.authorIdentifier != nil {
                         state.notice = page.notice ?? String(localized: "No more content yet")
@@ -198,6 +192,26 @@ import Foundation
                 state.error = error.localizedDescription; state.isLoading = false; task = nil
             }
         }
+    }
+
+    private static func merging(_ page: [OnlineImageArtwork], into items: [OnlineImageArtwork]) -> [OnlineImageArtwork] {
+        // Page zero identifies the artwork by source and artworkID. Index only the incoming page.
+        var pending = Dictionary<OnlineImageAssetID, Int>(minimumCapacity: page.count)
+        for index in page.indices { pending[page[index].firstAssetID] = index }
+
+        // Consume each key once, keeping its first position but the last incoming value.
+        var merged = items
+        merged.reserveCapacity(items.count + page.count)
+        for index in merged.indices {
+            if let update = pending.removeValue(forKey: merged[index].firstAssetID) {
+                merged[index] = page[update]
+                if pending.isEmpty { return merged }
+            }
+        }
+        for item in page {
+            if let update = pending.removeValue(forKey: item.firstAssetID) { merged.append(page[update]) }
+        }
+        return merged
     }
 
     private static func unique(_ items: [OnlineImageArtwork]) -> [OnlineImageArtwork] {
