@@ -326,42 +326,69 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
             if let admitted, admitted != committed.reference { return [admitted] }
             return []
         }
-        let eligible = Set(snapshot.entries.lazy.filter(\.isPlayable).map(\.reference))
-        var references = order(in: snapshot, after: committed.reference, toward: .next, session: committed)
-            .filter { $0 != committed.reference && eligible.contains($0) }
-        if let admitted, admitted != committed.reference {
-            if let index = references.firstIndex(of: admitted) { references.remove(at: index) }
-            references.insert(admitted, at: 0)
+        var references: [WallpaperReference] = []
+        if let admitted, admitted != committed.reference { references.append(admitted) }
+        if committed.removedNext.isEmpty, let start = committed.cursor {
+            for index in orderedIndices(after: start, count: snapshot.entries.count, direction: .next) {
+                let entry = snapshot.entries[index]
+                guard entry.isPlayable, entry.reference != committed.reference, entry.reference != admitted else { continue }
+                references.append(entry.reference)
+            }
+        } else {
+            var eligible = Set<WallpaperReference>(minimumCapacity: snapshot.entries.count)
+            for entry in snapshot.entries where entry.isPlayable { eligible.insert(entry.reference) }
+            for reference in committed.removedNext where reference != admitted && eligible.contains(reference) {
+                references.append(reference)
+            }
         }
         return references
     }
 
     private mutating func nextProposal(chooseIndex: (Int) -> Int) -> Proposal? {
         guard let traversal, let committed else { return nil }
-        let eligible = traversal.snapshot.entries.filter {
-            $0.isPlayable && $0.reference != committed.reference && !traversal.visited.contains($0.reference)
+        func eligible(_ entry: Entry) -> Bool {
+            entry.isPlayable && entry.reference != committed.reference && !traversal.visited.contains(entry.reference)
         }
         let historical = traversal.cause == .manualNavigation && traversal.policy == .randomHistory && traversal.mode == .random
         let random = traversal.mode == .random && (traversal.cause == .timer || traversal.cause == .ended || traversal.cause == .failureRecovery
             || historical && traversal.direction == .next)
-        let byReference = historical || !random
-            ? Dictionary(eligible.map { ($0.reference, $0) }, uniquingKeysWith: { first, _ in first })
-            : [:]
+        let entries = traversal.snapshot.entries
         var target: Entry?, history: HistoryChange = .append
         if historical {
             let values = traversal.direction == .previous ? backHistory : forwardHistory
-            if let index = values.indices.reversed().first(where: { byReference[values[$0]] != nil }) {
-                target = byReference[values[index]]
-                history = traversal.direction == .previous ? .back(index) : .forward(index)
+            if !values.isEmpty {
+                // A repeated visit uses its newest history position. Index the
+                // bounded history, not the entire playback source.
+                let ranks = Dictionary(values.indices.map { (values[$0], $0) }, uniquingKeysWith: max)
+                var best = -1
+                for entry in entries {
+                    guard let index = ranks[entry.reference], index > best, eligible(entry) else { continue }
+                    best = index
+                    target = entry
+                    history = traversal.direction == .previous ? .back(index) : .forward(index)
+                    if index == values.count - 1 { break }
+                }
             }
         }
-        if target == nil, random, !eligible.isEmpty {
-            let index = chooseIndex(eligible.count)
-            guard eligible.indices.contains(index) else { return nil }
-            target = eligible[index]
+        if target == nil, random {
+            let options = entries.filter(eligible)
+            guard !options.isEmpty else { return nil }
+            let index = chooseIndex(options.count)
+            guard options.indices.contains(index) else { return nil }
+            target = options[index]
         } else if target == nil {
-            target = order(in: traversal.snapshot, after: traversal.after, toward: traversal.direction, session: committed)
-                .lazy.compactMap { byReference[$0] }.first
+            if let anchor = traversal.after, let start = entries.firstIndex(where: { $0.reference == anchor }) {
+                let indices = orderedIndices(after: start, count: entries.count, direction: traversal.direction)
+                if let index = indices.first(where: { eligible(entries[$0]) }) { target = entries[index] }
+            } else {
+                let order = traversal.direction == .next ? committed.removedNext : committed.removedPrevious
+                let owners = Dictionary(uniqueKeysWithValues: entries.indices.lazy.map { (entries[$0].reference, $0) })
+                for reference in order {
+                    guard let index = owners[reference], eligible(entries[index]) else { continue }
+                    target = entries[index]
+                    break
+                }
+            }
         }
         guard let target else { return nil }
         return Proposal(entry: target, snapshot: traversal.snapshot, rotationGeneration: rotationGeneration,
@@ -390,11 +417,15 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
     }
 
     private func replaceSnapshot(_ session: inout Session, with snapshot: Snapshot) {
-        let references = snapshot.entries.map(\.reference), members = Set(references)
-        if !members.contains(session.reference) {
-            let old = session.snapshot.entries.map(\.reference)
-            let next = old.contains(session.reference) ? orderedReferences(old, after: session.reference, direction: .next) : session.removedNext
-            let previous = old.contains(session.reference) ? orderedReferences(old, after: session.reference, direction: .previous) : session.removedPrevious
+        if !snapshot.entries.contains(where: { $0.reference == session.reference }) {
+            let references = snapshot.entries.map(\.reference), members = Set(references)
+            let old = session.snapshot.entries
+            let cursor = session.cursor
+            func survivingOrder(_ direction: Direction) -> [WallpaperReference] {
+                guard let cursor else { return direction == .next ? session.removedNext : session.removedPrevious }
+                return orderedIndices(after: cursor, count: old.count, direction: direction).map { old[$0].reference }
+            }
+            let next = survivingOrder(.next), previous = survivingOrder(.previous)
             session.removedNext = next.filter { members.contains($0) }
             session.removedPrevious = previous.filter { members.contains($0) }
             var nextSeen = Set(session.removedNext), previousSeen = Set(session.removedPrevious)
@@ -420,21 +451,12 @@ nonisolated struct WallpaperPlaybackSequence: Sendable {
         }
     }
 
-    private func orderedReferences(_ values: [WallpaperReference], after reference: WallpaperReference,
-                                   direction: Direction) -> [WallpaperReference] {
-        guard let start = values.firstIndex(of: reference), !values.isEmpty else { return [] }
-        return (1...values.count).map { step in
-            values[(start + (direction == .next ? step : -step) + values.count) % values.count]
+    /// Only visit as far as the first eligible row when navigating. The queue
+    /// and removal boundary use the same wrap order but consume the whole pass.
+    private func orderedIndices(after start: Int, count: Int, direction: Direction) -> some Swift.Sequence<Int> {
+        (1...count).lazy.map { step in
+            (start + (direction == .next ? step : -step) + count) % count
         }
-    }
-
-    private func order(in snapshot: Snapshot, after reference: WallpaperReference?,
-                       toward direction: Direction, session: Session) -> [WallpaperReference] {
-        if let reference {
-            let ordered = orderedReferences(snapshot.entries.map(\.reference), after: reference, direction: direction)
-            if !ordered.isEmpty { return ordered }
-        }
-        return direction == .next ? session.removedNext : session.removedPrevious
     }
 }
 

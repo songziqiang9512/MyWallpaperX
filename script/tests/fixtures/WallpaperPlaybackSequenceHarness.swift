@@ -114,6 +114,16 @@ typealias Sequence = WallpaperPlaybackSequence
         let randomized = withoutHistory.proposeAdvance(.next, policy: .randomHistory, mode: .random, chooseIndex: { $0 - 1 })!
         checks["forwardExhaustionUsesInjectedRandomChoice"] = randomized.entry == c
 
+        var revisited = start()
+        for index in [0, 0, 1, 2] {
+            _ = commit(&revisited, revisited.proposeAdvance(mode: .random, cause: .timer, chooseIndex: { _ in index })!)
+        }
+        revisited.updateSource(try snapshot([a, b, entry("c", playable: false), d], 2), reason: .availability)
+        let latestVisit = revisited.proposeAdvance(.previous, policy: .randomHistory, mode: .random, chooseIndex: { _ in -1 })!
+        _ = commit(&revisited, latestVisit)
+        checks["historyUsesLatestRepeatedVisitAfterUnavailableTail"] =
+            latestVisit.entry == a && revisited.backHistory == [a.reference, b.reference] && revisited.forwardHistory == [d.reference]
+
         var failed = start()
         let failedOriginal = failed.committed!, failedHistory = failed.backHistory
         let firstAttempt = failed.proposeAdvance(mode: .sequential, cause: .timer, chooseIndex: { _ in 0 })!
@@ -161,6 +171,12 @@ typealias Sequence = WallpaperPlaybackSequence
             && edited.committed?.snapshot.entries.map(\.reference) == [a.reference, c.reference, d.reference] && edited.committed?.cursor == nil
         edited.updateSource(all, reason: .explicitMembers)
         checks["lateLowerRevisionCannotRestoreDeletedMembers"] = edited.committed?.snapshot.revision == 2 && edited.committed?.snapshot.entries.map(\.reference) == [a.reference, c.reference, d.reference]
+        var removedQueue = edited
+        let admittedAfterRemoval = removedQueue.proposeAdvance(.previous, mode: .sequential, chooseIndex: { _ in -1 })!
+        removedQueue.stage(admittedAfterRemoval, ticket: ticket(.video))
+        removedQueue.updateSource(try snapshot([entry("c", playable: false), d, entry("new")], 3), reason: .explicitMembers)
+        checks["removedQueuePinsAdmittedFirstSkipsUnavailableAndAppendsNewMembers"] =
+            removedQueue.upcomingReferences(mode: .sequential) == [a.reference, d.reference, ref("new")]
         var endedAfterRemoval = edited
         checks["removedCurrentVideoEndedStillUsesResolvedSuccessor"] = endedAfterRemoval.proposeAdvance(mode: .sequential, cause: .ended, chooseIndex: { _ in 0 })?.entry == c
         let successor = edited.proposeAdvance(mode: .sequential, chooseIndex: { _ in 0 })!
