@@ -401,6 +401,15 @@ class WebResponseTransformerTests(unittest.TestCase):
             let mixedBytes = Data(mixedCase.utf8)
             expect(WebWallpaperResponseTransformer.transform(mixedBytes, fileURL: htmlURL) != mixedBytes,
                    "a mixed-case link must reach the existing rewriter")
+            let deferredMixed = transformedGoogleLink.replacingOccurrences(of: "<link", with: "<LiNk")
+            let hidden = "<!--" + googleLink + "--><script>const fake = \"" + googleLink + "\";</script>"
+            let tail = String(repeating: "<div>🌅 e\u{301}</div>", count: 60)
+            for gap in ["", hidden, "星空🌌" + hidden + "<div title='a > b'></div>"] {
+                let original = googleLink + gap + mixedCase + tail
+                let expected = transformedGoogleLink + gap + deferredMixed + tail
+                expect(WebWallpaperResponseTransformer.transform(Data(original.utf8), fileURL: htmlURL) == Data(expected.utf8),
+                       "the final mixed-case stylesheet is rewritten without changing raw text, comments or the remaining body")
+            }
             let unmodified = Data("<link rel=stylesheet href='scene.css'><script>const tag = '<link';</script>".utf8)
             let invalidUTF8 = mixedBytes + Data([0xff])
             for original in [unmodified, invalidUTF8] {

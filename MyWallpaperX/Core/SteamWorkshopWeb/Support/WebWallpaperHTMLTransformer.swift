@@ -16,11 +16,12 @@ enum WebWallpaperHTMLTransformer {
         "script", "style", "textarea", "title", "xmp"
     ]
 
-    static func mayContainLink(in data: Data) -> Bool {
+    static func lastLinkByteOffset(in data: Data) -> Int? {
         data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) in
-            guard bytes.count >= 5, let start = bytes.baseAddress else { return false }
+            guard bytes.count >= 5, let start = bytes.baseAddress else { return nil }
             let end = start + bytes.count - 4
             var cursor = start
+            var lastOffset: Int?
             while cursor < end,
                   let match = memchr(cursor, 60, end - cursor) {
                 cursor = UnsafeRawPointer(match) + 1
@@ -30,16 +31,16 @@ enum WebWallpaperHTMLTransformer {
                    cursor.load(fromByteOffset: 1, as: UInt8.self) | 0x20 == 105,
                    cursor.load(fromByteOffset: 2, as: UInt8.self) | 0x20 == 110,
                    cursor.load(fromByteOffset: 3, as: UInt8.self) | 0x20 == 107 {
-                    return true
+                    lastOffset = UnsafeRawPointer(match) - start
                 }
             }
-            return false
+            return lastOffset
         }
     }
 
-    static func transform(_ html: String) -> String {
+    static func transform(_ html: String, lastLinkByteOffset: Int = .max) -> String {
         let source = html as NSString
-        let ranges = linkTagRanges(in: source)
+        let ranges = linkTagRanges(in: source, lastLinkByteOffset: lastLinkByteOffset)
 
         var output: NSMutableString?
         for range in ranges.reversed() {
@@ -52,12 +53,14 @@ enum WebWallpaperHTMLTransformer {
         return output.map { $0 as String } ?? html
     }
 
-    private static func linkTagRanges(in source: NSString) -> [NSRange] {
+    private static func linkTagRanges(in source: NSString, lastLinkByteOffset: Int) -> [NSRange] {
         var ranges: [NSRange] = []
         var cursor = 0
         var rawTextElementName: String?
 
-        while cursor < source.length {
+        // A UTF-8 start offset is an upper bound on the UTF-16 position.
+        // Never truncate a tag: the full parser still decides what is eligible.
+        while cursor < source.length, cursor <= lastLinkByteOffset {
             if let rawName = rawTextElementName {
                 if rawName == "plaintext" { break }
                 guard let closingOffset = rawTextClosingOffset(
@@ -91,9 +94,9 @@ enum WebWallpaperHTMLTransformer {
                 continue
             }
             cursor = NSMaxRange(tag.range)
-            guard !tag.isClosing else { continue }
-            if tag.name == "link" { ranges.append(tag.range) }
-            if rawTextElementNames.contains(tag.name) { rawTextElementName = tag.name }
+            guard let name = tag.name else { continue }
+            if name == "link" { ranges.append(tag.range) }
+            if rawTextElementNames.contains(name) { rawTextElementName = name }
         }
         return ranges
     }
@@ -101,7 +104,7 @@ enum WebWallpaperHTMLTransformer {
     private static func consumeTag(
         in source: NSString,
         at offset: Int
-    ) -> (range: NSRange, name: String, isClosing: Bool)? {
+    ) -> (range: NSRange, name: String?)? {
         guard offset < source.length, source.character(at: offset) == 60 else { return nil }
         var index = offset + 1
         guard index < source.length else { return nil }
@@ -109,7 +112,7 @@ enum WebWallpaperHTMLTransformer {
         let firstCharacter = source.character(at: index)
         if firstCharacter == 33 || firstCharacter == 63 {
             guard let end = tagClosingOffset(in: source, from: index + 1) else { return nil }
-            return (NSRange(location: offset, length: end - offset + 1), "", false)
+            return (NSRange(location: offset, length: end - offset + 1), nil)
         }
 
         let isClosing = firstCharacter == 47
@@ -125,8 +128,7 @@ enum WebWallpaperHTMLTransformer {
         let nameRange = NSRange(location: nameStart, length: index - nameStart)
         return (
             NSRange(location: offset, length: end - offset + 1),
-            source.substring(with: nameRange).lowercased(),
-            isClosing
+            isClosing ? nil : source.substring(with: nameRange).lowercased()
         )
     }
 
