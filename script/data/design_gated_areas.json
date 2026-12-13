@@ -1217,6 +1217,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift"
       ],
       "contentPatterns": []

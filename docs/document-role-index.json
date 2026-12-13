@@ -145,10 +145,10 @@
       "lastReviewed": "2026-12-13",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "0376042779efcedcf876ab4dba9a32b486051786c48bcec1ac16fe323cc5ef33",
+        "sourceSHA256": "5c55d56ee4f5c5ddd084e52e7288c1f4e337bc553541973ddc6f9cb41d304c26",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对视频静帧生成、版本交付及索引入口。",
-        "limitations": "仅核对视频静帧相关职责与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对视频索引、启动元数据补齐与预览任务的入口。",
+        "limitations": "仅核对视频索引与预览相关职责和链接，不据此推断全部运行行为或兼容性。"
       }
     },
     {

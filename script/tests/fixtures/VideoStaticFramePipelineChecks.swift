@@ -41,8 +41,7 @@ nonisolated final class WallpaperManager: @unchecked Sendable {
     // ACTUAL_CLEAR_METHOD
     var videoLibrary: WallpaperManager { self }
     var wallpaperIndexSaveEpoch: UInt64 = 0
-    static func collectImportedAssetMetadata(for urls: [URL]) async -> [String] { [] }
-    func applyImportedAssetMetadataUpdates(_ updates: [String], notify: (String) -> Void) {}
+    func updateImportedMetadata(for urls: [URL], epoch: UInt64, notify: @escaping (String) -> Void) async {}
     // ACTUAL_IMPORT_BATCH
     // ACTUAL_SYNC_METHOD
 }

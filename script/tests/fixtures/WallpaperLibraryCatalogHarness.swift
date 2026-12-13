@@ -345,7 +345,8 @@
         precondition(catalogHeaderReady.wait(timeout: .now() + 3) == .success)
         try FileManager.default.removeItem(at: metadataPNG)
         let metadataVideoStat = CatalogFileProbe.shared.holdNext()
-        manager.scheduleInitialIndexFileSizes(manager.wallpapers)
+        let (sizes, _) = await WallpaperManager.initialFileSizes(manager.wallpapers)
+        manager.applyInitialMetadata(sizes)
         let videoMetadataPublished = await wait { manager.wallpapers.first?.fileSize != nil && CatalogFileProbe.shared.snapshot.active == 3 }
         let metadataVideoProjection = controller.videoTask!
         let metadataImageStat = CatalogFileProbe.shared.holdNext()

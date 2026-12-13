@@ -924,7 +924,10 @@ class ProductTestMappingTests(unittest.TestCase):
 
     def test_video_index_routes_metadata_and_storage_to_their_consumers(self) -> None:
         modules, _, _ = verify.mapped_tests(["MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift"], self.registry)
-        self.assertEqual(modules, {"test_video_index_ordered_save", "test_ui_library_algorithms"})
+        metadata = {"test_video_index_ordered_save", "test_video_inspector_metadata", "test_wallpaper_library_catalog"}
+        self.assertEqual(modules, metadata | {"test_ui_library_algorithms"})
+        reader = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
+        self.assertEqual(verify.mapped_tests([reader], self.registry)[0], metadata)
         for path in ["MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",
                      "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"]:
             with self.subTest(path=path):

@@ -27,6 +27,7 @@ import Foundation
     @Published private(set) var didFinishInitialIndexLoad = false
     private var initialIndexChanges = WallpaperIndexStartupChanges()
     private var initialIndexLoadGeneration: UInt64 = 0
+    private var initialMetadataTask: Task<Void, Never>?
     private var initialIndexLoadInFlight = false
     private var initialIndexInternalPublication = false
     private var initialIndexGlobalMutationDepth = 0
@@ -106,6 +107,7 @@ import Foundation
             wallpapers = deduplicatedWallpapersByPath(fallback)
             didFinishInitialIndexLoad = true
             saveWallpapers()
+            scheduleInitialMetadata(wallpapers)
             return
         }
         wallpapers = initialIndexChanges.merged(with: [], materializePatches: true, normalize: normalizedPath)
@@ -198,42 +200,44 @@ import Foundation
         initialIndexInternalPublication = false
         didFinishInitialIndexLoad = true
         didLoad?(removed)
-        scheduleInitialIndexFileSizes(merged)
+        scheduleInitialMetadata(merged)
         return needsSave
     }
 
-    private func scheduleInitialIndexFileSizes(_ snapshot: [VideoWallpaper]) {
-        let missing = snapshot.filter { $0.fileSize == nil }.map { (id: $0.id, path: $0.path) }
+    private func scheduleInitialMetadata(_ rows: [VideoWallpaper]) {
+        let missing = rows.filter { $0.fileSize == nil || $0.duration == nil || $0.resolution == nil }
         guard !missing.isEmpty else { return }
-        let epoch = wallpaperIndexSaveEpoch
-        DispatchQueue.global(qos: .utility).async { [weak self] in
-            let updates = missing.compactMap { item -> (id: String, path: String, size: Int64)? in
-                guard let attributes = try? FileManager.default.attributesOfItem(atPath: item.path),
-                      let size = attributes[.size] as? Int64 else { return nil }
-                return (item.id, item.path, size)
+        initialMetadataTask = Task(priority: .utility) { [weak self] in
+            let (sizes, media) = await Self.initialFileSizes(missing)
+            guard !Task.isCancelled else { return }
+            self?.applyInitialMetadata(sizes)
+            if !media.isEmpty {
+                let updates = await Self.readInitialMetadata(media)
+                guard !Task.isCancelled else { return }
+                self?.applyInitialMetadata(updates)
             }
-            guard !updates.isEmpty else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.wallpaperIndexSaveEpoch == epoch else { return }
-                var wanted: [String: [String: Int64]] = [:]
-                for update in updates where wanted[update.id]?[update.path] == nil {
-                    wanted[update.id, default: [:]][update.path] = update.size
-                }
-                var updated = self.wallpapers
-                var changed = false
-                for index in updated.indices {
-                    let id = updated[index].id, path = updated[index].path
-                    guard let size = wanted[id]?.removeValue(forKey: path) else { continue }
-                    if wanted[id]?.isEmpty == true { wanted.removeValue(forKey: id) }
-                    if updated[index].fileSize == nil {
-                        updated[index].fileSize = size
-                        changed = true
-                    }
-                    if wanted.isEmpty { break }
-                }
-                if changed { self.wallpapers = updated }
-            }
+            self?.initialMetadataTask = nil
         }
+    }
+
+    private func applyInitialMetadata(_ updates: [(RowKey, Metadata)]) {
+        guard !updates.isEmpty else { return }
+        var wanted = Dictionary(updates, uniquingKeysWith: { first, _ in first })
+        var rows = wallpapers
+        var changed = false
+        for i in rows.indices {
+            guard let update = wanted.removeValue(forKey: RowKey(rows[i])) else { continue }
+            var row = rows[i]
+            if row.fileSize == nil { row.fileSize = update.size }
+            if row.duration == nil { row.duration = update.duration }
+            if row.resolution == nil { row.resolution = update.resolution }
+            if row != rows[i] {
+                rows[i] = row
+                changed = true
+            }
+            if wanted.isEmpty { break }
+        }
+        if changed { wallpapers = rows }
     }
 
     private func clearInitialIndexRecoveryAfterSave() {
@@ -242,6 +246,8 @@ import Foundation
     }
 
     private func invalidateInitialIndexLoad() {
+        initialMetadataTask?.cancel()
+        initialMetadataTask = nil
         initialIndexLoadGeneration &+= 1
         initialIndexLoadInFlight = false
         clearInitialIndexRecoveryAfterSave()

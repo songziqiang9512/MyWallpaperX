@@ -5447,8 +5447,20 @@
       ]
     },
     {
+      "id": "video-index-metadata",
+      "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
+      ],
+      "modules": [
+        "test_video_inspector_metadata",
+        "test_wallpaper_library_catalog"
+      ]
+    },
+    {
       "id": "video-index-persistence",
       "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Persistence.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperIndexStore.swift",

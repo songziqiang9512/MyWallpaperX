@@ -6,8 +6,6 @@
 import Foundation
 import AppKit
 import UniformTypeIdentifiers
-import AVFoundation
-import CoreMedia
 
 extension WallpaperManager {
     private struct ImportCounters {
@@ -133,49 +131,11 @@ extension WallpaperManager {
                 }
             }
 
-            // 阶段3：静帧完成后补填 fileSize, duration, resolution，供「按大小排序」直接读缓存，不再做主线程磁盘 I/O。
-            Task {
-                let metadataUpdates = await Self.collectImportedAssetMetadata(for: normalizedURLs)
-                guard !metadataUpdates.isEmpty else { return }
-                await MainActor.run {
-                    guard self.videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-                    self.videoLibrary.applyImportedAssetMetadataUpdates(metadataUpdates, notify: self.notifyThumbnailReady)
-                }
+            Task { @MainActor in
+                await self.videoLibrary.updateImportedMetadata(for: normalizedURLs, epoch: indexEpoch,
+                                                               notify: self.notifyThumbnailReady)
             }
         }
-    }
-
-    nonisolated private static func collectImportedAssetMetadata(for urls: [URL]) async -> [VideoLibraryIndex.ImportedAssetMetadataUpdate] {
-        var updates: [VideoLibraryIndex.ImportedAssetMetadataUpdate] = []
-        updates.reserveCapacity(urls.count)
-
-        for url in urls {
-            guard FileManager.default.fileExists(atPath: url.path) else { continue }
-
-            let asset = AVURLAsset(url: url)
-            let durationSec = (try? await asset.load(.duration))?.seconds
-            let duration = durationSec.map { Int($0.rounded()) }
-
-            var resolution: String?
-            if let track = try? await asset.loadTracks(withMediaType: .video).first,
-               let displaySize = await WallpaperVideoTrackDetails.displaySize(for: track) {
-                resolution = WallpaperVideoTrackDetails.resolutionText(for: displaySize)
-            }
-
-            if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-               let size = attrs[.size] as? Int64 {
-                updates.append(
-                    VideoLibraryIndex.ImportedAssetMetadataUpdate(
-                        path: url.path,
-                        size: size,
-                        duration: duration,
-                        resolution: resolution
-                    )
-                )
-            }
-        }
-
-        return updates
     }
 
     private func prepareImportEntries(
@@ -451,14 +411,5 @@ extension WallpaperManager {
             firstIndexedAt: Date()
         )
         return wallpaper
-    }
-
-    /// 扫描全库并异步修补缺失的元数据（时长、分辨率等）
-    func scanForMissingMetadata() {
-        let missing = wallpapers.filter { $0.duration == nil || $0.resolution == nil }
-        guard !missing.isEmpty else { return }
-        
-        let urls = missing.map { URL(fileURLWithPath: $0.path) }
-        scheduleImportedAssetsProcessing(urls)
     }
 }

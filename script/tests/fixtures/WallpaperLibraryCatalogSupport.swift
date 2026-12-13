@@ -103,7 +103,6 @@ final class WallpaperManager {
     var videoLibrary: WallpaperManager { self }
     @Published var wallpapers: [VideoWallpaper] = []
     @Published var didFinishInitialIndexLoad = false
-    var wallpaperIndexSaveEpoch: UInt64 = 0
     // VIDEO_METADATA_RECEIPT
 }
 nonisolated let catalogHeaderReady = DispatchSemaphore(value: 0)

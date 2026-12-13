@@ -168,16 +168,11 @@ class WallpaperManager: ObservableObject {
         normalizePlaybackSettings()
         videoLibrary.unreadableRecovery = { [weak self] in self?.reportUnreadableInitialIndexChanges() }
         videoLibrary.didLoad = { [weak self] removed in
-            guard let self else { return }
-            self.reconcileInitialVideoSelection(removed: removed)
-            self.scanForMissingMetadata()
+            self?.reconcileInitialVideoSelection(removed: removed)
         }
         videoLibrary.loadWallpapers()
         // Actual playback starts after App has installed the three endpoints.
         // Loading persisted selection must not race their commit callbacks.
-
-        // 后台扫描缺失的视频元数据（时长、分辨率等）
-        scanForMissingMetadata()
 
         // 监听设置变化，自动保存
         $settings

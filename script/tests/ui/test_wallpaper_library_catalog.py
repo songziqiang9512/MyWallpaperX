@@ -20,10 +20,16 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         fixture, controller, paths, inputs = assemble_catalog_fixture()
         size_path = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift"
         size_source = (ROOT / size_path).read_text()
-        for path in (size_path, "script/tests/ui/test_wallpaper_library_catalog.py", "script/tests/ui/test_ui_library_algorithms.py"):
+        metadata_path = "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
+        metadata = (ROOT / metadata_path).read_text()
+        for path in (size_path, metadata_path, "script/tests/ui/test_wallpaper_library_catalog.py", "script/tests/ui/test_ui_library_algorithms.py"):
             inputs[path] = hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
-        sizes = declaration(size_source, "    private func scheduleInitialIndexFileSizes(")
-        fixture = fixture.replace("// VIDEO_METADATA_RECEIPT", sizes.replace("private func", "func", 1))
+        sizes = "\n".join([declaration(metadata, name) for name in (
+            "    nonisolated struct RowKey:", "    nonisolated struct Metadata:",
+            "    @concurrent\n    nonisolated static func initialFileSizes(",
+            "    nonisolated private static func fileSize(")])
+        apply = declaration(size_source, "    private func applyInitialMetadata(")
+        fixture = fixture.replace("// VIDEO_METADATA_RECEIPT", sizes + "\n" + apply.replace("private func", "func", 1))
         image_source = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         load = declaration(image_source, "    func load()")
         callback = "            DispatchQueue.main.async { [weak self] in"

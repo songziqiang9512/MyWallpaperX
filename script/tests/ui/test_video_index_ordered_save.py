@@ -103,11 +103,10 @@ extension WallpaperIndexStore {
     asset_path = Path(cache_assets_override) if cache_assets_override is not None else core / "WallpaperManager+CacheAssets.swift"
     fixture = fixture.replace(declaration(fixture, "    func normalizedPath("), declaration(manager, "    func normalizedPath("))
     if published_assets:
-        size_receipt = "                guard let self, self.wallpaperIndexSaveEpoch == epoch else { return }"
-        if startup.count(size_receipt) != 1:
-            raise AssertionError("one initial size callback receipt required")
-        startup = startup.replace(size_receipt, "                defer { self?.auditInitialSizeCallbacks += 1 }\n" + size_receipt
-            + "\n                let updates = self.auditInitialSizeUpdates ?? updates", 1)
+        start = "            let (sizes, media) = await Self.initialFileSizes(missing)"
+        if startup.count(start) != 1:
+            raise AssertionError("one initial metadata task required")
+        startup = startup.replace(start, "            defer { self?.auditInitialSizeCallbacks += 1 }\n" + start)
         fixture = fixture.replace("@MainActor final class WallpaperManager {", "@MainActor final class WallpaperManager: ObservableObject {")
         current_field = next(line for line in manager.splitlines() if "    @Published var currentWallpaper:" in line)
         fixture = fixture.replace("    var currentWallpaper: VideoWallpaper?", current_field)
@@ -115,7 +114,6 @@ extension WallpaperIndexStore {
         startup = startup.replace("    func scheduleWallpapersAutoPersist() {", "    func scheduleWallpapersAutoPersist() {\n        auditScheduleEntries += 1")
         startup = startup.replace("    var didLoad:", """    var auditScheduleEntries = 0
     var auditInitialSizeCallbacks = 0
-    var auditInitialSizeUpdates: [(id: String, path: String, size: Int64)]?
     var didLoad:""")
     source = startup + "\n" + import_types + "\n" + fixture.replace("// PRODUCTION_METHODS", methods)
     swift = work / "Checks.swift"
@@ -136,7 +134,9 @@ extension WallpaperIndexStore {
         "ImportedVideoPlaybackAdmission.swift", "ImportedVideoAutoplayGate.swift")]
     if published_assets:
         inputs.append(asset_path)
-    return [actual_store, model, swift], {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
+    metadata = [core / "VideoLibraryIndex+Metadata.swift", tree / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift"]
+    inputs.extend(metadata)
+    return [actual_store, model, swift, *metadata], {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
 
 
 class VideoIndexOrderedSaveTests(unittest.TestCase):
@@ -144,15 +144,14 @@ class VideoIndexOrderedSaveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="mwx-video-index-", dir="/private/tmp") as directory:
             work = Path(directory)
             sources, _ = prepare_asset_path_publication_sources(ROOT, work, published_assets=False)
-            actual_store, _, swift = sources
+            actual_store, _, swift, *_ = sources
             binary = work / "checks"
             if evidence := os.environ.get("MWX_VIDEO_INDEX_EVIDENCE"):
                 retained = Path(evidence)
                 retained.mkdir(parents=True, exist_ok=True)
                 (retained / "Checks.swift").write_bytes(swift.read_bytes())
                 (retained / "WallpaperIndexStore.swift").write_bytes(actual_store.read_bytes())
-            build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", str(actual_store),
-                                    str(ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"), str(swift),
+            build = subprocess.run(["xcrun", "swiftc", "-parse-as-library", *map(str, sources),
                                     "-module-cache-path", str(work / "modules"), "-o", str(binary)],
                                    capture_output=True, text=True, timeout=120)
             self.assertEqual(build.returncode, 0, build.stdout + build.stderr)

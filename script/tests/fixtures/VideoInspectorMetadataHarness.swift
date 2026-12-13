@@ -35,8 +35,16 @@ nonisolated final class InspectorMetadataWorkProbe: @unchecked Sendable {
     }
 }
 
-@main struct VideoInspectorMetadataHarness {
+#if CURRENT_IMPORT_METADATA
+@MainActor final class VideoLibraryIndex {
+    var wallpapers: [VideoWallpaper] = []
+    var initialMetadataTask: Task<Void, Never>?
+    var wallpaperIndexSaveEpoch: UInt64 = 0
     // ACTUAL_IMPORT_METADATA
+}
+#endif
+
+@main struct VideoInspectorMetadataHarness {
 
     static func writePNG(_ url: URL) {
         let context = CGContext(data: nil, width: 32, height: 16, bitsPerComponent: 8, bytesPerRow: 0,
@@ -82,7 +90,42 @@ nonisolated final class InspectorMetadataWorkProbe: @unchecked Sendable {
             try await VideoTrackMetadataFixtures.writeAudioOnlyMOV(audioOnly)
             cases.append(("known-no-video-track", audioOnly, 65, "320×180", nil, reading, "1:05", "0:01", unknown, unknown))
             let sources = [diagonal, opposite, h264, original, audioOnly]
-            let imported = await collectImportedAssetMetadata(for: sources)
+            let index = VideoLibraryIndex()
+            index.wallpapers = [
+                .init(title: "complete", path: diagonal.path, duration: 3, resolution: "kept"),
+                .init(title: "duration", path: opposite.path, duration: 12),
+                .init(title: "resolution", path: h264.path, resolution: "original"),
+                .init(title: "both missing", path: original.path),
+                .init(title: "audio", path: audioOnly.path, duration: 14),
+                .init(title: "offline", path: missing.path, resolution: "offline")
+            ]
+            index.scheduleInitialMetadata(index.wallpapers)
+            await index.initialMetadataTask?.value
+            let rows = index.wallpapers
+            checks["initial-index-preserves-known-fields-and-offline-rows"] = rows.count == 6
+                && rows.map(\.duration) == [3, 12, 1, 1, 14, nil]
+                && rows.map(\.resolution) == ["kept", "68 × 68", "original", "64 × 32", nil, "offline"]
+            let work = [diagonal, opposite, h264, original, audioOnly, missing].map { InspectorMetadataWorkProbe.shared.snapshot($0.path) }
+            for (stage, counts) in [("library-asset", [0,1,1,1,1,0]), ("library-duration", [0,0,1,1,0,0]),
+                                    ("library-track", [0,1,0,1,1,0])] {
+                checks["startup-work-" + stage] = work.map { $0[stage, default: []].count } == counts
+                    && work.allSatisfy { !$0[stage, default: []].contains(true) }
+            }
+            index.wallpapers = [.init(title: "edited", path: original.path)]
+            index.scheduleInitialMetadata(index.wallpapers)
+            index.wallpapers[0].duration = 102
+            await index.initialMetadataTask?.value
+            checks["startup-late-read-keeps-newer-metadata"] = index.wallpapers[0].duration == 102
+                && index.wallpapers[0].resolution == "64 × 32"
+            index.scheduleInitialMetadata(index.wallpapers)
+            checks["startup-complete-row-schedules-no-track-work"] = index.initialMetadataTask == nil
+            index.wallpapers = [.init(title: "retired", path: original.path)]
+            index.scheduleInitialMetadata(index.wallpapers)
+            let replacement = VideoWallpaper(title: "new", path: original.path)
+            index.wallpapers = [replacement]
+            await index.initialMetadataTask?.value
+            checks["startup-does-not-write-to-reimported-path"] = index.wallpapers == [replacement]
+            let imported = await VideoLibraryIndex.readImportedMetadata(sources)
             checks["import-index-reports-display-bounds-for-real-track-matrix-variants"] =
                 imported.map(\.resolution) == ["68 × 68", "68 × 68", "32 × 64", "64 × 32", nil]
             checks["import-index-keeps-source-identity-length-and-duration"] = imported.map(\.path) == sources.map(\.path) && imported.allSatisfy {

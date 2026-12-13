@@ -27,7 +27,7 @@ TRACK_DETAILS = ROOT / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift"
 MODEL = ROOT / "MyWallpaperX/Models/VideoWallpaper.swift"
 FIXTURE = ROOT / "script/tests/fixtures/VideoInspectorMetadataHarness.swift"
 MEDIA_FIXTURE = FIXTURE.with_name("VideoTrackMetadataFixtures.swift")
-IMPORT_PROCESSING = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift"
+METADATA = ROOT / "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift"
 
 
 def observe_production(source):
@@ -68,13 +68,25 @@ class VideoInspectorMetadataTests(unittest.TestCase):
         paths = [SUPPORT, *track_sources, MODEL, FIXTURE, MEDIA_FIXTURE, Path(__file__).resolve()]
         import_flags = []
         if track_sources:
-            imports = IMPORT_PROCESSING.read_text()
-            index = IMPORT_PROCESSING.with_name("VideoLibraryIndex.swift")
-            update = declaration(index.read_text(), "    nonisolated struct ImportedAssetMetadataUpdate:")
-            import_reader = "enum VideoLibraryIndex {\n" + update + "\n}\n" + declaration(
-                imports, "    nonisolated private static func collectImportedAssetMetadata(")
-            fixture = fixture.replace("    // ACTUAL_IMPORT_METADATA", import_reader)
-            paths.extend([IMPORT_PROCESSING, index])
+            index = METADATA.with_name("VideoLibraryIndex.swift")
+            owner = index.read_text()
+            methods = '\n'.join(declaration(owner, name) for name in (
+                "    nonisolated struct ImportedAssetMetadataUpdate:", "    private func normalizedPath(",
+                "    private func scheduleInitialMetadata(", "    private func applyInitialMetadata(",
+                "    func applyImportedAssetMetadataUpdates("))
+            reader = METADATA.read_text()
+            for marker, name in [('let asset = AVURLAsset(url: url)', 'library-asset'),
+                                 ('let time = try? await asset.load(.duration)', 'library-duration'),
+                                 ('let track = try? await asset.loadTracks(withMediaType: .video).first', 'library-track')]:
+                self.assertEqual(reader.count(marker), 1)
+                probe = f'InspectorMetadataWorkProbe.shared.record(url.path, stage: "{name}")'
+                if name == 'library-asset':
+                    reader = reader.replace(marker, probe + '\n            ' + marker)
+                else:
+                    reader = reader.replace(marker, '{ ' + probe + '; return true }(), ' + marker)
+            fixture = fixture.replace("    // ACTUAL_IMPORT_METADATA", methods.replace('    private func ', '    func '))
+            fixture += '\n' + reader
+            paths.extend([METADATA, index])
             import_flags = ["-D", "CURRENT_IMPORT_METADATA"]
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-inspector-metadata-", dir="/private/tmp") as folder:

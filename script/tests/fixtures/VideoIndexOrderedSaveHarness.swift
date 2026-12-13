@@ -44,7 +44,6 @@ nonisolated enum WallpaperPlaybackSequence {
     // PRODUCTION_METHODS
 
     nonisolated func normalizedSourcePathExists(_ path: String) -> Bool { path != "/fixture/bundled-old.mp4" }
-    func scanForMissingMetadata() {}
     func normalizedPath(_ path: String) -> String { URL(fileURLWithPath: path).standardizedFileURL.path }
     func startInitialLoad() { videoLibrary.loadWallpapers() }
     func pathExists(_ path: String) -> Bool { true }
@@ -633,7 +632,6 @@ extension VideoIndexOrderedSaveChecks {
             try store.saveWallpapers(rows); store.clearAudit()
             manager.auditPublications = 0; manager.auditCurrentPublications = 0; manager.videoLibrary.auditScheduleEntries = 0
             manager.videoLibrary.auditInitialSizeCallbacks = 0
-            manager.videoLibrary.auditInitialSizeUpdates = nil
             manager.observeAssetPublication()
         }
         func settle() {
@@ -830,22 +828,17 @@ extension VideoIndexOrderedSaveChecks {
         let expectedTyped = [typedA, duplicateA, knownB, missingB, typedIDFirst, typedIDSecond,
             typedPathFirst, typedPathSecond, typedUnicode, unicodeSecond, wrongID, wrongPath]
         try seed([a, b], current: a)
-        _ = manager.videoLibrary.settleInitialIndex(.init(wallpapers: [missingA], initialized: true))
-        try seed([a, b], current: a)
         // This typed callback boundary deliberately contains rows SQLite's
         // id/path constraints reject. Keep its original legal database and
         // suppress persistence only during this synthetic publication.
         manager.cancellables.removeAll()
         manager.videoLibrary.initialIndexInternalPublication = true
         manager.videoLibrary.wallpapers = typedRows
-        manager.videoLibrary.auditInitialSizeUpdates = [(missingA.id, missingA.path, 101), (missingA.id, missingA.path, 202),
-            (missingB.id, missingB.path, 303), (missingB.id, missingB.path, 404),
-            (idSecond.id, idSecond.path, 12), (idFirst.id, idFirst.path, 11),
-            (pathSecond.id, sharedPath, 14), (pathFirst.id, sharedPath, 13),
-            (unicodeSecond.id, unicodeSecond.path, 515), (unicodeFirst.id, unicodeFirst.path, 616)]
+        let receipts: [(VideoWallpaper, Int64)] = [(missingA, 101), (missingA, 202), (missingB, 303), (missingB, 404),
+            (idSecond, 12), (idFirst, 11), (pathSecond, 14), (pathFirst, 13), (unicodeSecond, 515), (unicodeFirst, 616)]
         manager.videoLibrary.$wallpapers.dropFirst().sink { [weak manager] _ in manager?.auditPublications += 1 }.store(in: &manager.cancellables)
         manager.$currentWallpaper.dropFirst().sink { [weak manager] _ in manager?.auditCurrentPublications += 1 }.store(in: &manager.cancellables)
-        wait("typed first-pair size callback") { manager.videoLibrary.auditInitialSizeCallbacks == 1 }
+        manager.videoLibrary.applyInitialMetadata(receipts.map { (.init($0.0), .init(size: $0.1)) })
         manager.videoLibrary.initialIndexInternalPublication = false
         try capture("initialSizeTypedPairs", expectedRows: expectedTyped, expectedCurrent: a, expectedDatabase: [a, b],
             extra: ["unicodeStringsUseOriginalEquality": unicodeFirst.id == unicodeSecond.id && unicodeFirst.path == unicodeSecond.path])
