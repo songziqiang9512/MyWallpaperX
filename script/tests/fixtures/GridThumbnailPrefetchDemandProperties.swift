@@ -37,7 +37,13 @@ import Foundation
                let lastVisible = visible.max(), lastVisible < count - 1,
                first != lastVisible + 1 { directionMismatch += 1 }
         }
+        let reverse = GridThumbnailPrefetchDemand.indices(visibleIndices: [11, 10, 10, -1, 50],
+            predictedIndices: [19, 21, 19, 17, 8, 9, 17, -1, 31], itemCount: 30, neighborLimit: 7, direction: -1, forwardBias: 2)
+        let overBudget = GridThumbnailPrefetchDemand.indices(visibleIndices: [10, 11],
+            predictedIndices: Array(20...25), itemCount: 30, neighborLimit: 7, direction: 1, forwardBias: 2)
         let checks = [
+            "reverseLandingDeduplicatesInTravelOrder": reverse == [9, 8, 17, 19, 21, 12, 7],
+            "oneUnfundedLandingItemRestoresAllNeighbors": overBudget == [12, 13, 9, 14, 15, 8, 16],
             "prefetchIndicesStayInBounds": outOfBounds == 0,
             "prefetchIndicesAreUnique": duplicates == 0,
             "prefetchIndicesRespectLimit": overLimit == 0,
