@@ -450,7 +450,7 @@ final class AppKitSteamWorkshopBrowserContainerView: NSView, ModuleFocusable, NS
         let isPaginationAppend = !previousOrderedIDs.isEmpty && orderedIDs.count > previousOrderedIDs.count && orderedIDs.prefix(previousOrderedIDs.count).elementsEqual(previousOrderedIDs)
         let animate = !isPaginationAppend && !cardTransitions.isActive
             && SteamWorkshopGridLayoutSupport.shouldAnimateChange(
-                from: previousOrderedIDs, to: orderedIDs, visibleCount: collectionView.indexPathsForVisibleItems().count,
+                from: previousItemsByID, to: itemsByID, visibleCount: collectionView.indexPathsForVisibleItems().count,
                 reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         let oldDocumentHeight = scrollView.documentView?.bounds.height ?? collectionView.bounds.height
         let oldViewportHeight = scrollView.contentView.bounds.height

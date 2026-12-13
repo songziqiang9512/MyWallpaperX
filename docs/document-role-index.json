@@ -159,10 +159,10 @@
       "lastReviewed": "2026-12-14",
       "reviewBasis": {
         "kind": "navigation-audit",
-        "sourceSHA256": "87467a702d87649b206d6155fd44437c6dceed4093274ff9912c27f8cf74da90",
+        "sourceSHA256": "bb005ef7aa075893e93fa6f2e082cb03f5019bfb140fb8238705bd56c622652b",
         "method": "document_registry --audit + document_health --check",
-        "scope": "核对网格更新、视口预取和账号内任务投影的入口与测试。",
-        "limitations": "仅核对变更范围内的入口与链接，不据此推断全部运行行为或兼容性。"
+        "scope": "核对 Steam 网格快照动画的增删阈值、跳过条件及原生网格回归入口。",
+        "limitations": "仅核对网格变更范围的文档和链接，不据此判断 AppKit 动画或真实账号行为。"
       }
     },
     {

@@ -10,12 +10,21 @@ enum SteamWorkshopGridLayoutSupport {
         left: WallpaperLibraryGridMetrics.edgeInset, bottom: WallpaperLibraryGridMetrics.bottomInset,
         right: WallpaperLibraryGridMetrics.edgeInset)
 
-    static func shouldAnimateChange(from previous: [String], to next: [String],
+    static func shouldAnimateChange(from previous: SteamWorkshopGridItems, to next: SteamWorkshopGridItems,
                                     visibleCount: Int, reduceMotion: Bool) -> Bool {
-        guard !reduceMotion, !previous.isEmpty, previous != next else { return false }
-        let oldIDs = Set(previous), newIDs = Set(next)
-        let changes = oldIDs.symmetricDifference(newIDs).count
-        return changes <= max(20, visibleCount + 20)
+        guard !reduceMotion, !previous.rows.isEmpty, previous.orderedIDs != next.orderedIDs else { return false }
+        let limit = max(20, visibleCount + 20)
+        let (smaller, larger) = previous.rows.count <= next.rows.count
+            ? (previous.orderedIDs, next.indexByID) : (next.orderedIDs, previous.indexByID)
+        // Unique IDs: each unmatched row on the smaller side adds a removal
+        // and an insertion beyond the difference in list sizes.
+        var changes = larger.count - smaller.count
+        guard changes <= limit else { return false }
+        for id in smaller where larger[id] == nil {
+            changes += 2
+            if changes > limit { return false }
+        }
+        return true
     }
 }
 

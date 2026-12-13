@@ -286,12 +286,19 @@ final class GridCell: NSCollectionViewItem {
         browser.refreshFooterState()
         checks["footerRemovalPublishesEvenAfterStateChanged"] = pump { idle() && browser.dataSource.snapshot().itemIdentifiers.isEmpty }
         let policy = SteamWorkshopGridLayoutSupport.shouldAnimateChange
-        checks["smallDeletionUsesNaturalAnimation"] = policy(all.map(\.id), removed.map(\.id), 9, false)
-        checks["reducedMotionDisablesMovement"] = !policy(all.map(\.id), removed.map(\.id), 9, true)
-        checks["largeRemovalAvoidsAnimationStorm"] = !policy(all.map(\.id), ["36"], 3, false)
-        checks["explicitReorderUsesNativeMovementAnimation"] = policy(["1", "2", "3"], ["3", "1", "2"], 3, false)
-        checks["noChangeDoesNotAnimate"] = !policy(["1"], ["1"], 3, false)
-        checks["initialLoadDoesNotAnimate"] = !policy([], ["1"], 3, false)
+        let original = SteamWorkshopGridItems(all), shorter = SteamWorkshopGridItems(removed)
+        let single = SteamWorkshopGridItems([GridEntry(id: "36")])
+        checks["smallDeletionUsesNaturalAnimation"] = policy(original, shorter, 9, false)
+        checks["reducedMotionDisablesMovement"] = !policy(original, shorter, 9, true)
+        checks["largeRemovalAvoidsAnimationStorm"] = !policy(original, single, 3, false)
+        checks["explicitReorderUsesNativeMovementAnimation"] = policy(original, SteamWorkshopGridItems(Array(all.reversed())), 3, false)
+        checks["noChangeDoesNotAnimate"] = !policy(single, single, 3, false)
+        checks["initialLoadDoesNotAnimate"] = !policy(SteamWorkshopGridItems(), single, 3, false)
+        let fresh = (1...13).map { GridEntry(id: "new-\($0)") }
+        let exact = SteamWorkshopGridItems(Array(all.dropLast(13)) + fresh.prefix(12))
+        let over = SteamWorkshopGridItems(Array(all.dropLast(13)) + fresh)
+        checks["thirteenRemovalsAndTwelveAddsMeetLimit"] = policy(original, exact, 5, false) && policy(exact, original, 5, false)
+        checks["thirteenReplacementsExceedLimit"] = !policy(original, over, 5, false)
         window.close()
         print(String(data: try JSONSerialization.data(withJSONObject: checks, options: [.sortedKeys]), encoding: .utf8)!)
     }
