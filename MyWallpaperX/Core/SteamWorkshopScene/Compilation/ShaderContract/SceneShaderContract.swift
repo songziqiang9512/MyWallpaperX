@@ -271,22 +271,22 @@ nonisolated struct SceneShaderContractSourceParser {
         let diagnostics: [SceneShaderContract.Diagnostic]
     }
 
+    private static let includePattern = try? NSRegularExpression(
+        pattern: #"^\s*#\s*include\s*[\"<]([^\">]+)[\">]"#
+    )
+    private static let declarationPattern = try? NSRegularExpression(
+        pattern: #"^\s*(uniform|attribute|varying)\s+((?:(?:lowp|mediump|highp)\s+)?[A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\[[^\]\r\n]*\])?\s*;"#,
+        options: [.caseInsensitive]
+    )
+    private static let markerPattern = try? NSRegularExpression(
+        pattern: #"(\[(?:COMBO_DISABLED|COMBO_OFF|COMBO|OFF_COMBO|PASS)\]|\bOFF_COMBO\b)"#,
+        options: [.caseInsensitive]
+    )
+
     nonisolated func parse(
         _ source: String,
         stageRelativePath: String
     ) -> Result {
-        let includePattern = try? NSRegularExpression(
-            pattern: #"^\s*#\s*include\s*[\"<]([^\">]+)[\">]"#
-        )
-        let declarationPattern = try? NSRegularExpression(
-            pattern: #"^\s*(uniform|attribute|varying)\s+((?:(?:lowp|mediump|highp)\s+)?[A-Za-z_][A-Za-z0-9_]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(\[[^\]\r\n]*\])?\s*;"#,
-            options: [.caseInsensitive]
-        )
-        let markerPattern = try? NSRegularExpression(
-            pattern: #"(\[(?:COMBO_DISABLED|COMBO_OFF|COMBO|OFF_COMBO|PASS)\]|\bOFF_COMBO\b)"#,
-            options: [.caseInsensitive]
-        )
-
         var includes: [SceneShaderContract.Include] = []
         var annotations: [SceneShaderContract.Annotation] = []
         var declarations: [SceneShaderContract.Declaration] = []
@@ -305,12 +305,12 @@ nonisolated struct SceneShaderContractSourceParser {
             )
             let code = lexical.code
 
-            if let match = firstMatch(includePattern, in: code),
+            if let match = firstMatch(Self.includePattern, in: code),
                let path = capture(1, match: match, in: code) {
                 includes.append(.init(relativePath: path, raw: line, line: lineNumber))
             }
 
-            let declarationMatch = firstMatch(declarationPattern, in: code)
+            let declarationMatch = firstMatch(Self.declarationPattern, in: code)
             if let match = declarationMatch,
                let kindRaw = capture(1, match: match, in: code)?.lowercased(),
                let kind = SceneShaderContract.DeclarationKind(rawValue: kindRaw),
@@ -338,7 +338,7 @@ nonisolated struct SceneShaderContractSourceParser {
             // "[COMBO]" — stay ordinary comments instead of reporting
             // malformed JSON for the trailing prose.
             let trimmedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            let markerMatch = markerPattern?.matches(
+            let markerMatch = Self.markerPattern?.matches(
                 in: body, range: NSRange(body.startIndex..., in: body)
             ).first { match in
                 guard let markerText = capture(1, match: match, in: body),

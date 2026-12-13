@@ -155,6 +155,22 @@ private func lexicalRows(_ url: URL) throws -> [LexicalRow] {
 @main
 private struct ShaderContractHarness {
     static func main() throws {
+        if CommandLine.arguments[1] == "--parallel-contracts" {
+            DispatchQueue.concurrentPerform(iterations: 64) { index in
+                let source = "#include \"雪/\(index).glsl\"\n"
+                    + "UNIFORM vec2 gain\(index); // [pass] next\(index)\n"
+                    + "// [COMBO] {"
+                let path = "test\(index).frag"
+                let result = SceneShaderContractSourceParser().parse(source, stageRelativePath: path)
+                precondition(result.includes.map(\.relativePath) == ["雪/\(index).glsl"])
+                precondition(result.declarations.map(\.name) == ["gain\(index)"])
+                precondition(result.annotations.map(\.value) == [.string("next\(index)")])
+                precondition(result.diagnostics.map(\.code) == [.malformedAnnotation])
+                precondition(result.diagnostics.first?.relativePath == path && result.diagnostics.first?.line == 3)
+            }
+            print("parallel-contracts-ok")
+            return
+        }
         if CommandLine.arguments[1] == "--path-names" {
             let root = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
             let references = try JSONDecoder().decode([String].self,
@@ -334,6 +350,12 @@ class SceneShaderContractTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.build_directory.cleanup()
+
+    def test_concurrent_source_parses_keep_matches_and_errors_local(self):
+        result = subprocess.run([str(self.binary), "--parallel-contracts"], cwd=REPO_ROOT,
+                                capture_output=True, text=True, timeout=30)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), "parallel-contracts-ok")
 
     def test_lexical_segments_match_original_function_and_keep_projection(self):
         cases = []
