@@ -442,14 +442,19 @@ nonisolated final class WallpaperFileTransfer: @unchecked Sendable {
         var playback: [WallpaperReference] = []
         value.captureApplyIntent = { let token = gate.claim(); return { gate.isCurrent(token) } }
         value.requestLibraryPlayback = { playback.append($0) }
+        var recordAtPublication: OnlineImageLocalRecord?
         let observation = value.$snapshot.sink { snapshot in
-            if snapshot.records.contains(where: { $0.id == item.id }) { value.cancel(item.id) }
+            if snapshot.records.contains(where: { $0.id == item.id }) {
+                recordAtPublication = value.record(for: item.id.reference)
+                value.cancel(item.id)
+            }
         }
         value.download(item, apply: true)
         try await eventually("postcommit cancel transfer") { transfer.starts("commit-cancel") == 1 }
         transfer.finish("commit-cancel", bytes: png)
         try await drained(value, "postcommit cancel")
         let record = value.record(for: item.id.reference)
+        check("lookup-sees-committed-record-during-publication", recordAtPublication != nil && recordAtPublication == record)
         let committed = record.flatMap { value.localURL(for: $0) }
         check("cancel-at-publication-keeps-committed-file-and-receipt", committed.map { FileManager.default.fileExists(atPath: $0.path) } == true)
         check("cancel-at-publication-suppresses-automatic-apply", playback.isEmpty)

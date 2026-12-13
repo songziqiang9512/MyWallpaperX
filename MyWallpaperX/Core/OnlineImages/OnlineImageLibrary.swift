@@ -31,7 +31,7 @@ import Foundation
     private var pixivPreparation: Task<Void, Never>?
     private var isPixivPrepared = false
     private var pixivLogoutEpoch: UInt64 = 0
-    private var recordsByID: [OnlineImageAssetID: OnlineImageLocalRecord] = [:]
+    private var recordIndex: (records: [OnlineImageLocalRecord], indices: [OnlineImageAssetID: Int]) = ([], [:])
     private struct Transfer {
         let id: UUID
         let task: Task<Void, Never>
@@ -249,8 +249,8 @@ import Foundation
     }
 
     func record(for reference: WallpaperReference) -> OnlineImageLocalRecord? {
-        guard let id = OnlineImageAssetID(reference: reference) else { return nil }
-        return recordsByID[id]
+        guard let id = OnlineImageAssetID(reference: reference), let index = recordIndex.indices[id] else { return nil }
+        return recordIndex.records[index]
     }
 
     func localURL(for record: OnlineImageLocalRecord) -> URL? { try? store.fileURL(for: record) }
@@ -668,7 +668,11 @@ import Foundation
 
     private func accept(_ value: OnlineImageLocalSnapshot) {
         guard value.revision >= snapshot.revision else { return }
-        recordsByID = Dictionary(value.records.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        var indices = Dictionary<OnlineImageAssetID, Int>(minimumCapacity: value.records.count)
+        for index in value.records.indices { indices[value.records[index].id] = index }
+        // @Published observers can look up incoming rows before snapshot itself has changed.
+        // Keep the indices paired with the exact array they index, sharing its storage.
+        recordIndex = (value.records, indices)
         snapshot = value
     }
 
