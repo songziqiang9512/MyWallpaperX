@@ -167,6 +167,24 @@ private final class GridAnimationUnavailableCell: NSCollectionViewItem {
         }
         WallpaperLibraryGridAnimationProbe.holding = true
         publish(reverse); settle()
+        let changedOwner = reverse[1].reference
+        let pendingRows = reverse.reversed().map { item in
+            WallpaperContentItem(reference: item.reference,
+                providerReference: item.reference == changedOwner ? reverse[2].providerReference : item.providerReference,
+                locator: item.locator, title: "Queued " + item.title, kind: item.kind,
+                publishedAvailability: item.publishedAvailability, capabilities: item.capabilities,
+                metadata: item.metadata, acquisition: item.acquisition, update: item.update, aliases: item.aliases)
+        }
+        publish(pendingRows)
+        let pendingCells = cells()
+        checks["reflow-queued-order-keeps-native-positions-and-owner-until-completion"] =
+            grid.items.count == reverse.count && zip(grid.items, reverse).allSatisfy {
+                $0.reference == $1.reference && $0.providerReference == $1.providerReference
+            }
+        checks["reflow-queued-feedback-follows-surviving-reference-not-incoming-index"] = reverse.allSatisfy { previous in
+            let expected = previous.reference == changedOwner ? previous.title : "Queued " + previous.title
+            return (pendingCells[previous.reference] as? GridAnimationCell)?.label.stringValue == expected
+        }
         publish(replacement)
         checks["reflow-real-cell-replacement-does-not-nest-reload-inside-running-batch"] = cells()[replaceReference] is GridAnimationCell
             && WallpaperLibraryGridAnimationProbe.pending.count == 1

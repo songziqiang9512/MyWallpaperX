@@ -212,7 +212,7 @@ import AppKit
                 header: Header? = nil, footerText: String? = nil, animatesStructure: Bool = true) {
         loadViewIfNeeded()
         let orderChanged = self.items.count != items.count
-            || !self.items.elementsEqual(items, by: { $0.reference == $1.reference })
+            || items.indices.contains { self.items[$0].reference != items[$0].reference }
         let zoomChanged = self.preferredColumns != preferredColumns
         let headerChanged = headerContent?.view !== header?.view
         let footerChanged = footerLabel.stringValue.isEmpty != (footerText?.isEmpty != false)
@@ -241,12 +241,12 @@ import AppKit
             selectionPan.isEnabled = true
         }
         if isAnimatingChanges {
-            let values = Dictionary(uniqueKeysWithValues: items.map { ($0.reference, $0) })
-            let replacesCell = zip(self.items, items).contains {
-                $0.reference == $1.reference && $0.providerReference.provider != $1.providerReference.provider
+            let indices = Self.positions(in: items)
+            let replacesCell = (0..<min(self.items.count, items.count)).contains {
+                self.items[$0].reference == items[$0].reference && self.items[$0].providerReference.provider != items[$0].providerReference.provider
             } || collection.visibleItems().contains { cell in
-                guard let reference = cell.representedObject as? WallpaperReference, let value = values[reference] else { return false }
-                return needsCellReplacement?(cell, value) == true
+                guard let reference = cell.representedObject as? WallpaperReference, let index = indices[reference] else { return false }
+                return needsCellReplacement?(cell, items[index]) == true
             }
             let animateQueued = animatesStructure && (queuedUpdate?.page != page || queuedUpdate?.animatesStructure != false)
             queuedUpdate = nil
@@ -259,16 +259,17 @@ import AppKit
                 if self.page == page, !resetScroll {
                     // Keep native counts fixed until the batch completes, but
                     // project live switch/stop feedback onto surviving cells.
-                    self.items = self.items.map { previous in
-                        guard let next = values[previous.reference], next.providerReference.provider == previous.providerReference.provider else { return previous }
-                        return next
+                    let previous = self.items
+                    self.items = previous.indices.map { old in
+                        guard let index = indices[previous[old].reference],
+                              items[index].providerReference.provider == previous[old].providerReference.provider else { return previous[old] }
+                        return items[index]
                     }
                     self.selection = selection
                     applyNativeSelection()
                 } else { cancelViewport() }
                 return
             }
-
         }
 
         if orderChanged { lastViewportOffsetY = nil }
@@ -301,10 +302,10 @@ import AppKit
             && !self.items.isEmpty && viewportIsVisible
         var incoming: [WallpaperReference: Int] = [:]
         if animateStructure {
-            incoming = Dictionary(uniqueKeysWithValues: items.indices.lazy.map { (items[$0].reference, $0) })
-            animateStructure = !self.items.contains { previous in
-                guard let index = incoming[previous.reference] else { return false }
-                return previous.providerReference.provider != items[index].providerReference.provider
+            incoming = Self.positions(in: items)
+            animateStructure = !self.items.indices.contains { old in
+                guard let index = incoming[self.items[old].reference] else { return false }
+                return self.items[old].providerReference.provider != items[index].providerReference.provider
             }
             if animateStructure, let needsCellReplacement {
                 animateStructure = !collection.visibleItems().contains { cell in
@@ -321,7 +322,6 @@ import AppKit
             for cell in collection.visibleItems() where (cell.representedObject as? WallpaperReference).flatMap({ incoming[$0] }) == nil {
                 invalidateAccessibilityActivation(cell); setCellVisible?(cell, nil)
             }
-
         } else if reloadTopology {
             collection.visibleItems().forEach { invalidateAccessibilityActivation($0); setCellVisible?($0, nil) }
         } else if !replacedCells.isEmpty {
@@ -354,9 +354,7 @@ import AppKit
                             self.collection.insertItems(at: [IndexPath(item: destination, section: 0)])
                         default: break
                         }
-
                     }
-
                 }, completionHandler: { [weak self] _ in
                     guard let self else { return }
                     self.isAnimatingChanges = false
@@ -531,11 +529,17 @@ import AppKit
         guard let index, items.indices.contains(index.item) else { return nil }
         return items[index.item]
     }
+    private static func positions(in rows: [WallpaperContentItem]) -> [WallpaperReference: Int] {
+        Dictionary(uniqueKeysWithValues: rows.indices.lazy.map { (rows[$0].reference, $0) })
+    }
     private func refreshVisibleCells() {
-        let values = isAnimatingChanges ? Dictionary(uniqueKeysWithValues: items.map { ($0.reference, $0) }) : [:]
+        // During a native move, paths can lag and callbacks may update items.
+        let snapshot = isAnimatingChanges ? items : []
+        let indices = Self.positions(in: snapshot)
         for path in collection.indexPathsForVisibleItems() {
             guard let cell = collection.item(at: path) else { continue }
-            let value = isAnimatingChanges ? (cell.representedObject as? WallpaperReference).flatMap { values[$0] } : item(at: path)
+            let value = isAnimatingChanges ? (cell.representedObject as? WallpaperReference)
+                .flatMap { indices[$0] }.map { snapshot[$0] } : item(at: path)
             guard let value else { continue }
             if isAnimatingChanges, needsCellReplacement?(cell, value) == true { continue }
             updateCell?(cell, value, state(for: value))
