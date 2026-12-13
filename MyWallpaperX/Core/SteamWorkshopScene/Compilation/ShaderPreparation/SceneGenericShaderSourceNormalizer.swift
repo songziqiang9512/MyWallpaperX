@@ -452,7 +452,7 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                 if stage == "fragment" {
                     interface.append("layout(location = 0) out vec4 mwxFragColor;")
                 }
-                return ([
+                var lines: [String] = [
                     "#version 450",
                     "#define mul(x, y) ((y) * (x))",
                     unsignedCastDeclaration,
@@ -488,10 +488,14 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                     // sites are pure; keep it that way.
                     "#define fmod(x, y) ((x) - (y) * trunc((x) / (y)))",
                     "layout(std140, set = 0, binding = 8) uniform MWXUniforms {",
-                ] + uniformLines + ["};"]
-                    + SceneGenericShaderTextureSamplingNormalizer.supportLines()
-                    + samplerLines + interface + [value.body])
-                    .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
+                ]
+                lines.append(contentsOf: uniformLines)
+                lines.append("};")
+                lines.append(contentsOf: SceneGenericShaderTextureSamplingNormalizer.supportLines())
+                lines.append(contentsOf: samplerLines)
+                lines.append(contentsOf: interface)
+                lines.append(value.body)
+                return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
             }
             let activeAudioSpectrumArrays = Set(activeUniforms.filter { name in
                 guard let declaration = [vertex, fragment]
@@ -721,13 +725,6 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                   assignment < 2 || tokens[assignment - 2].text != ".",
                   let function = unit.functions.first(where: { $0.bodyRange.contains(assignment) })
             else { continue }
-            let exclusions = unit.functions.filter { $0 != function }.map {
-                $0.headerRange.lowerBound..<$0.bodyRange.upperBound
-            }
-            let values = SceneAuthoredShaderSyntaxAnalyzer.consistentValueDeclarations(
-                in: tokens, excluding: exclusions, before: assignment
-            )
-            guard values[tokens[assignment - 1].text]?.type == "float4" else { continue }
             var input = assignment + 1
             var parentheses: [Int] = []
             while input < function.bodyRange.upperBound, tokens[input].text == "(" {
@@ -752,7 +749,15 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
                   declarations.count == 1, let declaration = declarations.first,
                   declaration.storage == .uniform,
                   isAudioSpectrumArray(.init(storage: "uniform", type: declaration.typeName,
-                      name: declaration.name, count: declaration.arraySize)),
+                      name: declaration.name, count: declaration.arraySize)) else { continue }
+            // Only a complete audio array read needs the full scope and type analysis.
+            let exclusions = unit.functions.filter { $0 != function }.map {
+                $0.headerRange.lowerBound..<$0.bodyRange.upperBound
+            }
+            let values = SceneAuthoredShaderSyntaxAnalyzer.consistentValueDeclarations(
+                in: tokens, excluding: exclusions, before: assignment
+            )
+            guard values[tokens[assignment - 1].text]?.type == "float4",
                   SceneAuthoredShaderGlobalReferenceAnalyzer.exactReferenceIndices(
                       declaration.name, in: unit
                   )?.contains(input) == true,
@@ -792,13 +797,13 @@ nonisolated enum SceneGenericShaderSourceNormalizer {
             edits.append((helper.declaration, helper.declaration, helper.source))
         }
         for index in tokens.indices {
-            guard let declaration = unit.declarations.first(where: { $0.name == tokens[index].text }),
+            guard index + 1 < tokens.count, tokens[index + 1].text == "[",
+                  index == 0 || tokens[index - 1].text != ".",
+                  let declaration = unit.declarations.first(where: { $0.name == tokens[index].text }),
                   declaration.storage == .uniform, declaration.typeName == "float",
                   let count = declaration.arraySize,
                   isAudioSpectrumArray(.init(storage: "uniform", type: "float",
                       name: declaration.name, count: count)),
-                  index == 0 || tokens[index - 1].text != ".",
-                  index + 1 < tokens.count, tokens[index + 1].text == "[",
                   let rowEnd = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: index + 1, tokens: tokens),
                   rowEnd + 1 < tokens.count, tokens[rowEnd + 1].text == "[",
                   let componentEnd = SceneAuthoredShaderTokenScanner.matchingDelimiter(at: rowEnd + 1, tokens: tokens),

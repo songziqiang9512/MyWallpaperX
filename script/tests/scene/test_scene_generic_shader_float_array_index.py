@@ -171,6 +171,24 @@ void main() {
         linked = self._link(output)
         self.assertEqual(linked.returncode, 0, linked.stdout + linked.stderr)
 
+    def test_scalar_and_packed_audio_assignments_keep_distinct_views(self) -> None:
+        result, output = self._normalize("""uniform float g_AudioSpectrum32Right[32];
+void main() {
+    int row = 2;
+    float scalar = g_AudioSpectrum32Right[row];
+    float adjusted = scalar * 0.5;
+    float4 lanes = ((g_AudioSpectrum32Right[row]));
+    gl_FragColor = lanes + vec4(adjusted);
+}
+""", through_shared_preparation=True)
+        self.assertTrue(result["ok"], result)
+        self.assertTrue(result["canonicalizationIsIdempotent"], result)
+        source = output.read_text(encoding="utf-8")
+        self.assertIn("float scalar = g_AudioSpectrum32Right[row];", source)
+        self.assertEqual(source.count("g_AudioSpectrum32Right[row]"), 1)
+        linked = self._link(output)
+        self.assertEqual(linked.returncode, 0, linked.stdout + linked.stderr)
+
     def test_shared_preparation_preserves_contiguous_audio_index_composition(self) -> None:
         # Exercise the production ordering, including scalar remainder lowering.
         for parameter, prefix, row, component in (
