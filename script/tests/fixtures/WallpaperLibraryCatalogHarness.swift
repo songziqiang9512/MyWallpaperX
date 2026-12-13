@@ -819,6 +819,12 @@
                 checks["large-\(provider)-unchanged-or-unmatched-updates-skip-publish-and-install"] =
                     CatalogVisibleFilterProbe.publishEntries == beforePublish && CatalogVisibleFilterProbe.installEntries == beforeInstall
                 let metadata = row(provider, "large-3", size: 123), ignoredDuplicate = row(provider, "large-3", size: 999)
+                await controller.mergeVisibleAvailability([rows[3], rows[4000], metadata], provider: provider,
+                    revision: revision, generation: controller.visibleAvailabilityGeneration)
+                checks["large-\(provider)-unchanged-first-duplicate-still-blocks-later-changes"] =
+                    (provider == .videoLibrary ? controller.catalog.videos : controller.catalog.images) == rows
+                    && controller.catalog.revision == original.revision && CatalogVisibleFilterProbe.publishEntries == beforePublish
+                    && CatalogVisibleFilterProbe.installEntries == beforeInstall
                 var expected = rows
                 expected[3] = metadata; expected[4999] = metadata
                 beforePublish = CatalogVisibleFilterProbe.publishEntries; beforeInstall = CatalogVisibleFilterProbe.installEntries

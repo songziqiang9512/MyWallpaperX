@@ -69,12 +69,12 @@ def assemble_catalog_fixture(main_fixture=None):
     controller_path = "MyWallpaperX/App/WallpaperLibraryCatalogController.swift"
     controller = re.sub(r"\bprivate\s+", "", source(controller_path))
     selection = "        guard let rows = positions[provider] else { return [] }"
-    merge = "        let byReference = Dictionary(updates.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })"
+    merge = "        into previous: [WallpaperContentItem], positions: Positions) async -> [WallpaperContentItem]? {"
     if controller.count(selection) != 1 or controller.count(merge) != 1:
         raise AssertionError("Visible scan observation entries must be unique")
     controller = controller.replace(selection,
         '        CatalogFileProbe.shared.noteScan("selection-" + provider.rawValue)\n' + selection, 1)
-    controller = controller.replace(merge, '        CatalogFileProbe.shared.noteScan("merge")\n' + merge, 1)
+    controller = controller.replace(merge, merge + '\n        CatalogFileProbe.shared.noteScan("merge")', 1)
     refresh = "    func refreshVisibleAvailability() async {"
     if controller.count(refresh) != 1:
         raise AssertionError("Visible refresh completion observation must be unique")

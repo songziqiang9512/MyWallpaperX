@@ -214,12 +214,15 @@ import Foundation
 
     @concurrent nonisolated private static func mergedVisibleAvailability(_ updates: [WallpaperContentItem],
         into previous: [WallpaperContentItem], positions: Positions) async -> [WallpaperContentItem]? {
-        let byReference = Dictionary(updates.map { ($0.providerReference, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<WallpaperReference>(minimumCapacity: updates.count)
         var next = previous
         var changed = false
-        for (reference, update) in byReference {
-            for index in positions[reference] ?? [] where update != previous[index] {
-                next[index] = update
+        // The first receipt wins, even when it matches the published row.
+        for offset in updates.indices {
+            let reference = updates[offset].providerReference
+            guard seen.insert(reference).inserted else { continue }
+            for index in positions[reference] ?? [] where updates[offset] != previous[index] {
+                next[index] = updates[offset]
                 changed = true
             }
         }
