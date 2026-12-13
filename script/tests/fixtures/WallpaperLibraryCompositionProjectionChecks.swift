@@ -100,7 +100,7 @@
     let before = WallpaperLibraryQuery.resolverInitializationCount
     composition.prepare(state, catalog: catalog, relationships: relationships, signature: first, previous: nil)
     let built = WallpaperLibraryQuery.resolverInitializationCount
-    checks["composition-first-batch-really-resolves-and-captures-once"] = built == before + 2
+    checks["composition-first-batch-really-resolves-and-captures-once"] = built == before + 1
         && composition.workspace.captures == 1 && composition.workspace.capturedReferences == [a, b]
         && composition.downloadedContent[download]?.reference == download && composition.cardState?.isFavorite(a) == true
 
@@ -139,7 +139,7 @@
     composition.prepare(changed, catalog: catalog, relationships: relationships, signature: metadataSignature, previous: scrolled)
     checks["actual-order-or-same-id-metadata-invalidates-card-data"] = reorderedInvalidates
         && metadataSignature != scrolled && composition.workspace.captures == 2
-        && WallpaperLibraryQuery.resolverInitializationCount == built + 2
+        && WallpaperLibraryQuery.resolverInitializationCount == built + 1
     changed = state; changed.page = .favorites
     let ticket = PlaybackSwitchTicket(epoch: 42, id: UUID(), runtime: .video)
     let ownerChanges: [Bool] = [
@@ -180,7 +180,7 @@
     composition.workspace.shouldFail = false
     composition.prepare(state, catalog: catalog, relationships: relationships, signature: failed, previous: failed)
     checks["same-inputs-retry-after-failure-instead-of-reusing-a-failed-projection"] = composition.cardState != nil
-        && composition.sourceSnapshot != nil && WallpaperLibraryQuery.resolverInitializationCount == afterFailure + 2
+        && composition.sourceSnapshot != nil && WallpaperLibraryQuery.resolverInitializationCount == afterFailure + 1
         && composition.workspace.captures == 4
 
     // Full UI identity still changes for playback. Actual preparation below
@@ -195,6 +195,39 @@
             favorites: [.init(reference: alias, favoritedAt: nil)], recent: [],
             aliases: [.init(alias: alias, canonical: a, proof: .publishedDownload),
                       .init(alias: hiddenAlias, canonical: outside, proof: .publishedDownload)], locators: [])
+    }
+    do {
+        let owner = ProjectionComposition()
+        let row = content(b)
+        let collision = WallpaperContentItem(reference: b, providerReference: download, locator: row.locator,
+            title: "Shared provider", kind: row.kind, publishedAvailability: row.publishedAvailability,
+            capabilities: row.capabilities, metadata: row.metadata, acquisition: .idle, update: .idle, aliases: [])
+        let mixed = WallpaperLibraryCatalog(videos: [content(a), row], downloads: [collision, content(download)], revision: 2)
+        var page = state
+        page.queryResult = .init(items: [content(alias), row, content(download), content(alias)], unfilteredCount: 4)
+        let input = UserCollectionsSnapshot(revision: 7, resetEpoch: epoch, playlists: [], members: [],
+            favorites: [.init(reference: a)], recent: [],
+            aliases: [.init(alias: alias, canonical: a, proof: .explicitUserRelocation)], locators: [])
+        let initial = signature(page)
+        owner.prepare(page, catalog: mixed, relationships: input, signature: initial, previous: nil)
+        checks["duplicate-provider-keeps-first-resolution-and-publishes-once"] =
+            owner.downloadedContent == [download: row] && owner.downloadedContentWrites == 1
+        checks["raw-page-alias-and-repeated-order-survive-shared-owner-resolution"] =
+            owner.workspace.capturedReferences == [a, b, download, a] && owner.cardState?.isFavorite(alias) == true
+            && owner.cardState?.canonical(alias) == a && owner.workspace.captures == 1
+
+        let invalid = UserCollectionsSnapshot(revision: 8, resetEpoch: epoch,
+            playlists: [.init(id: listID, name: "Cycle", sidebarRank: 0)],
+            members: [.init(playlistID: listID, reference: hiddenAlias, position: 0, addedAt: .distantPast)],
+            favorites: [], recent: [], aliases: input.aliases + [
+                .init(alias: hiddenAlias, canonical: outside, proof: .explicitUserRelocation),
+                .init(alias: outside, canonical: hiddenAlias, proof: .explicitUserRelocation)], locators: [])
+        owner.prepare(page, catalog: mixed, relationships: invalid,
+            signature: signature(page, relationshipsRevision: 8), previous: initial)
+        checks["member-only-cycle-still-clears-all-derived-facts-before-capture"] =
+            owner.cardState == nil && owner.sourceSnapshot == nil && owner.downloadedContent.isEmpty
+            && owner.playlistNames.isEmpty && owner.workspace.presentation.errors == 1 && owner.workspace.captures == 1
+            && owner.downloadedContentWrites == 3
     }
     let ticketState = state, ticketRelations = ticketRelationships()
     let ticketCatalog = WallpaperLibraryCatalog(videos: [content(a), content(b), content(outside)],

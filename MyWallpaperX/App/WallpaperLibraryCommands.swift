@@ -724,16 +724,26 @@ nonisolated struct WallpaperLibraryCardStateProjection {
 
     init(items: [WallpaperContentItem], relationships: UserCollectionsSnapshot,
          committedReference: WallpaperReference?, sequenceTicket: PlaybackSwitchTicket?, runtimeTicket: PlaybackSwitchTicket?,
-         additionalReferences: [WallpaperReference] = [],
+         additionalItems: [WallpaperContentItem] = [], additionalReferences: [WallpaperReference] = [],
          pendingReference: WallpaperReference? = nil, pendingSequenceTicket: PlaybackSwitchTicket? = nil,
          pendingRuntimeTicket: PlaybackSwitchTicket? = nil) throws {
-        var references = Set(items.map(\.reference) + relationships.favorites.map(\.reference) + additionalReferences)
-        let playbackReferences = Set([committedReference, pendingReference].compactMap { $0 })
-        let transientReferences = playbackReferences.subtracting(references)
-        references.formUnion(playbackReferences)
-        var canonical = try WallpaperLibraryQuery.canonicalReferences(references, relationships: relationships)
-        let playbackCanonical = Dictionary(uniqueKeysWithValues: playbackReferences.map { ($0, canonical[$0] ?? $0) })
-        for reference in transientReferences { canonical.removeValue(forKey: reference) }
+        // With no aliases, canonical(_:) already falls back to the input.
+        // Do not build a page-sized identity table just to return its keys.
+        var canonical: [WallpaperReference: WallpaperReference] = [:]
+        var playbackCanonical: [WallpaperReference: WallpaperReference] = [:]
+        if !relationships.aliases.isEmpty {
+            var references = Set(additionalReferences)
+            references.formUnion(relationships.favorites.lazy.map(\.reference))
+            for rows in [items, additionalItems] {
+                for index in rows.indices { references.insert(rows[index].reference) }
+            }
+            let playbackReferences = Set([committedReference, pendingReference].compactMap { $0 })
+            let transientReferences = playbackReferences.subtracting(references)
+            references.formUnion(playbackReferences)
+            canonical = try WallpaperLibraryQuery.canonicalReferences(references, relationships: relationships)
+            playbackCanonical = Dictionary(uniqueKeysWithValues: playbackReferences.map { ($0, canonical[$0] ?? $0) })
+            for reference in transientReferences { canonical.removeValue(forKey: reference) }
+        }
         canonicalReferences = canonical
         favorites = Set(relationships.favorites.map { canonical[$0.reference] ?? $0.reference })
         updatePlayback(committedReference: committedReference, sequenceTicket: sequenceTicket, runtimeTicket: runtimeTicket,

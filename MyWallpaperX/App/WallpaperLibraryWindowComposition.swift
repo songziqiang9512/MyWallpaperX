@@ -667,16 +667,31 @@ import Combine
                     pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket, canonical: canonical)
                 return
             }
-            var seen = Set<WallpaperReference>()
-            let references = (state.queryResult.items.map(\.reference) + catalog.downloads.map(\.reference)).filter { seen.insert($0).inserted }
+            // Keep the page-first raw order. Aliases can share a resolved
+            // owner, while the page may still need repeated positions.
+            let pageItems = state.queryResult.items
+            var positions: [WallpaperReference: Int] = [:]
+            var references: [WallpaperReference] = []
+            for rows in [pageItems, catalog.downloads] {
+                for index in rows.indices {
+                    let reference = rows[index].reference
+                    guard positions[reference] == nil else { continue }
+                    positions[reference] = references.count
+                    references.append(reference)
+                }
+            }
             let resolved = try WallpaperLibraryQuery.resolve(references, catalog: catalog, relationships: relationships)
-            let byReference = Dictionary(zip(references, resolved), uniquingKeysWith: { first, _ in first })
-            downloadedContent = Dictionary(catalog.downloads.compactMap { item in
-                byReference[item.reference].map { (item.providerReference, $0) }
-            }, uniquingKeysWith: { first, _ in first })
-            let projection = try WallpaperLibraryCardStateProjection(items: state.queryResult.items + resolved, relationships: relationships,
+            var downloads: [WallpaperReference: WallpaperContentItem] = [:]
+            for index in catalog.downloads.indices {
+                let provider = catalog.downloads[index].providerReference
+                guard downloads.index(forKey: provider) == nil,
+                      let position = positions[catalog.downloads[index].reference] else { continue }
+                downloads[provider] = resolved[position]
+            }
+            downloadedContent = downloads
+            let projection = try WallpaperLibraryCardStateProjection(items: pageItems, relationships: relationships,
                 committedReference: committed?.reference, sequenceTicket: committed?.ticket, runtimeTicket: manager.playbackSwitch.committed?.ticket,
-                additionalReferences: relationships.members.map(\.reference),
+                additionalItems: resolved, additionalReferences: relationships.members.map(\.reference),
                 pendingReference: pending?.proposal.entry.reference, pendingSequenceTicket: pending?.ticket,
                 pendingRuntimeTicket: manager.playbackSwitch.pending?.selection.ticket)
             cardState = projection
@@ -685,7 +700,9 @@ import Combine
             for member in relationships.members {
                 if let name = names[member.playlistID] { playlistNames[projection.canonical(member.reference), default: []].append(name) }
             }
-            let sourceItems = state.queryResult.items.compactMap { byReference[$0.reference] }
+            let sourceItems = pageItems.indices.compactMap { index in
+                positions[pageItems[index].reference].map { resolved[$0] }
+            }
             sourceSnapshot = try state.page.isRemoteBrowse ? nil : sourceItems.first.map {
                 try workspace.capturePlaybackSnapshot(for: $0.reference,
                     resolvedProjection: (catalog.revision, relationships.revision, relationships.resetEpoch, sourceItems))
