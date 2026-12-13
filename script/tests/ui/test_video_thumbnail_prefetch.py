@@ -17,6 +17,7 @@ from script.tests.support.native_app_harness import prepare_native_app, run_nati
 from script.tests.ui.test_ui_library_algorithms import declaration
 
 ROOT = Path(__file__).resolve().parents[3]
+THUMBNAIL_CACHE = Path('MyWallpaperX/Shared/UI/ThumbnailCache.swift')
 
 # Match product isolation/conformance inference rather than the compiler defaults.
 SWIFT_ISOLATION_FLAGS = ["-swift-version", "5", "-default-isolation", "MainActor"] + [
@@ -38,7 +39,12 @@ def cache_fields(manager: str, names: tuple[str, ...]) -> list[str]:
     return fields
 
 
-def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: Path | None = None):
+def thumbnail_cache_key(tree: Path) -> str:
+    """Include the original key owner in slices that do not compile the full cache."""
+    return declaration((tree / THUMBNAIL_CACHE).read_text(), 'nonisolated enum ThumbnailCacheKey {')
+
+
+def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: Path | None = None, *, includes_cache=False):
     """Compile real generator/path/clear owners; observe only copied API leaves."""
     core = tree / 'MyWallpaperX/Modules/VideoLibrary/Core'
     pipeline = core / 'WallpaperManager+CachePipeline.swift'
@@ -52,7 +58,8 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
     fixture = fixture or tree / 'script/tests/fixtures/VideoThumbnailGeneratorChecks.swift'
     request_file = tree / 'MyWallpaperX/Shared/ThumbnailRequest.swift'
     tasks = core / "VideoPreviewTasks.swift"
-    inputs = [pipeline, tasks, manager, persistence, static_frames, application, import_processing, model, still_frame, request_file, fixture]
+    inputs = [pipeline, tasks, manager, persistence, static_frames, application, import_processing, model,
+              still_frame, request_file, fixture, tree / THUMBNAIL_CACHE]
     hashes = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
     manager_source = manager.read_text()
     fields = cache_fields(manager_source, ('previewTasks', 'deletionQueue', 'importAssetPipelineQueue'))
@@ -69,9 +76,11 @@ def prepare_video_thumbnail_generator_sources(tree: Path, work: Path, fixture: P
         + '\n' + declaration(persistence.read_text(), '    private func clearUnprotectedStaticFrameFiles('))
     harness = harness.replace('// ACTUAL_STATIC_FRAME_OUTPUT', declaration(static_frames.read_text(), '    func staticFrameCacheSlot('))
     observed = pipeline.read_text() + "\n" + tasks.read_text()
+    if not includes_cache:
+        harness += '\n' + thumbnail_cache_key(tree)
     shared_decode = still_frame.read_text()
     entry = '        let result = ImageResult()'
-    hash_leaf = '        let digest = SHA256.hash(data: Data(normalized.utf8))'
+    hash_leaf = '        return ThumbnailCacheKey.digest(normalized)'
     if shared_decode.count(entry) != 1 or observed.count(hash_leaf) != 1:
         raise AssertionError('unique real AV and key observation leaves required')
     shared_decode = shared_decode.replace(entry, '        VideoThumbnailObservations.shared.beginDecode(generator)\n'
@@ -168,7 +177,7 @@ def prepare_video_generated_delivery_sources(tree: Path, work: Path):
     joined = replace_once(joined, '        // ACTUAL_STATUS_SUBSCRIPTION', observing[start:end])
     template = work / 'ReadyTemplate.swift'
     template.write_text(prefix + '\n' + declaration(static_file.read_text(), 'nonisolated enum StaticFramePreparation') + '\n' + joined)
-    sources, helper_hashes = prepare_video_thumbnail_generator_sources(tree, work, template)
+    sources, helper_hashes = prepare_video_thumbnail_generator_sources(tree, work, template, includes_cache=True)
     original_hashes.update(helper_hashes)
     pipeline = sources[0]
     pipeline.write_text(replace_once(pipeline.read_text(),

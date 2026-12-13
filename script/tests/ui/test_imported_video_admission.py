@@ -9,7 +9,7 @@ import uuid
 
 from script.tests.ui.test_imported_video_autoplay_gate import GATE_SOURCES, MANAGER, product_harness
 from script.tests.ui.test_ui_library_algorithms import declaration
-from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
+from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS, thumbnail_cache_key
 from script.tests.ui.test_wallpaper_library_import import video_import_cache_methods
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -65,6 +65,7 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         support = support.replace('// IMPORT_AND_APPLY_METHODS', methods).replace('// ONLINE_METHODS', online_methods)
         support = support.replace('// IMPORT_CACHE_METHODS', video_import_cache_methods(ROOT))
         program = (ROOT / 'script/tests/fixtures/ImportedVideoAdmissionHarness.swift').read_text()
+        program += '\n' + thumbnail_cache_key(ROOT)
         with tempfile.TemporaryDirectory(prefix='mwx-import-admission-', dir='/private/tmp') as temporary:
             work = Path(temporary)
             harness = work / 'Checks.swift'

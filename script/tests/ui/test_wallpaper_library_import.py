@@ -15,7 +15,7 @@ import tempfile
 import unittest
 
 from script.tests.ui.test_ui_library_algorithms import declaration
-from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS
+from script.tests.ui.test_video_thumbnail_prefetch import SWIFT_ISOLATION_FLAGS, THUMBNAIL_CACHE, thumbnail_cache_key
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -59,9 +59,9 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
     manager_path, cache_path, static_path = (core / name for name in (
         'WallpaperManager.swift', 'WallpaperManager+CachePipeline.swift', 'WallpaperManager+StaticFramePipeline.swift'))
     inputs = [tree / p for p in paths] + [Path(__file__).resolve(), video_path, image_path,
-        fixture_path, manager_path, cache_path, static_path, core / 'VideoLibraryIndex.swift']
+        fixture_path, manager_path, cache_path, static_path, tree / THUMBNAIL_CACHE, core / 'VideoLibraryIndex.swift']
     video, image = video_path.read_text(), image_path.read_text()
-    fixture = fixture_path.read_text()
+    fixture = thumbnail_cache_key(tree) + '\n' + fixture_path.read_text()
     image_model = declaration(image, 'struct SILWallpaper:')
     if observe_image_work:
         initializer = declaration(image_model, '    init(path:')

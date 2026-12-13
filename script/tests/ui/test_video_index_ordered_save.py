@@ -12,6 +12,7 @@ import unittest
 import uuid
 
 from script.tests.ui.test_ui_library_algorithms import declaration
+from script.tests.ui.test_video_thumbnail_prefetch import THUMBNAIL_CACHE, thumbnail_cache_key
 from script.tests.ui.test_wallpaper_library_import import video_import_cache_methods
 
 
@@ -30,7 +31,7 @@ def prepare_asset_path_publication_sources(tree, work, cache_assets_override=Non
     store = (core / "WallpaperIndexStore.swift").read_text()
     startup = (tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift").read_text() + "\n" + (core / "VideoLibraryIndex.swift").read_text()
     fixture_path = fixture_tree / "script/tests/fixtures/VideoIndexOrderedSaveHarness.swift"
-    fixture = fixture_path.read_text()
+    fixture = fixture_path.read_text() + "\n" + thumbnail_cache_key(tree)
     # Only widen access for controlled state seeding and queue observations.
     startup = startup.replace("private(set) ", "").replace("    private ", "    ")
     methods = "\n".join(declaration(persistence, signature) for signature in [
@@ -121,7 +122,8 @@ extension WallpaperIndexStore {
     inputs = [core / name for name in (
         "WallpaperManager+Persistence.swift", "WallpaperManager.swift", "WallpaperIndexStore.swift",
         "VideoLibraryIndex.swift", "WallpaperManager+ImportProcessing.swift")]
-    inputs += [still_frame, core / "WallpaperManager+CachePipeline.swift", core / "WallpaperManager+StaticFramePipeline.swift",
+    inputs += [still_frame, tree / THUMBNAIL_CACHE, core / "WallpaperManager+CachePipeline.swift",
+        core / "WallpaperManager+StaticFramePipeline.swift",
         Path(__file__).resolve(), fixture_path, model, tree / "MyWallpaperX/Models/WallpaperIndexStartupChanges.swift",
         tree / "MyWallpaperX/Models/WallpaperReference.swift", tree / "MyWallpaperX/Models/WallpaperContent.swift",
         tree / "MyWallpaperX/Models/WallpaperSourceImportResult.swift"]

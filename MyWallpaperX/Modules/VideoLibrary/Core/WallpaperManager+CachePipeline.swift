@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 import ImageIO
 
@@ -31,8 +30,7 @@ extension WallpaperManager {
     }
 
     func cacheKey(forNormalizedPath normalized: String) -> String {
-        let digest = SHA256.hash(data: Data(normalized.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return ThumbnailCacheKey.digest(normalized)
     }
 
     func thumbnailOutputURL(forKey key: String) -> URL {
