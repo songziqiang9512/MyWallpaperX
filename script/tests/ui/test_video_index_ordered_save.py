@@ -134,7 +134,8 @@ extension WallpaperIndexStore {
         "ImportedVideoPlaybackAdmission.swift", "ImportedVideoAutoplayGate.swift")]
     if published_assets:
         inputs.append(asset_path)
-    metadata = [core / "VideoLibraryIndex+Metadata.swift", tree / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift"]
+    metadata = [core / "VideoLibraryIndex+Metadata.swift", core / "VideoLibraryPathLookup.swift",
+                tree / "MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift"]
     inputs.extend(metadata)
     return [actual_store, model, swift, *metadata], {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in inputs}
 

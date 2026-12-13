@@ -453,9 +453,13 @@ extension WallpaperLibraryImportHarness {
             if phase == "assetReset" { manager.assetAction = { manager.resetForAudit() } }
             var callbacks = 0, receipt: WallpaperSourceImportResult?
             let completion: ((WallpaperSourceImportResult) -> Void)? = needsReceipt ? { callbacks += 1; receipt = $0 } : nil
+            let hold = manager.holdQueue()
+            precondition(hold.0.wait(timeout: .now() + 3) == .success)
             ImportRequestWorkProbe.shared.reset()
             manager.processImportedVideos(from: inputs, presentingIn: nil, context: .library,
                 presentsSummary: summary, completion: completion)
+            let beforeWorker = ImportRequestWorkProbe.shared.snapshot()
+            hold.1.signal()
             await drain(manager)
             let measured = ImportRequestWorkProbe.shared.snapshot(), rows = manager.wallpapers
             func canonical(_ path: String) -> String {
@@ -473,6 +477,7 @@ extension WallpaperLibraryImportHarness {
             let expectedCount = phase == "assetReset" ? 0 : phase == "bulkReceipt" ? 144
                 : phase == "aliasFirstReceipt" ? 3 : phase == "summaryDeleted" ? 95 : phase == "assetReordered" ? 97 : 96
             let checks: [String: Bool] = [
+                "noFileWorkBeforePreparation": beforeWorker.values.allSatisfy { $0 == 0 },
                 "callbackOwnership": callbacks == (noReceipt ? 0 : 1),
                 "rowCount": rows.count == expectedCount,
                 "receiptInputOrder": items.map(\.sourceURL.path) == (noReceipt ? [] : expectedInputs),

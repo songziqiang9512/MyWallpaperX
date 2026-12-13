@@ -4453,6 +4453,18 @@
       ]
     },
     {
+      "id": "video-library-path-lookup",
+      "patterns": [
+        "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift"
+      ],
+      "modules": [
+        "test_ui_library_algorithms",
+        "test_wallpaper_library_import",
+        "test_imported_video_admission",
+        "test_video_index_ordered_save"
+      ]
+    },
+    {
       "id": "ui-library-metadata-layout",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/VideoLibraryIndex.swift",

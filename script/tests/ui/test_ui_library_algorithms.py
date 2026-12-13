@@ -49,6 +49,7 @@ class UILibraryAlgorithmsTests(unittest.TestCase):
             binary = work / "library-algorithms"
             sources = [
                 ROOT / "MyWallpaperX/Models/VideoWallpaper.swift",
+                VIDEO_CORE / "VideoLibraryPathLookup.swift",
                 source,
             ]
             build = subprocess.run(

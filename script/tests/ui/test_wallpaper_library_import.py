@@ -48,7 +48,7 @@ def actual_import_fixture(tree=ROOT, import_processing_override=None, fixture_tr
         'Core/PlaybackControl/WallpaperRuntimeSwitch.swift', 'Core/PlaybackControl/PlaybackSwitchTransaction.swift',
         'Core/PlaybackControl/ImportedVideoPlaybackAdmission.swift', 'Core/PlaybackControl/ImportedVideoAutoplayGate.swift',
         'App/WallpaperLibraryImportCoordinator.swift',
-        'Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift',
+        'Modules/VideoLibrary/Core/VideoLibraryLocalFiles.swift', 'Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift',
         'Modules/StaticImageLibrary/Core/SILService+LibraryContent.swift',
         'Modules/VideoLibrary/Core/VideoLibraryContentProjection.swift',
         'Modules/StaticImageLibrary/Core/StaticImageLibraryContentProjection.swift')]
@@ -170,9 +170,9 @@ class WallpaperLibraryImportTests(unittest.TestCase):
                 "nilMiss": (1, 1, 3), "receiptMixed": (5, 1, 5), "bothHits": (3, 1, 3),
                 "thumbnailOnly": (3, 1, 3), "staticOnly": (3, 1, 3), "queuedAliasRetarget": (3, 1, 3),
                 "reset": (1, 1, 3), "summaryEpochReentry": (1, 1, 3), "summaryAliasRetarget": (3, 1, 3),
-                "bulkReceipt": (434, 48, 146), "firstExistingReceipt": (98, 0, 1),
-                "firstExistingNoReceipt": (97, 0, 1), "aliasFirstReceipt": (10, 0, 4),
-                "summaryReordered": (193, 0, 1), "summaryDeleted": (192, 0, 1),
+                "bulkReceipt": (434, 48, 146), "firstExistingReceipt": (3, 0, 1),
+                "firstExistingNoReceipt": (2, 0, 1), "aliasFirstReceipt": (10, 0, 4),
+                "summaryReordered": (98, 0, 1), "summaryDeleted": (97, 0, 1),
                 "assetReordered": (195, 1, 3), "assetDeleted": (290, 1, 3), "assetReset": (193, 1, 3),
             }.items()}
         with tempfile.TemporaryDirectory(prefix='mwx-import-work-', dir='/private/tmp') as directory:

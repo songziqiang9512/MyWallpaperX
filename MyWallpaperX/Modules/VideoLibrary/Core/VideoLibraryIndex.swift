@@ -374,24 +374,12 @@ import Foundation
 
     func applyImportedAssetMetadataUpdates(_ updates: [ImportedAssetMetadataUpdate], notify: (String) -> Void) {
         guard !updates.isEmpty else { return }
-        // 按需解析尚未扫描的主库前缀：小批次首项命中不必扫整库，整批最多扫描一次。
-        // 同路径只登记首项，保留旧 firstIndex 的匹配语义。
-        var indexByPath: [String: Int] = [:]
-        indexByPath.reserveCapacity(min(wallpapers.count, updates.count))
-        var nextUnindexedIndex = 0
-
+        var lookup = VideoLibraryPathLookup(wallpapers)
         var updatedWallpapers = wallpapers
         var matchedUpdates: [(path: String, index: Int)] = []
         matchedUpdates.reserveCapacity(updates.count)
         for update in updates {
-            let normalized = normalizedPath(update.path)
-            while indexByPath[normalized] == nil, nextUnindexedIndex < wallpapers.count {
-                let index = nextUnindexedIndex
-                nextUnindexedIndex += 1
-                let candidate = normalizedPath(wallpapers[index].path)
-                if indexByPath[candidate] == nil { indexByPath[candidate] = index }
-            }
-            guard let index = indexByPath[normalized] else { continue }
+            guard let index = lookup.firstIndex(for: normalizedPath(update.path), normalize: normalizedPath) else { continue }
             updatedWallpapers[index].fileSize = update.size
             updatedWallpapers[index].duration = update.duration
             updatedWallpapers[index].resolution = update.resolution

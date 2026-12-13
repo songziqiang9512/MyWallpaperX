@@ -42,6 +42,7 @@ class PersonalSettingsImportTests(unittest.TestCase):
             'Core/LibraryCollections/LibraryPersonalSettings.swift',
             'Core/LibraryCollections/UserCollectionsStore.swift', 'Core/LibraryCollections/UserCollectionsController.swift',
             'Modules/VideoLibrary/Core/WallpaperManager+ProfileSettings.swift',
+            'Modules/VideoLibrary/Core/VideoLibraryPathLookup.swift',
             'Modules/VideoLibrary/Core/VideoLibraryIndex+Metadata.swift', 'Shared/WallpaperVideoTrackDetails.swift',
             'Modules/StaticImageLibrary/Core/SILService+PersonalSettings.swift',
             'Shared/Settings/SceneMediaSourcePreference.swift',

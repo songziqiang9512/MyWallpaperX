@@ -47,7 +47,7 @@ extension WallpaperManager {
             return
         }
         let indexEpoch = videoLibrary.wallpaperIndexSaveEpoch
-        let existingPathsSnapshot = Set(wallpapers.map { normalizedPath($0.path) })
+        let existingRows = wallpapers
         // Independent explicit organization imports complete in the original
         // serial queue. The old single-selection preparation slot still
         // supersedes its own legacy requests, never another import command.
@@ -58,7 +58,7 @@ extension WallpaperManager {
             guard let self else { return }
             guard let prepared = self.prepareImportEntries(
                 urls,
-                existingPaths: existingPathsSnapshot,
+                existingRows: existingRows,
                 requestGeneration: generation, recordsResults: completion != nil
             ) else {
                 return
@@ -140,7 +140,7 @@ extension WallpaperManager {
 
     private func prepareImportEntries(
         _ sources: [URL],
-        existingPaths: Set<String>,
+        existingRows: [VideoWallpaper],
         requestGeneration: UInt64?, recordsResults: Bool
     ) -> ImportPreparationResult? {
         // Folder expansion belongs to this existing background worker. The
@@ -170,7 +170,8 @@ extension WallpaperManager {
         // 分块 + 取消检查点：大批次导入要可中断，不能在单轮扫描里长时间占住后台队列。
         let chunkSize = 96
         var counters = ImportCounters()
-        var knownPaths = existingPaths
+        var existing = VideoLibraryPathLookup(existingRows)
+        var seen = Set<String>()
         var preparedImports: [PreparedImportEntry] = []
         preparedImports.reserveCapacity(urls.count)
         var existingPathsToLink: [String] = []
@@ -195,11 +196,11 @@ extension WallpaperManager {
                     case .valid(let resolvedURL):
                         let normalizedURLPath = resolvedURL.path
                         if recordsResults { orderedPaths.append(normalizedURLPath) }
-                        if knownPaths.contains(normalizedURLPath) {
+                        if !seen.insert(normalizedURLPath).inserted ||
+                            existing.firstIndex(for: normalizedURLPath, normalize: normalizedPath) != nil {
                             existingPathsToLink.append(normalizedURLPath)
                             continue
                         }
-                        knownPaths.insert(normalizedURLPath)
                         let key = cacheKey(forNormalizedPath: normalizedURLPath)
                         let revision = VideoStillFrame.sourceRevision(at: normalizedURLPath)
                         let cachedThumbnailPath = revision.flatMap { existingThumbnailPath(forKey: key, sourceRevision: $0) }
@@ -273,13 +274,7 @@ extension WallpaperManager {
         // 应用阶段只在主线程改模型，后台预处理结果不直接碰 @Published 属性。
         var counters = prepared.counters
         var playableExistingPaths = prepared.existingPathsToLink
-        var indexByPath: [String: Int] = [:]
-        if !prepared.preparedImports.isEmpty {
-            indexByPath.reserveCapacity(wallpapers.count + prepared.preparedImports.count)
-            for index in wallpapers.indices {
-                indexByPath[normalizedPath(wallpapers[index].path)] = index
-            }
-        }
+        var current = VideoLibraryPathLookup(wallpapers)
         var newWallpapers: [VideoWallpaper] = []
         newWallpapers.reserveCapacity(prepared.preparedImports.count)
         var insertedURLs: [URL] = []
@@ -287,8 +282,7 @@ extension WallpaperManager {
         counters.duplicate += prepared.existingPathsToLink.count
 
         for entry in prepared.preparedImports {
-            guard videoLibrary.wallpaperIndexSaveEpoch == indexEpoch else { return }
-            if indexByPath[entry.normalizedPath] != nil {
+            if current.firstIndex(for: entry.normalizedPath, normalize: normalizedPath) != nil {
                 counters.duplicate += 1
                 playableExistingPaths.append(entry.normalizedPath)
                 continue
@@ -297,7 +291,6 @@ extension WallpaperManager {
             let wallpaper = makePreparedWallpaper(entry)
             newWallpapers.append(wallpaper)
             insertedURLs.append(entry.sourceURL)
-            indexByPath[entry.normalizedPath] = wallpapers.count + newWallpapers.count - 1
         }
 
         // pixabayPlayback / steamPlayback 静默导入，不弹任何提示
@@ -359,22 +352,12 @@ extension WallpaperManager {
             // Summary, model publication and playback callbacks can replace the
             // library. Receipt lookup starts from the current committed rows.
             let currentWallpapers = wallpapers
-            indexByPath.removeAll(keepingCapacity: true)
-            var nextUnindexedIndex = 0
+            var receipt = VideoLibraryPathLookup(currentWallpapers)
             var reportedNew = Set<String>()
             let results = prepared.orderedPaths.map { path -> WallpaperSourceImportResult.Item in
                 let url = URL(fileURLWithPath: path)
-                var matchedIndex: Int?
-                if accepted.contains(path) {
-                    while indexByPath[path] == nil, nextUnindexedIndex < currentWallpapers.count {
-                        let index = nextUnindexedIndex
-                        nextUnindexedIndex += 1
-                        let candidate = normalizedPath(currentWallpapers[index].path)
-                        if indexByPath[candidate] == nil { indexByPath[candidate] = index }
-                    }
-                    matchedIndex = indexByPath[path]
-                }
-                guard let matchedIndex else {
+                guard accepted.contains(path),
+                      let matchedIndex = receipt.firstIndex(for: path, normalize: normalizedPath) else {
                     return .init(sourceURL: url, disposition: .failed, organizationItem: nil,
                                  failureMessage: counters.failures[path] ?? String(localized: "Library contents changed; the import didn’t complete"))
                 }

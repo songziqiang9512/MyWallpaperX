@@ -84,7 +84,8 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
             work = Path(temporary)
             harness = work / 'Checks.swift'
             harness.write_text(source + '\n' + types + '\n' + support + '\n' + program)
-            originals = [*GATE_SOURCES, ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift',
+            originals = [*GATE_SOURCES, MANAGER / 'VideoLibraryPathLookup.swift',
+                         ROOT / 'MyWallpaperX/Modules/Pixabay/Core/PixabayDownloadedContent.swift',
                          ROOT / 'MyWallpaperX/Shared/WallpaperVideoTrackDetails.swift',
                          ROOT / 'MyWallpaperX/Shared/VideoStillFrame.swift',
                          ROOT / 'MyWallpaperX/Models/VideoWallpaper.swift', ROOT / 'MyWallpaperX/Models/WallpaperSourceImportResult.swift',

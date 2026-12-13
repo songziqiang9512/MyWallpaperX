@@ -86,7 +86,9 @@ class VideoInspectorMetadataTests(unittest.TestCase):
                     reader = reader.replace(marker, '{ ' + probe + '; return true }(), ' + marker)
             fixture = fixture.replace("    // ACTUAL_IMPORT_METADATA", methods.replace('    private func ', '    func '))
             fixture += '\n' + reader
-            paths.extend([METADATA, index])
+            lookup = METADATA.with_name("VideoLibraryPathLookup.swift")
+            fixture += '\n' + lookup.read_text()
+            paths.extend([METADATA, index, lookup])
             import_flags = ["-D", "CURRENT_IMPORT_METADATA"]
         inputs = {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in paths}
         with tempfile.TemporaryDirectory(prefix="mwx-inspector-metadata-", dir="/private/tmp") as folder:
