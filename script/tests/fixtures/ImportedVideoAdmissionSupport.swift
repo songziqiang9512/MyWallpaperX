@@ -13,8 +13,6 @@ extension PlaybackCommandMultiplexer {
     enum Command { case setVolume(Float) }
     func dispatch(_ command: Command) {}
 }
-extension WallpaperEngine { func stopPlayback() { activeVideoPlayback = nil; activeVideoExecution = nil } }
-extension SceneDaemonClient { func stop() {} }
 extension Notification.Name {
     static let pixabayVideoReadyToPlay = Self("AdmissionOnlineReady")
     static let pixabayDownloadsPlaybackPathDidChange = Self("AdmissionOnlinePath")

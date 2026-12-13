@@ -2,6 +2,24 @@ import Foundation
 import QuartzCore
 
 extension WallpaperManager {
+    func stopCurrentPlayback() {
+        let epoch = beginPlaybackIntent()
+        guard playbackIntentEpoch == epoch else { return }
+        // beginPlaybackIntent 已撤销待播放选择并停止轮换，这里只清已提交的引用。
+        currentWallpaper = nil
+        lastWorkshopPlaybackRecordID = nil
+        WallpaperEngine.shared.adoptIntentEpoch(epoch)
+        WallpaperEngine.shared.stopPlayback()
+        guard playbackIntentEpoch == epoch else { return }
+        SceneDaemonClient.shared.stop()
+        guard playbackIntentEpoch == epoch else { return }
+        switchDeadline?.cancel()
+        desktopFrameSync = nil
+        isPlaying = false
+        guard playbackIntentEpoch == epoch else { return }
+        libraryPlaybackStopped?()
+    }
+
     var librarySequenceMode: WallpaperPlaybackSequence.Mode {
         switch playbackMode() {
         case .loop: return .loop

@@ -15,8 +15,6 @@ extension WallpaperManager { func isLocalSourceFileInUse(_ path: String) -> Bool
 @MainActor final class SteamWorkshopService {}
 @MainActor final class PixabayService {}
 @MainActor final class SILService {}
-extension WallpaperEngine { func stopPlayback() { activeVideoPlayback = nil; activeVideoExecution = nil } }
-extension SceneDaemonClient { func stop() {} }
 @MainActor final class RecordedCollections {
     var successes: [(WallpaperReference, UInt64)] = []
     func recordSuccessfulUse(_ reference: WallpaperReference, locator: WallpaperLocator?, sequence: UInt64) { successes.append((reference, sequence)) }

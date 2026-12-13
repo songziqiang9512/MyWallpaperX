@@ -5642,7 +5642,7 @@
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+ImportProcessing.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+RuntimeSwitching.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+WallpaperApplication.swift",
-        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager.swift",
         "MyWallpaperX/Modules/Pixabay/Core/PixabayService.swift",
         "MyWallpaperX/Modules/SteamWorkshop/Core/SteamWorkshopService.swift",
@@ -6152,6 +6152,7 @@
       "id": "video-source-removal-receipts",
       "patterns": [
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+Removal.swift",
+        "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+PlaybackControl.swift",
         "MyWallpaperX/Modules/VideoLibrary/Core/WallpaperManager+CacheAssets.swift",
         "script/tests/ui/test_video_removal_receipts.py",
         "script/tests/fixtures/VideoRemovalReceiptsHarness.swift"

@@ -40,9 +40,6 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         marker = '@MainActor final class WallpaperManager: ObservableObject {'
         self.assertEqual(source.count(marker), 1)
         source = source.replace(marker, marker.removeprefix('@MainActor ') + fields)
-        # This richer harness replaces the bounded Stop leaf with the actual
-        # product Stop body below, retaining all reentrant endpoint assertions.
-        source = source.replace('func stopCurrentPlayback(){_ = beginPlaybackIntent();currentWallpaper=nil;pendingWallpaper=nil;isPlaying=false;stopAutoSwitchTimer()}', '')
         # Observe refresh calls in the test copy, retaining the actual policy body.
         refresh = "func refreshAutoSwitchTimerIfNeeded() {"
         self.assertEqual(source.count(refresh), 1)
@@ -50,7 +47,6 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         imports = (MANAGER / 'WallpaperManager+ImportProcessing.swift').read_text()
         presentation = (MANAGER / 'WallpaperManager+ImportPresentation.swift').read_text()
         application = (MANAGER / 'WallpaperManager+WallpaperApplication.swift').read_text()
-        removal = (MANAGER / 'WallpaperManager+Removal.swift').read_text()
         library = (MANAGER / 'WallpaperLibrarySupport.swift').read_text()
         types = '\n'.join(declaration(library, sig) for sig in ['struct ImportSummary', 'enum ImportContext'])
         methods = '\n'.join(declaration(imports, sig) for sig in [
@@ -65,8 +61,6 @@ class ImportedVideoAdmissionTests(unittest.TestCase):
         methods += '\n' + declaration((MANAGER / 'VideoLibraryIndex.swift').read_text(), '    func append(')
         methods += '\n' + declaration(presentation, '    func importFailureBreakdown(')
         methods += '\n' + declaration(application, '    func setAsWallpaper(')
-        methods += '\n' + declaration(removal, '    func clearCurrentWallpaperReference(')
-        methods += '\n' + declaration(removal, '    func stopCurrentPlayback(')
         persistence = (MANAGER / 'WallpaperManager+Persistence.swift').read_text()
         methods += '\n' + declaration(persistence, '    func saveCodableValue<')
         methods += '\n' + declaration(persistence, '    private func encode<')

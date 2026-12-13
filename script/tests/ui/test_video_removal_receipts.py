@@ -33,10 +33,12 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         static_path = removal.with_name("WallpaperManager+StaticFramePipeline.swift")
         cache_path = removal.with_name("WallpaperManager+CachePipeline.swift")
         static, cache = static_path.read_text(), cache_path.read_text()
+        control = removal.with_name("WallpaperManager+PlaybackControl.swift")
         source = removal.read_text()
         methods = "\n".join(declaration(source, signature) for signature in (
-            "    func enqueueDeletionTask(", "    func clearCurrentWallpaperReference(", "    func stopCurrentPlayback(",
+            "    func enqueueDeletionTask(",
             "    func deleteSourceFiles(", "    func isLocalSourceFileInUse("))
+        methods += "\n" + declaration(control.read_text(), "    func stopCurrentPlayback(")
         boundary = "                let key = Data(request.url.path.utf8)"
         if methods.count(boundary) != 1: raise AssertionError("Video final admission boundary must be unique")
         methods = methods.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
@@ -52,7 +54,7 @@ class VideoRemovalReceiptsTests(unittest.TestCase):
         if image_delete.count(boundary) != 1: raise AssertionError("Image final admission boundary must be unique")
         image_delete = image_delete.replace(boundary, "                PhysicalFileProbe.shared.beforeAdmission(request.url)\n" + boundary)
         body = body.replace("// ACTUAL_IMAGE_SOURCE_DELETE", image_delete)
-        inputs = [Path(__file__).resolve(), removal, static_path, cache_path, model, fixture, runtime, manager, images, *shared]
+        inputs = [Path(__file__).resolve(), removal, control, static_path, cache_path, model, fixture, runtime, manager, images, *shared]
         hashes = {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs}
         with tempfile.TemporaryDirectory(prefix="mwx-video-removal-", dir="/private/tmp") as directory:
             work = Path(directory)

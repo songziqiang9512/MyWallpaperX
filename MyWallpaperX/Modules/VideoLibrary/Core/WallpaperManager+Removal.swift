@@ -75,37 +75,4 @@ extension WallpaperManager {
             }
         }
     }
-
-    func clearCurrentWallpaperReference() {
-        // 当前壁纸引用只清快照，不立刻停引擎，停播由上层分支决定。
-        currentWallpaper = nil
-        // E2a-3: requested 层一并撤销（web/scene/systemStill 切换入口经
-        // 此清引用，残留 pending 会让高亮谎报播放中）。
-        pendingWallpaper = nil
-
-    }
-
-    /// E2a-2: 用户请求的停止入口——选择权威回收真值（引用清空、
-    /// 定时切换停止、播放态复位）后停播并推进产品意图纪元。命令通道
-    /// 的 `.stop`（video handler）与 Scene 的 `.stopped` 事件都汇聚
-    /// 到这里，保证 stopped 状态只有这一个归属。
-    func stopCurrentPlayback() {
-        let epoch = beginPlaybackIntent()
-        guard playbackIntentEpoch == epoch else { return }
-        // E2a-3: 停止同时撤销未提交的 requested 选择。
-        pendingWallpaper = nil
-        clearCurrentWallpaperReference()
-        lastWorkshopPlaybackRecordID = nil
-        stopAutoSwitchTimer()
-        WallpaperEngine.shared.adoptIntentEpoch(epoch)
-        WallpaperEngine.shared.stopPlayback()
-        guard playbackIntentEpoch == epoch else { return }
-        SceneDaemonClient.shared.stop()
-        guard playbackIntentEpoch == epoch else { return }
-        switchDeadline?.cancel()
-        desktopFrameSync = nil
-        isPlaying = false
-        guard playbackIntentEpoch == epoch else { return }
-        libraryPlaybackStopped?()
-    }
 }

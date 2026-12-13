@@ -360,13 +360,12 @@ protocol PlaybackResourceLifetime: AnyObject {}
         from script.tests.ui.test_ui_library_algorithms import declaration
 
         engine_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine.swift'
-        removal_path = MANAGER / 'WallpaperManager+Removal.swift'
         commands_path = ROOT / 'MyWallpaperX/App/WallpaperLibraryCommands.swift'
         fixture_path = ROOT / 'script/tests/fixtures/PlaybackExplicitStopHarness.swift'
         event_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+DaemonEvents.swift'
         pause_path = ROOT / 'MyWallpaperX/Core/Playback/WallpaperEngine+PlaybackControl.swift'
         types_path = ROOT / 'MyWallpaperX/Core/SteamWorkshopWeb/Host/WebWallpaperHostTypes.swift'
-        engine_text, removal = engine_path.read_text(), removal_path.read_text()
+        engine_text = engine_path.read_text()
         commands = commands_path.read_text()
         shell = SUPPORT.replace('nonisolated enum WallpaperRuntimeKind: Hashable, Sendable { case video, web, scene, image }', '')
         shell = shell.replace('protocol PlaybackResourceLifetime: AnyObject {}', '')
@@ -386,11 +385,8 @@ protocol PlaybackResourceLifetime: AnyObject {}
         shell += '\n' + '\n'.join(source_block(types, signature) for signature in (
             'struct WebWallpaperResourceGrant', 'struct WebWallpaperPropertyUpdate', 'extension WallpaperEngine'))
         owner = source_block(product_harness(), '@MainActor final class WallpaperManager: ObservableObject')
-        owner = owner.replace('func stopCurrentPlayback(){_ = beginPlaybackIntent();currentWallpaper=nil;pendingWallpaper=nil;isPlaying=false;stopAutoSwitchTimer()}', '')
         owner = owner.replace('var autoSwitchTimer:Timer?',
             '    var autoSwitchTimer:Timer?')
-        owner += '\nextension WallpaperManager {\n' + '\n'.join(declaration(removal, signature) for signature in (
-            '    func clearCurrentWallpaperReference(', '    func stopCurrentPlayback(')) + '\n}\n'
         fixture = fixture_path.read_text().replace('// ACTUAL_PRIMARY_ACTIONS', '\n'.join(declaration(commands, signature) for signature in (
             '    func makePrimaryAction(', '    func makeApplyAction(', '    func stop(')))
         relative = [
@@ -403,7 +399,7 @@ protocol PlaybackResourceLifetime: AnyObject {}
             'Core/SteamWorkshopWeb/Process/WebDaemonHostAdapter+SwitchExecution.swift',
         ]
         originals = list(dict.fromkeys([*GATE_SOURCES, *[ROOT / 'MyWallpaperX' / name for name in relative]]))
-        observed = list(dict.fromkeys([*originals, engine_path, removal_path, commands_path, fixture_path, event_path,
+        observed = list(dict.fromkeys([*originals, engine_path, commands_path, fixture_path, event_path,
             pause_path, types_path, Path(__file__), ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py',
             *MANAGER.glob('WallpaperManager*.swift')]))
         hashes = {str(path):hashlib.sha256(path.read_bytes()).hexdigest() for path in observed}

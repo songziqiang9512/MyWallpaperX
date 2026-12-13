@@ -24,7 +24,6 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         source = source.replace('func isSwitchingPlaybackMode()->Bool{true}', 'func isSwitchingPlaybackMode()->Bool{mode != .loop}')
         source = source.replace('var autoSwitchEnabled=true,randomInterval=',
             'var loopPlayback=false,randomPlayback=false,sequentialPlayback=true\n        var volume:Double=100\n        var autoSwitchEnabled=true,randomInterval=')
-        source = source.replace('func stopCurrentPlayback(){_ = beginPlaybackIntent();currentWallpaper=nil;pendingWallpaper=nil;isPlaying=false;stopAutoSwitchTimer()}', '')
         source = source.replace('@discardableResult func advanceLibraryPlayback(cause:WallpaperPlaybackCause)->Bool{timerFires += 1;return false}', '')
         source = source.replace('func restoreSystemDesktopWallpaperOnTermination(){Trace.values.append("restoreDesktop")}', '')
         schedule_stub = 'func scheduleRuntimeFrameSystemWallpaperSync(kind:WallpaperRuntimeKind,recordID:String){}'
@@ -55,7 +54,6 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
                                 '@MainActor final class WallpaperManager: ObservableObject {' + desktop_fields)
         routing = (MANAGER / 'WallpaperManager+RuntimeSwitching.swift').read_text()
         application = (MANAGER / 'WallpaperManager+WallpaperApplication.swift').read_text()
-        removal = (MANAGER / 'WallpaperManager+Removal.swift').read_text()
         navigation = (MANAGER / 'WallpaperManager+PlaybackControl.swift').read_text()
         playback_settings = (MANAGER / 'WallpaperManager+PlaybackSettings.swift').read_text()
         navigation_method = declaration(navigation, '    func navigateLibraryPlayback(')
@@ -63,8 +61,6 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         navigation_method = navigation_method.replace('Int.random(in: 0..<$0)', 'ManualNavigationChoice.choose($0)')
         methods = '\n'.join([
             declaration(application, '    func setAsWallpaper('),
-            declaration(removal, '    func clearCurrentWallpaperReference('),
-            declaration(removal, '    func stopCurrentPlayback('),
             declaration(routing, '    func prepareSceneDownloadRemoval('),
             declaration(routing, '    private func sceneSelection('),
             declaration(routing, '    func switchLost('),
@@ -127,7 +123,7 @@ class WallpaperLibraryPlaybackTests(unittest.TestCase):
         app = ROOT / 'MyWallpaperX/App/WallpaperLibraryPlaybackRouting.swift'
         navigator = ROOT / 'MyWallpaperX/App/CrossRuntimeWallpaperNavigator.swift'
         observed = [*GATE_SOURCES, MANAGER / 'WallpaperManager.swift', MANAGER / 'WallpaperManager+RuntimeSwitching.swift',
-            MANAGER / 'WallpaperManager+WallpaperApplication.swift', MANAGER / 'WallpaperManager+Removal.swift',
+            MANAGER / 'WallpaperManager+WallpaperApplication.swift',
             MANAGER / 'WallpaperManager+PlaybackControl.swift', MANAGER / 'WallpaperManager+PlaybackSettings.swift',
             desktop_path, sync_path, persistence_path, host_path, context_path, app, navigator, fixture_path, desktop_fixture, Path(__file__),
             ROOT / 'script/tests/ui/test_imported_video_autoplay_gate.py']

@@ -15,11 +15,9 @@ extension WallpaperEngine {
         PreparedLeaf.web = ticket
         PreparedLeaf.webRequest = request
     }
-    func stopPlayback(){activeVideoPlayback=nil;activeVideoExecution=nil}
 }
 extension SceneDaemonClient {
     func prepareSwitch(_ request:ScenePlaybackLoadRequest,ticket:PlaybackSwitchTicket,resourceLifetime:PlaybackResourceLifetime?){PreparedLeaf.scene=ticket}
-    func stop(){}
 }
 @MainActor final class PlaybackVolumeState {
     static let shared=PlaybackVolumeState()

@@ -39,6 +39,7 @@ struct VideoWallpaper {let path:String;var id:String{path}}
     }
     var activeSwitchExecution: Execution?, pendingSwitchExecution: Execution?
     var activeRenderPreparation: SceneRenderPreparation? { activeSwitchExecution?.renderPreparation }
+    func stop() {}
     func repreparePendingSwitch(_ ticket: PlaybackSwitchTicket) {}
     func cancelSwitch(ticket:PlaybackSwitchTicket,completion:@escaping()->Void){completion()}
 }
@@ -74,6 +75,7 @@ struct VideoWallpaper {let path:String;var id:String{path}}
         Trace.values.append("cancelEndpoint");cancellation?(ticket);completion()
     }
     func adoptIntentEpoch(_ value:UInt64){epoch=value;Trace.values.append("adopt")}
+    func stopPlayback() { activeVideoPlayback = nil; activeVideoExecution = nil }
     func cleanup(){cleanups += 1;Trace.values.append("cleanup")}
     // ENGINE_METHOD
 }
@@ -109,7 +111,8 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     var switchSettlementObservers:[PlaybackSwitchTicket:[()->Void]]=[:]
     var playbackIntentEpoch:UInt64{playbackSwitch.epoch}
     var requestedRuntime:WallpaperRuntimeKind?{playbackSwitch.requestedRuntime}
-    var pendingWallpaper:VideoWallpaper?,currentWallpaper:VideoWallpaper?
+    @Published var pendingWallpaper:VideoWallpaper?
+    var currentWallpaper:VideoWallpaper?
     var effectiveCurrentWallpaper:VideoWallpaper?{pendingWallpaper ?? currentWallpaper}
     var activeWallpaperRuntime=WallpaperRuntimeKind.video
     var lastWorkshopPlaybackRecordID:String?
@@ -124,7 +127,6 @@ extension Notification.Name {static let wallpaperSwitchDidFail=Self("switch-fail
     func normalizedPath(_ path:String)->String{path}
     func timerDidFire(){timerFires += 1}
     @discardableResult func advanceLibraryPlayback(cause:WallpaperPlaybackCause)->Bool{timerFires += 1;return false}
-    func stopCurrentPlayback(){_ = beginPlaybackIntent();currentWallpaper=nil;pendingWallpaper=nil;isPlaying=false;stopAutoSwitchTimer()}
     var videoLibrary: WallpaperManager { self }
     func recordInitialIndexUserSelection(_ wallpaper:VideoWallpaper){}
     func updateCommittedVideoStill(with wallpaper:VideoWallpaper){}
@@ -199,6 +201,8 @@ def product_harness():
     methods = [method(manager, signature) for signature in (
         "func beginPlaybackIntent(runtime: WallpaperRuntimeKind? = nil) -> UInt64",
     )]
+    control = (MANAGER / "WallpaperManager+PlaybackControl.swift").read_text()
+    methods.append(method(control, "func stopCurrentPlayback("))
     methods += [method(routing, signature) for signature in (
         "func requestLibraryPlayback(reference: WallpaperReference, from snapshot:",
         "func requestLibraryPlayback(reference: WallpaperReference, source:",
@@ -244,6 +248,30 @@ class ImportedVideoAutoplayGateTests(unittest.TestCase):
             result=subprocess.run([str(binary)],capture_output=True,text=True,timeout=10)
             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
             self.assertIn(expected,result.stdout)
+
+    def test_stop_revokes_pending_selection_once_and_disarms_rotation(self):
+        self.run_product_harness(r'''
+@main enum StopChecks {
+    @MainActor static func main() {
+        let manager = WallpaperManager()
+        let current = candidate(manager, .video, path: "/old-video")
+        current.show(manager)
+        let timer = manager.autoSwitchTimer!
+        let pending = candidate(manager, .video, path: "/new-video")
+        precondition(manager.pendingWallpaper != nil)
+        var cleared = 0, stopped = 0
+        let subscription = manager.$pendingWallpaper.dropFirst().sink { if $0 == nil { cleared += 1 } }
+        manager.libraryPlaybackStopped = { stopped += 1 }
+        manager.stopCurrentPlayback()
+        pending.show(manager)
+        withExtendedLifetime(subscription) {}
+        print("cleared=\(cleared) stopped=\(stopped)")
+        precondition(manager.currentWallpaper == nil && manager.pendingWallpaper == nil && !manager.isPlaying)
+        precondition(manager.playbackSwitch.pending == nil && manager.playbackSwitch.committed == nil)
+        precondition(!timer.isValid && manager.autoSwitchTimer == nil && !manager.libraryRotationDeadline.isRunning)
+    }
+}
+''', "cleared=1 stopped=1")
 
     def test_preparation_revoke_and_failed_intent_restore(self):
         self.run_product_harness(r'''
