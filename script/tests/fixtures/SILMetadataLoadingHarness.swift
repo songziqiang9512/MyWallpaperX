@@ -124,12 +124,20 @@ nonisolated func ProbeImageSourceCreateWithURL(_ url: CFURL, _ options: CFDictio
         service.wallpapers[0].tags = ["edited"]
         service.wallpapers[0].lastUsed = Date(timeIntervalSince1970: 123)
         service.wallpapers[0].pixelWidth = 321
+        var completeTwin = a; completeTwin.pixelWidth = 17; completeTwin.pixelHeight = 19
+        var needsWidth = a; needsWidth.pixelHeight = 23
+        var clearedWidth = b; clearedWidth.pixelWidth = nil
+        service.wallpapers.append(contentsOf: [completeTwin, needsWidth, clearedWidth])
         let beforePatch = service.publications, beforeBatch = completedBatches
         held.release.signal()
         wait("metadata patch did not finish") { completedBatches > beforeBatch }
         checks["onlyMissingFieldsArePatched"] = service.wallpapers[0].pixelWidth == 321
             && service.wallpapers[0].pixelHeight == 12 && service.wallpapers[1].pixelWidth == 99
             && service.wallpapers[1].pixelHeight == 17
+        checks["sameIDAndPathPatchOnlyIncompleteTwins"] = service.wallpapers[2] == completeTwin
+            && service.wallpapers[3].pixelWidth == 8 && service.wallpapers[3].pixelHeight == 23
+        checks["headerCannotRestoreAFieldThatWasKnownAtRequest"] = service.wallpapers[4].pixelWidth == nil
+            && service.wallpapers[4].pixelHeight == 17
         checks["currentUserMetadataSurvivesHeaderCompletion"] = service.wallpapers[0].title == "User title"
             && service.wallpapers[0].tags == ["edited"] && service.wallpapers[0].lastUsed == Date(timeIntervalSince1970: 123)
         checks["batchPublishesAndSavesExactlyOnceOnMain"] = service.publications == beforePatch + 1

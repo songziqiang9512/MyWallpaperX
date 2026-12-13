@@ -23,7 +23,7 @@ class SILMetadataLoadingTests(unittest.TestCase):
         load = declaration(product, "    func load()")
         self.assertEqual(load.count("CGImageSourceCreateWithURL"), 1)
         load = load.replace("CGImageSourceCreateWithURL", "ProbeImageSourceCreateWithURL")
-        utility = "DispatchQueue.global(qos: .utility).async { [weak self] in"
+        utility = "DispatchQueue.global(qos: .utility).async { [weak self, missing] in"
         self.assertEqual(load.count(utility), 1)
         # Only the header leaf is held. A main-queue sentinel follows the actual
         # utility batch and its product field-patch callback, including failure.

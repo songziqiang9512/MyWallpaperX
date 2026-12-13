@@ -32,7 +32,7 @@ class WallpaperLibraryCatalogTests(unittest.TestCase):
         fixture = fixture.replace("// VIDEO_METADATA_RECEIPT", sizes + "\n" + apply.replace("private func", "func", 1))
         image_source = (ROOT / "MyWallpaperX/Modules/StaticImageLibrary/Core/SILService.swift").read_text()
         load = declaration(image_source, "    func load()")
-        callback = "            DispatchQueue.main.async { [weak self] in"
+        callback = "            DispatchQueue.main.async { [weak self, updates] in"
         self.assertEqual(load.count(callback), 1)
         load = load.replace(callback, "            catalogHeaderReady.signal()\n"
             "            precondition(catalogHeaderRelease.wait(timeout: .now() + 5) == .success)\n" + callback)

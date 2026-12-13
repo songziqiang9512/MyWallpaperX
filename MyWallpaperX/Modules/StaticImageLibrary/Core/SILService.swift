@@ -97,12 +97,14 @@ final class SILService: ObservableObject {
               let decoded = try? JSONDecoder().decode([SILWallpaper].self, from: data) else { return }
         wallpapers = decoded
         // 旧索引立即可见，缺失尺寸只在 utility 读 header，不阻塞网格展示。
-        let missing = decoded.filter { $0.pixelWidth == nil || $0.pixelHeight == nil }.map {
-            MissingImageDimensions(id: $0.id, path: $0.path, pixelWidth: $0.pixelWidth, pixelHeight: $0.pixelHeight)
+        var missing: [MissingImageDimensions] = []
+        for index in decoded.indices where decoded[index].pixelWidth == nil || decoded[index].pixelHeight == nil {
+            let item = decoded[index]
+            missing.append(.init(id: item.id, path: item.path, pixelWidth: item.pixelWidth, pixelHeight: item.pixelHeight))
         }
         guard !missing.isEmpty else { return }
         let generation = metadataLoadGeneration
-        DispatchQueue.global(qos: .utility).async { [weak self] in
+        DispatchQueue.global(qos: .utility).async { [weak self, missing] in
             var updates: [(request: MissingImageDimensions, width: Int?, height: Int?)] = []
             for request in missing {
                 if let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: request.path) as CFURL, nil),
@@ -112,7 +114,7 @@ final class SILService: ObservableObject {
                 }
             }
             guard !updates.isEmpty else { return }
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async { [weak self, updates] in
                 self?.applyLoadedImageDimensions(updates, generation: generation)
             }
         }
@@ -128,7 +130,9 @@ final class SILService: ObservableObject {
         guard generation == metadataLoadGeneration else { return }
         var enriched = wallpapers
         var indicesByID: [String: [Int]] = [:]
-        for index in enriched.indices { indicesByID[enriched[index].id, default: []].append(index) }
+        for index in enriched.indices where enriched[index].pixelWidth == nil || enriched[index].pixelHeight == nil {
+            indicesByID[enriched[index].id, default: []].append(index)
+        }
         var changed = false
         for update in updates {
             for index in indicesByID[update.request.id] ?? [] where enriched[index].path == update.request.path {
