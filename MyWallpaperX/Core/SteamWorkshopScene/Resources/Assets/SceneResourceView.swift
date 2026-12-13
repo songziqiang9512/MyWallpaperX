@@ -280,16 +280,18 @@ nonisolated struct SceneResourceView: Sendable {
                 }
             }
             if let packageBacking {
-                for path in packageBacking.orderedPaths {
+                for (path, _) in packageBacking.orderedEntries {
                     let key = SceneResourceView.identity(path)
                     if literalPackagePathsByIdentity[key] == nil { literalPackagePathsByIdentity[key] = path }
-                    var components = path.split(separator: "/").map(String.init)
-                    components.removeLast()
-                    while !components.isEmpty {
-                        let path = components.joined(separator: "/")
-                        let key = SceneResourceView.identity(path)
-                        if packageDirectoriesByIdentity[key] == nil { packageDirectoriesByIdentity[key] = path }
-                        components.removeLast()
+                    var prefix = path[...]
+                    while let slash = prefix.lastIndex(of: "/") {
+                        prefix = prefix[..<slash]
+                        let parent = String(prefix)
+                        let key = SceneResourceView.identity(parent)
+                        // Only an identical spelling guarantees the same ancestor projections.
+                        if let first = packageDirectoriesByIdentity[key] {
+                            if first.utf8.elementsEqual(parent.utf8) { break }
+                        } else { packageDirectoriesByIdentity[key] = parent }
                     }
                 }
             }

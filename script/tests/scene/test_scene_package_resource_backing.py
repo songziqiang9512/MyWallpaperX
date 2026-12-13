@@ -164,6 +164,12 @@ func observeEntry(_ descriptor: Int32, _ begin: UInt64, _ length: UInt64) -> Int
             result["nonExactCaseConflictUsesSortedFirstWins"] = fallback.relativePath == first.relativePath
             result["existingDirectoryDotAndParentAreAccepted"] = try read("SHADERS/./renamed.vert") == "upper named"
                 && read("Shaders/inner/../renamed.vert") == "upper named"
+            result["repeatedNestedParentsKeepSiblingsAndExactCase"] = try read("TREE/SHARED/DEEP/RIGHT.BIN") == "right"
+                && read("Tree/Shared/Deep/left.bin") == "upper"
+                && read("tree/shared/deep/left.bin") == "lower"
+                && read("Tree/Shared/Deep/../other/proof.bin") == "other"
+            result["canonicalDirectoryPeersKeepBothChildren"] = try read("Tree/Shared/e\u{301}/first") == "first"
+                && read("Tree/Shared/é/second") == "second"
             result["missingDirectoryCannotDisappearBeforeParentTraversal"] = try read("absent/../Shaders/renamed.vert") == nil
             result["directoryCannotEscapePackage"] = rejects({ _ = try read("Shaders/../../escape") })
             let exact = root.handle(relativePath: "SHADERS/RENAMED.VERT", exact: true)!
@@ -493,6 +499,9 @@ class ScenePackageResourceBackingTests(unittest.TestCase):
         self.check("literal", [("Shaders/renamed.vert", b"upper named"),
             ("Shaders/Probe.frag", b"upper exact"), ("shaders/probe.frag", b"lower exact"),
             ("Shaders/inner/proof.bin", b"directory"), ("ShadersElse/peer.vert", b"adjacent"),
+            ("Tree/Shared/Deep/left.bin", b"upper"), ("Tree\\Shared\\Deep\\right.bin", b"right"),
+            ("tree/shared/deep/left.bin", b"lower"), ("Tree/Shared/other/proof.bin", b"other"),
+            ("Tree/Shared/é/first", b"first"), ("Tree/Shared/e\u0301/second", b"second"),
             ("unused\\collision.bin", b"first ignored"), ("unused/collision.bin", b"different ignored content")])
 
     def test_current_package_revision_rejects_stale_and_accepts_new_bytes(self):

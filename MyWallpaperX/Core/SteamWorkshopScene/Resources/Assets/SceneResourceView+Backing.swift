@@ -36,7 +36,6 @@ nonisolated extension SceneResourceView.Root {
         let opened: ScenePkgReader.OpenPackage
         let entries: [String: ScenePkgIndex.Entry]
         let orderedEntries: [(path: String, entry: ScenePkgIndex.Entry)]
-        var orderedPaths: [String] { orderedEntries.map(\.path) }
         let directories: Set<String>
 
         init(opened: ScenePkgReader.OpenPackage, checkCancellation: (() throws -> Void)?) throws {
@@ -56,10 +55,10 @@ nonisolated extension SceneResourceView.Root {
                 if entries[path] != nil { continue }
                 entries[path] = entry
                 representatives.append((path, entry))
-                var components = parts.map(String.init)
-                components.removeLast()
-                while !components.isEmpty {
-                    directories.insert(components.joined(separator: "/")); components.removeLast()
+                for component in parts.dropLast().reversed() {
+                    let parent = String(path[..<component.endIndex])
+                    let (inserted, first) = directories.insert(parent)
+                    if !inserted, first.utf8.elementsEqual(parent.utf8) { break }
                 }
             }
             self.opened = opened
